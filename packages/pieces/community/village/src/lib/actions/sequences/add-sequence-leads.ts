@@ -37,12 +37,9 @@ export const addSequenceLeads = createAction({
     return villageApi.call({
       token: context.auth.secret_text,
       method: HttpMethod.POST,
-      path: `/v2/sequences/${sequencePath(sequence_id)}/leads`,
+      path: `/v2/sequences/${villageApi.sequencePath(sequence_id)}/leads`,
       body: { lead_identifiers: ids },
     });
   },
 });
 
-function sequencePath(id: string | undefined): string {
-  return villageApi.encodePathId(villageApi.requireText({ value: id, field: 'Sequence ID' }));
-}

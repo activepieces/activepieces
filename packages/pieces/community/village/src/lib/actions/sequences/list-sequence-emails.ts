@@ -38,12 +38,9 @@ export const listSequenceEmails = createAction({
     return villageApi.call({
       token: context.auth.secret_text,
       method: HttpMethod.GET,
-      path: `/v2/sequences/${sequencePath(sequence_id)}/emails`,
+      path: `/v2/sequences/${villageApi.sequencePath(sequence_id)}/emails`,
       queryParams: { status: status ?? undefined },
     });
   },
 });
 
-function sequencePath(id: string | undefined): string {
-  return villageApi.encodePathId(villageApi.requireText({ value: id, field: 'Sequence ID' }));
-}

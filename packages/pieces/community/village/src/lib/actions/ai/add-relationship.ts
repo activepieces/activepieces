@@ -37,7 +37,7 @@ export const addRelationship = createAction({
       if (!Number.isFinite(Number(score))) {
         throw new Error('Score must be a number between 0 and 10.');
       }
-      if (score < 0 || score > 10) {
+      if (Number.isNaN(score) || score < 0 || score > 10) {
         throw new Error('Score must be between 0 and 10.');
       }
       person['score'] = score;
@@ -56,7 +56,7 @@ export const addRelationship = createAction({
     return {
       identifier,
       status: result?.status ?? null,
-      error: error === null || error === undefined ? null : JSON.stringify(error),
+      error: result === undefined ? 'Village returned no result for this relationship.' : error === null || error === undefined ? null : JSON.stringify(error),
     };
   },
 });

@@ -28,6 +28,7 @@ import { findCompanies } from '../src/lib/actions/ai/find-companies';
 import { listNetworkCompanies } from '../src/lib/actions/ai/list-network-companies';
 import { resolveGroupByName } from '../src/lib/actions/ai/resolve-group-by-name';
 import { resolveTeamByName } from '../src/lib/actions/ai/resolve-team-by-name';
+import { resolveSequenceByName } from '../src/lib/actions/ai/resolve-sequence-by-name';
 import { importRelationships } from '../src/lib/actions/user/import-relationships';
 import { createWebhook } from '../src/lib/actions/webhooks/create-webhook';
 import { updateWebhook } from '../src/lib/actions/webhooks/update-webhook';
@@ -52,6 +53,11 @@ describe('villageApi.call error mapping', () => {
     expect(String(failure)).toContain('Vendor detail');
     expect(Reflect.get(Object(failure), 'responseBody')).toEqual(body);
     expect(Reflect.get(Object(failure), 'body')).toBeUndefined();
+  });
+
+  it('keeps a top-level message from Village in the error', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new HttpError({}, { status: 400, responseBody: { message: 'list_id is required' } }));
+    await expect(villageApi.call({ token: 't', method: HttpMethod.GET, path: '/v2/app' })).rejects.toThrow('list_id is required');
   });
 
   it('warns a POST may have been applied on a network error', async () => {
@@ -128,6 +134,31 @@ describe('ai actions', () => {
     mockOk({ data: { added_leads: [], skipped_leads: [{ village_person_id: 5, reason: 'already_in_sequence' }] } });
     const output = await runStep({ step: addLeadToSequence, props: { sequence_id: 's!vNnNM', person_id: '5' } });
     expect(output).toMatchObject({ added: false, skipped_reason: 'already_in_sequence' });
+  });
+
+  it('Find Companies and List Network Companies send scope, clamp limit and pass the cursor', async () => {
+    const spy = mockOk({ data: [], pagination: { has_next_page: false } });
+    await runStep({ step: findCompanies, props: { prompt: 'fintech', limit: 99, cursor: 'c1' } });
+    expect(spy.mock.calls[0][0].method).toBe(HttpMethod.POST);
+    expect(spy.mock.calls[0][0].body).toMatchObject({ prompt: 'fintech', limit: 10, cursor: 'c1' });
+    await runStep({ step: listNetworkCompanies, props: {} });
+    expect(spy.mock.calls[1][0].method).toBe(HttpMethod.POST);
+  });
+
+  it('Add Person to List maps added, error and a missing result', async () => {
+    mockOk({ data: { results: [{ identifier: 'a@x.com', item: { id: 9 } }] } });
+    expect(await runStep({ step: addPersonToList, props: { list_id: 'l1', identifier: 'a@x.com' } })).toMatchObject({ added: true, item_id: '9', error: null });
+    vi.restoreAllMocks();
+    mockOk({ data: { results: [{ identifier: 'a@x.com', error: { code: 'not_found' } }] } });
+    expect(await runStep({ step: addPersonToList, props: { list_id: 'l1', identifier: 'a@x.com' } })).toMatchObject({ added: false, error: '{"code":"not_found"}' });
+    vi.restoreAllMocks();
+    mockOk({ data: { results: [] } });
+    expect(await runStep({ step: addPersonToList, props: { list_id: 'l1', identifier: 'a@x.com' } })).toMatchObject({ added: false, error: 'Village returned no result for this item.' });
+  });
+
+  it('Resolve Sequence by Name reports duplicate exact titles as not found', async () => {
+    mockOk({ data: [{ id: 1, name: 'Q1' }, { id: 2, name: 'q1' }], pagination: { has_next_page: false } });
+    expect(await runStep({ step: resolveSequenceByName, props: { name: 'Q1' } })).toMatchObject({ found: false, id: null });
   });
 
   it('encodes sequence IDs in the path', async () => {
@@ -258,12 +289,30 @@ describe('trigger signature formats', () => {
 });
 
 describe('client list helpers and token', () => {
-  it('stringList reads arrays, JSON-string arrays and rejects other strings', () => {
+  it('stringList reads arrays, JSON-string arrays, single and comma-separated ids', () => {
     expect(villageApi.stringList([' a ', 2, null, ''])).toEqual(['a', '2']);
     expect(villageApi.stringList('["x", "y"]')).toEqual(['x', 'y']);
-    expect(villageApi.stringList('plain text')).toEqual([]);
+    expect(villageApi.stringList('id1')).toEqual(['id1']);
+    expect(villageApi.stringList('id1, id2,')).toEqual(['id1', 'id2']);
+    expect(villageApi.objectRows('plain text')).toEqual([]);
     expect(villageApi.stringList(undefined)).toEqual([]);
     expect(() => villageApi.stringList('[not json')).toThrow('not valid JSON');
+  });
+
+  it('clampLimit, encodePathId, rowNumber and readVendorDetail edge cases', async () => {
+    expect(villageApi.clampLimit({ value: '' as unknown as number, max: 50, fallback: 25 })).toBe(25);
+    expect(() => villageApi.clampLimit({ value: 0, max: 50, fallback: 25 })).toThrow('Limit must be between 1 and 50.');
+    expect(() => villageApi.encodePathId('..')).toThrow('not a valid ID');
+    expect(villageApi.rowNumber({ row: { score: '7' }, key: 'score' })).toBe(7);
+    expect(() => villageApi.rowNumber({ row: { score: '1,000' }, key: 'score' })).toThrow('"score" must be a number');
+  });
+
+  it('matchByName and collectPages', async () => {
+    const items = [{ id: '1', name: 'Leads' }, { id: '2', name: 'leads' }, { id: '3', name: 'Old leads' }];
+    expect(villageApi.matchByName({ items, name: 'LEADS' })).toEqual({ found: false, id: null, name: null, other_matches: items.slice(0, 2) });
+    expect(villageApi.matchByName({ items, name: 'Old leads' })).toMatchObject({ found: true, id: '3' });
+    const fetchPage = async () => ({ data: [{ id: 'x' }], pagination: { has_next_page: true, cursor: 'c' } });
+    await expect(villageApi.collectPages({ fetchPage, tooManyMessage: 'too many' })).rejects.toThrow('too many');
   });
 
   it('objectRows reads arrays, JSON-string arrays and a single JSON object', () => {
@@ -413,6 +462,20 @@ describe('trigger enable without webhook id', () => {
     expect(spy.mock.calls[2][0].method).toBe(HttpMethod.DELETE);
     expect(spy.mock.calls[2][0].url).toBe('https://api.village.ai/v2/webhooks/w1');
     expect(await store.get('village_new_event_webhook')).toBeNull();
+  });
+
+  it('also removes webhooks with numeric ids and says when a delete failed', async () => {
+    const spy = vi
+      .spyOn(httpClient, 'sendRequest')
+      .mockResolvedValueOnce({ status: 200, headers: {}, body: { data: {} } })
+      .mockResolvedValueOnce({ status: 200, headers: {}, body: { data: [{ id: 13, url: 'https://hook.example/x' }] } })
+      .mockRejectedValueOnce(new HttpError({}, { status: 500, responseBody: {} }));
+    await expect(
+      Reflect.apply(newVillageEvent.onEnable, undefined, [
+        { auth: { secret_text: 't' }, webhookUrl: 'https://hook.example/x', propsValue: {}, store: createStore() },
+      ]),
+    ).rejects.toThrow('1 webhook(s) for this flow could not be removed');
+    expect(spy.mock.calls[2][0].url).toBe('https://api.village.ai/v2/webhooks/13');
   });
 });
 

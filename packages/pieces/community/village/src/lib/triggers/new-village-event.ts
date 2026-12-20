@@ -70,9 +70,9 @@ export const newVillageEvent = createTrigger({
     });
     const createdId = response.data?.id;
     if (createdId === undefined || createdId === null || String(createdId).length === 0) {
-      await removeWebhooksForUrl({ token: context.auth.secret_text, url: context.webhookUrl });
+      const removed = await removeWebhooksForUrl({ token: context.auth.secret_text, url: context.webhookUrl });
       throw new Error(
-        'Village did not return a webhook ID when registering the trigger; any webhook it created for this flow was removed. Try turning the flow on again.',
+        `Village did not return a webhook ID when registering the trigger. ${removed}`,
       );
     }
     const webhookId = String(createdId);
@@ -134,21 +134,32 @@ export const newVillageEvent = createTrigger({
   },
 });
 
-async function removeWebhooksForUrl({ token, url }: { token: string; url: string }): Promise<void> {
+async function removeWebhooksForUrl({ token, url }: { token: string; url: string }): Promise<string> {
   const found = await villageApi
-    .call<{ data?: { id?: string; url?: string }[] }>({
+    .call<{ data?: { id?: string | number; url?: string }[] }>({
       token,
       method: HttpMethod.GET,
       path: '/v2/webhooks',
       queryParams: { search: url, limit: '100' },
     })
-    .catch(() => ({ data: [] }));
-  const matches = (found.data ?? []).filter((hook) => hook.url === url && typeof hook.id === 'string');
-  for (const hook of matches) {
-    await villageApi
-      .call({ token, method: HttpMethod.DELETE, path: `/v2/webhooks/${villageApi.encodePathId(String(hook.id))}` })
-      .catch(() => undefined);
+    .catch(() => null);
+  if (found === null) {
+    return 'Could not list webhooks to clean up; check Village for a webhook pointing at this flow and delete it, then turn the flow on again.';
   }
+  const matches = (found.data ?? []).filter(
+    (hook) => hook.url === url && (typeof hook.id === 'string' || typeof hook.id === 'number'),
+  );
+  let failed = 0;
+  for (const hook of matches) {
+    const ok = await villageApi
+      .call({ token, method: HttpMethod.DELETE, path: `/v2/webhooks/${villageApi.encodePathId(String(hook.id))}` })
+      .then(() => true)
+      .catch(() => false);
+    if (!ok) failed++;
+  }
+  return failed === 0
+    ? 'Any webhook it created for this flow was removed. Try turning the flow on again.'
+    : `${failed} webhook(s) for this flow could not be removed; delete them in Village, then turn the flow on again.`;
 }
 
 function readHeader({ headers, name }: { headers: Record<string, string> | undefined; name: string }): string | null {

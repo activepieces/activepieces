@@ -42,7 +42,7 @@ export const importRelationshipsFromList = createAction({
       selection: { mode: 'all' },
     };
     if (score !== undefined && score !== null) {
-      if (score < 0 || score > 10) {
+      if (Number.isNaN(score) || score < 0 || score > 10) {
         throw new Error('Score must be between 0 and 10.');
       }
       body['score'] = score;

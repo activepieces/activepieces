@@ -39,7 +39,7 @@ export const listSequenceLeads = createAction({
     return villageApi.call({
       token: context.auth.secret_text,
       method: HttpMethod.GET,
-      path: `/v2/sequences/${sequencePath(sequence_id)}/leads`,
+      path: `/v2/sequences/${villageApi.sequencePath(sequence_id)}/leads`,
       queryParams: {
         status: status ?? undefined,
         limit: String(villageApi.clampLimit({ value: limit, max: 100, fallback: 25 })),
@@ -49,6 +49,3 @@ export const listSequenceLeads = createAction({
   },
 });
 
-function sequencePath(id: string | undefined): string {
-  return villageApi.encodePathId(villageApi.requireText({ value: id, field: 'Sequence ID' }));
-}

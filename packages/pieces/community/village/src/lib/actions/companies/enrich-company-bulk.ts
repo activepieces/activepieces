@@ -7,7 +7,8 @@ import { villageSchemas } from '../../common/schemas';
 const MAX_IDENTIFIERS = 10;
 
 function toIdentifierType(value: string | undefined): IdentifierType | undefined {
-  return IDENTIFIER_TYPES.find((type) => type === value);
+  const wanted = value?.trim().toLowerCase();
+  return IDENTIFIER_TYPES.find((type) => type === wanted);
 }
 
 const IDENTIFIER_TYPES: IdentifierType[] = ['domain', 'linkedin_url', 'url'];

@@ -23,11 +23,8 @@ export const getSequence = createAction({
     return villageApi.call({
       token: context.auth.secret_text,
       method: HttpMethod.GET,
-      path: `/v2/sequences/${sequencePath(context.propsValue.id)}`,
+      path: `/v2/sequences/${villageApi.sequencePath(context.propsValue.id)}`,
     });
   },
 });
 
-function sequencePath(id: string | undefined): string {
-  return villageApi.encodePathId(villageApi.requireText({ value: id, field: 'Sequence ID' }));
-}

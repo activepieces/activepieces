@@ -85,7 +85,12 @@ function readVendorDetail(body: unknown): string | null {
   if (typeof body === 'string') {
     return body.trim().length > 0 ? body.trim().slice(0, 500) : null;
   }
-  if (typeof body !== 'object' || body === null || !('error' in body)) {
+  if (typeof body !== 'object' || body === null) {
+    return null;
+  }
+  if (!('error' in body)) {
+    if ('message' in body && typeof body.message === 'string') return body.message;
+    if ('detail' in body && typeof body.detail === 'string') return body.detail;
     return null;
   }
   const vendorError = body.error;
@@ -112,6 +117,9 @@ function stripQuery(path: string): string {
 
 function encodePathId(id: string): string {
   const trimmed = id.trim();
+  if (trimmed === '.' || trimmed === '..') {
+    throw new Error(`"${trimmed}" is not a valid ID.`);
+  }
   let decoded = trimmed;
   try {
     decoded = decodeURIComponent(trimmed);
@@ -138,7 +146,7 @@ function clampLimit({
   max: number;
   fallback: number;
 }): number {
-  if (value === undefined || value === null || Number.isNaN(Number(value))) {
+  if (value === undefined || value === null || String(value).trim() === '' || Number.isNaN(Number(value))) {
     return fallback;
   }
   const whole = Math.floor(Number(value));
@@ -146,6 +154,10 @@ function clampLimit({
     throw new Error(`Limit must be between 1 and ${max}.`);
   }
   return Math.min(whole, max);
+}
+
+function sequencePath(id: string | undefined): string {
+  return encodePathId(requireText({ value: id, field: 'Sequence ID' }));
 }
 
 function companyName(company: unknown): string | null {
@@ -166,10 +178,10 @@ async function collectPages<T>({
   tooManyMessage: string;
 }): Promise<T[]> {
   let cursor: string | undefined = undefined;
-  let items: T[] = [];
+  const items: T[] = [];
   for (let page = 0; page < MAX_PAGES; page++) {
     const response = await fetchPage(cursor);
-    items = [...items, ...(response.data ?? [])];
+    items.push(...(response.data ?? []));
     const next = response.pagination?.cursor;
     if (!response.pagination?.has_next_page || next === undefined || next === null || String(next) === '') {
       return items;
@@ -184,7 +196,10 @@ const MAX_PAGES = 20;
 function matchByName({ items, name }: { items: NamedItem[]; name: string }): NameMatch {
   const wanted = name.trim().toLowerCase();
   const exact = items.filter((item) => item.name.trim().toLowerCase() === wanted);
-  if (exact.length > 0) {
+  if (exact.length > 1) {
+    return { found: false, id: null, name: null, other_matches: exact.slice(0, MAX_OTHER_MATCHES) };
+  }
+  if (exact.length === 1) {
     return {
       found: true,
       id: exact[0].id,
@@ -221,6 +236,9 @@ function toArray(value: unknown): unknown[] {
 }
 
 function stringList(value: unknown): string[] {
+  if (typeof value === 'string' && !value.trim().startsWith('[') && !value.trim().startsWith('{')) {
+    return value.split(',').map((part) => part.trim()).filter((part) => part.length > 0);
+  }
   return toArray(value)
     .filter((item) => item !== undefined && item !== null)
     .map((item) => String(item).trim())
@@ -243,8 +261,12 @@ function rowNumber({ row, key }: { row: Record<string, unknown>; key: string }):
   if (typeof value === 'number') {
     return value;
   }
-  if (typeof value === 'string' && value.trim() !== '' && !Number.isNaN(Number(value))) {
-    return Number(value);
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    if (Number.isNaN(parsed)) {
+      throw new Error(`"${key}" must be a number, got "${value}".`);
+    }
+    return parsed;
   }
   return undefined;
 }
@@ -298,6 +320,7 @@ export const villageApi = {
   requireText,
   clampLimit,
   companyName,
+  sequencePath,
   matchByName,
   collectPages,
   stringList,

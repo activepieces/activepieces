@@ -41,7 +41,7 @@ export const addPersonToList = createAction({
       list_id: listId,
       identifier,
       item_id: readId(result?.item),
-      error: error === null || error === undefined ? null : JSON.stringify(error),
+      error: result === undefined ? 'Village returned no result for this item.' : error === null || error === undefined ? null : JSON.stringify(error),
     };
   },
 });

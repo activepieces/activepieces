@@ -37,7 +37,7 @@ export const addLeadToSequence = createAction({
       sequence_id: sequenceId,
       lead_id: added?.id ?? null,
       status: added?.status ?? null,
-      skipped_reason: skipped?.reason ?? null,
+      skipped_reason: skipped?.reason ?? (added === undefined ? 'Village returned neither an added nor a skipped lead.' : null),
     };
   },
 });

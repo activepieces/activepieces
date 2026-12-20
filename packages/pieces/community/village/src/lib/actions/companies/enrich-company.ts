@@ -10,7 +10,7 @@ export const enrichCompany = createAction({
   classification: 'READ',
   displayName: 'Enrich Company',
   description:
-    'Get detailed information about a company by domain, LinkedIn URL, or any URL. Returns name, website, LinkedIn URL, logo, employee count, industry, founded year, and description.',
+    'Get detailed information about a company by domain, LinkedIn URL, or any URL. Returns name, website, LinkedIn URL, logo, employee count, industry, founded year, and description. A live fetch costs Village credits; pick Cached only in Cache Mode to never be charged.',
   audience: 'both',
   aiMetadata: {
     description:
