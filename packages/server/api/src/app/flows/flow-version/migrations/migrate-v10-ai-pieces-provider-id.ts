@@ -3,11 +3,13 @@ import {
     flowStructureUtil,
     FlowVersion,
 } from '@activepieces/shared'
+import { SHIPPED_BEFORE_UPGRADES_PAGE } from './piece-moves'
 import { Migration } from '.'
 
 
 export const migrateV10AiPiecesProviderId: Migration = {
     targetSchemaVersion: '10',
+    movesPieces: SHIPPED_BEFORE_UPGRADES_PAGE,
     migrate: async (flowVersion: FlowVersion): Promise<FlowVersion> => {
         const newVersion = flowStructureUtil.transferFlow(flowVersion, (step) => {
             if (step.type !== FlowActionType.PIECE) {

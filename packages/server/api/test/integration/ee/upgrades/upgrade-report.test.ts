@@ -313,7 +313,7 @@ describe('Upgrade checks part 2', () => {
             expect(member.statusCode).toBe(StatusCodes.FORBIDDEN)
         })
 
-        it('evaluates a full report over 20k flow versions in under 60 s', async () => {
+        it('evaluates a full report over 20k flow versions, piece migrations included, in under 60 s', async () => {
             const ctx = await createTestContext(app!)
             await seedFlowVersions({ projectId: ctx.project.id, flows: 10_000 })
             feed.entries = [entry({ tag: tagAt(1), breakingChanges: [
@@ -322,7 +322,7 @@ describe('Upgrade checks part 2', () => {
                 breakingChange({ id: 'published-flows', check: { schemaVersion: 1, kind: 'rows', entity: 'flow', where: [{ op: 'notNull', column: 'publishedVersionId' }], min: 1, subject: { field: 'flowId', column: 'id' } } }),
                 breakingChange({ id: 'slack-connections', check: { schemaVersion: 1, kind: 'connections', pieceName: SLACK } }),
                 breakingChange({ id: 'postgres-floor', check: { schemaVersion: 1, kind: 'infra', probe: 'version', component: 'postgres', min: '12' } }),
-            ] })]
+            ], pieceMigrations: [{ piece: SLACK, from: '<0.10.0', to: '0.10.0' }] })]
 
             const startedAt = Date.now()
             const response = await ctx.get('/v1/upgrades/report', { target: tagAt(1) })
@@ -336,7 +336,9 @@ describe('Upgrade checks part 2', () => {
                 ['published-flows', UpgradeReportItemStatus.AFFECTED],
                 ['slack-connections', UpgradeReportItemStatus.PASS],
                 ['postgres-floor', UpgradeReportItemStatus.PASS],
+                ['built-in/piece-migrations', UpgradeReportItemStatus.AFFECTED],
             ])
+            expect(report.items[5].pieceMoves?.groups.map((group) => [group.from, group.to, group.stepCount, group.flowCount, group.steps.length])).toEqual([['0.9.0', '0.10.0', 10_000, 10_000, 100]])
             expect(new Set(report.items[0].findings.map((finding) => finding.subject.flowId)).size).toBe(10_000)
             expect(report.items[2].findings).toHaveLength(50)
             expect(report.items[2].findings[0].detail).toBe('10000 flow rows match this check')
@@ -394,7 +396,7 @@ function seededTrigger(): FlowTrigger {
     }
 }
 
-function entry({ tag, kind = ReleaseKind.MINOR, breakingChanges }: { tag: string, kind?: ReleaseKind, breakingChanges: BreakingChange[] }): ReleaseFeedEntry {
+function entry({ tag, kind = ReleaseKind.MINOR, breakingChanges, pieceMigrations = [] }: { tag: string, kind?: ReleaseKind, breakingChanges: BreakingChange[], pieceMigrations?: ReleaseFeedEntry['pieceMigrations'] }): ReleaseFeedEntry {
     return {
         tag,
         kind,
@@ -403,7 +405,7 @@ function entry({ tag, kind = ReleaseKind.MINOR, breakingChanges }: { tag: string
         imageDigest: `sha256:${'a'.repeat(64)}`,
         migrations: { blocking: 0, background: 0, breaking: [] },
         breakingChanges,
-        pieceMigrations: [],
+        pieceMigrations,
         supportedUntil: null,
     }
 }

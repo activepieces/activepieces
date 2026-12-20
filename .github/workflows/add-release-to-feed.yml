@@ -52,7 +52,7 @@ jobs:
         run: |
           git fetch --no-tags --depth=1 origin "refs/tags/$TAG:refs/tags/$TAG"
           git worktree add --detach "$RUNNER_TEMP/release-tag" "refs/tags/$TAG"
-          cp tools/scripts/check-release-migrations.ts tools/scripts/release-migrations-since.ts "$RUNNER_TEMP/release-tag/tools/scripts/"
+          cp tools/scripts/check-release-migrations.ts tools/scripts/release-migrations-since.ts tools/scripts/release-piece-migrations.ts "$RUNNER_TEMP/release-tag/tools/scripts/"
 
       - name: Setup nodejs
         if: steps.tag.outputs.release == 'true'
@@ -74,6 +74,11 @@ jobs:
           bunx turbo run build --filter=@activepieces/shared --filter=@activepieces/server-utils
           bun tools/scripts/check-release-migrations.ts "$TAG" --json > "$RUNNER_TEMP/migrations.json"
           cat "$RUNNER_TEMP/migrations.json"
+          if ! bun tools/scripts/release-piece-migrations.ts "$TAG" --feed "$GITHUB_WORKSPACE/releases.json" > "$RUNNER_TEMP/piece-migrations.json"; then
+            echo "::warning::Could not read the piece moves of the flow migrations in $TAG, so its pieceMigrations stay empty."
+            echo '[]' > "$RUNNER_TEMP/piece-migrations.json"
+          fi
+          cat "$RUNNER_TEMP/piece-migrations.json"
 
       - name: Read the image digest and release time
         if: steps.tag.outputs.release == 'true'
@@ -105,7 +110,7 @@ jobs:
           RELEASED_AT: ${{ steps.release.outputs.released_at }}
         run: |
           bun tools/scripts/breaking-changes-rollover.ts "$TAG"
-          bun tools/scripts/release-feed.ts append --tag "$TAG" --released-at "$RELEASED_AT" --digest "$DIGEST" --migrations "$(cat "$RUNNER_TEMP/migrations.json")"
+          bun tools/scripts/release-feed.ts append --tag "$TAG" --released-at "$RELEASED_AT" --digest "$DIGEST" --migrations "$(cat "$RUNNER_TEMP/migrations.json")" --piece-migrations "$(cat "$RUNNER_TEMP/piece-migrations.json")"
 
       - name: Publish release feed
         if: steps.tag.outputs.release == 'true'
@@ -139,7 +144,7 @@ jobs:
             git reset -q --hard
             git checkout -q -B "$BRANCH" FETCH_HEAD
             bun tools/scripts/breaking-changes-rollover.ts "$TAG" > /dev/null
-            bun tools/scripts/release-feed.ts append --tag "$TAG" --released-at "$RELEASED_AT" --digest "$DIGEST" --migrations "$(cat "$RUNNER_TEMP/migrations.json")"
+            bun tools/scripts/release-feed.ts append --tag "$TAG" --released-at "$RELEASED_AT" --digest "$DIGEST" --migrations "$(cat "$RUNNER_TEMP/migrations.json")" --piece-migrations "$(cat "$RUNNER_TEMP/piece-migrations.json")"
             VERIFIED=0
             bun tools/scripts/release-feed.ts pull --out "$RUNNER_TEMP/releases.current.json" || VERIFIED=$?
             if [ "$VERIFIED" = "3" ]; then

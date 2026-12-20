@@ -21,6 +21,7 @@ import dayjs from 'dayjs'
 import { FastifyBaseLogger } from 'fastify'
 import { DataSource } from 'typeorm'
 import { releaseFeedService } from '../release-feed/release-feed.service'
+import { pieceMigrationsCheck } from './built-in/piece-migrations-check'
 import { BUILT_IN_UPGRADE_CHECKS, BuiltInUpgradeCheck, BuiltInUpgradeCheckParams, StatementTimeout } from './built-in-checks'
 import { upgradeCheckEngine } from './checks/upgrade-check-engine'
 import { installMethod } from './install-method'
@@ -105,11 +106,12 @@ async function runChecks({ platformId, runningTag, entries, previous, log }: Run
         items.push(item)
     }
     const statementTimeouts = new Map<DataSource, Promise<StatementTimeout>>()
+    const pieceSteps = pieceMigrationsCheck.scanOnce({ platformId, entries: newer })
     const builtIns: UpgradeCheckRunResults['builtIns'] = []
     for (const { tag: target } of newer) {
         const targetItems: UpgradeReportItem[] = []
         for (const builtIn of BUILT_IN_UPGRADE_CHECKS) {
-            targetItems.push(...await runBuiltIn({ builtIn, params: { platformId, runningTag, runningEntry: entries.find((entry) => entry.tag === runningTag), target, entries: entriesBetween({ entries, running: runningTag, target }), log, statementTimeouts } }))
+            targetItems.push(...await runBuiltIn({ builtIn, params: { platformId, runningTag, runningEntry: entries.find((entry) => entry.tag === runningTag), target, entries: entriesBetween({ entries, running: runningTag, target }), log, statementTimeouts, pieceSteps } }))
         }
         builtIns.push({ target, items: keepPrevious({ items: targetItems, previous: previous?.builtIns.find((builtIn) => builtIn.target === target)?.items }) })
     }

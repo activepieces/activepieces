@@ -33,6 +33,7 @@ import {
   upgradesUtils,
 } from '../lib/upgrades-utils';
 
+import { PieceMigrationsRow } from './piece-migrations-row';
 import {
   BreakingChangeRow,
   ItemActions,
@@ -126,6 +127,15 @@ export function BeforeCard({
               case BeforeRowKind.STATEMENT_TIMEOUT:
                 return (
                   <StatementTimeoutRow
+                    key={id}
+                    item={row.item}
+                    open={open}
+                    onOpenChange={onOpenChange}
+                  />
+                );
+              case BeforeRowKind.PIECE_MIGRATIONS:
+                return (
+                  <PieceMigrationsRow
                     key={id}
                     item={row.item}
                     open={open}
@@ -393,6 +403,7 @@ export function rowId({ row }: { row: BeforeRow }): string {
   switch (row.kind) {
     case BeforeRowKind.BREAKING_CHANGE:
     case BeforeRowKind.STATEMENT_TIMEOUT:
+    case BeforeRowKind.PIECE_MIGRATIONS:
       return row.item.itemId;
     case BeforeRowKind.MIGRATIONS:
       return BuiltInUpgradeCheckId.MIGRATIONS;

@@ -41,6 +41,7 @@ export const ReleasePieceMigration = z.object({
     piece: z.string().min(1),
     from: z.string().min(1),
     to: z.string().min(1),
+    actions: z.array(z.string().min(1)).min(1).optional(),
 })
 
 export const ReleaseFeedEntry = z.object({
