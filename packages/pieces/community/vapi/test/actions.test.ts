@@ -274,10 +274,11 @@ describe('upload_file names', () => {
     expect(await sent('report.')).toContain('filename="report.pdf"');
   });
 
-  it('keeps a supported extension and types the file by the stored name', async () => {
+  it('keeps the real type and adds the real extension to a name with another one', async () => {
     const raw = await sent('notes.txt');
-    expect(raw).toContain('filename="notes.txt"');
-    expect(raw).toContain('Content-Type: text/plain');
+    expect(raw).toContain('filename="notes.txt.pdf"');
+    expect(raw).toContain('Content-Type: application/pdf');
+    expect(await sent('Final.PDF')).toContain('filename="Final.PDF"');
   });
 
   it('ignores inherited object keys as extensions', async () => {

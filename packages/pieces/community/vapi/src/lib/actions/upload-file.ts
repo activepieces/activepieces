@@ -20,14 +20,13 @@ const MIME_TYPES: Record<string, string> = {
   tsv: 'text/tab-separated-values',
 };
 
-function hasKnownExtension(name: string): boolean {
-  const ext = name.includes('.') ? name.split('.').pop()?.toLowerCase() : undefined;
-  return ext !== undefined && ext !== '' && Object.hasOwn(MIME_TYPES, ext);
+function hasExtension({ name, extension }: { name: string; extension: string }): boolean {
+  return name.toLowerCase().endsWith(`.${extension.replace(/^\./, '').toLowerCase()}`);
 }
 
 function mimeTypeFor({ filename, extension }: { filename: string; extension?: string }): string {
   const fromName = filename.includes('.') ? filename.split('.').pop() : undefined;
-  const candidates = [fromName, extension].map((value) => value?.trim().replace(/^\./, '').toLowerCase());
+  const candidates = [extension, fromName].map((value) => value?.trim().replace(/^\./, '').toLowerCase());
   for (const candidate of candidates) {
     if (candidate && Object.hasOwn(MIME_TYPES, candidate)) {
       return MIME_TYPES[candidate];
@@ -63,7 +62,7 @@ export const uploadFile = createAction({
     file: Property.File({ displayName: 'File', required: true }),
     fileName: Property.ShortText({
       displayName: 'File Name',
-      description: 'Optional name to store the file under, including its extension. Defaults to the original name.',
+      description: 'Optional name to store the file under. Defaults to the original name. The file keeps its real type: when the name does not end in the file\'s own extension, that extension is added.',
       required: false,
     }),
   },
@@ -73,7 +72,7 @@ export const uploadFile = createAction({
     const originalExtension = file.extension ?? (file.filename.includes('.') ? file.filename.split('.').pop() : undefined);
     const filename =
       customName && customName !== ''
-        ? !originalExtension || hasKnownExtension(customName)
+        ? !originalExtension || hasExtension({ name: customName, extension: originalExtension })
           ? customName
           : `${customName}.${originalExtension.replace(/^\./, '')}`
         : file.filename;
