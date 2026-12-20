@@ -90,9 +90,28 @@ describe('call_ended trigger', () => {
     await invoke({ fn: callEnded.onEnable, context: { ...context, isRepublish: true } });
     expect(store.data.get('vapi_call_ended_state')).toEqual(saved);
     await invoke({ fn: callEnded.onDisable, context: { ...context, isRepublish: undefined } });
-    expect(store.data.has('vapi_call_ended_state')).toBe(false);
     await invoke({ fn: callEnded.onEnable, context: { ...context, isRepublish: undefined } });
-    expect(store.data.get('vapi_call_ended_state')).toEqual({ enabledAt: T0 + 60_000, lastPollAt: T0 + 60_000, emitted: [] });
+    expect(store.data.get('vapi_call_ended_state')).toEqual(saved);
+    await invoke({ fn: callEnded.onDisable, context: { ...context, isRepublish: undefined } });
+    vi.setSystemTime(T0 + 300_000);
+    await invoke({ fn: callEnded.onEnable, context: { ...context, isRepublish: undefined } });
+    expect(store.data.get('vapi_call_ended_state')).toEqual({ enabledAt: T0 + 300_000, lastPollAt: T0 + 300_000, emitted: [] });
+    await invoke({ fn: callEnded.onDisable, context: { ...context, isRepublish: false } });
+    expect(store.data.has('vapi_call_ended_state')).toBe(false);
+  });
+
+  it('reads every call of a millisecond past 1000 by paging on createdAt', async () => {
+    const tied = new Date(T0 + 1000).toISOString();
+    const all = Array.from({ length: 2500 }, (_, i) => ({ id: `t${i}`, status: 'ended', endedAt: tied, updatedAt: tied, createdAt: new Date(T0 - i).toISOString() }));
+    vi.spyOn(httpClient, 'sendRequest').mockImplementation(async (req) => {
+      const q = req.queryParams ?? {};
+      const ge = Date.parse(String(q['updatedAtGe'])); const le = Date.parse(String(q['updatedAtLe']));
+      const before = q['createdAtLe'] ? Date.parse(String(q['createdAtLe'])) : Infinity;
+      const body = all.filter((c) => Date.parse(c.updatedAt) >= ge && Date.parse(c.updatedAt) <= le && Date.parse(c.createdAt) <= before).slice(0, Number(q['limit']));
+      return { status: 200, headers: {}, body };
+    });
+    const result = await callEndedInternals.fetchCallsUpdatedSince({ apiKey: 'k', since: T0 + 1000, until: T0 + 1001 });
+    expect(new Set(result.calls.map((c) => c['id'])).size).toBe(2500);
   });
 
   it('outputSchema covers every sampleData key', () => {

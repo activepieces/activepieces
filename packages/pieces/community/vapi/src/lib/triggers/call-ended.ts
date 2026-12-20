@@ -10,6 +10,8 @@ const LOOKBACK_MS = 10 * 60 * 1000;
 const PAGE_SIZE = 100;
 const TIED_WINDOW_LIMIT = 1000;
 const MAX_REQUESTS = 20;
+const MAX_TIED_PAGES = 10;
+const REPUBLISH_GAP_MS = 60_000;
 
 function endedAtMs(call: Record<string, unknown>): number | null {
   if (call['status'] !== 'ended' || typeof call['endedAt'] !== 'string') {
@@ -70,11 +72,13 @@ async function fetchWindow({
   from,
   to,
   limit,
+  createdBefore,
 }: {
   apiKey: string;
   from: number;
   to: number;
   limit: number;
+  createdBefore?: string;
 }): Promise<Record<string, unknown>[]> {
   const response = await vapiApi.request<unknown>({
     apiKey,
@@ -85,9 +89,46 @@ async function fetchWindow({
       updatedAtGe: new Date(from).toISOString(),
       updatedAtLe: new Date(to).toISOString(),
       limit,
+      ...(createdBefore ? { createdAtLe: createdBefore } : {}),
     },
   });
   return vapiUtils.asArray(response);
+}
+
+async function fetchTiedWindow({
+  apiKey,
+  from,
+  to,
+}: {
+  apiKey: string;
+  from: number;
+  to: number;
+}): Promise<{ calls: Record<string, unknown>[]; requests: number }> {
+  const byId = new Map<string, Record<string, unknown>>();
+  let createdBefore: string | undefined;
+  let requests = 0;
+  while (requests < MAX_TIED_PAGES) {
+    requests++;
+    const page = await fetchWindow({ apiKey, from, to, limit: TIED_WINDOW_LIMIT, createdBefore });
+    const sizeBefore = byId.size;
+    for (const call of page) {
+      const id = call['id'];
+      if (typeof id === 'string' && !byId.has(id)) {
+        byId.set(id, call);
+      }
+    }
+    const oldest = page
+      .map((call) => call['createdAt'])
+      .filter((value): value is string => typeof value === 'string')
+      .sort()[0];
+    if (page.length < TIED_WINDOW_LIMIT || byId.size === sizeBefore || oldest === undefined) {
+      return { calls: [...byId.values()], requests };
+    }
+    createdBefore = oldest;
+  }
+  throw new Error(
+    `Vapi returned more than ${MAX_TIED_PAGES * TIED_WINDOW_LIMIT} calls updated in the same millisecond; the Call Ended trigger cannot read them all.`
+  );
 }
 
 async function fetchCallsUpdatedSince({
@@ -112,8 +153,9 @@ async function fetchCallsUpdatedSince({
     requests++;
     let calls = await fetchWindow({ apiKey, from: window.from, to: window.to, limit: PAGE_SIZE });
     if (calls.length >= PAGE_SIZE && window.to - window.from < 2) {
-      requests++;
-      calls = await fetchWindow({ apiKey, from: window.from, to: window.to, limit: TIED_WINDOW_LIMIT });
+      const tied = await fetchTiedWindow({ apiKey, from: window.from, to: window.to });
+      requests += tied.requests;
+      calls = tied.calls;
     }
     if (calls.length >= PAGE_SIZE && window.to - window.from >= 2) {
       const middle = Math.floor((window.from + window.to) / 2);
@@ -131,6 +173,10 @@ async function fetchCallsUpdatedSince({
   return { calls: [...byId.values()], reachedUntil: until };
 }
 
+function isQuickReEnable({ state, now, isRepublish }: { state: CallEndedState; now: number; isRepublish: boolean | undefined }): boolean {
+  return isRepublish === undefined && state.disabledAt !== undefined && now - state.disabledAt <= REPUBLISH_GAP_MS;
+}
+
 function readState(value: unknown): CallEndedState | null {
   if (!vapiUtils.isRecord(value)) {
     return null;
@@ -139,6 +185,7 @@ function readState(value: unknown): CallEndedState | null {
   const lastPollAt = value['lastPollAt'];
   const emitted = value['emitted'];
   const resumeFrom = value['resumeFrom'];
+  const disabledAt = value['disabledAt'];
   if (typeof enabledAt !== 'number' || typeof lastPollAt !== 'number' || !Array.isArray(emitted)) {
     return null;
   }
@@ -146,6 +193,7 @@ function readState(value: unknown): CallEndedState | null {
     enabledAt,
     lastPollAt,
     ...(typeof resumeFrom === 'number' ? { resumeFrom } : {}),
+    ...(typeof disabledAt === 'number' ? { disabledAt } : {}),
     emitted: emitted.flatMap((entry) =>
       vapiUtils.isRecord(entry) && typeof entry['id'] === 'string' && typeof entry['endedAt'] === 'number'
         ? [{ id: entry['id'], endedAt: entry['endedAt'] }]
@@ -190,7 +238,8 @@ export const callEnded = createTrigger({
   async onEnable(context) {
     const now = Date.now();
     const existing = readState(await context.store.get(STATE_KEY));
-    if (existing !== null && context.isRepublish === true) {
+    if (existing !== null && (context.isRepublish === true || isQuickReEnable({ state: existing, now, isRepublish: context.isRepublish }))) {
+      await context.store.put(STATE_KEY, { enabledAt: existing.enabledAt, lastPollAt: existing.lastPollAt, ...(existing.resumeFrom !== undefined ? { resumeFrom: existing.resumeFrom } : {}), emitted: existing.emitted });
       return;
     }
     const state: CallEndedState = { enabledAt: now, lastPollAt: now, emitted: [] };
@@ -200,7 +249,12 @@ export const callEnded = createTrigger({
     if (context.isRepublish === true) {
       return;
     }
-    await context.store.delete(STATE_KEY);
+    const existing = readState(await context.store.get(STATE_KEY));
+    if (existing === null || context.isRepublish === false) {
+      await context.store.delete(STATE_KEY);
+      return;
+    }
+    await context.store.put(STATE_KEY, { ...existing, disabledAt: Date.now() });
   },
   async test(context) {
     const response = await vapiApi.request<unknown>({
@@ -240,5 +294,6 @@ export type CallEndedState = {
   enabledAt: number;
   lastPollAt: number;
   resumeFrom?: number;
+  disabledAt?: number;
   emitted: { id: string; endedAt: number }[];
 };
