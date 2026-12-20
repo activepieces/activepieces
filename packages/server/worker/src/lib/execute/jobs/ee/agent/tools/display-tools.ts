@@ -2,7 +2,7 @@ import { isNil, isObject, spreadIfDefined, tryCatch } from '@activepieces/core-u
 import { AppConnectionStatus, pickDefaultConnectionExternalId } from '@activepieces/shared'
 import { tool, ToolExecutionOptions, ToolSet } from 'ai'
 import { z } from 'zod'
-import { GateDecision, gateNoResponseMessage, normalizePieceName, questionTextSchema, questionTitleSchema, richOptionSchema, stableStringify } from './tool-primitives'
+import { futureOnlySchema, GateDecision, gateNoResponseMessage, normalizePieceName, questionTextSchema, questionTitleSchema, richOptionSchema, stableStringify } from './tool-primitives'
 
 export function createDisplayTools({ waitForApproval, displayToolTimeoutMs, onConnectionSelected, onConnectorReconnected, onGateOpened, accountAlreadyChosenFor, connectionChosenEarlierFor, pieceNeedsNoConnection, autoPickedConnectionFor }: {
     waitForApproval: (params: { gateId: string, timeoutMs?: number }) => Promise<GateDecision>
@@ -154,7 +154,7 @@ export function createDisplayTools({ waitForApproval, displayToolTimeoutMs, onCo
         }),
 
         ap_show_connection_picker: tool({
-            description: 'The connection card for a piece. Call it directly, with no separate auth check first: it checks the piece itself and answers "needs no connection" for pieces without auth, reuses an account already picked in this conversation, and otherwise shows the card. The card lists every account the user has for that piece, pre-selects one, and offers to connect a new account, so it covers zero, one, or many existing connections. Just provide the piece name; the system manages connection details. It returns the chosen connection\'s `connectionExternalId` — pass that exact value as `auth` to ap_get_piece_props / ap_resolve_property_options / ap_execute_action (never guess or use the label). After the user picks or connects, briefly confirm the account chosen. If they dismiss without selecting, do not pick a connection on their behalf.',
+            description: 'The connection card for a piece. Call it directly, with no separate auth check first: it checks the piece itself and answers "needs no connection" for pieces without auth, reuses an account already picked in this conversation, and otherwise shows the card. The card lists every account the user has for that piece, pre-selects one, and offers to connect a new account, so it covers zero, one, or many existing connections. One card per app: when the work needs several apps, call this once for EACH of them in the SAME step (parallel calls, after you know every app the work uses), never one app now and the next one later. Just provide the piece name; the system manages connection details. It returns the chosen connection\'s `connectionExternalId` — pass that exact value as `auth` to ap_get_piece_props / ap_resolve_property_chain / ap_execute_action (never guess or use the label). After the user picks or connects, briefly confirm the account chosen. If they dismiss without selecting, do not pick a connection on their behalf.',
             inputSchema: z.object({
                 piece: z.string().min(1).describe('Piece short name'),
                 displayName: z.string().describe('Human-readable piece name'),
@@ -208,11 +208,13 @@ export function createDisplayTools({ waitForApproval, displayToolTimeoutMs, onCo
                         type: z.literal('date'),
                         title: questionTitleSchema,
                         question: questionTextSchema,
+                        futureOnly: futureOnlySchema,
                     }),
                     z.object({
                         type: z.literal('date_range'),
                         title: questionTitleSchema,
                         question: questionTextSchema,
+                        futureOnly: futureOnlySchema,
                     }),
                     z.object({
                         type: z.literal('time'),
@@ -227,7 +229,7 @@ export function createDisplayTools({ waitForApproval, displayToolTimeoutMs, onCo
                         max: z.number().describe('Maximum value'),
                         step: z.number().optional().describe('Step increment (default 1)'),
                         unit: z.string().optional().describe('Short unit suffix shown next to the value, e.g. "%", "min", "items"'),
-                        defaultValue: z.number().optional().describe('Initial value (defaults to the midpoint)'),
+                        defaultValue: z.number().optional().describe('Initial value (defaults to min)'),
                     }),
                     z.object({
                         type: z.literal('color'),

@@ -25,6 +25,10 @@ import { PasswordRequirementsList } from '@/features/authentication/components/p
 import { passwordValidation } from '@/features/authentication/utils/password-validation-utils';
 
 import { authMutations } from '../hooks/auth-hooks';
+import { captchaUtils } from '../utils/captcha-utils';
+
+import { TurnstileWidget } from './auth-landing/turnstile-widget';
+import { useCaptcha } from './auth-landing/use-captcha';
 
 const ChangePasswordForm = () => {
   const navigate = useNavigate();
@@ -32,6 +36,7 @@ const ChangePasswordForm = () => {
   const [serverError, setServerError] = useState('');
   const [isPasswordFocused, setPasswordFocused] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const captcha = useCaptcha({ surface: 'password-reset' });
   const form = useForm<{
     otp: string;
     identityId: string;
@@ -53,14 +58,18 @@ const ChangePasswordForm = () => {
     },
     onError: (error) => {
       setServerError(
-        t('Your password reset request has expired, please request a new one'),
+        captchaUtils.isRejection(error)
+          ? captchaUtils.rejectionMessage()
+          : t(
+              'Your password reset request has expired, please request a new one',
+            ),
       );
       console.error(error);
     },
   });
 
   const onSubmit: SubmitHandler<ResetPasswordRequestBody> = (data) => {
-    mutate(data);
+    mutate({ ...data, captchaToken: captcha.take() });
   };
 
   return (
@@ -107,14 +116,16 @@ const ChangePasswordForm = () => {
                       />
                     </PopoverContent>
                   </Popover>
-                  <FormMessage />
+                  <FormMessage data-testid="reset-password-error" />
                 </FormItem>
               )}
             />
             {serverError && <FormMessage>{serverError}</FormMessage>}
+            <TurnstileWidget {...captcha.widgetProps} />
             <Button
               className="w-full mt-2"
               loading={isPending}
+              disabled={captcha.blocked}
               data-testid="reset-password-confirm"
               onClick={(e) => form.handleSubmit(onSubmit)(e)}
             >

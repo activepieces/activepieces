@@ -1,4 +1,4 @@
-import { createTrigger, Property, TriggerStrategy } from '@activepieces/pieces-framework';
+import { createTrigger, MarkdownVariant, Property, TriggerStrategy } from '@activepieces/pieces-framework';
 import { odooAuth } from '../auth';
 import { odooApps } from '../common/app-fields';
 import { OdooClient } from '../common/client';
@@ -34,8 +34,7 @@ export const newSalesOrderTrigger = createTrigger({
   props: {
     order_state: Property.StaticDropdown({
       displayName: 'Fire On',
-      description:
-        'Orders confirmed after the trigger was turned on, or new quotations. Only orders confirmed with the Confirm button (action_confirm) fire; orders set to confirmed by a direct state write or an import keep their old order date and do not fire.',
+      description: 'Which event starts the flow.',
       required: false,
       defaultValue: 'sale',
       options: {
@@ -44,6 +43,11 @@ export const newSalesOrderTrigger = createTrigger({
           { label: 'New quotation', value: 'draft' },
         ],
       },
+    }),
+    order_help: Property.MarkDown({
+      value:
+        '"Order confirmed" fires for orders confirmed with the Confirm button after the trigger was turned on. Orders confirmed by an import keep their old date and do not fire.',
+      variant: MarkdownVariant.INFO,
     }),
   },
   outputSchema: saleOrderOutputSchema,

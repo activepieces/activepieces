@@ -1,6 +1,6 @@
-import { createAction } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { SoftrAuth } from '../common/auth';
-import { databaseIdDropdown, recordIdField, tableFields, tableIdDropdown } from '../common/props';
+import { databaseIdHalfDropdown, recordIdField, tableFieldsForUpdate, tableIdHalfDropdown } from '../common/props';
 import { softrRecords } from '../common/records';
 import { softrOutputSchemas } from '../output-schemas';
 
@@ -17,11 +17,19 @@ export const updateDatabaseRecord = createAction({
 		idempotent: true,
 	},
 	props: {
-		databaseId: databaseIdDropdown,
-		tableId: tableIdDropdown,
+		databaseId: databaseIdHalfDropdown,
+		tableId: tableIdHalfDropdown,
 		recordId: recordIdField,
-		fields: tableFields,
+		fieldsInfo: Property.MarkDown({
+			value: 'Fields left empty keep their current value.',
+			variant: MarkdownVariant.INFO,
+		}),
+		fields: tableFieldsForUpdate,
 	},
+	propertyGroups: [
+		{ key: 'record', display: 'section', label: 'Record', icon: 'inbox', props: ['databaseId', 'tableId', 'recordId'] },
+		{ key: 'fields', display: 'section', label: 'Fields', icon: 'text', props: ['fieldsInfo', 'fields'] },
+	],
 	outputSchema: softrOutputSchemas.record,
 	async run({ auth, propsValue }) {
 		const recordId = propsValue.recordId.trim();

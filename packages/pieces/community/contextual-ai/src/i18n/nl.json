@@ -1,5 +1,6 @@
 {
   "Integrate with Contextual AI to automate document processing and AI workflows": "Integreer met Contextuele AI om documentverwerking en AI workflows te automatiseren",
+  "Connection": "Koppeling",
   "API Key": "API Sleutel",
   "Base URL": "Basis URL",
   "Your Contextual AI API key": "Uw Contextuele AI API-sleutel",
@@ -85,6 +86,8 @@
   "Standard (complex documents)": "Standaard (complexe documenten)",
   "Concise": "Concise",
   "Detailed (beta)": "Gedetailleerd (bèta)",
+  "Email": "E-mail",
+  "Email address of the user to invite": "E-mailadres van de gebruiker om uit te nodigen",
   "New Agent": "Nieuwe medewerker",
   "Triggers when a new Contextual AI agent is created": "Triggert wanneer een nieuwe Contextuele AI agent wordt gemaakt"
 }

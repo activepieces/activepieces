@@ -1,4 +1,5 @@
 {
+  "Connection": "Conexión",
   "Subdomain": "Subdominio",
   "API Key": "Clave API",
   "Your ClickFunnels subdomain (e.g., if your URL is https://mycompany.myclickfunnels.com, enter \"mycompany\").": "Su subdominio ClickFunnels (por ejemplo, si su URL es https://mycompany.myclickfunnels.com, introduzca \"mycompany\").",
@@ -41,8 +42,8 @@
   "Body Type": "Tipo de cuerpo",
   "Body": "Cuerpo",
   "Response is Binary": "¿Respuesta es binaria?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Devolver error como salida",
+  "Timeout": "Tiempo agotado",
   "Follow redirects": "Seguir redirecciones",
   "The name or title of the opportunity.": "El nombre o el título de la oportunidad.",
   "Select the team": "Seleccione el equipo",

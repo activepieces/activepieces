@@ -24,9 +24,65 @@ export const eventOutputSchema: OutputSchema = {
       "label": "Event Type"
     },
     {
+      "key": "description",
+      "label": "Description"
+    },
+    {
+      "key": "location",
+      "label": "Location"
+    },
+    {
+      "key": "hangoutLink",
+      "label": "Google Meet Link",
+      "format": "url"
+    },
+    {
+      "key": "recurringEventId",
+      "label": "Recurring Event ID"
+    },
+    {
+      "key": "attendees",
+      "label": "Guests",
+      "labelKey": "email",
+      "listItems": [
+        {
+          "key": "email",
+          "label": "Email",
+          "format": "email"
+        },
+        {
+          "key": "displayName",
+          "label": "Name"
+        },
+        {
+          "key": "responseStatus",
+          "label": "Response"
+        },
+        {
+          "key": "optional",
+          "label": "Optional",
+          "format": "boolean"
+        },
+        {
+          "key": "organizer",
+          "label": "Is Organizer",
+          "format": "boolean"
+        },
+        {
+          "key": "self",
+          "label": "Is Connected Account",
+          "format": "boolean"
+        }
+      ]
+    },
+    {
       "key": "start",
       "label": "Start",
       "children": [
+        {
+          "key": "date",
+          "label": "Start Date (all-day)"
+        },
         {
           "key": "dateTime",
           "label": "Start Time",
@@ -42,6 +98,10 @@ export const eventOutputSchema: OutputSchema = {
       "key": "end",
       "label": "End",
       "children": [
+        {
+          "key": "date",
+          "label": "End Date (all-day)"
+        },
         {
           "key": "dateTime",
           "label": "End Time",
@@ -158,6 +218,20 @@ export const getEventsActionOutputSchema: OutputSchema = {
     {
       "key": "status",
       "label": "Status Code"
+    },
+    {
+      "key": "truncated",
+      "label": "Truncated"
+    },
+    {
+      "key": "nextPageToken",
+      "label": "Next Page Token",
+      "value": "body.nextPageToken"
+    },
+    {
+      "key": "nextSyncToken",
+      "label": "Next Sync Token",
+      "value": "body.nextSyncToken"
     },
     {
       "key": "summary",
@@ -523,6 +597,60 @@ export const listCalendarsActionOutputSchema: OutputSchema = {
 export const listSettingsActionOutputSchema: OutputSchema = {
   "fields": [
     {
+      "key": "settings",
+      "label": "Settings by ID",
+      "children": [
+        {
+          "key": "timezone",
+          "label": "Time Zone"
+        },
+        {
+          "key": "locale",
+          "label": "Locale"
+        },
+        {
+          "key": "weekStart",
+          "label": "Week Start"
+        },
+        {
+          "key": "format24HourTime",
+          "label": "24-Hour Time Format"
+        },
+        {
+          "key": "dateFieldOrder",
+          "label": "Date Field Order"
+        },
+        {
+          "key": "defaultEventLength",
+          "label": "Default Event Length (minutes)"
+        },
+        {
+          "key": "hideWeekends",
+          "label": "Hide Weekends"
+        },
+        {
+          "key": "hideInvitations",
+          "label": "Hide Invitations"
+        },
+        {
+          "key": "showDeclinedEvents",
+          "label": "Show Declined Events"
+        },
+        {
+          "key": "useKeyboardShortcuts",
+          "label": "Use Keyboard Shortcuts"
+        },
+        {
+          "key": "remindOnRespondedEventsOnly",
+          "label": "Remind Only on Responded Events"
+        },
+        {
+          "key": "autoAddHangouts",
+          "label": "Auto-Add Video Calls"
+        }
+      ]
+    },
+    {
       "key": "items",
       "label": "Settings",
       "labelKey": "id",
@@ -730,6 +858,22 @@ export const searchEventsAllCalendarsActionOutputSchema: OutputSchema = {
       "key": "calendars_searched",
       "label": "Calendars Searched",
       "format": "number"
+    },
+    {
+      "key": "skipped_calendars",
+      "label": "Skipped Calendars",
+      "labelKey": "calendarId",
+      "listItems": [
+        {
+          "key": "calendarId",
+          "label": "Calendar ID"
+        },
+        {
+          "key": "status",
+          "label": "HTTP Status",
+          "format": "number"
+        }
+      ]
     },
     {
       "key": "warning",

@@ -41,17 +41,28 @@ async function listCreatedAfter({
   propsValue: NewRecordProps;
   createdAfter: number | null;
 }): Promise<{ record: AirtableRawRecord; createdMs: number }[]> {
-  const records = await airtableCommon.selectRecords({
-    token: auth.secret_text,
-    baseId: propsValue.base,
-    tableId: propsValue.tableId,
-    params: {
-      ...(isNil(createdAfter)
-        ? {}
-        : { filterByFormula: createdAfterFormula(createdAfter) }),
-      ...(propsValue.viewId ? { view: propsValue.viewId } : {}),
-    },
-  });
+  const records = await airtableCommon
+    .selectRecords({
+      token: auth.secret_text,
+      baseId: propsValue.base,
+      tableId: propsValue.tableId,
+      params: {
+        ...(isNil(createdAfter)
+          ? {}
+          : { filterByFormula: createdAfterFormula(createdAfter) }),
+        ...(propsValue.viewId ? { view: propsValue.viewId } : {}),
+      },
+    })
+    .catch((error: unknown) =>
+      airtableCommon.explainTableFailure({
+        error,
+        token: auth.secret_text,
+        baseId: propsValue.base,
+        tableId: propsValue.tableId,
+        action: 'list the records',
+        rateLimitRetries: airtableCommon.triggerRateLimitRetries,
+      })
+    );
   return records
     .map((record) => ({ record, createdMs: Date.parse(record.createdTime) }))
     .filter(({ createdMs }) => Number.isFinite(createdMs));

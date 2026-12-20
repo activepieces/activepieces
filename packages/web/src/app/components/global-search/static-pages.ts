@@ -1,9 +1,8 @@
-import { isNil } from '@activepieces/core-utils';
 import { ApEdition } from '@activepieces/shared';
 import { type ComponentType } from 'react';
 
 import { BotIcon } from '@/components/icons/bot';
-import { ChartLineIcon } from '@/components/icons/chart-line';
+import { ChartColumnBigIcon } from '@/components/icons/chart-column-big';
 import { CompassIcon } from '@/components/icons/compass';
 import { ConnectIcon } from '@/components/icons/connect';
 import { FileHeartIcon } from '@/components/icons/file-heart';
@@ -31,7 +30,6 @@ export type StaticPage = {
   href: string;
   icon: ComponentType<{ className?: string; size?: number }>;
   requiresPlatformAdmin?: boolean;
-  requiresEdition?: ApEdition;
   hiddenOnEdition?: ApEdition;
 };
 
@@ -47,12 +45,6 @@ export const STATIC_PAGES: StaticPage[] = [
     label: 'Explore Templates',
     href: '/templates',
     icon: CompassIcon,
-  },
-  {
-    id: 'page-impact',
-    label: 'Impact',
-    href: '/impact',
-    icon: ChartLineIcon,
   },
   {
     id: 'page-mcp',
@@ -88,7 +80,7 @@ export const STATIC_PAGES: StaticPage[] = [
     href: '/platform/ai/tiers',
     icon: BotIcon,
     requiresPlatformAdmin: true,
-    requiresEdition: ApEdition.CLOUD,
+    hiddenOnEdition: ApEdition.COMMUNITY,
   },
   {
     id: 'page-platform-ai-capabilities',
@@ -152,6 +144,13 @@ export const STATIC_PAGES: StaticPage[] = [
     label: 'Platform Admin — Templates',
     href: '/platform/templates',
     icon: LayoutGridIcon,
+    requiresPlatformAdmin: true,
+  },
+  {
+    id: 'page-platform-analytics',
+    label: 'Platform Admin — Analytics',
+    href: '/platform/analytics',
+    icon: ChartColumnBigIcon,
     requiresPlatformAdmin: true,
   },
   {
@@ -272,9 +271,24 @@ function isVisible({
 }): boolean {
   return (
     (!page.requiresPlatformAdmin || isPlatformAdmin) &&
-    (isNil(page.requiresEdition) || page.requiresEdition === edition) &&
     page.hiddenOnEdition !== edition
   );
 }
 
-export const staticPageUtils = { isVisible };
+function isVisibleInHistory({
+  entry,
+  isPlatformAdmin,
+  edition,
+}: {
+  entry: { id: string; type: string };
+  isPlatformAdmin: boolean;
+  edition: ApEdition | null;
+}): boolean {
+  if (entry.type !== 'page') {
+    return true;
+  }
+  const page = STATIC_PAGES.find((candidate) => candidate.id === entry.id);
+  return page !== undefined && isVisible({ page, isPlatformAdmin, edition });
+}
+
+export const staticPageUtils = { isVisible, isVisibleInHistory };

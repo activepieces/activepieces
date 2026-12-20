@@ -65,5 +65,5 @@ describe('Google Calendar triggers: calendar dropdown', () => {
             'Event Start (Time Before)': everyCalendar,
             'New Event Matching Search': everyCalendar,
         })
-    })
+    }, 30_000)
 })

@@ -16,7 +16,7 @@ export const rateLimitModule: FastifyPluginAsyncZod = FastifyPlugin(
             await app.register(RateLimitPlugin, {
                 global: false,
                 keyGenerator: (req) => networkUtils.extractClientRealIp(req, system.get(AppSystemProp.CLIENT_REAL_IP_HEADER)),
-                redis: await redisConnections.create(),
+                redis: await redisConnections.createWithErrorLog(),
             })
         }
     },
@@ -43,4 +43,18 @@ export const eventDestinationTestRateLimit: RateLimitOptions = {
     timeWindow: '1 minute',
     hook: 'preHandler',
     keyGenerator: (req) => `event-destination-test:${req.principal.id}`,
+}
+
+export const emailChangeRateLimit: RateLimitOptions = {
+    max: 10,
+    timeWindow: '10 minutes',
+    hook: 'preHandler',
+    keyGenerator: (req) => `email-change:${req.principal.id}`,
+}
+
+export const emailChangeCheckRateLimit: RateLimitOptions = {
+    max: 60,
+    timeWindow: '1 minute',
+    hook: 'preHandler',
+    keyGenerator: (req) => `email-change-check:${req.principal.id}`,
 }

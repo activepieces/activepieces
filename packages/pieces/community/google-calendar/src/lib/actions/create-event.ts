@@ -82,6 +82,29 @@ export const createEventProps = {
     defaultValue: false,
     required: false,
   }),
+  reminders: Property.Array({
+    displayName: 'Reminders',
+    description: 'Up to 5 reminders. Leave empty to use the calendar\'s default reminders.',
+    required: false,
+    properties: {
+      method: Property.StaticDropdown({
+        displayName: 'Method',
+        required: true,
+        defaultValue: 'popup',
+        options: {
+          options: [
+            { label: 'Popup', value: 'popup' },
+            { label: 'Email', value: 'email' },
+          ],
+        },
+      }),
+      minutes: Property.Number({
+        displayName: 'Minutes Before',
+        description: 'Between 0 and 40320 (4 weeks).',
+        required: true,
+      }),
+    },
+  }),
 };
 
 export async function runCreateEvent(
@@ -100,7 +123,10 @@ export async function runCreateEvent(
     guests_can_invite_others: guestsCanInviteOthers,
     guests_can_see_other_guests: guestsCanSeeOtherGuests,
     create_meet_link: createMeetLink,
+    reminders,
   } = context.propsValue;
+
+  const reminderOverrides = (reminders ?? []).filter(isReminderInput);
 
   const start = {
     dateTime: dayjs(start_date_time).format('YYYY-MM-DDTHH:mm:ss.sssZ'),
@@ -143,6 +169,9 @@ export async function runCreateEvent(
     guestsCanInviteOthers,
     guestsCanModify,
     guestsCanSeeOtherGuests,
+    ...(reminderOverrides.length > 0
+      ? { reminders: { useDefault: false, overrides: reminderOverrides } }
+      : {}),
   };
 
   if (createMeetLink) {
@@ -166,13 +195,26 @@ export async function runCreateEvent(
   return response.data;
 }
 
+function isReminderInput(
+  item: unknown
+): item is { method: string; minutes: number } {
+  return (
+    typeof item === 'object' &&
+    item !== null &&
+    'method' in item &&
+    typeof item.method === 'string' &&
+    'minutes' in item &&
+    typeof item.minutes === 'number'
+  );
+}
+
 export const createEvent = createAction({
   auth: googleCalendarAuth,
   name: 'create_google_calendar_event',
   classification: 'WRITE',
   description: 'Creates an event with a title, time, guests and options.',
   audience: 'human',
-  aiMetadata: { description: 'Creates a Google Calendar event with structured fields (title, start/end times, location, description, attendees, color, guest permissions) and can optionally attach a Google Meet link. Use this when you have explicit event details; choose Create Quick Event instead when working from a single natural-language phrase. Requires a title and start time (end defaults to 30 minutes after start). Not idempotent: each call creates a new event.', idempotent: false },
+  aiMetadata: { description: 'Creates a Google Calendar event with structured fields (title, start/end times, location, description, attendees, color, guest permissions, reminders) and can optionally attach a Google Meet link. Use this when you have explicit event details; choose Create Quick Event instead when working from a single natural-language phrase. Requires a title and start time (end defaults to 30 minutes after start). Not idempotent: each call creates a new event.', idempotent: false },
   displayName: 'Create Event',
   propertyGroups: [
     {
@@ -195,6 +237,13 @@ export const createEvent = createAction({
       label: 'Guests',
       icon: 'users',
       props: ['attendees', 'send_notifications', 'create_meet_link'],
+    },
+    {
+      key: 'reminders',
+      display: 'section',
+      label: 'Reminders',
+      icon: 'bell',
+      props: ['reminders'],
     },
   ],
   props: createEventProps,

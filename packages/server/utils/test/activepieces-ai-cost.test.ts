@@ -179,6 +179,32 @@ describe('what a model call reports back for billing', () => {
         expect(reported[0].call).toMatchObject({ inputTokens: 9, outputTokens: 4 })
     })
 
+    it.each([
+        { label: 'a number', cost: 0.0031, expected: 0.0031 },
+        { label: 'a numeric string', cost: '0.0031', expected: 0.0031 },
+        { label: 'null', cost: null, expected: undefined },
+        { label: 'an empty string', cost: '', expected: undefined },
+    ])('records the cost a Vercel AI Gateway key reports as $label', async ({ cost, expected }) => {
+        const model = activepiecesAiCost.billedLanguageModel({
+            model: modelReturning({
+                content: [],
+                finishReason: 'stop',
+                usage: { inputTokens: { total: 7 }, outputTokens: { total: 3 } },
+                response: { id: 'gen_01' },
+                providerMetadata: { gateway: { cost, generationId: 'gen_01' } },
+            }),
+            provider: AIProviderName.VERCEL_GATEWAY,
+            modelId: 'anthropic/claude-haiku-4.5',
+            billing: BILLING,
+            charge: chargeFor({ provider: AIProviderName.VERCEL_GATEWAY }),
+        })
+
+        await generateWith(model)
+
+        expect(reported).toHaveLength(1)
+        expect(reported[0].call).toMatchObject({ charge: AiChargeBasis.FIXED_CREDITS, observedCostUsd: expected })
+    })
+
     it('bills a call on the customer own key at one fixed credit, whatever it cost us', async () => {
         const model = activepiecesAiCost.billedLanguageModel({
             model: modelReturning({
@@ -418,7 +444,7 @@ describe('what a model call reports back for billing', () => {
         })
     })
 
-    it('keeps the cost a LiteLLM gateway puts in its response header, only for custom providers', async () => {
+    it('keeps the cost a LiteLLM gateway puts in its response header, only for custom and litellm providers', async () => {
         const response = { id: 'resp-litellm', headers: { 'x-litellm-response-cost': '0.0031' } }
         const custom = activepiecesAiCost.billedLanguageModel({
             model: modelReturning({ content: [], finishReason: 'stop', usage: { inputTokens: { total: 7 }, outputTokens: { total: 1 } }, response }),
@@ -435,10 +461,19 @@ describe('what a model call reports back for billing', () => {
             charge: chargeFor({ provider: AIProviderName.OPENAI }),
         })
 
+        const litellm = activepiecesAiCost.billedLanguageModel({
+            model: modelReturning({ content: [], finishReason: 'stop', usage: {}, response }),
+            provider: AIProviderName.LITELLM,
+            modelId: 'prod-smart',
+            billing: BILLING,
+            charge: chargeFor({ provider: AIProviderName.LITELLM }),
+        })
+
         await generateWith(custom)
         await generateWith(openAi)
+        await generateWith(litellm)
 
-        expect(reported.map((event) => event.call.observedCostUsd)).toEqual([0.0031, undefined])
+        expect(reported.map((event) => event.call.observedCostUsd)).toEqual([0.0031, undefined, 0.0031])
     })
 
     it('still bills a managed call on cost when the turn carries the own-key credit, since we pay per call either way', async () => {

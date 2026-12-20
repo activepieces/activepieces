@@ -22,8 +22,9 @@ export const duplicateLinkAction = createAction({
   props: {
     linkId: shortIoAiProps.linkId(),
     path: Property.ShortText({
-      displayName: 'New Path (Slug)',
-      description: 'Slug for the copy, e.g. spring-sale-email. Empty = Short.io generates one.',
+      displayName: 'New Path',
+      description: 'Ending for the copy. Empty: Short.io picks one.',
+      placeholder: 'spring-sale-email',
       required: false,
     }),
   },

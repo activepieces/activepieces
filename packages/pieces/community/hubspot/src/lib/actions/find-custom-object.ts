@@ -6,6 +6,7 @@ import { customObjectDropdown, customObjectPropertiesDropdown } from '../common/
 import { FilterOperatorEnum } from '../common/types';
 import { MAX_SEARCH_PAGE_SIZE } from '../common/constants';
 import { customObjectSearchOutputSchema } from '../output-schemas';
+import { propertyList } from '../common/property-list';
 
 export const findCustomObjectAction = createAction({
 	auth: hubspotAuth,
@@ -76,18 +77,7 @@ Pick more under **Advanced**.`,
 		const additionalPropertiesToRetrieve =
 			context.propsValue.additionalPropertiesToRetrieve?.['values'];
 
-		let propertiesToRetrieve;
-
-		try {
-			if (Array.isArray(additionalPropertiesToRetrieve)) {
-				propertiesToRetrieve = additionalPropertiesToRetrieve;
-			}
-			if (typeof additionalPropertiesToRetrieve === 'string') {
-				propertiesToRetrieve = JSON.parse(additionalPropertiesToRetrieve as string);
-			}
-		} catch (error) {
-			propertiesToRetrieve = [];
-		}
+		const propertiesToRetrieve = propertyList.parse(additionalPropertiesToRetrieve);
 
 		const filters = [
 			{
@@ -96,6 +86,10 @@ Pick more under **Advanced**.`,
 				value: firstSearchPropertyValue,
 			},
 		];
+
+		if (secondSearchPropertyName && (secondSearchPropertyValue === undefined || secondSearchPropertyValue === null || String(secondSearchPropertyValue).trim() === '')) {
+			throw new Error(`Second Search Property Value is empty while Second Search Property "${secondSearchPropertyName}" is set. Provide a value or clear the second property.`);
+		}
 
 		if (secondSearchPropertyName && secondSearchPropertyValue) {
 			filters.push({

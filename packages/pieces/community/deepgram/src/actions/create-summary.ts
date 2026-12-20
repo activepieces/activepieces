@@ -1,7 +1,7 @@
 import { Property, createAction } from '@activepieces/pieces-framework';
 import { deepgramAudio } from '../common/audio';
 import { deepgramAuth } from '../common/auth';
-import { LANG_OPTIONS } from '../common/constants';
+import { ENGLISH_LANG_OPTIONS } from '../common/constants';
 import { deepgramProps } from '../common/props';
 import { deepgramTranscript } from '../common/transcript';
 
@@ -25,21 +25,21 @@ export const createSummaryAction = createAction({
     }),
     model: deepgramProps.sttModel({
       description:
-        'Leave empty for nova (Nova-1). For better accuracy choose nova-3-general.',
+        'Empty: nova (Nova-1). Pick nova-3-general for better accuracy.',
     }),
     language: Property.StaticDropdown({
       displayName: 'Language',
       required: false,
-      description:
-        'Summaries are only available for English (en, en-US, en-GB, en-AU, en-IN, en-NZ). Leave empty for en.',
+      description: 'Summaries are English only. Empty means en.',
       options: {
         disabled: false,
-        options: LANG_OPTIONS,
+        options: ENGLISH_LANG_OPTIONS,
       },
     }),
     fallbackToTranscript: Property.Checkbox({
       displayName: 'Fallback to Full Transcript',
-      description: 'Return full transcript if summary is not available.',
+      description:
+        'Return the transcript instead of failing when no summary comes back.',
       required: false,
       defaultValue: true,
     }),

@@ -38,7 +38,7 @@ export const nuelink = createPiece({
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/nuelink.png',
   categories: [PieceCategory.CONTENT_AND_FILES, PieceCategory.MARKETING],
-  authors: ['AouladLahceneOussama'],
+  authors: ['AouladLahceneOussama', 'Talaljaber'],
   actions: [
     createCollectionPost,
     updatePost,

@@ -7,26 +7,29 @@ export const googleSearchApi = createAction({
   name: 'google_search_api',
   classification: 'SEARCH',
   displayName: 'Google Search',
-  description: 'Retrieves search result data for any query.',
+  description: 'Get Google search results for a query.',
   audience: 'both',
   aiMetadata: { description: 'Runs a Google web search through Scrapeless and returns the structured results (organic listings, etc.) for a given query. Choose this to programmatically fetch live Google search results when you need ranked web matches rather than scraping a specific page; supports Google advanced operators (site:, inurl:, intitle:) inside the query and optional language/country localization. Read-only and idempotent: the same query returns the same results with no side effects.', idempotent: true },
 
   props: {
     q: Property.ShortText({
       displayName: 'Search Query',
-      description: 'Parameter defines the query you want to search. You can use anything that you would use in a regular Google search. e.g. inurl:, site:, intitle:. We also support advanced search query parameters such as as_dt and as_eq.',
+      description: 'Works like the Google search box, including site: and intitle:.',
+      placeholder: 'coffee site:example.com',
       defaultValue: 'coffee',
       required: true,
     }),
     hl: Property.ShortText({
       displayName: 'Language',
-      description: "Parameter defines the language to use for the Google search. It's a two-letter language code. (e.g., en for English, es for Spanish, or fr for French).",
+      description: 'Two-letter language code, such as en or fr.',
+      placeholder: 'en',
       defaultValue: 'en',
       required: false,
     }),
     gl: Property.ShortText({
       displayName: 'Country',
-      description: "Parameter defines the country to use for the Google search. It's a two-letter country code. (e.g., us for the United States, uk for United Kingdom, or fr for France).",
+      description: 'Two-letter country code, such as us or fr.',
+      placeholder: 'us',
       defaultValue: 'us',
       required: false,
     }),

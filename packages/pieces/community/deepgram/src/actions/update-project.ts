@@ -1,5 +1,9 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  MarkdownVariant,
+  Property,
+} from '@activepieces/pieces-framework';
 import { deepgramAuth } from '../common/auth';
 import { DEEPGRAM_TIMEOUTS, deepgramClient } from '../common/client';
 import { deepgramProjects } from '../common/projects';
@@ -20,10 +24,14 @@ export const updateProjectAction = createAction({
   },
   outputSchema: updateProjectOutputSchema,
   props: {
+    renameInfo: Property.MarkDown({
+      value: 'Only the name changes. Deepgram may require an owner API key.',
+      variant: MarkdownVariant.INFO,
+    }),
     project: deepgramProps.project(),
     name: Property.ShortText({
       displayName: 'New Name',
-      description: 'The new name of the project.',
+      description: 'The name to give the project.',
       required: true,
     }),
   },

@@ -9,7 +9,7 @@ export const deleteContactAction = createAction({
   auth: flowluAuth,
   name: 'flowlu_delete_contact',
   classification: 'DESTRUCTIVE',
-  displayName: 'Delete CRM Account(Contact)',
+  displayName: 'Delete CRM Contact',
   description: 'Deletes an existing contact in CRM.',
   audience: 'human',
   aiMetadata: {
@@ -18,7 +18,10 @@ export const deleteContactAction = createAction({
     idempotent: false,
   },
   props: {
-    id: flowluCommon.contact_id(true),
+    id: {
+      ...flowluCommon.contact_id(true),
+      description: 'The contact to delete permanently.',
+    },
   },
   outputSchema: deletedEnvelopeOutputSchema,
   async run(context) {

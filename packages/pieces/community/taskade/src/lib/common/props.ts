@@ -12,7 +12,7 @@ export const taskadeProps = {
 		required: true,
 		options: async ({ auth }) => {
 			if (!auth) {
-				return emptyOptions('Please connect account first.');
+				return emptyOptions('Connect your Taskade account first.');
 			}
 			return dropdownOrError(async () => {
 				const response = await listWorkspaces(auth.secret_text);
@@ -23,14 +23,15 @@ export const taskadeProps = {
 	folder_id: Property.Dropdown({
 		auth: taskadeAuth,
 		displayName: 'Folder',
+		description: 'Narrows the project list to one folder.',
 		refreshers: ['workspace_id'],
 		required: false,
 		options: async ({ auth, workspace_id }) => {
 			if (!auth) {
-				return emptyOptions('Please connect account first.');
+				return emptyOptions('Connect your Taskade account first.');
 			}
 			if (!workspace_id) {
-				return emptyOptions('Please select workspace.');
+				return emptyOptions('Select a workspace first.');
 			}
 			return dropdownOrError(async () => {
 				const response = await taskadeApi.request<ListAPIResponse<WorkspaceFolderResponse>>({
@@ -50,10 +51,10 @@ export const taskadeProps = {
 		required: true,
 		options: async ({ auth, workspace_id, folder_id }) => {
 			if (!auth) {
-				return emptyOptions('Please connect account first.');
+				return emptyOptions('Connect your Taskade account first.');
 			}
 			if (!workspace_id) {
-				return emptyOptions('Please select workspace.');
+				return emptyOptions('Select a workspace first.');
 			}
 			const folderId = typeof folder_id === 'string' && folder_id.length > 0 ? folder_id : workspace_id;
 			return dropdownOrError(async () => {
@@ -74,10 +75,10 @@ export const taskadeProps = {
 		required: true,
 		options: async ({ auth, project_id }) => {
 			if (!auth) {
-				return emptyOptions('Please connect account first.');
+				return emptyOptions('Connect your Taskade account first.');
 			}
 			if (!project_id) {
-				return emptyOptions('Please select project.');
+				return emptyOptions('Select a project first.');
 			}
 			try {
 				const { options, truncated } = await listTaskOptions({ token: auth.secret_text, projectId: String(project_id) });
