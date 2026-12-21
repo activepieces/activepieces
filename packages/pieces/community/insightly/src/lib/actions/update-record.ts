@@ -65,10 +65,14 @@ function yesNoDropdown(displayName: string) {
 }
 
 function fromYesNo(value: unknown): boolean | undefined {
-  if (value === 'yes') {
+  if (typeof value === 'boolean') {
+    return value;
+  }
+  const text = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  if (text === 'yes' || text === 'true') {
     return true;
   }
-  if (value === 'no') {
+  if (text === 'no' || text === 'false') {
     return false;
   }
   return undefined;

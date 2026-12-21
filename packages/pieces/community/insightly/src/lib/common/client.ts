@@ -153,6 +153,7 @@ async function resolvePod({ apiKey, pod, requester = request }: { apiKey: string
     return cached;
   }
   let lastStatus = 0;
+  let firstFailure: unknown = undefined;
   for (const candidate of POD_CANDIDATES) {
     try {
       await requester({ apiKey, pod: candidate, method: HttpMethod.GET, path: '/Instance' });
@@ -160,11 +161,14 @@ async function resolvePod({ apiKey, pod, requester = request }: { apiKey: string
       return candidate;
     } catch (error) {
       const status = error instanceof InsightlyError ? error.status : 0;
-      if (!WRONG_POD_STATUSES.includes(status)) {
-        throw error;
+      if (!WRONG_POD_STATUSES.includes(status) && firstFailure === undefined) {
+        firstFailure = error;
       }
       lastStatus = status;
     }
+  }
+  if (firstFailure !== undefined) {
+    throw firstFailure;
   }
   throw new InsightlyError({
     message: `Could not detect the Insightly pod for this API key (tried ${POD_CANDIDATES.join(', ')}). Check the API key, or set the Pod shown under User Settings > API.`,

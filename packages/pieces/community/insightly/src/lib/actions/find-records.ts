@@ -68,7 +68,7 @@ export const findRecords = createAction({
     const expected = String(fieldValue ?? '').trim().toLowerCase();
     const matches = records.filter((record) => sameValue({ stored: fieldValueOf({ record, field }), expected }));
     if (hasMore && matches.length < limit) {
-      throw new InsightlyError({ message: `More than ${MAX_SEARCH_SCAN} ${objectName} start with "${expected}", so some exact matches could be missed. Search a more specific value.`, status: 400 });
+      throw new InsightlyError({ message: `More than ${MAX_SEARCH_SCAN} ${objectName} start with "${String(fieldValue ?? '').trim()}", so some exact matches could be missed. Search a more specific value.`, status: 400 });
     }
     const exact = matches.slice(0, limit);
     return exact.map((record) => ({ ...insightlyUtils.sanitizeRecord(record), id: insightlyUtils.readNumber(record[idKey]), objectType: objectName }));

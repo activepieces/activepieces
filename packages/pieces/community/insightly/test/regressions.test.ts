@@ -58,10 +58,16 @@ describe('update_record checkbox fields', () => {
     expect(fields['EMAIL_OPTED_OUT'].type).toBe('STATIC_DROPDOWN');
   });
 
-  test('a text field set to "no" stays text, and a boolean saved on an older version is not sent', async () => {
+  test('a text field set to "no" stays text, and booleans or true/false text still reach a checkbox field', async () => {
     const requests = mockApi(() => ({ CONTACT_ID: 7 }));
-    await updateRecord.run({ ...createMockActionContext<typeof updateRecord.props>({ propsValue: { pod: 'na1', objectName: 'Contacts', recordId: 7, fields: { FIRST_NAME: 'no', EMAIL_OPTED_OUT: false } } }), auth: AUTH });
-    expect(requests[0].body).toEqual({ FIRST_NAME: 'no', CONTACT_ID: 7 });
+    const run = (fields: Record<string, unknown>) =>
+      updateRecord.run({ ...createMockActionContext<typeof updateRecord.props>({ propsValue: { pod: 'na1', objectName: 'Contacts', recordId: 7, fields } }), auth: AUTH });
+    await run({ FIRST_NAME: 'no', EMAIL_OPTED_OUT: true });
+    await run({ EMAIL_OPTED_OUT: 'False' });
+    expect(requests.map((request) => request.body)).toEqual([
+      { FIRST_NAME: 'no', EMAIL_OPTED_OUT: true, CONTACT_ID: 7 },
+      { EMAIL_OPTED_OUT: false, CONTACT_ID: 7 },
+    ]);
   });
 
   test('an untouched checkbox field is not sent, yes and no map to booleans', async () => {
@@ -150,14 +156,27 @@ describe('resolvePod error handling', () => {
     await expect(insightlyClient.resolvePod({ apiKey: 'k2', requester })).resolves.toBe('na2');
   });
 
-  test('a rate limit on a candidate pod is reported, not treated as a wrong pod', async () => {
-    const tried: string[] = [];
+  test('a rate limit is reported as is when no pod answers', async () => {
     const requester = async (params: RequestParams) => {
-      tried.push(params.pod);
-      throw new InsightlyError({ message: 'Too many requests', status: 429 });
+      if (params.pod === 'na1') {
+        throw new InsightlyError({ message: 'Too many requests', status: 429 });
+      }
+      throw new InsightlyError({ message: 'no', status: 401 });
     };
     await expect(insightlyClient.resolvePod({ apiKey: 'k', requester })).rejects.toMatchObject({ status: 429, message: 'Too many requests' });
-    expect(tried).toEqual(['na1']);
+  });
+
+  test('a server error on one pod still finds the pod that owns the key', async () => {
+    const requester = async (params: RequestParams) => {
+      if (params.pod === 'na1') {
+        throw new InsightlyError({ message: 'down', status: 503 });
+      }
+      if (params.pod === 'eu1') {
+        return {};
+      }
+      throw new InsightlyError({ message: 'no', status: 401 });
+    };
+    await expect(insightlyClient.resolvePod({ apiKey: 'k3', requester })).resolves.toBe('eu1');
   });
 });
 
