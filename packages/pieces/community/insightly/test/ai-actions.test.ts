@@ -110,9 +110,12 @@ describe('deleted poller store size', () => {
     expect(Object.values(nextStored).every(([, name]) => Array.from(name).length <= 60)).toBe(true);
   });
 
-  test('multi-byte names that would exceed the store limit throw instead of writing', () => {
+  test('multi-byte names that would exceed the store limit are dropped instead of failing the poll', () => {
     const records = Array.from({ length: deletedRecordInternals.MAX_WATCHED_RECORDS }, (_, index) => ({ CONTACT_ID: index + 1, FIRST_NAME: '\u{1F600}'.repeat(60) }));
-    expect(() => deletedRecordInternals.detectDeletions({ stored: {}, records, nowMs: 0, objectType: 'Contacts' })).toThrow('Too many records to watch');
+    const { nextStored } = deletedRecordInternals.detectDeletions({ stored: {}, records, nowMs: 0, objectType: 'Contacts' });
+    expect(Object.keys(nextStored)).toHaveLength(deletedRecordInternals.MAX_WATCHED_RECORDS);
+    expect(Object.values(nextStored).every(([, name]) => name === '')).toBe(true);
+    expect(Buffer.byteLength(JSON.stringify(nextStored), 'utf8')).toBeLessThanOrEqual(deletedRecordInternals.MAX_STORE_BYTES);
   });
 
   test('keeps the real name for deleted records', () => {

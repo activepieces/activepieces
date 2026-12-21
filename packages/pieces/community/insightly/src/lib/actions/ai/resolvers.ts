@@ -58,7 +58,7 @@ export const aiListPipelines = createAction({
 export const aiFindPipelineStageByName = createAction({
   auth: insightlyAuth,
   name: 'ai_find_pipeline_stage_by_name',
-  classification: 'READ',
+  classification: 'SEARCH',
   displayName: 'Find Pipeline Stage by Name',
   description: 'Resolve a pipeline and stage name to IDs.',
   audience: 'ai',
@@ -91,7 +91,7 @@ export const aiFindPipelineStageByName = createAction({
 export const aiFindUser = createAction({
   auth: insightlyAuth,
   name: 'ai_find_user',
-  classification: 'READ',
+  classification: 'SEARCH',
   displayName: 'Find User',
   description: 'Resolve a user email or name to a user ID.',
   audience: 'ai',
@@ -148,7 +148,7 @@ export const aiListCategories = createAction({
     objectType: aiProps.objectType({ options: CATEGORY_OBJECT_OPTIONS, description: 'Which object the categories belong to.' }),
   },
   async run({ auth, propsValue }) {
-    const path = CATEGORY_PATHS[propsValue.objectType];
+    const path = Object.hasOwn(CATEGORY_PATHS, propsValue.objectType) ? CATEGORY_PATHS[propsValue.objectType] : undefined;
     if (!path) {
       throw new InsightlyError({ message: 'Choose Opportunities, Projects or Tasks.', status: 400 });
     }

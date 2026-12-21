@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, Property, PropertyType } from '@activepieces/pieces-framework';
 import { insightlyUtils } from '../common/client';
 import { insightlyAuth, insightlyCommon, OBJECT_OPTIONS, podProperty } from '../common/common';
 import { insightlyDropdowns } from '../common/dropdowns';
@@ -34,14 +34,14 @@ export const updateRecord = createAction({
         if (!fields) {
           return {};
         }
-        return Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, { ...field, required: false }]));
+        return Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, field.type === PropertyType.CHECKBOX ? yesNoDropdown(field.displayName) : { ...field, required: false }]));
       },
     }),
   },
   async run(context) {
     const objectName = insightlyCommon.ensureObject(context.propsValue.objectName);
     const recordId = insightlyUtils.toId({ value: context.propsValue.recordId, label: 'Record ID' });
-    const changes = insightlyUtils.compact({ ...context.propsValue.fields });
+    const changes = insightlyUtils.compact(Object.fromEntries(Object.entries(context.propsValue.fields ?? {}).map(([key, value]) => [key, fromYesNo(value)])));
     if (Object.keys(changes).length === 0) {
       throw new Error('Fill in at least one field to update.');
     }
@@ -53,3 +53,22 @@ export const updateRecord = createAction({
     return { success: true, id: recordId, objectType: objectName, ...record };
   },
 });
+
+function yesNoDropdown(displayName: string) {
+  return Property.StaticDropdown<string>({
+    displayName,
+    description: 'Leave empty to keep the current value.',
+    required: false,
+    options: { options: [{ label: 'Yes', value: 'yes' }, { label: 'No', value: 'no' }] },
+  });
+}
+
+function fromYesNo(value: unknown): unknown {
+  if (value === 'yes') {
+    return true;
+  }
+  if (value === 'no') {
+    return false;
+  }
+  return value;
+}

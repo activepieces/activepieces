@@ -76,6 +76,11 @@ function detectDeletions({ stored, records, nowMs, objectType }: DetectParams): 
   for (const [id, name] of current) {
     nextStored[id] = [nowMinutes, name];
   }
+  if (Buffer.byteLength(JSON.stringify(nextStored), 'utf8') > MAX_STORE_BYTES) {
+    for (const entry of Object.values(nextStored)) {
+      entry[1] = '';
+    }
+  }
   const bytes = Buffer.byteLength(JSON.stringify(nextStored), 'utf8');
   if (bytes > MAX_STORE_BYTES) {
     throw tooMany({ objectType, detail: `needs ${bytes} bytes of trigger state (limit ${MAX_STORE_BYTES})` });
@@ -138,11 +143,8 @@ export const deletedRecord = createTrigger({
     }
     await context.store.put(key, {});
   },
-  async onDisable(context) {
-    if (context.isRepublish) {
-      return;
-    }
-    await context.store.delete(storeKey(context.propsValue.objectType));
+  async onDisable() {
+    return;
   },
   async run(context) {
     const objectType = insightlyCommon.ensureObject(context.propsValue.objectType);

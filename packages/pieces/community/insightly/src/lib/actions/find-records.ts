@@ -61,9 +61,20 @@ export const findRecords = createAction({
       pod: connection.pod,
       path: `/${objectName}/Search`,
       query: { field_name: field, field_value: fieldValue },
-      limit,
+      limit: Math.max(limit, MAX_FIND_LIMIT),
     });
     const idKey = insightlyCommon.idKeyFor(objectName);
-    return records.map((record) => ({ ...insightlyUtils.sanitizeRecord(record), id: insightlyUtils.readNumber(record[idKey]), objectType: objectName }));
+    const expected = String(fieldValue ?? '').trim().toLowerCase();
+    const exact = records.filter((record) => String(fieldValueOf({ record, field }) ?? '').trim().toLowerCase() === expected).slice(0, limit);
+    return exact.map((record) => ({ ...insightlyUtils.sanitizeRecord(record), id: insightlyUtils.readNumber(record[idKey]), objectType: objectName }));
   },
 });
+
+function fieldValueOf({ record, field }: { record: Record<string, unknown>; field: string }): unknown {
+  if (field in record) {
+    return record[field];
+  }
+  const customFields = Array.isArray(record['CUSTOMFIELDS']) ? record['CUSTOMFIELDS'] : [];
+  const match = customFields.find((entry): entry is Record<string, unknown> => typeof entry === 'object' && entry !== null && (entry as Record<string, unknown>)['FIELD_NAME'] === field);
+  return match?.['FIELD_VALUE'];
+}

@@ -159,7 +159,11 @@ async function resolvePod({ apiKey, pod, requester = request }: { apiKey: string
       podCache.set(apiKey, candidate);
       return candidate;
     } catch (error) {
-      lastStatus = error instanceof InsightlyError ? error.status : 0;
+      const status = error instanceof InsightlyError ? error.status : 0;
+      if (!WRONG_POD_STATUSES.includes(status)) {
+        throw error;
+      }
+      lastStatus = status;
     }
   }
   throw new InsightlyError({
@@ -247,6 +251,7 @@ const SECRET_KEY_PATTERN = /api_?key|token|secret|password/i;
 const POD_CANDIDATES = ['na1', 'na2', 'eu1', 'au1'];
 const REQUEST_TIMEOUT_MS = 30000;
 const MAX_PAGE_SIZE = 500;
+const WRONG_POD_STATUSES = [401, 403, 404];
 const DEFAULT_LIMIT = 25;
 const MAX_UNBOUNDED_RECORDS = 50000;
 const podCache = new Map<string, string>();

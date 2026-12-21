@@ -17,7 +17,7 @@ async function call({ connection, method, path, query, body }: CallParams): Prom
 }
 
 function idKeyFor(objectName: string): string {
-  const key = OBJECT_ID_KEYS[objectName];
+  const key = Object.hasOwn(OBJECT_ID_KEYS, objectName) ? OBJECT_ID_KEYS[objectName] : undefined;
   if (!key) {
     throw new InsightlyError({ message: `Unsupported Insightly object type "${objectName}".`, status: 400 });
   }
@@ -25,7 +25,7 @@ function idKeyFor(objectName: string): string {
 }
 
 function ensureObject(objectName: unknown): string {
-  if (typeof objectName === 'string' && OBJECT_ID_KEYS[objectName]) {
+  if (typeof objectName === 'string' && Object.hasOwn(OBJECT_ID_KEYS, objectName)) {
     return objectName;
   }
   throw new InsightlyError({ message: 'Select a supported Insightly object type.', status: 400 });
