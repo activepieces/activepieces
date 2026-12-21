@@ -77,11 +77,7 @@ function toAnnotationDate(value: string): string {
   if (direct) {
     return direct[1];
   }
-  const parsed = new Date(trimmed);
-  if (Number.isNaN(parsed.getTime())) {
-    throw new Error('Date must be a valid date in YYYY-MM-DD format.');
-  }
-  return parsed.toISOString().slice(0, 10);
+  throw new Error(`Date must start with YYYY-MM-DD (got "${trimmed}").`);
 }
 
 function toNumber(value: unknown): number | null {

@@ -4,6 +4,7 @@ import { AppConnectionType, InputPropertyMap, StaticPropsValue } from '@activepi
 import { createMockActionContext } from '../../../framework/src/lib/test';
 import { matomo } from '../src';
 import { matomoApi } from '../src/lib/api';
+import { matomoUtils } from '../src/lib/common/props';
 import { matomoAuth } from '../src/lib/auth';
 import { addAnnotationAction } from '../src/lib/actions/add-annotation';
 import { createAnnotationAction } from '../src/lib/actions/create-annotation';
@@ -343,5 +344,16 @@ describe('action requests', () => {
         }),
       ),
     ).rejects.toThrow('16 hexadecimal');
+  });
+});
+
+describe('input normalising', () => {
+  it('drops a query string pasted with the Matomo URL', () => {
+    expect(matomoApi.normaliseDomain('https://a.example.com/index.php?module=CoreHome&action=index#x')).toBe('https://a.example.com');
+  });
+
+  it('keeps the typed day and refuses dates that do not start with YYYY-MM-DD', () => {
+    expect(matomoUtils.toAnnotationDate('2026-01-31T23:30:00+05:00')).toBe('2026-01-31');
+    expect(() => matomoUtils.toAnnotationDate('Sat, 31 Jan 2026 01:00:00 +0300')).toThrow('Date must start with YYYY-MM-DD');
   });
 });

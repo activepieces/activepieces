@@ -2,7 +2,7 @@ import { httpClient, HttpError, HttpMethod } from '@activepieces/pieces-common';
 import type { MatomoAuthType } from './auth';
 
 function normaliseDomain(domain: string): string {
-  let base = domain.trim();
+  let base = domain.trim().replace(/[?#].*$/, '');
   if (!/^https?:\/\//i.test(base)) {
     base = `https://${base}`;
   }
