@@ -357,3 +357,10 @@ describe('input normalising', () => {
     expect(() => matomoUtils.toAnnotationDate('Sat, 31 Jan 2026 01:00:00 +0300')).toThrow('Date must start with YYYY-MM-DD');
   });
 });
+
+describe('visit output', () => {
+  it('returns counts as numbers when an older Matomo sends them as text', () => {
+    const visit = matomoUtils.toVisit({ idVisit: '7', visitDuration: '61', actions: '2', visitCount: '1', browserCode: 'CH' });
+    expect(visit).toMatchObject({ visitDuration: 61, actions: 2, visitCount: 1, browserCode: 'CH' });
+  });
+});

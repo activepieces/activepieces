@@ -197,6 +197,9 @@ function toVisit(visit: Record<string, unknown>) {
     : visit['actionDetails'];
   return {
     ...visit,
+    visitDuration: toNumber(visit['visitDuration']),
+    actions: toNumber(visit['actions']),
+    visitCount: toNumber(visit['visitCount']),
     first_action_time: unixToIso(visit['firstActionTimestamp']),
     last_action_time: unixToIso(visit['lastActionTimestamp']),
     actionDetails,
@@ -250,8 +253,10 @@ const visitFields: OutputSchema['fields'] = [
       { key: 'eventAction', label: 'Event Action' },
       { key: 'time', label: 'Time', format: 'datetime' },
       { key: 'timestamp', label: 'Timestamp (Unix seconds)' },
+      { key: 'action', value: '', label: 'All Fields', dynamicKey: true, description: 'Every other field Matomo returns for this action.' },
     ],
   },
+  { key: 'visit', value: '', label: 'All Fields', dynamicKey: true, description: 'Every other field Matomo returns for the visit (device, location, plugins, goals and more).' },
 ];
 
 export const matomoProps = { siteIdDropdown, periodDropdown, dateText, goalDropdown, annotationDropdown };

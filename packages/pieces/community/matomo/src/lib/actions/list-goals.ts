@@ -1,7 +1,7 @@
 import { createAction } from '@activepieces/pieces-framework';
 import { matomoApi } from '../api';
 import { matomoAuth } from '../auth';
-import { matomoProps } from '../common/props';
+import { matomoProps, matomoUtils } from '../common/props';
 
 export const listGoalsAction = createAction({
   name: 'list_goals',
@@ -50,7 +50,7 @@ export const listGoalsAction = createAction({
       match_attribute: goal['match_attribute'],
       pattern: goal['pattern'],
       pattern_type: goal['pattern_type'],
-      revenue: goal['revenue'],
+      revenue: matomoUtils.toNumber(goal['revenue']),
     }));
     return { count: goals.length, goals };
   },
