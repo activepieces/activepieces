@@ -271,7 +271,7 @@ describe('ai discovery actions', () => {
 		const spy = mockRoutes({ routes: [() => ({ data: [{ id: 4, title: 'Social', templates: [{ uuid: 'tpl-1' }, 'tpl-2'] }] })] });
 		const result = await listCollectionsAi.run(context<typeof listCollectionsAi.props>({ propsValue: {} }));
 		expect(requestAt({ spy, index: 0 })).toMatchObject({ method: HttpMethod.GET, url: `${BASE}/collections` });
-		expect(result).toEqual({ collections: [{ id: 4, title: 'Social', template_uuids: ['tpl-1', 'tpl-2'] }] });
+		expect(result).toEqual({ collections: [{ id: 4, title: 'Social', template_uuids: ['tpl-1', 'tpl-2'] }], has_more: false });
 	});
 });
 
@@ -481,6 +481,7 @@ describe('review fixes', () => {
 		const result = await listCollectionsAi.run(context<typeof listCollectionsAi.props>({ propsValue: {} }));
 		expect(spy).toHaveBeenCalledTimes(2);
 		expect(JSON.stringify(result)).toContain('"B"');
+		expect(result.has_more).toBe(false);
 	});
 
 	it('names a pages value that arrived as text split into characters', async () => {
@@ -494,8 +495,42 @@ describe('review fixes', () => {
 		expect(Object.keys(placidHelpersForTest.parseLayers({ value: layers, field: 'layers' }) ?? {})).toEqual(['__proto__']);
 	});
 
-	it('does not send hide false for an untouched hide checkbox', () => {
-		expect(placidHelpersForTest.flattenDynamicLayers({ 'title:::text': 'Hi', 'title:::hide': false, 'photo:::hide': true })).toEqual({ title: { text: 'Hi' }, photo: { hide: true } });
+	it('keeps sending hide false like the published version, so saved flows render the same', () => {
+		expect(placidHelpersForTest.flattenDynamicLayers({ 'title:::text': 'Hi', 'title:::hide': false })).toEqual({ title: { text: 'Hi', hide: false } });
+	});
+
+	it('stops List Templates (AI) at 50 pages', async () => {
+		let n = 0;
+		const spy = mockRoutes({ routes: [() => ({ data: [{ ...template, uuid: `t-${++n}` }], links: { next: `${BASE}/templates?page=${n + 1}` } })] });
+		const result = await listTemplatesAi.run(context<typeof listTemplatesAi.props>({ propsValue: { ...listDefaults, limit: 100 } }));
+		expect(spy).toHaveBeenCalledTimes(50);
+		expect(result.has_more).toBe(true);
+	});
+
+	it('stops List Collections at 50 pages and says more exist', async () => {
+		let n = 0;
+		const spy = mockRoutes({ routes: [() => ({ data: [{ id: ++n, title: 'C', templates: [] }], links: { next: `${BASE}/collections?page=${n + 1}` } })] });
+		const result = await listCollectionsAi.run(context<typeof listCollectionsAi.props>({ propsValue: {} }));
+		expect(spy).toHaveBeenCalledTimes(50);
+		expect(result.has_more).toBe(true);
+	});
+
+	it('reads List Collections when Placid answers a bare array', async () => {
+		mockRoutes({ routes: [() => [{ id: 1, title: 'A', templates: [] }]] });
+		const result = await listCollectionsAi.run(context<typeof listCollectionsAi.props>({ propsValue: {} }));
+		expect(result).toEqual({ collections: [{ id: 1, title: 'A', template_uuids: [] }], has_more: false });
+	});
+
+	it('follows a relative next link on the Placid host', async () => {
+		const spy = mockRoutes({ routes: [() => ({ data: [template], links: { next: '/api/rest/templates?page=2' } }), () => ({ data: [{ ...template, uuid: 'tpl-2' }], links: { next: null } })] });
+		const result = await listTemplatesAi.run(context<typeof listTemplatesAi.props>({ propsValue: { ...listDefaults, limit: 10 } }));
+		expect(requestAt({ spy, index: 1 }).url).toBe(`${BASE}/templates?page=2`);
+		expect(result.templates).toHaveLength(2);
+	});
+
+	it('gives the usual template_uuid error for a list with a wrong key', async () => {
+		mockRoutes({ routes: [() => template] });
+		await expect(createPdfAi.run(context<typeof createPdfAi.props>({ propsValue: { ...pdfAiDefaults, pages: [{ uuid: 'a' }, { uuid: 'b' }] } }))).rejects.toThrow('pages[0].template_uuid is required');
 	});
 
 	it('warns that a create that hit a 5xx may still have been applied', async () => {

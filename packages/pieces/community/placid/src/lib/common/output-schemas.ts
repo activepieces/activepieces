@@ -75,6 +75,7 @@ export const placidSchemas = {
 					{ key: 'template_uuids', label: 'Template UUIDs' },
 				],
 			},
+			{ key: 'has_more', label: 'Has More', format: 'boolean' },
 		],
 	},
 	media: {

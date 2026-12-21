@@ -84,7 +84,7 @@ export const listTemplatesAi = createAction({
 		}
 		return {
 			templates: templates.slice(0, limit).map(summarizeTemplate),
-			has_more: templates.length > limit || Boolean(page.next),
+			has_more: templates.length > limit || (Boolean(page.next) && page.data.length > 0),
 		};
 	},
 });

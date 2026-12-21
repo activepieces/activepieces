@@ -13,14 +13,14 @@ export const listCollectionsAi = createAction({
 	audience: 'ai',
 	aiMetadata: {
 		description:
-			'Lists the template collections in the Placid project with their ID, title and the UUIDs of the templates they contain. Use a collection ID as collection_id in List Templates (AI) to narrow templates. Read-only.',
+			'Lists the template collections in the Placid project with their ID, title and the UUIDs of the templates they contain. Use a collection ID as collection_id in List Templates (AI) to narrow templates. Read-only. has_more is true when the project has more collections than were read.',
 		idempotent: true,
 	},
 	outputSchema: placidSchemas.collections,
 	props: {},
 	async run({ auth }) {
-		const collections = await new PlacidClient(auth).listCollections();
-		return { collections: collections.map(summarizeCollection) };
+		const { collections, truncated } = await new PlacidClient(auth).listCollections();
+		return { collections: collections.map(summarizeCollection), has_more: truncated };
 	},
 });
 
