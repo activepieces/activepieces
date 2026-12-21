@@ -49,7 +49,7 @@ function stringParams(params: MatomoParams): Record<string, string> {
 }
 
 async function call({ auth, method, params = {}, idSite, withoutSite = false, timeoutMs = REQUEST_TIMEOUT_MS }: CallParams): Promise<unknown> {
-  const site = idSite === undefined || idSite === null || String(idSite).trim() === '' ? auth.siteId : String(idSite).trim();
+  const site = idSite === undefined || idSite === null || String(idSite).trim() === '' ? auth.siteId.trim() : String(idSite).trim();
   const formParams = stringParams({
     module: 'API',
     format: 'JSON',
