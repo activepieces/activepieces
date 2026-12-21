@@ -78,7 +78,7 @@ function toAnnotationDate(value: string): string {
   if (direct) {
     return direct[1];
   }
-  const parsed = /\d{1,2}:\d{2}/.test(trimmed) ? null : new Date(trimmed);
+  const parsed = /\d{1,2}:\d{2}/.test(trimmed) || /^\d{1,4}$/.test(trimmed) ? null : new Date(trimmed);
   if (parsed === null || Number.isNaN(parsed.getTime())) {
     throw new Error(`Date must be YYYY-MM-DD or a date without a time, such as 01/31/2026 (got "${trimmed}").`);
   }

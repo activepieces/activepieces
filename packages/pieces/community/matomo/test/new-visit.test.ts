@@ -72,7 +72,7 @@ describe('New Visit trigger', () => {
     expect(bodyOf({ body: spy.mock.calls[0][0].body })).toMatchObject({
       method: 'Live.getLastVisitsDetails',
       idSite: '1',
-      minTimestamp: String(40000 - 60 * 60),
+      minTimestamp: String(40000 - 4 * 60 * 60),
       filter_sort_order: 'desc',
       filter_limit: '100',
       filter_offset: '0',
@@ -145,6 +145,32 @@ describe('New Visit trigger', () => {
     spy.mockResolvedValueOnce({ status: 200, headers: {}, body: [visit({ id: 6, ts: 10000 }), visit({ id: 7, ts: 9990 })] });
     expect((await newVisitTrigger.run(ctx)).map((v) => v['idVisit'])).toEqual([6]);
     spy.mockResolvedValueOnce({ status: 200, headers: {}, body: [visit({ id: 6, ts: 10000 }), visit({ id: 7, ts: 9990 })] });
+    expect(await newVisitTrigger.run(ctx)).toEqual([]);
+  });
+  it('fires a visit that stays active for hours only once', async () => {
+    const { ctx } = memoryContext({ initial: { [KEY]: { lastIdVisit: 5, lastTimestamp: 100000 } } });
+    const spy = vi.spyOn(httpClient, 'sendRequest');
+    const fired: unknown[] = [];
+    for (let hour = 0; hour < 6; hour++) {
+      const now = 100300 + hour * 3600;
+      vi.spyOn(Date, 'now').mockReturnValue(now * 1000);
+      spy.mockResolvedValueOnce({ status: 200, headers: {}, body: [{ idVisit: 9, lastActionTimestamp: now - 10 }] });
+      fired.push(...(await newVisitTrigger.run(ctx)).map((v) => v['idVisit']));
+    }
+    expect(fired).toEqual([9]);
+  });
+
+  it('does not fire a visit again after it went quiet and its memory expired', async () => {
+    const { ctx, data } = memoryContext({ initial: { [KEY]: { lastIdVisit: 5, lastTimestamp: 100000 } } });
+    const spy = vi.spyOn(httpClient, 'sendRequest');
+    vi.spyOn(Date, 'now').mockReturnValue(100300 * 1000);
+    spy.mockResolvedValueOnce({ status: 200, headers: {}, body: [{ idVisit: 9, lastActionTimestamp: 100290 }] });
+    expect((await newVisitTrigger.run(ctx)).map((v) => v['idVisit'])).toEqual([9]);
+    vi.spyOn(Date, 'now').mockReturnValue((100300 + 5 * 3600) * 1000);
+    spy.mockResolvedValueOnce({ status: 200, headers: {}, body: [] });
+    await newVisitTrigger.run(ctx);
+    expect(data[KEY]).toMatchObject({ lastIdVisit: 9, seen: [] });
+    spy.mockResolvedValueOnce({ status: 200, headers: {}, body: [{ idVisit: 9, lastActionTimestamp: 100290 + 5 * 3600 }] });
     expect(await newVisitTrigger.run(ctx)).toEqual([]);
   });
 });

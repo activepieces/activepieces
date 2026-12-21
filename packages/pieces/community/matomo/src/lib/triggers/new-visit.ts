@@ -61,11 +61,8 @@ export const newVisitTrigger = createTrigger({
       }
     }
     const fresh = [...byId.values()].sort((a, b) => (visitId(a) ?? 0) - (visitId(b) ?? 0));
-    const nextState: PollState = {
-      lastIdVisit: state.lastIdVisit,
-      lastTimestamp: startedAt,
-      seen: rememberSeen({ previous: state.seen ?? [], fresh, startedAt, keepAfter: startedAt - LOOKBACK_SECONDS }),
-    };
+    const remembered = rememberSeen({ previous: state.seen ?? [], read: visits, fresh, baseline: state.lastIdVisit, startedAt, keepAfter: startedAt - LOOKBACK_SECONDS });
+    const nextState: PollState = { lastIdVisit: remembered.baseline, lastTimestamp: startedAt, seen: remembered.seen };
     await context.store.put(STORE_KEY, nextState);
     return fresh.map(matomoUtils.toVisit);
   },
@@ -83,12 +80,18 @@ async function collectVisits({ auth, siteId, minTimestamp }: CollectParams): Pro
   return pages.flat();
 }
 
-function rememberSeen({ previous, fresh, startedAt, keepAfter }: RememberParams): SeenEntry[] {
-  const added: SeenEntry[] = fresh.map((visit) => [visitId(visit) ?? 0, matomoUtils.toNumber(visit['lastActionTimestamp']) ?? startedAt]);
-  return [...previous, ...added]
-    .filter(([, lastAction]) => lastAction >= keepAfter)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, MAX_SEEN);
+function rememberSeen({ previous, read, fresh, baseline, startedAt, keepAfter }: RememberParams): { seen: SeenEntry[]; baseline: number } {
+  const lastActionOf = (visit: Record<string, unknown>): number => matomoUtils.toNumber(visit['lastActionTimestamp']) ?? startedAt;
+  const latest = new Map<number, number>(previous);
+  for (const visit of [...read.filter((visit) => latest.has(visitId(visit) ?? 0)), ...fresh]) {
+    const id = visitId(visit) ?? 0;
+    latest.set(id, Math.max(latest.get(id) ?? 0, lastActionOf(visit)));
+  }
+  const ordered = [...latest.entries()].sort((a, b) => b[1] - a[1]);
+  const kept = ordered.filter(([, lastAction]) => lastAction >= keepAfter).slice(0, MAX_SEEN);
+  const keptIds = new Set(kept.map(([id]) => id));
+  const dropped = ordered.filter(([id]) => !keptIds.has(id));
+  return { seen: kept, baseline: dropped.reduce((max, [id]) => Math.max(max, id), baseline) };
 }
 
 function highestId({ visits, floor }: { visits: Record<string, unknown>[]; floor: number }): number {
@@ -152,14 +155,21 @@ const PAGE_SIZE = 100;
 const MAX_PAGES = 3;
 const PAGE_TIMEOUT_MS = 15000;
 const TEST_LIMIT = 5;
-const LOOKBACK_SECONDS = 60 * 60;
+const LOOKBACK_SECONDS = 4 * 60 * 60;
 const MAX_SEEN = 5000;
 
 type SeenEntry = [number, number];
 
 type PollState = { lastIdVisit: number; lastTimestamp: number; seen?: SeenEntry[] };
 
-type RememberParams = { previous: SeenEntry[]; fresh: Record<string, unknown>[]; startedAt: number; keepAfter: number };
+type RememberParams = {
+  previous: SeenEntry[];
+  read: Record<string, unknown>[];
+  fresh: Record<string, unknown>[];
+  baseline: number;
+  startedAt: number;
+  keepAfter: number;
+};
 
 type CollectParams = { auth: MatomoAuthType; siteId: string | undefined; minTimestamp: number };
 
