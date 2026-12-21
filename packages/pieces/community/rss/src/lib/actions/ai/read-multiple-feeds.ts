@@ -1,6 +1,7 @@
 import { createAction, PieceAuth, tryCatch } from '@activepieces/pieces-framework';
 
 import { rssFeedClient } from '../../common/feed-client';
+import { feedUrlList } from '../../common/feed-urls';
 import { feedItemFilters, rssFeedUrls } from '../../common/props';
 import { rssReadMultipleFeedsOutputSchema } from '../../output-schemas';
 
@@ -22,14 +23,12 @@ export const rssReadMultipleFeedsAction = createAction({
 		...feedItemFilters,
 	},
 	async run({ propsValue }) {
-		const urls = [
-			...new Set(
-				propsValue.rss_feed_urls
-					.filter((url): url is string => typeof url === 'string')
-					.map((url) => url.trim())
-					.filter((url) => url.length > 0),
-			),
-		];
+		const { urls, rejected } = feedUrlList.normalizeFeedUrls({ entries: propsValue.rss_feed_urls });
+		if (urls.length === 0 && rejected.length > 0) {
+			throw new Error(
+				`None of the entries is a feed URL or a feed object with a url or feed_url: ${rejected.join('; ')}`,
+			);
+		}
 		if (urls.length === 0) {
 			throw new Error('Provide at least one feed URL.');
 		}
@@ -44,15 +43,18 @@ export const rssReadMultipleFeedsAction = createAction({
 			})),
 		);
 
-		const failed = results.flatMap(({ url, result }) =>
-			result.error ? [{ feed_url: url, error: result.error.message }] : [],
-		);
+		const failed = [
+			...rejected.map((entry) => ({ feed_url: entry, error: 'not a feed URL' })),
+			...results.flatMap(({ url, result }) =>
+				result.error ? [{ feed_url: url, error: result.error.message }] : [],
+			),
+		];
 		const loaded = results.flatMap(({ url, result }) =>
 			result.data ? [{ url, feed: result.data.feed, items: result.data.items }] : [],
 		);
 		if (loaded.length === 0) {
 			throw new Error(
-				`None of the feeds could be loaded: ${failed.map((f) => f.error).join('; ')}`,
+				`None of the feeds could be loaded: ${failed.map((f) => `${f.feed_url}: ${f.error}`).join('; ')}`,
 			);
 		}
 
