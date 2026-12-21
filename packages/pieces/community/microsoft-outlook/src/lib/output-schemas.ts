@@ -132,7 +132,7 @@ export const draftMessageActionOutputSchema: OutputSchema = {
 export const findEmailActionOutputSchema: OutputSchema = {
   fields: [
     { key: 'found', label: 'Found', format: 'boolean' },
-    { key: 'totalCount', label: 'Total Count', format: 'number' },
+    { key: 'totalCount', label: 'Emails Returned', format: 'number' },
     { key: 'hasMore', label: 'Has More', format: 'boolean' },
     { key: 'nextPageUrl', label: 'Next Page URL', format: 'url' },
     { key: 'result', label: 'Emails', labelKey: 'subject', listItems: messageFields },

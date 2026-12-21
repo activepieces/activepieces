@@ -1,4 +1,5 @@
-import { Client } from '@microsoft/microsoft-graph-client';
+import { tryCatch } from '@activepieces/pieces-framework';
+import { Client, GraphError } from '@microsoft/microsoft-graph-client';
 
 const batchChunkSize = 20;
 const maxRetryDelayMs = 15000;
@@ -39,7 +40,14 @@ async function runGraphBatch({
 
 	for (let index = 0; index < requests.length; index += batchChunkSize) {
 		const chunk = requests.slice(index, index + batchChunkSize);
-		const responses = await postChunk({ client, requests: chunk });
+		const { data: responses, error } = await tryCatch(() => postChunk({ client, requests: chunk }));
+		if (error) {
+			if (collected.length === 0) {
+				throw error;
+			}
+			collected.push(...chunkFailure({ requests: chunk, error }));
+			continue;
+		}
 
 		const throttled = responses.filter((item) => item.status === 429);
 		if (throttled.length === 0) {
@@ -52,13 +60,36 @@ async function runGraphBatch({
 
 		const retryIds = new Set(throttled.map((item) => item.id));
 		const retryRequests = chunk.filter((item) => retryIds.has(item.id));
-		const retried = await postChunk({ client, requests: retryRequests });
+		const { data: retriedData, error: retryError } = await tryCatch(() =>
+			postChunk({ client, requests: retryRequests }),
+		);
+		const retried = retryError
+			? chunkFailure({ requests: retryRequests, error: retryError })
+			: retriedData;
 		const retriedById = new Map(retried.map((item) => [item.id, item]));
 
 		collected.push(...responses.map((item) => retriedById.get(item.id) ?? item));
 	}
 
 	return collected;
+}
+
+function chunkFailure({
+	requests,
+	error,
+}: {
+	requests: GraphBatchRequest[];
+	error: unknown;
+}): GraphBatchResponse[] {
+	const isGraphError = error instanceof GraphError;
+	const status = isGraphError && error.statusCode > 0 ? error.statusCode : 500;
+	const code = isGraphError && error.code ? error.code : 'batchRequestFailed';
+	const message = error instanceof Error ? error.message : String(error);
+	return requests.map((request) => ({
+		id: request.id,
+		status,
+		body: { error: { code, message } },
+	}));
 }
 
 function describeBatchFailure(response: GraphBatchResponse): string {
