@@ -28,6 +28,6 @@ export const deleteAnnotationAction = createAction({
   async run(context) {
     const { idNote, siteId } = context.propsValue;
     await matomoApi.call({ auth: context.auth.props, method: 'Annotations.delete', idSite: siteId, params: { idNote } });
-    return { deleted: true, idNote };
+    return { deleted: true, idNote: Number(idNote) };
   },
 });

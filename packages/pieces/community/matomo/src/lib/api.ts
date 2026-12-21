@@ -62,7 +62,7 @@ async function call({ auth, method, params = {}, idSite, withoutSite = false }: 
     response = await httpClient.sendRequest({
       method: HttpMethod.POST,
       url: `${normaliseDomain(auth.domain)}/index.php`,
-      body: new URLSearchParams({ ...formParams, token_auth: auth.tokenAuth }).toString(),
+      body: new URLSearchParams({ ...formParams, token_auth: auth.tokenAuth.trim() }).toString(),
       headers: { Accept: 'application/json', 'Content-Type': FORM_CONTENT_TYPE },
       timeout: REQUEST_TIMEOUT_MS,
       redactBodyInErrors: true,
@@ -83,7 +83,7 @@ async function call({ auth, method, params = {}, idSite, withoutSite = false }: 
 }
 
 async function track({ auth, params }: TrackParams): Promise<void> {
-  const body = new URLSearchParams(stringParams({ ...params, rec: 1, token_auth: auth.tokenAuth })).toString();
+  const body = new URLSearchParams(stringParams({ ...params, rec: 1, token_auth: auth.tokenAuth.trim() })).toString();
   try {
     await httpClient.sendRequest({
       method: HttpMethod.POST,

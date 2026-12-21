@@ -59,7 +59,7 @@ const validateAuth = async (auth: MatomoAuthType) => {
     throw new Error('Matomo Domain must start with http:// or https://');
   }
   try {
-    await propsValidation.validateZod(auth, {
+    await propsValidation.validateZod({ ...auth, tokenAuth: auth.tokenAuth.trim(), siteId: auth.siteId.trim() }, {
       domain: z.string().check(z.url()),
       tokenAuth: z.string().check(z.regex(/^[a-zA-Z0-9]+$/)),
       siteId: z.string().check(z.regex(/^[0-9]+$/)),

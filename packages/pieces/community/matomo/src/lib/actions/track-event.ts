@@ -46,7 +46,9 @@ export const trackEventAction = createAction({
       throw new Error('Visitor ID must be exactly 16 hexadecimal characters.');
     }
     const resolvedVisitorId = cleanVisitorId === '' ? randomBytes(8).toString('hex') : cleanVisitorId;
-    const resolvedSiteId = siteId && siteId.trim() !== '' ? siteId.trim() : auth.siteId;
+    const siteText = String(siteId ?? '').trim();
+    const resolvedSiteId = siteText !== '' ? siteText : auth.siteId;
+    const cleanUserId = (userId ?? '').trim();
     await matomoApi.track({
       auth,
       params: {
@@ -56,14 +58,14 @@ export const trackEventAction = createAction({
         e_n: name,
         e_v: value,
         url: url && url.trim() !== '' ? url.trim() : undefined,
-        uid: userId,
+        uid: cleanUserId === '' ? undefined : cleanUserId,
         _id: resolvedVisitorId,
         apiv: 1,
         send_image: 0,
         bots: 1,
       },
     });
-    const userIdSet = userId !== undefined && userId !== null && userId.trim() !== '';
+    const userIdSet = cleanUserId !== '';
     return { tracked: true, visitorId: userIdSet ? null : resolvedVisitorId, siteId: resolvedSiteId };
   },
 });

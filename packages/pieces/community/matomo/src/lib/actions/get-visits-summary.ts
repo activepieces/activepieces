@@ -50,7 +50,7 @@ export const getVisitsSummaryAction = createAction({
       period: resolved.period,
       date: resolved.date,
       nb_visits: matomoUtils.toNumber(summary['nb_visits']) ?? 0,
-      nb_uniq_visitors: matomoUtils.toNumber(summary['nb_uniq_visitors']),
+      nb_uniq_visitors: matomoUtils.toNumber(summary['nb_uniq_visitors']) ?? 0,
       nb_users: matomoUtils.toNumber(summary['nb_users']) ?? 0,
       nb_actions: matomoUtils.toNumber(summary['nb_actions']) ?? 0,
       max_actions: matomoUtils.toNumber(summary['max_actions']) ?? 0,
