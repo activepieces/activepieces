@@ -22,7 +22,7 @@ export async function getClient<T extends Client | FTPClient>(auth: { protocol: 
     const sftp = new Client();
     const hostKeyCheck = createHostKeyCheck(normalizeFingerprint(hostKeyFingerprint));
 
-    const algorithms = isNil(algorithm) || algorithm.length === 0 ? undefined : { serverHostKey: algorithm as ServerHostKeyAlgorithm[] };
+    const pickedHostKeyAlgorithms = isNil(algorithm) || algorithm.length === 0 ? undefined : algorithm as ServerHostKeyAlgorithm[];
     const processedKey = isNil(privateKey) ? '' : normalizePrivateKey(privateKey);
     if (processedKey !== '') {
       const connectOptions: Client.ConnectOptions = {
@@ -32,7 +32,7 @@ export async function getClient<T extends Client | FTPClient>(auth: { protocol: 
         privateKey: processedKey,
         timeout: 10000,
         hostVerifier: hostKeyCheck.hostVerifier,
-        algorithms,
+        algorithms: isNil(pickedHostKeyAlgorithms) ? undefined : { serverHostKey: pickedHostKeyAlgorithms },
       };
       if (password) {
         connectOptions.passphrase = password;
@@ -49,7 +49,7 @@ export async function getClient<T extends Client | FTPClient>(auth: { protocol: 
           password,
           timeout: 10000,
           hostVerifier: hostKeyCheck.hostVerifier,
-          algorithms,
+          algorithms: isNil(pickedHostKeyAlgorithms) ? undefined : { serverHostKey: { append: pickedHostKeyAlgorithms, prepend: [], remove: [] } },
         },
         hostKeyCheck,
       });
@@ -100,11 +100,10 @@ function normalizePrivateKey(privateKey: string): string {
     return processedKey;
   }
 
-  const withHeaderBreaks = processedKey
+  const withHeaderBreaks = splitDekInfo(processedKey
     .replace(/(-----BEGIN [A-Z0-9 ]+ KEY-----)\s*/, '$1\n')
-    .replace(/(Proc-Type:\s*\S+)\s+/, '$1\n')
-    .replace(/(DEK-Info:\s*\S+)\s+/, '$1\n\n')
-    .replace(/\s*(-----END [A-Z0-9 ]+ KEY-----)/, '\n$1');
+    .replace(/(Proc-Type:\s*\d,ENCRYPTED)\s*/, '$1\n')
+    .replace(/\s*(-----END [A-Z0-9 ]+ KEY-----)/, '\n$1'));
 
   const beginMatch = withHeaderBreaks.match(/(-----BEGIN [A-Z0-9 ]+ KEY-----\n(?:Proc-Type:[^\n]+\n)?(?:DEK-Info:[^\n]+\n\n)?)/);
   const endMatch = withHeaderBreaks.match(/(\n-----END [A-Z0-9 ]+ KEY-----)/);
@@ -119,6 +118,16 @@ function normalizePrivateKey(privateKey: string): string {
     .replace(/\s+/g, '');
   const lines = base64Content.match(/.{1,64}/g) || [];
   return header + lines.join('\n') + footer;
+}
+
+function splitDekInfo(key: string): string {
+  const dekInfo = key.match(/DEK-Info:\s*([A-Z0-9-]+),\s*/);
+  if (isNil(dekInfo) || isNil(dekInfo.index)) {
+    return key;
+  }
+  const ivStart = dekInfo.index + dekInfo[0].length;
+  const ivEnd = ivStart + (dekInfo[1].startsWith('AES') ? 32 : 16);
+  return `${key.slice(0, ivEnd)}\n\n${key.slice(ivEnd).trimStart()}`;
 }
 
 function ftpSecureMode({ protocol, implicitTls }: { protocol: string; implicitTls: boolean | undefined }): boolean | 'implicit' {

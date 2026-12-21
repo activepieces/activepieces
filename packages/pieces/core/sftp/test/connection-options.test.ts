@@ -1,3 +1,5 @@
+import { generateKeyPairSync } from 'node:crypto';
+import { utils } from 'ssh2';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { getClient } from '../src/lib/common';
 
@@ -62,11 +64,14 @@ describe('getClient connection options', () => {
     expect(sftpClient.connect).not.toHaveBeenCalled();
   });
 
-  test.each([
-    ['password', { privateKey: undefined }],
-    ['private key', { privateKey: '-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n-----END OPENSSH PRIVATE KEY-----', password: undefined }],
-  ])('SFTP %s login keeps the Host Key Algorithm override', async (_login, credentials) => {
-    await getClient({ ...BASE_AUTH, protocol: 'sftp', algorithm: ['ssh-dss'], ...credentials });
+  test('SFTP password login adds the Host Key Algorithm picks to the defaults', async () => {
+    await getClient({ ...BASE_AUTH, protocol: 'sftp', algorithm: ['ssh-dss'] });
+
+    expect(sftpClient.connect.mock.calls[0][0]).toEqual(expect.objectContaining({ algorithms: { serverHostKey: { append: ['ssh-dss'], prepend: [], remove: [] } } }));
+  });
+
+  test('SFTP private key login offers only the Host Key Algorithm picks', async () => {
+    await getClient({ ...BASE_AUTH, protocol: 'sftp', algorithm: ['ssh-dss'], password: undefined, privateKey: '-----BEGIN OPENSSH PRIVATE KEY-----\nAAAA\n-----END OPENSSH PRIVATE KEY-----' });
 
     expect(sftpClient.connect.mock.calls[0][0]).toEqual(expect.objectContaining({ algorithms: { serverHostKey: ['ssh-dss'] } }));
   });
@@ -78,5 +83,17 @@ describe('getClient connection options', () => {
     await getClient({ ...BASE_AUTH, protocol: 'sftp', password: undefined, privateKey });
 
     expect(sftpClient.connect.mock.calls[0][0].privateKey).toBe('-----BEGIN OPENSSH PRIVATE KEY-----\nAAAABBBB\n-----END OPENSSH PRIVATE KEY-----');
+  });
+
+  test.each([['aes-128-cbc'], ['des-ede3-cbc']])('SFTP re-wraps a %s encrypted PEM key pasted with its newlines stripped', async (cipher) => {
+    const { privateKey } = generateKeyPairSync('rsa', {
+      modulusLength: 2048,
+      privateKeyEncoding: { type: 'pkcs1', format: 'pem', cipher, passphrase: 'passw0rd' },
+      publicKeyEncoding: { type: 'pkcs1', format: 'pem' },
+    });
+
+    await getClient({ ...BASE_AUTH, protocol: 'sftp', password: 'passw0rd', privateKey: privateKey.replace(/\n/g, '') });
+
+    expect(utils.parseKey(sftpClient.connect.mock.calls[0][0].privateKey, 'passw0rd')).not.toBeInstanceOf(Error);
   });
 });

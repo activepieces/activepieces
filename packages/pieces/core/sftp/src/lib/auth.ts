@@ -93,7 +93,7 @@ export const sftpAuth = PieceAuth.CustomAuth({
       if (!auth.privateKey && !auth.password && !auth.allow_anonymous_login) {
         return {
           valid: false,
-          error: 'Either password or private key must be provided for non-anonymous authentication.',
+          error: 'Either password or private key must be provided.',
         };
       }
 
