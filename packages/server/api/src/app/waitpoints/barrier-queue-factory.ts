@@ -1,6 +1,7 @@
 import { apDayjsDuration } from '@activepieces/server-utils'
 import { Queue } from 'bullmq'
 import Redis from 'ioredis'
+import { redisHelper } from '../database/redis'
 import { QueueName } from '../workers/job'
 
 export const barrierSourceKey = (barrierId: string): string => `barrier_source:${barrierId}`
@@ -34,6 +35,7 @@ export const barrierQueueFactory = ({ createRedisConnection }: BarrierQueueFacto
                     },
                 },
             })
+            redisHelper.logErrors({ emitter: queueInstance, source: 'barrier-queue' })
             await queueInstance.waitUntilReady()
         },
 

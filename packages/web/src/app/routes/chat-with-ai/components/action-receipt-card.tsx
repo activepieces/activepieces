@@ -1,118 +1,147 @@
+import { isObject } from '@activepieces/core-utils';
 import { ActionReceiptEvent } from '@activepieces/shared';
-import { t } from 'i18next';
-import { Check, ChevronDown, ChevronUp } from 'lucide-react';
-import { motion } from 'motion/react';
-import { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { useMemo, useState } from 'react';
 
-import { SimpleJsonViewer } from '@/components/custom/simple-json-viewer';
-import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible';
-import { PieceIconWithPieceName } from '@/features/pieces/components/piece-icon-from-name';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible';
+import { piecesHooks } from '@/features/pieces/hooks/pieces-hooks';
+import { ChatStatus } from '@/lib/statuses';
+import { cn } from '@/lib/utils';
 
 import { normalizePieceName } from '../lib/message-parsers';
 
+import { CardEnter } from './chat-ui/card-enter';
+import { cardMeta } from './chat-ui/card-meta';
+import { ChatStatusText } from './chat-ui/chat-status';
+import { fieldText } from './chat-ui/field-text';
+import {
+  StatusCard,
+  StatusCardHeader,
+  StatusCardTile,
+} from './chat-ui/status-card';
+import { KeyValueWell, TextWell } from './chat-ui/value-well';
+
 export function ActionReceiptCard({
   receipt,
+  animate = false,
 }: {
   receipt: ActionReceiptEvent;
+  animate?: boolean;
 }) {
-  const [outputOpen, setOutputOpen] = useState(false);
+  const failed = receipt.status === 'failed';
+  const output = useMemo(() => tryParseJson(receipt.output), [receipt.output]);
+  const reason = failed ? cardMeta.reason(receipt.errorMessage) : undefined;
+  const detail = reason ?? output;
+  const foldable = !isEmptyOutput(detail);
+  const [open, setOpen] = useState(false);
+  const { summary } = piecesHooks.usePieceSummary({
+    name: normalizePieceName(receipt.pieceName),
+  });
 
-  const pieceName = normalizePieceName(receipt.pieceName);
-  const isSuccess = receipt.status === 'success';
-  const hasOutput = receipt.output != null;
-  const formattedTimestamp = formatTimestamp(receipt.timestamp);
+  const header = (
+    <StatusCardHeader
+      tile={<StatusCardTile kind="app" summary={summary} />}
+      title={
+        failed
+          ? cardMeta.failedTitle(
+              receipt.actionDisplayName,
+              summary?.displayName,
+            )
+          : receipt.title ?? receipt.actionDisplayName
+      }
+      inline={foldable}
+      meta={
+        failed && reason && !open
+          ? reason
+          : cardMeta.join([
+              summary?.displayName,
+              !failed && formatTimestamp(receipt.timestamp),
+            ])
+      }
+      trailing={
+        <>
+          <ChatStatusText
+            status={failed ? ChatStatus.FAILED : ChatStatus.DONE}
+          />
+          {foldable && (
+            <ChevronDown
+              aria-hidden
+              className={cn(
+                'size-4 shrink-0 text-gray-9 transition-[rotate] duration-(--dur-base) ease-(--ease-ap-out) motion-reduce:transition-none',
+                open && 'rotate-180',
+              )}
+            />
+          )}
+        </>
+      }
+    />
+  );
+
+  if (!foldable) {
+    return (
+      <CardEnter animate={animate}>
+        <StatusCard className="motion-safe:animate-none">{header}</StatusCard>
+      </CardEnter>
+    );
+  }
 
   return (
-    <motion.div
-      className="rounded-xl border bg-gray-1 overflow-hidden my-2"
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-    >
-      <div className="px-3.5 pt-3 pb-2">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <PieceIconWithPieceName
-            pieceName={pieceName}
-            size="xs"
-            border={false}
-            showTooltip={false}
-          />
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs font-medium text-gray-12 truncate">
-                {receipt.actionDisplayName}
-              </span>
-              <StatusBadge isSuccess={isSuccess} />
-            </div>
-            <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-              <span className="text-xs text-gray-11">{formattedTimestamp}</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {receipt.status === 'failed' && receipt.errorMessage && (
-        <p className="px-3.5 pb-2.5 text-xs leading-relaxed text-gray-11 break-words">
-          {receipt.errorMessage}
-        </p>
-      )}
-
-      {hasOutput && (
-        <div className="px-3.5 pb-3">
-          <Collapsible open={outputOpen} onOpenChange={setOutputOpen}>
+    <CardEnter animate={animate}>
+      <StatusCard className="motion-safe:animate-none">
+        <Collapsible open={open} onOpenChange={setOpen}>
+          <CollapsibleTrigger asChild>
             <button
               type="button"
-              onClick={() => setOutputOpen(!outputOpen)}
-              className="flex items-center gap-1 text-xs text-gray-11 hover:text-gray-12 transition-colors"
+              className="block w-full rounded-lg text-start outline-none focus-visible:ring-1 focus-visible:ring-gray-8"
             >
-              {outputOpen ? (
-                <>
-                  <ChevronUp className="h-3 w-3" />
-                  {t('Hide output')}
-                </>
-              ) : (
-                <>
-                  <ChevronDown className="h-3 w-3" />
-                  {t('Show output')}
-                </>
-              )}
+              {header}
             </button>
-            <CollapsibleContent className="data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down overflow-hidden">
-              <div className="mt-1.5 rounded-xl bg-gray-3/30 overflow-hidden">
-                <SimpleJsonViewer
-                  data={tryParseJson(receipt.output)}
-                  hideCopyButton={true}
-                  maxHeight={150}
-                  fontSize="11px"
-                />
+          </CollapsibleTrigger>
+          <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none">
+            <div className="pt-3">
+              <div className="flex flex-col gap-2">
+                <Detail detail={detail} />
               </div>
-            </CollapsibleContent>
-          </Collapsible>
-        </div>
-      )}
-    </motion.div>
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
+      </StatusCard>
+    </CardEnter>
   );
 }
 
-function StatusBadge({ isSuccess }: { isSuccess: boolean }) {
-  if (isSuccess) {
+function Detail({ detail }: { detail: unknown }) {
+  if (isFlatObject(detail)) {
     return (
-      <span className="inline-flex items-center gap-1 text-xs font-medium text-success-11">
-        <Check className="h-3 w-3" />
-        {t('Action completed')}
-      </span>
+      <KeyValueWell entries={Object.entries(detail)} className="max-h-80" />
     );
   }
-  return <span className="text-xs text-gray-11">{t("Didn't go through")}</span>;
+  const text = typeof detail === 'string' ? detail : JSON.stringify(detail);
+  return <TextWell text={text} className="max-h-80" />;
+}
+
+function isFlatObject(value: unknown): value is Record<string, unknown> {
+  return isObject(value) && Object.values(value).every(fieldText.readable);
 }
 
 function formatTimestamp(timestamp: string): string {
   const date = new Date(timestamp);
   if (isNaN(date.getTime())) return timestamp;
   return date.toLocaleTimeString(undefined, {
-    hour: '2-digit',
+    hour: 'numeric',
     minute: '2-digit',
   });
+}
+
+function isEmptyOutput(value: unknown): boolean {
+  if (value == null) return true;
+  if (typeof value === 'string') return value.trim() === '';
+  if (Array.isArray(value)) return value.length === 0;
+  return isObject(value) && Object.keys(value).length === 0;
 }
 
 function tryParseJson(value: unknown): unknown {

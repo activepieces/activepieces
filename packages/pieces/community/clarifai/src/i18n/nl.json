@@ -1,5 +1,6 @@
 {
   "AI-powered visual recognition": "Visuele herkenning op AI-aangedreven",
+  "PAT Key": "PAT-sleutel",
   "\nFollow these instructions to get your Clarifai (Personal Access Token) PAT Key:\n1. Go to the [security tab](https://clarifai.com/settings/security) in your Clarifai account and generate a new PAT token.\n2. Copy the PAT token and paste it in the PAT Key field.\n": "\nVolg deze instructies om je Clarifai (Personale Toegang Token) PAT Key:\n1 te krijgen. Ga naar het [security tab](https://clarifai.com/settings/security) in je Clarifai account en genereer een nieuwe PAT token.\n2. Kopieer de PAT token en plak het in het PAT Key veld.\n",
   "Ask LLM": "Vraag LLLM",
   "Ask IGM": "IGM vragen",
@@ -35,8 +36,8 @@
   "Body Type": "Type lichaam",
   "Body": "Lichaam",
   "Response is Binary": "Antwoord is binair?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Retourfout als uitvoer",
+  "Timeout": "Time-out",
   "Follow redirects": "Volg omleidingen",
   "The model which will generate the response. If the model is not listed, get the model id from the clarifai website. Example : 'GPT-4' you can get the model id from here [https://clarifai.com/openai/chat-completion/models/GPT-4](https://clarifai.com/openai/chat-completion/models/GPT-4)": "Het model dat het antwoord zal genereren. Als het model niet wordt weergegeven, krijg het model-id van de clarifai website. Voorbeeld : 'GPT-4' waar je het model-id van hier kunt krijgen [https://clarifai.com/openai/chat-completion/models/GPT-4](https://clarifai.com/openai/chat-completion/models/GPT-4)",
   "The prompt to send to the model.": "De prompt om naar het model te sturen.",

@@ -11,7 +11,7 @@ export const addUsersToGroupAction = createAction({
   name: 'heartbeat_add_users_to_group',
   classification: 'WRITE',
   displayName: 'Add Members to Group',
-  description: 'Adds members to a group by email, optionally moving them out of sibling groups.',
+  description: 'Adds members to a group by email.',
   audience: 'both',
   aiMetadata: {
     description: 'Adds existing members (by email) to a group, optionally removing them from sibling groups under the same parent to move them between stages. Heartbeat silently ignores emails that are not members, so they are listed in notAdded (if the read-back fails, all emails are listed in unverified with lookupError set). Adding existing group members changes nothing, so it is idempotent.',
@@ -22,7 +22,7 @@ export const addUsersToGroupAction = createAction({
     emails: heartbeatProps.emails({ displayName: 'Member Emails', description: '1-100 emails of existing members.', required: true }),
     removeFromSiblingGroups: Property.Checkbox({
       displayName: 'Remove from Sibling Groups',
-      description: 'Also remove these members from other groups with the same parent group (moves them between stages).',
+      description: 'Also remove them from other groups under the same parent.',
       required: false,
       defaultValue: false,
     }),

@@ -1,57 +1,18 @@
 import {
   createTrigger,
   TriggerStrategy,
-  PiecePropValueSchema,
-  Property,
-  StaticPropsValue,
-  AppConnectionValueForAuthProperty,
 } from '@activepieces/pieces-framework';
-import {
-  DedupeStrategy,
-  HttpMethod,
-  Polling,
-  pollingHelper,
-} from '@activepieces/pieces-common';
 import { frontAuth } from '../common/auth';
-import { makeRequest } from '../common/client';
+import { FrontEventFilter, frontEventPoller } from '../common/event-poller';
 import { conversationIdDropdown } from '../common/dropdown';
 
 const props = {
   conversation_id: conversationIdDropdown,
 };
 
-const polling: Polling<AppConnectionValueForAuthProperty<typeof frontAuth>, StaticPropsValue<typeof props>> = {
-  strategy: DedupeStrategy.TIMEBASED,
-  items: async ({ auth, propsValue, lastFetchEpochMS }) => {
-    const params: string[] = ['q[types]=comment', 'limit=15'];
-
-    const query = params.join('&');
-    const response = await makeRequest(
-      auth,
-      HttpMethod.GET,
-      `/events?${query}`
-    );
-    const events = response._results || [];
-    const comments: any[] = [];
-
-    for (const event of events) {
-      if (
-        event.conversation &&
-        event.conversation.id === propsValue.conversation_id &&
-        event.type === 'comment'
-      ) {
-        const emittedATMs = Math.floor(Number(event.emitted_at) * 1000);
-        if (!lastFetchEpochMS || emittedATMs > lastFetchEpochMS) {
-          comments.push({
-            epochMilliSeconds: emittedATMs,
-            data: event,
-          });
-        }
-      }
-    }
-    return comments;
-  },
-};
+function buildFilter(propsValue: { conversation_id?: unknown }): FrontEventFilter {
+  return { types: ['comment'], conversationId: typeof propsValue.conversation_id === 'string' ? propsValue.conversation_id : '' };
+}
 
 export const newComment = createTrigger({
   auth: frontAuth,
@@ -252,15 +213,16 @@ export const newComment = createTrigger({
   },
   type: TriggerStrategy.POLLING,
   async test(context) {
-    return await pollingHelper.test(polling, context);
+    return await frontEventPoller.test({ auth: context.auth, filter: buildFilter(context.propsValue) });
   },
   async onEnable(context) {
-    await pollingHelper.onEnable(polling, context);
+    await frontEventPoller.onEnable({ auth: context.auth, store: context.store, filter: buildFilter(context.propsValue), isRepublish: context.isRepublish });
   },
   async onDisable(context) {
-    await pollingHelper.onDisable(polling, context);
+    await frontEventPoller.onDisable({ store: context.store, isRepublish: context.isRepublish });
   },
   async run(context) {
-    return await pollingHelper.poll(polling, context);
+    return await frontEventPoller.poll({ auth: context.auth, store: context.store, filter: buildFilter(context.propsValue) });
   },
 });
+

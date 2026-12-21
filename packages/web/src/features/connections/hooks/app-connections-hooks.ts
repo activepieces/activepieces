@@ -229,9 +229,7 @@ export const appConnectionsMutations = {
       onSuccess: () => {
         refetch();
       },
-      onError: () => {
-        internalErrorToast();
-      },
+      meta: { inlineError: true },
     });
   },
 

@@ -1,5 +1,5 @@
 import { intercomAuth } from '../auth';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { intercomClient, Operator } from '../common';
 import dayjs from 'dayjs';
 import { findConversationOutputSchema } from '../output-schemas';
@@ -9,10 +9,14 @@ export const findConversationAction = createAction({
     name: 'find-conversation',
     classification: 'SEARCH',
     displayName: 'Find Conversation',
-    description: 'Searches for conversations using various criteria',
+    description: 'Finds the first conversation that matches your search.',
     audience: 'human',
     aiMetadata: { description: 'Search conversations by a chosen field (ID, subject, message body, author email, assigned admin, team, or tag IDs) with a contains/equals/starts-with match (IDs: equals only), optionally filtered by open/closed/snoozed status and an update-time window. Read-only and repeatable; returns the first match plus a found flag. Use when you do not already have the conversation ID — otherwise use Retrieve a Conversation.', idempotent: true },
     props: {
+        info: Property.MarkDown({
+            value: 'Returns the first match.',
+            variant: MarkdownVariant.INFO,
+        }),
         searchField: Property.StaticDropdown({
             displayName: 'Search Field',
             required: true,
@@ -25,12 +29,13 @@ export const findConversationAction = createAction({
                     { label: 'Author Email', value: 'source.author.email' },
                     { label: 'Assigned Admin', value: 'admin_assignee_id' },
                     { label: 'Team', value: 'team_assignee_id' },
-                    { label: 'Tag IDs', value: 'tag_ids' },
+                    { label: 'Tag ID', value: 'tag_ids' },
                 ],
             },
         }),
         matchType: Property.StaticDropdown({
             displayName: 'Match Type',
+            display: 'cards',
             required: true,
             options: {
                 disabled: false,
@@ -43,7 +48,7 @@ export const findConversationAction = createAction({
         }),
         searchTerm: Property.ShortText({
             displayName: 'Search Term',
-            description: 'Conversation ID, Assigned Admin, Team and Tag IDs only support Equals.',
+            description: 'Conversation ID, Assigned Admin, Team and Tag ID only support Equals.',
             required: true,
         }),
         status: Property.StaticDropdown({
@@ -58,16 +63,37 @@ export const findConversationAction = createAction({
                 ],
             },
         }),
+        datesInfo: Property.MarkDown({
+            value: 'Dates compare by calendar day in your workspace time zone.',
+            variant: MarkdownVariant.INFO,
+        }),
         updateAfter: Property.DateTime({
-            displayName: 'Update After',
-            description: 'Intercom compares dates by calendar day in your workspace time zone.',
+            displayName: 'Updated After',
             required: false,
+            width: 'half',
         }),
         updateBefore: Property.DateTime({
-            displayName: 'Update Before',
+            displayName: 'Updated Before',
             required: false,
+            width: 'half',
         }),
     },
+    propertyGroups: [
+        {
+            key: 'search',
+            display: 'section',
+            label: 'Search',
+            icon: 'filter',
+            props: ['info', 'searchField', 'matchType', 'searchTerm'],
+        },
+        {
+            key: 'narrowResults',
+            display: 'section',
+            label: 'Narrow Results',
+            icon: 'calendar',
+            props: ['datesInfo', 'status', 'updateAfter', 'updateBefore'],
+        },
+    ],
     outputSchema: findConversationOutputSchema,
     async run(context) {
         const { searchField, matchType, searchTerm, status, updateAfter, updateBefore } =

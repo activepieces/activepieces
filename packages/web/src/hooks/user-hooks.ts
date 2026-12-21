@@ -1,5 +1,8 @@
 import { isNil } from '@activepieces/core-utils';
-import { UserWithMetaInformation } from '@activepieces/shared';
+import {
+  UpdateMyNameRequestBody,
+  UserWithMetaInformation,
+} from '@activepieces/shared';
 import {
   QueryClient,
   useMutation,
@@ -53,7 +56,10 @@ export const userHooks = {
   },
   invalidateCurrentUser: (queryClient: QueryClient) => {
     const userId = authenticationSession.getCurrentUserId();
-    queryClient.invalidateQueries({ queryKey: ['currentUser', userId] });
+    return Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['currentUser', userId] }),
+      queryClient.invalidateQueries({ queryKey: ['user', userId] }),
+    ]);
   },
   getCurrentUserPlatformRole: () => {
     const { data: user } = userHooks.useCurrentUser();
@@ -73,6 +79,14 @@ export const userMutations = {
       mutationFn: (file: File) => userApi.updateMe(file),
       onSuccess,
       onError,
+    });
+  },
+  useUpdateMyName: ({ onSuccess }: { onSuccess: () => void }) => {
+    return useMutation({
+      mutationFn: (request: UpdateMyNameRequestBody) =>
+        userApi.updateMyName(request),
+      onSuccess,
+      onError: () => undefined,
     });
   },
 };

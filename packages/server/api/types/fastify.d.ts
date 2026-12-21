@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-unused-vars */
 import { AuthorizationType } from '../src/app/core/security/authorization/common'
 import { FastifyRouteSecurity } from '../src/app/core/security/authorization/fastify-security'
+import { McpRouteConfig } from '../src/app/mcp/platform-admin/platform-admin-api'
 import { ApId, Permission } from '@activepieces/core-utils';
 import { EndpointScope, MaybeProjectExtra, Principal, Principal, PrincipalForTypes, PrincipalForTypes, PrincipalType } from '@activepieces/shared';
 import fastify, {
@@ -36,7 +37,9 @@ declare module 'fastify' {
             ? PrincipalForTypes<Q>
             : typeof ContextConfig['security'] extends undefined ? Principal : Principal
         
-        projectId: ContextConfig['security'] extends { authorization: { type: AuthorizationType.PROJECT } } ? string : undefined
+        projectId: ContextConfig['security'] extends { authorization: { type: AuthorizationType.PROJECT, projectIdOptional: true } }
+            ? string | undefined
+            : ContextConfig['security'] extends { authorization: { type: AuthorizationType.PROJECT } } ? string : undefined
         rawBody?: string | Buffer
         isMultipart(): boolean
     }
@@ -51,6 +54,7 @@ declare module 'fastify' {
         rawBody?: boolean
         security: FastifyRouteSecurity
         otel?: boolean
+        mcp?: McpRouteConfig
     }
     
 

@@ -1,4 +1,5 @@
 {
+  "Connection": "Connexion",
   "Connect your Formstack account": "Connectez votre compte Formstack",
   "Create Submission": "Créer une soumission",
   "Find Form by Name or ID": "Formulaire de recherche par nom ou ID",
@@ -33,8 +34,8 @@
   "Body Type": "Body Type",
   "Body": "Body",
   "Response is Binary": "La réponse est Binaire ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Renvoyer l'erreur comme sortie",
+  "Timeout": "Délai d'expiration",
   "Follow redirects": "Suivre les redirections",
   "Browser user agent to record": "Navigateur utilisateur à enregistrer",
   "IP address to record": "Adresse IP à enregistrer",

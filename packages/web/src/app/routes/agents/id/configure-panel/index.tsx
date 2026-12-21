@@ -608,7 +608,12 @@ const AgentConfigurePanel = forwardRef<
     });
   };
 
-  const saveAndGoLive = form.handleSubmit(handleSubmit, releaseWrite);
+  const rejectInvalid = () => {
+    releaseWrite();
+    toast(t('Some agent settings are invalid. Fix them, then save again.'));
+  };
+
+  const saveAndGoLive = form.handleSubmit(handleSubmit, rejectInvalid);
   const submitIfIdle = (event: React.FormEvent<HTMLFormElement>) => {
     if (movedUnderneath || !claimWrite()) {
       event.preventDefault();

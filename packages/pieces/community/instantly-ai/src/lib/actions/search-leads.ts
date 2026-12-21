@@ -9,17 +9,24 @@ export const searchLeadsAction = createAction({
   name: 'search_leads',
   classification: 'SEARCH',
   displayName: 'Search Leads',
-  description: 'Search for leads in Instantly by name or email.',
+  description: 'Finds leads by name or email.',
   audience: 'both',
   aiMetadata: { description: 'Searches leads in Instantly by a query string (first name, last name, or email), optionally scoped to a specific campaign and/or lead list, and returns all matches across pages. Use to find a lead and its ID before adding it to a campaign or other lead operations. The search term is required. Read-only and idempotent.', idempotent: true },
   props: {
     search: Property.ShortText({
       displayName: 'Search',
-      description: 'Search string to find leads - can be First Name, Last Name, or Email (e.g. "John Doe").',
+      description: 'Matches first name, last name or email.',
+      placeholder: 'jane@example.com',
       required: true,
     }),
-    campaign_id: campaignId(false),
-    list_id: listId(false)
+    campaign_id: campaignId({
+      required: false,
+      description: 'Only search leads in this campaign.',
+    }),
+    list_id: listId({
+      required: false,
+      description: 'Only search leads in this list.',
+    }),
   },
   async run(context) {
     const {search,campaign_id,list_id} = context.propsValue;

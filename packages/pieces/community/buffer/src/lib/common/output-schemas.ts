@@ -421,3 +421,14 @@ export const channelTriggerOutputSchema: OutputSchema = {
 export const postTriggerOutputSchema: OutputSchema = {
   fields: triggerPostFields,
 };
+
+export const customApiCallOutputSchema: OutputSchema = {
+  fields: [
+    { key: 'status', label: 'Status Code', format: 'number' },
+    { key: 'headers', label: 'Headers', dynamicKey: true },
+    { key: 'body', label: 'Body' },
+    { key: 'response.status', label: 'Error Status Code', format: 'number', description: 'Only when Return Error as Output is on and the request failed.' },
+    { key: 'response.body', label: 'Error Response Body', description: 'Only when Return Error as Output is on and the request failed.' },
+    { key: 'request.body', label: 'Request Body', description: 'Only when Return Error as Output is on and the request failed.' },
+  ],
+};

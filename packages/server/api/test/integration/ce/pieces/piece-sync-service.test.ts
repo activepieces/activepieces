@@ -1,8 +1,11 @@
 import {
+    apId,
+    ErrorCode,
     PackageType,
     PieceType,
 } from '@activepieces/shared'
 import { FastifyBaseLogger, FastifyInstance } from 'fastify'
+import { Repository } from 'typeorm'
 import { databaseConnection } from '../../../../src/app/database/database-connection'
 import { pieceMetadataService } from '../../../../src/app/pieces/metadata/piece-metadata-service'
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
@@ -87,6 +90,47 @@ describe('Piece Metadata Create', () => {
             pieceType: PieceType.OFFICIAL,
             publishCacheRefresh: false,
         })).rejects.toThrow()
+    })
+
+    it('should reject with a validation error and keep one row when another sync inserts the same official piece after the existence check', async () => {
+        const service = pieceMetadataService(mockLog)
+        const cloudRowId = apId()
+        const cloudPieceParams = {
+            pieceMetadata: {
+                id: cloudRowId,
+                name: 'piece-race',
+                displayName: 'Piece Race',
+                version: '1.0.0',
+                minimumSupportedRelease: '0.0.0',
+                maximumSupportedRelease: '9.9.9',
+                actions: {},
+                triggers: {},
+                authors: [],
+                logoUrl: 'https://example.com/logo.png',
+            },
+            packageType: PackageType.REGISTRY,
+            pieceType: PieceType.OFFICIAL,
+            publishCacheRefresh: false,
+        }
+        await service.create(cloudPieceParams)
+
+        const staleExistenceCheck = vi.spyOn(Repository.prototype, 'find').mockResolvedValueOnce([])
+        try {
+            await expect(service.create(cloudPieceParams)).rejects.toMatchObject({
+                error: {
+                    code: ErrorCode.VALIDATION,
+                    params: { message: 'piece_metadata_already_exists name=piece-race version=1.0.0' },
+                },
+            })
+            expect(staleExistenceCheck).toHaveBeenCalled()
+        }
+        finally {
+            staleExistenceCheck.mockRestore()
+        }
+
+        const rows = await databaseConnection().getRepository('piece_metadata').findBy({ name: 'piece-race', version: '1.0.0' })
+        expect(rows).toHaveLength(1)
+        expect(rows[0].id).toBe(cloudRowId)
     })
 
     it('should bulk delete pieces', async () => {

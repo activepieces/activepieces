@@ -19,6 +19,10 @@ export const updateTaskAction = createAction({
 			'Replaces the text of one Taskade task (a single line, up to 2,000 characters, Markdown or plain text). Use to rename or rewrite a task; use Set Task Note for longer details. Setting the same text again changes nothing, so it is idempotent.',
 		idempotent: true,
 	},
+	propertyGroups: [
+		{ key: 'task', display: 'section', label: 'Task', icon: 'file', props: ['projectId', 'taskId'] },
+		{ key: 'text', display: 'section', label: 'Text', icon: 'text', props: ['text', 'format'] },
+	],
 	props: {
 		projectId: taskadeAiProps.projectId(),
 		taskId: taskadeAiProps.taskId(),

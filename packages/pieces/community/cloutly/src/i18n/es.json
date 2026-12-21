@@ -1,5 +1,6 @@
 {
   "Review Management Tool": "Revisar herramienta de gestión",
+  "API Key": "Clave API",
   "Please enter the API Key obtained from Cloutly.": "Por favor, introduzca la clave de API obtenida de Cloutly.",
   "Send Review Invite": "Enviar invitación de revisión",
   "Custom API Call": "Llamada API personalizada",
@@ -20,8 +21,8 @@
   "Body Type": "Tipo de cuerpo",
   "Body": "Cuerpo",
   "Response is Binary": "¿Respuesta es binaria?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Devolver error como salida",
+  "Timeout": "Tiempo agotado",
   "Follow redirects": "Seguir redirecciones",
   "The email of the customer to send the invite to (required if Phone Number is empty)": "El correo electrónico del cliente al que enviar la invitación (obligatorio si el número de teléfono está vacío)",
   "The phone number of the customer to send the invite to (required if Email is empty)": "El número de teléfono del cliente al que enviar la invitación (obligatorio si el correo electrónico está vacío)",
@@ -39,6 +40,6 @@
   "PUT": "PUT",
   "DELETE": "BORRAR",
   "HEAD": "LIMPIO",
-  "Request": "Request",
-  "Data to send": "Data to send"
+  "Request": "Solicitud",
+  "Data to send": "Datos a enviar"
 }

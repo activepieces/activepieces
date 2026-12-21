@@ -113,6 +113,13 @@ export const pdfmonkeySchemas = {
       { key: 'preview_url', label: 'Preview URL', format: 'url' },
     ],
   },
+  customApiCall: {
+    fields: [
+      { key: 'status', label: 'Status Code', format: 'number' },
+      { key: 'headers', label: 'Headers', dynamicKey: true },
+      { key: 'body', label: 'Body' },
+    ],
+  },
   currentUser: {
     fields: [
       { key: 'id', label: 'User ID' },
