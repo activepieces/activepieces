@@ -134,7 +134,7 @@ describe('New Visit trigger', () => {
     expect(result.length).toBe(300);
     expect(spy.mock.calls.every((call) => call[0].timeout === 15000)).toBe(true);
     expect(data[KEY]).toMatchObject({ lastIdVisit: 1000, lastTimestamp: 20000 });
-    expect((data[KEY] as { seen: unknown[] }).seen).toHaveLength(300);
+    expect(readAs<{ seen: unknown[] }>({ value: data[KEY] }).seen).toHaveLength(300);
   });
   it('fires a visit a poll missed on the next poll, once', async () => {
     vi.spyOn(Date, 'now').mockReturnValue(10000 * 1000);
