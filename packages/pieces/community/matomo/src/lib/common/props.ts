@@ -76,6 +76,11 @@ function toAnnotationDate(value: string): string {
   const trimmed = value.trim();
   const direct = /^(\d{4}-\d{2}-\d{2})(?:$|[T ])/.exec(trimmed);
   if (direct) {
+    const [year, month, day] = direct[1].split('-').map(Number);
+    const check = new Date(Date.UTC(year, month - 1, day));
+    if (check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) {
+      throw new Error(`Date ${direct[1]} does not exist (got "${trimmed}").`);
+    }
     return direct[1];
   }
   const parsed = /\d{1,2}:\d{2}/.test(trimmed) || !/\b\d{4}\b/.test(trimmed) || !/[a-z]{3}/i.test(trimmed) ? null : new Date(trimmed);

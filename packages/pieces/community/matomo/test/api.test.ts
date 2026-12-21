@@ -366,6 +366,8 @@ describe('input normalising', () => {
     expect(() => matomoUtils.toAnnotationDate('01/31/2026')).toThrow('Date must be YYYY-MM-DD');
     expect(() => matomoUtils.toAnnotationDate('05/01/2026')).toThrow('Date must be YYYY-MM-DD');
     expect(() => matomoUtils.toAnnotationDate('2026')).toThrow('Date must be YYYY-MM-DD');
+    expect(() => matomoUtils.toAnnotationDate('2026-02-30')).toThrow('does not exist');
+    expect(matomoUtils.toAnnotationDate('2028-02-29')).toBe('2028-02-29');
     expect(matomoUtils.toAnnotationDate('Jan 31, 2026')).toBe('2026-01-31');
     expect(() => matomoUtils.toAnnotationDate('02/30/2026')).toThrow('Date must be YYYY-MM-DD');
     expect(() => matomoUtils.toAnnotationDate('Jan 5')).toThrow('Date must be YYYY-MM-DD');
