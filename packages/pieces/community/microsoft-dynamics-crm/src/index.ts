@@ -1,9 +1,9 @@
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { PieceCategory, createPiece } from '@activepieces/pieces-framework';
 import { addNoteAction } from './lib/actions/add-note';
 import { associateRecordsAction } from './lib/actions/associate-records';
 import { createRecordAction } from './lib/actions/create-record';
 import { createTaskAction } from './lib/actions/create-task';
+import { dynamicsCustomApiCall } from './lib/actions/custom-api-call';
 import { deleteRecordAction } from './lib/actions/delete-record';
 import { disassociateRecordsAction } from './lib/actions/disassociate-records';
 import { getRecordAction } from './lib/actions/get-record';
@@ -45,7 +45,6 @@ import { newOpportunityTrigger } from './lib/triggers/new-opportunity';
 import { newRecordTrigger } from './lib/triggers/new-record';
 import { updatedRecordTrigger } from './lib/triggers/updated-record';
 import { dynamicsCRMAuth } from './lib/auth';
-import { dynamicsHostUrl } from './lib/common/host-url';
 
 export const microsoftDynamicsCrm = createPiece({
   displayName: 'Microsoft Dynamics CRM',
@@ -96,21 +95,7 @@ export const microsoftDynamicsCrm = createPiece({
     updateLeadAction,
     updateOpportunityAction,
     winOpportunityAction,
-    createCustomApiCallAction({
-      auth: dynamicsCRMAuth,
-      baseUrl: (auth) => {
-        if (!auth?.props) {
-          return '';
-        }
-        return dynamicsHostUrl.getApiBaseUrl({
-          hostUrl: auth.props['hostUrl'],
-          proxyUrl: auth.props['proxyUrl'],
-        });
-      },
-      authMapping: async (auth) => ({
-        Authorization: `Bearer ${auth.access_token}`,
-      }),
-    }),
+    dynamicsCustomApiCall,
   ],
   triggers: [
     newContactTrigger,
