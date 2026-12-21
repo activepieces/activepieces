@@ -378,7 +378,7 @@ function listItemsOf({ fields, key }: { fields: Fields; key: string }): Fields {
 const cases: [string, Fields, SpecTree, string[]][] = [
   ['task', getTaskActionOutputSchema.fields, itemSyncView, []],
   ['completed task trigger', taskCompletedTriggerOutputSchema.fields, itemSyncView, []],
-  ['project', getProjectActionOutputSchema.fields, anyProjectOrderKeyViewResponse, []],
+  ['project', getProjectActionOutputSchema.fields, anyProjectOrderKeyViewResponse, ['child_order', 'default_order', 'public_access']],
   ['section', getSectionActionOutputSchema.fields, sectionOrderKeyView, ['section_order']],
   ['label', getLabelActionOutputSchema.fields, labelOrderKeyRestView, ['order']],
   ['comment', getCommentActionOutputSchema.fields, noteSyncView, ['item_id', 'project_id']],
