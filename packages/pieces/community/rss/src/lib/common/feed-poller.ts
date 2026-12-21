@@ -5,6 +5,7 @@ import FeedParser from 'feedparser';
 import { Store, tryCatch } from '@activepieces/pieces-framework';
 
 import { rssFeedClient } from './feed-client';
+import { feedUrlList } from './feed-urls';
 
 async function enable({
 	store,
@@ -93,13 +94,13 @@ async function poll({ store, urls }: { store: Store; urls: unknown[] }): Promise
 				.map((item) => ({
 					item,
 					key: itemKey({ item, feedUrl: feed.url }),
-					shared: crossKey({ item, feedUrl: feed.url }),
+					shared: crossKeysOf({ item, feedUrl: feed.url }),
 				}))
 				.filter(
 					({ item, key, shared }) =>
 						isNewForCursor({ cursor, seen, item, key, feedUrl: feed.url }) &&
 						!isKnownElsewhere({ item, shared, knownKeys, otherCross }) &&
-						(shared === null || !acc.emittedKeys.has(shared)),
+						!shared.some((crossed) => acc.emittedKeys.has(crossed)),
 				);
 			const fresh = new Map(
 				candidates
@@ -122,11 +123,11 @@ async function poll({ store, urls }: { store: Store; urls: unknown[] }): Promise
 			return {
 				emitted: [
 					...acc.emitted,
-					...emittedNow.map(({ item }) => withAbsoluteLink({ item, feedUrl: feed.url })),
+					...emittedNow.map(({ item }) => withAbsoluteLink({ item, feedUrl: feed.baseUrl })),
 				],
 				emittedKeys: new Set([
 					...acc.emittedKeys,
-					...emittedNow.flatMap(({ shared }) => (shared === null ? [] : [shared])),
+					...emittedNow.flatMap(({ shared }) => shared),
 				]),
 				nextCursors: [...acc.nextCursors, { url: feed.url, cursor: next }],
 			};
@@ -154,7 +155,7 @@ async function sample({ urls }: { urls: unknown[] }): Promise<FeedParser.Item[]>
 			.flatMap((feed) =>
 				feed.items.map((item) => ({
 					shared: crossKey({ item, feedUrl: feed.url }),
-					item: withAbsoluteLink({ item, feedUrl: feed.url }),
+					item: withAbsoluteLink({ item, feedUrl: feed.baseUrl }),
 				})),
 			)
 			.reverse()
@@ -166,25 +167,33 @@ async function sample({ urls }: { urls: unknown[] }): Promise<FeedParser.Item[]>
 export const rssFeedPoller = { enable, poll, sample };
 
 function normalizeUrls({ urls }: { urls: unknown[] }): string[] {
-	const feedUrls = [
-		...new Set(
-			urls
-				.filter((url): url is string => typeof url === 'string')
-				.map((url) => url.trim())
-				.filter((url) => url.length > 0),
-		),
-	];
-	if (feedUrls.length === 0) {
+	const { urls: normalized, rejected } = feedUrlList.normalizeFeedUrls({ entries: urls });
+	const named = rejected.map((entry) => shorten({ text: entry })).join('; ');
+	if (rejected.length > 0) {
+		console.warn(`RSS trigger ignored entries that are not feed URLs: ${named}`);
+	}
+	if (normalized.length === 0 && rejected.length > 0) {
+		throw new Error(`None of the feed entries is a feed URL: ${named}. Provide at least one feed URL.`);
+	}
+	if (normalized.length === 0) {
 		throw new Error('Provide at least one feed URL.');
 	}
-	return feedUrls;
+	return normalized;
+}
+
+function shorten({ text }: { text: string }): string {
+	return text.length > MAX_ENTRY_LENGTH ? `${text.slice(0, MAX_ENTRY_LENGTH)}…` : text;
 }
 
 async function fetchFeeds({ urls }: { urls: string[] }): Promise<FetchedFeed[]> {
 	return Promise.all(
 		urls.map(async (url) => {
 			const { data, error } = await tryCatch(() => rssFeedClient.fetchItems({ url }));
-			return error ? { url, items: [], error: error.message } : { url, items: data, error: null };
+			if (error) {
+				return { url, baseUrl: url, items: [], error: error.message };
+			}
+			markSharedLinks({ items: data.items, feedUrl: url });
+			return { url, baseUrl: data.finalUrl, items: data.items, error: null };
 		}),
 	);
 }
@@ -359,14 +368,13 @@ function isKnownElsewhere({
 	otherCross,
 }: {
 	item: FeedParser.Item;
-	shared: string | null;
+	shared: string[];
 	knownKeys: Set<string>;
 	otherCross: Set<string>;
 }): boolean {
-	if (shared === null) {
-		return false;
-	}
-	return isBareGuid({ item }) ? otherCross.has(shared) : knownKeys.has(shared) || otherCross.has(shared);
+	return shared.some((key) =>
+		isBareGuid({ item }) ? otherCross.has(key) : knownKeys.has(key) || otherCross.has(key),
+	);
 }
 
 function isNewForCursor({
@@ -419,8 +427,7 @@ function isSeenUnderPreviousKey({
 	item: FeedParser.Item;
 	feedUrl: string;
 }): boolean {
-	const previous = previousItemKey({ item, feedUrl });
-	return previous !== null && seen.has(previous);
+	return previousItemKeys({ item, feedUrl }).some((previous) => seen.has(previous));
 }
 
 async function readLegacyMarks({
@@ -490,7 +497,53 @@ function publishedAtOf({ item }: { item: FeedParser.Item }): number | null {
 	return Number.isNaN(time) ? null : time;
 }
 
+function markSharedLinks({ items, feedUrl }: { items: FeedParser.Item[]; feedUrl: string }): void {
+	const groups = items.reduce((acc, item) => {
+		const link = hasOwnGuid({ item }) ? null : absoluteLink({ link: item.link, feedUrl });
+		return link === null ? acc : acc.set(link, [...(acc.get(link) ?? []), item]);
+	}, new Map<string, FeedParser.Item[]>());
+	groups.forEach((group) => {
+		if (group.length < 2) {
+			return;
+		}
+		const oldest = clearOldest({ group });
+		const dates = group.map((item) => publishedAtOf({ item }));
+		group.forEach((item, index) =>
+			SHARED_LINK_ROLES.set(item, {
+				role: item === oldest ? 'oldest' : 'newer',
+				dateUnique: dates.filter((date) => date !== null && date === dates[index]).length === 1,
+			}),
+		);
+	});
+}
+
+function clearOldest({ group }: { group: FeedParser.Item[] }): FeedParser.Item | null {
+	const sorted = sortNewestFirst({ items: group });
+	const oldest = sorted.at(-1);
+	const nextOldest = sorted.at(-2);
+	if (oldest === undefined || nextOldest === undefined) {
+		return null;
+	}
+	const oldestAt = publishedAtOf({ item: oldest });
+	const nextAt = publishedAtOf({ item: nextOldest });
+	return oldestAt !== null && nextAt !== null && oldestAt < nextAt ? oldest : null;
+}
+
+function sharedLinkKey({ item, feedUrl }: { item: FeedParser.Item; feedUrl: string }): string {
+	const published = publishedAtOf({ item });
+	const link = absoluteLink({ link: item.link, feedUrl }) ?? '';
+	const dateUnique = SHARED_LINK_ROLES.get(item)?.dateUnique ?? published !== null;
+	if (published !== null && dateUnique) {
+		return hashKey({ identity: `s|${link}|${published}` });
+	}
+	return hashKey({ identity: `s|${link}|${item.title ?? ''}|${published ?? 'undated'}` });
+}
+
 function itemKey({ item, feedUrl }: { item: FeedParser.Item; feedUrl: string }): string {
+	return SHARED_LINK_ROLES.has(item) ? sharedLinkKey({ item, feedUrl }) : linkOnlyItemKey({ item, feedUrl });
+}
+
+function linkOnlyItemKey({ item, feedUrl }: { item: FeedParser.Item; feedUrl: string }): string {
 	const published = publishedAtOf({ item });
 	const identity = item.guid
 		? scopedGuid({ guid: item.guid, link: absoluteLink({ link: item.link, feedUrl }) })
@@ -548,15 +601,23 @@ function contentKeys({ items }: { items: FeedParser.Item[] }): string[] {
 	});
 }
 
-function previousItemKey({ item, feedUrl }: { item: FeedParser.Item; feedUrl: string }): string | null {
-	if (!isBareGuid({ item }) || !item.link || URL.canParse(item.link)) {
-		return null;
-	}
-	const previous = hashKey({ identity: `${item.guid}|${item.link}` });
-	return previous === itemKey({ item, feedUrl }) ? null : previous;
+function previousItemKeys({ item, feedUrl }: { item: FeedParser.Item; feedUrl: string }): string[] {
+	const current = itemKey({ item, feedUrl });
+	const role = SHARED_LINK_ROLES.get(item)?.role;
+	const candidates = [
+		isBareGuid({ item }) && item.link && !URL.canParse(item.link)
+			? hashKey({ identity: `${item.guid}|${item.link}` })
+			: null,
+		role === 'oldest' ? linkOnlyItemKey({ item, feedUrl }) : null,
+		role === undefined && !hasOwnGuid({ item }) && item.link ? sharedLinkKey({ item, feedUrl }) : null,
+	];
+	return candidates.filter((key): key is string => key !== null && key !== current);
 }
 
 function crossKey({ item, feedUrl }: { item: FeedParser.Item; feedUrl: string }): string | null {
+	if (SHARED_LINK_ROLES.has(item)) {
+		return itemKey({ item, feedUrl });
+	}
 	if (isBareGuid({ item })) {
 		return bareGuidCrossKey({ item, feedUrl });
 	}
@@ -566,9 +627,19 @@ function crossKey({ item, feedUrl }: { item: FeedParser.Item; feedUrl: string })
 	return itemKey({ item, feedUrl });
 }
 
-function storedCrossKey({ item, feedUrl }: { item: FeedParser.Item; feedUrl: string }): string | null {
-	const key = crossKey({ item, feedUrl });
-	return key !== null && key !== itemKey({ item, feedUrl }) ? key : null;
+function crossKeysOf({ item, feedUrl }: { item: FeedParser.Item; feedUrl: string }): string[] {
+	const primary = crossKey({ item, feedUrl });
+	if (primary === null) {
+		return [];
+	}
+	const alias =
+		!SHARED_LINK_ROLES.has(item) && !hasOwnGuid({ item }) && item.link ? sharedLinkKey({ item, feedUrl }) : null;
+	return alias === null || alias === primary ? [primary] : [primary, alias];
+}
+
+function storedCrossKeys({ item, feedUrl }: { item: FeedParser.Item; feedUrl: string }): string[] {
+	const own = itemKey({ item, feedUrl });
+	return crossKeysOf({ item, feedUrl }).filter((key) => key !== own);
 }
 
 function bareGuidCrossKey({ item, feedUrl }: { item: FeedParser.Item; feedUrl: string }): string | null {
@@ -585,10 +656,7 @@ function crossKeysNewestFirst({
 }): string[] {
 	return [
 		...new Set(
-			sortNewestFirst({ items }).flatMap((item) => {
-				const key = storedCrossKey({ item, feedUrl });
-				return key === null ? [] : [key];
-			}),
+			sortNewestFirst({ items }).flatMap((item) => storedCrossKeys({ item, feedUrl })),
 		),
 	];
 }
@@ -684,6 +752,8 @@ const MAX_RETAINED_PREVIOUS_KEYS = 1000;
 const MAX_CROSS_KEYS = 2_000;
 const SEEN_KEY_LENGTH = 16;
 const SAMPLE_SIZE = 5;
+const MAX_ENTRY_LENGTH = 200;
+const SHARED_LINK_ROLES = new WeakMap<FeedParser.Item, SharedLinkRole>();
 
 type FeedCursor = {
 	publishedAt: number | null;
@@ -695,6 +765,7 @@ type FeedCursor = {
 
 type FetchedFeed = {
 	url: string;
+	baseUrl: string;
 	items: FeedParser.Item[];
 	error: string | null;
 };
@@ -703,4 +774,9 @@ type PollAccumulator = {
 	emitted: FeedParser.Item[];
 	emittedKeys: Set<string>;
 	nextCursors: { url: string; cursor: FeedCursor }[];
+};
+
+type SharedLinkRole = {
+	role: 'oldest' | 'newer';
+	dateUnique: boolean;
 };

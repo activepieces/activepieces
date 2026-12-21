@@ -8,6 +8,20 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### RSS 0.9.0: Feed URL output and items without a GUID
+
+**Read Feed** now returns the address it actually fetched as the feed's `feed_url`, after any redirects. Before, `feed_url` was the address the feed declares about itself whenever it declares one; that address is now in a new `self_url` field.
+
+**New Item in Feed** and **New Items in Multiple Feeds** now tell apart items that have no GUID and share one link, such as a feed that links every post to its home page. Before, only the first of these items fired and the rest were skipped. Now each one fires once. Items already seen before the upgrade do not fire again, except items that have no GUID and no title and share a link with another item: those can fire once more after the upgrade.
+
+The keyword filter of **Read Feed** and **Read Multiple Feeds** now matches only the text a reader sees. A keyword that appeared only inside HTML markup, such as a link address or an image tag, no longer matches.
+
+#### What you need to do
+
+- If a step used `feed_url` to read the address a feed declares about itself, map `self_url` instead.
+- If a step filters on a word that appears only in links or image tags (for example a domain name), remove the keyword and filter the items in a later step instead.
+- Nothing else. Existing flows keep running on the version they were built with until you upgrade them.
+
 #### Changing a step's piece version across a minor or major version keeps its settings
 
 Before, picking a new minor or major version of a piece in a step reset every field of that step. Now each value carries over to the field of the same name in the new version. A field the new version removed loses its value, and so does a value the new field type can't hold, such as text in a field that became a list. The version dialog lists these fields before you apply the change, and the step shows a warning under each one. A saved connection is cleared only when the new version doesn't accept its login type. Test output is still cleared.
