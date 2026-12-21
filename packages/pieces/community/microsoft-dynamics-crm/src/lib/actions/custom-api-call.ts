@@ -132,6 +132,55 @@ function legacyBodyOf({ body }: { body: unknown }): string | Record<string, unkn
   return typeof body === 'object' && body !== null ? Object.fromEntries(Object.entries(body)) : undefined;
 }
 
+export const dynamicsCustomApiCall = createAction({
+  auth: dynamicsCRMAuth,
+  name: base.name,
+  displayName: base.displayName,
+  description: base.description,
+  audience: 'human',
+  classification: 'WRITE',
+  props: base.props,
+  propertyGroups: base.propertyGroups,
+  outputSchema: {
+    fields: [
+      { key: 'status', label: 'Status Code', format: 'number' },
+      { key: 'body', label: 'Response Body', description: 'The parsed JSON response, or a file when Response is Binary is on.' },
+    ],
+  },
+  async run({ auth, propsValue, files }) {
+    const responseType: 'arraybuffer' | 'json' = propsValue.response_is_binary ? 'arraybuffer' : 'json';
+    const request = {
+      method: methodOf({ value: propsValue.method }),
+      url: urlOf({ value: propsValue.url, props: auth.props }),
+      headers: {
+        ...stringRecord({ value: propsValue.headers }),
+        Authorization: `Bearer ${auth.access_token}`,
+      },
+      queryParams: stringRecord({ value: propsValue.queryParams }),
+      timeout: typeof propsValue.timeout === 'number' && propsValue.timeout > 0 ? propsValue.timeout * 1000 : 0,
+      followRedirects: propsValue['followRedirects'] !== false,
+      body: bodyOf({ body: propsValue.body, bodyType: propsValue.body_type }),
+      responseType,
+      redactBodyInErrors: true,
+    };
+    try {
+      const response = await httpClient.sendRequest(request, { dispatcher: await dynamicsClientInternals.verifiedTlsDispatcher() });
+      const data: unknown = response.body;
+      if (propsValue.response_is_binary && (Buffer.isBuffer(data) || data instanceof ArrayBuffer)) {
+        const buffer = Buffer.isBuffer(data) ? data : Buffer.from(new Uint8Array(data));
+        const fileName = `output.${extensionOf({ headers: response.headers })}`;
+        return { status: response.status, headers: response.headers, body: await files.write({ fileName, data: buffer }) };
+      }
+      return { status: response.status, headers: response.headers, body: data };
+    } catch (error) {
+      if (propsValue.failsafe) {
+        return toFailsafeOutput({ error, requestBody: '[redacted]' });
+      }
+      throw error;
+    }
+  },
+});
+
 const CONTENT_TYPE_EXTENSIONS: Record<string, string> = {
   'application/json': 'json',
   'application/pdf': 'pdf',
@@ -183,52 +232,3 @@ const CONTENT_TYPE_EXTENSIONS: Record<string, string> = {
   'font/ttf': 'ttf',
   'font/otf': 'otf',
 };
-
-export const dynamicsCustomApiCall = createAction({
-  auth: dynamicsCRMAuth,
-  name: base.name,
-  displayName: base.displayName,
-  description: base.description,
-  audience: 'human',
-  classification: 'WRITE',
-  props: base.props,
-  propertyGroups: base.propertyGroups,
-  outputSchema: {
-    fields: [
-      { key: 'status', label: 'Status Code', format: 'number' },
-      { key: 'body', label: 'Response Body', description: 'The parsed JSON response, or a file when Response is Binary is on.' },
-    ],
-  },
-  async run({ auth, propsValue, files }) {
-    const responseType: 'arraybuffer' | 'json' = propsValue.response_is_binary ? 'arraybuffer' : 'json';
-    const request = {
-      method: methodOf({ value: propsValue.method }),
-      url: urlOf({ value: propsValue.url, props: auth.props }),
-      headers: {
-        ...stringRecord({ value: propsValue.headers }),
-        Authorization: `Bearer ${auth.access_token}`,
-      },
-      queryParams: stringRecord({ value: propsValue.queryParams }),
-      timeout: typeof propsValue.timeout === 'number' && propsValue.timeout > 0 ? propsValue.timeout * 1000 : 0,
-      followRedirects: propsValue['followRedirects'] !== false,
-      body: bodyOf({ body: propsValue.body, bodyType: propsValue.body_type }),
-      responseType,
-      redactBodyInErrors: true,
-    };
-    try {
-      const response = await httpClient.sendRequest(request, { dispatcher: await dynamicsClientInternals.verifiedTlsDispatcher() });
-      const data: unknown = response.body;
-      if (propsValue.response_is_binary && (Buffer.isBuffer(data) || data instanceof ArrayBuffer)) {
-        const buffer = Buffer.isBuffer(data) ? data : Buffer.from(new Uint8Array(data));
-        const fileName = `output.${extensionOf({ headers: response.headers })}`;
-        return { status: response.status, headers: response.headers, body: await files.write({ fileName, data: buffer }) };
-      }
-      return { status: response.status, headers: response.headers, body: data };
-    } catch (error) {
-      if (propsValue.failsafe) {
-        return toFailsafeOutput({ error, requestBody: '[redacted]' });
-      }
-      throw error;
-    }
-  },
-});

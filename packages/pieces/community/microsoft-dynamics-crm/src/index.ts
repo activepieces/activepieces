@@ -53,7 +53,7 @@ export const microsoftDynamicsCrm = createPiece({
     'Customer relationship management software package developed by Microsoft.',
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/microsoft-dynamics-crm.png',
-  authors: ['kishanprmr'],
+  authors: ['kishanprmr', 'Talaljaber'],
   categories: [PieceCategory.SALES_AND_CRM],
   actions: [
     addNoteAction,
