@@ -1,6 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { placidAuth } from '../auth';
-import { PlacidClient, placidHelpers } from '../common/client';
+import { AI_RENDER_WAIT_MS, PlacidClient, placidHelpers } from '../common/client';
 import { placidSchemas } from '../common/output-schemas';
 import { aiFilenameText, aiLayersJson, aiPassthroughText, templateUuidText, waitForResultDropdown } from '../common/props';
 import { PlacidCreateImageRequest, PlacidImageModifications } from '../common';
@@ -14,7 +14,7 @@ export const createImageAi = createAction({
 	audience: 'ai',
 	aiMetadata: {
 		description:
-			'Renders an image from a Placid template (uses 1 Placid credit). Pass template_uuid from List Templates (AI) and layers as a JSON object keyed by layer name from Get Template (AI), e.g. {"title": {"text": "Hello"}, "photo": {"image": "https://..."}}; unknown layer names are rejected with the list of valid ones. With wait_for_result "yes" (default) it waits up to 5 minutes and returns status "finished" with image_url; if still "queued" after that it returns the ID: call Get Image with it instead of creating again. A render that fails returns an error with Placid\'s error_message. Every call creates a new image.',
+			'Renders an image from a Placid template (uses 1 Placid credit). Pass template_uuid from List Templates (AI) and layers as a JSON object keyed by layer name from Get Template (AI), e.g. {"title": {"text": "Hello"}, "photo": {"image": "https://..."}}; unknown layer names are rejected with the list of valid ones. With wait_for_result "yes" (default) it waits up to 4 minutes and returns status "finished" with image_url; if still "queued" after 4 minutes it returns the ID: call Get Image with it instead of creating again. A render that fails returns an error with Placid\'s error_message. Every call creates a new image.',
 		idempotent: false,
 	},
 	outputSchema: placidSchemas.image,
@@ -81,6 +81,6 @@ export const createImageAi = createAction({
 			...(propsValue.passthrough ? { passthrough: propsValue.passthrough } : {}),
 			create_now: placidHelpers.toCreateNow(propsValue.wait_for_result),
 		};
-		return client.createImage(request);
+		return client.createImage(request, { maxWaitMs: AI_RENDER_WAIT_MS });
 	},
 });

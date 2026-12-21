@@ -13,7 +13,7 @@ export const deletePdfAi = createAction({
 	audience: 'ai',
 	aiMetadata: {
 		description:
-			'Permanently deletes a generated Placid PDF render and its file by ID. Irreversible. Deleting an already-deleted ID also succeeds.',
+			'Permanently deletes a generated Placid PDF render and its file by ID. Irreversible. An unknown or already-deleted ID fails with a not-found error.',
 		idempotent: true,
 	},
 	outputSchema: placidSchemas.deleted,

@@ -18,6 +18,8 @@ import {
 const POLL_INTERVAL_MS = 5000;
 const POLL_DEADLINE_MS = 5 * 60 * 1000;
 const DROPDOWN_TEMPLATE_CAP = 500;
+const MAX_LIST_PAGES = 50;
+const PLACID_ORIGIN = new URL(PLACID_BASE_URL).origin;
 
 const RENDER_PATHS: Record<PlacidRenderType, string> = {
 	image: 'images',
@@ -60,6 +62,9 @@ function readHttpFailure(error: unknown): { status: number; body: unknown } | nu
 
 function vendorMessage(body: unknown): string | null {
 	if (typeof body === 'string' && body.trim().length > 0) {
+		if (body.trim().startsWith('<')) {
+			return null;
+		}
 		return body.length > 300 ? `${body.slice(0, 300)}…` : body;
 	}
 	if (typeof body !== 'object' || body === null) {
@@ -106,8 +111,9 @@ function toPlacidError({ error, operation, mayHaveApplied }: { error: unknown; o
 	const failure = readHttpFailure(error);
 	if (failure) {
 		const detail = vendorMessage(failure.body);
+		const serverSuffix = mayHaveApplied && failure.status >= 500 ? ' The request may still have been applied on Placid; check before retrying.' : '';
 		return new PlacidApiError({
-			message: `Placid ${operation} failed: ${describeStatus(failure.status)}${detail ? ` (${detail})` : ''}.`,
+			message: `Placid ${operation} failed: ${describeStatus(failure.status)}${detail ? ` (${detail})` : ''}.${serverSuffix}`,
 			status: failure.status,
 			responseBody: failure.body,
 		});
@@ -119,6 +125,22 @@ function toPlacidError({ error, operation, mayHaveApplied }: { error: unknown; o
 		status: null,
 		responseBody: null,
 	});
+}
+
+function sameOriginNext(next: string | null | undefined): string | null {
+	if (!next) {
+		return null;
+	}
+	const { data: parsed } = tryCatchSync(() => new URL(next));
+	return parsed && parsed.origin === PLACID_ORIGIN ? parsed.toString() : null;
+}
+
+function tryCatchSync<T>(fn: () => T): { data: T | null } {
+	try {
+		return { data: fn() };
+	} catch {
+		return { data: null };
+	}
 }
 
 function isTransient(error: unknown): boolean {
@@ -159,13 +181,13 @@ function parseLayers({ value, field }: { value: unknown; field: string }): Placi
 	if (!isPlainObject(parsed)) {
 		throw new Error(`${field} must be a JSON object keyed by layer name, e.g. {"title": {"text": "Hello"}}.`);
 	}
-	const layers: PlacidLayers = {};
-	for (const [name, fields] of Object.entries(parsed)) {
+	const entries = Object.entries(parsed).map(([name, fields]) => {
 		if (!isPlainObject(fields)) {
 			throw new Error(`${field}: layer "${name}" must be an object of layer properties, e.g. {"text": "Hello"} or {"image": "https://..."}.`);
 		}
-		layers[name] = fields;
-	}
+		return [name, fields] as const;
+	});
+	const layers: PlacidLayers = Object.fromEntries(entries);
 	return Object.keys(layers).length > 0 ? layers : undefined;
 }
 
@@ -179,6 +201,9 @@ function parseTemplateParts({ value, field }: { value: unknown; field: string })
 		: top;
 	if (!Array.isArray(parsed) || parsed.length === 0) {
 		throw new Error(`${field} must be a non-empty list of {"template_uuid": "...", "layers": {...}} objects.`);
+	}
+	if (parsed.length > 1 && parsed.every((item) => isPlainObject(item) && isNil(item['template_uuid']) && isNil(item['layers']))) {
+		throw new Error(`${field} arrived as text, not as a list. Send ${field} as a list of {"template_uuid": "...", "layers": {...}} objects, one per item, not as one JSON string.`);
 	}
 	return parsed.map((item, index) => {
 		if (!isPlainObject(item)) {
@@ -199,7 +224,7 @@ function flattenDynamicLayers(values: Record<string, unknown> | undefined): Plac
 	}
 	const entries = Object.entries(values).filter(([key, value]) => {
 		const [layer, field] = key.split(':::');
-		return Boolean(layer) && Boolean(field) && value !== '' && !isNil(value);
+		return Boolean(layer) && Boolean(field) && value !== '' && !isNil(value) && !(field === 'hide' && value === false);
 	});
 	if (entries.length === 0) {
 		return undefined;
@@ -240,7 +265,7 @@ export class PlacidClient {
 				headers: { Accept: 'application/json' },
 				authentication: {
 					type: AuthenticationType.BEARER_TOKEN,
-					token: this.apiKey.secret_text,
+					token: this.apiKey.secret_text.trim(),
 				},
 			});
 			return response.body;
@@ -262,16 +287,18 @@ export class PlacidClient {
 			queryParams: url ? undefined : queryParams,
 			operation: 'list templates',
 		});
-		return { data: body.data ?? [], next: body.links?.next ?? null };
+		return { data: body.data ?? [], next: sameOriginNext(body.links?.next) };
 	}
 
 	async listTemplates(): Promise<{ templates: PlacidTemplate[]; truncated: boolean }> {
 		const templates: PlacidTemplate[] = [];
 		let page = await this.listTemplatePage({});
 		templates.push(...page.data);
-		while (page.next && templates.length < DROPDOWN_TEMPLATE_CAP) {
+		let pages = 1;
+		while (page.next && page.data.length > 0 && templates.length < DROPDOWN_TEMPLATE_CAP && pages < MAX_LIST_PAGES) {
 			page = await this.listTemplatePage({ url: page.next });
 			templates.push(...page.data);
+			pages += 1;
 		}
 		return { templates: templates.slice(0, DROPDOWN_TEMPLATE_CAP), truncated: Boolean(page.next) || templates.length > DROPDOWN_TEMPLATE_CAP };
 	}
@@ -285,27 +312,49 @@ export class PlacidClient {
 	}
 
 	async listCollections(): Promise<PlacidCollection[]> {
-		const body = await this.send<PlacidCollection[] | { data?: PlacidCollection[] }>({
-			method: HttpMethod.GET,
-			url: `${PLACID_BASE_URL}/collections`,
-			operation: 'list collections',
-		});
-		return Array.isArray(body) ? body : body.data ?? [];
+		const collections: PlacidCollection[] = [];
+		let url: string | null = `${PLACID_BASE_URL}/collections`;
+		let pages = 0;
+		while (url && pages < MAX_LIST_PAGES) {
+			const body: PlacidCollection[] | { data?: PlacidCollection[]; links?: { next?: string | null } } = await this.send({
+				method: HttpMethod.GET,
+				url,
+				operation: 'list collections',
+			});
+			if (Array.isArray(body)) {
+				return [...collections, ...body];
+			}
+			const data: PlacidCollection[] = body.data ?? [];
+			collections.push(...data);
+			url = data.length > 0 ? sameOriginNext(body.links?.next) : null;
+			pages += 1;
+		}
+		return collections;
 	}
 
-	async createImage(request: PlacidCreateImageRequest): Promise<PlacidRender> {
-		return this.createRender({ type: 'image', body: request, wait: request.create_now === true });
+	async createImage(request: PlacidCreateImageRequest, options?: RenderWaitOptions): Promise<PlacidRender> {
+		return this.createRender({ type: 'image', body: request, wait: request.create_now === true, maxWaitMs: options?.maxWaitMs });
 	}
 
-	async createPdf(request: PlacidCreatePdfRequest): Promise<PlacidRender> {
-		return this.createRender({ type: 'pdf', body: request, wait: request.create_now === true });
+	async createPdf(request: PlacidCreatePdfRequest, options?: RenderWaitOptions): Promise<PlacidRender> {
+		return this.createRender({ type: 'pdf', body: request, wait: request.create_now === true, maxWaitMs: options?.maxWaitMs });
 	}
 
-	async createVideo(request: PlacidCreateVideoRequest): Promise<PlacidRender> {
-		return this.createRender({ type: 'video', body: request, wait: request.create_now === true });
+	async createVideo(request: PlacidCreateVideoRequest, options?: RenderWaitOptions): Promise<PlacidRender> {
+		return this.createRender({ type: 'video', body: request, wait: request.create_now === true, maxWaitMs: options?.maxWaitMs });
 	}
 
-	private async createRender({ type, body, wait }: { type: PlacidRenderType; body: unknown; wait: boolean }): Promise<PlacidRender> {
+	private async createRender({
+		type,
+		body,
+		wait,
+		maxWaitMs,
+	}: {
+		type: PlacidRenderType;
+		body: unknown;
+		wait: boolean;
+		maxWaitMs?: number;
+	}): Promise<PlacidRender> {
 		const result = await this.send<PlacidRender>({
 			method: HttpMethod.POST,
 			url: `${PLACID_BASE_URL}/${RENDER_PATHS[type]}`,
@@ -316,7 +365,7 @@ export class PlacidClient {
 			throw renderFailed({ type, render: result });
 		}
 		if (wait && result.status === 'queued') {
-			return this.pollForCompletion({ id: String(result.id), type });
+			return this.pollForCompletion({ id: String(result.id), type, maxWaitMs });
 		}
 		return result;
 	}
@@ -361,15 +410,19 @@ export class PlacidClient {
 			});
 		} catch (error) {
 			if (error instanceof PlacidApiError && error.status === 404) {
-				return { deleted: true, id };
+				throw new PlacidApiError({
+					message: `${RENDER_LABELS[type]} with ID ${id} was not found in this Placid project. Check the ID; it may also have been deleted already.`,
+					status: 404,
+					responseBody: error.responseBody,
+				});
 			}
 			throw error;
 		}
 		return { deleted: true, id };
 	}
 
-	async pollForCompletion({ id, type }: { id: string; type: PlacidRenderType }): Promise<PlacidRender> {
-		const deadline = Date.now() + POLL_DEADLINE_MS;
+	async pollForCompletion({ id, type, maxWaitMs }: { id: string; type: PlacidRenderType; maxWaitMs?: number }): Promise<PlacidRender> {
+		const deadline = Date.now() + (maxWaitMs ?? POLL_DEADLINE_MS);
 		let latest: PlacidRender | null = null;
 		let lastTransient: unknown = null;
 		while (Date.now() < deadline) {
@@ -403,7 +456,7 @@ function renderFailed({ type, render }: { type: PlacidRenderType; render: Placid
 		.map((detail) => [detail.layer, detail.message].filter(Boolean).join(': '))
 		.filter((line) => line.length > 0)
 		.join('; ');
-	const reason = render.error_message ?? render.error_code ?? 'unknown error';
+	const reason = render.error_message || render.error_code || 'unknown error';
 	return new PlacidApiError({
 		message: `Placid ${type} ${render.id} failed to render: ${reason}${details ? ` (${details})` : ''}.`,
 		status: null,
@@ -434,6 +487,8 @@ async function assertLayersExist({ client, parts }: { client: PlacidClient; part
 	}
 }
 
+export const AI_RENDER_WAIT_MS = 4 * 60 * 1000;
+
 export const placidHelpers = {
 	parseLayers,
 	parseTemplateParts,
@@ -443,3 +498,5 @@ export const placidHelpers = {
 	isPlainObject,
 	toPlacidError,
 };
+
+type RenderWaitOptions = { maxWaitMs?: number };

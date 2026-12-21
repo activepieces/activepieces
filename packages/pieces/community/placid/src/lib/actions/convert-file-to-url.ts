@@ -2,7 +2,7 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import { placidAuth } from '../auth';
 import { HttpMethod, httpClient, AuthenticationType } from '@activepieces/pieces-common';
 import { PLACID_BASE_URL } from '../common';
-import { placidHelpers } from '../common/client';
+import { PlacidApiError, placidHelpers } from '../common/client';
 import { placidSchemas } from '../common/output-schemas';
 
 export const convertFileToUrl = createAction({
@@ -45,13 +45,21 @@ export const convertFileToUrl = createAction({
 				headers: { Accept: 'application/json' },
 				authentication: {
 					type: AuthenticationType.BEARER_TOKEN,
-					token: context.auth.secret_text,
+					token: context.auth.secret_text.trim(),
 				},
 			});
 			const media = response.body.media ?? [];
 			return { media, url: media[0]?.file_id ?? null };
 		} catch (error) {
-			throw placidHelpers.toPlacidError({ error, operation: 'file upload', mayHaveApplied: true });
+			const placidError = placidHelpers.toPlacidError({ error, operation: 'file upload', mayHaveApplied: true });
+			if (placidError.status === 403 || placidError.status === 404) {
+				throw new PlacidApiError({
+					message: `${placidError.message} File upload may not be available on demo accounts or may need a paid Placid plan.`,
+					status: placidError.status,
+					responseBody: placidError.responseBody,
+				});
+			}
+			throw placidError;
 		}
 	},
 });

@@ -23,6 +23,6 @@ export const getVideo = createAction({
 	async run(context) {
 		const { videoId } = context.propsValue;
 		const client = new PlacidClient(context.auth);
-		return await client.getVideo(videoId);
+		return await client.getVideo(videoId.trim());
 	},
 });

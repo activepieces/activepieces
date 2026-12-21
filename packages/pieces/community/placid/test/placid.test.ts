@@ -20,6 +20,7 @@ import { createVideoAi } from '../src/lib/actions/create-video-ai';
 import { deleteImageAi } from '../src/lib/actions/delete-image-ai';
 import { deletePdfAi } from '../src/lib/actions/delete-pdf-ai';
 import { deleteVideoAi } from '../src/lib/actions/delete-video-ai';
+import { placidHelpers as placidHelpersForTest } from '../src/lib/common/client';
 
 const BASE = 'https://api.placid.app/api/rest';
 
@@ -424,9 +425,9 @@ describe('delete actions', () => {
 		]);
 	});
 
-	it('treats a repeat delete 404 as already deleted', async () => {
+	it('fails a delete 404 with a not-found message instead of reporting it deleted', async () => {
 		mockRoutes({ routes: [() => httpError({ status: 404, body: {} })] });
-		await expect(deleteImageAi.run(context<typeof deleteImageAi.props>({ propsValue: { image_id: '1' } }))).resolves.toEqual({ deleted: true, id: '1' });
+		await expect(deleteImageAi.run(context<typeof deleteImageAi.props>({ propsValue: { image_id: '1' } }))).rejects.toThrow('Image with ID 1 was not found');
 	});
 });
 
@@ -447,5 +448,93 @@ describe('convert file to url', () => {
 		expect(part).toBeInstanceOf(Blob);
 		expect(part instanceof Blob ? part.type : '').toBe('image/png');
 		expect(result).toEqual({ media: [{ file_key: 'file', file_id: 'https://cdn/x.png' }], url: 'https://cdn/x.png' });
+	});
+});
+
+describe('review fixes', () => {
+	it('does not follow a next link on another host, so the token stays on Placid', async () => {
+		const spy = mockRoutes({ routes: [() => ({ data: [template], links: { next: 'https://evil.example.com/templates?page=2' } })] });
+		const result = await listTemplatesAi.run(context<typeof listTemplatesAi.props>({ propsValue: { ...listDefaults, limit: 50 } }));
+		expect(spy).toHaveBeenCalledTimes(1);
+		expect(result.has_more).toBe(false);
+	});
+
+	it('caps the template dropdown at 500 and says so', async () => {
+		const page = (n: number) => ({ data: Array.from({ length: 100 }, (_, i) => ({ ...template, uuid: `t-${n}-${i}` })), links: { next: `${BASE}/templates?page=${n + 1}` } });
+		let n = 0;
+		const spy = mockRoutes({ routes: [() => page(++n)] });
+		const options = await placid.actions()['create_image'].props['template'].options({ auth }, createMockActionContext({ propsValue: {} }));
+		expect(spy).toHaveBeenCalledTimes(5);
+		expect(options.options).toHaveLength(500);
+		expect(options.placeholder).toContain('500');
+	});
+
+	it('stops paging when a page has a next link but no templates', async () => {
+		const spy = mockRoutes({ routes: [() => ({ data: [template], links: { next: `${BASE}/templates?page=2` } }), () => ({ data: [], links: { next: `${BASE}/templates?page=3` } })] });
+		await listTemplatesAi.run(context<typeof listTemplatesAi.props>({ propsValue: { ...listDefaults, limit: 100 } }));
+		expect(spy).toHaveBeenCalledTimes(2);
+	});
+
+	it('follows List Collections pages', async () => {
+		const spy = mockRoutes({
+			routes: [() => ({ data: [{ id: 1, title: 'A', templates: [] }], links: { next: `${BASE}/collections?page=2` } }), () => ({ data: [{ id: 2, title: 'B', templates: [] }], links: { next: null } })],
+		});
+		const result = await listCollectionsAi.run(context<typeof listCollectionsAi.props>({ propsValue: {} }));
+		expect(spy).toHaveBeenCalledTimes(2);
+		expect(JSON.stringify(result)).toContain('"B"');
+	});
+
+	it('names a pages value that arrived as text split into characters', async () => {
+		mockRoutes({ routes: [() => template] });
+		const split = Array.from({ length: 4 }, () => ({ template_uuid: undefined, layers: undefined }));
+		await expect(createPdfAi.run(context<typeof createPdfAi.props>({ propsValue: { ...pdfAiDefaults, pages: split } }))).rejects.toThrow('pages arrived as text');
+	});
+
+	it('keeps a layer named __proto__ as a layer so the unknown-layer check sees it', () => {
+		const layers = JSON.parse('{"__proto__": {"text": "x"}}');
+		expect(Object.keys(placidHelpersForTest.parseLayers({ value: layers, field: 'layers' }) ?? {})).toEqual(['__proto__']);
+	});
+
+	it('does not send hide false for an untouched hide checkbox', () => {
+		expect(placidHelpersForTest.flattenDynamicLayers({ 'title:::text': 'Hi', 'title:::hide': false, 'photo:::hide': true })).toEqual({ title: { text: 'Hi' }, photo: { hide: true } });
+	});
+
+	it('warns that a create that hit a 5xx may still have been applied', async () => {
+		mockRoutes({ routes: [() => httpError({ status: 502, body: '<html><body>Bad Gateway</body></html>' })] });
+		const run = createImage.run(context<typeof createImage.props>({ propsValue: { ...imageDefaults, template: 'tpl-1' } }));
+		await expect(run).rejects.toThrow('may still have been applied');
+		await expect(run).rejects.not.toThrow('<html>');
+	});
+
+	it('uses error_code when error_message is empty', async () => {
+		mockRoutes({ routes: [() => template, () => ({ id: 9, status: 'error', error_message: '', error_code: 'layer_missing' })] });
+		await expect(createImageAi.run(context<typeof createImageAi.props>({ propsValue: { ...imageAiDefaults, template_uuid: 'tpl-1' } }))).rejects.toThrow('failed to render: layer_missing');
+	});
+
+	it('trims the API token and the render ID', async () => {
+		const spy = mockRoutes({ routes: [() => ({ id: 1, status: 'finished' })] });
+		await getImage.run({ ...context<typeof getImage.props>({ propsValue: { imageId: ' 1\n' } }), auth: { ...auth, secret_text: ' test-token\n' } });
+		expect(requestAt({ spy, index: 0 }).url).toBe(`${BASE}/images/1`);
+		expect(requestAt({ spy, index: 0 }).authentication).toMatchObject({ token: 'test-token' });
+	});
+
+	it('uploads a file with an unknown extension as octet-stream and hints at the plan on 403', async () => {
+		const spy = mockRoutes({ routes: [() => httpError({ status: 403, body: {} })] });
+		const run = convertFileToUrl.run(
+			context<typeof convertFileToUrl.props>({
+				propsValue: { filename: undefined, file: { filename: 'a.xyz', extension: 'xyz', base64: Buffer.from('x').toString('base64'), data: Buffer.from('x') } },
+			}),
+		);
+		await expect(run).rejects.toThrow('paid Placid plan');
+		const body = requestAt({ spy, index: 0 }).body;
+		expect(body instanceof FormData ? (body.get('file') as Blob).type : null).toBe('application/octet-stream');
+	});
+
+	it('Create Image (AI) stops waiting after 4 minutes so the agent tool does not time out', async () => {
+		vi.useFakeTimers();
+		mockRoutes({ routes: [() => template, () => ({ id: 3, status: 'queued' })] });
+		const run = createImageAi.run(context<typeof createImageAi.props>({ propsValue: { ...imageAiDefaults, template_uuid: 'tpl-1' } }));
+		await vi.advanceTimersByTimeAsync(4 * 60 * 1000 + 10000);
+		await expect(run).resolves.toMatchObject({ id: 3, status: 'queued' });
 	});
 });

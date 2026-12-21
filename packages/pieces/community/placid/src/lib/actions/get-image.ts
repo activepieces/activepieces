@@ -23,6 +23,6 @@ export const getImage = createAction({
 	async run(context) {
 		const { imageId } = context.propsValue;
 		const client = new PlacidClient(context.auth);
-		return await client.getImage(imageId);
+		return await client.getImage(imageId.trim());
 	},
 });

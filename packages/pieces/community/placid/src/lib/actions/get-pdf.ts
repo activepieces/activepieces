@@ -23,6 +23,6 @@ export const getPdf = createAction({
 	async run(context) {
 		const { pdfId } = context.propsValue;
 		const client = new PlacidClient(context.auth);
-		return await client.getPdf(pdfId);
+		return await client.getPdf(pdfId.trim());
 	},
 });

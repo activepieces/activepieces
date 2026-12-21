@@ -1,6 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { placidAuth } from '../auth';
-import { PlacidClient, placidHelpers } from '../common/client';
+import { AI_RENDER_WAIT_MS, PlacidClient, placidHelpers } from '../common/client';
 import { placidSchemas } from '../common/output-schemas';
 import { aiFilenameText, aiPassthroughText, waitForResultDropdown } from '../common/props';
 import { PlacidCreateVideoRequest, PlacidVideoModifications } from '../common';
@@ -14,7 +14,7 @@ export const createVideoAi = createAction({
 	audience: 'ai',
 	aiMetadata: {
 		description:
-			'Renders a video in Placid (max 3 minutes; uses about 10 Placid credits per 10 seconds of video). clips is a list, one entry per clip: [{"template_uuid": "...", "layers": {"title": {"text": "Hello"}, "clip": {"video": "https://..."}}}]. Get template UUIDs from List Templates (AI) and layer names from Get Template (AI); unknown layer names are rejected with the valid list. With wait_for_result "yes" (default) it waits up to 5 minutes and returns status "finished" with video_url; if still "queued" after that it returns the ID: call Get Video with it instead of creating again. Every call creates a new video.',
+			'Renders a video in Placid (max 3 minutes; uses about 10 Placid credits per 10 seconds of video). clips is a list, one entry per clip: [{"template_uuid": "...", "layers": {"title": {"text": "Hello"}, "clip": {"video": "https://..."}}}]. Get template UUIDs from List Templates (AI) and layer names from Get Template (AI); unknown layer names are rejected with the valid list. With wait_for_result "yes" (default) it waits up to 4 minutes and returns status "finished" with video_url; if still "queued" after 4 minutes it returns the ID: call Get Video with it instead of creating again. Every call creates a new video.',
 		idempotent: false,
 	},
 	outputSchema: placidSchemas.video,
@@ -55,6 +55,6 @@ export const createVideoAi = createAction({
 			...(propsValue.passthrough ? { passthrough: propsValue.passthrough } : {}),
 			create_now: placidHelpers.toCreateNow(propsValue.wait_for_result),
 		};
-		return client.createVideo(request);
+		return client.createVideo(request, { maxWaitMs: AI_RENDER_WAIT_MS });
 	},
 });

@@ -76,9 +76,11 @@ export const listTemplatesAi = createAction({
 		const templates: PlacidTemplate[] = [];
 		let page = await client.listTemplatePage({ queryParams });
 		templates.push(...page.data);
-		while (page.next && templates.length < limit) {
+		let pages = 1;
+		while (page.next && page.data.length > 0 && templates.length < limit && pages < MAX_PAGES) {
 			page = await client.listTemplatePage({ url: page.next });
 			templates.push(...page.data);
+			pages += 1;
 		}
 		return {
 			templates: templates.slice(0, limit).map(summarizeTemplate),
@@ -86,6 +88,8 @@ export const listTemplatesAi = createAction({
 		};
 	},
 });
+
+const MAX_PAGES = 50;
 
 function summarizeTemplate(template: PlacidTemplate) {
 	return {

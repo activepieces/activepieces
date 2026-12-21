@@ -1,6 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { placidAuth } from '../auth';
-import { PlacidClient, placidHelpers } from '../common/client';
+import { AI_RENDER_WAIT_MS, PlacidClient, placidHelpers } from '../common/client';
 import { placidSchemas } from '../common/output-schemas';
 import { aiFilenameText, aiPassthroughText, waitForResultDropdown } from '../common/props';
 import { PlacidCreatePdfRequest, PlacidPdfModifications } from '../common';
@@ -14,7 +14,7 @@ export const createPdfAi = createAction({
 	audience: 'ai',
 	aiMetadata: {
 		description:
-			'Renders a PDF in Placid (uses Placid credits per page). pages is a list, one entry per page: [{"template_uuid": "...", "layers": {"title": {"text": "Hello"}}}]. Get template UUIDs from List Templates (AI) and layer names from Get Template (AI); unknown layer names are rejected with the valid list. With wait_for_result "yes" (default) it waits up to 5 minutes and returns status "finished" with pdf_url; if still "queued" after that it returns the ID: call Get PDF with it instead of creating again. Every call creates a new PDF.',
+			'Renders a PDF in Placid (uses Placid credits per page). pages is a list, one entry per page: [{"template_uuid": "...", "layers": {"title": {"text": "Hello"}}}]. Get template UUIDs from List Templates (AI) and layer names from Get Template (AI); unknown layer names are rejected with the valid list. With wait_for_result "yes" (default) it waits up to 4 minutes and returns status "finished" with pdf_url; if still "queued" after 4 minutes it returns the ID: call Get PDF with it instead of creating again. Every call creates a new PDF.',
 		idempotent: false,
 	},
 	outputSchema: placidSchemas.pdf,
@@ -83,6 +83,6 @@ export const createPdfAi = createAction({
 			...(propsValue.passthrough ? { passthrough: propsValue.passthrough } : {}),
 			create_now: placidHelpers.toCreateNow(propsValue.wait_for_result),
 		};
-		return client.createPdf(request);
+		return client.createPdf(request, { maxWaitMs: AI_RENDER_WAIT_MS });
 	},
 });
