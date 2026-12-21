@@ -46,6 +46,8 @@ async function createFreshEnvironment(): Promise<FastifyInstance> {
     }
     resetDatabaseConnection()
     await initializeDatabase({ runMigrations: false })
+    await databaseConnection().query('CREATE SEQUENCE IF NOT EXISTS "table_record_seq"')
+    await databaseConnection().query('CREATE UNIQUE INDEX IF NOT EXISTS "idx_table_v2_field_option_field_id_lower_value_non_soft_deleted" ON "table_v2_field_option" ("fieldId", lower("value")) WHERE "deleted" IS NULL')
     const app = await setupServer()
     giveInjectedRequestsASocketThatCanBeClosed(app)
     setGlobalState({ app })
