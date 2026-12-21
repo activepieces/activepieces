@@ -37,7 +37,7 @@ function compactName({ name, id }: { name: string | null; id: string }): string 
 
 function tooMany({ objectType, detail }: { objectType: string; detail: string }): InsightlyError {
   return new InsightlyError({
-    message: `Too many records to watch: ${objectType} ${detail}. The Deleted Record trigger supports up to ${MAX_WATCHED_RECORDS} records per object type.`,
+    message: `Too many records to watch: ${objectType} ${detail}. The Deleted Record trigger can watch about 15,000 records per object type.`,
     status: 413,
   });
 }
@@ -49,9 +49,6 @@ function detectDeletions({ stored, records, nowMs, objectType }: DetectParams): 
     if (id) {
       current.set(id, compactName({ name: insightlyCommon.recordNameOf(record), id }));
     }
-  }
-  if (current.size > MAX_WATCHED_RECORDS) {
-    throw tooMany({ objectType, detail: `has ${current.size} records` });
   }
   const nowMinutes = Math.floor(nowMs / MINUTE_MS);
   const nextStored: KnownRecords = {};
@@ -106,7 +103,6 @@ type DetectParams = { stored: KnownRecords; records: Record<string, unknown>[]; 
 type DetectResult = { deleted: DeletedRecord[]; nextStored: KnownRecords };
 
 const MINUTE_MS = 60 * 1000;
-const MAX_WATCHED_RECORDS = 5000;
 const MAX_NAME_LENGTH = 60;
 const SHORT_NAME_LENGTH = 15;
 const MAX_STORE_BYTES = 450 * 1024;
@@ -166,4 +162,4 @@ export const deletedRecord = createTrigger({
   sampleData: SAMPLE_DELETED,
 });
 
-export const deletedRecordInternals = { detectDeletions, normalizeStored, MAX_WATCHED_RECORDS, MAX_STORE_BYTES };
+export const deletedRecordInternals = { detectDeletions, normalizeStored, MAX_STORE_BYTES };

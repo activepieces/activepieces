@@ -92,13 +92,19 @@ describe('recordIdOf uses the object type', () => {
 });
 
 describe('deleted poller store size', () => {
-  test('throws instead of storing too many records', () => {
-    const records = Array.from({ length: deletedRecordInternals.MAX_WATCHED_RECORDS + 1 }, (_, index) => ({ CONTACT_ID: index + 1 }));
-    expect(() => deletedRecordInternals.detectDeletions({ stored: {}, records, nowMs: 0, objectType: 'Contacts' })).toThrow('Too many records to watch');
+  test('watches more than 5,000 records, as the earlier version did', () => {
+    const records = Array.from({ length: 10001 }, (_, index) => ({ CONTACT_ID: 376000000 + index, FIRST_NAME: `Name ${index}` }));
+    const { nextStored } = deletedRecordInternals.detectDeletions({ stored: {}, records, nowMs: Date.UTC(2026, 11, 21), objectType: 'Contacts' });
+    expect(Object.keys(nextStored)).toHaveLength(10001);
+  });
+
+  test('throws instead of storing more state than the store holds', () => {
+    const records = Array.from({ length: 30000 }, (_, index) => ({ CONTACT_ID: 376000000 + index }));
+    expect(() => deletedRecordInternals.detectDeletions({ stored: {}, records, nowMs: Date.UTC(2026, 11, 21), objectType: 'Contacts' })).toThrow('Too many records to watch');
   });
 
   test('worst-case ASCII names at the record cap stay under the store limit', () => {
-    const records = Array.from({ length: deletedRecordInternals.MAX_WATCHED_RECORDS }, (_, index) => ({
+    const records = Array.from({ length: WATCHED_RECORDS }, (_, index) => ({
       CONTACT_ID: 100000000000000000 + index,
       FIRST_NAME: `${'"\\'.repeat(40)}${index}`,
       LAST_NAME: 'x'.repeat(80),
@@ -111,9 +117,9 @@ describe('deleted poller store size', () => {
   });
 
   test('multi-byte names that would exceed the store limit are shortened instead of failing the poll', () => {
-    const records = Array.from({ length: deletedRecordInternals.MAX_WATCHED_RECORDS }, (_, index) => ({ CONTACT_ID: index + 1, FIRST_NAME: '\u{1F600}'.repeat(60) }));
+    const records = Array.from({ length: WATCHED_RECORDS }, (_, index) => ({ CONTACT_ID: index + 1, FIRST_NAME: '\u{1F600}'.repeat(60) }));
     const { nextStored } = deletedRecordInternals.detectDeletions({ stored: {}, records, nowMs: 0, objectType: 'Contacts' });
-    expect(Object.keys(nextStored)).toHaveLength(deletedRecordInternals.MAX_WATCHED_RECORDS);
+    expect(Object.keys(nextStored)).toHaveLength(WATCHED_RECORDS);
     expect(Object.values(nextStored).every(([, name]) => Array.from(name).length <= 15)).toBe(true);
     expect(Buffer.byteLength(JSON.stringify(nextStored), 'utf8')).toBeLessThanOrEqual(deletedRecordInternals.MAX_STORE_BYTES);
   });
@@ -278,3 +284,5 @@ describe('create task links', () => {
     await expect(aiCreateTask.run(actionContext<typeof aiCreateTask.props>({ ...createTaskEmpty, title: 'Call', linkObject: 'Contact', linkId: 42, ownerUserId: 1 }))).rejects.toThrow('Task 11 was created');
   });
 });
+
+const WATCHED_RECORDS = 5000;
