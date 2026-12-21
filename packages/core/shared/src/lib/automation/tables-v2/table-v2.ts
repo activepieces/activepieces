@@ -63,3 +63,7 @@ export const TABLE_V2_OPTION_LIMITS = {
     maxLength: 255,
     maxPerField: 1000,
 } as const
+
+export const TABLE_V2_LIST_LIMITS = {
+    maxTablesPerPage: 10000,
+} as const
