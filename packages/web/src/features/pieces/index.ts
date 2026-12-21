@@ -37,7 +37,7 @@ export type {
   StepMetadataWithActionOrTriggerOrAgentDisplayName,
   CategorizedStepMetadataWithSuggestions,
 } from './types';
-export { formUtils } from './utils/form-utils';
+export { formUtils, ValueKind } from './utils/form-utils';
 export {
   PIECE_SELECTOR_ELEMENTS_HEIGHTS,
   pieceSelectorUtils,
