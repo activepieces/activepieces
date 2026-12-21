@@ -75,6 +75,6 @@ function fieldValueOf({ record, field }: { record: Record<string, unknown>; fiel
     return record[field];
   }
   const customFields = Array.isArray(record['CUSTOMFIELDS']) ? record['CUSTOMFIELDS'] : [];
-  const match = customFields.find((entry): entry is Record<string, unknown> => typeof entry === 'object' && entry !== null && (entry as Record<string, unknown>)['FIELD_NAME'] === field);
+  const match = customFields.filter(insightlyUtils.isRecord).find((entry) => entry['FIELD_NAME'] === field);
   return match?.['FIELD_VALUE'];
 }

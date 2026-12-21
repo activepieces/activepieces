@@ -85,3 +85,5 @@ export const updatedRecord = createTrigger({
   },
   sampleData: SAMPLE_RECORD,
 });
+
+export const updatedRecordInternals = { extractRecord };

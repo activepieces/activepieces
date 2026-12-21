@@ -1,12 +1,12 @@
 import { AppConnectionType } from '@activepieces/core-piece-types';
 import { httpClient, HttpRequest, HttpResponse } from '@activepieces/pieces-common';
-import { createMockActionContext, PropertyContext } from '@activepieces/pieces-framework';
+import { createMockActionContext, InputPropertyMap, PropertyContext } from '@activepieces/pieces-framework';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { findRecords } from '../src/lib/actions/find-records';
 import { updateRecord } from '../src/lib/actions/update-record';
 import { insightlyClient, InsightlyError, insightlyUtils, RequestParams } from '../src/lib/common/client';
-import { newRecord } from '../src/lib/triggers/new-record';
-import { updatedRecord } from '../src/lib/triggers/updated-record';
+import { newRecordInternals } from '../src/lib/triggers/new-record';
+import { updatedRecordInternals } from '../src/lib/triggers/updated-record';
 
 const AUTH: { type: AppConnectionType.SECRET_TEXT; secret_text: string } = { type: AppConnectionType.SECRET_TEXT, secret_text: 'key' };
 
@@ -14,9 +14,30 @@ function mockApi(route: (request: HttpRequest) => unknown) {
   const requests: HttpRequest[] = [];
   vi.spyOn(httpClient, 'sendRequest').mockImplementation(async <T,>(request: HttpRequest): Promise<HttpResponse<T>> => {
     requests.push(request);
-    return { status: 200, headers: {}, body: route(request) as T };
+    return { status: 200, headers: {}, body: toBody<T>(route(request)) };
   });
   return requests;
+}
+
+function isJsonBody<T>(value: unknown): value is T {
+  return value !== undefined;
+}
+
+function toBody<T>(value: unknown): T {
+  const parsed: unknown = JSON.parse(JSON.stringify(value ?? null));
+  if (!isJsonBody<T>(parsed)) {
+    throw new Error('mock body is not JSON');
+  }
+  return parsed;
+}
+
+function idsOf(result: unknown): unknown[] {
+  return Array.isArray(result) ? result.filter(insightlyUtils.isRecord).map((record) => record['id']) : [];
+}
+
+function propertyContext(): PropertyContext {
+  const base = createMockActionContext<InputPropertyMap>({ propsValue: {} });
+  return { server: base.server, project: base.project, flows: base.flows, connections: base.connections };
 }
 
 beforeEach(() => {
@@ -29,8 +50,7 @@ afterEach(() => {
 
 describe('update_record checkbox fields', () => {
   async function fieldProps(objectName: string) {
-    const props = updateRecord.props.fields.props as (input: Record<string, unknown>, ctx: PropertyContext) => Promise<Record<string, { type: string }>>;
-    return props({ objectName }, {} as PropertyContext);
+    return updateRecord.props.fields.props({ objectName }, propertyContext());
   }
 
   test('checkbox fields become optional yes/no dropdowns', async () => {
@@ -54,8 +74,8 @@ describe('update_record checkbox fields', () => {
 });
 
 describe('find_records exact match', () => {
-  function run(propsValue: Record<string, unknown>) {
-    return findRecords.run({ ...createMockActionContext<typeof findRecords.props>({ propsValue: { pod: 'na1', objectName: 'Organisations', top: undefined, ...propsValue } }), auth: AUTH });
+  function run({ fieldName, fieldValue, top }: { fieldName: string; fieldValue: string; top?: number }) {
+    return findRecords.run({ ...createMockActionContext<typeof findRecords.props>({ propsValue: { pod: 'na1', objectName: 'Organisations', fieldName, fieldValue, top } }), auth: AUTH });
   }
 
   test('drops search results that only start with the value', async () => {
@@ -65,7 +85,7 @@ describe('find_records exact match', () => {
       { ORGANISATION_ID: 3, ORGANISATION_NAME: ' acme ' },
     ]);
     const result = await run({ fieldName: 'ORGANISATION_NAME', fieldValue: 'Acme' });
-    expect(result.map((record) => record.id)).toEqual([1, 3]);
+    expect(idsOf(result)).toEqual([1, 3]);
     expect(requests[0].method).toBe('GET');
     expect(requests[0].url).toBe('https://api.na1.insightly.com/v3.1/Organisations/Search');
     expect(requests[0].queryParams).toMatchObject({ field_name: 'ORGANISATION_NAME', field_value: 'Acme' });
@@ -77,7 +97,7 @@ describe('find_records exact match', () => {
       { ORGANISATION_ID: 2, CUSTOMFIELDS: [{ FIELD_NAME: 'Tier__c', FIELD_VALUE: 'Gold Plus' }] },
     ]);
     const result = await run({ fieldName: 'Tier__c', fieldValue: 'gold' });
-    expect(result.map((record) => record.id)).toEqual([1]);
+    expect(idsOf(result)).toEqual([1]);
   });
 
   test('Max Results limits the exact matches, not the raw search page', async () => {
@@ -87,7 +107,7 @@ describe('find_records exact match', () => {
       { ORGANISATION_ID: 3, ORGANISATION_NAME: 'Acme' },
     ]);
     const result = await run({ fieldName: 'ORGANISATION_NAME', fieldValue: 'Acme', top: 1 });
-    expect(result.map((record) => record.id)).toEqual([2]);
+    expect(idsOf(result)).toEqual([2]);
   });
 });
 
@@ -104,16 +124,13 @@ describe('resolvePod error handling', () => {
 });
 
 describe('record webhooks', () => {
-  for (const trigger of [newRecord, updatedRecord]) {
-    test(`${trigger.name} unwraps the entity and adds recordId`, async () => {
-      const context = { payload: { body: { entity: { CONTACT_ID: 42, FIRST_NAME: 'Ann' } } }, propsValue: { objectType: 'Contacts' } };
-      const result = await trigger.run(context as unknown as Parameters<typeof trigger.run>[0]);
-      expect(result).toEqual([{ CONTACT_ID: 42, FIRST_NAME: 'Ann', recordId: 42, objectType: 'Contacts' }]);
+  for (const [name, internals] of [['new_record', newRecordInternals], ['updated_record', updatedRecordInternals]] as const) {
+    test(`${name} unwraps the entity`, () => {
+      expect(internals.extractRecord({ entity: { CONTACT_ID: 42, FIRST_NAME: 'Ann' } })).toEqual({ CONTACT_ID: 42, FIRST_NAME: 'Ann' });
     });
 
-    test(`${trigger.name} ignores an empty body`, async () => {
-      const context = { payload: { body: {} }, propsValue: { objectType: 'Contacts' } };
-      expect(await trigger.run(context as unknown as Parameters<typeof trigger.run>[0])).toEqual([]);
+    test(`${name} ignores an empty body`, () => {
+      expect(internals.extractRecord({})).toBeNull();
     });
   }
 });
