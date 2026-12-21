@@ -11,7 +11,7 @@ export const clarifaiAskLLM = createAction({
   classification: 'READ',
   displayName: 'Ask LLM',
   description:
-    'Send a prompt to any large language models (LLM) supported by clarifai.',
+    'Send a prompt to a large language model hosted on Clarifai.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -22,8 +22,9 @@ export const clarifaiAskLLM = createAction({
   props: {
     models: Property.Dropdown({
       auth: clarifaiAuth,
-      displayName: 'Model Id',
-      description: `The model which will generate the response. If the model is not listed, get the model id from the clarifai website. Example : 'GPT-4' you can get the model id from here [https://clarifai.com/openai/chat-completion/models/GPT-4](https://clarifai.com/openai/chat-completion/models/GPT-4)`,
+      displayName: 'Model',
+      description:
+        'Not listed? Enter the model ID from its clarifai.com page.',
       refreshers: ['auth'],
       required: true,
       options: async ({ auth }) => {
@@ -31,14 +32,14 @@ export const clarifaiAskLLM = createAction({
           return {
             disabled: true,
             options: [],
-            placeholder: 'Please add an PAT key',
+            placeholder: 'Connect your Clarifai account first',
           };
         }
         const request: HttpRequest = {
           method: HttpMethod.GET,
           url: 'https://api.clarifai.com/v2/models?sort_by_star_count=true&use_cases=llm&filter_by_user_id=true&additional_fields=stars&per_page=24&page=1',
           headers: {
-            Authorization: ('Key ' + auth.secret_text) as string,
+            Authorization: 'Key ' + auth.secret_text,
           },
         };
         try {
@@ -62,7 +63,7 @@ export const clarifaiAskLLM = createAction({
           return {
             options: [],
             disabled: true,
-            placeholder: `Couldn't Load Models:\n${error}`,
+            placeholder: "Couldn't load models. Check your connection.",
           };
         }
       },
@@ -70,21 +71,31 @@ export const clarifaiAskLLM = createAction({
     }),
     prompt: Property.LongText({
       displayName: 'Prompt',
-      description: 'The prompt to send to the model.',
+      description: 'What you want the model to answer or write.',
+      placeholder: 'Summarize this text in three bullet points: …',
       required: true,
     }),
   },
   async run(context) {
-    const mId = context.propsValue.models as string;
+    const mId = context.propsValue.models;
 
     const findModel: HttpRequest = {
       method: HttpMethod.GET,
-      url: `https://api.clarifai.com/v2/models?name=${mId}&use_cases=llm`,
+      url: 'https://api.clarifai.com/v2/models',
+      queryParams: { name: mId, use_cases: 'llm' },
       headers: {
-        Authorization: ('Key ' + context.auth.secret_text) as string,
+        Authorization: 'Key ' + context.auth.secret_text,
       },
     };
-    let model;
+    let models: {
+      id: string;
+      name: string;
+      model_version: {
+        id: string;
+        app_id: string;
+        user_id: string;
+      };
+    }[] = [];
     try {
       const response = await httpClient.sendRequest<{
         models: {
@@ -97,16 +108,20 @@ export const clarifaiAskLLM = createAction({
           };
         }[];
       }>(findModel);
-      model = response.body.models[0];
+      models = response.body.models ?? [];
     } catch (error) {
       throw new Error(`Couldn't find model ${mId}\n${error}`);
     }
-    const prompt = context.propsValue.prompt as string;
+    const model = models.find((m) => m.id === mId) ?? models[0];
+    if (!model) {
+      throw new Error(`Couldn't find a Clarifai model with ID ${mId}.`);
+    }
+    const prompt = context.propsValue.prompt;
     const sendPrompt: HttpRequest = {
       method: HttpMethod.POST,
       url: `https://api.clarifai.com/v2/users/${model.model_version.user_id}/apps/${model.model_version.app_id}/models/${model.id}/versions/${model.model_version.id}/outputs`,
       headers: {
-        Authorization: ('Key ' + context.auth.secret_text) as string,
+        Authorization: 'Key ' + context.auth.secret_text,
       },
       body: {
         inputs: [
