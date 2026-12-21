@@ -8,19 +8,20 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
-#### Matomo 0.3.0: Add Annotation is no longer an AI agent tool, and its output changes
+#### Insightly 0.2.0: generic record actions are no longer AI agent tools
 
-**Add Annotation** is now shown only in the flow builder. AI agents and MCP clients get **Create Annotation** instead, which takes the date as YYYY-MM-DD.
+**Create Record**, **Update Record**, **Get Record**, **Delete Record** and **Find Records** are now shown only in the flow builder. AI agents and MCP clients get dedicated Insightly tools instead (Find, Get, Create and Update Contact, Find Opportunities, Set Opportunity Stage, Get Record, Delete Record and others). Existing flow steps keep working.
 
 After you upgrade:
 
-- Add Annotation sends the date as YYYY-MM-DD, as Matomo expects, and its **Starred** input is optional.
-- Add Annotation returns the created annotation instead of a `{ success, data }` wrapper.
+- **Update Record** changes only the fields you fill in; before, it re-sent every field shown. Yes/no fields (such as Email Opted Out or Completed) are now Yes/No dropdowns that start empty, so they are no longer sent as No when left untouched.
+- The **Pod** field is optional and detected from the API key.
+- **Find Records** returns only records whose field equals the value (ignoring case and surrounding spaces); before, it also returned records that only started with it. To find them, it now reads Insightly's search results in pages of 500 (up to 5,000) whatever the Limit, and applies the Limit to the exact matches. When more than 5,000 records start with the value and the exact matches found in the first 5,000 do not fill the Limit, the step fails and asks for a more specific value.
+- **Deleted Record** outputs `recordId` as a number; before, it was text.
 
 #### What you need to do
 
-- Agents that used Add Annotation as a tool: switch to Create Annotation.
-- Steps that read `data` from Add Annotation: read the annotation fields directly instead.
+- Agents that used the five record actions as tools: switch to the new Insightly agent actions.
 
 #### RSS 0.9.0: Feed URL output and items without a GUID
 
