@@ -357,6 +357,9 @@ describe('input normalising', () => {
     expect(() => matomoUtils.toAnnotationDate('Sat, 31 Jan 2026 01:00:00 +0300')).toThrow('Date must be YYYY-MM-DD');
     expect(matomoUtils.toAnnotationDate('01/31/2026')).toBe('2026-01-31');
     expect(() => matomoUtils.toAnnotationDate('2026')).toThrow('Date must be YYYY-MM-DD');
+    expect(matomoUtils.toAnnotationDate('Jan 31, 2026')).toBe('2026-01-31');
+    expect(() => matomoUtils.toAnnotationDate('02/30/2026')).toThrow('Date must be YYYY-MM-DD');
+    expect(() => matomoUtils.toAnnotationDate('Jan 5')).toThrow('Date must be YYYY-MM-DD');
   });
 });
 
@@ -364,5 +367,13 @@ describe('visit output', () => {
   it('returns counts as numbers when an older Matomo sends them as text', () => {
     const visit = matomoUtils.toVisit({ idVisit: '7', visitDuration: '61', actions: '2', visitCount: '1', browserCode: 'CH' });
     expect(visit).toMatchObject({ visitDuration: 61, actions: 2, visitCount: 1, browserCode: 'CH' });
+  });
+});
+
+describe('pasted credentials', () => {
+  it('trims the token and connection site id before sending', async () => {
+    const spy = mockMatomo({ body: [] });
+    await matomoApi.call({ auth: { domain: 'https://matomo.example.com', tokenAuth: ' abc123\n', siteId: ' 1 ' }, method: 'Goals.getGoals' });
+    expect(formOf({ spy })).toMatchObject({ token_auth: 'abc123', idSite: '1' });
   });
 });
