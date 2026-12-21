@@ -568,7 +568,6 @@
   "Output is too large to display inline ({size}). Download to inspect.": "La salida es demasiado grande para mostrarla en línea ({size}). Descarga para inspeccionarla.",
   "Download output": "Descargar salida",
   "Logs are kept for {days} days after execution and then deleted.": "Los registros se guardan durante {days} días después de la ejecución y luego se eliminan.",
-  "Show child steps output on round ({iteration}/{totalIterations})": "Mostrar salida de pasos secundarios en ronda ({iteration}/{totalIterations})",
   "Iteration {index}": "Iteración {index}",
   "Paused": "Pausado",
   "Stopped": "Detenido",

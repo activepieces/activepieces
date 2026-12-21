@@ -568,7 +568,6 @@
   "Output is too large to display inline ({size}). Download to inspect.": "インライン表示には出力が大きすぎます({size})。",
   "Download output": "出力をダウンロード",
   "Logs are kept for {days} days after execution and then deleted.": "ログは実行後に{days}日間保持され、その後削除されます。",
-  "Show child steps output on round ({iteration}/{totalIterations})": "ラウンドに子ステップの出力を表示する ({iteration}/{totalIterations})",
   "Iteration {index}": "反復 {index}",
   "Paused": "一時停止中",
   "Stopped": "停止済み",
