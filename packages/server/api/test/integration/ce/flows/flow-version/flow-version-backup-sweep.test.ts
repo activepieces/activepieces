@@ -43,20 +43,21 @@ describe('flowVersionBackupService.sweep', () => {
         await fileRepo().delete({ type: FileType.FLOW_VERSION_BACKUP })
     })
 
-    it('deletes every flow version backup, whatever its age, and leaves other file types alone', async () => {
-        const backups = await Promise.all([400, 30, 0].map((age) => saveFile({ type: FileType.FLOW_VERSION_BACKUP, created: daysAgo(age) })))
+    it('deletes flow version backups older than three months, keeps newer ones, and leaves other file types alone', async () => {
+        const expired = await Promise.all([400, 100].map((age) => saveFile({ type: FileType.FLOW_VERSION_BACKUP, created: daysAgo(age) })))
+        const kept = await Promise.all([80, 0].map((age) => saveFile({ type: FileType.FLOW_VERSION_BACKUP, created: daysAgo(age) })))
         const others = await Promise.all([FileType.SAMPLE_DATA, FileType.FLOW_RUN_LOG, FileType.PACKAGE_ARCHIVE].map((type) => saveFile({ type, created: daysAgo(400) })))
 
         const summary = await flowVersionBackupService(app!.log).sweep()
 
-        expect(summary.deletedCount).toBe(3)
+        expect(summary.deletedCount).toBe(2)
         expect(summary.stoppedBy).toBe('done')
-        expect(await remainingIds([...backups, ...others])).toStrictEqual([...others].sort())
+        expect(await remainingIds([...expired, ...kept, ...others])).toStrictEqual([...kept, ...others].sort())
     })
 
     it('stops at the per-run limit after deleting the oldest backups, and the next run continues', async () => {
-        const oldest = await Promise.all([50, 40, 30].map((age) => saveFile({ type: FileType.FLOW_VERSION_BACKUP, created: daysAgo(age) })))
-        const newest = await Promise.all([20, 10].map((age) => saveFile({ type: FileType.FLOW_VERSION_BACKUP, created: daysAgo(age) })))
+        const oldest = await Promise.all([500, 400, 300].map((age) => saveFile({ type: FileType.FLOW_VERSION_BACKUP, created: daysAgo(age) })))
+        const newest = await Promise.all([200, 100].map((age) => saveFile({ type: FileType.FLOW_VERSION_BACKUP, created: daysAgo(age) })))
 
         const firstRun = await flowVersionBackupService(app!.log).sweep({ batchSize: 2, maxFilesPerRun: 3 })
 
@@ -72,7 +73,7 @@ describe('flowVersionBackupService.sweep', () => {
     })
 
     it('stops when the time budget runs out', async () => {
-        const backups = await Promise.all([3, 2, 1].map((age) => saveFile({ type: FileType.FLOW_VERSION_BACKUP, created: daysAgo(age) })))
+        const backups = await Promise.all([300, 200, 100].map((age) => saveFile({ type: FileType.FLOW_VERSION_BACKUP, created: daysAgo(age) })))
 
         const summary = await flowVersionBackupService(app!.log).sweep({ runBudgetMs: 0 })
 

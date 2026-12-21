@@ -94,6 +94,7 @@ async function deleteOneBatch({ cursor, limit }: DeleteOneBatchParams): Promise<
                 WHERE id IN (
                     SELECT id FROM "file"
                     WHERE type = $1
+                      AND created < now() - make_interval(months => ${BACKUP_RETENTION_MONTHS})
                       ${cursor === null ? '' : 'AND created >= $3 AND (created, id) > ($3, $4)'}
                     ORDER BY created, id
                     LIMIT $2
@@ -117,6 +118,7 @@ async function deleteOneBatch({ cursor, limit }: DeleteOneBatchParams): Promise<
     })
 }
 
+const BACKUP_RETENTION_MONTHS = 3
 const BATCH_SIZE = 5_000
 const MAX_FILES_PER_RUN = 1_000_000
 const RUN_BUDGET_MS = 10 * 60 * 1000
