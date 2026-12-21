@@ -38,51 +38,69 @@ export const newVisitTrigger = createTrigger({
       offset: 0,
       limit: TEST_LIMIT,
       order: 'desc',
+      timeoutMs: PAGE_TIMEOUT_MS,
     });
     return visits.map(matomoUtils.toVisit);
   },
   async run(context) {
     const stored = await context.store.get<PollState>(STORE_KEY);
     const state: PollState = { lastIdVisit: stored?.lastIdVisit ?? 0, cursor: stored?.cursor, seen: stored?.seen ?? [] };
-    const { visits, complete } = await collectVisits({
+    const { visits, complete, cursor } = await collectVisits({
       auth: context.auth.props,
       siteId: context.propsValue.siteId,
       afterId: state.lastIdVisit,
-      minTimestamp: state.cursor === undefined ? undefined : state.cursor - 1,
+      start: state.cursor ?? { after: undefined, skip: 0 },
+      deadline: Date.now() + POLL_BUDGET_MS,
     });
     const seen = new Set(state.seen);
     const fresh = visits.filter((visit) => !seen.has(visitId(visit) ?? 0)).sort((a, b) => (visitId(a) ?? 0) - (visitId(b) ?? 0));
     const readIds = visits.map((visit) => visitId(visit) ?? 0);
     const nextState: PollState = complete
       ? { lastIdVisit: [...readIds, ...state.seen].reduce((max, id) => Math.max(max, id), state.lastIdVisit), cursor: undefined, seen: [] }
-      : {
-          lastIdVisit: state.lastIdVisit,
-          cursor: visits.reduce((max, visit) => Math.max(max, lastActionOf(visit)), state.cursor ?? 0),
-          seen: [...new Set([...state.seen, ...readIds])].slice(-MAX_SEEN),
-        };
+      : { lastIdVisit: state.lastIdVisit, cursor, seen: [...new Set([...state.seen, ...readIds])].slice(-MAX_SEEN) };
     await context.store.put(STORE_KEY, nextState);
     return fresh.map(matomoUtils.toVisit);
   },
 });
 
-async function collectVisits({ auth, siteId, afterId, minTimestamp }: CollectParams): Promise<{ visits: Record<string, unknown>[]; complete: boolean }> {
+async function collectVisits({ auth, siteId, afterId, start, deadline }: CollectParams): Promise<{ visits: Record<string, unknown>[]; complete: boolean; cursor: Cursor }> {
   const byId = new Map<number, Record<string, unknown>>();
-  for (let page = 0; page < MAX_PAGES; page++) {
-    const visits = await fetchPage({ auth, siteId, afterId, minTimestamp, offset: page * (PAGE_SIZE - PAGE_OVERLAP), limit: PAGE_SIZE, order: 'asc' });
+  let cursor = start;
+  for (let page = 0; page < MAX_PAGES && Date.now() < deadline; page++) {
+    const visits = await fetchPage({
+      auth,
+      siteId,
+      afterId,
+      minTimestamp: cursor.after,
+      offset: cursor.skip,
+      limit: PAGE_SIZE,
+      order: 'asc',
+      timeoutMs: Math.max(Math.min(PAGE_TIMEOUT_MS, deadline - Date.now()), 1),
+    });
     for (const visit of visits) {
       byId.set(visitId(visit) ?? 0, visit);
     }
     if (visits.length < PAGE_SIZE) {
-      return { visits: [...byId.values()], complete: true };
+      return { visits: [...byId.values()], complete: true, cursor };
     }
+    cursor = nextCursor({ cursor, visits });
   }
-  return { visits: [...byId.values()], complete: false };
+  return { visits: [...byId.values()], complete: false, cursor };
+}
+
+function nextCursor({ cursor, visits }: { cursor: Cursor; visits: Record<string, unknown>[] }): Cursor {
+  const top = visits.reduce((max, visit) => Math.max(max, lastActionOf(visit)), 0);
+  const atTop = visits.filter((visit) => lastActionOf(visit) === top).length;
+  if (cursor.after !== undefined && top - 1 === cursor.after) {
+    return { after: cursor.after, skip: cursor.skip + Math.max(atTop - TIE_MARGIN, 1) };
+  }
+  return { after: top - 1, skip: Math.max(atTop - TIE_MARGIN, 0) };
 }
 
 async function findHighestId({ auth, siteId }: { auth: MatomoAuthType; siteId: string | undefined }): Promise<number> {
   let highest = 0;
-  for (let attempt = 0; attempt < MAX_PAGES; attempt++) {
-    const visits = await fetchPage({ auth, siteId, afterId: attempt === 0 ? undefined : highest, minTimestamp: undefined, offset: 0, limit: PAGE_SIZE, order: 'desc' });
+  for (let attempt = 0; attempt < ENABLE_ATTEMPTS; attempt++) {
+    const visits = await fetchPage({ auth, siteId, afterId: attempt === 0 ? undefined : highest, minTimestamp: undefined, offset: 0, limit: PAGE_SIZE, order: 'desc', timeoutMs: PAGE_TIMEOUT_MS });
     const next = highestId({ visits, floor: highest });
     if (next === highest) {
       return highest;
@@ -96,11 +114,11 @@ function highestId({ visits, floor }: { visits: Record<string, unknown>[]; floor
   return visits.reduce((max, visit) => Math.max(max, visitId(visit) ?? 0), floor);
 }
 
-async function fetchPage({ auth, siteId, afterId, minTimestamp, offset, limit, order }: FetchPageParams): Promise<Record<string, unknown>[]> {
+async function fetchPage({ auth, siteId, afterId, minTimestamp, offset, limit, order, timeoutMs }: FetchPageParams): Promise<Record<string, unknown>[]> {
   const response = await matomoApi.call({
     auth,
     method: 'Live.getLastVisitsDetails',
-    timeoutMs: PAGE_TIMEOUT_MS,
+    timeoutMs,
     idSite: siteId,
     params: {
       segment: afterId === undefined ? undefined : `visitId>${afterId}`,
@@ -151,15 +169,19 @@ function SAMPLE_VISIT() {
 
 const STORE_KEY = 'matomo_new_visit_state';
 const PAGE_SIZE = 100;
-const PAGE_OVERLAP = 10;
-const MAX_PAGES = 5;
-const PAGE_TIMEOUT_MS = 15000;
+const TIE_MARGIN = 5;
+const MAX_PAGES = 4;
+const ENABLE_ATTEMPTS = 3;
+const PAGE_TIMEOUT_MS = 10000;
+const POLL_BUDGET_MS = 40000;
 const TEST_LIMIT = 5;
 const MAX_SEEN = 20000;
 
-type PollState = { lastIdVisit: number; cursor?: number; seen: number[] };
+type Cursor = { after: number | undefined; skip: number };
 
-type CollectParams = { auth: MatomoAuthType; siteId: string | undefined; afterId: number; minTimestamp: number | undefined };
+type PollState = { lastIdVisit: number; cursor?: Cursor; seen: number[] };
+
+type CollectParams = { auth: MatomoAuthType; siteId: string | undefined; afterId: number; start: Cursor; deadline: number };
 
 type FetchPageParams = {
   auth: MatomoAuthType;
@@ -169,4 +191,5 @@ type FetchPageParams = {
   offset: number;
   limit: number;
   order: 'asc' | 'desc';
+  timeoutMs: number;
 };

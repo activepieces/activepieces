@@ -78,12 +78,12 @@ function toAnnotationDate(value: string): string {
   if (direct) {
     return direct[1];
   }
-  const parsed = /\d{1,2}:\d{2}/.test(trimmed) || !/\b\d{4}\b/.test(trimmed) ? null : new Date(trimmed);
+  const parsed = /\d{1,2}:\d{2}/.test(trimmed) || !/\b\d{4}\b/.test(trimmed) || !/[a-z]{3}/i.test(trimmed) ? null : new Date(trimmed);
   const otherNumbers = (trimmed.match(/\d+/g) ?? []).map(Number).filter((n) => n <= 31);
   const monthName = parsed === null ? '' : parsed.toLocaleString('en-US', { month: 'short' }).toLowerCase();
   const monthMatches = parsed !== null && (otherNumbers.includes(parsed.getMonth() + 1) || trimmed.toLowerCase().includes(monthName));
   if (parsed === null || Number.isNaN(parsed.getTime()) || !otherNumbers.includes(parsed.getDate()) || !monthMatches) {
-    throw new Error(`Date must be YYYY-MM-DD or a date without a time, such as 01/31/2026 (got "${trimmed}").`);
+    throw new Error(`Date must be YYYY-MM-DD or a date with a month name and no time, such as Jan 31, 2026 (got "${trimmed}").`);
   }
   return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
 }

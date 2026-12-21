@@ -43,11 +43,12 @@ function bodyOf({ body }: { body: unknown }) {
   return Object.fromEntries(new URLSearchParams(String(body)));
 }
 
-function fakeMatomo({ visits }: { visits: { id: number; ts: number }[] }) {
+function fakeMatomo({ visits, beforeEach }: { visits: { id: number; ts: number }[]; beforeEach?: (count: number) => void }) {
   const requests: Record<string, string>[] = [];
   const spy = vi.spyOn(httpClient, 'sendRequest').mockImplementation(async (request) => {
     const form = bodyOf({ body: request.body });
     requests.push(form);
+    beforeEach?.(requests.length);
     const afterId = /^visitId>(\d+)$/.exec(form['segment'] ?? '');
     const min = form['minTimestamp'] === undefined ? -Infinity : Number(form['minTimestamp']);
     const sign = form['filter_sort_order'] === 'asc' ? 1 : -1;
@@ -118,6 +119,70 @@ describe('New Visit trigger', () => {
     expect(fired.length).toBe(2001);
     expect(new Set(fired).size).toBe(2001);
     expect(data[KEY]).toEqual({ lastIdVisit: 3001, seen: [] });
+  });
+
+  it('misses no visit when many already-read visits act again between two pages', async () => {
+    const visits = Array.from({ length: 1000 }, (_, i) => ({ id: 101 + i, ts: 1000 + i }));
+    const fired: unknown[] = [];
+    fakeMatomo({
+      visits,
+      beforeEach: (count) => {
+        for (let k = 0; k < 40; k++) {
+          visits[(count * 13 + k * 7) % 1000].ts = 5000 + count * 100 + k;
+        }
+      },
+    });
+    const { ctx } = memoryContext({ initial: { [KEY]: { lastIdVisit: 100, seen: [] } } });
+    for (let i = 0; i < 12; i++) {
+      fired.push(...(await poll({ ctx })));
+    }
+    expect(new Set(fired).size).toBe(1000);
+    expect(fired.length).toBe(1000);
+  });
+
+  it('gets past more visits in one second than a poll can read', async () => {
+    const visits = Array.from({ length: 700 }, (_, i) => ({ id: 11 + i, ts: 500 }));
+    fakeMatomo({ visits });
+    const { ctx, data } = memoryContext({ initial: { [KEY]: { lastIdVisit: 10, seen: [] } } });
+    const fired: unknown[] = [];
+    for (let i = 0; i < 4; i++) {
+      fired.push(...(await poll({ ctx })));
+    }
+    expect(new Set(fired).size).toBe(700);
+    expect(data[KEY]).toEqual({ lastIdVisit: 710, seen: [] });
+  });
+
+  it('stops paging at its time budget and saves progress', async () => {
+    const visits = Array.from({ length: 1000 }, (_, i) => ({ id: 1 + i, ts: 100 + i }));
+    let now = 1_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    fakeMatomo({ visits, beforeEach: () => { now += 15000; } });
+    const { ctx, data } = memoryContext({ initial: { [KEY]: { lastIdVisit: 0, seen: [] } } });
+    expect((await poll({ ctx })).length).toBe(298);
+    expect(data[KEY]).toMatchObject({ lastIdVisit: 0, cursor: { after: expect.any(Number) } });
+  });
+
+  it('stops its enable search after three requests', async () => {
+    const { requests } = fakeMatomo({ visits: [] });
+    const { spy } = { spy: vi.spyOn(httpClient, 'sendRequest') };
+    let next = 1;
+    spy.mockImplementation(async () => ({ status: 200, headers: {}, body: [{ idVisit: next++, lastActionTimestamp: 1 }] }));
+    const { ctx, data } = memoryContext({ initial: {} });
+    await newVisitTrigger.onEnable(ctx);
+    expect(spy).toHaveBeenCalledTimes(3);
+    expect(data[KEY]).toEqual({ lastIdVisit: 3, seen: [] });
+    expect(requests.length).toBe(0);
+  });
+
+  it('keeps the seen list to its cap while a backlog lasts', async () => {
+    const visits = Array.from({ length: 500 }, (_, i) => ({ id: 30001 + i, ts: 100 + i }));
+    fakeMatomo({ visits });
+    const seen = Array.from({ length: 20000 }, (_, i) => i + 1);
+    const { ctx, data } = memoryContext({ initial: { [KEY]: { lastIdVisit: 30000, seen, cursor: { skip: 0 } } } });
+    await poll({ ctx });
+    const saved = readAs<{ seen: number[] }>({ value: data[KEY] }).seen;
+    expect(saved.length).toBe(20000);
+    expect(saved.at(-1)).toBe(30397);
   });
 
   it('fires a visit that stays active for hours only once', async () => {
