@@ -72,7 +72,7 @@ export const searchPoints = createAction({
     );
     const negativeVector = propsValue.negativeVector
       ? Array.from(
-          qdrantUtils.decodeEmbeddings({ data: propsValue.vector.data })[0]
+          qdrantUtils.decodeEmbeddings({ data: propsValue.negativeVector.data })[0]
         )
       : undefined;
 
@@ -85,7 +85,11 @@ export const searchPoints = createAction({
     const limit = propsValue.limitResult ?? 20;
 
     if (negativeVector) {
-      vector = vector.map((vec, i) => vec * 2 + negativeVector[i]);
+      if (negativeVector.length !== vector.length)
+        throw new Error(
+          'Negative Embedding must have the same number of dimensions as Embedding.'
+        );
+      vector = vector.map((vec, i) => vec * 2 - negativeVector[i]);
     }
     return await client.search(propsValue.collectionName, {
       vector,
