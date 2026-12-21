@@ -3,7 +3,7 @@ import { Client } from '@microsoft/microsoft-graph-client';
 import { Message } from '@microsoft/microsoft-graph-types';
 import { mailPoll } from '../src/lib/common/mail-poll';
 
-function pagedClient(pages: Message[][], requests: string[] = []): Client {
+function pagedClient({ pages, requests = [] }: { pages: Message[][]; requests?: string[] }): Client {
 	const page = (index: number) => ({
 		value: pages[index],
 		'@odata.nextLink': index + 1 < pages.length ? `next-${index + 1}` : undefined,
@@ -34,7 +34,7 @@ function pagedClient(pages: Message[][], requests: string[] = []): Client {
 describe('Graph returns an empty page that still has a next page', () => {
 	it('run keeps paging past the empty page', async () => {
 		const result = await mailPoll.fetchNewMessages({
-			client: pagedClient([[], [{ id: 'later', receivedDateTime: '2026-11-01T10:00:01Z' }]]),
+			client: pagedClient({ pages: [[], [{ id: 'later', receivedDateTime: '2026-11-01T10:00:01Z' }]] }),
 			url: '/me/mailFolders/inbox/messages',
 			timeField: 'receivedDateTime',
 			cursor: { epochMilliSeconds: Date.parse('2026-11-01T10:00:00Z'), seenMessageIds: [] },
@@ -45,7 +45,7 @@ describe('Graph returns an empty page that still has a next page', () => {
 
 	it('test sample keeps paging past the empty page', async () => {
 		const sample = await mailPoll.sampleMessages({
-			client: pagedClient([[], [{ id: 'match', receivedDateTime: '2026-11-01T10:00:01Z' }]]),
+			client: pagedClient({ pages: [[], [{ id: 'match', receivedDateTime: '2026-11-01T10:00:01Z' }]] }),
 			url: '/me/mailFolders/inbox/messages',
 			timeField: 'receivedDateTime',
 			matches: () => true,
@@ -59,7 +59,7 @@ describe('Graph returns an empty page that still has a next page', () => {
 		const requests: string[] = [];
 		const emptyPages: Message[][] = Array.from({ length: 30 }, () => []);
 		const result = await mailPoll.fetchNewMessages({
-			client: pagedClient(emptyPages, requests),
+			client: pagedClient({ pages: emptyPages, requests }),
 			url: '/me/mailFolders/inbox/messages',
 			timeField: 'receivedDateTime',
 			cursor: { epochMilliSeconds: Date.parse('2026-11-01T10:00:00Z'), seenMessageIds: [] },
@@ -67,7 +67,7 @@ describe('Graph returns an empty page that still has a next page', () => {
 		});
 		const sampleRequests: string[] = [];
 		await mailPoll.sampleMessages({
-			client: pagedClient(emptyPages, sampleRequests),
+			client: pagedClient({ pages: emptyPages, requests: sampleRequests }),
 			url: '/me/mailFolders/inbox/messages',
 			timeField: 'receivedDateTime',
 			matches: () => true,
