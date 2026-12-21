@@ -1,9 +1,10 @@
 import { unique } from '@activepieces/core-utils';
 import { PieceMetadataModelSummary } from '@activepieces/pieces-framework';
-import { isPieceVisible, PieceSet } from '@activepieces/shared';
+import { isPieceVisible, PieceSet, SuggestionType } from '@activepieces/shared';
 import { t } from 'i18next';
 import { ChevronDown, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import { useState } from 'react';
+import { useDebounce } from 'use-debounce';
 
 import { AdminEmpty } from '@/app/components/admin';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
@@ -44,14 +45,36 @@ export function AddRequiredActionsStep({
       isPieceVisible({ pieces: pieceSet.config.pieces, name: piece.name }),
   );
   const query = search.trim().toLowerCase();
+  const [debouncedQuery] = useDebounce(query, 300);
+  const {
+    pieces: piecesWithMatchingActions,
+    isLoading: isLoadingActionMatches,
+  } = piecesHooks.usePieces({
+    searchQuery: debouncedQuery,
+    suggestionType: SuggestionType.ACTION,
+    includeHidden: true,
+    isTableQuery: true,
+    skipProjectFilter: true,
+    enabled: debouncedQuery !== '',
+    keepPreviousResults: true,
+  });
+  const matchingActionNames = new Map(
+    (query === '' ? [] : piecesWithMatchingActions ?? []).map((piece) => [
+      piece.name,
+      (piece.suggestedActions ?? []).map((action) => action.name),
+    ]),
+  );
   const pieceNameMatches = (piece: PieceMetadataModelSummary) =>
     piece.displayName.toLowerCase().includes(query);
   const shownPieces = piecesInSet.filter(
     (piece) =>
       query === '' ||
       pieceNameMatches(piece) ||
-      expandedPieceNames.includes(piece.name),
+      expandedPieceNames.includes(piece.name) ||
+      (matchingActionNames.get(piece.name) ?? []).length > 0,
   );
+  const isSearchingActions =
+    query !== debouncedQuery || (query !== '' && isLoadingActionMatches);
   const pickedCount = Object.values(picked).flat().length;
 
   const toggleExpanded = (pieceName: string) =>
@@ -113,7 +136,7 @@ export function AddRequiredActionsStep({
             onChange={setSearch}
           />
         </div>
-        {isLoading ? (
+        {isLoading || (shownPieces.length === 0 && isSearchingActions) ? (
           <div className="flex justify-center py-10">
             <Loader2 className="size-6 animate-spin text-gray-11" />
           </div>
@@ -164,6 +187,9 @@ export function AddRequiredActionsStep({
                     <PieceActionsList
                       pieceName={piece.name}
                       actionQuery={pieceNameMatches(piece) ? '' : query}
+                      matchingActionNames={
+                        matchingActionNames.get(piece.name) ?? []
+                      }
                       selectedActionsInSet={
                         pieceSet.config.selectedActions[piece.name]
                       }
@@ -199,6 +225,7 @@ export function AddRequiredActionsStep({
 function PieceActionsList({
   pieceName,
   actionQuery,
+  matchingActionNames,
   selectedActionsInSet,
   requiredActionNames,
   pickedActionNames,
@@ -206,6 +233,7 @@ function PieceActionsList({
 }: {
   pieceName: string;
   actionQuery: string;
+  matchingActionNames: string[];
   selectedActionsInSet: string[] | undefined;
   requiredActionNames: string[];
   pickedActionNames: string[];
@@ -219,8 +247,10 @@ function PieceActionsList({
       </div>
     );
   }
-  const actions = Object.values(pieceModel?.actions ?? {}).filter((action) =>
-    action.displayName.toLowerCase().includes(actionQuery),
+  const actions = Object.values(pieceModel?.actions ?? {}).filter(
+    (action) =>
+      action.displayName.toLowerCase().includes(actionQuery) ||
+      matchingActionNames.includes(action.name),
   );
   if (actions.length === 0) {
     return (
