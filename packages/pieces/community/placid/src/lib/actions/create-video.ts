@@ -8,6 +8,7 @@ import {
 	createNowProperty,
 	passthroughProperty,
 	templateLayersProperty,
+	layersInfoProperty,
 } from '../common/props';
 import { PlacidCreateVideoRequest } from '../common';
 
@@ -16,21 +17,27 @@ export const createVideo = createAction({
 	name: 'create_video',
 	classification: 'WRITE',
 	displayName: 'Create Video',
-	description: 'Produces a video based on a template.',
+	description: 'Generate a video from a Placid template.',
 	audience: 'human',
 	aiMetadata: { description: 'Render a video from a Placid template by filling its layers with provided data; choose this to produce a rendered video asset from a template. Requires a template UUID. By default the render is queued and returns immediately; enabling create_now waits up to 5 minutes for the video to finish and returns it still queued after that; a failed render returns the Placid error message. Not idempotent — each call queues a new render job.', idempotent: false },
 	outputSchema: placidSchemas.video,
 	props: {
 		template: videoTemplateDropdown,
+		layers_info: layersInfoProperty,
 		layers: templateLayersProperty('video'),
 		outputFps: Property.Number({
-			displayName: 'Output FPS',
+			displayName: 'Frames per Second',
+			description: 'From 1 to 30. Defaults to 25.',
 			required: false,
 			defaultValue: 25,
+			display: 'stepper',
+			min: 1,
+			max: 30,
+			step: 1,
 		}),
 		outputFilename: Property.ShortText({
-			displayName: 'Output File Name',
-			description: 'File name without extension, e.g. invoice-123.',
+			displayName: 'File Name',
+			description: 'Without the extension.',
 			placeholder: 'invoice-123',
 			required: false,
 		}),
@@ -38,6 +45,11 @@ export const createVideo = createAction({
 		create_now: createNowProperty('video'),
 		passthrough: passthroughProperty,
 	},
+	propertyGroups: [
+		{ key: 'template', display: 'section', label: 'Template', icon: 'file', props: ['template', 'layers_info', 'layers'] },
+		{ key: 'output', display: 'section', label: 'Output', icon: 'sliders', props: ['outputFps', 'outputFilename'] },
+		{ key: 'delivery', display: 'section', label: 'Delivery', icon: 'send', props: ['create_now', 'webhook_success'] },
+	],
 	async run(context) {
 		const { template, outputFps, outputFilename, webhook_success, create_now, passthrough } =
 			context.propsValue;
