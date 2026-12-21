@@ -13,10 +13,10 @@ describe('record trigger events', () => {
     expect(tablesV2RecordTrigger.parseEventToHandle({ body, currentFlowId: 'flow_1', ignoreOwnChanges: false })).toEqual(body);
   });
 
-  test('keeps a change made by another flow, a user or an API key', () => {
+  test('keeps a change made by another flow, an action run, a user or an API key', () => {
     const sources = [
       { type: TableV2RecordEventSourceType.FLOW, flowId: 'flow_2', flowRunId: 'run_2' },
-      { type: TableV2RecordEventSourceType.FLOW, flowId: null, flowRunId: null },
+      { type: TableV2RecordEventSourceType.ACTION_RUN },
       { type: TableV2RecordEventSourceType.USER, userId: 'user_1' },
       { type: TableV2RecordEventSourceType.API_KEY, apiKeyId: 'key_1' },
     ];

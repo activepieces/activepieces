@@ -528,7 +528,7 @@ describe('Tables v2 routes', () => {
             expect(JSON.parse(JSON.stringify((await data(ctx.project.id)).body))).toEqual({ record: second, metadata: { source: { type: TableV2RecordEventSourceType.USER, userId: ctx.user.id } } })
         })
 
-        it('says in the event who changed the record: an API key, or the flow and run of an engine token', async () => {
+        it('says in the event who changed the record: an API key, the flow and run of an engine token, or an action run', async () => {
             const ctx = await createTestContext(app!)
             const query = { projectId: ctx.project.id }
             const { name } = await setupTable(ctx)
@@ -539,17 +539,21 @@ describe('Tables v2 routes', () => {
             const service = await createServiceContext(app!, ctx)
             const apiKey = await db.findOneByOrFail<{ id: string }>('api_key', { platformId: ctx.platform.id })
             const flowRunId = apId()
-            const engineToken = await accessTokenManager(app!.log).generateEngineToken({ jobId: apId(), projectId: ctx.project.id, platformId: ctx.platform.id, flowId: flow.id, flowRunId })
-            const insertAsEngine = () => app!.inject({ method: 'POST', url: '/api/v1/tables-v2/orders/records', query, headers: { authorization: `Bearer ${engineToken}` }, body: { records: [{ fields: { [name]: 'Bob' } }] } })
+            const flowRunToken = await accessTokenManager(app!.log).generateEngineToken({ jobId: apId(), projectId: ctx.project.id, platformId: ctx.platform.id, flowId: flow.id, flowRunId })
+            const actionRunToken = await accessTokenManager(app!.log).generateEngineToken({ jobId: apId(), projectId: ctx.project.id, platformId: ctx.platform.id })
+            const insertWithToken = (token: string) => app!.inject({ method: 'POST', url: '/api/v1/tables-v2/orders/records', query, headers: { authorization: `Bearer ${token}` }, body: { records: [{ fields: { [name]: 'Bob' } }] } })
 
             await service.post('/v1/tables-v2/orders/records', { records: [{ fields: { [name]: 'Ann' } }] }, { query })
-            const insertedAsEngine = await insertAsEngine()
+            const insertedAsFlow = await insertWithToken(flowRunToken)
+            const insertedAsActionRun = await insertWithToken(actionRunToken)
 
-            expect(insertedAsEngine.statusCode).toBe(StatusCodes.CREATED)
+            expect(insertedAsFlow.statusCode).toBe(StatusCodes.CREATED)
+            expect(insertedAsActionRun.statusCode).toBe(StatusCodes.CREATED)
             const sources = await Promise.all(handleWebhook.mock.calls.map(async ([{ data }]) => JSON.parse(JSON.stringify((await data(ctx.project.id)).body)).metadata.source))
             expect(sources).toEqual([
                 { type: TableV2RecordEventSourceType.API_KEY, apiKeyId: apiKey.id },
                 { type: TableV2RecordEventSourceType.FLOW, flowId: flow.id, flowRunId },
+                { type: TableV2RecordEventSourceType.ACTION_RUN },
             ])
         })
 

@@ -1,4 +1,4 @@
-import { chunk, EnginePrincipal, PrincipalType, ServicePrincipal, TableV2Record, TableV2RecordEvent, TableV2RecordEventSource, TableV2RecordEventSourceType, TableV2Webhook, TableWebhookEventType, tryCatch, UserPrincipal } from '@activepieces/shared'
+import { chunk, EnginePrincipal, isNil, PrincipalType, ServicePrincipal, TableV2Record, TableV2RecordEvent, TableV2RecordEventSource, TableV2RecordEventSourceType, TableV2Webhook, TableWebhookEventType, tryCatch, UserPrincipal } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { WebhookFlowVersionToRun, webhookService } from '../../webhooks/webhook.service'
 import { tableV2WebhookService } from '../table/table-v2-webhook.service'
@@ -55,10 +55,17 @@ function sourceOf(principal: RecordWriterPrincipal): TableV2RecordEventSource {
         case PrincipalType.USER:
             return { type: TableV2RecordEventSourceType.USER, userId: principal.id }
         case PrincipalType.ENGINE:
-            return { type: TableV2RecordEventSourceType.FLOW, flowId: principal.flowId ?? null, flowRunId: principal.flowRunId ?? null }
+            return engineSourceOf(principal)
         case PrincipalType.SERVICE:
             return { type: TableV2RecordEventSourceType.API_KEY, apiKeyId: principal.id }
     }
+}
+
+function engineSourceOf({ flowId, flowRunId }: EnginePrincipal): TableV2RecordEventSource {
+    if (isNil(flowId) || isNil(flowRunId)) {
+        return { type: TableV2RecordEventSourceType.ACTION_RUN }
+    }
+    return { type: TableV2RecordEventSourceType.FLOW, flowId, flowRunId }
 }
 
 const MAX_CONCURRENT_DISPATCHES = 50
