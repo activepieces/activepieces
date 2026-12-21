@@ -24,7 +24,7 @@ export const addAnnotationAction = createAction({
     }),
     date: Property.ShortText({
       displayName: 'Date',
-      description: 'The day to add the note to, as YYYY-MM-DD, in the site\'s time zone. A full date-time such as 2026-01-31T10:00:00+03:00 also works: its own date part is used, as written.',
+      description: 'The day to add the note to, as YYYY-MM-DD in the site time zone.',
       placeholder: '2026-01-31',
       required: true,
     }),
