@@ -4,7 +4,7 @@ import { Property, createAction } from '@activepieces/pieces-framework';
 import Client from 'ssh2-sftp-client';
 import { Client as FTPClient, FTPError } from 'basic-ftp';
 import { PassThrough, Readable } from 'stream';
-import { getSftpError } from './common';
+import { getFtpError } from './common';
 import { readFileActionOutputSchema } from '../output-schemas';
 
 // Return a Readable and let the transfer run in the background; files.write
@@ -58,6 +58,7 @@ export const readFileContent = createAction({
       }
 
       return {
+        status: 'success',
         file: await context.files.write({
           fileName: fileName,
           data: fileStream,
@@ -66,11 +67,11 @@ export const readFileContent = createAction({
     }
     catch (err) {
       if (err instanceof FTPError) {
-        console.error(getSftpError(err.code));
+        console.error(getFtpError(err));
         return {
           status: 'error',
           content: null,
-          error: getSftpError(err.code),
+          error: getFtpError(err),
         };
       } else {
         return {

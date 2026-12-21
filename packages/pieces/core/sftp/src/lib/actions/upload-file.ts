@@ -5,13 +5,11 @@ import { Client as FTPClient, FTPError } from 'basic-ftp';
 import { endClient, getClient, getProtocolBackwardCompatibility } from '../common';
 import { sftpAuth } from '../auth';
 import { Readable } from 'stream';
-import { getSftpError } from './common';
+import { getFtpError, uploadToFtpPath } from './common';
 import { uploadFileActionOutputSchema } from '../output-schemas';
 
 async function uploadFileToFTP(client: FTPClient, fileName: string, body: Readable) {
-  const remoteDirectory = fileName.substring(0, fileName.lastIndexOf('/'));
-  await client.ensureDir(remoteDirectory);
-  await client.uploadFrom(body, fileName);
+  await uploadToFtpPath({ client, filePath: fileName, body });
 }
 
 async function uploadFileToSFTP(client: Client, fileName: string, body: Readable) {
@@ -69,11 +67,11 @@ export const uploadFileAction = createAction({
     } 
     catch (err) {
       if (err instanceof FTPError) {
-        console.error(getSftpError(err.code));
+        console.error(getFtpError(err));
         return {
           status: 'error',
           content: null,
-          error: getSftpError(err.code),
+          error: getFtpError(err),
         };
       } else {
         return {
