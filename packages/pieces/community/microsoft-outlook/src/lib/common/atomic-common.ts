@@ -34,6 +34,10 @@ function encodeGraphId(id: string): string {
 	return encodeURIComponent(id.trim());
 }
 
+function encodeSearchQuery(query: string): string {
+	return encodeURIComponent(`"${query.replace(/[\\"]/g, '\\$&')}"`);
+}
+
 function isGovernmentCloud(auth: OAuth2PropertyValue): boolean {
 	return ((auth.props?.['cloud'] as string | undefined) ?? '').includes('.us');
 }
@@ -236,6 +240,7 @@ export const outlookAtomicCommon = {
 	isAppOnlyConnection,
 	isGovernmentCloud,
 	encodeGraphId,
+	encodeSearchQuery,
 	graphStatusCode,
 	graphErrorCode,
 	graphErrorDetail,
