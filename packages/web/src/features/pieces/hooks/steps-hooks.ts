@@ -123,6 +123,7 @@ export const stepsHooks = {
       refetch: query.refetch,
       metadata: query.data,
       isLoading: query.isLoading,
+      isError: query.isError,
     };
   },
 };

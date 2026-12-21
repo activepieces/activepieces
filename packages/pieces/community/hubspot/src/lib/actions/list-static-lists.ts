@@ -10,12 +10,12 @@ export const listStaticListsAction = createAction({
 	name: 'list_static_lists',
 	classification: 'SEARCH',
 	displayName: 'List Lists',
-	description: 'Lists the contact lists in the account.',
+	description: 'Lists the static contact lists in the account.',
 	audience: 'ai',
 	outputSchema: listStaticListsOutputSchema,
 	aiMetadata: {
 		description:
-			'Lists the contact lists in the account, returning each list id and name. Use it to turn a list name such as "Newsletter" into the list id that Add Contact To List and Remove Contact From List require, which is otherwise impossible to discover. An optional query filters by name. Only contact lists are returned; a page can hold fewer than the limit, so keep paging with offset while hasMore is true. total counts lists of every object type. Note that each entry identifies the list as listId rather than id. Read-only and idempotent.',
+			'Lists the contact lists in the account, returning each list id and name. Use it to turn a list name such as "Newsletter" into the list id that Add Contact To List and Remove Contact From List require, which is otherwise impossible to discover. An optional query filters by name. Only static (manual or snapshot) contact lists are returned, because active lists cannot be changed by Add/Remove Contact To List; a page can hold fewer than the limit, so keep paging with offset while hasMore is true. total counts static lists of every object type. Note that each entry identifies the list as listId rather than id. Read-only and idempotent.',
 		idempotent: true,
 	},
 	props: {
@@ -38,7 +38,7 @@ export const listStaticListsAction = createAction({
 	async run(context) {
 		const { query, count, offset } = context.propsValue;
 
-		const body: Record<string, unknown> = {};
+		const body: Record<string, unknown> = { processingTypes: ['MANUAL', 'SNAPSHOT'] };
 		if (query !== undefined && query !== '') {
 			body['query'] = query;
 		}
