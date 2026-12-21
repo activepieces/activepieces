@@ -50,6 +50,15 @@ function visit({ id, ts }: { id: number; ts: number }) {
 const KEY = 'matomo_new_visit_state';
 
 describe('New Visit trigger', () => {
+  it('keeps its checkpoint across a republish and a disable', async () => {
+    const { ctx, data } = memoryContext({ initial: { [KEY]: { lastIdVisit: 10, lastTimestamp: 40000 } } });
+    const spy = vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: [visit({ id: 99, ts: 49000 })] });
+    await newVisitTrigger.onDisable({ ...ctx, isRepublish: true });
+    await newVisitTrigger.onEnable({ ...ctx, isRepublish: true });
+    expect(spy).not.toHaveBeenCalled();
+    expect(data[KEY]).toEqual({ lastIdVisit: 10, lastTimestamp: 40000 });
+  });
+
   it('queries with a safety margin and emits only ids above the checkpoint, including late visits', async () => {
     vi.spyOn(Date, 'now').mockReturnValue(50000 * 1000);
     const { ctx, data } = memoryContext({ initial: { [KEY]: { lastIdVisit: 10, lastTimestamp: 40000 } } });

@@ -19,6 +19,10 @@ export const newVisitTrigger = createTrigger({
   sampleData: matomoUtils.toVisit(SAMPLE_VISIT()),
   outputSchema: { fields: matomoUtils.visitFields },
   async onEnable(context) {
+    const saved = await context.store.get(STORE_KEY);
+    if (context.isRepublish && saved !== null && saved !== undefined) {
+      return;
+    }
     const newest = await fetchPage({
       auth: context.auth.props,
       siteId: context.propsValue.siteId,
@@ -33,8 +37,8 @@ export const newVisitTrigger = createTrigger({
     };
     await context.store.put(STORE_KEY, state);
   },
-  async onDisable(context) {
-    await context.store.delete(STORE_KEY);
+  async onDisable() {
+    return;
   },
   async test(context) {
     const visits = await fetchPage({
