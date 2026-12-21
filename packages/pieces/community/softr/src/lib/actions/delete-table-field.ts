@@ -10,7 +10,7 @@ export const deleteTableField = createAction({
 	name: 'deleteTableField',
 	classification: 'DESTRUCTIVE',
 	displayName: 'Delete Table Field',
-	description: 'Permanently deletes a field (column) and all of its values.',
+	description: 'Permanently deletes a field and all its values.',
 	audience: 'both',
 	aiMetadata: {
 		description:

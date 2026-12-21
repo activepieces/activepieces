@@ -20,7 +20,7 @@ export const removeUserFromList = createAction({
   },
   props: {
     list: blueskyProps.listInputProperty(),
-    actor: blueskyProps.actorProperty({ description: 'Handle (alice.bsky.social), DID or profile link of the account to remove.' }),
+    actor: blueskyProps.actorProperty({ description: 'Handle, DID or profile link of the account to remove.' }),
   },
   async run({ auth, propsValue }) {
     blueskyRefs.parseListInput(propsValue.list);

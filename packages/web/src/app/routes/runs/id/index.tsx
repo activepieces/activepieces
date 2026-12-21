@@ -48,7 +48,7 @@ const FlowRunPage = () => {
 
   return (
     data && (
-      <ReactFlowProvider>
+      <ReactFlowProvider key={data.run.id}>
         <BuilderStateProvider
           flow={data.flow}
           flowVersion={data.flow.version}

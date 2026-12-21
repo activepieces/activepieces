@@ -1,4 +1,5 @@
 {
+  "API Token": "API Token",
   "You can obtain your API token by navigating to [Developer Settings](https://app.onfragment.com/settings/account/developers).": "Vous pouvez obtenir votre jeton API en accédant à [Developer Settings](https://app.onfragment.com/settings/account/developers).",
   "Create Task": "Créer une tâche",
   "Update Task": "Tâche de mise à jour",
@@ -27,8 +28,8 @@
   "Body Type": "Body Type",
   "Body": "Body",
   "Response is Binary": "La réponse est Binaire ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Renvoyer l'erreur comme sortie",
+  "Timeout": "Délai d'expiration",
   "Follow redirects": "Suivre les redirections",
   "The title of the task": "Le titre de la tâche",
   "A URL associated with the task (e.g., link to a ticket or resource)": "Une URL associée à la tâche (ex: lien vers un ticket ou une ressource)",

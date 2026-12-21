@@ -55,9 +55,7 @@ describe('BillingPageShell', () => {
     renderShell();
 
     expect(await screen.findByText('plan standard')).toBeTruthy();
-    expect(screen.queryByText('Trouble loading billing information')).toBe(
-      null,
-    );
+    expect(screen.queryByText("Couldn't load billing information")).toBe(null);
   });
 
   it('shows an error state instead of a spinner when the subscription fetch fails', async () => {
@@ -66,7 +64,7 @@ describe('BillingPageShell', () => {
     renderShell();
 
     expect(
-      await screen.findByText('Trouble loading billing information'),
+      await screen.findByText("Couldn't load billing information"),
     ).toBeTruthy();
     expect(screen.queryByText('plan standard')).toBe(null);
   });

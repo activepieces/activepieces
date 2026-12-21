@@ -1,5 +1,6 @@
 {
   "Create professional-quality music in any genre with just a text prompt. From hip-hop to classical, our AI generates custom tracks for your projects in seconds.": "Erstellen Sie professionelle Musik in jedem Genre mit nur einer Text-Eingabeaufforderung. Von Hip-Hop bis Klassik generiert unsere KI in Sekunden individuelle Tracks für Ihre Projekte.",
+  "API Key": "API-Schlüssel",
   "Easy Peasy AI API Key. Get it from [Easy Peasy AI Settings](https://easy-peasy.ai/settings) - Navigate to the **API** tab from the top bar": "Einfacher Peasy KI API-Schlüssel. Erhalte ihn über [Easy Peasy KI Einstellungen](https://easy-peasy.ai/settings) - Navigiere zum **API** Tab von der oberen Leiste",
   "Custom Generator (Text)": "Eigener Generator (Text)",
   "Generate AI Image": "Generate AI Image",
@@ -32,8 +33,8 @@
   "Body Type": "Körpertyp",
   "Body": "Körper",
   "Response is Binary": "Antwort ist binär?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Fehler als Ausgabe zurückgeben",
+  "Timeout": "Zeitüberschreitung",
   "Follow redirects": "Weiterleitungen folgen",
   "What do you want to generate? (max 1000 characters)": "Was möchtest du generieren? (max. 1000 Zeichen)",
   "Additional context or background information (optional, max 1000 characters)": "Zusätzliche Kontext oder Hintergrundinformationen (optional, max. 1000 Zeichen)",
@@ -93,6 +94,6 @@
   "PUT": "PUT",
   "DELETE": "LÖSCHEN",
   "HEAD": "HEAD",
-  "Request": "Request",
-  "Data to send": "Data to send"
+  "Request": "Anfrage",
+  "Data to send": "Zu sendende Daten"
 }

@@ -7,8 +7,8 @@ import { conversationEnvelopeSample, recentConversationEnvelopes } from '../comm
 export const conversationAssigned = createTrigger({
 	name: 'conversationAssigned',
 	classification: 'READ',
-	displayName: 'Conversation assigned to any Intercom admin',
-	description: 'Triggers when a conversation is assigned to an admin',
+	displayName: 'Conversation Assigned',
+	description: 'Triggers when a conversation is assigned to an admin.',
 	aiMetadata: {
 		description: 'Fires when a conversation is assigned to an Intercom admin or teammate, whether manually or via routing rules. Outputs the whole webhook notification (id, topic, created_at); the conversation, with the new parts, is under data.item.',
 	},

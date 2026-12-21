@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { odooAuth } from '../auth';
 import { OdooClient } from '../common/client';
 import { odooOperations } from '../common/operations';
@@ -19,10 +19,16 @@ export const createLeadAction = createAction({
     idempotent: false,
   },
   outputSchema: createdLeadOutputSchema,
+  propertyGroups: [
+    { key: 'lead', display: 'section', label: 'Lead', icon: 'tag', props: ['name', 'lead_type'] },
+    { key: 'customer', display: 'section', label: 'Customer', icon: 'user', props: ['customer_help', 'partner_id', 'contact_name', 'partner_name', 'email_from', 'phone'] },
+    { key: 'deal', display: 'section', label: 'Deal', icon: 'sliders', props: ['expected_revenue', 'date_deadline', 'stage_id', 'team_id', 'user_id'] },
+    { key: 'notes', display: 'section', label: 'Notes', icon: 'text', props: ['description'] },
+  ],
   props: {
     name: Property.ShortText({
       displayName: 'Title',
-      description: 'For example "Website: 20 office chairs".',
+      placeholder: 'Website: 20 office chairs',
       required: true,
     }),
     lead_type: Property.StaticDropdown({
@@ -37,37 +43,41 @@ export const createLeadAction = createAction({
         ],
       },
     }),
+    customer_help: Property.MarkDown({
+      value: 'Pick an existing customer, or type the contact details below.',
+      variant: MarkdownVariant.INFO,
+    }),
     partner_id: odooProps.fixedModelDropdown({
       model: 'res.partner',
       displayName: 'Customer',
-      description: 'Optional. An existing contact or company.',
+      description: 'An existing contact or company.',
       required: false,
     }),
-    contact_name: Property.ShortText({ displayName: 'Contact Name', required: false }),
-    partner_name: Property.ShortText({ displayName: 'Company Name', description: 'Used when there is no existing customer.', required: false }),
-    email_from: Property.ShortText({ displayName: 'Email', required: false }),
-    phone: Property.ShortText({ displayName: 'Phone', required: false }),
-    expected_revenue: Property.Number({ displayName: 'Expected Revenue', required: false }),
+    contact_name: Property.ShortText({ displayName: 'Contact Name', required: false, width: 'half' }),
+    partner_name: Property.ShortText({ displayName: 'Company Name', description: 'Used when no customer is picked.', required: false, width: 'half' }),
+    email_from: Property.ShortText({ displayName: 'Email', placeholder: 'jane@example.com', required: false, width: 'half' }),
+    phone: Property.ShortText({ displayName: 'Phone', placeholder: '+1 555 0100', required: false, width: 'half' }),
+    expected_revenue: Property.Number({ displayName: 'Expected Revenue', required: false, width: 'half' }),
     stage_id: odooProps.fixedModelDropdown({
       model: 'crm.stage',
       displayName: 'Stage',
-      description: 'Optional. Leave empty for the first stage.',
+      description: 'Empty: the first stage.',
       required: false,
     }),
     user_id: odooProps.fixedModelDropdown({
       model: 'res.users',
       displayName: 'Salesperson',
-      description: 'Optional. Leave empty to assign it to the connected user.',
+      description: 'Empty: the connected user.',
       required: false,
       domain: [['share', '=', false]],
     }),
     team_id: odooProps.fixedModelDropdown({
       model: 'crm.team',
       displayName: 'Sales Team',
-      description: 'Optional.',
+      description: 'The team that owns the opportunity.',
       required: false,
     }),
-    date_deadline: Property.DateTime({ displayName: 'Expected Closing', required: false }),
+    date_deadline: Property.DateTime({ displayName: 'Expected Closing', required: false, width: 'half' }),
     description: Property.LongText({ displayName: 'Notes', required: false }),
   },
   async run(context) {

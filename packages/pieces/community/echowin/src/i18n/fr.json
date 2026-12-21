@@ -1,4 +1,5 @@
 {
+  "Echowin API Key": "Clé API Echowin",
   "API Key for Echowin. Get it from [Echowin Settings](https://echo.win/portal/settings/integrations)": "Clé API pour Echowin. Obtenez-la dans [Paramètres Echowin](https://echo.win/portal/settings/integrations)",
   "Create Contact": "Créer un contact",
   "Delete Contact": "Supprimer le contact",

@@ -30,6 +30,7 @@
   "Follow 3xx redirects instead of returning the response.": "Follow 3xx redirects instead of returning the response.",
   "The full URL you want to parse (e.g., https://example.com/page?utm_source=twitter)": "The full URL you want to parse (e.g., https://example.com/page?utm_source=twitter)",
   "If checked (recommended), all query parameters are returned as JSON arrays to safely group duplicate keys (e.g., {\"tags\": [\"shoes\", \"hats\"]}). If unchecked, standard web behavior applies, returning only the first value as text.": "If checked (recommended), all query parameters are returned as JSON arrays to safely group duplicate keys (e.g., {\"tags\": [\"shoes\", \"hats\"]}). If unchecked, standard web behavior applies, returning only the first value as text.",
+  "https://api.example.com/v1/users": "https://api.example.com/v1/users",
   "GET": "GET",
   "POST": "POST",
   "PATCH": "PATCH",
@@ -48,5 +49,10 @@
   "Request": "Request",
   "Credentials": "Credentials",
   "Data to send": "Data to send",
+  "Base URL": "Base URL",
+  "Domain": "Domain",
+  "Path": "Path",
+  "Query Parameters": "Query Parameters",
+  "Hash": "Hash",
   "HTTP": "HTTP"
 }

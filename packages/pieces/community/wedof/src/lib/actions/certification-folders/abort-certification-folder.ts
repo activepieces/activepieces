@@ -7,8 +7,8 @@ export const abortCertificationFolder = createAction({
   auth: wedofAuth,
   name: 'abortCertificationFolder',
   classification: 'DESTRUCTIVE',
-  displayName: 'Passer un dossier de certification à l’état : Abandonné',
-  description: "Change l'état d'un dossier de certification vers : Abandonné",
+  displayName: 'Passer à « Abandonné » le dossier de certification',
+  description: "Enregistre l'abandon du dossier de certification.",
   audience: 'both',
   aiMetadata: {
     description:
@@ -19,14 +19,19 @@ export const abortCertificationFolder = createAction({
     externalId: Property.ShortText({
       displayName: 'N° du dossier de certification',
       description:
-        'Sélectionner la propriété {externalId} du dossier de certification',
+        "Numéro externalId du dossier, souvent repris d'une étape précédente.",
       required: true,
     }),
     comment: Property.LongText({
       displayName: 'Commentaire',
+      description: "Note libre enregistrée avec le changement d'état.",
       required: false,
+      advanced: true,
     }),
   },
+  propertyGroups: [
+    { key: 'folder', display: 'section', label: 'Dossier', icon: 'file', props: ['externalId'] },
+  ],
   async run(context) {
     const message = {
       comment: context.propsValue.comment,

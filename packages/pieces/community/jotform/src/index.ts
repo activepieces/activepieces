@@ -56,7 +56,7 @@ export const jotform = createPiece({
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/jotform.svg',
   categories: [PieceCategory.FORMS_AND_SURVEYS],
-  authors: ["kishanprmr","MoShizzle","khaledmashaly","abuaboud", "PFernandez98"],
+  authors: ["kishanprmr","MoShizzle","khaledmashaly","abuaboud", "PFernandez98", "Talaljaber"],
   auth: jotformAuth,
   actions: [
     getUserDetails,
@@ -108,6 +108,13 @@ export const jotform = createPiece({
         auth?
         jotformCommon.baseUrl(auth.props.region) : '',
       auth: jotformAuth,
+      props: {
+        url: {
+          description:
+            "Full URL, or a path relative to your region's Jotform API address.",
+          placeholder: '/user/forms',
+        },
+      },
       authMapping: async (auth) => ({
         APIKEY: auth.props.apiKey,
       }),

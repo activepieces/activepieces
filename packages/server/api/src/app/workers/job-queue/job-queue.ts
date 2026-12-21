@@ -3,7 +3,7 @@ import { apDayjsDuration, memoryLock } from '@activepieces/server-utils'
 import { EventDestinationJobData, ExecuteAgentRunJobData, ExecuteAiJobData, ExecuteFlowJobData, ExecutePersonalizationResearchJobData, getDefaultJobPriority, JOB_PRIORITY, JobData, PollingJobData, RenewWebhookJobData, ScheduleOptions, TriggerSourceScheduleType, UserInteractionJobData, WebhookJobData, WorkerJobType } from '@activepieces/shared'
 import { Job, Queue } from 'bullmq'
 import { FastifyBaseLogger } from 'fastify'
-import { redisConnections } from '../../database/redis-connections'
+import { redisConnections, redisHelper } from '../../database/redis-connections'
 import { system } from '../../helper/system/system'
 import { AppSystemProp } from '../../helper/system/system-props'
 import { QueueName } from '../job'
@@ -53,6 +53,7 @@ export const jobQueue = (log: FastifyBaseLogger) => ({
                     priority: JOB_PRIORITY[getDefaultJobPriority(data)],
                     delay: params.delay,
                     jobId: params.id,
+                    ...(isNil(params.deduplication) ? {} : { deduplication: { id: params.deduplication.id, ttl: params.deduplication.ttlMs } }),
                     ...(isNil(params.retryBackoffMs) ? {} : { backoff: { type: 'exponential', delay: params.retryBackoffMs } }),
                     ...(data.jobType === WorkerJobType.EVENT_DESTINATION ? { removeOnFail: true } : {}),
                     ...([WorkerJobType.EXECUTE_AGENT_RUN, WorkerJobType.EXECUTE_AI].includes(data.jobType) ? { attempts: 1 } : {}),
@@ -143,13 +144,14 @@ export const jobQueue = (log: FastifyBaseLogger) => ({
     async removeAllFlowRunJobs({ flowRunId, platformId, projectId, flowId }: RemoveAllFlowRunJobsParams): Promise<void> {
         const queueName = await workerGroupRouting.resolveQueueForJob({ platformId, projectId, flowId, jobType: WorkerJobType.EXECUTE_FLOW, log })
         const queue = await ensureQueueExists({ log, queueName })
-        const allJobs = await queue.getJobs(['waiting', 'delayed'])
-        const matching = allJobs.filter((j) => j.id?.startsWith(flowRunId))
-        const removalResults = await Promise.allSettled(matching.map((j) => j.remove()))
-        const removedJobIds = matching
-            .filter((_, index) => removalResults[index].status === 'fulfilled')
-            .map((j) => j.id)
-            .filter((id): id is string => !isNil(id))
+        const queuedJobIds = await queue.getRanges(['waiting', 'paused', 'delayed'], 0, -1)
+        const matchingJobIds = queuedJobIds.filter((jobId) => jobId.startsWith(flowRunId))
+        const removalResults = await Promise.allSettled(matchingJobIds.map((jobId) => queue.remove(jobId)))
+        const removedJobIds = matchingJobIds
+            .filter((_, index) => {
+                const result = removalResults[index]
+                return result.status === 'fulfilled' && result.value === 1
+            })
         await jobReclaimCount.clearMany({ jobIds: removedJobIds, log })
         log.info({ flowRun: { id: flowRunId }, queueName, removedIds: removedJobIds }, '[jobQueue#removeAllFlowRunJobs] done')
     },
@@ -192,6 +194,7 @@ async function ensureQueueExists({ log, queueName }: { log: FastifyBaseLogger, q
                 },
             })
 
+            redisHelper.logErrors({ emitter: queue, source: `queue:${queueName}` })
             await queue.removeGlobalConcurrency()
             await queue.waitUntilReady()
 
@@ -264,6 +267,7 @@ type RepeatingJobAddParams = BaseAddParams<PollingJobData | RenewWebhookJobData,
 }
 type OneTimeJobAddParams = BaseAddParams<ExecuteFlowJobData | WebhookJobData | UserInteractionJobData | EventDestinationJobData | ExecuteAgentRunJobData | ExecuteAiJobData | ExecutePersonalizationResearchJobData, JobType.ONE_TIME> & {
     retryBackoffMs?: number
+    deduplication?: { id: string, ttlMs: number }
 }
 
 export type AddJobParams<type extends JobType> = type extends JobType.REPEATING ? RepeatingJobAddParams : OneTimeJobAddParams
