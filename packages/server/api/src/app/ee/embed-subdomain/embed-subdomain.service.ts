@@ -4,6 +4,7 @@ import { FastifyBaseLogger } from 'fastify'
 import { repoFactory } from '../../core/db/repo-factory'
 import { domainHelper } from '../../helper/domain-helper'
 import { networkUtils } from '../../helper/network-utils'
+import { platformPlanService } from '../platform/platform-plan/platform-plan.service'
 import { cloudflareService } from './cloudflare.service'
 import { EmbedSubdomainEntity } from './embed-subdomain.entity'
 
@@ -101,6 +102,10 @@ export const embedSubdomainService = (log: FastifyBaseLogger) => ({
     async getActiveSubdomainUrl({ platformId }: { platformId: string }): Promise<string | null> {
         const record = await repo().findOneBy({ platformId })
         if (isNil(record) || record.status !== EmbedSubdomainStatus.ACTIVE) {
+            return null
+        }
+        const plan = await platformPlanService(log).getOrCreateForPlatform(platformId)
+        if (!plan.embeddingEnabled) {
             return null
         }
         return `https://${record.hostname}`
