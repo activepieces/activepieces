@@ -24,7 +24,7 @@ const taskFields: OutputSchema['fields'] = [
     key: 'deadline',
     label: 'Deadline',
     children: [
-      { key: 'date', label: 'Date', format: 'date' },
+      { key: 'date', label: 'Date' },
       { key: 'lang', label: 'Language' },
     ],
   },
@@ -500,8 +500,8 @@ export const getProductivityStatsActionOutputSchema: OutputSchema = {
           label: 'Current Daily Streak',
           children: [
             { key: 'count', label: 'Count', format: 'number' },
-            { key: 'start', label: 'Start', format: 'date' },
-            { key: 'end', label: 'End', format: 'date' },
+            { key: 'start', label: 'Start' },
+            { key: 'end', label: 'End' },
           ],
         },
         {
@@ -509,8 +509,8 @@ export const getProductivityStatsActionOutputSchema: OutputSchema = {
           label: 'Current Weekly Streak',
           children: [
             { key: 'count', label: 'Count', format: 'number' },
-            { key: 'start', label: 'Start', format: 'date' },
-            { key: 'end', label: 'End', format: 'date' },
+            { key: 'start', label: 'Start' },
+            { key: 'end', label: 'End' },
           ],
         },
         {
@@ -518,8 +518,8 @@ export const getProductivityStatsActionOutputSchema: OutputSchema = {
           label: 'Last Daily Streak',
           children: [
             { key: 'count', label: 'Count', format: 'number' },
-            { key: 'start', label: 'Start', format: 'date' },
-            { key: 'end', label: 'End', format: 'date' },
+            { key: 'start', label: 'Start' },
+            { key: 'end', label: 'End' },
           ],
         },
         {
@@ -527,8 +527,8 @@ export const getProductivityStatsActionOutputSchema: OutputSchema = {
           label: 'Last Weekly Streak',
           children: [
             { key: 'count', label: 'Count', format: 'number' },
-            { key: 'start', label: 'Start', format: 'date' },
-            { key: 'end', label: 'End', format: 'date' },
+            { key: 'start', label: 'Start' },
+            { key: 'end', label: 'End' },
           ],
         },
         {
@@ -536,8 +536,8 @@ export const getProductivityStatsActionOutputSchema: OutputSchema = {
           label: 'Max Daily Streak',
           children: [
             { key: 'count', label: 'Count', format: 'number' },
-            { key: 'start', label: 'Start', format: 'date' },
-            { key: 'end', label: 'End', format: 'date' },
+            { key: 'start', label: 'Start' },
+            { key: 'end', label: 'End' },
           ],
         },
         {
@@ -545,8 +545,8 @@ export const getProductivityStatsActionOutputSchema: OutputSchema = {
           label: 'Max Weekly Streak',
           children: [
             { key: 'count', label: 'Count', format: 'number' },
-            { key: 'start', label: 'Start', format: 'date' },
-            { key: 'end', label: 'End', format: 'date' },
+            { key: 'start', label: 'Start' },
+            { key: 'end', label: 'End' },
           ],
         },
         { key: 'ignore_days', label: 'Ignored Days' },
@@ -561,7 +561,7 @@ export const getProductivityStatsActionOutputSchema: OutputSchema = {
       label: 'Daily Breakdown',
       labelKey: 'date',
       listItems: [
-        { key: 'date', label: 'Date', format: 'date' },
+        { key: 'date', label: 'Date' },
         { key: 'total_completed', label: 'Total Completed', format: 'number' },
         {
           key: 'items',
@@ -579,8 +579,8 @@ export const getProductivityStatsActionOutputSchema: OutputSchema = {
       label: 'Weekly Breakdown',
       labelKey: 'from',
       listItems: [
-        { key: 'from', label: 'From', format: 'date' },
-        { key: 'to', label: 'To', format: 'date' },
+        { key: 'from', label: 'From' },
+        { key: 'to', label: 'To' },
         { key: 'total_completed', label: 'Total Completed', format: 'number' },
         {
           key: 'items',
