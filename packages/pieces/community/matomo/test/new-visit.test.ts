@@ -43,134 +43,102 @@ function bodyOf({ body }: { body: unknown }) {
   return Object.fromEntries(new URLSearchParams(String(body)));
 }
 
-function visit({ id, ts }: { id: number; ts: number }) {
-  return { idVisit: id, firstActionTimestamp: ts, serverTimestamp: ts };
+function fakeMatomo({ visits }: { visits: { id: number; ts: number }[] }) {
+  const requests: Record<string, string>[] = [];
+  const spy = vi.spyOn(httpClient, 'sendRequest').mockImplementation(async (request) => {
+    const form = bodyOf({ body: request.body });
+    requests.push(form);
+    const afterId = /^visitId>(\d+)$/.exec(form['segment'] ?? '');
+    const min = form['minTimestamp'] === undefined ? -Infinity : Number(form['minTimestamp']);
+    const sign = form['filter_sort_order'] === 'asc' ? 1 : -1;
+    const offset = Number(form['filter_offset'] ?? 0);
+    const rows = visits
+      .filter((v) => (afterId ? v.id > Number(afterId[1]) : true) && v.ts > min)
+      .sort((a, b) => sign * (a.ts - b.ts || a.id - b.id))
+      .slice(offset, offset + Number(form['filter_limit']))
+      .map((v) => ({ idVisit: v.id, lastActionTimestamp: v.ts }));
+    return { status: 200, headers: {}, body: rows };
+  });
+  return { spy, requests };
+}
+
+async function poll({ ctx }: { ctx: ReturnType<typeof memoryContext>['ctx'] }): Promise<unknown[]> {
+  return (await newVisitTrigger.run(ctx)).map((v) => v['idVisit']);
 }
 
 const KEY = 'matomo_new_visit_state';
 
 describe('New Visit trigger', () => {
-  it('keeps its checkpoint across a republish and a disable', async () => {
-    const { ctx, data } = memoryContext({ initial: { [KEY]: { lastIdVisit: 10, lastTimestamp: 40000 } } });
-    const spy = vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: [visit({ id: 99, ts: 49000 })] });
-    await newVisitTrigger.onDisable({ ...ctx, isRepublish: true });
-    await newVisitTrigger.onEnable({ ...ctx, isRepublish: true });
-    expect(spy).not.toHaveBeenCalled();
-    expect(data[KEY]).toEqual({ lastIdVisit: 10, lastTimestamp: 40000 });
-  });
-
-  it('queries with a safety margin and emits only ids above the checkpoint, including late visits', async () => {
-    vi.spyOn(Date, 'now').mockReturnValue(50000 * 1000);
-    const { ctx, data } = memoryContext({ initial: { [KEY]: { lastIdVisit: 10, lastTimestamp: 40000 } } });
-    const spy = vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({
-      status: 200,
-      headers: {},
-      body: [visit({ id: 9, ts: 39000 }), visit({ id: 10, ts: 40000 }), visit({ id: 12, ts: 30000 }), visit({ id: 11, ts: 40100 })],
-    });
-    const result = await newVisitTrigger.run(ctx);
-    expect(result.map((v) => v['idVisit'])).toEqual([11, 12]);
-    expect(bodyOf({ body: spy.mock.calls[0][0].body })).toMatchObject({
-      method: 'Live.getLastVisitsDetails',
-      idSite: '1',
-      minTimestamp: String(40000 - 4 * 60 * 60),
-      filter_sort_order: 'desc',
-      filter_limit: '100',
-      filter_offset: '0',
-    });
-    expect(data[KEY]).toEqual({ lastIdVisit: 10, lastTimestamp: 50000, seen: [[11, 50000], [12, 50000]] });
-  });
-
-  it('does not emit duplicates across two polls', async () => {
-    const { ctx } = memoryContext({ initial: { [KEY]: { lastIdVisit: 0, lastTimestamp: 100 } } });
-    const spy = vi.spyOn(httpClient, 'sendRequest');
-    spy.mockResolvedValueOnce({ status: 200, headers: {}, body: [visit({ id: 5, ts: 110 })] });
-    expect((await newVisitTrigger.run(ctx)).map((v) => v['idVisit'])).toEqual([5]);
-    spy.mockResolvedValueOnce({ status: 200, headers: {}, body: [visit({ id: 5, ts: 110 }), visit({ id: 6, ts: 110 })] });
-    expect((await newVisitTrigger.run(ctx)).map((v) => v['idVisit'])).toEqual([6]);
-    spy.mockResolvedValueOnce({ status: 200, headers: {}, body: [visit({ id: 5, ts: 120 }), visit({ id: 6, ts: 110 })] });
-    expect(await newVisitTrigger.run(ctx)).toEqual([]);
-  });
-
-  it('pages until a short page', async () => {
-    const { ctx } = memoryContext({ initial: { [KEY]: { lastIdVisit: 0, lastTimestamp: 0 } } });
-    const full = Array.from({ length: 100 }, (_, i) => visit({ id: i + 1, ts: 10 + i }));
-    const spy = vi.spyOn(httpClient, 'sendRequest');
-    spy.mockResolvedValueOnce({ status: 200, headers: {}, body: full });
-    spy.mockResolvedValueOnce({ status: 200, headers: {}, body: [visit({ id: 101, ts: 500 })] });
-    const result = await newVisitTrigger.run(ctx);
-    expect(result.length).toBe(101);
-    expect(bodyOf({ body: spy.mock.calls[1][0].body })).toMatchObject({ filter_offset: '100' });
-  });
-
-  it('leaves state unchanged when a later page fails', async () => {
-    const { ctx, data } = memoryContext({ initial: { [KEY]: { lastIdVisit: 3, lastTimestamp: 100 } } });
-    const full = Array.from({ length: 100 }, (_, i) => visit({ id: i + 4, ts: 100 + i }));
-    const spy = vi.spyOn(httpClient, 'sendRequest');
-    spy.mockResolvedValueOnce({ status: 200, headers: {}, body: full });
-    spy.mockRejectedValueOnce(new Error('down'));
-    await expect(newVisitTrigger.run(ctx)).rejects.toThrow('Matomo Live.getLastVisitsDetails failed');
-    expect(data[KEY]).toEqual({ lastIdVisit: 3, lastTimestamp: 100 });
-  });
-
-  it('seeds the checkpoint from the newest visit on enable', async () => {
-    vi.spyOn(Date, 'now').mockReturnValue(7000 * 1000);
+  it('seeds the checkpoint from the highest visit id, not the most recently active page', async () => {
+    const visits = [...Array.from({ length: 150 }, (_, i) => ({ id: i + 1, ts: 1000 + i })), { id: 400, ts: 10 }];
+    fakeMatomo({ visits });
     const { ctx, data } = memoryContext({ initial: {} });
-    const spy = vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: [visit({ id: 40, ts: 6950 }), visit({ id: 42, ts: 6900 }), visit({ id: 41, ts: 6800 })] });
     await newVisitTrigger.onEnable(ctx);
-    expect(bodyOf({ body: spy.mock.calls[0][0].body })).toMatchObject({ filter_limit: '100', filter_sort_order: 'desc' });
-    expect(data[KEY]).toEqual({ lastIdVisit: 42, lastTimestamp: 7000 });
+    expect(data[KEY]).toEqual({ lastIdVisit: 400, seen: [] });
   });
-  it('reads at most three pages per poll and advances past what it read', async () => {
-    vi.spyOn(Date, 'now').mockReturnValue(20000 * 1000);
-    const dataset = Array.from({ length: 500 }, (_, i) => visit({ id: 1500 - i, ts: 19900 - i }));
-    const spy = vi.spyOn(httpClient, 'sendRequest').mockImplementation(async (request) => {
-      const form = bodyOf({ body: request.body });
-      const offset = Number(form['filter_offset']);
-      return { status: 200, headers: {}, body: dataset.slice(offset, offset + Number(form['filter_limit'])) };
-    });
-    const { ctx, data } = memoryContext({ initial: { [KEY]: { lastIdVisit: 1000, lastTimestamp: 19500 } } });
-    const result = await newVisitTrigger.run(ctx);
-    expect(spy).toHaveBeenCalledTimes(3);
-    expect(result.length).toBe(300);
-    expect(spy.mock.calls.every((call) => call[0].timeout === 15000)).toBe(true);
-    expect(data[KEY]).toMatchObject({ lastIdVisit: 1000, lastTimestamp: 20000 });
-    expect(readAs<{ seen: unknown[] }>({ value: data[KEY] }).seen).toHaveLength(300);
+
+  it('keeps its checkpoint across a republish and a disable', async () => {
+    const { spy } = fakeMatomo({ visits: [{ id: 99, ts: 49000 }] });
+    const { ctx, data } = memoryContext({ initial: { [KEY]: { lastIdVisit: 7, seen: [] } } });
+    await newVisitTrigger.onEnable({ ...ctx, isRepublish: true });
+    await newVisitTrigger.onDisable(ctx);
+    expect(spy).not.toHaveBeenCalled();
+    expect(data[KEY]).toEqual({ lastIdVisit: 7, seen: [] });
   });
-  it('fires a visit a poll missed on the next poll, once', async () => {
-    vi.spyOn(Date, 'now').mockReturnValue(10000 * 1000);
-    const { ctx } = memoryContext({ initial: { [KEY]: { lastIdVisit: 5, lastTimestamp: 9700 } } });
-    const spy = vi.spyOn(httpClient, 'sendRequest');
-    spy.mockResolvedValueOnce({ status: 200, headers: {}, body: [visit({ id: 7, ts: 9990 })] });
-    expect((await newVisitTrigger.run(ctx)).map((v) => v['idVisit'])).toEqual([7]);
-    spy.mockResolvedValueOnce({ status: 200, headers: {}, body: [visit({ id: 6, ts: 10000 }), visit({ id: 7, ts: 9990 })] });
-    expect((await newVisitTrigger.run(ctx)).map((v) => v['idVisit'])).toEqual([6]);
-    spy.mockResolvedValueOnce({ status: 200, headers: {}, body: [visit({ id: 6, ts: 10000 }), visit({ id: 7, ts: 9990 })] });
-    expect(await newVisitTrigger.run(ctx)).toEqual([]);
+
+  it('asks only for visits above the checkpoint, oldest activity first', async () => {
+    const { requests } = fakeMatomo({ visits: [{ id: 3, ts: 10 }, { id: 9, ts: 20 }] });
+    const { ctx, data } = memoryContext({ initial: { [KEY]: { lastIdVisit: 5, seen: [] } } });
+    expect(await poll({ ctx })).toEqual([9]);
+    expect(requests[0]).toMatchObject({ method: 'Live.getLastVisitsDetails', segment: 'visitId>5', filter_sort_order: 'asc', filter_limit: '100', filter_offset: '0', idSite: '1' });
+    expect(requests[0]['minTimestamp']).toBeUndefined();
+    expect(data[KEY]).toEqual({ lastIdVisit: 9, seen: [] });
   });
+
+  it('fires a visit created out of id order once, and never again', async () => {
+    const visits = [{ id: 12, ts: 100 }, { id: 11, ts: 300 }];
+    fakeMatomo({ visits });
+    const { ctx } = memoryContext({ initial: { [KEY]: { lastIdVisit: 10, seen: [] } } });
+    expect(await poll({ ctx })).toEqual([11, 12]);
+    visits.push({ id: 13, ts: 50 });
+    visits[0].ts = 900;
+    expect(await poll({ ctx })).toEqual([13]);
+    expect(await poll({ ctx })).toEqual([]);
+  });
+
+  it('fires every visit of a burst larger than one poll, over several polls, each once', async () => {
+    const visits = Array.from({ length: 2001 }, (_, i) => ({ id: 1001 + i, ts: 5000 + (i % 37) * 3 + Math.floor(i / 37) }));
+    fakeMatomo({ visits });
+    const { ctx, data } = memoryContext({ initial: { [KEY]: { lastIdVisit: 1000, seen: [] } } });
+    const fired: unknown[] = [];
+    for (let i = 0; i < 10; i++) {
+      fired.push(...(await poll({ ctx })));
+      visits[i * 7].ts += 10000;
+    }
+    expect(fired.length).toBe(2001);
+    expect(new Set(fired).size).toBe(2001);
+    expect(data[KEY]).toEqual({ lastIdVisit: 3001, seen: [] });
+  });
+
   it('fires a visit that stays active for hours only once', async () => {
-    const { ctx } = memoryContext({ initial: { [KEY]: { lastIdVisit: 5, lastTimestamp: 100000 } } });
-    const spy = vi.spyOn(httpClient, 'sendRequest');
+    const visits = [{ id: 9, ts: 100 }];
+    fakeMatomo({ visits });
+    const { ctx } = memoryContext({ initial: { [KEY]: { lastIdVisit: 5, seen: [] } } });
     const fired: unknown[] = [];
     for (let hour = 0; hour < 6; hour++) {
-      const now = 100300 + hour * 3600;
-      vi.spyOn(Date, 'now').mockReturnValue(now * 1000);
-      spy.mockResolvedValueOnce({ status: 200, headers: {}, body: [{ idVisit: 9, lastActionTimestamp: now - 10 }] });
-      fired.push(...(await newVisitTrigger.run(ctx)).map((v) => v['idVisit']));
+      visits[0].ts = 100 + hour * 3600;
+      fired.push(...(await poll({ ctx })));
     }
     expect(fired).toEqual([9]);
   });
 
-  it('does not fire a visit again after it went quiet and its memory expired', async () => {
-    const { ctx, data } = memoryContext({ initial: { [KEY]: { lastIdVisit: 5, lastTimestamp: 100000 } } });
-    const spy = vi.spyOn(httpClient, 'sendRequest');
-    vi.spyOn(Date, 'now').mockReturnValue(100300 * 1000);
-    spy.mockResolvedValueOnce({ status: 200, headers: {}, body: [{ idVisit: 9, lastActionTimestamp: 100290 }] });
-    expect((await newVisitTrigger.run(ctx)).map((v) => v['idVisit'])).toEqual([9]);
-    vi.spyOn(Date, 'now').mockReturnValue((100300 + 5 * 3600) * 1000);
-    spy.mockResolvedValueOnce({ status: 200, headers: {}, body: [] });
-    await newVisitTrigger.run(ctx);
-    expect(data[KEY]).toMatchObject({ lastIdVisit: 9, seen: [] });
-    spy.mockResolvedValueOnce({ status: 200, headers: {}, body: [{ idVisit: 9, lastActionTimestamp: 100290 + 5 * 3600 }] });
-    expect(await newVisitTrigger.run(ctx)).toEqual([]);
+  it('leaves state unchanged when a later page fails', async () => {
+    const visits = Array.from({ length: 150 }, (_, i) => ({ id: i + 4, ts: 100 + i }));
+    const { spy } = fakeMatomo({ visits });
+    spy.mockImplementationOnce(spy.getMockImplementation() ?? (async () => ({ status: 200, headers: {}, body: [] })));
+    spy.mockRejectedValueOnce(new Error('boom'));
+    const { ctx, data } = memoryContext({ initial: { [KEY]: { lastIdVisit: 3, seen: [] } } });
+    await expect(newVisitTrigger.run(ctx)).rejects.toThrow();
+    expect(data[KEY]).toEqual({ lastIdVisit: 3, seen: [] });
   });
 });
