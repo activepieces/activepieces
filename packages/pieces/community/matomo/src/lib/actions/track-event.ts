@@ -47,7 +47,7 @@ export const trackEventAction = createAction({
     }
     const resolvedVisitorId = cleanVisitorId === '' ? randomBytes(8).toString('hex') : cleanVisitorId;
     const siteText = String(siteId ?? '').trim();
-    const resolvedSiteId = siteText !== '' ? siteText : auth.siteId;
+    const resolvedSiteId = siteText !== '' ? siteText : auth.siteId.trim();
     const cleanUserId = (userId ?? '').trim();
     await matomoApi.track({
       auth,

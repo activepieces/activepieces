@@ -72,12 +72,12 @@ describe('New Visit trigger', () => {
     expect(bodyOf({ body: spy.mock.calls[0][0].body })).toMatchObject({
       method: 'Live.getLastVisitsDetails',
       idSite: '1',
-      minTimestamp: String(40000 - 15 * 60),
+      minTimestamp: String(40000 - 60 * 60),
       filter_sort_order: 'desc',
       filter_limit: '100',
       filter_offset: '0',
     });
-    expect(data[KEY]).toEqual({ lastIdVisit: 12, lastTimestamp: 50000 });
+    expect(data[KEY]).toEqual({ lastIdVisit: 10, lastTimestamp: 50000, seen: [[11, 50000], [12, 50000]] });
   });
 
   it('does not emit duplicates across two polls', async () => {
@@ -133,6 +133,18 @@ describe('New Visit trigger', () => {
     expect(spy).toHaveBeenCalledTimes(3);
     expect(result.length).toBe(300);
     expect(spy.mock.calls.every((call) => call[0].timeout === 15000)).toBe(true);
-    expect(data[KEY]).toEqual({ lastIdVisit: 1500, lastTimestamp: 20000 });
+    expect(data[KEY]).toMatchObject({ lastIdVisit: 1000, lastTimestamp: 20000 });
+    expect((data[KEY] as { seen: unknown[] }).seen).toHaveLength(300);
+  });
+  it('fires a visit a poll missed on the next poll, once', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(10000 * 1000);
+    const { ctx } = memoryContext({ initial: { [KEY]: { lastIdVisit: 5, lastTimestamp: 9700 } } });
+    const spy = vi.spyOn(httpClient, 'sendRequest');
+    spy.mockResolvedValueOnce({ status: 200, headers: {}, body: [visit({ id: 7, ts: 9990 })] });
+    expect((await newVisitTrigger.run(ctx)).map((v) => v['idVisit'])).toEqual([7]);
+    spy.mockResolvedValueOnce({ status: 200, headers: {}, body: [visit({ id: 6, ts: 10000 }), visit({ id: 7, ts: 9990 })] });
+    expect((await newVisitTrigger.run(ctx)).map((v) => v['idVisit'])).toEqual([6]);
+    spy.mockResolvedValueOnce({ status: 200, headers: {}, body: [visit({ id: 6, ts: 10000 }), visit({ id: 7, ts: 9990 })] });
+    expect(await newVisitTrigger.run(ctx)).toEqual([]);
   });
 });

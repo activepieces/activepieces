@@ -15,6 +15,7 @@ function siteIdDropdown() {
       }
       try {
         const sites = await matomoApi.call({
+          timeoutMs: 50000,
           auth: auth.props,
           method: 'SitesManager.getSitesWithAtLeastViewAccess',
           withoutSite: true,
@@ -77,7 +78,11 @@ function toAnnotationDate(value: string): string {
   if (direct) {
     return direct[1];
   }
-  throw new Error(`Date must start with YYYY-MM-DD (got "${trimmed}").`);
+  const parsed = /\d{1,2}:\d{2}/.test(trimmed) ? null : new Date(trimmed);
+  if (parsed === null || Number.isNaN(parsed.getTime())) {
+    throw new Error(`Date must be YYYY-MM-DD or a date without a time, such as 01/31/2026 (got "${trimmed}").`);
+  }
+  return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
 }
 
 function toNumber(value: unknown): number | null {
@@ -114,7 +119,7 @@ function goalDropdown() {
         return { disabled: true, options: [], placeholder: 'Please connect your account first' };
       }
       try {
-        const goals = await matomoApi.call({ auth: auth.props, method: 'Goals.getGoals', idSite: optionalString(siteId) });
+        const goals = await matomoApi.call({ auth: auth.props, method: 'Goals.getGoals', idSite: optionalString(siteId), timeoutMs: 50000 });
         const options = matomoApi
           .toArray(goals)
           .filter(matomoApi.isRecord)
@@ -143,6 +148,7 @@ function annotationDropdown() {
       }
       try {
         const response = await matomoApi.call({
+          timeoutMs: 50000,
           auth: auth.props,
           method: 'Annotations.getAll',
           idSite: optionalString(siteId),

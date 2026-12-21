@@ -12,7 +12,7 @@ export const getVisitsSummaryAction = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Gets the headline traffic metrics of a Matomo site for one period: nb_visits, nb_uniq_visitors, nb_users, nb_actions, max_actions, bounce_count, bounce_rate (e.g. "45%"), nb_actions_per_visit, sum_visit_length and avg_time_on_site (seconds). period is day, week, month, year or range; date is today, yesterday or YYYY-MM-DD, and for range YYYY-MM-DD,YYYY-MM-DD or lastN. siteId is optional (connection site otherwise). Totals are 0 when there is no traffic. Read-only.',
+      'Gets the headline traffic metrics of a Matomo site for one period: nb_visits, nb_uniq_visitors, nb_users, nb_actions, max_actions, bounce_count, bounce_rate (e.g. "45%"), nb_actions_per_visit, sum_visit_length and avg_time_on_site (seconds). period is day, week, month, year or range; date is today, yesterday or YYYY-MM-DD, and for range YYYY-MM-DD,YYYY-MM-DD or lastN. siteId is optional (connection site otherwise). Totals are 0 when there is no traffic; nb_uniq_visitors is null when Matomo does not compute it (often for year and range). Read-only.',
     idempotent: true,
   },
   props: {
@@ -50,7 +50,7 @@ export const getVisitsSummaryAction = createAction({
       period: resolved.period,
       date: resolved.date,
       nb_visits: matomoUtils.toNumber(summary['nb_visits']) ?? 0,
-      nb_uniq_visitors: matomoUtils.toNumber(summary['nb_uniq_visitors']) ?? 0,
+      nb_uniq_visitors: matomoUtils.toNumber(summary['nb_uniq_visitors']),
       nb_users: matomoUtils.toNumber(summary['nb_users']) ?? 0,
       nb_actions: matomoUtils.toNumber(summary['nb_actions']) ?? 0,
       max_actions: matomoUtils.toNumber(summary['max_actions']) ?? 0,

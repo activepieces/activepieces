@@ -68,7 +68,7 @@ const validateAuth = async (auth: MatomoAuthType) => {
     throw new Error('Invalid connection details: the domain must be a full URL (https://matomo.example.com), the token must be letters and digits only, and the site ID must be a number.');
   }
   try {
-    await matomoApi.call({ auth, method: 'SitesManager.getSiteFromId', idSite: auth.siteId });
+    await matomoApi.call({ auth, method: 'SitesManager.getSiteFromId', idSite: auth.siteId, timeoutMs: 50000 });
   } catch (e) {
     const detail = e instanceof Error ? e.message : '';
     throw new Error(`Could not connect to Matomo with this token and site ID. ${detail}`.trim());

@@ -111,7 +111,7 @@ function toArray(value: unknown): unknown[] {
 
 const FORM_CONTENT_TYPE = 'application/x-www-form-urlencoded';
 const UNREACHABLE_CODES = ['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ECONNRESET', 'EHOSTUNREACH'];
-const REQUEST_TIMEOUT_MS = 50000;
+const REQUEST_TIMEOUT_MS = 120000;
 const WRITE_METHODS = ['Annotations.add', 'Annotations.delete'];
 
 type MatomoParams = Record<string, string | number | boolean | undefined | null>;
