@@ -22,12 +22,12 @@ export const updateAccountAction = createAction({
     recordId: dynamicsProps.fixedRecordDropdown({
       entitySet: 'accounts',
       displayName: 'Account',
-      description: 'The account to update. Type to search by name, or map a account ID.',
+      description: 'The account to update.',
       required: true,
     }),
     ...salesEntities.fieldProps({ entity: salesEntities.ACCOUNT, mode: 'update' }),
   },
-  propertyGroups: salesEntities.fieldGroups(salesEntities.ACCOUNT),
+  propertyGroups: salesEntities.fieldGroups({ entity: salesEntities.ACCOUNT, mode: 'update' }),
   outputSchema: accountOutputSchema,
   async run(context) {
     const recordId = odata.requireGuid({ value: context.propsValue.recordId, label: 'Account' });

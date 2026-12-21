@@ -155,7 +155,7 @@ const relationshipDropdown = Property.Dropdown({
 const relatedRecordDropdown = Property.Dropdown({
   auth: dynamicsCRMAuth,
   displayName: 'Related Record',
-  description: 'The record on the other side of the relationship. Type to search by name, or map a record ID.',
+  description: 'The record on the other side of the relationship.',
   required: true,
   refreshers: ['relationship'],
   refreshOnSearch: true,

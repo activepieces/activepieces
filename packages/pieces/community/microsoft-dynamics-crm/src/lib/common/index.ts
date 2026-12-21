@@ -281,8 +281,8 @@ export const DynamicsCRMCommon = {
     }),
   recordId: Property.Dropdown({
     auth: dynamicsCRMAuth,
-    displayName: 'Record ID',
-    description: 'Pick a record, type to search by its name, or map a record ID (GUID).',
+    displayName: 'Record',
+    description: 'Pick one, search by name, or map its ID.',
     refreshers: ['entityType'],
     refreshOnSearch: true,
     required: true,
@@ -308,9 +308,9 @@ export const DynamicsCRMCommon = {
     }),
   additionalFields: Property.Json({
     displayName: 'Additional Fields',
-    description:
-      'Optional raw Web API fields as JSON, for example lookups: {"parentcustomerid_account@odata.bind": "/accounts(<id>)"}. Fields above win.',
+    description: 'Extra columns as JSON, such as lookups. Fields above take priority.',
     required: false,
+    advanced: true,
   }),
 };
 

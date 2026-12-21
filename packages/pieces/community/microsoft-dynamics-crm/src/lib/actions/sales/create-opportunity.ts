@@ -10,7 +10,7 @@ export const createOpportunityAction = createAction({
   name: 'create_opportunity',
   classification: 'WRITE',
   displayName: 'Create Opportunity',
-  description: 'Creates a new opportunity (a potential sale linked to an account or contact).',
+  description: 'Creates a new opportunity for an account or a contact.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -18,6 +18,7 @@ export const createOpportunityAction = createAction({
     idempotent: false,
   },
   props: salesEntities.fieldProps({ entity: salesEntities.OPPORTUNITY, mode: 'create' }),
+  propertyGroups: salesEntities.fieldGroups({ entity: salesEntities.OPPORTUNITY, mode: 'create' }),
   outputSchema: opportunityOutputSchema,
   async run(context) {
     const body = salesEntities.buildBody({ entity: salesEntities.OPPORTUNITY, values: context.propsValue });

@@ -1,4 +1,4 @@
-import { InputPropertyMap, Property, PropertyGroup } from '@activepieces/pieces-framework';
+import { InputPropertyMap, MarkdownVariant, Property, PropertyGroup } from '@activepieces/pieces-framework';
 import { dynamicsCRMAuth } from '../auth';
 import { DynamicsCRMClient, makeClient } from './client';
 import { EntityAttributeType } from './constants';
@@ -19,6 +19,8 @@ const CONTACT: SalesEntity = {
   logicalName: 'contact',
   primaryId: 'contactid',
   label: 'Contact',
+  icon: 'user',
+  searchPlaceholder: 'jane@contoso.com',
   fields: [
     { key: 'firstname', label: 'First Name', kind: 'text', placeholder: 'Jane', width: 'half' },
     { key: 'lastname', label: 'Last Name', kind: 'text', placeholder: 'Doe', requiredOnCreate: true, width: 'half' },
@@ -30,7 +32,7 @@ const CONTACT: SalesEntity = {
     { key: 'description', label: 'Description', kind: 'long_text', advanced: true },
   ],
   lookups: [
-    { key: 'parentAccount', label: 'Company (Account)', description: 'The account this contact works for.', entitySet: 'accounts', bind: 'parentcustomerid_account' },
+    { key: 'parentAccount', label: 'Account', description: 'The company this contact works for.', entitySet: 'accounts', bind: 'parentcustomerid_account' },
   ],
   searchBy: [
     { value: 'email', label: 'Email', column: 'emailaddress1' },
@@ -41,6 +43,7 @@ const CONTACT: SalesEntity = {
   groups: [
     { key: 'name', display: 'section', label: 'Name', icon: 'user', props: ['firstname', 'lastname'] },
     { key: 'contactInfo', display: 'section', label: 'Contact info', icon: 'send', props: ['emailaddress1', 'telephone1', 'mobilephone'] },
+    { key: 'work', display: 'section', label: 'Work', icon: 'users', props: ['jobtitle', 'parentAccount'] },
   ],
 };
 
@@ -49,6 +52,8 @@ const ACCOUNT: SalesEntity = {
   logicalName: 'account',
   primaryId: 'accountid',
   label: 'Account',
+  icon: 'users',
+  searchPlaceholder: 'Contoso Ltd',
   fields: [
     { key: 'name', label: 'Account Name', kind: 'text', placeholder: 'Contoso Ltd', requiredOnCreate: true, width: 'half' },
     { key: 'accountnumber', label: 'Account Number', kind: 'text', placeholder: 'ACC-0001', width: 'half' },
@@ -65,12 +70,13 @@ const ACCOUNT: SalesEntity = {
   ],
   searchBy: [
     { value: 'name', label: 'Account Name', column: 'name' },
-    { value: 'account_number', label: 'Account Number', column: 'accountnumber' },
+    { value: 'account_number', label: 'Number', column: 'accountnumber' },
     { value: 'email', label: 'Email', column: 'emailaddress1' },
   ],
   groups: [
     { key: 'name', display: 'section', label: 'Name', icon: 'type', props: ['name', 'accountnumber'] },
     { key: 'contactInfo', display: 'section', label: 'Contact info', icon: 'send', props: ['emailaddress1', 'telephone1'] },
+    { key: 'details', display: 'section', label: 'Details', icon: 'sliders', props: ['websiteurl', 'industrycode', 'parentAccount', 'primaryContact'] },
   ],
 };
 
@@ -79,6 +85,8 @@ const LEAD: SalesEntity = {
   logicalName: 'lead',
   primaryId: 'leadid',
   label: 'Lead',
+  icon: 'user',
+  searchPlaceholder: 'jane@contoso.com',
   fields: [
     { key: 'subject', label: 'Topic', kind: 'text' },
     { key: 'firstname', label: 'First Name', kind: 'text', placeholder: 'Jane', width: 'half' },
@@ -88,8 +96,8 @@ const LEAD: SalesEntity = {
     { key: 'telephone1', label: 'Business Phone', kind: 'text', placeholder: '+1 555 0100', width: 'half' },
     { key: 'mobilephone', label: 'Mobile Phone', kind: 'text', placeholder: '+1 555 0101', width: 'half' },
     { key: 'jobtitle', label: 'Job Title', kind: 'text' },
-    { key: 'leadsourcecode', label: 'Lead Source', kind: 'choice' },
-    { key: 'leadqualitycode', label: 'Rating', kind: 'choice' },
+    { key: 'leadsourcecode', label: 'Lead Source', kind: 'choice', width: 'half' },
+    { key: 'leadqualitycode', label: 'Rating', kind: 'choice', width: 'half' },
     { key: 'websiteurl', label: 'Website', kind: 'text', placeholder: 'https://example.com' },
     { key: 'industrycode', label: 'Industry', kind: 'choice' },
     ...ADDRESS_FIELDS,
@@ -107,6 +115,8 @@ const LEAD: SalesEntity = {
   groups: [
     { key: 'name', display: 'section', label: 'Name', icon: 'user', props: ['firstname', 'lastname'] },
     { key: 'contactInfo', display: 'section', label: 'Contact info', icon: 'send', props: ['emailaddress1', 'telephone1', 'mobilephone'] },
+    { key: 'lead', display: 'section', label: 'Details', icon: 'tag', props: ['subject', 'leadsourcecode', 'leadqualitycode'] },
+    { key: 'company', display: 'section', label: 'Company', icon: 'users', props: ['companyname', 'jobtitle', 'websiteurl', 'industrycode', 'parentAccount'] },
   ],
 };
 
@@ -115,29 +125,40 @@ const OPPORTUNITY: SalesEntity = {
   logicalName: 'opportunity',
   primaryId: 'opportunityid',
   label: 'Opportunity',
+  icon: 'tag',
+  searchPlaceholder: '10 laptops for Contoso',
   fields: [
     { key: 'name', label: 'Topic', kind: 'text', requiredOnCreate: true },
-    { key: 'estimatedvalue', label: 'Est. Revenue', kind: 'number', placeholder: '50000' },
-    { key: 'estimatedclosedate', label: 'Est. Close Date', kind: 'date' },
-    { key: 'closeprobability', label: 'Probability (%)', kind: 'number' },
-    { key: 'opportunityratingcode', label: 'Rating', kind: 'choice' },
+    { key: 'estimatedvalue', label: 'Estimated Revenue', kind: 'number', width: 'half' },
+    { key: 'estimatedclosedate', label: 'Close Date', description: 'When you expect the deal to close. Only the date part is used.', kind: 'date', width: 'half' },
+    { key: 'closeprobability', label: 'Probability', kind: 'number', description: 'Chance of winning, from 0 to 100.', width: 'half' },
+    { key: 'opportunityratingcode', label: 'Rating', kind: 'choice', width: 'half' },
     { key: 'description', label: 'Description', kind: 'long_text', advanced: true },
   ],
   lookups: [
-    { key: 'customerAccount', label: 'Customer Account', description: 'The account this opportunity is for. Set this or Customer Contact, not both.', entitySet: 'accounts', bind: 'customerid_account' },
-    { key: 'customerContact', label: 'Customer Contact', description: 'The contact this opportunity is for. Set this or Customer Account, not both.', entitySet: 'contacts', bind: 'customerid_contact' },
+    { key: 'customerAccount', label: 'Customer Account', description: 'The account this opportunity is for.', entitySet: 'accounts', bind: 'customerid_account' },
+    { key: 'customerContact', label: 'Customer Contact', description: 'The contact this opportunity is for.', entitySet: 'contacts', bind: 'customerid_contact' },
   ],
   searchBy: [{ value: 'name', label: 'Topic', column: 'name' }],
   exclusiveLookups: ['customerAccount', 'customerContact'],
+  groups: [
+    { key: 'deal', display: 'section', label: 'Deal', icon: 'tag', props: ['name', 'estimatedvalue', 'closeprobability', 'estimatedclosedate', 'opportunityratingcode'] },
+    { key: 'customer', display: 'section', label: 'Customer', icon: 'users', props: ['customerInfo', 'customerAccount', 'customerContact'] },
+  ],
 };
 
 function fieldProps({ entity, mode }: { entity: SalesEntity; mode: 'create' | 'update' }): InputPropertyMap {
-  const props: InputPropertyMap = {};
+  const props: InputPropertyMap = {
+    ...(mode === 'update'
+      ? { updateInfo: Property.MarkDown({ value: 'Fields left empty keep their current value.', variant: MarkdownVariant.INFO }) }
+      : {}),
+  };
   for (const field of entity.fields) {
     const required = mode === 'create' && field.requiredOnCreate === true;
     const params = {
       displayName: field.label,
       required,
+      ...(field.description !== undefined ? { description: field.description } : {}),
       ...(field.advanced === true && !required ? { advanced: true } : {}),
       ...(field.width !== undefined ? { width: field.width } : {}),
     };
@@ -148,43 +169,45 @@ function fieldProps({ entity, mode }: { entity: SalesEntity; mode: 'create' | 'u
       case 'number':
         props[field.key] = Property.Number({
           ...params,
-          ...(field.placeholder !== undefined ? { description: `Optional. For example ${field.placeholder}.` } : {}),
+          ...(field.placeholder !== undefined ? { placeholder: field.placeholder } : {}),
         });
         break;
       case 'date':
-        props[field.key] = Property.DateTime({ ...params, description: 'Enter a plain date such as 2026-12-31. Times are read in UTC, so a time with an offset can shift the day.' });
+        props[field.key] = Property.DateTime({ ...params, description: field.description ?? 'Only the date part is used.', placeholder: '2026-12-31' });
         break;
       case 'choice':
-        props[field.key] = choiceDropdown({ entity, field, mode });
+        props[field.key] = choiceDropdown({ entity, field });
         break;
       default:
         props[field.key] = Property.ShortText({ ...params, placeholder: field.placeholder });
         break;
     }
   }
+  if (entity.exclusiveLookups !== undefined) {
+    props['customerInfo'] = Property.MarkDown({ value: 'Set a customer account or a customer contact, not both.', variant: MarkdownVariant.INFO });
+  }
   for (const lookup of entity.lookups) {
     props[lookup.key] = dynamicsProps.fixedRecordDropdown({
       entitySet: lookup.entitySet,
       displayName: lookup.label,
-      description: `${lookup.description} Type to search by name, or map a record ID.`,
+      description: lookup.description,
       required: false,
     });
   }
   props['additionalFields'] = Property.Json({
     displayName: 'Additional Fields',
-    description:
-      'Optional extra Web API fields by logical name, for example {"donotemail": true}. The fields above win over the same key here.',
+    description: 'Extra columns as JSON, by logical name. Fields above take priority.',
     required: false,
     advanced: true,
   });
   return props;
 }
 
-function choiceDropdown({ entity, field, mode }: { entity: SalesEntity; field: FieldSpec; mode: 'create' | 'update' }) {
+function choiceDropdown({ entity, field }: { entity: SalesEntity; field: FieldSpec }) {
   return Property.Dropdown<number, false, typeof dynamicsCRMAuth>({
     auth: dynamicsCRMAuth,
     displayName: field.label,
-    description: mode === 'create' ? 'Choices load from your Dynamics 365.' : 'Leave empty to keep the current value.',
+    ...(field.width !== undefined ? { width: field.width } : {}),
     required: false,
     refreshers: [],
     options: async ({ auth }) => {
@@ -205,8 +228,14 @@ function choiceDropdown({ entity, field, mode }: { entity: SalesEntity; field: F
   });
 }
 
-function fieldGroups(entity: SalesEntity): PropertyGroup[] | undefined {
-  return entity.groups;
+function fieldGroups({ entity, mode }: { entity: SalesEntity; mode: 'create' | 'update' }): PropertyGroup[] {
+  if (mode === 'create') {
+    return entity.groups;
+  }
+  return [
+    { key: 'record', display: 'section', label: `${entity.label} to Update`, icon: entity.icon, props: ['recordId', 'updateInfo'] },
+    ...entity.groups,
+  ];
 }
 
 function readChoice({ value, label }: { value: unknown; label: string }): number {
@@ -301,7 +330,7 @@ function findProps(entity: SalesEntity) {
     searchValue: Property.ShortText({
       displayName: 'Search Value',
       required: true,
-      placeholder: 'jane@contoso.com',
+      placeholder: entity.searchPlaceholder,
     }),
     match: Property.StaticDropdown({
       displayName: 'Match',
@@ -409,6 +438,7 @@ type FieldSpec = {
   advanced?: boolean;
   width?: 'half';
   placeholder?: string;
+  description?: string;
 };
 
 type LookupSpec = {
@@ -430,11 +460,13 @@ type SalesEntity = {
   logicalName: string;
   primaryId: string;
   label: string;
+  icon: string;
+  searchPlaceholder: string;
   fields: FieldSpec[];
   lookups: LookupSpec[];
   searchBy: SearchOption[];
   exclusiveLookups?: string[];
-  groups?: PropertyGroup[];
+  groups: PropertyGroup[];
 };
 
 type FindFilterParams = {
