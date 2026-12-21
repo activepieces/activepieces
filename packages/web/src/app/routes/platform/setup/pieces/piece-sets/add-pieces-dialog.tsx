@@ -12,6 +12,7 @@ import { useMemo, useState } from 'react';
 import { AdminEmpty } from '@/app/components/admin';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { SearchInput } from '@/components/custom/search-input';
+import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -324,9 +325,11 @@ function CandidatesList({
                 logoUrl={piece.logoUrl}
                 showTooltip={false}
               />
-              <span className="min-w-0 truncate text-sm font-medium">
-                {piece.displayName}
-              </span>
+              <TextWithTooltip tooltipMessage={piece.displayName}>
+                <span className="min-w-0 truncate text-sm font-medium">
+                  {piece.displayName}
+                </span>
+              </TextWithTooltip>
             </label>
           )}
         />

@@ -4,6 +4,7 @@ import { t } from 'i18next';
 import { ChevronRight } from 'lucide-react';
 import { ReactNode } from 'react';
 
+import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Badge } from '@/components/ui/badge';
 import { PieceIcon } from '@/features/pieces';
 import { AdminControl, adminControl } from '@/lib/admin-control';
@@ -29,9 +30,11 @@ export function PieceSetPieceRow({
         showTooltip={false}
       />
       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="min-w-0 truncate text-sm font-medium text-gray-12">
-          {piece.displayName}
-        </span>
+        <TextWithTooltip tooltipMessage={piece.displayName}>
+          <span className="min-w-0 truncate text-sm font-medium text-gray-12">
+            {piece.displayName}
+          </span>
+        </TextWithTooltip>
         {pieceSetInclusionUtils.hasRequiredActions({
           pieceSet,
           pieceName: piece.name,

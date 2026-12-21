@@ -13,6 +13,7 @@ import { useForm } from 'react-hook-form';
 import { AdminEmpty, adminLayout } from '@/app/components/admin';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { SearchInput } from '@/components/custom/search-input';
+import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -297,6 +298,13 @@ function PieceActionsAndTriggersEditor({
                     </Button>
                   </div>
                 )}
+                {liveFlowCounts.isError && (
+                  <DataFetchErrorState
+                    variant="inline"
+                    entity={t('flow usage')}
+                    onRetry={liveFlowCounts.refetch}
+                  />
+                )}
                 {hasVisibleComponents ? (
                   <div className="flex flex-col rounded-lg border divide-y overflow-hidden">
                     {visibleTriggers.length > 0 && (
@@ -317,7 +325,7 @@ function PieceActionsAndTriggersEditor({
                             showClassification={false}
                             checkedNames={field.value}
                             savedNames={savedValues.selectedTriggers}
-                            liveFlowCounts={liveFlowCounts}
+                            liveFlowCounts={liveFlowCounts.counts}
                             requiredNames={[]}
                             onChange={field.onChange}
                             allNames={triggerNames}
@@ -343,7 +351,7 @@ function PieceActionsAndTriggersEditor({
                             showClassification={true}
                             checkedNames={field.value}
                             savedNames={savedValues.selectedActions}
-                            liveFlowCounts={liveFlowCounts}
+                            liveFlowCounts={liveFlowCounts.counts}
                             requiredNames={requiredActionNames}
                             onChange={field.onChange}
                             allNames={actionNames}
@@ -624,7 +632,11 @@ function ComponentRow({
             ) : (
               <Checkbox checked={checked} onCheckedChange={onToggle} />
             ))}
-          <span className="truncate text-sm">{component.displayName}</span>
+          <TextWithTooltip tooltipMessage={component.displayName}>
+            <span className="min-w-0 truncate text-sm">
+              {component.displayName}
+            </span>
+          </TextWithTooltip>
         </label>
         {liveFlowCount > 0 && (
           <span
@@ -667,14 +679,22 @@ function useLiveFlowCountsByComponent({
 }: {
   pieceName: string;
   pieceSet: PieceSet;
-}): Record<string, number> {
-  const { flows } = useLiveFlowsInSet({ pieceName, pieceSet, enabled: true });
-  return flows
-    .flatMap((flow) => flow.actionNames)
-    .reduce<Record<string, number>>(
-      (counts, name) => ({ ...counts, [name]: (counts[name] ?? 0) + 1 }),
-      {},
-    );
+}): LiveFlowCounts {
+  const { flows, isError, refetch } = useLiveFlowsInSet({
+    pieceName,
+    pieceSet,
+    enabled: true,
+  });
+  return {
+    counts: flows
+      .flatMap((flow) => flow.actionNames)
+      .reduce<Record<string, number>>(
+        (counts, name) => ({ ...counts, [name]: (counts[name] ?? 0) + 1 }),
+        {},
+      ),
+    isError,
+    refetch,
+  };
 }
 
 function filterBySearch({
@@ -694,6 +714,12 @@ function filterBySearch({
 }
 
 type ActionOrTrigger = ActionBase | TriggerBase;
+
+type LiveFlowCounts = {
+  counts: Record<string, number>;
+  isError: boolean;
+  refetch: () => Promise<unknown>;
+};
 
 type GroupId = 'actions' | 'triggers';
 
