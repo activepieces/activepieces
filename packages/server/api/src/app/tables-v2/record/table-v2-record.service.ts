@@ -131,7 +131,7 @@ export const tableV2RecordService = {
                     manager,
                     tableId: table.id,
                     fields,
-                    filters: recordFilters.withInternalFieldIds({ filters, fields }),
+                    filters: recordFilters.validateAndCast({ filters, fields }),
                     limit,
                 })
                 return { data: recordValues.keyFieldValuesByFieldExternalId({ rows, fields }), next: null, previous: null }

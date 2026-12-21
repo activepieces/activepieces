@@ -174,6 +174,18 @@ describe('Tables v2 record filters', () => {
         }
     })
 
+    it('explains a bad Number or Date filter value without asking for typecast', async () => {
+        const ctx = await setupTable()
+
+        const badNumber = await list({ ctx, filters: allOf({ fieldExternalId: 'amount', operator: TableV2FilterOperator.EQ, value: 'abc' }) })
+        const badDate = await list({ ctx, filters: allOf({ fieldExternalId: 'due', operator: TableV2FilterOperator.EQ, value: 'March' }) })
+
+        expect(badNumber.statusCode).toBe(StatusCodes.BAD_REQUEST)
+        expect(badNumber.json().params.message).toBe('filter on Field "Amount": the value must be a number, such as 12.5 or "12.5".')
+        expect(badDate.statusCode).toBe(StatusCodes.BAD_REQUEST)
+        expect(badDate.json().params.message).toBe('filter on Field "Due": the value must be a date, such as 2026-03-04, 2026-03-04T10:00:00Z, 03/04/2026 or Mar 4 2026. A date without a time zone is read as UTC.')
+    })
+
     it('matches hostile text as plain text', async () => {
         const ctx = await setupTable()
 

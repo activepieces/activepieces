@@ -1,20 +1,20 @@
-import { ActivepiecesError, FieldType, isNil, TABLE_V2_FILTER_OPERATORS_BY_FIELD_TYPE, TableV2Field, TableV2FilterCondition, TableV2FilterGroup, tableV2FilterGroup, TableV2FilterOperator, tableV2Values } from '@activepieces/shared'
+import { ActivepiecesError, FieldType, isNil, TABLE_V2_FILTER_OPERATORS_BY_FIELD_TYPE, TableV2Field, TableV2FilterCondition, TableV2FilterGroup, tableV2FilterGroup, TableV2FilterOperator, TableV2ValueErrorReason, tableV2Values } from '@activepieces/shared'
 import { DataFilterCondition, DataFilterGroup, DataFilterItem } from '../store/data-table-filter'
 import { tableV2Errors } from '../table-v2-errors'
 import { recordValues } from './record-values'
 
-function withInternalFieldIds({ filters, fields }: WithInternalFieldIdsParams): DataFilterGroup | undefined {
+function validateAndCast({ filters, fields }: ValidateAndCastParams): DataFilterGroup | undefined {
     if (isNil(filters)) {
         return undefined
     }
     const fieldsByExternalId = new Map(fields.map((field) => [field.externalId, field]))
-    return groupWithInternalFieldIds({ group: filters, fieldsByExternalId })
+    return validateAndCastGroup({ group: filters, fieldsByExternalId })
 }
 
-function groupWithInternalFieldIds({ group, fieldsByExternalId }: GroupWithInternalFieldIdsParams): DataFilterGroup | undefined {
+function validateAndCastGroup({ group, fieldsByExternalId }: ValidateAndCastGroupParams): DataFilterGroup | undefined {
     const items = group.items.flatMap((item): DataFilterItem[] => {
         if (tableV2FilterGroup.isGroup(item)) {
-            const nestedGroup = groupWithInternalFieldIds({ group: item, fieldsByExternalId })
+            const nestedGroup = validateAndCastGroup({ group: item, fieldsByExternalId })
             return isNil(nestedGroup) ? [] : [nestedGroup]
         }
         const field = fieldsByExternalId.get(item.fieldExternalId)
@@ -63,7 +63,7 @@ function toFilterValue({ field, value }: { field: TableV2Field, value: string | 
 function castFilterValue({ field, value }: { field: TableV2Field, value: string | number }): string {
     const result = tableV2Values.parseCellValueForDatabase({ type: field.type, options: [], value, typecast: true })
     if (!isNil(result.error)) {
-        throw tableV2Errors.invalidListRequest(`filter on Field "${field.name}": ${recordValues.valueErrorMessage(result.error)}`)
+        throw tableV2Errors.invalidListRequest(`filter on Field "${field.name}": ${filterValueErrorMessage(result.error)}`)
     }
     if (isNil(result.data)) {
         throw tableV2Errors.invalidListRequest(`filter on Field "${field.name}": the value is empty. Use exists or not_exists to find empty values.`)
@@ -71,20 +71,31 @@ function castFilterValue({ field, value }: { field: TableV2Field, value: string 
     return result.data
 }
 
+function filterValueErrorMessage(reason: TableV2ValueErrorReason): string {
+    switch (reason) {
+        case TableV2ValueErrorReason.NOT_A_NUMBER:
+            return 'the value must be a number, such as 12.5 or "12.5".'
+        case TableV2ValueErrorReason.NOT_A_DATE:
+            return 'the value must be a date, such as 2026-03-04, 2026-03-04T10:00:00Z, 03/04/2026 or Mar 4 2026. A date without a time zone is read as UTC.'
+        default:
+            return recordValues.valueErrorMessage(reason)
+    }
+}
+
 function unsupportedOperator({ field, operator }: { field: TableV2Field, operator: TableV2FilterOperator }): ActivepiecesError {
     return tableV2Errors.invalidListRequest(`filter on Field "${field.name}": the operator ${operator} does not work on a ${field.type} Field.`)
 }
 
 export const recordFilters = {
-    withInternalFieldIds,
+    validateAndCast,
 }
 
-type WithInternalFieldIdsParams = {
+type ValidateAndCastParams = {
     filters: TableV2FilterGroup | undefined
     fields: TableV2Field[]
 }
 
-type GroupWithInternalFieldIdsParams = {
+type ValidateAndCastGroupParams = {
     group: TableV2FilterGroup
     fieldsByExternalId: Map<string, TableV2Field>
 }
