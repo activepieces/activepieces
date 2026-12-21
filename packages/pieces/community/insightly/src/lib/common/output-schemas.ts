@@ -178,18 +178,11 @@ const eventFields: OutputSchema['fields'] = [
 const genericRecordFields: OutputSchema['fields'] = [
   { key: 'id', label: 'Record ID' },
   { key: 'objectType', label: 'Object Type' },
-  { key: 'FIRST_NAME', label: 'First Name' },
-  { key: 'LAST_NAME', label: 'Last Name' },
-  { key: 'EMAIL_ADDRESS', label: 'Email (Contact)', format: 'email' },
-  { key: 'EMAIL', label: 'Email (Lead)', format: 'email' },
-  { key: 'ORGANISATION_NAME', label: 'Organization Name' },
-  { key: 'OPPORTUNITY_NAME', label: 'Opportunity Name' },
-  { key: 'PROJECT_NAME', label: 'Project Name' },
-  { key: 'TITLE', label: 'Title' },
   { key: 'OWNER_USER_ID', label: 'Owner User ID' },
   { key: 'DATE_CREATED_UTC', label: 'Created At', description: 'Insightly UTC timestamp, text in YYYY-MM-DD HH:MM:SS format' },
   { key: 'DATE_UPDATED_UTC', label: 'Updated At', description: 'Insightly UTC timestamp, text in YYYY-MM-DD HH:MM:SS format' },
   { key: 'CUSTOMFIELDS', label: 'Custom Fields', labelKey: 'FIELD_NAME', listItems: [{ key: 'FIELD_NAME', label: 'Field Name' }, { key: 'FIELD_VALUE', label: 'Value' }] },
+  { key: 'record', value: '', label: 'All Fields', dynamicKey: true, description: 'Every field Insightly returned for the record, such as FIRST_NAME, EMAIL_ADDRESS or OPPORTUNITY_NAME.' },
 ];
 
 const updatedFieldsSchema = (idLabel: string): OutputSchema => ({
