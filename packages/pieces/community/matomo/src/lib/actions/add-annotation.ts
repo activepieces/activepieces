@@ -22,9 +22,10 @@ export const addAnnotationAction = createAction({
       placeholder: 'Launched new pricing page',
       required: true,
     }),
-    date: Property.DateTime({
+    date: Property.ShortText({
       displayName: 'Date',
-      description: 'The day to add the note to. Only the date part is used (YYYY-MM-DD).',
+      description: 'The day to add the note to, as YYYY-MM-DD, in the site\'s time zone. A full date-time such as 2026-01-31T10:00:00+03:00 also works: its own date part is used, as written.',
+      placeholder: '2026-01-31',
       required: true,
     }),
     starred: Property.Checkbox({

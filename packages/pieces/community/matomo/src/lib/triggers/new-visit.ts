@@ -23,7 +23,7 @@ export const newVisitTrigger = createTrigger({
     if (context.isRepublish && saved !== null && saved !== undefined) {
       return;
     }
-    const state: PollState = { lastIdVisit: await findHighestId({ auth: context.auth.props, siteId: context.propsValue.siteId }), seen: [] };
+    const state: PollState = { lastIdVisit: await findHighestId({ auth: context.auth.props, siteId: context.propsValue.siteId, floor: 0 }), window: START_WINDOW };
     await context.store.put(STORE_KEY, state);
   },
   async onDisable() {
@@ -33,9 +33,7 @@ export const newVisitTrigger = createTrigger({
     const visits = await fetchPage({
       auth: context.auth.props,
       siteId: context.propsValue.siteId,
-      afterId: undefined,
-      minTimestamp: undefined,
-      offset: 0,
+      segment: undefined,
       limit: TEST_LIMIT,
       order: 'desc',
       timeoutMs: PAGE_TIMEOUT_MS,
@@ -44,77 +42,66 @@ export const newVisitTrigger = createTrigger({
   },
   async run(context) {
     const stored = await context.store.get<PollState>(STORE_KEY);
-    const state: PollState = { lastIdVisit: stored?.lastIdVisit ?? 0, cursor: stored?.cursor, seen: stored?.seen ?? [] };
-    const { visits, complete, cursor } = await collectVisits({
-      auth: context.auth.props,
-      siteId: context.propsValue.siteId,
-      afterId: state.lastIdVisit,
-      start: state.cursor ?? { after: undefined, skip: 0 },
-      deadline: Date.now() + POLL_BUDGET_MS,
-    });
-    const fresh = visits.filter((visit) => !inRanges({ ranges: state.seen, id: visitId(visit) ?? 0 })).sort((a, b) => (visitId(a) ?? 0) - (visitId(b) ?? 0));
-    const readIds = visits.map((visit) => visitId(visit) ?? 0);
-    const nextState: PollState = complete
-      ? { lastIdVisit: [...readIds, ...state.seen.map(([, end]) => end)].reduce((max, id) => Math.max(max, id), state.lastIdVisit), cursor: undefined, seen: [] }
-      : { lastIdVisit: state.lastIdVisit, cursor, seen: addToRanges({ ranges: state.seen, ids: readIds }) };
-    await context.store.put(STORE_KEY, nextState);
-    return fresh.map(matomoUtils.toVisit);
+    const deadline = Date.now() + POLL_BUDGET_MS;
+    const auth = context.auth.props;
+    const siteId = context.propsValue.siteId;
+    const startState: PollState = { lastIdVisit: stored?.lastIdVisit ?? 0, window: stored?.window ?? START_WINDOW };
+    const highest = await findHighestId({ auth, siteId, floor: startState.lastIdVisit });
+    const { visits, state, error } = await readWindows({ auth, siteId, highest, state: startState, deadline });
+    await context.store.put(STORE_KEY, state);
+    if (error !== undefined && visits.length === 0) {
+      throw error;
+    }
+    return visits.sort((a, b) => (visitId(a) ?? 0) - (visitId(b) ?? 0)).map(matomoUtils.toVisit);
   },
 });
 
-async function collectVisits({ auth, siteId, afterId, start, deadline }: CollectParams): Promise<{ visits: Record<string, unknown>[]; complete: boolean; cursor: Cursor }> {
-  const byId = new Map<number, Record<string, unknown>>();
-  let cursor = start;
-  for (let page = 0; page < MAX_PAGES && Date.now() < deadline; page++) {
+async function readWindows({ auth, siteId, highest, state, deadline }: ReadParams): Promise<{ visits: Record<string, unknown>[]; state: PollState; error?: unknown }> {
+  let current = state;
+  const visits: Record<string, unknown>[] = [];
+  while (current.lastIdVisit < highest && Date.now() < deadline) {
+    const end = Math.min(current.lastIdVisit + current.window, highest);
+    const result = await tryCatch(() =>
+      fetchPage({ auth, siteId, segment: `visitId>${current.lastIdVisit};visitId<=${end}`, limit: -1, order: 'asc', timeoutMs: Math.max(Math.min(PAGE_TIMEOUT_MS, deadline - Date.now()), 1) }),
+    );
+    if (!result.ok) {
+      return { visits, state: { ...current, window: Math.max(Math.floor(current.window / 2), MIN_WINDOW) }, error: result.error };
+    }
+    visits.push(...result.data);
+    current = { lastIdVisit: end, window: nextWindow({ window: current.window, found: result.data.length }) };
+  }
+  return { visits, state: current };
+}
+
+async function tryCatch<T>(fn: () => Promise<T>): Promise<{ ok: true; data: T } | { ok: false; error: unknown }> {
+  try {
+    return { ok: true, data: await fn() };
+  } catch (error) {
+    return { ok: false, error };
+  }
+}
+
+function nextWindow({ window, found }: { window: number; found: number }): number {
+  if (found > BUSY_WINDOW) {
+    return Math.max(Math.floor(window / 2), MIN_WINDOW);
+  }
+  if (found < QUIET_WINDOW) {
+    return Math.min(window * 2, MAX_WINDOW);
+  }
+  return window;
+}
+
+async function findHighestId({ auth, siteId, floor }: { auth: MatomoAuthType; siteId: string | undefined; floor: number }): Promise<number> {
+  let highest = floor;
+  for (let attempt = 0; attempt < ENABLE_ATTEMPTS; attempt++) {
     const visits = await fetchPage({
       auth,
       siteId,
-      afterId,
-      minTimestamp: cursor.after,
-      offset: cursor.skip,
+      segment: attempt === 0 && floor === 0 ? undefined : `visitId>${highest}`,
       limit: PAGE_SIZE,
-      order: 'asc',
-      timeoutMs: Math.max(Math.min(PAGE_TIMEOUT_MS, deadline - Date.now()), 1),
+      order: 'desc',
+      timeoutMs: PAGE_TIMEOUT_MS,
     });
-    for (const visit of visits) {
-      byId.set(visitId(visit) ?? 0, visit);
-    }
-    if (visits.length < PAGE_SIZE) {
-      return { visits: [...byId.values()], complete: true, cursor };
-    }
-    cursor = nextCursor({ cursor, visits });
-  }
-  return { visits: [...byId.values()], complete: false, cursor };
-}
-
-function inRanges({ ranges, id }: { ranges: IdRange[]; id: number }): boolean {
-  return ranges.some(([start, end]) => id >= start && id <= end);
-}
-
-function addToRanges({ ranges, ids }: { ranges: IdRange[]; ids: number[] }): IdRange[] {
-  const points = [...ranges.map(([start, end]): IdRange => [start, end]), ...ids.map((id): IdRange => [id, id])].sort((a, b) => a[0] - b[0]);
-  return points.reduce<IdRange[]>((merged, [start, end]) => {
-    const last = merged.at(-1);
-    if (last !== undefined && start <= last[1] + 1) {
-      return [...merged.slice(0, -1), [last[0], Math.max(last[1], end)]];
-    }
-    return [...merged, [start, end]];
-  }, []);
-}
-
-function nextCursor({ cursor, visits }: { cursor: Cursor; visits: Record<string, unknown>[] }): Cursor {
-  const top = visits.reduce((max, visit) => Math.max(max, lastActionOf(visit)), 0);
-  const atTop = visits.filter((visit) => lastActionOf(visit) === top).length;
-  if (cursor.after !== undefined && top - 1 === cursor.after) {
-    return { after: cursor.after, skip: cursor.skip + Math.max(atTop - TIE_MARGIN, 1) };
-  }
-  return { after: top - 1, skip: Math.max(atTop - TIE_MARGIN, 0) };
-}
-
-async function findHighestId({ auth, siteId }: { auth: MatomoAuthType; siteId: string | undefined }): Promise<number> {
-  let highest = 0;
-  for (let attempt = 0; attempt < ENABLE_ATTEMPTS; attempt++) {
-    const visits = await fetchPage({ auth, siteId, afterId: attempt === 0 ? undefined : highest, minTimestamp: undefined, offset: 0, limit: PAGE_SIZE, order: 'desc', timeoutMs: PAGE_TIMEOUT_MS });
     const next = highestId({ visits, floor: highest });
     if (next === highest) {
       return highest;
@@ -128,25 +115,19 @@ function highestId({ visits, floor }: { visits: Record<string, unknown>[]; floor
   return visits.reduce((max, visit) => Math.max(max, visitId(visit) ?? 0), floor);
 }
 
-async function fetchPage({ auth, siteId, afterId, minTimestamp, offset, limit, order, timeoutMs }: FetchPageParams): Promise<Record<string, unknown>[]> {
+async function fetchPage({ auth, siteId, segment, limit, order, timeoutMs }: FetchPageParams): Promise<Record<string, unknown>[]> {
   const response = await matomoApi.call({
     auth,
     method: 'Live.getLastVisitsDetails',
     timeoutMs,
     idSite: siteId,
     params: {
-      segment: afterId === undefined ? undefined : `visitId>${afterId}`,
-      minTimestamp,
+      segment,
       filter_limit: limit,
-      filter_offset: offset,
       filter_sort_order: order,
     },
   });
   return matomoApi.toArray(response).filter(matomoApi.isRecord);
-}
-
-function lastActionOf(visit: Record<string, unknown>): number {
-  return matomoUtils.toNumber(visit['lastActionTimestamp']) ?? 0;
 }
 
 function visitId(visit: Record<string, unknown>): number | null {
@@ -183,27 +164,24 @@ function SAMPLE_VISIT() {
 
 const STORE_KEY = 'matomo_new_visit_state';
 const PAGE_SIZE = 100;
-const TIE_MARGIN = 5;
-const MAX_PAGES = 4;
 const ENABLE_ATTEMPTS = 3;
 const PAGE_TIMEOUT_MS = 10000;
 const POLL_BUDGET_MS = 40000;
 const TEST_LIMIT = 5;
+const START_WINDOW = 1000;
+const MIN_WINDOW = 10;
+const MAX_WINDOW = 100000;
+const BUSY_WINDOW = 300;
+const QUIET_WINDOW = 50;
 
-type Cursor = { after: number | undefined; skip: number };
+type PollState = { lastIdVisit: number; window: number };
 
-type IdRange = [number, number];
-
-type PollState = { lastIdVisit: number; cursor?: Cursor; seen: IdRange[] };
-
-type CollectParams = { auth: MatomoAuthType; siteId: string | undefined; afterId: number; start: Cursor; deadline: number };
+type ReadParams = { auth: MatomoAuthType; siteId: string | undefined; highest: number; state: PollState; deadline: number };
 
 type FetchPageParams = {
   auth: MatomoAuthType;
   siteId: string | undefined;
-  afterId: number | undefined;
-  minTimestamp: number | undefined;
-  offset: number;
+  segment: string | undefined;
   limit: number;
   order: 'asc' | 'desc';
   timeoutMs: number;
