@@ -99,7 +99,7 @@ const cases: { name: string; trigger: TriggerUnderTest; propsValue: Record<strin
 ];
 
 describe.each(cases)('C0906 Outlook "$name": two emails received in the same second', ({ trigger, propsValue, folder, ids }) => {
-  const msg = (id: string, at: string): Msg => ({ id, at, folder, attachments: [{ id: `att-${id}`, name: `${id}.pdf` }] });
+  const msg = ({ id, at }: { id: string; at: string }): Msg => ({ id, at, folder, attachments: [{ id: `att-${id}`, name: `${id}.pdf` }] });
 
   async function poll(store: ReturnType<typeof memoryStore>): Promise<string[]> {
     return ids(await trigger.run({ auth, propsValue, store, files } as never));
@@ -110,9 +110,9 @@ describe.each(cases)('C0906 Outlook "$name": two emails received in the same sec
     mailbox = [];
     await trigger.onEnable({ auth, propsValue, store } as never);
 
-    mailbox.push(msg('m1', '2026-10-01T10:00:05Z'));
+    mailbox.push(msg({ id: 'm1', at: '2026-10-01T10:00:05Z' }));
     const poll1 = await poll(store);
-    mailbox.push(msg('m2', '2026-10-01T10:00:05Z'));
+    mailbox.push(msg({ id: 'm2', at: '2026-10-01T10:00:05Z' }));
     const poll2 = await poll(store);
     const poll3 = await poll(store);
 
@@ -124,9 +124,9 @@ describe.each(cases)('C0906 Outlook "$name": two emails received in the same sec
     mailbox = [];
     await trigger.onEnable({ auth, propsValue, store } as never);
 
-    mailbox.push(msg('m1', '2026-10-01T10:00:05Z'));
+    mailbox.push(msg({ id: 'm1', at: '2026-10-01T10:00:05Z' }));
     const poll1 = await poll(store);
-    mailbox.push(msg('m2', '2026-10-01T10:00:06Z'));
+    mailbox.push(msg({ id: 'm2', at: '2026-10-01T10:00:06Z' }));
     const poll2 = await poll(store);
     const poll3 = await poll(store);
 
