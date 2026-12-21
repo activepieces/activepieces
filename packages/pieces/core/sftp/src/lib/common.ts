@@ -22,6 +22,7 @@ export async function getClient<T extends Client | FTPClient>(auth: { protocol: 
     const sftp = new Client();
     const hostKeyCheck = createHostKeyCheck(normalizeFingerprint(hostKeyFingerprint));
 
+    const algorithms = isNil(algorithm) || algorithm.length === 0 ? undefined : { serverHostKey: algorithm as ServerHostKeyAlgorithm[] };
     const processedKey = isNil(privateKey) ? '' : normalizePrivateKey(privateKey);
     if (processedKey !== '') {
       const connectOptions: Client.ConnectOptions = {
@@ -31,14 +32,10 @@ export async function getClient<T extends Client | FTPClient>(auth: { protocol: 
         privateKey: processedKey,
         timeout: 10000,
         hostVerifier: hostKeyCheck.hostVerifier,
+        algorithms,
       };
       if (password) {
         connectOptions.passphrase = password;
-      }
-      if (algorithm && algorithm.length > 0) {
-        connectOptions.algorithms = {
-          serverHostKey: algorithm as ServerHostKeyAlgorithm[]
-        };
       }
       await connectSftp({ sftp, options: connectOptions, hostKeyCheck });
     }
@@ -52,12 +49,13 @@ export async function getClient<T extends Client | FTPClient>(auth: { protocol: 
           password,
           timeout: 10000,
           hostVerifier: hostKeyCheck.hostVerifier,
+          algorithms,
         },
         hostKeyCheck,
       });
     }
     else {
-      throw new Error('Either password or private key must be provided for non-anonymous authentication.');
+      throw new Error('Either password or private key must be provided.');
     }
 
     return sftp as T;
@@ -103,10 +101,10 @@ function normalizePrivateKey(privateKey: string): string {
   }
 
   const withHeaderBreaks = processedKey
-    .replace(/(-----BEGIN [A-Z0-9 ]+ KEY-----)\s+/, '$1\n')
+    .replace(/(-----BEGIN [A-Z0-9 ]+ KEY-----)\s*/, '$1\n')
     .replace(/(Proc-Type:\s*\S+)\s+/, '$1\n')
     .replace(/(DEK-Info:\s*\S+)\s+/, '$1\n\n')
-    .replace(/\s+(-----END [A-Z0-9 ]+ KEY-----)/, '\n$1');
+    .replace(/\s*(-----END [A-Z0-9 ]+ KEY-----)/, '\n$1');
 
   const beginMatch = withHeaderBreaks.match(/(-----BEGIN [A-Z0-9 ]+ KEY-----\n(?:Proc-Type:[^\n]+\n)?(?:DEK-Info:[^\n]+\n\n)?)/);
   const endMatch = withHeaderBreaks.match(/(\n-----END [A-Z0-9 ]+ KEY-----)/);
