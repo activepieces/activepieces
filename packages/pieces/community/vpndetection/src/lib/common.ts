@@ -4,7 +4,7 @@ export const VPNDETECTION_API_URL = 'https://api.vpndetection.io';
 
 // The piece's own version, held to package.json's by a test. The User-Agent names the brand first, as every
 // VPNDetection client does.
-export const PIECE_VERSION = '0.0.4';
+export const PIECE_VERSION = '0.0.5';
 export const USER_AGENT = `vpndetection-activepieces/${PIECE_VERSION}`;
 
 // The most addresses POST /batch takes in one call.
