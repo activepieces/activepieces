@@ -8,6 +8,10 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Forms 0.7.0: direct posts missing a Required field no longer start a run
+
+When a **Web Form** submission is posted straight to the trigger URL (not through the hosted form page) and a Required text, text area or file field is missing or empty, the trigger now refuses it with "Field <name> is required" instead of starting a run with that field empty. Toggles that are missing count as off, and `on`, `yes`, `1`, `off`, `no` and `0` are now accepted as toggle values.
+
 #### Placid 0.3.0: Create Image, Create PDF and Create Video are no longer AI agent tools
 
 **Create Image**, **Create PDF** and **Create Video** are now shown only in the flow builder. AI agents and MCP clients get separate agent actions instead: List Templates, Get Template, List Collections, Create Image/PDF/Video and Delete Image/PDF/Video.

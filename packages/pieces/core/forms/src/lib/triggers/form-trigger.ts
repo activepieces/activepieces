@@ -32,17 +32,34 @@ type FormInput = {
   required: boolean;
 };
 
+const TRUE_VALUES = ['true', '1', 'yes', 'on'];
+const FALSE_VALUES = ['false', '0', 'no', 'off'];
+
+const isMissing = (value: unknown): boolean =>
+  value === undefined || value === null || value === '';
+
+const isMissingRequired = (value: unknown): boolean =>
+  isMissing(value) || (Array.isArray(value) && value.length === 0);
+
 const parseBoolean = (value: unknown, fieldName: string): boolean => {
   if (typeof value === 'boolean') {
     return value;
   }
+  if (isMissing(value)) {
+    return false;
+  }
   if (typeof value === 'string') {
-    const lowerValue = value.toLowerCase();
-    if (lowerValue === 'true' || lowerValue === 'false') {
-      return lowerValue === 'true';
+    const lowerValue = value.trim().toLowerCase();
+    if (TRUE_VALUES.includes(lowerValue)) {
+      return true;
+    }
+    if (FALSE_VALUES.includes(lowerValue)) {
+      return false;
     }
   }
-  throw new Error(`Field ${fieldName} must be a boolean or 'true'/'false' string`);
+  throw new Error(
+    `Field ${fieldName} must be a boolean or one of: ${[...TRUE_VALUES, ...FALSE_VALUES].join(', ')}`,
+  );
 };
 
 export const onFormSubmission = createTrigger({
@@ -132,6 +149,9 @@ export const onFormSubmission = createTrigger({
         case 'text':
         case 'text_area':
         case 'file':
+          if (input.required && isMissingRequired(value)) {
+            throw new Error(`Field ${input.displayName} is required`);
+          }
           processedPayload[key] = value;
           break;
       }
