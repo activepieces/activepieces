@@ -22,8 +22,6 @@ After you upgrade:
 - Agents that used Add Annotation as a tool: switch to Create Annotation.
 - Steps that read `data` from Add Annotation: read the annotation fields directly instead.
 
-#### Fireflies.ai 0.2.0: three find actions are no longer AI agent tools, and Upload Audio returns a smaller output
-
 #### Changing a step's piece version across a minor or major version keeps its settings
 
 Before, picking a new minor or major version of a piece in a step reset every field of that step. Now each value carries over to the field of the same name in the new version. A field the new version removed loses its value, and so does a value the new field type can't hold, such as text in a field that became a list. The version dialog lists these fields before you apply the change, and the step shows a warning under each one. A saved connection is cleared only when the new version doesn't accept its login type. Test output is still cleared.
