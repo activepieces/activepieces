@@ -63,7 +63,7 @@ export const createImage = createAction({
 			template_uuid: template,
 			...(modifiedLayers ? { layers: modifiedLayers } : {}),
 			...(webhook_success && { webhook_success }),
-			...(create_now !== undefined && { create_now }),
+			...(create_now ? { create_now: true } : {}),
 			...(passthrough && { passthrough }),
 			...(Object.keys(modifications).length && { modifications }),
 		};

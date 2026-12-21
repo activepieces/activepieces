@@ -60,7 +60,7 @@ export const createVideo = createAction({
 			],
 			...(Object.keys(modifications).length && { modifications }),
 			...(webhook_success && { webhook_success }),
-			...(create_now !== undefined && { create_now }),
+			...(create_now ? { create_now: true } : {}),
 			...(passthrough && { passthrough }),
 		};
 

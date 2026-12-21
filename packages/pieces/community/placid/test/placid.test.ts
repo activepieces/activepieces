@@ -135,7 +135,6 @@ describe('human create actions', () => {
 		expect(request.body).toEqual({
 			template_uuid: 'tpl-1',
 			layers: { title: { text: 'Hi' }, photo: { image: 'https://x/a.png' } },
-			create_now: false,
 			passthrough: 'p',
 			modifications: { filename: 'out.png', dpi: 72 },
 		});

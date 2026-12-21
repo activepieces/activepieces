@@ -17,6 +17,7 @@ const renderFields = ({ urlKey, urlLabel }: { urlKey: string; urlLabel: string }
 			{ key: 'message', label: 'Message' },
 		],
 	},
+	{ key: 'errors', label: 'Errors' },
 	{ key: 'passthrough', label: 'Passthrough' },
 ];
 
