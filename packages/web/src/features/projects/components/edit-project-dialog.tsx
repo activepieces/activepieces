@@ -85,7 +85,7 @@ export function EditProjectDialog({
   const queryClient = useQueryClient();
   const projectMove = useMoveProjectToPieceSet(projectId);
   const {
-    mutate,
+    mutateAsync,
     isPending: isUpdating,
     error: updateError,
     reset,
@@ -93,10 +93,6 @@ export function EditProjectDialog({
     queryClient.invalidateQueries({
       queryKey: globalConnectionsQueries.getGlobalConnectionsQueryKey([]),
     });
-    toast.success(t('Your changes have been saved.'), {
-      duration: 3000,
-    });
-    close();
   });
   const isPending = isUpdating || projectMove.isMoving;
 
@@ -104,6 +100,29 @@ export function EditProjectDialog({
     reset();
     projectMove.reset();
     onClose();
+  };
+
+  const save = async ({
+    request,
+    pieceSetId,
+  }: {
+    request: UpdateProjectPlatformRequest;
+    pieceSetId: string | undefined;
+  }) => {
+    const { error } = await tryCatch(() => mutateAsync({ projectId, request }));
+    if (error) {
+      return;
+    }
+    if (!isNil(pieceSetId)) {
+      const moved = await projectMove.move(pieceSetId);
+      if (!moved) {
+        return;
+      }
+    }
+    toast.success(t('Your changes have been saved.'), {
+      duration: 3000,
+    });
+    close();
   };
 
   return (
@@ -126,10 +145,9 @@ export function EditProjectDialog({
         {!globalConnectionsEnabled || !isLoadingConnections ? (
           <EditProjectForm
             onClose={close}
-            onSave={(request) => mutate({ projectId, request })}
+            onSave={save}
             isPending={isPending}
             error={updateError ?? projectMove.error}
-            onMove={projectMove.move}
             projectId={projectId}
             initialValues={initialValues}
             globalConnections={globalConnections}
@@ -148,17 +166,18 @@ const EditProjectForm = ({
   onSave,
   isPending,
   error,
-  onMove,
   projectId,
   initialValues,
   globalConnections,
   globalConnectionsEnabled,
 }: {
   onClose: () => void;
-  onSave: (request: UpdateProjectPlatformRequest) => void;
+  onSave: (params: {
+    request: UpdateProjectPlatformRequest;
+    pieceSetId: string | undefined;
+  }) => Promise<void>;
   isPending: boolean;
   error: unknown;
-  onMove: (pieceSetId: string) => Promise<boolean>;
   projectId: string;
   initialValues?: EditProjectDialogProps['initialValues'];
   globalConnections: AppConnectionWithoutSensitiveData[];
@@ -188,20 +207,17 @@ const EditProjectForm = ({
     <Form {...form}>
       <form
         className="space-y-4"
-        onSubmit={form.handleSubmit(async (values) => {
-          if (!isNil(pieceSetChoice.changedToId)) {
-            const moved = await onMove(pieceSetChoice.changedToId);
-            if (!moved) {
-              return;
-            }
-          }
+        onSubmit={form.handleSubmit((values) =>
           onSave({
-            displayName: values.displayName,
-            externalId: values.externalId,
-            sensitive: values.sensitive,
-            globalConnectionExternalIds: values.globalConnectionExternalIds,
-          });
-        })}
+            request: {
+              displayName: values.displayName,
+              externalId: values.externalId,
+              sensitive: values.sensitive,
+              globalConnectionExternalIds: values.globalConnectionExternalIds,
+            },
+            pieceSetId: pieceSetChoice.changedToId,
+          }),
+        )}
       >
         {globalConnectionsEnabled && <GlobalConnectionWarning />}
         <FormField
@@ -364,11 +380,11 @@ const EditProjectForm = ({
 
 function useProjectPieceSetChoice(projectId: string) {
   const { platform } = platformHooks.useCurrentPlatform();
-  const { data: pieceSetsPage } = pieceSetQueries.usePieceSets({ limit: 100 });
+  const { data: allPieceSets } = pieceSetQueries.useAllPieceSets();
   const { data: currentPieceSet } =
     pieceSetQueries.useProjectPieceSet(projectId);
   const [pickedId, setPickedId] = useState<string | undefined>(undefined);
-  const sharedPieceSets = (pieceSetsPage?.data ?? []).filter((pieceSet) =>
+  const sharedPieceSets = (allPieceSets ?? []).filter((pieceSet) =>
     isNil(pieceSet.generatedForProjectId),
   );
   const pieceSets =

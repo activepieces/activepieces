@@ -6,8 +6,7 @@ import {
 } from '@activepieces/shared';
 import { useQuery } from '@tanstack/react-query';
 
-import { pieceSetsApi } from '@/features/piece-sets';
-import { platformHooks } from '@/hooks/platform-hooks';
+import { pieceSetQueries } from '@/features/piece-sets';
 import { api } from '@/lib/api';
 
 export const piecesV5Api = {
@@ -33,7 +32,6 @@ export const piecesV5Keys = {
       pieceName,
       { includeErrors },
     ] as const,
-  allPieceSets: ['piece-sets', 'all'] as const,
 };
 
 export const piecesV5Queries = {
@@ -45,14 +43,7 @@ export const piecesV5Queries = {
         return new Map(response.data.map((count) => [count.pieceName, count]));
       },
     }),
-  useAllPieceSets: () => {
-    const { platform } = platformHooks.useCurrentPlatform();
-    return useQuery({
-      queryKey: piecesV5Keys.allPieceSets,
-      enabled: platform.plan.managePiecesEnabled,
-      queryFn: () => listAllPieceSets({ cursor: undefined, collected: [] }),
-    });
-  },
+  useAllPieceSets: pieceSetQueries.useAllPieceSets,
 };
 
 export const piecesV5Utils = {
@@ -85,18 +76,4 @@ export const piecesV5Utils = {
 
 function isSharedSet(set: PieceSet): boolean {
   return set.generatedForProjectId === null;
-}
-
-async function listAllPieceSets({
-  cursor,
-  collected,
-}: {
-  cursor: string | undefined;
-  collected: PieceSet[];
-}): Promise<PieceSet[]> {
-  const page = await pieceSetsApi.list({ cursor, limit: 100 });
-  const all = [...collected, ...page.data];
-  return page.next
-    ? listAllPieceSets({ cursor: page.next, collected: all })
-    : all;
 }

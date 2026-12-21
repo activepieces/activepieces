@@ -6,8 +6,7 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/api', () => ({ api: {} }));
-vi.mock('@/features/piece-sets', () => ({ pieceSetsApi: {} }));
-vi.mock('@/hooks/platform-hooks', () => ({ platformHooks: {} }));
+vi.mock('@/features/piece-sets', () => ({ pieceSetQueries: {} }));
 
 import { piecesV5Utils } from '@/app/routes/platform/setup/pieces/pieces-v5-api';
 

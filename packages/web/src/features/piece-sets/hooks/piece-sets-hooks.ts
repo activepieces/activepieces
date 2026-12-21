@@ -39,6 +39,7 @@ export const pieceSetKeys = {
       limit ?? null,
       name ?? null,
     ] as const,
+  allPages: ['piece-sets', 'all'] as const,
   default: ['piece-sets', 'default'] as const,
   one: (id: string) => ['piece-sets', id] as const,
   project: (projectId: string) => ['piece-sets', 'project', projectId] as const,
@@ -62,8 +63,19 @@ function usePieceSets({ cursor, limit, name }: PieceSetsPageParams = {}) {
   });
 }
 
+function useAllPieceSets() {
+  const { platform } = platformHooks.useCurrentPlatform();
+  const isPlatformAdmin = useIsPlatformAdmin();
+  return useQuery({
+    queryKey: pieceSetKeys.allPages,
+    queryFn: () => listAllPieceSets({ cursor: undefined, collected: [] }),
+    enabled: platform.plan.managePiecesEnabled && isPlatformAdmin,
+  });
+}
+
 export const pieceSetQueries = {
   usePieceSets,
+  useAllPieceSets,
   usePlatformProjects: () => {
     const { platform } = platformHooks.useCurrentPlatform();
     const query = useQuery<ProjectWithLimitsWithPlatform[], Error>({
@@ -320,6 +332,20 @@ export const pieceSetUtils = {
     };
   },
 };
+
+async function listAllPieceSets({
+  cursor,
+  collected,
+}: {
+  cursor: string | undefined;
+  collected: PieceSet[];
+}): Promise<PieceSet[]> {
+  const page = await pieceSetsApi.list({ cursor, limit: 100 });
+  const all = [...collected, ...page.data];
+  return page.next
+    ? listAllPieceSets({ cursor: page.next, collected: all })
+    : all;
+}
 
 function applyPendingRequests({
   pieceSet,

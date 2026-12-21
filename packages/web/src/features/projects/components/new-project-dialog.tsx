@@ -121,10 +121,8 @@ const NewProjectForm = ({
   const platformRole = userHooks.getCurrentUserPlatformRole();
   const canToggleSensitive =
     platform.plan.environmentsEnabled && platformRole === PlatformRole.ADMIN;
-  const { data: pieceSetsPage } = pieceSetQueries.usePieceSets({
-    limit: 100,
-  });
-  const pieceSets = (pieceSetsPage?.data ?? []).filter(
+  const { data: allPieceSets } = pieceSetQueries.useAllPieceSets();
+  const pieceSets = (allPieceSets ?? []).filter(
     (pieceSet) => pieceSet.generatedForProjectId === null,
   );
   const defaultPieceSet = pieceSets.find((pieceSet) => pieceSet.isDefault);
