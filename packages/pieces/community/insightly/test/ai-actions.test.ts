@@ -196,6 +196,29 @@ describe('create opportunity', () => {
     await expect(aiCreateOpportunity.run(actionContext<typeof aiCreateOpportunity.props>({ ...createOpportunityEmpty, name: 'Deal', pipelineId: 1, stageId: 20 }))).rejects.toThrow('Opportunity 7 was created');
   });
 
+  test('a failed refresh after create returns the created opportunity instead of failing', async () => {
+    let reads = 0;
+    mockApi((request) => {
+      if (request.url === '/PipelineStages/20') return { STAGE_ID: 20, PIPELINE_ID: 1 };
+      if (request.method === 'POST') return { OPPORTUNITY_ID: 7, OPPORTUNITY_NAME: 'Deal' };
+      if (request.method === 'PUT') return {};
+      if (request.url === '/Opportunities/7' && ++reads > 1) return new HttpError({}, { status: 503, responseBody: { Message: 'down' } });
+      return { OPPORTUNITY_ID: 7, PIPELINE_ID: 1 };
+    });
+    const result = await aiCreateOpportunity.run(actionContext<typeof aiCreateOpportunity.props>({ ...createOpportunityEmpty, name: 'Deal', pipelineId: 1, stageId: 20 }));
+    expect(result).toMatchObject({ id: 7, name: 'Deal' });
+  });
+
+  test('probability failure after the stage is set names the probability', async () => {
+    mockApi((request) => {
+      if (request.url === '/PipelineStages/20') return { STAGE_ID: 20, PIPELINE_ID: 1 };
+      if (request.method === 'POST') return { OPPORTUNITY_ID: 7 };
+      if (request.method === 'PUT' && request.url === '/Opportunities') return new HttpError({}, { status: 500, responseBody: { Message: 'boom' } });
+      return { OPPORTUNITY_ID: 7, PIPELINE_ID: 1 };
+    });
+    await expect(aiCreateOpportunity.run(actionContext<typeof aiCreateOpportunity.props>({ ...createOpportunityEmpty, name: 'Deal', pipelineId: 1, stageId: 20, probability: 40 }))).rejects.toThrow('Opportunity 7 was created, but setting its probability failed');
+  });
+
   test('throws when create returns no id but a stage was requested', async () => {
     mockApi((request) => (request.url === '/PipelineStages/20' ? { STAGE_ID: 20, PIPELINE_ID: 1 } : {}));
     await expect(aiCreateOpportunity.run(actionContext<typeof aiCreateOpportunity.props>({ ...createOpportunityEmpty, name: 'Deal', pipelineId: 1, stageId: 20 }))).rejects.toThrow('returned no ID');

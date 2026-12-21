@@ -96,17 +96,16 @@ export const aiCreateOpportunity = createAction({
     if (id === null) {
       throw new InsightlyError({ message: 'Insightly created the opportunity but returned no ID, so the pipeline stage could not be set.', status: 502 });
     }
-    try {
-      await insightlyCommon.setPipelineStage({ connection, objectName: 'Opportunities', recordId: id, ...stagePlacement });
-      if (propsValue.probability !== undefined && propsValue.probability !== null) {
-        await insightlyCommon.updateFields({ connection, objectName: 'Opportunities', recordId: id, fields: { PROBABILITY: propsValue.probability } });
-      }
-    } catch (error) {
-      const cause = insightlyUtils.toInsightlyError(error);
-      throw new InsightlyError({ message: `Opportunity ${id} was created, but setting its pipeline stage failed: ${cause.message}`, status: cause.status, responseBody: cause.responseBody });
+    await afterCreate({ id, step: 'setting its pipeline stage', work: () => insightlyCommon.setPipelineStage({ connection, objectName: 'Opportunities', recordId: id, ...stagePlacement }) });
+    const probability = propsValue.probability;
+    if (probability !== undefined && probability !== null) {
+      await afterCreate({ id, step: 'setting its probability', work: () => insightlyCommon.updateFields({ connection, objectName: 'Opportunities', recordId: id, fields: { PROBABILITY: probability } }) });
     }
-    const refreshed = insightlyUtils.sanitizeRecord(await insightlyCommon.call({ connection, method: HttpMethod.GET, path: `/Opportunities/${id}` }));
-    return insightlyMappers.opportunity(refreshed);
+    try {
+      return insightlyMappers.opportunity(insightlyUtils.sanitizeRecord(await insightlyCommon.call({ connection, method: HttpMethod.GET, path: `/Opportunities/${id}` })));
+    } catch {
+      return insightlyMappers.opportunity(created);
+    }
   },
 });
 
@@ -177,5 +176,14 @@ export const aiSetOpportunityStage = createAction({
     return { opportunityId, pipelineId, stageId };
   },
 });
+
+async function afterCreate({ id, step, work }: { id: number; step: string; work: () => Promise<unknown> }): Promise<void> {
+  try {
+    await work();
+  } catch (error) {
+    const cause = insightlyUtils.toInsightlyError(error);
+    throw new InsightlyError({ message: `Opportunity ${id} was created, but ${step} failed: ${cause.message}`, status: cause.status, responseBody: cause.responseBody });
+  }
+}
 
 const MAX_SCAN = 500;
