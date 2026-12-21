@@ -561,7 +561,8 @@ describe('review fixes', () => {
 		);
 		await expect(run).rejects.toThrow('paid Placid plan');
 		const body = requestAt({ spy, index: 0 }).body;
-		expect(body instanceof FormData ? (body.get('file') as Blob).type : null).toBe('application/octet-stream');
+		const uploaded = body instanceof FormData ? body.get('file') : null;
+		expect(uploaded instanceof Blob ? uploaded.type : null).toBe('application/octet-stream');
 	});
 
 	it('Create Image (AI) stops waiting after 4 minutes so the agent tool does not time out', async () => {
