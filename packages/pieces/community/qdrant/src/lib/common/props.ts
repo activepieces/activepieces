@@ -5,15 +5,15 @@ import { qdrantAuth } from '../auth';
 function collectionName<R extends boolean>({
 	required,
 	displayName = 'Collection Name',
-	description = 'The name of the collection needed for this action',
+	description = 'Name of the Qdrant collection.',
 }: PropParams<R>) {
-	return Property.ShortText({ displayName, description, required });
+	return Property.ShortText({ displayName, description, required, placeholder: 'my_collection' });
 }
 
 function must<R extends boolean>({
 	required,
 	displayName = 'Must Have',
-	description = 'If the point have this property in his payload it will be selected',
+	description = 'Payload key and value pairs a point must have.',
 }: PropParams<R>) {
 	return Property.Object({ displayName, description, required });
 }
@@ -21,23 +21,24 @@ function must<R extends boolean>({
 function mustNot<R extends boolean>({
 	required,
 	displayName = 'Must Not Have',
-	description = 'If the point have this property in his payload it will not be selected',
+	description = 'Payload key and value pairs a point must not have.',
 }: PropParams<R>) {
 	return Property.Object({ displayName, description, required });
 }
 
 function getPointsBy<R extends boolean>({
 	required,
-	displayName = 'Choose Points By',
-	description = 'The method to use to get the points',
+	displayName = 'Select Points By',
+	description = 'Pick points by their IDs or by a payload filter.',
 }: PropParams<R>) {
 	return Property.StaticDropdown({
 		displayName,
 		description,
+		display: 'cards',
 		options: {
 			options: [
-				{ label: 'Ids', value: 'Ids' },
-				{ label: 'Filtering', value: 'Filtering' },
+				{ label: 'IDs', value: 'Ids', description: 'List IDs', icon: 'tag' },
+				{ label: 'Filter', value: 'Filtering', description: 'Match payload', icon: 'filter' },
 			],
 		},
 		defaultValue: 'Ids',
@@ -47,8 +48,8 @@ function getPointsBy<R extends boolean>({
 
 function infosToGetPoint<R extends boolean>({
 	required,
-	displayName = 'By ids or filtering',
-	description = 'The infos to select points',
+	displayName = 'Points',
+	description = 'Which points to use.',
 }: PropParams<R>) {
 	return Property.DynamicProperties({
 		auth: qdrantAuth,
@@ -59,8 +60,9 @@ function infosToGetPoint<R extends boolean>({
 			if (getPointsBy === 'Ids')
 				return {
 					ids: Property.ShortText({
-						displayName: 'Ids',
-						description: 'The ids of the points to choose',
+						displayName: 'Point IDs',
+						description: 'Comma-separated IDs, or a JSON array.',
+						placeholder: '1, 2, 5c56c793-69f3-4fbf-87e6-c4bf54c28c26',
 						required: true,
 					}),
 				};
