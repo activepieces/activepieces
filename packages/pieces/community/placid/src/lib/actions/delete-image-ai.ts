@@ -14,7 +14,7 @@ export const deleteImageAi = createAction({
 	aiMetadata: {
 		description:
 			'Permanently deletes a generated Placid Image render and its file by ID. Irreversible. An unknown or already-deleted ID fails with a not-found error.',
-		idempotent: true,
+		idempotent: false,
 	},
 	outputSchema: placidSchemas.deleted,
 	props: { image_id: renderIdText('Image') },

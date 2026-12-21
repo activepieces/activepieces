@@ -14,7 +14,7 @@ export const deleteVideoAi = createAction({
 	aiMetadata: {
 		description:
 			'Permanently deletes a generated Placid Video render and its file by ID. Irreversible. An unknown or already-deleted ID fails with a not-found error.',
-		idempotent: true,
+		idempotent: false,
 	},
 	outputSchema: placidSchemas.deleted,
 	props: { video_id: renderIdText('Video') },
