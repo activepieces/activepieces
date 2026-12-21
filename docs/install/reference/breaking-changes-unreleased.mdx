@@ -16,7 +16,7 @@ After you upgrade:
 
 - **Update Record** changes only the fields you fill in; before, it re-sent every field shown. Yes/no fields (such as Email Opted Out or Completed) are now Yes/No dropdowns that start empty, so they are no longer sent as No when left untouched.
 - The **Pod** field is optional and detected from the API key.
-- **Find Records** returns only records whose field equals the value (ignoring case and surrounding spaces); before, it also returned records that only started with it. To find them, it now reads Insightly's search results in pages of 500 (up to 5,000) whatever the Limit, and applies the Limit to the exact matches. When more than 5,000 records start with the value, the step fails and asks for a more specific value.
+- **Find Records** returns only records whose field equals the value (ignoring case and surrounding spaces); before, it also returned records that only started with it. To find them, it now reads Insightly's search results in pages of 500 (up to 5,000) whatever the Limit, and applies the Limit to the exact matches. When more than 5,000 records start with the value and the exact matches found in the first 5,000 do not fill the Limit, the step fails and asks for a more specific value.
 - **Deleted Record** outputs `recordId` as a number; before, it was text.
 
 #### What you need to do
