@@ -32,7 +32,7 @@ export const messageIdDropdown = (params: DropdownParams) =>
 
 			try {
 				const response: PageCollection = await client
-					.api(`${outlookCommon.mailboxPrefix(authValue)}/messages?$top=50&$orderby=receivedDateTime desc&$select=id,subject,from,receivedDateTime`)
+					.api(`${outlookCommon.mailboxPrefix(authValue)}/messages?$top=50&$select=id,subject,from,receivedDateTime`)
 					.orderby('receivedDateTime desc')
 					.get();
 
@@ -76,7 +76,7 @@ export const draftMessageIdDropdown = (params: DropdownParams) =>
 
 			try {
 				const response: PageCollection = await client
-					.api(`${outlookCommon.mailboxPrefix(authValue)}/mailFolders/drafts/messages?$top=50&$orderby=lastModifiedDateTime desc&$select=id,subject,from,toRecipients,receivedDateTime`)
+					.api(`${outlookCommon.mailboxPrefix(authValue)}/mailFolders/drafts/messages?$top=50&$select=id,subject,from,toRecipients,receivedDateTime`)
 					.orderby('receivedDateTime desc')
 					.get();
 
