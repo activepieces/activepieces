@@ -1,22 +1,5 @@
 /// <reference types="vitest/globals" />
 
-// C0906: the Outlook polling triggers keep a time cursor equal to the newest timestamp already seen
-// and only accept items strictly newer than it: pollingHelper TIMEBASED keeps `epochMilliSeconds > lastPoll`
-// (polling/index.ts:79-86) for "New Email" (new-email.ts:24-27,79) and "New Email in Folder"
-// (new-email-in-folder.ts:24-27,53); "New Attachment" does the same in its own run (new-attachment.ts:124,149-154).
-// Graph mail timestamps have whole-second precision, so an email that shares the cursor's second but was not yet
-// visible when the previous poll ran (it was delivered a few hundred ms later in that same second) is excluded
-// by every later poll.
-//
-// Path exercised: each trigger's real onEnable/run (pollingHelper for the first two), the real Graph SDK client.
-// Mocks:
-//  - global fetch stands in for Microsoft Graph. It serves the mailbox as Graph does: whole-second timestamps,
-//    $filter on receivedDateTime/createdDateTime with gt/ge, hasAttachments, newest-first ordering, and
-//    /messages/{id}/attachments. Which messages exist at each poll is set by the test (that is the modelled
-//    condition: a same-second message that becomes visible after a poll).
-//  - Date.now is pinned so onEnable's cursor is deterministic.
-//  - an in-memory Map store (JSON round-trip) stands in for the engine store; files.write is a stub.
-// Not established here: how often Exchange delivers two messages within one second around a poll.
 import { newEmailTrigger } from '../src/lib/triggers/new-email';
 import { newEmailInFolderTrigger } from '../src/lib/triggers/new-email-in-folder';
 import { newAttachmentTrigger } from '../src/lib/triggers/new-attachment';
@@ -27,7 +10,15 @@ const auth = { access_token: 'token', props: {} } as never;
 const files = { write: async ({ fileName }: { fileName: string }) => `file://${fileName}` } as never;
 let mailbox: Msg[];
 
-function json(body: unknown, status = 200): Response {
+function json(body: unknown): Response {
+  return respond({ body, status: 200 });
+}
+
+function notFound(body: unknown): Response {
+  return respond({ body, status: 404 });
+}
+
+function respond({ body, status }: { body: unknown; status: number }): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 }
 
@@ -45,7 +36,7 @@ function toGraph(m: Msg) {
   };
 }
 
-function applyFilter(list: Msg[], filter: string | null): Msg[] {
+function applyFilter({ list, filter }: { list: Msg[]; filter: string | null }): Msg[] {
   if (!filter) return list;
   let out = list;
   const time = /(receivedDateTime|createdDateTime) (gt|ge) (\S+)/.exec(filter);
@@ -67,10 +58,10 @@ beforeEach(() => {
     let m = /^\/v1\.0\/me\/mailFolders\/([^/]+)\/messages$/.exec(path);
     if (m) {
       const folder = m[1] === 'inbox' ? 'INBOX' : m[1];
-      return json({ value: newestFirst(applyFilter(mailbox.filter((x) => x.folder === folder), url.searchParams.get('$filter'))).map(toGraph) });
+      return json({ value: newestFirst(applyFilter({ list: mailbox.filter((x) => x.folder === folder), filter: url.searchParams.get('$filter') })).map(toGraph) });
     }
     if (path === '/v1.0/me/messages') {
-      return json({ value: newestFirst(applyFilter(mailbox, url.searchParams.get('$filter'))).map(toGraph) });
+      return json({ value: newestFirst(applyFilter({ list: mailbox, filter: url.searchParams.get('$filter') })).map(toGraph) });
     }
     m = /^\/v1\.0\/me\/messages\/([^/]+)\/attachments$/.exec(path);
     if (m) {
@@ -82,7 +73,7 @@ beforeEach(() => {
         })),
       });
     }
-    return json({ error: { code: 'ErrorItemNotFound', message: `unexpected ${path}` } }, 404);
+    return notFound({ error: { code: 'ErrorItemNotFound', message: `unexpected ${path}` } });
   });
 });
 

@@ -1,11 +1,3 @@
-// C0577: testing Outlook 'New Email' (From filter) and 'New Attachment' (name filter) in the builder must
-// return a sample when the mailbox has a matching message, even if it is not among the ten newest.
-//
-// Real code under test: newEmailTrigger.test -> pollingHelper.test (TIMEBASED, lastFetchEpochMS 0) and
-// newAttachmentTrigger.test (engine TEST hook), with the real @microsoft/microsoft-graph-client.
-// Stand-ins: global fetch = fake Microsoft Graph mailbox (GET /v1.0/me/mailFolders/inbox/messages and
-// GET /v1.0/me/messages honouring $top, $skip/@odata.nextLink paging, Graph's default page size 10,
-// newest first; GET /v1.0/me/messages/{id}/attachments). files.write = engine file uploader.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { newEmailTrigger } from '../src/lib/triggers/new-email'
 import { newAttachmentTrigger } from '../src/lib/triggers/new-attachment'
@@ -20,7 +12,8 @@ function memoryStore() {
         async delete(key: string): Promise<void> { data.delete(key) },
     }
 }
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const respond = ({ body, status }: { body: unknown; status: number }) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+const json = (body: unknown) => respond({ body, status: 200 })
 
 describe('C0577 Outlook trigger test ignores matching mail beyond the ten newest', () => {
     let mails: Mail[]
@@ -51,9 +44,8 @@ describe('C0577 Outlook trigger test ignores matching mail beyond the ten newest
                 }
                 return json(body)
             }
-            return json({ error: { message: `unexpected ${url}` } }, 404)
+            return respond({ body: { error: { message: `unexpected ${url}` } }, status: 404 })
         }))
-        // Yesterday the CEO wrote twice and sent two invoices; today twelve newsletters arrived after them.
         const yesterday = Date.now() - 24 * 3600_000
         mails.push({ id: 'ceo-1', from: 'ceo@acme.com', receivedDateTime: new Date(yesterday).toISOString(), attachmentName: 'invoice-1.pdf' })
         mails.push({ id: 'ceo-2', from: 'ceo@acme.com', receivedDateTime: new Date(yesterday + 60_000).toISOString(), attachmentName: 'invoice-2.pdf' })

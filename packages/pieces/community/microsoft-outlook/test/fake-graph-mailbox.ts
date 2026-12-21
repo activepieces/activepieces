@@ -17,7 +17,15 @@ export type FakeGraph = {
 
 const DEFAULT_PAGE_SIZE = 10;
 
-function json(body: unknown, status = 200): Response {
+function json(body: unknown): Response {
+	return respond({ body, status: 200 });
+}
+
+function notFound(body: unknown): Response {
+	return respond({ body, status: 404 });
+}
+
+function respond({ body, status }: { body: unknown; status: number }): Response {
 	return new Response(JSON.stringify(body), {
 		status,
 		headers: { 'content-type': 'application/json' },
@@ -105,7 +113,7 @@ export function installFakeGraph(): FakeGraph {
 				})),
 			});
 		}
-		return json({ error: { code: 'ErrorItemNotFound', message: `unexpected ${path}` } }, 404);
+		return notFound({ error: { code: 'ErrorItemNotFound', message: `unexpected ${path}` } });
 	});
 	return graph;
 }
