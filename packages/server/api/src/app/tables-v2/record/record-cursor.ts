@@ -1,4 +1,4 @@
-import { deepEquals, isNil, TableV2SortKey, tryCatchSync } from '@activepieces/shared'
+import { deepEquals, isNil, spreadIfDefined, TableV2SortKey, tryCatchSync } from '@activepieces/shared'
 import { z } from 'zod'
 import { atob, btoa, paginationHelper } from '../../helper/pagination/pagination-utils'
 import { CursorResult } from '../../helper/pagination/paginator'
@@ -50,7 +50,7 @@ function encode({ cursorStartAfterValues, tableExternalId, sort }: EncodeParams)
     const cursorParam: CursorParam = {
         tableExternalId,
         sort: sort.map((key) => ({ fieldExternalId: key.fieldExternalId, order: key.order, value: cursorStartAfterValues.fieldValues[key.fieldId] ?? null })),
-        ...(isNil(cursorStartAfterValues.created) ? {} : { created: cursorStartAfterValues.created }),
+        ...spreadIfDefined('created', cursorStartAfterValues.created),
         seq: cursorStartAfterValues.seq,
     }
     return btoa(JSON.stringify(cursorParam))

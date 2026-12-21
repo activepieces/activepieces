@@ -9,10 +9,11 @@ function buildOrderByExpressions({ sort, pageDirection }: BuildOrderByExpression
 }
 
 function fieldOrderByExpression({ sortedField, pageDirection }: FieldOrderByExpressionParams): OrderByExpression {
+    const order = orderForPage({ order: sortedField.order, pageDirection })
     return {
         sql: fieldOrderBySql(sortedField),
-        order: orderForPage({ order: sortedField.order, pageDirection }),
-        emptyValues: pageDirection === PageDirection.NEXT ? EmptyValues.LAST : EmptyValues.FIRST,
+        order,
+        emptyValues: order === TableV2SortOrder.ASC ? EmptyValues.FIRST : EmptyValues.LAST,
         alias: sqlNames.cursorAlias(sqlNames.fieldName(sortedField.fieldId)),
     }
 }

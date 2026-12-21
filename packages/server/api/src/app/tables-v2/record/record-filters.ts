@@ -1,6 +1,6 @@
 import { ActivepiecesError, FieldType, isNil, TABLE_V2_FILTER_OPERATORS_BY_FIELD_TYPE, TableV2Field, TableV2FilterCondition, TableV2FilterGroup, tableV2FilterGroup, TableV2FilterOperator, TableV2ValueErrorReason, tableV2Values } from '@activepieces/shared'
 import { DataFilterCondition, DataFilterGroup, DataFilterItem } from '../store/data-table-filter'
-import { tableV2Errors } from '../table-v2-errors'
+import { ListRequestPart, tableV2Errors } from '../table-v2-errors'
 import { recordValues } from './record-values'
 
 function validateAndCast({ filters, fields }: ValidateAndCastParams): DataFilterGroup | undefined {
@@ -19,7 +19,7 @@ function validateAndCastGroup({ group, fieldsByExternalId }: ValidateAndCastGrou
         }
         const field = fieldsByExternalId.get(item.fieldExternalId)
         if (isNil(field)) {
-            throw tableV2Errors.invalidListRequest(`The Field "${item.fieldExternalId}" is not in this Table.`)
+            throw tableV2Errors.fieldNotInTable({ requestPart: ListRequestPart.FILTER, fieldExternalId: item.fieldExternalId })
         }
         return [buildCondition({ condition: item, field })]
     })

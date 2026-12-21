@@ -73,7 +73,7 @@ const ListRequest = {
     schema: {
         tags: ['tables-v2'],
         security: [SERVICE_KEY_SECURITY_OPENAPI],
-        description: 'List one page of the records of a v2 Table, oldest first unless sort is set. Optional filters: one group { operator: and | or, items }, where each item is a condition { fieldExternalId, operator, value } or another group, nested at most 3 levels deep, with at most 300 conditions. Empty groups are skipped. Optional sort: up to 10 { fieldExternalId, order } keys; empty values always come last; a Dropdown sorts by option order. Optional fieldExternalIds: return only these Fields. Send next or previous back as cursor, with the same sort, to get the next or previous page. A cursor from another Table or sort is refused with 400.',
+        description: 'List one page of the records of a v2 Table, oldest first unless sort is set. Optional filters: one group { operator: and | or, items }, where each item is a condition { fieldExternalId, operator, value } or another group, nested at most 3 levels deep, with at most 300 conditions. Empty groups are skipped. Optional sort: up to 10 { fieldExternalId, order } keys; an empty value is the smallest value, so empty values come first when ascending and last when descending; a Dropdown sorts by option order. Optional fieldExternalIds: return only these Fields. Send next or previous back as cursor, with the same sort, to get the next or previous page. A cursor from another Table or sort is refused with 400.',
         params: TableParams,
         querystring: TableV2ProjectQuery,
         body: ListTableV2RecordsRequest,

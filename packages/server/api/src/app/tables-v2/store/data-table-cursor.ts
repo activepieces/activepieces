@@ -42,29 +42,29 @@ function toStartAfterValueByAlias({ fieldValues, created, seq }: CursorStartAfte
 }
 
 function createSqlForCursorConditionInWhereClause([seekKey, ...laterSeekKeys]: SeekKey[]): string {
-    const sortKeyAfterCursorValue = createSqlForSortKeyAfterCursorValue(seekKey)
+    const seekKeyAfterCursor = createSqlForSeekKeyAfterCursor(seekKey)
     if (laterSeekKeys.length === 0) {
-        return sortKeyAfterCursorValue
+        return seekKeyAfterCursor
     }
-    const sortKeyEqualToCursorValue = createSqlForSortKeyEqualToCursorValue(seekKey)
-    const laterSortKeysAfterCursor = createSqlForCursorConditionInWhereClause(laterSeekKeys)
-    return `(${sortKeyAfterCursorValue}) OR ((${sortKeyEqualToCursorValue}) AND (${laterSortKeysAfterCursor}))`
+    const seekKeyEqualToCursor = createSqlForSeekKeyEqualToCursor(seekKey)
+    const laterSeekKeysAfterCursor = createSqlForCursorConditionInWhereClause(laterSeekKeys)
+    return `(${seekKeyAfterCursor}) OR ((${seekKeyEqualToCursor}) AND (${laterSeekKeysAfterCursor}))`
 }
 
-function createSqlForSortKeyEqualToCursorValue({ expression: { sql, alias }, startAfterValue }: SeekKey): string {
+function createSqlForSeekKeyEqualToCursor({ expression: { sql, alias }, startAfterValue }: SeekKey): string {
     return isNil(startAfterValue) ? `${sql} IS NULL` : `${sql} = :${alias}`
 }
 
-function createSqlForSortKeyAfterCursorValue({ expression: { sql, order, emptyValues, alias }, startAfterValue }: SeekKey): string {
-    const hasLaterValue = `${sql} ${getOrderOperator(order)} :${alias}`
+function createSqlForSeekKeyAfterCursor({ expression: { sql, order, emptyValues, alias }, startAfterValue }: SeekKey): string {
+    const laterThanCursorSql = `${sql} ${getOrderOperator(order)} :${alias}`
     if (isNil(emptyValues)) {
-        return hasLaterValue
+        return laterThanCursorSql
     }
     switch (emptyValues) {
         case EmptyValues.FIRST:
-            return isNil(startAfterValue) ? `${sql} IS NOT NULL` : hasLaterValue
+            return isNil(startAfterValue) ? `${sql} IS NOT NULL` : laterThanCursorSql
         case EmptyValues.LAST:
-            return isNil(startAfterValue) ? 'FALSE' : `${hasLaterValue} OR ${sql} IS NULL`
+            return isNil(startAfterValue) ? 'FALSE' : `${laterThanCursorSql} OR ${sql} IS NULL`
     }
 }
 

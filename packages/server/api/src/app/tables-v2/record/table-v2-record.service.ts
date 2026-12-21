@@ -10,7 +10,7 @@ import { TablesAccess, tablesV2TransactionsHelper } from '../store/tables-v2-tra
 import { tableV2LimitsHooks } from '../table/table-v2-limits-hooks'
 import { tableV2WebhookService } from '../table/table-v2-webhook.service'
 import { tableV2Service } from '../table/table-v2.service'
-import { tableV2Errors } from '../table-v2-errors'
+import { ListRequestPart, tableV2Errors } from '../table-v2-errors'
 import { recordCursor, RecordSortKey } from './record-cursor'
 import { recordFilters } from './record-filters'
 import { recordValues } from './record-values'
@@ -34,14 +34,14 @@ function assertEveryRecordFound({ recordIds, rows }: { recordIds: string[], rows
     }
 }
 
-function sortWithInternalFieldIds({ sort, fields }: { sort: TableV2SortKey[], fields: TableV2Field[] }): RecordSortKey[] {
+function resolveSortKeys({ sort, fields }: { sort: TableV2SortKey[], fields: TableV2Field[] }): RecordSortKey[] {
     const sortedFieldExternalIds = sort.map((key) => key.fieldExternalId)
     const repeatedFieldExternalId = sortedFieldExternalIds.find((externalId, index) => sortedFieldExternalIds.indexOf(externalId) !== index)
     if (!isNil(repeatedFieldExternalId)) {
         throw tableV2Errors.invalidListRequest(`The sort names the Field "${repeatedFieldExternalId}" more than once.`)
     }
     return sort.map((key) => {
-        const field = getFieldByExternalIdOrThrow({ fields, externalId: key.fieldExternalId })
+        const field = getFieldByExternalIdOrThrow({ fields, externalId: key.fieldExternalId, requestPart: ListRequestPart.SORT })
         return { fieldExternalId: key.fieldExternalId, fieldId: field.id, type: field.type, order: key.order }
     })
 }
@@ -54,14 +54,14 @@ function pickReturnedFields({ fieldExternalIds, fields }: { fieldExternalIds: st
     if (fieldExternalIds.length > maxFields) {
         throw tableV2Errors.invalidListRequest(`Send at most ${maxFields} Field ids in fieldExternalIds.`)
     }
-    const requestedFieldIdsToBeInResponse = new Set(fieldExternalIds.map((externalId) => getFieldByExternalIdOrThrow({ fields, externalId }).id))
+    const requestedFieldIdsToBeInResponse = new Set(fieldExternalIds.map((externalId) => getFieldByExternalIdOrThrow({ fields, externalId, requestPart: ListRequestPart.FIELD_EXTERNAL_IDS }).id))
     return fields.filter((field) => requestedFieldIdsToBeInResponse.has(field.id))
 }
 
-function getFieldByExternalIdOrThrow({ fields, externalId }: { fields: TableV2Field[], externalId: string }): TableV2Field {
+function getFieldByExternalIdOrThrow({ fields, externalId, requestPart }: { fields: TableV2Field[], externalId: string, requestPart: ListRequestPart }): TableV2Field {
     const field = fields.find((candidate) => candidate.externalId === externalId)
     if (isNil(field)) {
-        throw tableV2Errors.invalidListRequest(`The Field "${externalId}" is not in this Table.`)
+        throw tableV2Errors.fieldNotInTable({ requestPart, fieldExternalId: externalId })
     }
     return field
 }
@@ -164,22 +164,22 @@ export const tableV2RecordService = {
             operation: async (manager) => {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
                 const returnFields = pickReturnedFields({ fieldExternalIds, fields })
-                const sortWithFieldIds = sortWithInternalFieldIds({ sort, fields })
-                const position = isNil(cursor) ? null : recordCursor.decode({ encodedCursor: cursor, request: { tableExternalId, sort: sortWithFieldIds } })
+                const sortKeys = resolveSortKeys({ sort, fields })
+                const position = isNil(cursor) ? null : recordCursor.decode({ encodedCursor: cursor, request: { tableExternalId, sort: sortKeys } })
                 const { data: pageRows, error } = await tryCatch(() => dataTableDml.listRows({
                     manager,
                     tableId: table.id,
                     fields,
                     returnFields,
                     filters: recordFilters.validateAndCast({ filters, fields }),
-                    sort: sortWithFieldIds,
+                    sort: sortKeys,
                     position,
                     limit: limit + 1,
                 }))
                 if (error !== null) {
                     throw !isNil(position) && tableV2Errors.isDataException(error) ? tableV2Errors.invalidCursor() : error
                 }
-                const page = recordCursor.toPage({ pageRows, limit, position, tableExternalId, sort: sortWithFieldIds })
+                const page = recordCursor.toPage({ pageRows, limit, position, tableExternalId, sort: sortKeys })
                 return paginationHelper.createPage(recordValues.keyFieldValuesByFieldExternalId({ rows: page.rows, fields: returnFields }), page.cursor)
             },
         })

@@ -26,13 +26,13 @@ describe('dataTableCursor.buildCursorCondition', () => {
         })
 
         expect(condition.sql).toBe(
-            `(${amount} > :${amountAlias} OR ${amount} IS NULL) OR ((${amount} = :${amountAlias}) AND `
+            `(${amount} > :${amountAlias}) OR ((${amount} = :${amountAlias}) AND `
             + `((${due} < :${dueAlias} OR ${due} IS NULL) OR ((${due} = :${dueAlias}) AND (r."seq" > :${seqAlias}))))`,
         )
         expect(condition.parameters).toEqual({ [amountAlias]: '10', [dueAlias]: '2026-01-01', [seqAlias]: '5' })
     })
 
-    it('seeks past empty start values: empty values come last in both orders', () => {
+    it('seeks past empty start values: empty values come first when ascending and last when descending', () => {
         const condition = dataTableCursor.buildCursorCondition({
             sort,
             orderByExpressions,
@@ -40,8 +40,21 @@ describe('dataTableCursor.buildCursorCondition', () => {
         })
 
         expect(condition.sql).toBe(
-            `(FALSE) OR ((${amount} IS NULL) AND `
+            `(${amount} IS NOT NULL) OR ((${amount} IS NULL) AND `
             + `((FALSE) OR ((${due} IS NULL) AND (r."seq" > :${seqAlias}))))`,
+        )
+    })
+
+    it('seeks back on a previous page with each order and its empty values reversed', () => {
+        const condition = dataTableCursor.buildCursorCondition({
+            sort,
+            orderByExpressions: dataTableOrder.buildOrderByExpressions({ sort, pageDirection: PageDirection.PREVIOUS }),
+            startAfterValues: { fieldValues: { [amountId]: '10', [dueId]: '2026-01-01' }, created: null, seq: '5' },
+        })
+
+        expect(condition.sql).toBe(
+            `(${amount} < :${amountAlias} OR ${amount} IS NULL) OR ((${amount} = :${amountAlias}) AND `
+            + `((${due} > :${dueAlias}) OR ((${due} = :${dueAlias}) AND (r."seq" < :${seqAlias}))))`,
         )
     })
 })

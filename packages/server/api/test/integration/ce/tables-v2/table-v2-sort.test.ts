@@ -16,21 +16,21 @@ afterAll(async () => {
 })
 
 describe('Tables v2 record sort, fieldExternalIds and cursor', () => {
-    it('sorts each Field type with empty values last in both orders', async () => {
+    it('sorts each Field type with empty values first when ascending and last when descending', async () => {
         const ctx = await setupTable()
 
-        expect(await names({ ctx, body: { sort: [{ fieldExternalId: 'name', order: TableV2SortOrder.ASC }] } })).toEqual(['ann', 'bob', 'carl', 'dan', '', null])
+        expect(await names({ ctx, body: { sort: [{ fieldExternalId: 'name', order: TableV2SortOrder.ASC }] } })).toEqual(['', null, 'ann', 'bob', 'carl', 'dan'])
         expect(await names({ ctx, body: { sort: [{ fieldExternalId: 'name', order: TableV2SortOrder.DESC }] } })).toEqual(['dan', 'carl', 'bob', 'ann', '', null])
-        expect(await names({ ctx, body: { sort: [{ fieldExternalId: 'amount', order: TableV2SortOrder.ASC }] } })).toEqual(['carl', 'ann', 'dan', 'bob', '', null])
+        expect(await names({ ctx, body: { sort: [{ fieldExternalId: 'amount', order: TableV2SortOrder.ASC }] } })).toEqual(['', null, 'carl', 'ann', 'dan', 'bob'])
         expect(await names({ ctx, body: { sort: [{ fieldExternalId: 'amount', order: TableV2SortOrder.DESC }] } })).toEqual(['bob', 'dan', 'ann', 'carl', '', null])
-        expect(await names({ ctx, body: { sort: [{ fieldExternalId: 'due', order: TableV2SortOrder.ASC }] } })).toEqual(['bob', 'ann', 'dan', 'carl', '', null])
+        expect(await names({ ctx, body: { sort: [{ fieldExternalId: 'due', order: TableV2SortOrder.ASC }] } })).toEqual(['', null, 'bob', 'ann', 'dan', 'carl'])
         expect(await names({ ctx, body: { sort: [{ fieldExternalId: 'at', order: TableV2SortOrder.DESC }] } })).toEqual(['ann', 'carl', 'dan', 'bob', '', null])
     })
 
     it('sorts a Dropdown by option order, not by option text', async () => {
         const ctx = await setupTable()
 
-        expect(await names({ ctx, body: { sort: [{ fieldExternalId: 'status', order: TableV2SortOrder.ASC }] } })).toEqual(['ann', 'dan', 'bob', 'carl', '', null])
+        expect(await names({ ctx, body: { sort: [{ fieldExternalId: 'status', order: TableV2SortOrder.ASC }] } })).toEqual(['', null, 'ann', 'dan', 'bob', 'carl'])
         expect(await names({ ctx, body: { sort: [{ fieldExternalId: 'status', order: TableV2SortOrder.DESC }] } })).toEqual(['carl', 'bob', 'ann', 'dan', '', null])
     })
 
@@ -39,8 +39,8 @@ describe('Tables v2 record sort, fieldExternalIds and cursor', () => {
         const query = { projectId: ctx.project.id }
         await ctx.post('/v1/tables-v2/orders/records', { records: [{ fields: { name: 'eve', status: 'Open' } }, { fields: { name: 'abe', status: 'Open' } }] }, { query })
 
-        expect(await names({ ctx, body: { sort: [{ fieldExternalId: 'status', order: TableV2SortOrder.ASC }] } })).toEqual(['ann', 'dan', 'eve', 'abe', 'bob', 'carl', '', null])
-        expect(await names({ ctx, body: { sort: [{ fieldExternalId: 'status', order: TableV2SortOrder.ASC }, { fieldExternalId: 'name', order: TableV2SortOrder.DESC }] } })).toEqual(['eve', 'dan', 'ann', 'abe', 'bob', 'carl', '', null])
+        expect(await names({ ctx, body: { sort: [{ fieldExternalId: 'status', order: TableV2SortOrder.ASC }] } })).toEqual(['', null, 'ann', 'dan', 'eve', 'abe', 'bob', 'carl'])
+        expect(await names({ ctx, body: { sort: [{ fieldExternalId: 'status', order: TableV2SortOrder.ASC }, { fieldExternalId: 'name', order: TableV2SortOrder.DESC }] } })).toEqual(['', null, 'eve', 'dan', 'ann', 'abe', 'bob', 'carl'])
     })
 
     it('returns only the Fields in fieldExternalIds, and every one of them', async () => {
@@ -130,6 +130,21 @@ describe('Tables v2 record sort, fieldExternalIds and cursor', () => {
         }
     })
 
+    it('names the part of the request that holds an unknown Field', async () => {
+        const ctx = await setupTable()
+        const requests = [
+            { body: { filters: { operator: 'and', items: [{ fieldExternalId: 'missing', operator: TableV2FilterOperator.EXISTS }] } }, message: 'filter: the Field "missing" is not in this Table.' },
+            { body: { sort: [{ fieldExternalId: 'missing', order: TableV2SortOrder.ASC }] }, message: 'sort: the Field "missing" is not in this Table.' },
+            { body: { fieldExternalIds: ['name', 'missing'] }, message: 'fieldExternalIds: the Field "missing" is not in this Table.' },
+        ]
+
+        for (const { body, message } of requests) {
+            const response = await list({ ctx, body })
+            expect({ body, status: response.statusCode, code: response.json().code, message: response.json().params.message })
+                .toEqual({ body, status: StatusCodes.BAD_REQUEST, code: ErrorCode.TABLES_INVALID_LIST_REQUEST, message })
+        }
+    })
+
     it('returns only id, created, updated and the asked Fields when it sorts by a Field it does not return', async () => {
         const ctx = await setupTable()
 
@@ -170,6 +185,10 @@ describe('Tables v2 record sort, fieldExternalIds and cursor', () => {
         const nameSort = [{ fieldExternalId: 'name', order: TableV2SortOrder.ASC }]
         const first = await list({ ctx, body: { sort: amountSort, limit: 2 } })
         const cursor: string = first.json().next
+        const firstOfName = await list({ ctx, body: { sort: nameSort, limit: 3 } })
+        const nameCursor: string = firstOfName.json().next
+        const firstUnsorted = await list({ ctx, body: { limit: 2 } })
+        const unsortedCursor: string = firstUnsorted.json().next
         const unusable = [
             { cursor: 'not-a-cursor', sort: amountSort },
             { cursor, sort: nameSort },
@@ -177,6 +196,10 @@ describe('Tables v2 record sort, fieldExternalIds and cursor', () => {
             { cursor: editCursor({ cursor, edit: (cursorParam) => ({ ...cursorParam, sort: [{ ...amountSort[0], value: 'abc' }] }) }), sort: amountSort },
             { cursor: editCursor({ cursor, edit: (cursorParam) => ({ ...cursorParam, seq: undefined }) }), sort: amountSort },
             { cursor: editCursor({ cursor, edit: (cursorParam) => ({ ...cursorParam, sort: [{ ...amountSort[0] }] }) }), sort: amountSort },
+            { cursor: editCursor({ cursor, edit: (cursorParam) => ({ ...cursorParam, seq: '1\u0000' }) }), sort: amountSort },
+            { cursor: editCursor({ cursor: nameCursor, edit: (cursorParam) => ({ ...cursorParam, sort: [{ ...nameSort[0], value: 'bob\u0000' }] }) }), sort: nameSort },
+            { cursor: editCursor({ cursor: unsortedCursor, edit: (cursorParam) => ({ ...cursorParam, created: '2026-01-01 10:00 Mars/Olympus' }) }) },
+            { cursor: editCursor({ cursor: unsortedCursor, edit: (cursorParam) => ({ ...cursorParam, created: '2026-01-01 10:00+99:00' }) }) },
         ]
 
         for (const body of unusable) {

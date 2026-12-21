@@ -1,4 +1,4 @@
-import { ActivepiecesError, ErrorCode, isNil } from '@activepieces/shared'
+import { ActivepiecesError, ErrorCode } from '@activepieces/shared'
 import { QueryFailedError } from 'typeorm'
 
 function toTableV2Error({ error, duplicateMessage }: ToTableV2ErrorParams): unknown {
@@ -61,12 +61,15 @@ function tableNotFound(externalId: string): ActivepiecesError {
 }
 
 function isDataException(error: unknown): boolean {
-    const code = postgresCodeOf(error)
-    return !isNil(code) && DATA_EXCEPTION_CODES.includes(code)
+    return postgresCodeOf(error)?.startsWith(DATA_EXCEPTION_CLASS) ?? false
 }
 
 function invalidListRequest(message: string): ActivepiecesError {
     return new ActivepiecesError({ code: ErrorCode.TABLES_INVALID_LIST_REQUEST, params: { message } })
+}
+
+function fieldNotInTable({ requestPart, fieldExternalId }: FieldNotInTableParams): ActivepiecesError {
+    return invalidListRequest(`${requestPart}: the Field "${fieldExternalId}" is not in this Table.`)
 }
 
 function invalidCursor(): ActivepiecesError {
@@ -84,10 +87,7 @@ const LOCK_NOT_AVAILABLE = '55P03'
 const TOO_MANY_COLUMNS = '54011'
 const UNIQUE_VIOLATION = '23505'
 const QUERY_CANCELED = '57014'
-const INVALID_TEXT_REPRESENTATION = '22P02'
-const NUMERIC_VALUE_OUT_OF_RANGE = '22003'
-const INVALID_DATETIME_FORMAT = '22007'
-const DATETIME_FIELD_OVERFLOW = '22008'
+const DATA_EXCEPTION_CLASS = '22'
 
 export const tableV2Errors = {
     toTableV2Error,
@@ -96,12 +96,22 @@ export const tableV2Errors = {
     tableNotFound,
     isDataException,
     invalidListRequest,
+    fieldNotInTable,
     invalidCursor,
 }
 
-export const DATA_EXCEPTION_CODES = [INVALID_TEXT_REPRESENTATION, NUMERIC_VALUE_OUT_OF_RANGE, INVALID_DATETIME_FORMAT, DATETIME_FIELD_OVERFLOW]
+export enum ListRequestPart {
+    FILTER = 'filter',
+    SORT = 'sort',
+    FIELD_EXTERNAL_IDS = 'fieldExternalIds',
+}
 
 type ToTableV2ErrorParams = {
     error: unknown
     duplicateMessage: string
+}
+
+type FieldNotInTableParams = {
+    requestPart: ListRequestPart
+    fieldExternalId: string
 }
