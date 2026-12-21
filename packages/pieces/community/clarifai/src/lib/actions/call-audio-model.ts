@@ -6,13 +6,12 @@ import {
   cleanMultiOutputResponse,
   fileToInput,
 } from '../common';
-import { Data } from 'clarifai-nodejs-grpc/proto/clarifai/api/resources_pb';
 
 export const audioToTextModelPredictAction = createAction({
   auth: clarifaiAuth,
   name: 'audio_text_model',
   classification: 'READ',
-  description: 'Call a audio to text AI model',
+  description: 'Transcribe an audio file with a Clarifai model.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -23,8 +22,9 @@ export const audioToTextModelPredictAction = createAction({
   props: {
     modelUrl: CommonClarifaiProps.modelUrl,
     file: Property.File({
-      description: 'URL or base64 bytes of the audio to classify',
-      displayName: 'Input URL or bytes',
+      description: 'The audio to transcribe, as a URL or file.',
+      displayName: 'Audio',
+      placeholder: 'https://example.com/recording.mp3',
       required: true,
     }),
   },

@@ -6,13 +6,12 @@ import {
   cleanMultiOutputResponse,
   fileToInput,
 } from '../common';
-import { Data } from 'clarifai-nodejs-grpc/proto/clarifai/api/resources_pb';
 
 export const visualClassifierModelPredictAction = createAction({
   auth: clarifaiAuth,
   name: 'visual_classifier_model',
   classification: 'READ',
-  description: 'Call an visual classifier AI model to recognize concepts',
+  description: 'Recognize concepts in an image or video with a Clarifai model.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -23,8 +22,9 @@ export const visualClassifierModelPredictAction = createAction({
   props: {
     modelUrl: CommonClarifaiProps.modelUrl,
     file: Property.File({
-      description: 'URL or base64 bytes of the image or video to classify',
-      displayName: 'Input URL or bytes',
+      description: 'The image or video to classify, as a URL or file.',
+      displayName: 'Image or Video',
+      placeholder: 'https://samples.clarifai.com/metro-north.jpg',
       required: true,
     }),
   },
@@ -47,7 +47,7 @@ export const imageToTextModelPredictAction = createAction({
   auth: clarifaiAuth,
   name: 'image_text_model',
   classification: 'READ',
-  description: 'Call an image to text AI model',
+  description: 'Describe an image in words with a Clarifai model.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -58,8 +58,9 @@ export const imageToTextModelPredictAction = createAction({
   props: {
     modelUrl: CommonClarifaiProps.modelUrl,
     file: Property.File({
-      description: 'URL or base64 bytes of the image to classify',
-      displayName: 'Input URL or bytes',
+      description: 'The image to describe, as a URL or file.',
+      displayName: 'Image',
+      placeholder: 'https://samples.clarifai.com/metro-north.jpg',
       required: true,
     }),
   },
@@ -70,7 +71,7 @@ export const imageToTextModelPredictAction = createAction({
     const input = fileToInput(file);
 
     const outputs = await callClarifaiModel({
-      auth: auth.secret_text  ,
+      auth: auth.secret_text,
       modelUrl,
       input,
     });
