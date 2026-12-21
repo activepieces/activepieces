@@ -13,7 +13,6 @@ import {
 } from '@tanstack/react-query';
 
 import { flagsHooks } from '@/hooks/flags-hooks';
-import { platformHooks } from '@/hooks/platform-hooks';
 
 import { embedSubdomainApi } from '../api/embed-subdomain-api';
 
@@ -23,12 +22,11 @@ export const embedSubdomainKeys = {
 
 export const embedSubdomainQueries = {
   useEmbedSubdomain: () => {
-    const { platform } = platformHooks.useCurrentPlatform();
     const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
     return useQuery<EmbedSubdomain | null>({
       queryKey: embedSubdomainKeys.current,
       queryFn: () => embedSubdomainApi.get(),
-      enabled: platform.plan.embeddingEnabled && edition === ApEdition.CLOUD,
+      enabled: edition === ApEdition.CLOUD,
       refetchInterval: (query) => {
         const data = query.state.data;
         if (data?.status === EmbedSubdomainStatus.PENDING_VERIFICATION) {
@@ -82,6 +80,18 @@ export const embedSubdomainMutations = {
           verb: 'saved',
           name: saved.hostname,
         }),
+      },
+    });
+  },
+  useRemove: () => {
+    const queryClient = useQueryClient();
+    return useMutation({
+      mutationFn: () => embedSubdomainApi.remove(),
+      onSuccess: () => {
+        queryClient.invalidateQueries({
+          queryKey: embedSubdomainKeys.current,
+        });
+        queryClient.invalidateQueries({ queryKey: flagsHooks.queryKey });
       },
     });
   },
