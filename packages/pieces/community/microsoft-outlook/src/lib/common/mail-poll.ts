@@ -6,6 +6,7 @@ const POLL_CURSOR_KEY = 'pollCursor';
 const LEGACY_LAST_POLL_KEY = 'lastPoll';
 const PAGE_SIZE = 50;
 const FUTURE_SKEW_MS = 60 * 60 * 1000;
+const MAX_PAGES = 20;
 
 function messageEpoch({ message, timeField }: { message: Message; timeField: MailTimeField }): number {
 	const value = message[timeField];
@@ -123,6 +124,7 @@ async function fetchNewMessages({
 
 	const latestAllowed = Date.now() + FUTURE_SKEW_MS;
 	const unseen = new Map<string, Message>();
+	let pages = 0;
 	for (;;) {
 		for (const message of response.value as Message[]) {
 			if (isNil(message.id) || unseen.has(message.id)) {
@@ -137,7 +139,8 @@ async function fetchNewMessages({
 			}
 		}
 		const nextLink = response['@odata.nextLink'];
-		if (unseen.size >= maxMessages || isNil(nextLink) || response.value.length === 0) {
+		pages += 1;
+		if (unseen.size >= maxMessages || isNil(nextLink) || pages >= MAX_PAGES) {
 			break;
 		}
 		response = await client.api(nextLink).get();
@@ -172,6 +175,7 @@ async function sampleMessages({
 	const sample: Message[] = [];
 	const seen = new Set<string>();
 	let scanned = 0;
+	let pages = 0;
 	for (;;) {
 		for (const message of response.value as Message[]) {
 			scanned += 1;
@@ -184,11 +188,12 @@ async function sampleMessages({
 			}
 		}
 		const nextLink = response['@odata.nextLink'];
+		pages += 1;
 		if (
 			sample.length >= sampleSize ||
 			scanned >= maxMessages ||
 			isNil(nextLink) ||
-			response.value.length === 0
+			pages >= MAX_PAGES
 		) {
 			break;
 		}
