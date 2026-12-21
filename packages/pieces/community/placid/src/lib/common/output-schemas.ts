@@ -2,10 +2,12 @@ import { OutputSchema } from '@activepieces/pieces-framework';
 
 type Fields = OutputSchema['fields'];
 
-const renderFields = ({ urlKey, urlLabel }: { urlKey: string; urlLabel: string }): Fields => [
+const renderFields = ({ urlKey, urlLabel, extra }: { urlKey: string; urlLabel: string; extra: Fields }): Fields => [
 	{ key: 'id', label: 'ID' },
+	{ key: 'type', label: 'Type', description: 'image, pdf or video.' },
 	{ key: 'status', label: 'Status', description: 'queued, finished or error.' },
 	{ key: urlKey, label: urlLabel, format: 'url', description: 'Empty until status is finished.' },
+	{ key: 'transfer_url', label: 'Transfer URL', format: 'url', description: 'Set only when the render was transferred to your own storage.' },
 	{ key: 'polling_url', label: 'Polling URL', format: 'url' },
 	{ key: 'error_code', label: 'Error Code' },
 	{ key: 'error_message', label: 'Error Message' },
@@ -17,7 +19,7 @@ const renderFields = ({ urlKey, urlLabel }: { urlKey: string; urlLabel: string }
 			{ key: 'message', label: 'Message' },
 		],
 	},
-	{ key: 'errors', label: 'Errors' },
+	...extra,
 	{ key: 'passthrough', label: 'Passthrough' },
 ];
 
@@ -42,9 +44,18 @@ const deletedFields: Fields = [
 ];
 
 export const placidSchemas = {
-	image: { fields: renderFields({ urlKey: 'image_url', urlLabel: 'Image URL' }) },
-	pdf: { fields: renderFields({ urlKey: 'pdf_url', urlLabel: 'PDF URL' }) },
-	video: { fields: renderFields({ urlKey: 'video_url', urlLabel: 'Video URL' }) },
+	image: { fields: renderFields({ urlKey: 'image_url', urlLabel: 'Image URL', extra: [{ key: 'errors', label: 'Errors' }] }) },
+	pdf: { fields: renderFields({ urlKey: 'pdf_url', urlLabel: 'PDF URL', extra: [] }) },
+	video: {
+		fields: renderFields({
+			urlKey: 'video_url',
+			urlLabel: 'Video URL',
+			extra: [
+				{ key: 'status_display', label: 'Status Text' },
+				{ key: 'srt_files', label: 'Subtitle Files' },
+			],
+		}),
+	},
 	template: { fields: templateFields },
 	templates: {
 		fields: [
