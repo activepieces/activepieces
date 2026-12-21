@@ -41,6 +41,10 @@ function knownToolName({ toolName, registry }: { toolName: string | undefined, r
     return toolName !== undefined && (toolName in registry || TOOL_ALIASES[toolName] !== undefined) ? toolName : undefined
 }
 
+function hasFlatArgs(call: Record<string, unknown>): boolean {
+    return flatArgKeys(call).length > 0
+}
+
 async function applyRules<T>({ call, registry, check, pending, fired, aliased }: {
     call: LazyCall
     registry: ToolSet
@@ -75,16 +79,20 @@ function aliasTool({ call, registry }: RuleInput): LazyCall | undefined {
 }
 
 function flatArgs({ call }: RuleInput): LazyCall | undefined {
-    if ('input' in call) {
-        return undefined
-    }
-    const argKeys = Object.keys(call).filter((key) => key !== 'tool' && !isTitleKey(key))
+    const argKeys = flatArgKeys(call)
     if (argKeys.length === 0) {
         return undefined
     }
     const outer = Object.fromEntries(Object.entries(call).filter(([key]) => !argKeys.includes(key)))
     const input = Object.fromEntries(Object.entries(call).filter(([key]) => argKeys.includes(key)))
     return { ...outer, tool: call.tool, input }
+}
+
+function flatArgKeys(call: Record<string, unknown>): string[] {
+    if ('input' in call) {
+        return []
+    }
+    return Object.keys(call).filter((key) => key !== 'tool' && !isTitleKey(key))
 }
 
 function unwrapInput({ call }: RuleInput): LazyCall | undefined {
@@ -195,7 +203,7 @@ const RULES: readonly RepairRule[] = [
     { name: 'hoist_item_keys', rewrite: hoistItemKeys },
 ]
 
-export const lazyCallRepair = { repair, unknownToolHint, undeclaredKeys, strictProperties, inputSchemaOf, knownToolName }
+export const lazyCallRepair = { repair, unknownToolHint, undeclaredKeys, strictProperties, inputSchemaOf, knownToolName, hasFlatArgs }
 
 type LazyCall = Record<string, unknown> & { tool: string }
 

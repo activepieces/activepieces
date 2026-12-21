@@ -239,6 +239,9 @@ async function checkLazyCall({ value, registry, canAffordPaidTool }: { value: un
         const undeclaredNote = undeclared.length === 0 ? '' : `\nKeys this tool does not take: ${undeclared.join(', ')}.`
         return rejection({ reason: 'invalid_input', message: `Invalid input for "${toolName}": ${inner.error.message}${undeclaredNote}\nInput schema: ${JSON.stringify(await jsonSchemaOf(target))}` })
     }
+    if (lazyCallRepair.hasFlatArgs(call)) {
+        return rejection({ reason: 'bad_shape', message: `${LAZY_CALL_SHAPE} Put tool arguments inside \`input\`, not at the top level.` })
+    }
     return { success: true, value: { ...parsed.data, input: inner.value } }
 }
 

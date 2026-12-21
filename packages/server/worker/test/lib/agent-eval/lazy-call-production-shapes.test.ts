@@ -46,6 +46,7 @@ function productionTools(): ToolSet {
         ap_flow_structure: tool({ description: 'Read a flow.', inputSchema: mcp('flowId'), execute }),
         ap_web_search: tool({ description: 'Search the web.', inputSchema: z.object({ ...cardTitleFields, query: z.string() }), execute }),
         ap_fetch_url: tool({ description: 'Fetch a page.', inputSchema: z.object({ ...cardTitleFields, url: z.string() }), execute }),
+        ap_list_flows: tool({ description: 'List flows.', inputSchema: z.object({ ...cardTitleFields, status: z.enum(['ENABLED', 'DISABLED']).optional(), limit: z.number().optional() }), execute }),
         ap_execute_action: tool({
             description: 'Run a piece action.',
             inputSchema: z.object({
@@ -90,6 +91,7 @@ const REPAIRED: RepairedShape[] = [
     { name: 'ap_web_search called with a one-item queries list', value: { tool: 'ap_web_search', input: { queries: ['crm pricing'] } }, tool: 'ap_web_search', input: { query: 'crm pricing' }, rules: ['alias_key'] },
     { name: 'ap_web_search called flat with searchQuery', value: { tool: 'ap_web_search', searchQuery: 'crm pricing', ...TITLES }, tool: 'ap_web_search', input: { query: 'crm pricing' }, rules: ['flat_args', 'alias_key'] },
     { name: 'ap_fetch_url called flat', value: { tool: 'ap_fetch_url', url: 'https://example.com/pricing', ...TITLES }, tool: 'ap_fetch_url', input: { url: 'https://example.com/pricing' }, rules: ['flat_args'] },
+    { name: 'ap_list_flows called flat with optional filters', value: { tool: 'ap_list_flows', status: 'ENABLED', limit: 5, ...TITLES }, tool: 'ap_list_flows', input: { status: 'ENABLED', limit: 5 }, rules: ['flat_args'] },
     { name: 'ap_get_flow, a tool that does not exist', value: { tool: 'ap_get_flow', input: { flowId: 'flow_1' }, ...TITLES }, tool: 'ap_flow_structure', input: { flowId: 'flow_1' }, rules: ['alias_tool'] },
     {
         name: 'card titles and the arguments nested inside input',
@@ -143,6 +145,7 @@ const REJECTED: RejectedShape[] = [
 const UNTOUCHED: UntouchedShape[] = [
     { name: 'a valid ap_explore_data call whose own input holds an input key', value: { tool: 'ap_explore_data', input: { pieceName: '@activepieces/piece-google-sheets', actionName: 'get_rows', input: { input: 1 } }, ...TITLES } },
     { name: 'a valid ap_get_run call', value: { tool: 'ap_get_run', input: { flowRunId: 'run_1' }, ...TITLES } },
+    { name: 'an ap_list_flows call with only titles', value: { tool: 'ap_list_flows', ...TITLES } },
 ]
 
 type ValidationResult = Awaited<ReturnType<NonNullable<ReturnType<typeof asSchema>['validate']>>>

@@ -577,6 +577,26 @@ describe('ap_lazy_tool repairs', () => {
         expect(onLazyCallOutcome).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'repaired', rules: ['flat_args'] }))
     })
 
+    it('preserves flat arguments for a tool whose inputs are all optional, and rejects invalid ones instead of dropping them', async () => {
+        const { surface, ran, onLazyCallOutcome } = repairSurface()
+        const checked = await validateAndRun({ surface, value: { tool: 'ap_list_flows', status: 'ENABLED', limit: 5, title: 'Enabled flows' } })
+        expect(checked).toMatchObject({ success: true, value: { tool: 'ap_list_flows', title: 'Enabled flows', input: { status: 'ENABLED', limit: 5 } } })
+        expect(ran).toHaveBeenCalledWith('ap_list_flows', expect.objectContaining({ status: 'ENABLED', limit: 5 }))
+        expect(onLazyCallOutcome).toHaveBeenCalledWith({ tool: 'ap_list_flows', outcome: 'repaired', rules: ['flat_args'], reason: 'bad_shape', fitCount: undefined })
+
+        ran.mockClear()
+        onLazyCallOutcome.mockClear()
+        const rejected = await validateAndRun({ surface, value: { tool: 'ap_list_flows', status: 'BROKEN', limit: 5 } })
+        expect(rejected.success).toBe(false)
+        expect(ran).not.toHaveBeenCalled()
+        expect(onLazyCallOutcome).toHaveBeenCalledWith(expect.objectContaining({ tool: 'ap_list_flows', outcome: 'rejected', rules: ['flat_args'], reason: 'bad_shape' }))
+
+        onLazyCallOutcome.mockClear()
+        const empty = await validateWrapped({ surface, value: { tool: 'ap_list_flows', title: 'All flows' } })
+        expect(empty).toMatchObject({ success: true, value: { tool: 'ap_list_flows', title: 'All flows', input: {} } })
+        expect(onLazyCallOutcome).not.toHaveBeenCalled()
+    })
+
     it('moves flat arguments into input, then renames an aliased key', async () => {
         const { surface, onLazyCallOutcome } = repairSurface()
         const checked = await validateWrapped({ surface, value: { tool: 'ap_web_search', searchQuery: 'pricing' } })
@@ -720,6 +740,11 @@ function repairTools(ran: (name: string, input: unknown) => void): ToolSet {
             description: 'List across projects.',
             inputSchema: z.object({ ...cardTitleFields, resource: z.enum(['flows', 'tables', 'runs', 'connections']), status: z.string().optional() }),
             execute: executeAs('ap_list_across_projects'),
+        }),
+        ap_list_flows: tool({
+            description: 'List flows.',
+            inputSchema: z.object({ ...cardTitleFields, status: z.enum(['ENABLED', 'DISABLED']).optional(), limit: z.number().optional() }),
+            execute: executeAs('ap_list_flows'),
         }),
     }
 }
