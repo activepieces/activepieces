@@ -24,6 +24,13 @@ export const sftpAuth = PieceAuth.CustomAuth({
       defaultValue: false,
       required: false,
     }),
+    implicit_tls: Property.Checkbox({
+      displayName: 'Implicit TLS',
+      description:
+        'FTPS only. Turn on for servers that expect TLS from the first byte, usually on port 990. Leave off for servers that switch to TLS after connecting (AUTH TLS), which most FTPS servers do.',
+      defaultValue: false,
+      required: false,
+    }),
     allow_anonymous_login: Property.Checkbox({
       displayName: 'Allow Anonymous Login',
       description:
