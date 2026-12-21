@@ -52,12 +52,11 @@ export const newVisitTrigger = createTrigger({
       start: state.cursor ?? { after: undefined, skip: 0 },
       deadline: Date.now() + POLL_BUDGET_MS,
     });
-    const seen = new Set(state.seen);
-    const fresh = visits.filter((visit) => !seen.has(visitId(visit) ?? 0)).sort((a, b) => (visitId(a) ?? 0) - (visitId(b) ?? 0));
+    const fresh = visits.filter((visit) => !inRanges({ ranges: state.seen, id: visitId(visit) ?? 0 })).sort((a, b) => (visitId(a) ?? 0) - (visitId(b) ?? 0));
     const readIds = visits.map((visit) => visitId(visit) ?? 0);
     const nextState: PollState = complete
-      ? { lastIdVisit: [...readIds, ...state.seen].reduce((max, id) => Math.max(max, id), state.lastIdVisit), cursor: undefined, seen: [] }
-      : { lastIdVisit: state.lastIdVisit, cursor, seen: [...new Set([...state.seen, ...readIds])].slice(-MAX_SEEN) };
+      ? { lastIdVisit: [...readIds, ...state.seen.map(([, end]) => end)].reduce((max, id) => Math.max(max, id), state.lastIdVisit), cursor: undefined, seen: [] }
+      : { lastIdVisit: state.lastIdVisit, cursor, seen: addToRanges({ ranges: state.seen, ids: readIds }) };
     await context.store.put(STORE_KEY, nextState);
     return fresh.map(matomoUtils.toVisit);
   },
@@ -86,6 +85,21 @@ async function collectVisits({ auth, siteId, afterId, start, deadline }: Collect
     cursor = nextCursor({ cursor, visits });
   }
   return { visits: [...byId.values()], complete: false, cursor };
+}
+
+function inRanges({ ranges, id }: { ranges: IdRange[]; id: number }): boolean {
+  return ranges.some(([start, end]) => id >= start && id <= end);
+}
+
+function addToRanges({ ranges, ids }: { ranges: IdRange[]; ids: number[] }): IdRange[] {
+  const points = [...ranges.map(([start, end]): IdRange => [start, end]), ...ids.map((id): IdRange => [id, id])].sort((a, b) => a[0] - b[0]);
+  return points.reduce<IdRange[]>((merged, [start, end]) => {
+    const last = merged.at(-1);
+    if (last !== undefined && start <= last[1] + 1) {
+      return [...merged.slice(0, -1), [last[0], Math.max(last[1], end)]];
+    }
+    return [...merged, [start, end]];
+  }, []);
 }
 
 function nextCursor({ cursor, visits }: { cursor: Cursor; visits: Record<string, unknown>[] }): Cursor {
@@ -175,11 +189,12 @@ const ENABLE_ATTEMPTS = 3;
 const PAGE_TIMEOUT_MS = 10000;
 const POLL_BUDGET_MS = 40000;
 const TEST_LIMIT = 5;
-const MAX_SEEN = 20000;
 
 type Cursor = { after: number | undefined; skip: number };
 
-type PollState = { lastIdVisit: number; cursor?: Cursor; seen: number[] };
+type IdRange = [number, number];
+
+type PollState = { lastIdVisit: number; cursor?: Cursor; seen: IdRange[] };
 
 type CollectParams = { auth: MatomoAuthType; siteId: string | undefined; afterId: number; start: Cursor; deadline: number };
 

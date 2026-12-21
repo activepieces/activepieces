@@ -174,15 +174,14 @@ describe('New Visit trigger', () => {
     expect(requests.length).toBe(0);
   });
 
-  it('keeps the seen list to its cap while a backlog lasts', async () => {
+  it('remembers every fired visit as compact id ranges while a backlog lasts', async () => {
     const visits = Array.from({ length: 500 }, (_, i) => ({ id: 30001 + i, ts: 100 + i }));
     fakeMatomo({ visits });
-    const seen = Array.from({ length: 20000 }, (_, i) => i + 1);
-    const { ctx, data } = memoryContext({ initial: { [KEY]: { lastIdVisit: 30000, seen, cursor: { skip: 0 } } } });
+    const { ctx, data } = memoryContext({ initial: { [KEY]: { lastIdVisit: 30000, seen: [[1, 20000]], cursor: { skip: 0 } } } });
     await poll({ ctx });
-    const saved = readAs<{ seen: number[] }>({ value: data[KEY] }).seen;
-    expect(saved.length).toBe(20000);
-    expect(saved.at(-1)).toBe(30397);
+    expect(readAs<{ seen: unknown }>({ value: data[KEY] }).seen).toEqual([[1, 20000], [30001, 30397]]);
+    visits[0].ts = 99999;
+    expect(await poll({ ctx })).not.toContain(30001);
   });
 
   it('fires a visit that stays active for hours only once', async () => {
