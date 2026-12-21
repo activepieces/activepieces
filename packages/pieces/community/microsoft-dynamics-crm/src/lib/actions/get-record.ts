@@ -22,8 +22,7 @@ export const getRecordAction = createAction({
     recordId: DynamicsCRMCommon.recordId,
     includeFormattedValues: Property.Checkbox({
       displayName: 'Include Readable Values',
-      description:
-        'Also return display text as <column>_formatted fields, for example statuscode_formatted = "Active".',
+      description: 'Adds display text fields, such as statuscode_formatted.',
       required: false,
       defaultValue: false,
       advanced: true,

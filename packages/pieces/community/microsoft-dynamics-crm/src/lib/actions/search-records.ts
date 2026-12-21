@@ -11,7 +11,7 @@ export const searchRecordsAction = createAction({
   name: 'search_records',
   classification: 'SEARCH',
   displayName: 'Search Records',
-  description: 'Lists records of any table with an optional OData filter, columns and sort order.',
+  description: 'Lists records of a table with an optional filter and sort.',
   audience: 'human',
   aiMetadata: {
     description: 'Lists Dynamics 365 records with an OData filter. Read-only and safe to retry.',
@@ -21,21 +21,20 @@ export const searchRecordsAction = createAction({
     entityType: DynamicsCRMCommon.entityType('The table to search.'),
     filter: Property.ShortText({
       displayName: 'Filter',
-      description:
-        "Optional OData filter, for example: statecode eq 0 and contains(name,'Contoso'). Lookup columns use _<name>_value.",
+      description: 'An OData filter. Lookups use names like _ownerid_value.',
       required: false,
       placeholder: 'statecode eq 0',
     }),
     columns: dynamicsProps.columnsDropdown({ entitySetProp: 'entityType' }),
     orderBy: Property.ShortText({
       displayName: 'Sort By',
-      description: 'Optional, for example: createdon desc.',
+      description: 'A column name, then asc or desc.',
       required: false,
       placeholder: 'createdon desc',
     }),
     limit: Property.Number({
       displayName: 'Page Size',
-      description: `How many records to return (1 to ${MAX_PAGE_SIZE}). Use Next Page Link to get the next page.`,
+      description: 'Records per page. Use Next Page Link for more.',
       required: false,
       defaultValue: 50,
       display: 'stepper',
@@ -45,18 +44,22 @@ export const searchRecordsAction = createAction({
     }),
     nextLink: Property.ShortText({
       displayName: 'Next Page Link',
-      description: 'Optional. Map Next Page Link from a previous Search Records step to get the next page. The other search fields are then ignored.',
+      description: 'From an earlier search. Filter, Columns and Sort By are then ignored.',
       required: false,
       advanced: true,
     }),
     includeFormattedValues: Property.Checkbox({
       displayName: 'Include Readable Values',
-      description: 'Also return display text as <column>_formatted fields.',
+      description: 'Adds display text fields, such as statuscode_formatted.',
       required: false,
       defaultValue: false,
       advanced: true,
     }),
   },
+  propertyGroups: [
+    { key: 'find', display: 'section', label: 'Find', icon: 'filter', props: ['entityType', 'filter', 'columns'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['orderBy', 'limit'] },
+  ],
   outputSchema: searchRecordsOutputSchema,
   async run(context) {
     const { entityType, filter, columns, orderBy, limit, nextLink, includeFormattedValues } = context.propsValue;

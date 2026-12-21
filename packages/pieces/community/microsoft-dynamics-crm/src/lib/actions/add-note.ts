@@ -1,4 +1,4 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import { dynamicsCRMAuth } from '../auth';
 import { DynamicsCRMCommon, dynamicsCommonInternals, makeClient } from '../common';
 import { odata } from '../common/odata';
@@ -9,7 +9,7 @@ export const addNoteAction = createAction({
   name: 'add_note',
   classification: 'WRITE',
   displayName: 'Add Note',
-  description: 'Adds a note, optionally with a file attachment, to a record such as a contact, account, lead or opportunity.',
+  description: 'Adds a note, with an optional file, to a record.',
   audience: 'human',
   aiMetadata: {
     description: 'Adds a note (annotation) to a Dynamics 365 record. Each call adds a new note.',
@@ -23,10 +23,15 @@ export const addNoteAction = createAction({
       include: (entity) => entity.HasNotes === true,
     }),
     recordId: DynamicsCRMCommon.recordId,
-    subject: Property.ShortText({ displayName: 'Title', description: 'Set at least one of Title, Text or Attachment.', required: false }),
-    text: Property.LongText({ displayName: 'Text', description: 'Set at least one of Title, Text or Attachment.', required: false }),
-    file: Property.File({ displayName: 'Attachment', description: 'Set at least one of Title, Text or Attachment.', required: false }),
+    noteInfo: Property.MarkDown({ value: 'Set at least one of Title, Text or Attachment.', variant: MarkdownVariant.INFO }),
+    subject: Property.ShortText({ displayName: 'Title', required: false }),
+    text: Property.LongText({ displayName: 'Text', required: false }),
+    file: Property.File({ displayName: 'Attachment', required: false }),
   },
+  propertyGroups: [
+    { key: 'record', display: 'section', label: 'Attach To', icon: 'inbox', props: ['entityType', 'recordId'] },
+    { key: 'note', display: 'section', label: 'Note', icon: 'text', props: ['noteInfo', 'subject', 'text', 'file'] },
+  ],
   outputSchema: noteOutputSchema,
   async run(context) {
     const { entityType, recordId, subject, text, file } = context.propsValue;

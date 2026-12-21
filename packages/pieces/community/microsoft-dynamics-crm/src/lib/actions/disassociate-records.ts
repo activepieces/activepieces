@@ -10,7 +10,7 @@ export const disassociateRecordsAction = createAction({
   name: 'disassociate_records',
   classification: 'DESTRUCTIVE',
   displayName: 'Disassociate Records',
-  description: 'Removes the link between two records in a one-to-many or many-to-many relationship. The records themselves are kept.',
+  description: 'Unlinks two records. Both records are kept.',
   audience: 'human',
   aiMetadata: {
     description: 'Removes the link between two Dynamics 365 records in a collection relationship; both records stay. A repeat call fails because the link is gone.',
