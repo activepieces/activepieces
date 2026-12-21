@@ -72,8 +72,8 @@ describe('New Visit trigger', () => {
     expect(bodyOf({ body: spy.mock.calls[0][0].body })).toMatchObject({
       method: 'Live.getLastVisitsDetails',
       idSite: '1',
-      minTimestamp: String(40000 - 4 * 60 * 60),
-      filter_sort_order: 'asc',
+      minTimestamp: String(40000 - 15 * 60),
+      filter_sort_order: 'desc',
       filter_limit: '100',
       filter_offset: '0',
     });
@@ -115,40 +115,24 @@ describe('New Visit trigger', () => {
   it('seeds the checkpoint from the newest visit on enable', async () => {
     vi.spyOn(Date, 'now').mockReturnValue(7000 * 1000);
     const { ctx, data } = memoryContext({ initial: {} });
-    const spy = vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: [visit({ id: 42, ts: 6900 })] });
+    const spy = vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: [visit({ id: 40, ts: 6950 }), visit({ id: 42, ts: 6900 }), visit({ id: 41, ts: 6800 })] });
     await newVisitTrigger.onEnable(ctx);
-    expect(bodyOf({ body: spy.mock.calls[0][0].body })).toMatchObject({ filter_limit: '1', filter_sort_order: 'desc' });
+    expect(bodyOf({ body: spy.mock.calls[0][0].body })).toMatchObject({ filter_limit: '100', filter_sort_order: 'desc' });
     expect(data[KEY]).toEqual({ lastIdVisit: 42, lastTimestamp: 7000 });
   });
-  it('continues a capped poll from a cursor and emits every visit exactly once without stalling', async () => {
+  it('reads at most three pages per poll and advances past what it read', async () => {
     vi.spyOn(Date, 'now').mockReturnValue(20000 * 1000);
-    const dataset = Array.from({ length: 1500 }, (_, i) => visit({ id: i + 1, ts: 19000 }));
+    const dataset = Array.from({ length: 500 }, (_, i) => visit({ id: 1500 - i, ts: 19900 - i }));
     const spy = vi.spyOn(httpClient, 'sendRequest').mockImplementation(async (request) => {
-      const form = bodyOf({ body: request.body });
-      const offset = Number(form['filter_offset']);
-      const limit = Number(form['filter_limit']);
-      return { status: 200, headers: {}, body: dataset.slice(offset, offset + limit) };
-    });
-    const { ctx, data } = memoryContext({ initial: { [KEY]: { lastIdVisit: 0, lastTimestamp: 19500 } } });
-    const first = await newVisitTrigger.run(ctx);
-    expect(first.length).toBe(1000);
-    expect(data[KEY]).toMatchObject({ lastIdVisit: 0, lastTimestamp: 19500, cursor: { nextOffset: 900, minTimestamp: 19500 - 4 * 60 * 60 } });
-    const second = await newVisitTrigger.run(ctx);
-    expect(second.map((v) => v['idVisit'])).toEqual(Array.from({ length: 500 }, (_, i) => i + 1001));
-    expect(bodyOf({ body: spy.mock.calls[10][0].body })).toMatchObject({ filter_offset: '900', minTimestamp: String(19500 - 4 * 60 * 60) });
-    expect(data[KEY]).toEqual({ lastIdVisit: 1500, lastTimestamp: 20000 });
-    expect(await newVisitTrigger.run(ctx)).toEqual([]);
-  });
-
-  it('does not advance lastIdVisit on a capped poll', async () => {
-    const dataset = Array.from({ length: 1000 }, (_, i) => visit({ id: 5000 - i, ts: 100 + i }));
-    vi.spyOn(httpClient, 'sendRequest').mockImplementation(async (request) => {
       const form = bodyOf({ body: request.body });
       const offset = Number(form['filter_offset']);
       return { status: 200, headers: {}, body: dataset.slice(offset, offset + Number(form['filter_limit'])) };
     });
-    const { ctx, data } = memoryContext({ initial: { [KEY]: { lastIdVisit: 10, lastTimestamp: 100 } } });
-    await newVisitTrigger.run(ctx);
-    expect(data[KEY]).toMatchObject({ lastIdVisit: 10, lastTimestamp: 100 });
+    const { ctx, data } = memoryContext({ initial: { [KEY]: { lastIdVisit: 1000, lastTimestamp: 19500 } } });
+    const result = await newVisitTrigger.run(ctx);
+    expect(spy).toHaveBeenCalledTimes(3);
+    expect(result.length).toBe(300);
+    expect(spy.mock.calls.every((call) => call[0].timeout === 15000)).toBe(true);
+    expect(data[KEY]).toEqual({ lastIdVisit: 1500, lastTimestamp: 20000 });
   });
 });

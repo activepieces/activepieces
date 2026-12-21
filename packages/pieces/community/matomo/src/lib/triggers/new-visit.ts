@@ -8,9 +8,9 @@ export const newVisitTrigger = createTrigger({
   name: 'new_visit',
   displayName: 'New Visit',
   classification: 'READ',
-  description: 'Triggers when a new visit is recorded on a Matomo site.',
+  description: 'Triggers when a new visit is recorded on a Matomo site. Each check reads the 300 most recently active visits, so on a site with more than about 300 active visits between checks some new visits are skipped.',
   aiMetadata: {
-    description: 'Fires once per new visit recorded on the chosen Matomo site (or the connection site), checked about every 5 minutes. Visits that existed when the trigger was turned on are not replayed. The payload is the visit: idVisit, visitor and device details, referrer, readable first and last action times, and the list of actions (page views, events, goal conversions).',
+    description: 'Fires once per new visit recorded on the chosen Matomo site (or the connection site), checked about every 5 minutes. Visits that existed when the trigger was turned on are not replayed. Each check reads at most the 300 most recently active visits, so on very busy sites some new visits are skipped. The payload is the visit: idVisit, visitor and device details, referrer, readable first and last action times, and the list of actions (page views, events, goal conversions).',
   },
   type: TriggerStrategy.POLLING,
   props: {
@@ -23,18 +23,14 @@ export const newVisitTrigger = createTrigger({
     if (context.isRepublish && saved !== null && saved !== undefined) {
       return;
     }
-    const newest = await fetchPage({
+    const recent = await fetchPage({
       auth: context.auth.props,
       siteId: context.propsValue.siteId,
       minTimestamp: undefined,
       offset: 0,
-      limit: 1,
-      sortOrder: 'desc',
+      limit: PAGE_SIZE,
     });
-    const state: PollState = {
-      lastIdVisit: newest.reduce((max, visit) => Math.max(max, visitId(visit) ?? 0), 0),
-      lastTimestamp: nowSeconds(),
-    };
+    const state: PollState = { lastIdVisit: highestId({ visits: recent, floor: 0 }), lastTimestamp: nowSeconds() };
     await context.store.put(STORE_KEY, state);
   },
   async onDisable() {
@@ -47,78 +43,58 @@ export const newVisitTrigger = createTrigger({
       minTimestamp: undefined,
       offset: 0,
       limit: TEST_LIMIT,
-      sortOrder: 'desc',
     });
     return visits.map(matomoUtils.toVisit);
   },
   async run(context) {
     const stored = await context.store.get<PollState>(STORE_KEY);
-    const state: PollState = stored ?? { lastIdVisit: 0, lastTimestamp: nowSeconds() };
-    const cursor: PollCursor = state.cursor ?? {
-      minTimestamp: Math.max(state.lastTimestamp - SAFETY_MARGIN_SECONDS, 0),
-      nextOffset: 0,
-      emittedIds: [],
-      maxIdSeen: state.lastIdVisit,
-      startedAt: nowSeconds(),
-    };
-    const { visits, capped, fetched } = await collectVisits({
+    const startedAt = nowSeconds();
+    const state: PollState = stored ?? { lastIdVisit: 0, lastTimestamp: startedAt };
+    const visits = await collectVisits({
       auth: context.auth.props,
       siteId: context.propsValue.siteId,
-      minTimestamp: cursor.minTimestamp,
-      startOffset: cursor.nextOffset,
+      minTimestamp: Math.max(state.lastTimestamp - LOOKBACK_SECONDS, 0),
     });
-    const emitted = new Set(cursor.emittedIds);
-    const fresh = visits
-      .filter((visit) => {
-        const id = visitId(visit) ?? 0;
-        return id > state.lastIdVisit && !emitted.has(id);
-      })
-      .sort((a, b) => (visitId(a) ?? 0) - (visitId(b) ?? 0));
-    const unique = [...new Map(fresh.map((visit) => [visitId(visit) ?? 0, visit])).values()];
-    const maxIdSeen = unique.reduce((max, visit) => Math.max(max, visitId(visit) ?? 0), cursor.maxIdSeen);
-    const nextState: PollState = capped
-      ? {
-          lastIdVisit: state.lastIdVisit,
-          lastTimestamp: state.lastTimestamp,
-          cursor: {
-            minTimestamp: cursor.minTimestamp,
-            nextOffset: cursor.nextOffset + Math.max(fetched - CURSOR_OVERLAP, PAGE_SIZE),
-            emittedIds: [...cursor.emittedIds, ...unique.map((visit) => visitId(visit) ?? 0)],
-            maxIdSeen,
-            startedAt: cursor.startedAt,
-          },
-        }
-      : { lastIdVisit: maxIdSeen, lastTimestamp: cursor.startedAt };
+    const fresh = [
+      ...new Map(
+        visits
+          .filter((visit) => (visitId(visit) ?? 0) > state.lastIdVisit)
+          .map((visit) => [visitId(visit) ?? 0, visit] as const),
+      ).values(),
+    ].sort((a, b) => (visitId(a) ?? 0) - (visitId(b) ?? 0));
+    const nextState: PollState = { lastIdVisit: highestId({ visits: fresh, floor: state.lastIdVisit }), lastTimestamp: startedAt };
     await context.store.put(STORE_KEY, nextState);
-    return unique.map(matomoUtils.toVisit);
+    return fresh.map(matomoUtils.toVisit);
   },
 });
 
-async function collectVisits({ auth, siteId, minTimestamp, startOffset }: CollectParams) {
+async function collectVisits({ auth, siteId, minTimestamp }: CollectParams): Promise<Record<string, unknown>[]> {
   const pages: Record<string, unknown>[][] = [];
-  let capped = true;
   for (let page = 0; page < MAX_PAGES; page++) {
-    const visits = await fetchPage({ auth, siteId, minTimestamp, offset: startOffset + page * PAGE_SIZE, limit: PAGE_SIZE, sortOrder: 'asc' });
+    const visits = await fetchPage({ auth, siteId, minTimestamp, offset: page * PAGE_SIZE, limit: PAGE_SIZE });
     pages.push(visits);
     if (visits.length < PAGE_SIZE) {
-      capped = false;
       break;
     }
   }
-  const visits = pages.flat();
-  return { visits, capped, fetched: visits.length };
+  return pages.flat();
 }
 
-async function fetchPage({ auth, siteId, minTimestamp, offset, limit, sortOrder }: FetchPageParams): Promise<Record<string, unknown>[]> {
+function highestId({ visits, floor }: { visits: Record<string, unknown>[]; floor: number }): number {
+  return visits.reduce((max, visit) => Math.max(max, visitId(visit) ?? 0), floor);
+}
+
+async function fetchPage({ auth, siteId, minTimestamp, offset, limit }: FetchPageParams): Promise<Record<string, unknown>[]> {
   const response = await matomoApi.call({
     auth,
     method: 'Live.getLastVisitsDetails',
+    timeoutMs: PAGE_TIMEOUT_MS,
     idSite: siteId,
     params: {
       minTimestamp,
       filter_limit: limit,
       filter_offset: offset,
-      filter_sort_order: sortOrder,
+      filter_sort_order: 'desc',
     },
   });
   return matomoApi.toArray(response).filter(matomoApi.isRecord);
@@ -162,16 +138,14 @@ function SAMPLE_VISIT() {
 
 const STORE_KEY = 'matomo_new_visit_state';
 const PAGE_SIZE = 100;
-const MAX_PAGES = 10;
+const MAX_PAGES = 3;
+const PAGE_TIMEOUT_MS = 15000;
 const TEST_LIMIT = 5;
-const CURSOR_OVERLAP = 100;
-const SAFETY_MARGIN_SECONDS = 4 * 60 * 60;
+const LOOKBACK_SECONDS = 15 * 60;
 
-type PollCursor = { minTimestamp: number; nextOffset: number; emittedIds: number[]; maxIdSeen: number; startedAt: number };
+type PollState = { lastIdVisit: number; lastTimestamp: number };
 
-type PollState = { lastIdVisit: number; lastTimestamp: number; cursor?: PollCursor };
-
-type CollectParams = { auth: MatomoAuthType; siteId: string | undefined; minTimestamp: number; startOffset: number };
+type CollectParams = { auth: MatomoAuthType; siteId: string | undefined; minTimestamp: number };
 
 type FetchPageParams = {
   auth: MatomoAuthType;
@@ -179,5 +153,4 @@ type FetchPageParams = {
   minTimestamp: number | undefined;
   offset: number;
   limit: number;
-  sortOrder: 'asc' | 'desc';
 };

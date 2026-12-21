@@ -48,7 +48,7 @@ function stringParams(params: MatomoParams): Record<string, string> {
   return result;
 }
 
-async function call({ auth, method, params = {}, idSite, withoutSite = false }: CallParams): Promise<unknown> {
+async function call({ auth, method, params = {}, idSite, withoutSite = false, timeoutMs = REQUEST_TIMEOUT_MS }: CallParams): Promise<unknown> {
   const site = idSite === undefined || idSite === null || String(idSite).trim() === '' ? auth.siteId : String(idSite).trim();
   const formParams = stringParams({
     module: 'API',
@@ -64,7 +64,7 @@ async function call({ auth, method, params = {}, idSite, withoutSite = false }: 
       url: `${normaliseDomain(auth.domain)}/index.php`,
       body: new URLSearchParams({ ...formParams, token_auth: auth.tokenAuth.trim() }).toString(),
       headers: { Accept: 'application/json', 'Content-Type': FORM_CONTENT_TYPE },
-      timeout: REQUEST_TIMEOUT_MS,
+      timeout: timeoutMs,
       redactBodyInErrors: true,
     });
   } catch (error) {
@@ -111,7 +111,7 @@ function toArray(value: unknown): unknown[] {
 
 const FORM_CONTENT_TYPE = 'application/x-www-form-urlencoded';
 const UNREACHABLE_CODES = ['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ECONNRESET', 'EHOSTUNREACH'];
-const REQUEST_TIMEOUT_MS = 120000;
+const REQUEST_TIMEOUT_MS = 50000;
 const WRITE_METHODS = ['Annotations.add', 'Annotations.delete'];
 
 type MatomoParams = Record<string, string | number | boolean | undefined | null>;
@@ -122,6 +122,7 @@ type CallParams = {
   params?: MatomoParams;
   idSite?: string | number | null;
   withoutSite?: boolean;
+  timeoutMs?: number;
 };
 
 type TrackParams = {
