@@ -110,11 +110,11 @@ describe('deleted poller store size', () => {
     expect(Object.values(nextStored).every(([, name]) => Array.from(name).length <= 60)).toBe(true);
   });
 
-  test('multi-byte names that would exceed the store limit are dropped instead of failing the poll', () => {
+  test('multi-byte names that would exceed the store limit are shortened instead of failing the poll', () => {
     const records = Array.from({ length: deletedRecordInternals.MAX_WATCHED_RECORDS }, (_, index) => ({ CONTACT_ID: index + 1, FIRST_NAME: '\u{1F600}'.repeat(60) }));
     const { nextStored } = deletedRecordInternals.detectDeletions({ stored: {}, records, nowMs: 0, objectType: 'Contacts' });
     expect(Object.keys(nextStored)).toHaveLength(deletedRecordInternals.MAX_WATCHED_RECORDS);
-    expect(Object.values(nextStored).every(([, name]) => name === '')).toBe(true);
+    expect(Object.values(nextStored).every(([, name]) => Array.from(name).length <= 15)).toBe(true);
     expect(Buffer.byteLength(JSON.stringify(nextStored), 'utf8')).toBeLessThanOrEqual(deletedRecordInternals.MAX_STORE_BYTES);
   });
 
@@ -206,7 +206,7 @@ describe('create opportunity', () => {
       return { OPPORTUNITY_ID: 7, PIPELINE_ID: 1 };
     });
     const result = await aiCreateOpportunity.run(actionContext<typeof aiCreateOpportunity.props>({ ...createOpportunityEmpty, name: 'Deal', pipelineId: 1, stageId: 20 }));
-    expect(result).toMatchObject({ id: 7, name: 'Deal' });
+    expect(result).toMatchObject({ id: 7, name: 'Deal', pipelineId: 1, stageId: 20 });
   });
 
   test('probability failure after the stage is set names the probability', async () => {

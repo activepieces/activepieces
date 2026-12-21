@@ -41,7 +41,8 @@ export const updateRecord = createAction({
   async run(context) {
     const objectName = insightlyCommon.ensureObject(context.propsValue.objectName);
     const recordId = insightlyUtils.toId({ value: context.propsValue.recordId, label: 'Record ID' });
-    const changes = insightlyUtils.compact(Object.fromEntries(Object.entries(context.propsValue.fields ?? {}).map(([key, value]) => [key, fromYesNo(value)])));
+    const checkboxKeys = new Set(Object.entries(fieldsByObject[objectName] ?? {}).filter(([, field]) => field.type === PropertyType.CHECKBOX).map(([key]) => key));
+    const changes = insightlyUtils.compact(Object.fromEntries(Object.entries(context.propsValue.fields ?? {}).map(([key, value]) => [key, checkboxKeys.has(key) ? fromYesNo(value) : value])));
     if (Object.keys(changes).length === 0) {
       throw new Error('Fill in at least one field to update.');
     }
@@ -63,12 +64,12 @@ function yesNoDropdown(displayName: string) {
   });
 }
 
-function fromYesNo(value: unknown): unknown {
+function fromYesNo(value: unknown): boolean | undefined {
   if (value === 'yes') {
     return true;
   }
   if (value === 'no') {
     return false;
   }
-  return value;
+  return undefined;
 }

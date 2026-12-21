@@ -58,6 +58,12 @@ describe('update_record checkbox fields', () => {
     expect(fields['EMAIL_OPTED_OUT'].type).toBe('STATIC_DROPDOWN');
   });
 
+  test('a text field set to "no" stays text, and a boolean saved on an older version is not sent', async () => {
+    const requests = mockApi(() => ({ CONTACT_ID: 7 }));
+    await updateRecord.run({ ...createMockActionContext<typeof updateRecord.props>({ propsValue: { pod: 'na1', objectName: 'Contacts', recordId: 7, fields: { FIRST_NAME: 'no', EMAIL_OPTED_OUT: false } } }), auth: AUTH });
+    expect(requests[0].body).toEqual({ FIRST_NAME: 'no', CONTACT_ID: 7 });
+  });
+
   test('an untouched checkbox field is not sent, yes and no map to booleans', async () => {
     const requests = mockApi(() => ({ CONTACT_ID: 7 }));
     const run = (fields: Record<string, unknown>) =>
@@ -111,7 +117,39 @@ describe('find_records exact match', () => {
   });
 });
 
+describe('find_records scan limits and dates', () => {
+  function run({ fieldName, fieldValue }: { fieldName: string; fieldValue: string }) {
+    return findRecords.run({ ...createMockActionContext<typeof findRecords.props>({ propsValue: { pod: 'na1', objectName: 'Organisations', fieldName, fieldValue, top: 10 } }), auth: AUTH });
+  }
+
+  test('fails clearly when the search has more hits than it scans and too few exact matches', async () => {
+    mockApi((request) => {
+      const top = Number(request.queryParams?.['top'] ?? '0');
+      return Array.from({ length: top }, (_, index) => ({ ORGANISATION_ID: index + 1, ORGANISATION_NAME: `Acme ${index}` }));
+    });
+    await expect(run({ fieldName: 'ORGANISATION_NAME', fieldValue: 'Acme' })).rejects.toThrow('Search a more specific value');
+  });
+
+  test('a date-only value matches a stored date with a time', async () => {
+    mockApi(() => [
+      { ORGANISATION_ID: 1, DATE_CREATED_UTC: '2024-01-15 00:00:00' },
+      { ORGANISATION_ID: 2, DATE_CREATED_UTC: '2024-01-16 00:00:00' },
+    ]);
+    expect(idsOf(await run({ fieldName: 'DATE_CREATED_UTC', fieldValue: '2024-01-15' }))).toEqual([1]);
+  });
+});
+
 describe('resolvePod error handling', () => {
+  test('a network error on one pod moves on to the next', async () => {
+    const requester = async (params: RequestParams) => {
+      if (params.pod === 'na1') {
+        throw new InsightlyError({ message: 'timeout', status: 0 });
+      }
+      return {};
+    };
+    await expect(insightlyClient.resolvePod({ apiKey: 'k2', requester })).resolves.toBe('na2');
+  });
+
   test('a rate limit on a candidate pod is reported, not treated as a wrong pod', async () => {
     const tried: string[] = [];
     const requester = async (params: RequestParams) => {

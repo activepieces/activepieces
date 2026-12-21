@@ -104,7 +104,7 @@ export const aiCreateOpportunity = createAction({
     try {
       return insightlyMappers.opportunity(insightlyUtils.sanitizeRecord(await insightlyCommon.call({ connection, method: HttpMethod.GET, path: `/Opportunities/${id}` })));
     } catch {
-      return insightlyMappers.opportunity(created);
+      return insightlyMappers.opportunity({ ...created, PIPELINE_ID: stagePlacement.pipelineId, STAGE_ID: stagePlacement.stageId, ...(probability === undefined || probability === null ? {} : { PROBABILITY: probability }) });
     }
   },
 });

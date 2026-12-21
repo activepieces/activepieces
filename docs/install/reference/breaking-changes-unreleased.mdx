@@ -14,9 +14,9 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 After you upgrade:
 
-- **Update Record** changes only the fields you fill in; before, it re-sent every field shown.
+- **Update Record** changes only the fields you fill in; before, it re-sent every field shown. Yes/no fields (such as Email Opted Out or Completed) are now Yes/No dropdowns; a value saved in an older step is ignored until you pick Yes or No again.
 - The **Pod** field is optional and detected from the API key.
-- **Find Records** returns only records whose field equals the value (ignoring case and surrounding spaces); before, it also returned records that only started with it.
+- **Find Records** returns only records whose field equals the value (ignoring case and surrounding spaces); before, it also returned records that only started with it. When more than 5,000 records start with the value, the step fails and asks for a more specific value.
 - **Deleted Record** outputs `recordId` as a number; before, it was text.
 
 #### What you need to do

@@ -76,9 +76,12 @@ function detectDeletions({ stored, records, nowMs, objectType }: DetectParams): 
   for (const [id, name] of current) {
     nextStored[id] = [nowMinutes, name];
   }
-  if (Buffer.byteLength(JSON.stringify(nextStored), 'utf8') > MAX_STORE_BYTES) {
+  for (const length of [SHORT_NAME_LENGTH, 0]) {
+    if (Buffer.byteLength(JSON.stringify(nextStored), 'utf8') <= MAX_STORE_BYTES) {
+      break;
+    }
     for (const entry of Object.values(nextStored)) {
-      entry[1] = '';
+      entry[1] = Array.from(entry[1]).slice(0, length).join('');
     }
   }
   const bytes = Buffer.byteLength(JSON.stringify(nextStored), 'utf8');
@@ -105,6 +108,7 @@ type DetectResult = { deleted: DeletedRecord[]; nextStored: KnownRecords };
 const MINUTE_MS = 60 * 1000;
 const MAX_WATCHED_RECORDS = 5000;
 const MAX_NAME_LENGTH = 60;
+const SHORT_NAME_LENGTH = 15;
 const MAX_STORE_BYTES = 450 * 1024;
 const DELETION_THRESHOLD_MS = 15 * 60 * 1000;
 const SAMPLE_DELETED = {

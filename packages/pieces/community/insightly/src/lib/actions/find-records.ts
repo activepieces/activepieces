@@ -1,17 +1,18 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { insightlyClient, insightlyUtils } from '../common/client';
+import { insightlyClient, InsightlyError, insightlyUtils } from '../common/client';
 import { insightlyAuth, insightlyCommon, OBJECT_OPTIONS, podProperty } from '../common/common';
 import { outputSchemas } from '../common/output-schemas';
 import { searchableFields } from '../common/props';
 
 const MAX_FIND_LIMIT = 500;
+const MAX_SEARCH_SCAN = 5000;
 
 export const findRecords = createAction({
   auth: insightlyAuth,
   name: 'find_records',
   classification: 'SEARCH',
   displayName: 'Find Records',
-  description: 'Find records in a specified Insightly object where a field exactly matches a value',
+  description: 'Find records in a specified Insightly object where a field equals a value (ignoring case)',
   audience: 'human',
   outputSchema: outputSchemas['genericRecordList'],
   props: {
@@ -38,7 +39,7 @@ export const findRecords = createAction({
     }),
     fieldValue: Property.ShortText({
       displayName: 'Field Value',
-      description: 'The value to search for (exact match)',
+      description: 'The value to search for. Matches the whole value, ignoring case; a date matches any time on that day.',
       required: true,
     }),
     top: Property.Number({
@@ -56,16 +57,20 @@ export const findRecords = createAction({
     }
     const limit = top === undefined || top === null ? MAX_FIND_LIMIT : Math.min(Math.max(Math.floor(top), 1), MAX_FIND_LIMIT);
     const connection = await insightlyCommon.connect({ auth: context.auth, pod });
-    const { records } = await insightlyClient.paginate({
+    const { records, hasMore } = await insightlyClient.paginate({
       apiKey: connection.apiKey,
       pod: connection.pod,
       path: `/${objectName}/Search`,
       query: { field_name: field, field_value: fieldValue },
-      limit: Math.max(limit, MAX_FIND_LIMIT),
+      limit: MAX_SEARCH_SCAN,
     });
     const idKey = insightlyCommon.idKeyFor(objectName);
     const expected = String(fieldValue ?? '').trim().toLowerCase();
-    const exact = records.filter((record) => String(fieldValueOf({ record, field }) ?? '').trim().toLowerCase() === expected).slice(0, limit);
+    const matches = records.filter((record) => sameValue({ stored: fieldValueOf({ record, field }), expected }));
+    if (hasMore && matches.length < limit) {
+      throw new InsightlyError({ message: `More than ${MAX_SEARCH_SCAN} ${objectName} start with "${expected}", so some exact matches could be missed. Search a more specific value.`, status: 400 });
+    }
+    const exact = matches.slice(0, limit);
     return exact.map((record) => ({ ...insightlyUtils.sanitizeRecord(record), id: insightlyUtils.readNumber(record[idKey]), objectType: objectName }));
   },
 });
@@ -78,3 +83,10 @@ function fieldValueOf({ record, field }: { record: Record<string, unknown>; fiel
   const match = customFields.filter(insightlyUtils.isRecord).find((entry) => entry['FIELD_NAME'] === field);
   return match?.['FIELD_VALUE'];
 }
+
+function sameValue({ stored, expected }: { stored: unknown; expected: string }): boolean {
+  const text = String(stored ?? '').trim().toLowerCase();
+  return text === expected || (DATE_ONLY.test(expected) && (text.startsWith(`${expected} `) || text.startsWith(`${expected}t`)));
+}
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;

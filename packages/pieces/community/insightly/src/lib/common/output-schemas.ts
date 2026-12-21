@@ -329,7 +329,7 @@ export const outputSchemas: Record<string, OutputSchema> = {
   deletedTrigger: {
     fields: [
       { key: 'recordId', label: 'Record ID' },
-      { key: 'recordName', label: 'Record Name' },
+      { key: 'recordName', label: 'Record Name', description: 'Up to 60 characters; shortened or empty when the object type has very many records' },
       { key: 'objectType', label: 'Object Type' },
       { key: 'deletedAt', label: 'Detected At', format: 'datetime' },
       { key: 'lastSeenAt', label: 'Last Seen At', format: 'datetime' },
