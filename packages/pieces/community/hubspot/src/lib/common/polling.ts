@@ -13,6 +13,7 @@ const LAST_POLL_KEY = 'lastPoll';
 const OBJECT_ID_PROPERTY = 'hs_object_id';
 const FUTURE_TOLERANCE_MS = 5 * 60_000;
 const TIE_IDS_LIMIT = 10_000;
+const CREATION_HISTORY_TOLERANCE_MS = 1_000;
 
 function createPollDeadline(budgetMs = POLL_BUDGET_MS): PollDeadline {
 	const endsAt = Date.now() + budgetMs;
@@ -53,17 +54,34 @@ async function mapInBatches<I, O>({
 	deadline?: PollDeadline;
 	read: (batch: I[]) => Promise<O>;
 }): Promise<{ results: O[]; processed: number }> {
-	const groups = chunk(items, batchSize * concurrency);
-	let results: O[] = [];
-	let processed = 0;
-	for (let index = 0; index < groups.length; index++) {
-		if (index > 0 && deadline?.reached()) {
-			break;
+	const batches = chunk(items, batchSize);
+	const responses: O[] = [];
+	let started = 0;
+	let failed = false;
+	const worker = async (): Promise<void> => {
+		while (started < batches.length && !failed) {
+			if (started > 0 && deadline?.reached()) {
+				return;
+			}
+			const index = started;
+			started += 1;
+			try {
+				responses[index] = await read(batches[index]);
+			} catch (error) {
+				failed = true;
+				throw error;
+			}
 		}
-		const responses = await Promise.all(chunk(groups[index], batchSize).map((batch) => read(batch)));
-		results = [...results, ...responses];
-		processed += groups[index].length;
+	};
+	const outcomes = await Promise.allSettled(
+		Array.from({ length: Math.min(concurrency, batches.length) }, () => worker()),
+	);
+	const rejection = outcomes.find((outcome): outcome is PromiseRejectedResult => outcome.status === 'rejected');
+	if (rejection) {
+		throw rejection.reason;
 	}
+	const results = responses.slice(0, started);
+	const processed = batches.slice(0, started).reduce((total, batch) => total + batch.length, 0);
 	return { results, processed };
 }
 
@@ -311,7 +329,7 @@ async function pollPropertyChanges<T extends CrmRecord>({
 		const history = record?.propertiesWithHistory?.[watchedProperty] ?? [];
 		const changedAt = history.reduce((latest, change) => Math.max(latest, toEpoch(change.timestamp) || 0), 0);
 		const key = `${entry.record.id}:${changedAt}`;
-		if (!record || changedAt < changedSince || alreadyEmitted.has(key)) {
+		if (!record || changedAt < changedSince || alreadyEmitted.has(key) || isSetOnlyAtCreation({ record, history })) {
 			return [];
 		}
 		const { propertiesWithHistory: _history, ...item } = record;
@@ -335,6 +353,17 @@ async function pollPropertyChanges<T extends CrmRecord>({
 		},
 	});
 	return changes.map((change) => change.item);
+}
+
+function isSetOnlyAtCreation({ record, history }: { record: CrmRecord; history: { timestamp: Date | string; value?: string | null }[] }): boolean {
+	const createdAt = toEpoch(record.createdAt ?? record.properties['createdate'] ?? record.properties['hs_createdate'] ?? '') || 0;
+	if (createdAt === 0 || history.length === 0) {
+		return false;
+	}
+	const firstValue = history[0].value ?? null;
+	return history.every(
+		(change) => Math.abs((toEpoch(change.timestamp) || 0) - createdAt) <= CREATION_HISTORY_TOLERANCE_MS && (change.value ?? null) === firstValue,
+	);
 }
 
 function tieFilter({ cursor, since }: { cursor?: TieCursor; since: number }): (entry: TieEntry) => boolean {
@@ -382,12 +411,7 @@ function advanceTie({
 	return { time: last.time, ...(isNil(previous?.afterId) ? {} : { afterId: previous.afterId }), ids };
 }
 
-function sampleOldestToNewest<T>({ items }: { items: T[] }): T[] {
-	return [...items].reverse();
-}
-
 export const hubspotPolling = {
-	sampleOldestToNewest,
 	compareIds,
 	tieFilter,
 	advanceTie,
@@ -418,7 +442,8 @@ export type CrmSearchRequest = {
 type CrmRecord = {
 	id: string;
 	properties: Record<string, string | null>;
-	propertiesWithHistory?: Record<string, { timestamp: Date | string }[]>;
+	createdAt?: Date | string;
+	propertiesWithHistory?: Record<string, { timestamp: Date | string; value?: string | null }[]>;
 };
 
 type CrmSearch<T> = (request: CrmSearchRequest) => Promise<{ results: T[]; paging?: { next?: { after?: string } } }>;

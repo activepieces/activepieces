@@ -5,14 +5,19 @@ import { getToolCategories } from '@/app/components/project-settings/mcp-server/
 
 function namesIn({ tier }: { tier: string }): string[] {
   const group = mcpToolTiers
-    .groupByTier(getToolCategories({ toolSearchEnabled: true }))
+    .groupByTier(
+      getToolCategories({ toolSearchEnabled: true, agentsEnabled: true }),
+    )
     .find((g) => g.id === tier);
   return group?.tools.map((tool) => tool.name) ?? [];
 }
 
 describe('mcpToolTiers.groupByTier', () => {
   it('puts every tool in exactly one tier', () => {
-    const categories = getToolCategories({ toolSearchEnabled: true });
+    const categories = getToolCategories({
+      toolSearchEnabled: true,
+      agentsEnabled: true,
+    });
     const all = categories.flatMap((c) => c.tools.map((tool) => tool.name));
     const grouped = mcpToolTiers
       .groupByTier(categories)
@@ -22,7 +27,7 @@ describe('mcpToolTiers.groupByTier', () => {
 
   it('makes the locked category the always-on read tier', () => {
     const tiers = mcpToolTiers.groupByTier(
-      getToolCategories({ toolSearchEnabled: true }),
+      getToolCategories({ toolSearchEnabled: true, agentsEnabled: true }),
     );
     expect(tiers[0]).toMatchObject({ id: 'read', locked: true });
     expect(namesIn({ tier: 'read' })).toContain('ap_list_flows');
@@ -45,6 +50,7 @@ describe('mcpToolTiers.groupByTier', () => {
         'ap_update_trigger',
         'ap_add_step',
         'ap_update_step',
+        'ap_apply_flow_operations',
         'ap_delete_step',
         'ap_add_branch',
         'ap_update_branch',

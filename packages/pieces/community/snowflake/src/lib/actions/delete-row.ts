@@ -9,8 +9,7 @@ export const deleteRowAction = createAction({
   name: 'delete_row',
   classification: 'DESTRUCTIVE',
   displayName: 'Delete Row',
-  description:
-    'Delete one or more rows from a Snowflake table that match a WHERE condition.',
+  description: 'Delete the rows that match a WHERE condition.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -26,9 +25,8 @@ export const deleteRowAction = createAction({
     where_clause: Property.ShortText({
       displayName: 'WHERE Condition',
       description:
-        "A SQL condition to filter which rows to delete (e.g. `id = 42` or `status = 'archived'`). " +
-        'This field is required to prevent accidental deletion of all rows. ' +
-        '**Security note:** this value is embedded directly in SQL. Only use static values or data from trusted, internal steps — never pass unvalidated end-user input here.',
+        'SQL condition, inserted as written: use only values you trust.',
+      placeholder: "status = 'active'",
       required: true,
     }),
   },

@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { Property } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { heartbeatAuth } from '../auth';
 import { heartbeatApi } from './client';
 
@@ -24,7 +24,7 @@ function idsProp({ displayName, description, required }: IdPropParams) {
 function limitProp({ max, defaultValue }: { max: number; defaultValue: number }) {
   return Property.Number({
     displayName: 'Limit',
-    description: `How many items to return (1-${max}, default ${defaultValue}).`,
+    description: `How many items to return, up to ${max}.`,
     required: false,
     defaultValue,
   });
@@ -32,32 +32,36 @@ function limitProp({ max, defaultValue }: { max: number; defaultValue: number })
 
 function startingAfterProp() {
   return Property.ShortText({
-    displayName: 'Starting After (Cursor)',
-    description: 'Leave empty for the first page. To get the next page, pass the Next Cursor value from the previous run.',
+    displayName: 'Starting After',
+    description: 'Next Cursor from the previous run. Empty: the first page.',
     required: false,
+    advanced: true,
   });
 }
 
 function richTextProp({ displayName, required }: { displayName: string; required: boolean }) {
-  const description = `Plain text is sent as paragraphs (one per line). HTML is also supported: p, a, b, h1, h2, h3, ul, li and br (other tags are removed; text outside p, h1-h3 or ul blocks is dropped by Heartbeat). Mention a member or group with @ followed by their ID, for example @3f2b6c1e-8d4a-4f6b-9c1d-2e5a7b8c9d0e; mentioned people are notified.`;
+  const description = 'Plain text or basic HTML. Mention someone with @ and their user ID.';
   return required
     ? Property.LongText({ displayName, description, required: true })
     : Property.LongText({ displayName, description, required: false });
 }
 
-function authorProp({ displayName }: { displayName: string }) {
+function authorProp({ displayName, advanced }: { displayName: string; advanced: boolean }) {
   return Property.ShortText({
     displayName,
-    description: 'User ID of an admin to post as. Leave empty to post as the admin who created the API key. Use List Members to find admin IDs.',
+    description: 'Admin user ID to post as. Empty: the admin who made the API key.',
+    placeholder: '3f2b6c1e-8d4a-4f6b-9c1d-2e5a7b8c9d0e',
     required: false,
+    advanced,
   });
 }
 
-function triStateProp({ displayName, description }: { displayName: string; description: string }) {
+function triStateProp({ displayName, description, width }: { displayName: string; description: string; width: 'half' | 'full' }) {
   return Property.StaticDropdown({
     displayName,
     description,
     required: false,
+    width,
     defaultValue: 'unchanged',
     options: {
       disabled: false,
@@ -94,8 +98,8 @@ async function loadOptions({ token, path, operation }: { token: string; path: st
 
 const roleDropdown = Property.Dropdown({
   auth: heartbeatAuth,
-  displayName: 'Roles',
-  description: 'The role the user should have',
+  displayName: 'Role',
+  description: "The member's role in the community.",
   required: true,
   refreshers: [],
   options: async ({ auth }) => {
@@ -109,7 +113,7 @@ const roleDropdown = Property.Dropdown({
 const groupsDropdown = Property.MultiSelectDropdown({
   auth: heartbeatAuth,
   displayName: 'Groups',
-  description: 'A list of the ids of the groups that the user should belong to.',
+  description: 'Groups the member joins.',
   required: false,
   refreshers: [],
   options: async ({ auth }) => {
@@ -118,6 +122,11 @@ const groupsDropdown = Property.MultiSelectDropdown({
     }
     return loadOptions({ token: auth.secret_text, path: '/groups', operation: 'list groups' });
   },
+});
+
+const messageNote = Property.MarkDown({
+  value: 'Each line becomes a paragraph. Supported HTML: p, a, b, h1-h3, ul, li and br; other tags are removed, and text outside p, h1-h3 or ul blocks is dropped. Mentioned people are notified.',
+  variant: MarkdownVariant.INFO,
 });
 
 export const heartbeatProps = {
@@ -131,6 +140,7 @@ export const heartbeatProps = {
   triState: triStateProp,
   roleDropdown,
   groupsDropdown,
+  messageNote,
 };
 
 type IdPropParams = { displayName: string; description: string; required: boolean };

@@ -1,5 +1,6 @@
 {
   "AI-powered meeting notes — automatically captures and summarizes your meetings.": "AIを搭載したミーティングノートは、ミーティングを自動的にキャプチャしてまとめます。",
+  "API Key": "API キー",
   "To get your API key:\n1. Open the **Granola desktop app**.\n2. Go to **Settings > API**.\n3. Click **Create API Key**.\n4. Copy the key and paste it here.\n\n**Note:** You need a Business or Enterprise plan to use API keys.": "To get your API key:\n1. Open the **Granola desktop app**.\n2. Go to **Settings > API**.\n3. Click **Create API Key**.\n4. Copy the key and paste it here.\n\n**Note:** You need a Business or Enterprise plan to use API keys.",
   "List Notes": "リストノート",
   "Get Note": "メモを取得する",
@@ -19,8 +20,8 @@
   "Body Type": "ボディタイプ",
   "Body": "本文",
   "Response is Binary": "応答はバイナリですか?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "エラーを出力として返す",
+  "Timeout": "タイムアウト",
   "Follow redirects": "リダイレクトをフォローする",
   "Only return notes created after this date. Leave empty to return all notes.": "この日付の後に作成されたメモのみを返します。すべてのメモを返す場合は空のままにします。",
   "Only return notes created before this date. Leave empty for no upper limit.": "この日付の前に作成されたメモのみを返します。上限なしの場合は空のままにします。",

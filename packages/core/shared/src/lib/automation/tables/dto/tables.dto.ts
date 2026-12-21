@@ -2,7 +2,7 @@ import { Nullable, OptionalArrayFromQuery, SAFE_EXTERNAL_ID_PATTERN } from '@act
 import { z } from 'zod'
 import { formErrors } from '../../../form-errors'
 import { FieldState } from '../../project-release/project-state'
-import { TableAutomationStatus, TableAutomationTrigger } from '../table'
+import { Table, TableAutomationStatus, TableAutomationTrigger } from '../table'
 import { TableWebhookEventType } from '../table-webhook'
 
 export const CreateTableRequest = z.object({
@@ -43,7 +43,7 @@ export type UpdateTableRequest = z.infer<typeof UpdateTableRequest>
 
 
 export const ListTablesRequest = z.object({
-    projectId: z.string(),
+    projectId: z.string().optional(),
     limit: z.coerce.number().optional(),
     cursor: z.string().optional(),
     name: z.string().optional(),
@@ -55,6 +55,14 @@ export const ListTablesRequest = z.object({
 })
 
 export type ListTablesRequest = z.infer<typeof ListTablesRequest>
+
+export const TableListItem = Table.extend({
+    rowCount: z.number().optional(),
+    fieldCount: z.number().optional(),
+    fieldNames: z.array(z.string()).optional(),
+})
+
+export type TableListItem = z.infer<typeof TableListItem>
 
 export const CountTablesRequest = z.object({
     projectId: z.string(),

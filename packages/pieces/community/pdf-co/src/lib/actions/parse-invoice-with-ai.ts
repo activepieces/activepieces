@@ -19,23 +19,29 @@ export const parseInvoiceWithAi = createAction({
 		idempotent: false,
 	},
 	outputSchema: pdfCoOutputSchemas.invoice,
+	propertyGroups: [
+		{ key: 'source', display: 'section', label: 'Source', icon: 'file', props: ['sourceUrl', 'sourceFile', 'sourceInfo'] },
+		{ key: 'extraction', display: 'section', label: 'Extraction', icon: 'filter', props: ['customFields', 'lineItemStructure'] },
+	],
 	props: {
-		sourceUrl: pdfCoProps.sourceUrl({ description: 'Public link to the invoice PDF (one invoice per file). Fill this or pick a file below, not both.' }),
+		sourceUrl: pdfCoProps.sourceUrl({ description: 'Public link to the invoice PDF, one invoice per file.' }),
 		sourceFile: pdfCoProps.sourceFile(),
+		sourceInfo: pdfCoProps.sourceInfo(),
 		customFields: Property.Array({
 			displayName: 'Custom Fields',
-			description: 'Extra fields to extract, in camelCase, e.g. storeNumber, deliveryDate.',
+			description: 'Extra fields to extract, in camelCase, e.g. storeNumber.',
 			required: false,
 		}),
 		lineItemStructure: Property.Json({
 			displayName: 'Line Item Structure',
-			description: 'Optional shape for each line item: field name to "string" or "number", e.g. {"description":"string","quantity":"number"}.',
+			description: 'Field name to "string" or "number", e.g. {"quantity":"number"}.',
 			required: false,
 		}),
 		jobId: Property.ShortText({
 			displayName: 'Job ID',
-			description: 'To read an invoice job that returned status "working", paste its Job ID. The source and fields above are then not used and no new parse is started.',
+			description: 'Job ID of a run that returned "working", to read its result.',
 			required: false,
+			advanced: true,
 		}),
 	},
 	async run({ auth, propsValue }) {

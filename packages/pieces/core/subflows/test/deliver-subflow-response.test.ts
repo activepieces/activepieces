@@ -15,14 +15,14 @@ describe('deliverSubflowResponse', () => {
     sendRequest.mockReset();
   });
 
-  test('posts the response to the callback url', async () => {
+  test('posts the response and the subflow run id to the callback url', async () => {
     sendRequest.mockResolvedValue({ status: 200, body: { message: 'recorded', discarded: false } });
 
-    await deliverSubflowResponse({ callbackUrl: 'https://host/resume', response: { ok: true } });
+    await deliverSubflowResponse({ callbackUrl: 'https://host/resume', response: { ok: true }, runId: 'subflow_run' });
 
     expect(sendRequest.mock.calls[0][0]).toMatchObject({
       url: 'https://host/resume',
-      body: { status: 'success', data: { ok: true } },
+      body: { status: 'success', data: { ok: true }, runId: 'subflow_run' },
     });
   });
 
@@ -30,7 +30,7 @@ describe('deliverSubflowResponse', () => {
     sendRequest.mockResolvedValue({ status: 200, body: { message: 'expired', discarded: true } });
 
     await expect(
-      deliverSubflowResponse({ callbackUrl: 'https://host/resume', response: { ok: true } })
+      deliverSubflowResponse({ callbackUrl: 'https://host/resume', response: { ok: true }, runId: 'subflow_run' })
     ).rejects.toThrow(/discarded/);
   });
 
@@ -38,7 +38,7 @@ describe('deliverSubflowResponse', () => {
     sendRequest.mockResolvedValue({ status: 200, body: { message: 'expired', discarded: false } });
 
     await expect(
-      deliverSubflowResponse({ callbackUrl: 'https://host/resume', response: { ok: true } })
+      deliverSubflowResponse({ callbackUrl: 'https://host/resume', response: { ok: true }, runId: 'subflow_run' })
     ).resolves.toBeUndefined();
   });
 
@@ -46,7 +46,7 @@ describe('deliverSubflowResponse', () => {
     sendRequest.mockResolvedValue({ status: 200, body: {} });
 
     await expect(
-      deliverSubflowResponse({ callbackUrl: 'https://host/resume', response: { ok: true } })
+      deliverSubflowResponse({ callbackUrl: 'https://host/resume', response: { ok: true }, runId: 'subflow_run' })
     ).resolves.toBeUndefined();
   });
 });

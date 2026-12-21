@@ -1,5 +1,6 @@
 {
   "Build and deploy AI-powered workflows and agents.": "Construa e implemente fluxos de trabalho e agentes com IA.",
+  "API Key": "Chave de API",
   "Your API key can be found in the **Workspace Settings** section of your AirOps account.": "Sua chave API pode ser encontrada na seção **Configurações da Área de Trabalho** da sua conta AirOps.",
   "Run Workflow": "Executar Workflow",
   "Run Workflow (Async)": "Executar Workflow (Async)",
@@ -20,8 +21,8 @@
   "Body Type": "Tipo de Corpo",
   "Body": "Conteúdo",
   "Response is Binary": "A resposta é binária ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Retornar erro como saída",
+  "Timeout": "Tempo esgotado",
   "Follow redirects": "Seguir redirecionamentos",
   "Select the workflow to execute.": "Selecione o workflow a ser executado.",
   "Input values for the workflow.": "Valores de entrada para o workflow.",

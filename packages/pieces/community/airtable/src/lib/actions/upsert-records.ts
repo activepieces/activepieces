@@ -2,7 +2,6 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import {
   AuthenticationType,
   HttpMethod,
-  HttpRequest,
   httpClient,
 } from '@activepieces/pieces-common';
 import { airtableAuth } from '../auth';
@@ -76,41 +75,19 @@ export const airtableUpsertRecordsAction = createAction({
 
     const mergeFields = (fields_to_merge_on as string[] | undefined) ?? [];
 
-    const body: {
-      records: { id?: string; fields: Record<string, unknown> }[];
-      typecast: boolean;
-      performUpsert?: { fieldsToMergeOn: string[] };
-    } = {
-      records: recordList,
-      typecast: typecast ?? true,
-    };
-    if (mergeFields.length > 0) {
-      body.performUpsert = { fieldsToMergeOn: mergeFields };
-    }
-
-    const request: HttpRequest = {
-      method: HttpMethod.PATCH,
-      url: `https://api.airtable.com/v0/${base_id}/${encodeURIComponent(
-        table_id_or_name
-      )}`,
-      authentication: {
-        type: AuthenticationType.BEARER_TOKEN,
-        token: auth.secret_text,
-      },
-      body,
-    };
-
     try {
-      const response = await httpClient.sendRequest<{
-        records: AirtableRecord[];
-        createdRecords?: string[];
-        updatedRecords?: string[];
-      }>(request);
+      const results = mergeFields.length > 0
+        ? [await sendBatch({ token: auth.secret_text, baseId: base_id, table: table_id_or_name, method: HttpMethod.PATCH, records: recordList, typecast: typecast ?? true, mergeFields })]
+        : [
+          await sendBatch({ token: auth.secret_text, baseId: base_id, table: table_id_or_name, method: HttpMethod.PATCH, records: recordList.filter((record) => record.id), typecast: typecast ?? true, mergeFields: [] }),
+          await sendBatch({ token: auth.secret_text, baseId: base_id, table: table_id_or_name, method: HttpMethod.POST, records: recordList.filter((record) => !record.id), typecast: typecast ?? true, mergeFields: [] }),
+        ];
+      const records = results.flatMap((result) => result.records);
       return {
-        records: response.body.records,
-        count: response.body.records.length,
-        createdRecords: response.body.createdRecords ?? [],
-        updatedRecords: response.body.updatedRecords ?? [],
+        records,
+        count: records.length,
+        createdRecords: results.flatMap((result) => result.createdRecords),
+        updatedRecords: results.flatMap((result) => result.updatedRecords),
       };
     } catch (error: any) {
       const status = error?.response?.status;
@@ -136,3 +113,40 @@ export const airtableUpsertRecordsAction = createAction({
     }
   },
 });
+
+async function sendBatch({ token, baseId, table, method, records, typecast, mergeFields }: {
+  token: string;
+  baseId: string;
+  table: string;
+  method: HttpMethod;
+  records: { id?: string; fields: Record<string, unknown> }[];
+  typecast: boolean;
+  mergeFields: string[];
+}): Promise<{ records: AirtableRecord[]; createdRecords: string[]; updatedRecords: string[] }> {
+  if (records.length === 0) {
+    return { records: [], createdRecords: [], updatedRecords: [] };
+  }
+  const response = await httpClient.sendRequest<{
+    records: AirtableRecord[];
+    createdRecords?: string[];
+    updatedRecords?: string[];
+  }>({
+    method,
+    url: `https://api.airtable.com/v0/${baseId}/${encodeURIComponent(table)}`,
+    authentication: {
+      type: AuthenticationType.BEARER_TOKEN,
+      token,
+    },
+    body: {
+      records,
+      typecast,
+      ...(mergeFields.length > 0 ? { performUpsert: { fieldsToMergeOn: mergeFields } } : {}),
+    },
+  });
+  const ids = response.body.records.map((record) => record.id);
+  return {
+    records: response.body.records,
+    createdRecords: response.body.createdRecords ?? (method === HttpMethod.POST ? ids : []),
+    updatedRecords: response.body.updatedRecords ?? (method === HttpMethod.PATCH && mergeFields.length === 0 ? ids : []),
+  };
+}

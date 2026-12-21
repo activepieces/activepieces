@@ -99,6 +99,37 @@ describe('backgroundMigrationRunner', () => {
         expect(upCalls).toBe(1)
     })
 
+    it('rejects a job that expects a migration this server does not ship, so an older server cannot complete it', async () => {
+        let upCalls = 0
+        const MigrationClass = makeTestMigration({
+            name: `OlderServer${Date.now()}`,
+            up: async () => { upCalls++ },
+        })
+        const newerMigrationName = `NewerRelease${Date.now()}`
+        await expect(
+            backgroundMigrationRunner.run({
+                log: app!.log,
+                migrations: [MigrationClass],
+                expectedMigrations: [new MigrationClass().name, newerMigrationName],
+            }),
+        ).rejects.toThrow(newerMigrationName)
+        expect(upCalls).toBe(0)
+    })
+
+    it('runs when the job expects only migrations this server ships', async () => {
+        const MigrationClass = makeTestMigration({ name: `SameRelease${Date.now()}` })
+        await backgroundMigrationRunner.run({
+            log: app!.log,
+            migrations: [MigrationClass],
+            expectedMigrations: [new MigrationClass().name],
+        })
+        expect(await selectCompletedByName(new MigrationClass().name)).toHaveLength(1)
+    })
+
+    it('listNames matches the shipped background migrations', () => {
+        expect(backgroundMigrationRunner.listNames()).toEqual(getBackgroundMigrations().map(MigrationClass => new MigrationClass().name))
+    })
+
     it('assertBackgroundMigrationComplete gates a blocking migration until the backfill runs', async () => {
         const backfill = makeTestMigration({ name: `GateBackfill${Date.now()}` })
         const contract = async (queryRunner: QueryRunner): Promise<void> => {

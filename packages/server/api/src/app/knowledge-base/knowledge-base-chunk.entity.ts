@@ -11,6 +11,7 @@ type KnowledgeBaseChunkSchema = {
     content: string
     chunkIndex: number
     embedding: string | null
+    embeddedWith: string | null
     metadata: object
     knowledgeBaseFile: KnowledgeBaseFile
 }
@@ -38,6 +39,10 @@ export const KnowledgeBaseChunkEntity = new EntitySchema<KnowledgeBaseChunkSchem
         embedding: {
             type: 'vector',
             length: '768',
+            nullable: true,
+        },
+        embeddedWith: {
+            type: String,
             nullable: true,
         },
         metadata: {

@@ -1,4 +1,4 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import { beehiivAuth } from '../common/auth';
 import { automationId, publicationId, subscriptionId } from '../common/props';
 import { apiKeyOf, beehiivClient, pathFor } from '../common/client';
@@ -20,19 +20,41 @@ export const addSubscriptionToAutomationAction = createAction({
 	outputSchema: beehiivOutputSchemas.humanAddToAutomation,
 	props: {
 		publicationId: publicationId,
-		automationId: automationId({ displayName: 'Automation ID', description: 'Only automations with an active "Add by API" trigger accept subscribers.', required: true }),
+		automationId: automationId({ displayName: 'Automation', description: 'Only automations with an active "Add by API" trigger accept subscribers. Inactive automations are not listed.', required: true }),
+		subscriber_info: Property.MarkDown({
+			value: 'Enter a subscription email or pick a subscription ID, not both.',
+			variant: MarkdownVariant.INFO,
+		}),
 		email: Property.ShortText({
 			displayName: 'Subscription Email',
-			description: 'The email address of the subscription. Provide either Email or Subscription ID.',
+			placeholder: 'jane@example.com',
 			required: false,
 		}),
 		subscription_id: subscriptionId(),
 		double_opt_override: Property.ShortText({
 			displayName: 'Double Opt-in Override',
 			description: 'Override the publication double opt-in setting for this subscriber: on, off or not_set.',
+			placeholder: 'on',
 			required: false,
+			advanced: true,
 		}),
 	},
+	propertyGroups: [
+		{
+			key: 'automation',
+			display: 'section',
+			label: 'Automation',
+			icon: 'send',
+			props: ['publicationId', 'automationId'],
+		},
+		{
+			key: 'subscriber',
+			display: 'section',
+			label: 'Subscriber',
+			icon: 'user',
+			props: ['subscriber_info', 'email', 'subscription_id'],
+		},
+	],
 	async run(context) {
 		const { publicationId, automationId, email, subscription_id } = context.propsValue;
 		const emailText = aiInput.optionalText(email);

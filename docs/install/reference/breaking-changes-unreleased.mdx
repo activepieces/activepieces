@@ -24,256 +24,178 @@ After you upgrade:
 
 #### Fireflies.ai 0.2.0: three find actions are no longer AI agent tools, and Upload Audio returns a smaller output
 
-**Find Meeting by ID**, **Find Recent Meeting** and **Find Meeting by Call Details** are now shown only in the flow builder. AI agents and MCP clients get **Get Meeting**, **Get Meeting Summary** and **Find Meetings** instead.
+#### Changing a step's piece version across a minor or major version keeps its settings
 
-After you upgrade:
-
-- **Upload Audio** returns `{ success, title, message }` instead of the raw `{ data: { uploadAudio: { ... } } }` response, and it fails the step when Fireflies rejects the upload (for example `paid_required` on the Free plan) instead of showing it as a successful step.
-- **Find Meeting by Call Details** reads at most 1,000 meetings (20 pages of 50). If more meetings match, the step fails and asks you to narrow the filters, instead of paging through the whole account. Its **Date** filter now covers the 24 hours starting at the date and time you give, instead of the UTC calendar day, so meetings no longer go missing when your time zone is ahead of UTC.
-- **Find Meeting by Call Details** now fails before calling Fireflies when Host Email and Participant Email are both set. Fireflies already rejected that combination, so these steps were failing before; fill in only one of the two.
-- Every action fails the step when Fireflies returns a GraphQL error, instead of returning an empty or null result.
+Before, picking a new minor or major version of a piece in a step reset every field of that step. Now each value carries over to the field of the same name in the new version. A field the new version removed loses its value, and so does a value the new field type can't hold, such as text in a field that became a list. The version dialog lists these fields before you apply the change, and the step shows a warning under each one. A saved connection is cleared only when the new version doesn't accept its login type. Test output is still cleared.
 
 #### What you need to do
 
-- Agents that used the three find actions as tools: switch to Get Meeting, Get Meeting Summary or Find Meetings.
-- Steps that read `data.uploadAudio.success`, `data.uploadAudio.title` or `data.uploadAudio.message` from Upload Audio: read `success`, `title` and `message` instead.
-- Find Meeting by Call Details steps on large accounts: add a date range or another filter.
+- Nothing for existing flows: their steps keep the version they're on.
+- After changing a step's version, check the fields the dialog lists, fill in any that were cleared, and retest the step.
 
-#### Fireberry 0.2.0: record actions are no longer AI agent tools, and their output changes
+#### Vapi 0.2.0: three actions are no longer AI agent tools
 
-**Create Record**, **Update Record**, **Delete Records** and **Find Records** are now shown only in the flow builder. AI agents and MCP clients get a separate set of agent actions instead: List Object Types, List Object Fields, List Picklist Values, Search Records, Get Record, Create Record, Update Record and Delete Record.
-
-After you upgrade a step:
-
-- Create Record and Update Record return `{ id, objectSystemName, record }` instead of the raw batch response.
-- Delete Records returns `{ deletedIds, deletedCount }`.
-- The **Record Created or Updated** trigger ignores its lookback setting (it is kept only so saved flows still load). It now tracks Fireberry's own timestamps, so it no longer re-sends records changed earlier the same day. Publishing the upgraded flow starts tracking at the newest record, so records created or updated between the last poll on 0.1.x and the publish are not sent. If more than 500 records change in the same second, Fireberry's API can return only the first 500 of them; the trigger sends those, skips the rest of that second, and the next poll fails once with an error that names the second.
+**Create Call**, **Get Call** and **Update Assistant** are now shown only in the flow builder. AI agents and MCP clients get **Place Call**, **Get Call Result** and **Update Assistant Settings** instead. Existing flow steps keep working unchanged.
 
 #### What you need to do
 
-- Agents that used the old Fireberry actions as tools: switch to the new agent actions.
-- If a later step read fields from the old Create or Update output, map `id` or `record` instead.
+- Agents that used Create Call, Get Call or Update Assistant as tools: switch to Place Call, Get Call Result or Update Assistant Settings.
 
-Steps keep running on the version they were built with until you upgrade them.
+#### Village 0.5.0: ten actions are no longer AI agent tools
 
-#### ManyChat 0.2.0: Set Custom Field is no longer an agent tool
-
-From ManyChat 0.2.0, **Set Custom Field** is no longer offered to AI agents and MCP clients. It stays available as a flow step with the same inputs. Agents use the new **Set Subscriber Custom Fields** tool instead, which sets 1 to 20 fields in one call by field ID or name. Set Custom Field steps upgraded to 0.2.0 send date values as `YYYY-MM-DD` and date-time values with an explicit time zone offset, as ManyChat documents. The piece needs Activepieces 0.86.4 or later.
+**Search People**, **Search Companies**, **List People**, **List Companies**, **Add Items to List**, **Import Relationships**, **Enrich Person (Bulk)**, **Enrich Company (Bulk)**, **Enrich Person Email (Bulk)** and **Get Person Paths (Bulk)** are now shown only in the flow builder. AI agents and MCP clients get **Find People**, **Find Companies**, **List Network People**, **List Network Companies**, **Add Person to List**, **Add Relationship** and the single-item Enrich / Get Person Paths actions instead. Existing flow steps keep working; they now reject a few inputs Village would also reject (for example a non-numeric score) with a clear message before calling Village.
 
 #### What you need to do
 
-Point any Run Agent step or MCP client that used Set Custom Field at **Set Subscriber Custom Fields**. Flows that use Set Custom Field as a step keep working unchanged.
+- Agents that used any of these ten actions as tools: switch to the agent actions listed above.
 
-#### Postgres 0.7.0: New Row no longer runs again for updated rows
+#### Azure Active Directory 0.4.0: three list actions are no longer AI agent tools
 
-**New Row** now runs once per row. Before, updating a row ran the flow again for it. Rows that share the same order value as the last one delivered now run the flow instead of being skipped, rows with an empty order value are skipped instead of stopping the trigger, and timestamp columns without a time zone are compared in the database, so workers west of UTC no longer skip rows. Each check delivers at most 500 rows; the rest follow on the next checks. With Descending order on a `timestamptz` or `date` column, a row dated after the database's current time waits until that time; `timestamp` columns (without a time zone) are not held back. When upgrading, rows at the last delivered value that are already in the table don't run again.
-
-#### What you need to do
-
-Nothing for most flows; the trigger keeps its place when upgraded. If a flow relied on New Row running again when a row is updated, use a separate trigger or schedule for updates.
-
-#### RSS 0.8.0: New Item in Feed and New Items in Multiple Feeds fire on a different set of items
-
-From RSS 0.8.0, both RSS triggers keep a separate cursor for each feed URL instead of one shared marker. The output of each run is the same feed item as before, with the same keys and one value change listed below. What changes is mostly which items start a run:
-
-- Items published in the same second as the last delivered item now fire. Before, they were dropped.
-- An article that appears in two of the watched feeds (same guid, or for short ids like `42` the same guid and the same link) fires once, not once per feed.
-- Feeds that list items oldest first now fire only the new items. Before, they could fire old items again, or miss new ones.
-- A slow feed no longer holds up the other feeds: each feed gets 20 seconds. A feed that fails or times out is skipped (only the trigger log shows it) and is checked again on the next poll, without re-sending its old items. The poll fails only when every feed fails.
-- Turning a trigger off and on again starts from the feed's current items, so old items are not replayed.
-- An item whose link is relative (for example `posts/1`) in a feed that has no site link now returns a full link, resolved against the feed URL. Before, the relative path was returned.
-- Turning on New Items in Multiple Feeds now fails when none of the feeds can be loaded at that moment. Before, it turned on anyway. Turn it on again once at least one feed answers.
-- A feed served in a legacy encoding (for example ISO-8859-1 or Shift_JIS, declared in the HTTP header or the XML declaration) now returns readable text. Before, accented and non-Latin characters arrived as "�".
-- A feed (or, for Find Site Feeds, a web page) larger than 20 MB now fails with a "too large" error in both triggers and in the Read Feed, Read Multiple Feeds and Find Site Feeds actions. In New Items in Multiple Feeds only that feed is skipped.
+Azure Active Directory "List Users", "Get Enabled Users" and "List Enabled Users" are now available in the flow builder only, not as agent/MCP tools. Agents should use the new "Find Users" tool instead, which searches by name, email or user principal name, filters enabled accounts and pages with a cursor.
 
 #### What you need to do
 
-Nothing is required. When an existing RSS trigger is upgraded to 0.8.0, its old marker is carried over to each feed, so items published after the last delivered one fire on the next poll and older items do not fire again. On self-hosted servers older than 0.93.0, the previous version deletes its publish-date marker when the flow is republished for the upgrade, so only the feed that holds the last delivered item carries over; the other feeds start from their current items and skip what they published since the last poll. If a flow relied on one article firing once per feed, or on old items replaying after a feed came back from an outage, change that flow.
-
-#### HubSpot 0.14.0: polling triggers fire for changes they used to miss
-
-From HubSpot 0.14.0, the polling triggers change which items they fire for:
-- Property-change triggers also fire when the watched property is cleared, and their output includes the object's default properties next to the watched one.
-- Updated Deal Stage fires for a deal that entered the stage and moved on before the next check. On custom pipelines where HubSpot has no per-stage entry date, it keeps the old behaviour.
-- New COS Blog Article set to "Both" fires again when a draft is published.
-- Search triggers deliver every record when more than 10,000 change between two checks, oldest first, across several checks.
-- Testing a trigger shows the newest item in the builder.
-
-#### What you need to do
-
-Nothing. Flows may see runs they did not get before, so check any flow that assumed a cleared property or a published draft would not start it.
-
-#### Google Calendar 0.14.0: Google Calendar triggers fire once per event and no longer miss events
-
-From Google Calendar 0.14.0, **New Event Matching Search** reads every result page and fires once for each new matching event. A new recurring series fires once, not once per occurrence. Cancelled events never fire. An event that was edited within seconds of being created still counts as new: the trigger no longer requires the created and updated times to be within 5 seconds of each other.
-
-**New Event** fires only for your own events created after the trigger was turned on. Edits, reschedules, renames, cancellations and moved occurrences of a recurring series no longer fire it, and a new series fires once.
-
-Both triggers also fire once for each new invitation from another organizer that you have not answered yet, including an invitation to a meeting created before the trigger was turned on and an invitation to a single occurrence of someone else's series. An invitation you accept or decline before the trigger sees it does not fire, and later edits, replies and republishes do not fire it again. Invitations you receive through a group address follow the own-event rule: they fire only when the meeting was created after the trigger was turned on.
-
-After upgrading, New Event Matching Search, New or Updated Event and Event Cancelled continue from where the old version stopped, but look back at most 24 hours: anything older is skipped and logged. Within those 24 hours, New Event Matching Search may fire once, late, for matching events that the old version skipped (it only read the first page of results). Invitations to meetings created before the old version's last check do not fire after the upgrade, so an invitation the old version already sent does not fire again.
-
-**New or Updated Event** no longer fires for deleted or cancelled events. Every saved change fires once, including a second edit of an event that already fired. After a long quiet period it keeps working instead of failing on Google's "too old" error. A flow that was off for so long that Google rejects its saved position restarts from now and logs the skipped period.
-
-**Event Cancelled** fires once when a whole recurring series is deleted, not once per occurrence. With **Cancellation Reasons**, each cancellation now belongs to exactly one reason, checked in this order: rescheduled, declined, deleted, other. "Event Deleted" now includes your own deleted meetings that kept their title, and "Other Cancellations" only matches what no other reason covers. With **Target Specific Event**, a cancellation fires even when Google leaves out the update time, and an event that no longer exists fires once as deleted. If Google can't be reached to read the selected event when Event Cancelled with **Target Specific Event** is turned on, the flow still turns on: the next check reads the event, records its status without firing, and fails visibly while Google keeps rejecting the request (an event that no longer exists counts as cancelled). Google errors now fail the check instead of being skipped silently.
-
-**Event Start (Time Before)** no longer fires a reminder before it is due (the old version could fire up to 5 minutes early). A reminder whose check ran late or failed fires at the next check if the event hasn't started yet; once the event has started, its reminder is dropped (with Time Before above 0). An event booked after its reminder time fires at the next check if it hasn't started. Time Before = 0 fires when the event starts, a rescheduled event fires again for its new start, and a negative Time Before is an error.
-
-With **Target Specific Event** ticked and no event selected, **Event Cancelled**, **Event Ends** and **Event Start (Time Before)** now refuse to turn on and fail each check with "Select the event to watch, or untick Target Specific Event", instead of staying on and never running. These three triggers and **New Event Matching Search** now list calendars shared with you read-only.
-
-**New Event** keeps its position across a republish of the same calendar, so meetings created just before or during the publish fire once. **New Calendar** no longer fires for a calendar that was hidden from the list and shown again.
-
-**Event Ends** fires once for every event that ends between checks, including more than one page of events and events that end at the same moment.
-
-After upgrading, Event Start (Time Before) and Event Ends do not repeat anything the old version already fired, and they fire once for all-day ends and reminders it had not fired yet. A reminder or event end that the old version skipped in the 14 hours before the upgrade may fire once, late, at the first check after the upgrade; older ones are not sent.
-
-For **Event Start (Time Before)** and **Event Ends**, all-day events start and end at midnight in the calendar's time zone, not UTC. With **Target Specific Event**, a cancelled event no longer fires, and a read error fails the check (the reminder fires at the next check) instead of being hidden.
-
-**New Calendar** fires only for calendars added after the trigger was turned on. Calendars that already existed no longer fire when you widen the filters later, or when they are renamed or their access changes so that they start to match. If you widen the filters in the same publish as this upgrade, an existing calendar that now matches can fire once.
-
-#### What you need to do
-
-If a flow relied on New Event or New Event Matching Search firing for each occurrence of a series or for edits, use **New or Updated Event** instead. If a flow used New or Updated Event to catch deletions, use **Event Cancelled**. If a flow filters Event Cancelled by reason, check the new reason order. Other flows keep working without changes.
-
-#### Gmail 0.19.0: New Email and Send Email no longer return HTTP request details
-
-This is a security fix. The output of the **New Email** trigger and the **Send Email** action included the raw HTTP request, which could expose proxy credentials. From Gmail 0.19.0, the New Email `thread` field contains only `data`; the `config`, `headers`, `request` and `status` keys are removed. Send Email now returns only `data`, `status` and `statusText`.
-
-#### What you need to do
-
-If a flow reads `thread.config`, `thread.headers`, `thread.request` or `thread.status` from New Email, or any key other than `data`, `status` and `statusText` from Send Email, update it to read from `data` instead.
-
-#### Google Drive 0.14.0: file triggers, downloads and search across shared drives
-
-From Google Drive 0.14.0, the **New File** trigger with **Include File Content** on fires for a file whose download fails. That run has a `contentError` field with the reason instead of `content`. Before, one failed download (for example a Google Form, which Drive can't download) failed the whole poll, and every new file in that poll was lost. The trigger's output can now carry the `content` and `contentError` keys.
-
-New File downloads up to 5 files at a time and stops at a deadline, so the poll ends before the trigger timeout. A file still downloading at the deadline gets a `contentError`. All three Drive triggers now detect an incomplete search across shared drives and search each drive on its own, instead of skipping files in drives Google didn't search. When one check can't search every drive in time, the next checks carry on with the drives that are left.
-
-- Exported Google Docs, Sheets and Slides are now saved as `.docx`, `.xlsx` and `.pptx`. Before, they were saved as `.gdoc`, `.gsheet` or `.gslides`, or with no extension when a name was given. In Download File, the export extension is now added to the name you give, so `invoice.pdf` for a Google Doc is saved as `invoice.pdf.docx`. This applies to Download File, Download File Content, List Files, List Folder Contents, Set Public Access and the trigger file content. A failed file lookup now fails with Google's own message.
-- The three Drive triggers now send a large backlog over several checks, oldest first: at most 500 files per check, or 50 with Include File Content on. They also fire for files that Google lists a few minutes late, except while a large backlog is still being sent.
-- With Include Team Drives on, Find File or Folder and the agent tool Search Files and Folders return files from every shared drive. When Google can't search a drive, they fail with a clear error instead of returning a partial list. Both search actions now stop with an error after 120 seconds, where before they had no limit. List Files and List Folder Contents now report `incompleteSearch` as `true` when Google could not search the whole folder.
-- Export Folder as Zip now fails when Google can't search the whole folder, instead of building a zip with files missing.
-- Search Files and Folders now escapes the search value. A value escaped by hand, like `O\'Brien`, now searches for a literal backslash: type `O'Brien` instead.
-- Find File or Folder and Search Files and Folders now fail with an error when Search By or Match isn't a Drive search term, instead of sending it to Google.
-
-#### What you need to do
-
-If a flow after New File reads `content`, check for `contentError` first (for example with a Branch step), because a run can now arrive without `content`.
-
-If a flow matches on the name of a downloaded Google Doc, Sheet or Slides file, update it for the new extension.
-
-#### Google Sheets 0.20.0: row triggers match rows by content, and the Test sample has no header row
-
-**New or Updated Row** now compares rows by their content instead of their position. Inserting, deleting or sorting rows, and changing only a column's display format, no longer runs the flow for every row below the change. A row whose cells are all cleared now runs the flow once with blank values, unless it is the last row of data. With a Trigger Column, a new row runs the flow once that column is filled, not while it is still empty. **New Row Added** runs only for rows added below the last row it has seen; rows inserted higher up, sorting and edits do not run it. Both row triggers now work on tabs named like a cell (for example `Q1` or `FY24`), and their Test sample no longer shows the header row as data. **New Worksheet** no longer runs for the spreadsheet's first tab when the flow is turned on. **Get Next Rows** no longer skips rows after a blank row, the last row of a full sheet, or a batch that failed to read.
-
-#### What you need to do
-
-Nothing for most flows. Upgrading republishes the flow, which takes a fresh baseline of the sheet, so a change made while the flow is being republished does not run it (same as today). If a flow relied on New or Updated Row running for every row after a sort or insert, or on New Row Added running for edited rows, use New or Updated Row with a Trigger Column instead.
-
-#### Google Tasks 0.8.0: New Task can ignore edits
-
-**New Task** has a new **Run on** setting. **New tasks only** runs the flow once per task; renaming, editing, moving or completing a task no longer runs it again. **New and edited tasks** keeps the old behaviour. Steps keep running the old code until you upgrade them to 0.8.0. On upgraded steps, tasks found in one check are delivered newest first, and an edit made within a minute of the previous check is no longer lost.
-
-#### What you need to do
-
-Upgrading a New Task step to 0.8.0 in the builder pre-selects **New tasks only**. To keep running the flow on edits, choose **New and edited tasks** when you upgrade the step.
-
-#### GitHub 0.12.0: Update Issue (Agent) no longer clears labels and assignees
-
-When an AI agent used **Update Issue (Agent)** to change something else, such as the title, the agent path filled the **Labels** and **Assignees** lists it left out with empty lists and sent them. Each such update removed every label and every assignee from the issue. From GitHub 0.12.0 an empty Labels or Assignees list is not sent, so the issue keeps its current labels and assignees. Two new fields, **Clear Labels** and **Clear Assignees**, remove them on purpose.
-
-#### What you need to do
-
-If an agent or a flow step relied on an empty Labels or Assignees list to clear an issue, set **Clear Labels** or **Clear Assignees** instead. If an agent ran this action on an earlier GitHub version, check that your issues still have the labels and assignees you expect. Agents run the latest GitHub version available on your instance, so existing agents switch to the new behaviour as soon as GitHub 0.12.0 is installed, without an upgrade.
-
-#### beehiiv 0.5.0: four subscription actions are no longer agent tools, and List Posts returns posts
-
-From beehiiv 0.5.0, **Create Subscription**, **Update Subscription**, **Delete Subscription** and **List Subscriptions** are no longer offered to AI agents and MCP clients. They stay available as flow steps. Agents use the new tools instead: **Create Subscription (AI)**, **Update Subscription (AI)**, **Unsubscribe Subscriber**, **Delete Subscription (AI)** and **List Subscriptions (AI)**, which take plain publication and subscription IDs or emails. **List Publications** returns the publication ID. **Add Subscription to Automation**, **List Automations** and **List Posts** stay available to both flows and agents.
-
-Steps upgraded to 0.5.0 also behave differently. **List Posts** now returns posts (before, it returned automations), as an object with `items` and paging fields. **List Automations** and **List Posts** with Limit and Page empty fail past 10,000 items (1,000 for List Posts when Expand Results includes content) instead of silently stopping. **Create Subscription** and **Add Subscription to Automation** reject a Double Opt-in Override other than `on`, `off` or `not_set`. **List Subscriptions** with Limit and Cursor empty fails when more than 5,000 subscribers match. **Delete Subscription** returns `deleted` and `subscription_id` instead of an empty result. The piece needs Activepieces 0.88.2 or later.
-
-#### What you need to do
-
-Point any Run Agent step or MCP client that used the four subscription actions at the matching new tool. Update flows that read List Posts output to use `items`, and set Limit and Page or Cursor on list steps that read very large lists.
-
-#### Google Forms 0.8.0: New Response can ignore edited responses
-
-**New Response** has a new **Run on** setting. **New responses only** runs the flow once per response, even when the respondent edits it later. **New and edited responses** keeps the old behaviour. Steps saved before 0.8.0 keep running on edits.
-
-#### What you need to do
-
-Upgrading a New Response step to 0.8.0 in the builder pre-selects **New responses only**. To keep running the flow when a respondent edits an answer, choose **New and edited responses** when you upgrade the step.
-
-#### Buffer 0.2.0: Create Post is no longer an agent tool
-
-From Buffer 0.2.0, **Create Post** is no longer offered to AI agents and MCP clients. It stays available as a flow step with the same inputs and the same `posts` output. Agents use the new **Create a Post** tool instead, which creates one post on one channel per call and takes a strict ISO 8601 schedule time.
-
-Create Post steps upgraded to 0.2.0 also send **Link URL** differently, because Buffer removes link assets on December 15, 2026. On Facebook, LinkedIn, Threads, Bluesky and Substack posts without images, the link is sent as a link card; on other services, or when images are attached, it is appended to the post text. Facebook posts are now sent as the `post` type.
-
-#### What you need to do
-
-Point any Run Agent step or MCP client that used Create Post at **Create a Post**, calling it once per channel. Check flows that set Link URL, since the link now shows as a card or as text at the end of the post.
-
-#### Stability AI 0.4.0: Text to Image is no longer an AI agent tool
-
-**Text to Image** (the legacy SDXL 1.0 action) is now shown only in the flow builder. AI agents and MCP clients get the new **Generate Image** tool (`generate_image`) instead, which uses Stable Image Ultra, Core or Stable Diffusion 3.5. Text to Image also now rejects `steps` above 50, `samples` outside 1–10 and width × height pairs SDXL 1.0 does not support before calling Stability AI, and it sends a `weight` of 0 instead of replacing it with 1. The engine picker offers only SDXL 1.0; the other six engines are no longer in Stability AI's documentation.
-
-#### What you need to do
-
-If a Run Agent step or MCP client uses Text to Image as a tool, switch it to Generate Image. If a flow uses an engine other than `stable-diffusion-xl-1024-v1-0`, choose SDXL 1.0 or move the step to Generate Image. Steps keep running on the version they were built with until you upgrade them.
-
-#### YouTrack 0.3.0: calls to YouTrack now verify the TLS certificate
-
-From YouTrack 0.3.0, the piece checks the certificate of your YouTrack server on the connection check, triggers, dropdowns and every dedicated action, including attachment downloads. Before, certificate checks were skipped, so a self-hosted YouTrack Server behind a self-signed, private-CA or expired certificate worked. With 0.3.0 these calls fail with a certificate error for such servers. The **Custom API Call** action is the exception: it still uses the shared HTTP client and does not check the certificate. YouTrack Cloud (`*.youtrack.cloud`) and servers with a publicly trusted certificate are not affected.
-
-#### What you need to do
-
-If you self-host YouTrack on a self-signed or private-CA certificate, give it a publicly trusted certificate (for example from Let's Encrypt), or add your CA to Activepieces before upgrading YouTrack steps or connections to 0.3.0. To add the CA, set both `NODE_EXTRA_CA_CERTS` and `AP_SANDBOX_PROPAGATED_ENV_VARS=NODE_EXTRA_CA_CERTS` on the container. Only the path is passed to the engine, so the file must be readable at that path where pieces run.
-
-With `AP_EXECUTION_MODE` set to `SANDBOX_PROCESS` or `SANDBOX_CODE_AND_PROCESS`, pieces run in an isolate sandbox that sees only `/bin`, `/lib`, `/usr/bin`, `/usr/lib`, `/usr/local` and `/usr/src/node_modules` from the container, and its `/etc` is replaced. Put the CA file under `/usr/local` in the image, for example:
-
-```dockerfile
-FROM activepieces/activepieces:<version>
-COPY my-ca.pem /usr/local/share/ca-certificates/my-ca.pem
-ENV NODE_EXTRA_CA_CERTS=/usr/local/share/ca-certificates/my-ca.pem
-ENV AP_SANDBOX_PROPAGATED_ENV_VARS=NODE_EXTRA_CA_CERTS
-```
-
-In the other execution modes, any path in the container works.
-
-#### Spotify 0.7.0: Update Playlist is no longer an agent tool, and Get Playback State returns an object when nothing is playing
-
-From Spotify 0.7.0, **Update Playlist** is no longer offered to AI agents and MCP clients. It stays available as a flow step with the same inputs and outputs. Agents use the new **Update Playlist Details** tool instead, which takes Public and Collaborative as yes/no choices and leaves any field it is not given unchanged.
-
-Once a **Get Playback State** step is upgraded to 0.7.0, it returns `{ "is_playing": false, "device": null, "item": null }` when nothing is playing, instead of an empty string.
-
-#### What you need to do
-
-Point any Run Agent step or MCP client that used Update Playlist at **Update Playlist Details**. If a flow checks Get Playback State for an empty result, check `is_playing` (or `item` being empty) instead before upgrading the step to 0.7.0.
-
-#### ActiveCampaign 0.2.0: the existing actions are no longer AI agent tools, and webhook triggers skip duplicate deliveries
-
-The 7 existing ActiveCampaign actions are now shown only in the flow builder: Create Contact, Update Contact, Add Tag to Contact, Add Contact to Account, Create Account, Update Account and Subscribe or Unsubscribe Contact From List. AI agents and MCP clients get new tools instead: **Create or Update Contact (AI)** (replaces Create Contact and Update Contact), **Add Tag to Contact (AI)**, **Associate Contact with Account (AI)**, **Create Account (AI)**, **Update Account (AI)**, and **Subscribe Contact to List** plus **Unsubscribe Contact from List** (together they replace Subscribe or Unsubscribe Contact From List). The new tools take IDs as text and accept a contact's email in place of its ID.
-
-The ActiveCampaign webhook triggers now ignore a delivery whose content is identical to one received in the previous 15 minutes (every field, including the event time and the record's values). Each trigger remembers up to 5,000 deliveries, so a trigger that receives more than 5,000 events within 15 minutes can run a late retry again. ActiveCampaign sends no delivery ID, so two genuinely separate events with identical content in the same second now run the flow once.
-
-ActiveCampaign requests now always verify the server's TLS certificate, and an API URL that starts with `http://` is sent to `https://` on the same host.
-
-#### What you need to do
-
-- If an agent or MCP client used one of the 7 actions as a tool, switch it to the matching new tool listed above.
-- If your self-hosted instance reaches ActiveCampaign through a proxy that inspects TLS traffic, add the proxy's CA certificate to `NODE_EXTRA_CA_CERTS`, or ActiveCampaign steps fail with a certificate error.
+- If an agent or MCP client used one of the 3 actions as a tool, switch it to "Find Users".
+- Update User's "Account Enabled" checkbox is now a "Sign-in" choice (Allow / Block). An unticked checkbox no longer blocks sign-in; steps that relied on it to block a user should pick "Block sign-in" or use "Enable or Disable User".
+- Get Group Custom Attributes no longer repeats each `extension_…` value as a top-level output key; read it from `attributes` instead (for example `attributes.extension_<appId>_<name>`), which the data picker shows.
+- List Enabled Users now stops with an error after 50 pages (5,000 users at the default Page Size of 100) instead of loading every page. On a larger tenant, raise Page Size (up to 999) or use Find Users with its cursor.
 - Flow steps that use these actions keep working unchanged. Steps keep running on the version they were built with until you upgrade them.
 
-#### Microsoft Dynamics CRM 0.5.0: four actions are no longer AI agent tools
+#### Trello 0.10.0: Card Deadline now fires for every card entering the window
 
-Microsoft Dynamics CRM "Create Record", "Get Record", "Update Record" and "Delete Record" are now available in the flow builder only, not as agent/MCP tools. Agents should use the new AI tools instead: "List Entities", "Describe Entity", "Search Records", "Get Record", "Create Record", "Update Record" and "Delete Record" (AI versions), which look up the entity and its columns first.
+**Card Deadline** used to remember only the latest due date it had reported, so a card due sooner than one already reported never fired. From 0.10.0 it fires once per card and due date when the card comes within the configured lead time. A card fires again if its due date changes. Completed and archived cards are skipped.
 
-"Update Record" now fails with a "record not found" error when the record ID does not exist. Before, it silently created a new record.
+After you upgrade, flows may run for cards that were silently skipped before, and again for cards whose due date was moved. Reminders already sent before the upgrade are not repeated.
 
 #### What you need to do
 
-- If an agent or MCP client used one of the 4 actions as a tool, switch it to the matching new AI tool listed above.
-- If a flow relied on "Update Record" creating a missing record, use "Create Record" for that case instead.
-- If your self-hosted instance reaches Dynamics 365 through a proxy that inspects TLS traffic, add the proxy's CA certificate to `NODE_EXTRA_CA_CERTS`, or Dynamics CRM steps fail with a certificate error.
-- Flow steps that use these actions keep working unchanged otherwise. Steps keep running on the version they were built with until you upgrade them.
+- Nothing, unless a flow should run only once per card. In that case, check the card ID in the flow before acting, for example with a Storage step.
+
+#### HubSpot 0.16.0: empty multi-checkbox fields, property-change triggers, Find steps and association results changed
+- **Empty multiple-checkbox fields:** when the contact already exists, Create or Update Contact now leaves a multiple-checkbox or multi-select field that is empty in the step unchanged in HubSpot, instead of clearing it. This matches Update Contact. Create Contact, Company, Deal, Ticket, Line Item, Product and Custom Object also stop sending empty lists. Flows that relied on an empty field to clear a value need a HubSpot step that sets the property explicitly, for example a Custom API Call.
+- **Property-change triggers** (for example New Deal Property Change): they no longer fire when a record is created with the watched property already set. They fire only when the value changes on an existing record. Add a "new record" trigger if your flow also needs records that are created with the value.
+- **Find steps** (Find Contact, Company, Deal, Ticket, Product, Line Item and Custom Object): when a second search property is chosen but its value is empty, the step now fails, instead of silently dropping the second condition and returning every match of the first one. Leave the second property unset when you don't need it.
+- **Create Associations:** when HubSpot links only some of the records, the step still succeeds, but `totalAssociations` now counts only the links that were created (before, it counted every requested record). The new `requestedAssociations`, `numErrors` and `errors` fields report the failures. Flows that should stop on a failed link need to check `numErrors`.
+- **Create Blog Post:** Featured Image and Meta Description are now optional, and a featured image is used only when one is given.
+
+#### Fleet 0.1.0: New Activity (Instant) sets its webhook in Fleet itself and needs a Fleet admin token
+
+- When the flow is turned on, **New Activity (Instant)** sets the flow's URL in Fleet as the activities webhook, with a secret it generates, and removes it when the flow is turned off. The manual setup steps and the **Shared Secret** field are gone.
+- The connection must use a Fleet global admin token, and Fleet must not be managed with GitOps. Otherwise the flow does not turn on and says why.
+- If Fleet already sends its activities webhook to another URL (for example a SIEM or another flow), the flow does not turn on. Before, it turned on but never received anything.
+
+#### What you need to do
+
+- Turn existing **New Activity (Instant)** flows off and on again (or republish them) so they register themselves. Clear the URL you set by hand in Fleet first (Dashboard, Activity card, Manage automations).
+- If the connection does not use a Fleet admin token, or Fleet is managed with GitOps, switch the flow to the **New Activity** trigger.
+
+#### Webhook 0.3.0: Catch Webhook no longer stores the verified Header Auth and Basic Auth credential, and Authentication has no default
+
+When Catch Webhook uses **Header Auth** or **Basic Auth**, the header that carried the credential is checked and then removed: it no longer appears in the trigger output, run history or sample data, and it cannot be mapped into a later step. Before, the valid credential was stored there in clear text. Other headers, the body, query parameters and the raw body are unchanged, and **HMAC** and **None** are unchanged. **Authentication** no longer defaults to **None**: a new Catch Webhook trigger is incomplete, and cannot be published, until you choose an option.
+
+#### What you need to do
+
+- Existing flows keep running on the version they were built with, and keep storing the credential, until you update their Catch Webhook trigger to 0.3.0. Updating keeps the trigger's settings and clears its sample data: check the authentication type and credential, send a new test request, and publish.
+- Steps that read the authentication header from the trigger output (for example `headers.authorization`) now receive an empty value. If a step needs the value, use the same variable (or the same value) you set in the trigger's authentication fields instead of reading it from the trigger output. The request has already been authenticated before the flow runs.
+- Treat any credential that was stored in earlier run history or sample data as exposed, and rotate it if the flow's runs are visible to people who should not hold it. Updating the trigger does not remove it from earlier runs or earlier flow versions.
+
+#### Intercom 0.10.0: switches that were off no longer overwrite values, and keyword and tag checks are stricter
+
+- **Update Ticket** sends **Reopen Ticket** only when it is on. Leaving it off no longer closes an open ticket. Yes/no ticket fields are now a Yes / No choice and are sent only when one is picked, so an empty field keeps its current value instead of being set to false.
+- **Create or Update Lead** sends **Unsubscribe from Emails** only when it is on. Leaving it off no longer subscribes the lead again.
+- **Add/Remove Tag on Company** fails with a clear error when you remove a tag that does not exist, instead of creating it first.
+- **Note Added to Conversation** matches the keyword as a whole word even next to punctuation, so `urgent,` and `urgent.` now match `urgent`, and a keyword with spaces can match.
+
+#### What you need to do
+
+If a flow relied on an unticked switch to close a ticket, resubscribe a lead or clear a yes/no ticket field, turn the switch on or pick No. Steps keep running on the version they were built with until you upgrade them.
+
+#### Zoho Desk 0.4.0: List Tickets returns an empty list instead of an empty value, and Custom API Call sends the picked organization
+
+- **List Tickets** returns `{ "data": [] }` when the organization has no tickets. It used to return an empty value.
+- **Custom API Call** now sends the **Organization** you pick as the `orgId` header, as its description always said. It overrides an `orgId` you also typed in **Headers**.
+
+#### What you need to do
+
+- List Tickets steps or branches that check for an empty output: check that `data` is empty instead.
+- Custom API Call steps with both an Organization picked and an `orgId` header typed: keep only the one you want.
+
+#### Toggl Track 0.3.0: trigger filters now apply, and two Find actions no longer narrow results when a box is unchecked
+
+- **New Task** and **New Time Entry** with a project or task selected now fire only for items in that project or task. Before, the filter read the wrong part of Toggl's webhook body, so every event fired. Items with no project or task no longer pass a chosen filter.
+- **Find Project** on a Classic connection with **Billable Only** unchecked now returns all projects. Before, it returned only non-billable projects.
+- **Find User** on a Classic connection with **Active Users Only** unchecked now returns all users. Before, the unchecked box was sent to Toggl as `active=false`.
+
+#### What you need to do
+
+- Flows that relied on New Task or New Time Entry firing for every event while a filter was set: clear the project or task filter.
+- Flows that relied on the unchecked box returning only non-billable projects or inactive users: filter the results in a later step.
+
+#### Softr 0.4.0: Update Database Record no longer unticks checkboxes you leave alone, and Update Table Field no longer wipes options on a rename
+
+**Update Database Record** used to send every checkbox field of the table as unticked unless you ticked it, so an update could clear checkboxes you never touched. Checkbox fields on this action are now a Checked / Unchecked choice that starts empty, and an empty choice leaves the field as it is.
+
+**Update Table Field** used to send empty options when you only renamed a field, which removed every choice of a select field. A rename now keeps the field's current options.
+
+#### What you need to do
+
+- Steps saved before 0.4.0 keep their stored unticked value, which now shows as **Unchecked** and still unticks the field. Open each **Update Database Record** step and clear any checkbox you do not mean to change.
+- New steps leave a checkbox untouched unless you pick **Checked** or **Unchecked**.
+
+#### Sender 0.3.0: Unsubscribe Subscriber no longer deletes the subscriber, and group actions keep existing groups
+
+- **Unsubscribe Subscriber** marks the subscriber as unsubscribed instead of deleting them. Its output is now the updated subscriber record, not the delete result.
+- **Add Subscriber to Group** keeps the groups the subscriber is already in, and **Groups** is now required.
+- **Remove Subscriber from Group** now requires **Group**. Steps without one failed before.
+- **Update Subscriber** keeps the current first and last name when those fields are empty. **Email** is no longer required; it was never sent.
+
+#### What you need to do
+
+- Steps that read the output of Unsubscribe Subscriber: map the fields of the subscriber record instead.
+- Flows that relied on Unsubscribe Subscriber deleting the contact: use Custom API Call with `DELETE /subscribers`.
+- Add Subscriber to Group steps with no groups selected: pick at least one group.
+
+#### LinkedIn 0.6.7: saved LinkedIn steps move to 0.6.7 automatically
+
+LinkedIn retired the API version that LinkedIn piece versions 0.1.0–0.6.6 use, so their steps fail with `426 NONEXISTENT_VERSION`. On upgrade, every saved LinkedIn step on 0.1.0–0.6.6 is moved to 0.6.7 the next time its flow runs or is opened. Settings, connections and steps stay the same. Create Share Update and Create Company Update also return a new `post_urn` field.
+
+#### What you need to do
+
+- If piece sync is off (`AP_PIECES_SYNC_MODE=NONE`) or the instance has no internet access, install `@activepieces/piece-linkedin@0.6.7` before upgrading. Otherwise flows with a LinkedIn step are turned off on their next run and must be re-enabled after you install it.
+- If a **Custom API Call** step sets the `LinkedIn-Version: 202511` header itself, change it to `202611`.
+
+#### Denser.ai — Process Input Text is no longer an AI agent tool
+- **Piece:** `@activepieces/piece-denser-ai` 0.2.0
+- **Change:** **Process input text** is now available only in flows (audience changed from both to human). AI agents should use the new **Ask Chatbot** action instead.
+- **Impact:** Agents that had Process input text as a tool lose it after upgrading; add Ask Chatbot to the agent. Existing flow steps keep their saved inputs, with these differences: vendor errors that Denser.ai returns with HTTP 200 (chatbot or conversation not found, quota exceeded) and a reply that is not a JSON object now fail the step instead of succeeding, so a flow that branched on the returned status code stops at this step; a model value saved with extra spaces is now sent trimmed; a new step no longer picks a model, so it uses the chatbot's own model; the connection's API key and chatbot ID are sent trimmed; empty optional fields are no longer sent; a query that takes longer than 120 seconds now fails with a timeout error; and failed requests show a clearer error message instead of "Unexpected error: …".
+
+#### Tables 0.7.0: values that used to be saved silently or dropped now fail the step
+Create Record(s), Update Record and Find Records now check values against the table's columns before saving or searching. Steps that relied on the old behaviour now fail with a message that says what to fix:
+- **Unknown columns:** a key in Records as JSON, or a saved form or filter value, for a column that no longer exists (or was deleted and recreated) fails instead of being dropped. Re-select the column in the step, or fix the JSON key to match the column name.
+- **Number columns:** blank text, `Infinity`, `NaN`, and hex, binary or octal text such as `0x10` are rejected. Send a plain decimal number.
+- **Find Records number filters:** the filter value is sent as a plain number (`5.50` is sent as `5.5`, `007` as `7`). Cells saved as text with extra zeros by Records as JSON in 0.6.x (for example `5.50`) no longer match an equals filter for that number. Re-save those cells, or filter with greater/less than.
+- **Date columns:** only ISO 8601 dates are accepted (for example `2024-12-31` or `2024-12-31T09:00:00Z`). Dates such as `31/12/2024`, `12/31/2024` or `2024-02-30` are rejected. Format the date as ISO 8601 first.
+- **Single Select columns:** a value that is not one of the column's options is rejected. Use one of the options, or add the option to the column.
+- **Records as JSON:** when the JSON holds at least one object row, a row that is not an object fails; `null` and empty rows are skipped, and nothing is saved when no row has a value.
+- **Delete Record(s):** an empty list of Record IDs now fails instead of reporting success. When none of the IDs exist (for example they were already deleted), the step no longer fails; they are listed under `notFound`, next to `deleted`.
+- **Get Record:** a record that belongs to a different table than the one selected is reported as not found.
+- **Agents and MCP:** leaving out Table no longer falls back to the newest table in any Tables action (Clear Table, Delete Table and Download Table included); the call fails and asks for a table.
+
+#### Google Calendar 0.15.0: deleted events, unreadable calendars, long event lists and guest invitations behave differently
+- **Add Attendees** has a new Send Notifications setting, like Create Event. It defaults to All guests, so Google guests now get an invitation email too (before, Google applied its own default and emailed only guests outside Google Calendar). Set it to External guests only to keep the old emails, or No one to send none.
+- **Import Event** Start and End are plain text now. A date-time with no offset needs the Time Zone field, or the step fails; add an offset (for example `+02:00`) or set Time Zone.
+- **Get Event by ID** (and the agent's Get Event tool) now fails with "Event … was deleted" for a cancelled event instead of returning it as found. Add an error path, or set the step to continue on failure, if your flow handled deleted events from the output.
+- **Find Busy/Free Periods** (and the agent's Find Busy Periods tool) now fails and names each calendar it cannot read, instead of showing that calendar as free. Share the calendar with the connected account, or remove it from the step.
+- **Get Events** now returns every event in the range up to 5,000 events, instead of stopping at 250 (the agent's List Events tool keeps a 250-event limit). It also stops early when the result passes about 10 MB or after about 60 seconds. Whenever it stops early, it sets `truncated: true` and returns the next page token. Flows that loop over the output may now process more items; narrow the date range if needed.
+- **Find Free Time Slots** now treats working hours whose end is earlier than their start (for example 22 to 6) as one window across midnight. Before, those hours were ignored and the whole day could be returned.
+- **Find Free Time Slots** now fails when Working Hours Start and End are the same hour, or when a set value is not a whole hour from 0 to 24. Before, equal working hours were ignored and the whole window was returned.
+- **New Event** and **New Event Matching Search** now also match the search text against the plain text of HTML descriptions, so they can fire for events they missed before.
+
+#### Clockodo 0.3.0: 21 actions are no longer available to AI agents, customer colors and update checkboxes changed
+Create/Get/Update/Delete Customer, Create/Get/Update/Delete Project, Get/Update/Delete Service, Create/Get/Update/Delete User, Get Team, Create/Update Entry, Create/Update Absence and Get Absences are now shown only in the flow builder. AI agents and MCP clients get new AI versions of each (for example the agent's Create Entry tool) that take IDs as text, dates in ISO 8601 and named options instead of dropdowns. Flows keep working unchanged. The piece now calls Clockodo's current API versions (the legacy endpoints were removed on 2026-05-01), and delete actions return `{ success, id }`.
+Customer **Color** now sends Clockodo's color index 1–9 (Clockodo no longer accepts RGB values). Steps saved with one of the listed colors keep working; any other numeric color value is rejected.
+Update Project, Update User, Update Customer, Update Service and Update Absence: an unticked checkbox no longer overwrites the saved value with "no"; use the new "… Status" dropdown to set a value to no. Update Project with only a new Budget amount keeps the stored hours/money and soft/hard type; use Budget in Hours Status or Soft Budget Status to change it. Update Project's **Completed** uses Clockodo's complete endpoint (needs at least one billable entry), and unticked no longer reopens a project; set the new **Completed Status** to No to reopen it.
+Get Customers and Get Projects with **Active Filter** unticked now list active and inactive records (before: only inactive ones); set the new **Active Filter Status** to No to list only inactive ones. Get Entries with **Billable** unticked no longer filters to non-billable entries; choose Billable Status = Not billable for that.
+Create Customer, Create Project and Create User send an unticked Billable or permission checkbox as Clockodo's default instead of "no", and Create Absence leaves an unticked Half Days to Clockodo. Update Entry with no field set (including a mapped value that resolved to empty or a date the engine could not read) now fails with "Nothing to update" instead of sending an empty update.
+Create/Update User **Role** accepts only worker or owner; saved steps with teamleader now fail with a clear message (Clockodo already rejected that value).
+Update Project **Billed Amount** is no longer sent: Clockodo's v4 project update has no billed amount (it is set only through the setBilled route, which Billing Complete calls without an amount).

@@ -1,4 +1,3 @@
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { createPiece, PieceCategory } from '@activepieces/pieces-framework';
 import { sendMessage } from './lib/actions/send-message';
 import { banUser } from './lib/actions/ai/ban-user';
@@ -24,7 +23,7 @@ import { setRoomName } from './lib/actions/ai/set-room-name';
 import { setRoomTopic } from './lib/actions/ai/set-room-topic';
 import { unbanUser } from './lib/actions/ai/unban-user';
 import { matrixAuth } from './lib/auth';
-import { matrixClient } from './lib/common/client';
+import { matrixCustomApiCall } from './lib/actions/custom-api-call';
 
 export const matrix = createPiece({
   displayName: 'Matrix',
@@ -58,24 +57,7 @@ export const matrix = createPiece({
     setRoomName,
     setRoomTopic,
     unbanUser,
-    createCustomApiCallAction({
-      auth: matrixAuth,
-      baseUrl: (auth) => (auth ? matrixClient.normalizeHomeserver(auth.props.base_url) : ''),
-      authMapping: async (auth, propsValue) => {
-        const baseUrl = matrixClient.normalizeHomeserver(auth.props.base_url);
-        const urlProp = propsValue['url'];
-        const url = matrixClient.isRecord(urlProp) && typeof urlProp['url'] === 'string' ? urlProp['url'].trim() : '';
-        if (/^[a-z][a-z0-9+.-]*:/i.test(url) || url.startsWith('//')) {
-          if (!matrixClient.isSameOrigin({ url, baseUrl })) {
-            throw new Error('The URL must be on the Home Server of the connection.');
-          }
-        }
-        if (url.split(/[/?#]/).some((part) => part === '..' || part.toLowerCase() === '%2e%2e')) {
-          throw new Error('The URL must not contain ".." segments.');
-        }
-        return { Authorization: `Bearer ${matrixClient.accessTokenOf(auth.props)}` };
-      },
-    }),
+    matrixCustomApiCall,
   ],
   triggers: [],
 });
