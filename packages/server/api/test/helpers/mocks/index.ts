@@ -164,6 +164,7 @@ export const createMockPlatformPlan = (platformPlan?: Partial<PlatformPlan>): Pl
         updated: platformPlan?.updated ?? faker.date.recent().toISOString(),
         platformId: platformPlan?.platformId ?? apId(),
         tablesEnabled: platformPlan?.tablesEnabled ?? false,
+        tableRecordsLimit: platformPlan?.tableRecordsLimit ?? null,
         includedCredits: platformPlan?.includedCredits ?? 0,
         licenseKey: platformPlan?.licenseKey ?? faker.lorem.word(),
         ssoEnabled: platformPlan?.ssoEnabled ?? false,
