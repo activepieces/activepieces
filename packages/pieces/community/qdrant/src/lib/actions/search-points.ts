@@ -12,7 +12,7 @@ export const searchPoints = createAction({
   outputSchema: searchPointsOutputSchema,
   classification: 'SEARCH',
   displayName: 'Search Points',
-  description: 'Search for points closest to your given vector (= embedding)',
+  description: 'Find the points closest to an embedding.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -24,22 +24,40 @@ export const searchPoints = createAction({
     vector: Property.File({
       displayName: 'Embedding',
       required: true,
-      description: 'The vector (= embedding) you want to search for.',
+      description: 'File holding the embedding to search with.',
     }),
     must: qdrantProps.must({ required: false }),
     must_not: qdrantProps.mustNot({ required: false }),
     negativeVector: Property.File({
-      displayName: 'Negative Vector',
+      displayName: 'Negative Embedding',
       required: false,
-      description: 'The vector (= embedding) you want to be the farthest.',
+      advanced: true,
+      description:
+        'File holding an embedding results should move away from.',
     }),
     limitResult: Property.Number({
-      displayName: 'Limit Result',
+      displayName: 'Max Results',
       required: false,
-      description: 'The max number of results you want to get.',
+      description: 'Most points to return.',
       defaultValue: 20,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'search',
+      display: 'section',
+      label: 'Search',
+      icon: 'file',
+      props: ['collectionName', 'vector', 'limitResult'],
+    },
+    {
+      key: 'filters',
+      display: 'section',
+      label: 'Payload Filter',
+      icon: 'filter',
+      props: ['must', 'must_not'],
+    },
+  ],
   run: async ({ auth, propsValue }) => {
     const client = qdrantClient.create({ auth });
     const { must, must_not } = propsValue;
