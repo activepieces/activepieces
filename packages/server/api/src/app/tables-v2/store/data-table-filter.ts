@@ -53,52 +53,52 @@ function toCondition({ condition, fieldType, parameterName }: ToConditionParams)
 }
 
 function textCondition({ condition, parameterName }: ConditionParams): SqlCondition {
-    const field = sqlNames.field(condition.fieldId)
-    const text = `coalesce(${field}, '')`
+    const fieldSql = sqlNames.field(condition.fieldId)
+    const textSql = `coalesce(${fieldSql}, '')`
     const placeholder = `:${parameterName}`
     switch (condition.operator) {
         case TableV2FilterOperator.EXISTS:
-            return { sql: `(${field} IS NOT NULL AND ${field} <> '')`, parameters: {} }
+            return { sql: `(${fieldSql} IS NOT NULL AND ${fieldSql} <> '')`, parameters: {} }
         case TableV2FilterOperator.NOT_EXISTS:
-            return { sql: `(${field} IS NULL OR ${field} = '')`, parameters: {} }
+            return { sql: `(${fieldSql} IS NULL OR ${fieldSql} = '')`, parameters: {} }
         case TableV2FilterOperator.CO:
-            return { sql: `${text} ILIKE ${placeholder} ESCAPE '\\'`, parameters: { [parameterName]: containsPattern(condition.value) } }
+            return { sql: `${textSql} ILIKE ${placeholder} ESCAPE '\\'`, parameters: { [parameterName]: containsPattern(condition.value) } }
         case TableV2FilterOperator.CO_MATCH_CASE:
-            return { sql: `${text} LIKE ${placeholder} ESCAPE '\\'`, parameters: { [parameterName]: containsPattern(condition.value) } }
+            return { sql: `${textSql} LIKE ${placeholder} ESCAPE '\\'`, parameters: { [parameterName]: containsPattern(condition.value) } }
         case TableV2FilterOperator.NOT_CO:
-            return { sql: `${text} NOT ILIKE ${placeholder} ESCAPE '\\'`, parameters: { [parameterName]: containsPattern(condition.value) } }
+            return { sql: `${textSql} NOT ILIKE ${placeholder} ESCAPE '\\'`, parameters: { [parameterName]: containsPattern(condition.value) } }
         case TableV2FilterOperator.NOT_CO_MATCH_CASE:
-            return { sql: `${text} NOT LIKE ${placeholder} ESCAPE '\\'`, parameters: { [parameterName]: containsPattern(condition.value) } }
+            return { sql: `${textSql} NOT LIKE ${placeholder} ESCAPE '\\'`, parameters: { [parameterName]: containsPattern(condition.value) } }
         case TableV2FilterOperator.STARTS_WITH:
-            return { sql: `${text} ILIKE ${placeholder} ESCAPE '\\'`, parameters: { [parameterName]: `${sqlNames.escapeLikePattern(condition.value)}%` } }
+            return { sql: `${textSql} ILIKE ${placeholder} ESCAPE '\\'`, parameters: { [parameterName]: `${sqlNames.escapeLikePattern(condition.value)}%` } }
         case TableV2FilterOperator.STARTS_WITH_MATCH_CASE:
-            return { sql: `${text} LIKE ${placeholder} ESCAPE '\\'`, parameters: { [parameterName]: `${sqlNames.escapeLikePattern(condition.value)}%` } }
+            return { sql: `${textSql} LIKE ${placeholder} ESCAPE '\\'`, parameters: { [parameterName]: `${sqlNames.escapeLikePattern(condition.value)}%` } }
         case TableV2FilterOperator.ENDS_WITH:
-            return { sql: `${text} ILIKE ${placeholder} ESCAPE '\\'`, parameters: { [parameterName]: `%${sqlNames.escapeLikePattern(condition.value)}` } }
+            return { sql: `${textSql} ILIKE ${placeholder} ESCAPE '\\'`, parameters: { [parameterName]: `%${sqlNames.escapeLikePattern(condition.value)}` } }
         case TableV2FilterOperator.ENDS_WITH_MATCH_CASE:
-            return { sql: `${text} LIKE ${placeholder} ESCAPE '\\'`, parameters: { [parameterName]: `%${sqlNames.escapeLikePattern(condition.value)}` } }
+            return { sql: `${textSql} LIKE ${placeholder} ESCAPE '\\'`, parameters: { [parameterName]: `%${sqlNames.escapeLikePattern(condition.value)}` } }
         case TableV2FilterOperator.EQ:
         case TableV2FilterOperator.NEQ:
-            return { sql: negateIfNegativeOperator({ operator: condition.operator, value: text, matches: `lower(${text}) = lower(${placeholder})` }), parameters: { [parameterName]: condition.value } }
+            return { sql: negateIfNegativeOperator({ operator: condition.operator, fieldSql: textSql, matches: `lower(${textSql}) = lower(${placeholder})` }), parameters: { [parameterName]: condition.value } }
         case TableV2FilterOperator.EQ_MATCH_CASE:
         case TableV2FilterOperator.NEQ_MATCH_CASE:
-            return { sql: negateIfNegativeOperator({ operator: condition.operator, value: text, matches: `${text} = ${placeholder}` }), parameters: { [parameterName]: condition.value } }
+            return { sql: negateIfNegativeOperator({ operator: condition.operator, fieldSql: textSql, matches: `${textSql} = ${placeholder}` }), parameters: { [parameterName]: condition.value } }
         default:
             throw new Error(`operator ${condition.operator} does not apply to a Text Field`)
     }
 }
 
 function dropdownCondition({ condition, parameterName }: ConditionParams): SqlCondition {
-    const field = sqlNames.field(condition.fieldId)
+    const fieldSql = sqlNames.field(condition.fieldId)
     switch (condition.operator) {
         case TableV2FilterOperator.EXISTS:
-            return { sql: `${field} IN (${selectNonSoftDeletedOptionIds({ operator: condition.operator, parameterName })})`, parameters: { [optionFieldParameterName(parameterName)]: condition.fieldId } }
+            return { sql: `${fieldSql} IN (${selectNonSoftDeletedOptionIds({ operator: condition.operator, parameterName })})`, parameters: { [optionFieldParameterName(parameterName)]: condition.fieldId } }
         case TableV2FilterOperator.NOT_EXISTS:
-            return { sql: `(${field} IS NULL OR ${field} NOT IN (${selectNonSoftDeletedOptionIds({ operator: condition.operator, parameterName })}))`, parameters: { [optionFieldParameterName(parameterName)]: condition.fieldId } }
+            return { sql: `(${fieldSql} IS NULL OR ${fieldSql} NOT IN (${selectNonSoftDeletedOptionIds({ operator: condition.operator, parameterName })}))`, parameters: { [optionFieldParameterName(parameterName)]: condition.fieldId } }
         default: {
-            const matches = `${field} IN (${selectNonSoftDeletedOptionIds({ operator: condition.operator, parameterName })})`
+            const matches = `${fieldSql} IN (${selectNonSoftDeletedOptionIds({ operator: condition.operator, parameterName })})`
             return {
-                sql: negateIfNegativeOperator({ operator: condition.operator, value: field, matches }),
+                sql: negateIfNegativeOperator({ operator: condition.operator, fieldSql, matches }),
                 parameters: {
                     [optionFieldParameterName(parameterName)]: condition.fieldId,
                     [parameterName]: 'values' in condition ? condition.values : condition.value,
@@ -149,31 +149,31 @@ function optionFieldParameterName(parameterName: string): string {
 }
 
 function comparisonCondition({ condition, fieldType, parameterName }: ComparisonConditionParams): SqlCondition {
-    const field = sqlNames.field(condition.fieldId)
+    const fieldSql = sqlNames.field(condition.fieldId)
     const placeholder = `:${parameterName}`
     switch (condition.operator) {
         case TableV2FilterOperator.EXISTS:
-            return { sql: `${field} IS NOT NULL`, parameters: {} }
+            return { sql: `${fieldSql} IS NOT NULL`, parameters: {} }
         case TableV2FilterOperator.NOT_EXISTS:
-            return { sql: `${field} IS NULL`, parameters: {} }
+            return { sql: `${fieldSql} IS NULL`, parameters: {} }
         case TableV2FilterOperator.EQ:
         case TableV2FilterOperator.NEQ:
-            return { sql: negateIfNegativeOperator({ operator: condition.operator, value: field, matches: `${field} = ${placeholder}` }), parameters: { [parameterName]: condition.value } }
+            return { sql: negateIfNegativeOperator({ operator: condition.operator, fieldSql, matches: `${fieldSql} = ${placeholder}` }), parameters: { [parameterName]: condition.value } }
         case TableV2FilterOperator.GT:
-            return { sql: `${field} > ${placeholder}`, parameters: { [parameterName]: condition.value } }
+            return { sql: `${fieldSql} > ${placeholder}`, parameters: { [parameterName]: condition.value } }
         case TableV2FilterOperator.GTE:
-            return { sql: `${field} >= ${placeholder}`, parameters: { [parameterName]: condition.value } }
+            return { sql: `${fieldSql} >= ${placeholder}`, parameters: { [parameterName]: condition.value } }
         case TableV2FilterOperator.LT:
-            return { sql: `${field} < ${placeholder}`, parameters: { [parameterName]: condition.value } }
+            return { sql: `${fieldSql} < ${placeholder}`, parameters: { [parameterName]: condition.value } }
         case TableV2FilterOperator.LTE:
-            return { sql: `${field} <= ${placeholder}`, parameters: { [parameterName]: condition.value } }
+            return { sql: `${fieldSql} <= ${placeholder}`, parameters: { [parameterName]: condition.value } }
         default:
             throw new Error(`operator ${condition.operator} does not apply to a ${fieldType} Field`)
     }
 }
 
-function negateIfNegativeOperator({ operator, value, matches }: NegateIfNegativeOperatorParams): string {
-    return NEGATIVE_OPERATORS.has(operator) ? `(${value} IS NULL OR NOT (${matches}))` : matches
+function negateIfNegativeOperator({ operator, fieldSql, matches }: NegateIfNegativeOperatorParams): string {
+    return NEGATIVE_OPERATORS.has(operator) ? `(${fieldSql} IS NULL OR NOT (${matches}))` : matches
 }
 
 function containsPattern(value: string): string {
@@ -287,6 +287,6 @@ type SelectNonSoftDeletedOptionIdsParams = {
 
 type NegateIfNegativeOperatorParams = {
     operator: TableV2FilterOperator
-    value: string
+    fieldSql: string
     matches: string
 }

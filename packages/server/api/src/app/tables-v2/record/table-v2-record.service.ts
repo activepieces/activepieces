@@ -171,7 +171,7 @@ export const tableV2RecordService = {
                     tableId: table.id,
                     fields,
                     returnFields,
-                    filters: recordFilters.withInternalFieldIds({ filters, fields }),
+                    filters: recordFilters.validateAndCast({ filters, fields }),
                     sort: sortWithFieldIds,
                     position,
                     limit: limit + 1,
