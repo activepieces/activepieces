@@ -7,7 +7,6 @@ import { matomoApi } from '../src/lib/api';
 import { matomoUtils } from '../src/lib/common/props';
 import { matomoAuth } from '../src/lib/auth';
 import { addAnnotationAction } from '../src/lib/actions/add-annotation';
-import { createAnnotationAction } from '../src/lib/actions/create-annotation';
 import { listAnnotationsAction } from '../src/lib/actions/list-annotations';
 import { deleteAnnotationAction } from '../src/lib/actions/delete-annotation';
 import { listSitesAction } from '../src/lib/actions/list-sites';
@@ -59,7 +58,6 @@ describe('piece', () => {
     expect(Object.keys(matomo.actions()).sort()).toEqual(
       [
         'add_annotation',
-        'create_annotation',
         'custom_api_call',
         'delete_annotation',
         'get_goal_conversions',
@@ -128,21 +126,31 @@ describe('action requests', () => {
       context<typeof addAnnotationAction.props>({ propsValue: { note: 'Deploy', date: '2026-11-18T00:00:00.000Z', starred: undefined, siteId: undefined } }),
     );
     expectApiCall({ spy, method: 'Annotations.add', params: { idSite: '1', note: 'Deploy', date: '2026-11-18', starred: '0' } });
-    expect(result).toEqual({ idNote: 3, idsite: null, date: '2026-11-18', note: 'Deploy', starred: false, user: null, canEditOrDelete: null });
+    expect(result).toEqual({
+      idNote: 3,
+      idsite: null,
+      date: '2026-11-18',
+      note: 'Deploy',
+      starred: false,
+      user: null,
+      canEditOrDelete: null,
+      success: true,
+      data: { idNote: 3, date: '2026-11-18', note: 'Deploy', starred: 0 },
+    });
   });
 
-  it('Create Annotation sends the chosen site and starred=1', async () => {
+  it('Add Annotation sends the chosen site and starred=1', async () => {
     const spy = mockMatomo({ body: {} });
-    await createAnnotationAction.run(
-      context<typeof createAnnotationAction.props>({ propsValue: { note: 'Launch', date: '2026-11-01', starred: 'yes', siteId: '2' } }),
+    await addAnnotationAction.run(
+      context<typeof addAnnotationAction.props>({ propsValue: { note: 'Launch', date: '2026-11-01', starred: true, siteId: '2' } }),
     );
     expectApiCall({ spy, method: 'Annotations.add', params: { idSite: '2', note: 'Launch', date: '2026-11-01', starred: '1' } });
   });
 
-  it('Create Annotation rejects a non YYYY-MM-DD date', async () => {
+  it('Add Annotation rejects a day-first date', async () => {
     mockMatomo({ body: {} });
     await expect(
-      createAnnotationAction.run(context<typeof createAnnotationAction.props>({ propsValue: { note: 'x', date: '18/11/2026', starred: undefined, siteId: undefined } })),
+      addAnnotationAction.run(context<typeof addAnnotationAction.props>({ propsValue: { note: 'x', date: '18/11/2026', starred: undefined, siteId: undefined } })),
     ).rejects.toThrow('YYYY-MM-DD');
   });
 
@@ -168,10 +176,10 @@ describe('action requests', () => {
     expect(result.annotations[1].idNote).toBe(2);
   });
 
-  it('Create Annotation returns starred as a boolean', async () => {
+  it('Add Annotation returns starred as a boolean', async () => {
     mockMatomo({ body: { idNote: 9, date: '2026-11-01', note: 'Launch', starred: '1' } });
-    const result = await createAnnotationAction.run(
-      context<typeof createAnnotationAction.props>({ propsValue: { note: 'Launch', date: '2026-11-01', starred: 'yes', siteId: undefined } }),
+    const result = await addAnnotationAction.run(
+      context<typeof addAnnotationAction.props>({ propsValue: { note: 'Launch', date: '2026-11-01', starred: true, siteId: undefined } }),
     );
     expect(result.starred).toBe(true);
   });

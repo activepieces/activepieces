@@ -12,7 +12,7 @@ export const deleteAnnotationAction = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Permanently deletes one annotation from a Matomo site by its idNote (get it from List Annotations or Create Annotation). siteId must be the site the annotation belongs to; it defaults to the connection site. Cannot be undone. Returns deleted and idNote. Not idempotent: deleting an annotation that no longer exists returns an error.',
+      'Permanently deletes one annotation from a Matomo site by its idNote (get it from List Annotations or Add Annotation). siteId must be the site the annotation belongs to; it defaults to the connection site. Cannot be undone. Returns deleted and idNote. Not idempotent: deleting an annotation that no longer exists returns an error.',
     idempotent: false,
   },
   props: {

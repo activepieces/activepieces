@@ -2,7 +2,6 @@ import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { createPiece } from '@activepieces/pieces-framework';
 import { PieceCategory } from '@activepieces/pieces-framework';
 import { addAnnotationAction } from './lib/actions/add-annotation';
-import { createAnnotationAction } from './lib/actions/create-annotation';
 import { deleteAnnotationAction } from './lib/actions/delete-annotation';
 import { getGoalConversionsAction } from './lib/actions/get-goal-conversions';
 import { getRecentVisitsAction } from './lib/actions/get-recent-visits';
@@ -28,7 +27,6 @@ export const matomo = createPiece({
   authors: ["joeworkman","kishanprmr","MoShizzle","abuaboud"],
   actions: [
     addAnnotationAction,
-    createAnnotationAction,
     listAnnotationsAction,
     deleteAnnotationAction,
     listSitesAction,

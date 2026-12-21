@@ -9,7 +9,12 @@ export const addAnnotationAction = createAction({
   auth: matomoAuth,
   displayName: 'Add Annotation',
   description: 'Add an annotation to a Matomo site',
-  audience: 'human',
+  audience: 'both',
+  aiMetadata: {
+    description:
+      'Creates a dated annotation (a note marking an event) on a Matomo site so it shows on the analytics graphs, e.g. a deployment, campaign launch or outage. Requires the note text and the date as YYYY-MM-DD (a full ISO date-time also works; only its date part is used). siteId is optional; use List Sites to find it, otherwise the connection site is used. starred defaults to false. Returns the created annotation with its idNote, which Delete Annotation needs. Not idempotent: each call adds a new annotation, even with identical input.',
+    idempotent: false,
+  },
   props: {
     note: Property.ShortText({
       displayName: 'Note',
@@ -30,7 +35,13 @@ export const addAnnotationAction = createAction({
     }),
     siteId: matomoProps.siteIdDropdown(),
   },
-  outputSchema: matomoUtils.annotationOutputSchema,
+  outputSchema: {
+    fields: [
+      ...(matomoUtils.annotationOutputSchema.fields ?? []),
+      { key: 'success', label: 'Success', format: 'boolean' },
+      { key: 'data', label: 'Raw Response', description: 'The annotation as Matomo returned it, kept for steps built on earlier versions.' },
+    ],
+  },
   async run(context) {
     const { note, date, starred, siteId } = context.propsValue;
     const created = await matomoApi.call({
@@ -43,6 +54,6 @@ export const addAnnotationAction = createAction({
         starred: starred ? 1 : 0,
       },
     });
-    return matomoUtils.toAnnotation(created);
+    return { ...matomoUtils.toAnnotation(created), success: true, data: created };
   },
 });
