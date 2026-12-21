@@ -92,6 +92,7 @@ function triggerWithAction({ pieceName, actionName }: { pieceName: string, actio
         name: 'trigger',
         valid: true,
         displayName: 'Trigger',
+        lastUpdatedDate: new Date().toISOString(),
         settings: {
             pieceName,
             pieceVersion: '0.1.0',
