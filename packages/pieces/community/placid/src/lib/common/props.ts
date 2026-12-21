@@ -80,14 +80,14 @@ export const webhookProperty = Property.ShortText({
 export const createNowProperty = (outputName: string) =>
 	Property.Checkbox({
 		displayName: 'Create Now',
-		description: `Whether to create the ${outputName} immediately (synchronous) or queue it (asynchronous).`,
+		description: `Wait for the ${outputName} to finish (up to 5 minutes; Placid allows 10 at once) or queue it.`,
 		required: false,
 		defaultValue: false,
 	});
 
 export const passthroughProperty = Property.ShortText({
 	displayName: 'Passthrough Text',
-	description: 'Any text returned unchanged with the result, e.g. your record ID.',
+	description: 'Text returned unchanged with the result, up to 1024 characters.',
 	placeholder: 'record-123',
 	required: false,
 });
@@ -251,7 +251,7 @@ export const aiLayersJson = Property.Json({
 
 export const waitForResultDropdown = Property.StaticDropdown<string>({
 	displayName: 'Wait for Result',
-	description: 'yes: wait up to 5 minutes for the finished file URL. no: queue the render and return its ID right away.',
+	description: 'yes: wait up to 4 minutes for the finished file URL. no: queue the render and return its ID right away.',
 	required: false,
 	defaultValue: 'yes',
 	options: {
