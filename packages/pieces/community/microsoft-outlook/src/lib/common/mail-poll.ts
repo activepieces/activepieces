@@ -43,6 +43,9 @@ function advanceCursor({
 	const seenAtLatest = messages
 		.filter((message) => messageEpoch({ message, timeField }) === epochMilliSeconds)
 		.flatMap((message) => (isNil(message.id) ? [] : [message.id]));
+	if (epochMilliSeconds === cursor.epochMilliSeconds && isNil(cursor.seenMessageIds)) {
+		return cursor;
+	}
 	const carriedOver =
 		epochMilliSeconds === cursor.epochMilliSeconds ? cursor.seenMessageIds ?? [] : [];
 	return {
