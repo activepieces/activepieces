@@ -1,5 +1,5 @@
 import {
-  TableV2DropdownOption,
+  TableV2FieldOptionResponse,
   TableV2FieldResponse,
   TableV2SortKey,
 } from '@activepieces/shared';
@@ -298,7 +298,7 @@ type NewFieldPopover = {
 
 type OptionToDelete = {
   fieldExternalId: string;
-  option: TableV2DropdownOption;
+  option: TableV2FieldOptionResponse;
 };
 
 export type FieldInsert = {
