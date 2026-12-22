@@ -108,6 +108,7 @@ export enum AdminControl {
   MCP_TIER_TOGGLE = 'mcp.tier.toggle',
   MCP_TOOL_TOGGLE = 'mcp.tool.toggle',
   MCP_TOOLS_ALL_RUN = 'mcp.tools-all.run',
+  PIECE_SETS_ADD_PIECES_OPEN = 'piece-sets.add-pieces.open',
   PIECE_SETS_COMPONENTS_OPEN = 'piece-sets.components.open',
   PIECE_SETS_COMPONENTS_SUBMIT = 'piece-sets.components.submit',
   PIECE_SETS_CREATE_OPEN = 'piece-sets.create.open',
