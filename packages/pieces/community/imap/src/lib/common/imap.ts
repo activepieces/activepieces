@@ -31,16 +31,16 @@ import {
 } from './message';
 
 type Message = {
-  data: ParsedMail & { uid: number };
+  data: Omit<ParsedMail, 'html'> & { html: string | null; uid: number };
   epochMilliSeconds: number;
 };
 
 function buildImapClient(auth: ImapAuth): ImapFlow {
   const imapConfig = {
-    host: auth.props.host,
+    host: auth.props.host.trim(),
     port: auth.props.port,
     secure: auth.props.tls,
-    auth: { user: auth.props.username, pass: auth.props.password },
+    auth: { user: auth.props.username.trim(), pass: auth.props.password },
     tls: { rejectUnauthorized: auth.props.validateCertificates },
   };
 
@@ -197,7 +197,11 @@ async function fetchEmails({
         continue;
       }
       messages.push({
-        data: { ...parsed, uid: message.uid },
+        data: {
+          ...parsed,
+          html: parsed.html === false ? null : parsed.html,
+          uid: message.uid,
+        },
         epochMilliSeconds: arrivedAt,
       });
     }
