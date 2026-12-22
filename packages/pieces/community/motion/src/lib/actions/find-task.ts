@@ -18,31 +18,50 @@ export const findTask = createAction({
   name: 'find-task',
   classification: 'SEARCH',
   displayName: 'Find Task',
-  description: 'Finds an existing task.',
+  description: 'Finds tasks in a workspace by name.',
   audience: 'both',
   aiMetadata: { description: 'Searches tasks in a Motion workspace by name, paging through all results, and optionally narrows by status, assignee, or project; set include-all-statuses to also match completed/resolved tasks. Use when an agent needs to locate a task ID before reading, updating, or moving it. Requires the workspace ID and a task name to match. Idempotent: a read-only search with no side effects.', idempotent: true },
   props: {
-    workspaceId: workspaceId('Workspace ID'),
-    includeAllStatuses: Property.Checkbox({
-      displayName: 'Include All Statuses',
-      required: false,
-    }),
+    workspaceId: workspaceId('Workspace'),
     name: Property.ShortText({
       displayName: 'Task Name',
+      description: 'Matches tasks whose name contains this text.',
       required: true,
+      placeholder: 'Quarterly report',
     }),
-    status: statusId,
-    assigneeId: userId,
+    status: { ...statusId, width: 'half' },
+    assigneeId: { ...userId, width: 'half' },
     projectId: projectId,
+    includeAllStatuses: Property.Checkbox({
+      displayName: 'Include All Statuses',
+      description: 'Also match completed tasks. Ignored when a Status is picked.',
+      required: false,
+    }),
   },
+  propertyGroups: [
+    {
+      key: 'search',
+      display: 'section',
+      label: 'Search',
+      icon: 'filter',
+      props: ['workspaceId', 'name'],
+    },
+    {
+      key: 'filters',
+      display: 'section',
+      label: 'Filters',
+      icon: 'sliders',
+      props: ['status', 'assigneeId', 'projectId', 'includeAllStatuses'],
+    },
+  ],
   async run(context) {
     const {
       workspaceId,
-      includeAllStatuses,
       name,
       status,
       assigneeId,
       projectId,
+      includeAllStatuses,
     } = context.propsValue;
 
     const result = [];

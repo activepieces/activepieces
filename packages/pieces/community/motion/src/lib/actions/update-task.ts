@@ -1,4 +1,8 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  MarkdownVariant,
+  Property,
+} from '@activepieces/pieces-framework';
 import { motionAuth } from '../auth';
 import {
   BASE_URL,
@@ -16,12 +20,16 @@ export const updateTask = createAction({
   name: 'update-task',
   classification: 'WRITE',
   displayName: 'Update Task',
-  description: 'Update an existing task in Motion',
+  description: 'Updates an existing task in Motion.',
   audience: 'both',
   aiMetadata: { description: 'Updates fields on an existing Motion task identified by task ID — name, description, due date, duration, status, priority, assignee, and labels. Use when an agent needs to modify a known task rather than create one. Requires the task ID; only the provided fields are changed. Idempotent: re-applying the same values leaves the task in the same state.', idempotent: true },
   props: {
-    workspaceId: workspaceId('Workspace ID'),
+    workspaceId: workspaceId('Workspace'),
     taskId: taskId,
+    emptyFieldsNote: Property.MarkDown({
+      value: 'Fields left empty keep their current value.',
+      variant: MarkdownVariant.INFO,
+    }),
     name: Property.ShortText({
       displayName: 'Task Name',
       required: false,
@@ -33,22 +41,51 @@ export const updateTask = createAction({
     dueDate: Property.DateTime({
       displayName: 'Due Date',
       required: false,
+      width: 'half',
     }),
     duration: Property.Number({
       displayName: 'Duration',
-      description: 'Duration in minutes.',
+      description: 'Minutes the task should take.',
       required: false,
+      width: 'half',
     }),
-    statusId: statusId,
-    priority: priority,
-    projectId: projectId,
-    assigneeId: userId,
+    statusId: { ...statusId, width: 'half' },
+    priority: { ...priority, width: 'half' },
+    projectId: { ...projectId, width: 'half' },
+    assigneeId: { ...userId, width: 'half' },
     labels: Property.Array({
       displayName: 'Labels',
-      description: 'The names of the labels to be added to the task',
+      description: 'Names of the labels to add to the task.',
       required: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'target',
+      display: 'section',
+      label: 'Task to Update',
+      icon: 'inbox',
+      props: ['workspaceId', 'taskId'],
+    },
+    {
+      key: 'changes',
+      display: 'section',
+      label: 'Changes',
+      icon: 'text',
+      props: [
+        'emptyFieldsNote',
+        'name',
+        'description',
+        'dueDate',
+        'duration',
+        'statusId',
+        'priority',
+        'projectId',
+        'assigneeId',
+        'labels',
+      ],
+    },
+  ],
   async run({ auth, propsValue }) {
     const {
       name,

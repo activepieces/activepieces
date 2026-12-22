@@ -8,13 +8,14 @@ export const createProject = createAction({
   name: 'create-project',
   classification: 'WRITE',
   displayName: 'Create Project',
-  description: 'Create a new project in Motion',
+  description: 'Creates a project in a Motion workspace.',
   audience: 'both',
   aiMetadata: { description: 'Creates a new project in a Motion workspace, with optional description, due date, priority, and labels. Use when an agent needs a container to organize tasks under. Requires the target workspace ID and a project name. Not idempotent: each call creates a separate project.', idempotent: false },
   props: {
-    workspaceId: workspaceId('Workspace ID'),
+    workspaceId: workspaceId('Workspace'),
     name: Property.ShortText({
       displayName: 'Project Name',
+      placeholder: 'Website redesign',
       required: true,
     }),
     description: Property.LongText({
@@ -23,15 +24,32 @@ export const createProject = createAction({
     }),
     dueDate: Property.DateTime({
       displayName: 'Due Date',
-      description: 'ISO 8601 Due date on the project',
       required: false,
+      width: 'half',
     }),
-    priority: priority,
+    priority: { ...priority, width: 'half' },
     labels: Property.Array({
       displayName: 'Labels',
+      description: 'Names of the labels to add to the project.',
       required: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'project',
+      display: 'section',
+      label: 'Project',
+      icon: 'text',
+      props: ['workspaceId', 'name', 'description'],
+    },
+    {
+      key: 'details',
+      display: 'section',
+      label: 'Details',
+      icon: 'sliders',
+      props: ['dueDate', 'priority', 'labels'],
+    },
+  ],
   async run({ auth, propsValue }) {
     const response = await httpClient.sendRequest({
       method: HttpMethod.POST,
