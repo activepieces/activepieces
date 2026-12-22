@@ -15,54 +15,16 @@ export async function getProtocolBackwardCompatibility(protocol: string | undefi
   return normalizedProtocol;
 }
 
-export async function getClient<T extends Client | FTPClient>(auth: { protocol: string | undefined, host: string, port: number, allow_unauthorized_certificates: boolean | undefined, allow_anonymous_login: boolean | undefined, username: string, password: string | undefined, privateKey: string | undefined, algorithm: ServerHostKeyAlgorithm[] | string[] | undefined, hostKeyFingerprint?: string | undefined }): Promise<T> {
-  const { protocol, host, port, allow_unauthorized_certificates, allow_anonymous_login, username, password, privateKey, algorithm, hostKeyFingerprint } = auth;
+export async function getClient<T extends Client | FTPClient>(auth: { protocol: string | undefined, host: string, port: number, allow_unauthorized_certificates: boolean | undefined, allow_anonymous_login: boolean | undefined, username: string, password: string | undefined, privateKey: string | undefined, algorithm: ServerHostKeyAlgorithm[] | string[] | undefined, hostKeyFingerprint?: string | undefined, implicit_tls?: boolean | undefined }): Promise<T> {
+  const { protocol, host, port, allow_unauthorized_certificates, allow_anonymous_login, username, password, privateKey, algorithm, hostKeyFingerprint, implicit_tls } = auth;
   const protocolBackwardCompatibility = await getProtocolBackwardCompatibility(protocol);
   if (protocolBackwardCompatibility === 'sftp') {
     const sftp = new Client();
     const hostKeyCheck = createHostKeyCheck(normalizeFingerprint(hostKeyFingerprint));
 
-    if (privateKey) {
-      // Handle literal \n strings (from users who manually escaped newlines)
-      let processedKey = privateKey
-        .replace(/\\r\\n/g, '\n')
-        .replace(/\\n/g, '\n')
-        .replace(/\r\n/g, '\n')
-        .replace(/\r/g, '\n')
-        .trim();
-
-      // Handle case where browser input converts newlines to spaces
-      // Detect if key is on a single line (no newlines) but has PEM markers
-      if (!processedKey.includes('\n') && processedKey.match(/-----BEGIN [A-Z0-9 ]+ KEY-----.*-----END [A-Z0-9 ]+ KEY-----/)) {
-        // Split on spaces that appear after key markers or base64 content
-        // PEM format: header, optional encryption info, blank line, base64 (64 chars/line), footer
-        processedKey = processedKey
-          // Add newline after BEGIN header
-          .replace(/(-----BEGIN [A-Z0-9 ]+ KEY-----)\s+/, '$1\n')
-          // Add newline after Proc-Type header
-          .replace(/(Proc-Type:\s*\S+)\s+/, '$1\n')
-          // Add newline after DEK-Info header (followed by blank line)
-          .replace(/(DEK-Info:\s*\S+)\s+/, '$1\n\n')
-          // Add newline before END footer
-          .replace(/\s+(-----END [A-Z0-9 ]+ KEY-----)/, '\n$1');
-
-        // Now handle the base64 content - split into 64-char lines
-        const beginMatch = processedKey.match(/(-----BEGIN [A-Z0-9 ]+ KEY-----\n(?:Proc-Type:[^\n]+\n)?(?:DEK-Info:[^\n]+\n\n)?)/);
-        const endMatch = processedKey.match(/(\n-----END [A-Z0-9 ]+ KEY-----)/);
-        if (beginMatch && endMatch) {
-          const header = beginMatch[1];
-          const footer = endMatch[1];
-          const base64Content = processedKey
-            .replace(header, '')
-            .replace(footer, '')
-            .replace(/\s+/g, ''); // Remove all whitespace from base64
-
-          // Split base64 into 64-character lines
-          const lines = base64Content.match(/.{1,64}/g) || [];
-          processedKey = header + lines.join('\n') + footer;
-        }
-      }
-
+    const pickedHostKeyAlgorithms = isNil(algorithm) || algorithm.length === 0 ? undefined : algorithm as ServerHostKeyAlgorithm[];
+    const processedKey = isNil(privateKey) ? '' : normalizePrivateKey(privateKey);
+    if (processedKey !== '') {
       const connectOptions: Client.ConnectOptions = {
         host,
         port,
@@ -70,14 +32,10 @@ export async function getClient<T extends Client | FTPClient>(auth: { protocol: 
         privateKey: processedKey,
         timeout: 10000,
         hostVerifier: hostKeyCheck.hostVerifier,
+        algorithms: isNil(pickedHostKeyAlgorithms) ? undefined : { serverHostKey: pickedHostKeyAlgorithms },
       };
       if (password) {
         connectOptions.passphrase = password;
-      }
-      if (algorithm && algorithm.length > 0) {
-        connectOptions.algorithms = {
-          serverHostKey: algorithm as ServerHostKeyAlgorithm[]
-        };
       }
       await connectSftp({ sftp, options: connectOptions, hostKeyCheck });
     }
@@ -91,9 +49,13 @@ export async function getClient<T extends Client | FTPClient>(auth: { protocol: 
           password,
           timeout: 10000,
           hostVerifier: hostKeyCheck.hostVerifier,
+          algorithms: isNil(pickedHostKeyAlgorithms) ? undefined : { serverHostKey: { append: pickedHostKeyAlgorithms, prepend: [], remove: [] } },
         },
         hostKeyCheck,
       });
+    }
+    else {
+      throw new Error('Either password or private key must be provided.');
     }
 
     return sftp as T;
@@ -104,7 +66,7 @@ export async function getClient<T extends Client | FTPClient>(auth: { protocol: 
       port,
       user: username,
       password,
-      secure: protocolBackwardCompatibility === 'ftps',
+      secure: ftpSecureMode({ protocol: protocolBackwardCompatibility, implicitTls: implicit_tls }),
       secureOptions: {
         rejectUnauthorized: !(allow_unauthorized_certificates ?? false),
       }
@@ -124,6 +86,55 @@ export async function endClient(client: Client | FTPClient, protocol: string | u
   } else {
     (client as FTPClient).close();
   }
+}
+
+function normalizePrivateKey(privateKey: string): string {
+  const processedKey = privateKey
+    .replace(/\\r\\n/g, '\n')
+    .replace(/\\n/g, '\n')
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .trim();
+
+  if (processedKey.includes('\n') || !processedKey.match(/-----BEGIN [A-Z0-9 ]+ KEY-----.*-----END [A-Z0-9 ]+ KEY-----/)) {
+    return processedKey;
+  }
+
+  const withHeaderBreaks = splitDekInfo(processedKey
+    .replace(/(-----BEGIN [A-Z0-9 ]+ KEY-----)\s*/, '$1\n')
+    .replace(/(Proc-Type:\s*\d,ENCRYPTED)\s*/, '$1\n')
+    .replace(/\s*(-----END [A-Z0-9 ]+ KEY-----)/, '\n$1'));
+
+  const beginMatch = withHeaderBreaks.match(/(-----BEGIN [A-Z0-9 ]+ KEY-----\n(?:Proc-Type:[^\n]+\n)?(?:DEK-Info:[^\n]+\n\n)?)/);
+  const endMatch = withHeaderBreaks.match(/(\n-----END [A-Z0-9 ]+ KEY-----)/);
+  if (!beginMatch || !endMatch) {
+    return withHeaderBreaks;
+  }
+  const header = beginMatch[1];
+  const footer = endMatch[1];
+  const base64Content = withHeaderBreaks
+    .replace(header, '')
+    .replace(footer, '')
+    .replace(/\s+/g, '');
+  const lines = base64Content.match(/.{1,64}/g) || [];
+  return header + lines.join('\n') + footer;
+}
+
+function splitDekInfo(key: string): string {
+  const dekInfo = key.match(/DEK-Info:\s*([A-Z0-9-]+),\s*/);
+  if (isNil(dekInfo) || isNil(dekInfo.index)) {
+    return key;
+  }
+  const ivStart = dekInfo.index + dekInfo[0].length;
+  const ivEnd = ivStart + (dekInfo[1].startsWith('AES') ? 32 : 16);
+  return `${key.slice(0, ivEnd)}\n\n${key.slice(ivEnd).trimStart()}`;
+}
+
+function ftpSecureMode({ protocol, implicitTls }: { protocol: string; implicitTls: boolean | undefined }): boolean | 'implicit' {
+  if (protocol !== 'ftps') {
+    return false;
+  }
+  return implicitTls ? 'implicit' : true;
 }
 
 function normalizeFingerprint(value: string | undefined): string | null {
