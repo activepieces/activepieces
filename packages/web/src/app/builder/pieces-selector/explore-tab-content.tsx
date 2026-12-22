@@ -31,7 +31,7 @@ const ExploreTabContent = ({
   const {
     data: categories,
     isLoading: isLoadingPieces,
-    isError,
+    isLoadingError,
     refetch,
   } = piecesHooks.usePiecesSearch({
     shouldCaptureEvent: false,
@@ -48,7 +48,7 @@ const ExploreTabContent = ({
   if (selectedTab !== PieceSelectorTabType.EXPLORE) {
     return null;
   }
-  if (isError) {
+  if (isLoadingError) {
     return (
       <ScrollArea className="h-full w-full">
         <DataFetchErrorState

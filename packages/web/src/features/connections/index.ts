@@ -1,7 +1,14 @@
 export { appConnectionsApi } from './api/app-connections';
 export { ProjectSelector } from '../projects/components/projects-selector';
 export { EditGlobalConnectionDialog } from './components/edit-global-connection-dialog';
-export { RenameConnectionDialog } from './components/rename-connection-dialog';
+export {
+  GlobalConnectionAccessFields,
+  globalConnectionAccessUtils,
+} from './components/global-connection-access-fields';
+export {
+  RenameConnectionButton,
+  RenameConnectionDialog,
+} from './components/rename-connection-dialog';
 export { RevalidateConnectionButton } from './components/revalidate-connection-button';
 export {
   appConnectionsHooks,

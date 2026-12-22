@@ -89,15 +89,6 @@ export function PlatformNav() {
           to: '/platform/connections',
           label: t('Connections'),
           icon: UnplugIcon,
-          subItems: [
-            { to: '/platform/connections', label: t('All'), end: true },
-            {
-              to: '/platform/connections/global',
-              label: t('Global Connections'),
-              locked: !platform.plan.globalConnectionsEnabled,
-              featureKey: PLATFORM_FEATURES.globalConnections.featureKey,
-            },
-          ],
         },
       ],
     },

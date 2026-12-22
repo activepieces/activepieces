@@ -11,20 +11,19 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { VirtualizedScrollArea } from '@/components/ui/virtualized-scroll-area';
-import { PieceIcon } from '@/features/pieces';
+import { AdminControl, adminControl } from '@/lib/admin-control';
 import { cn } from '@/lib/utils';
 
+import { PieceIcon } from './piece-icon';
+
 export function PieceSelect({
+  id,
   pieces,
   value,
   loading,
   onChange,
-}: {
-  pieces: PieceMetadataModelSummary[];
-  value: string | null;
-  loading: boolean;
-  onChange: (pieceName: string) => void;
-}) {
+  controlId,
+}: PieceSelectProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const selectedPiece = pieces.find((piece) => piece.name === value);
@@ -46,11 +45,13 @@ export function PieceSelect({
     >
       <PopoverTrigger asChild>
         <Button
+          id={id}
           variant="field"
           role="combobox"
           aria-expanded={open}
           disabled={loading}
           className="w-full justify-start gap-2 font-normal"
+          {...adminControl(controlId)}
         >
           {selectedPiece ? (
             <>
@@ -133,3 +134,12 @@ export function PieceSelect({
 
 const ITEM_HEIGHT = 36;
 const MAX_LIST_HEIGHT = 288;
+
+type PieceSelectProps = {
+  id?: string;
+  pieces: PieceMetadataModelSummary[];
+  value: string | null;
+  loading: boolean;
+  onChange: (pieceName: string) => void;
+  controlId?: AdminControl;
+};
