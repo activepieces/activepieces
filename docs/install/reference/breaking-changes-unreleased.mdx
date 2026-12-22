@@ -8,6 +8,34 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Placid 0.3.0: Create Image, Create PDF and Create Video are no longer AI agent tools
+
+**Create Image**, **Create PDF** and **Create Video** are now shown only in the flow builder. AI agents and MCP clients get separate agent actions instead: List Templates, Get Template, List Collections, Create Image/PDF/Video and Delete Image/PDF/Video.
+
+After you upgrade:
+
+- Existing flows that use these actions keep working, with the same inputs.
+- When **Create Now** is on and Placid reports a failed render, the step fails right away with Placid's error message instead of "Polling timeout" after 5 minutes. When the 5-minute wait runs out, the step returns the still-queued render instead of failing.
+
+#### What you need to do
+
+- Agents that used the three create actions as tools: switch to the new Placid agent actions.
+
+#### Insightly 0.2.0: generic record actions are no longer AI agent tools
+
+**Create Record**, **Update Record**, **Get Record**, **Delete Record** and **Find Records** are now shown only in the flow builder. AI agents and MCP clients get dedicated Insightly tools instead (Find, Get, Create and Update Contact, Find Opportunities, Set Opportunity Stage, Get Record, Delete Record and others). Existing flow steps keep working.
+
+After you upgrade:
+
+- **Update Record** changes only the fields you fill in; before, it re-sent every field shown. Yes/no fields (such as Email Opted Out or Completed) are now Yes/No dropdowns that start empty, so they are no longer sent as No when left untouched.
+- The **Pod** field is optional and detected from the API key.
+- **Find Records** returns only records whose field equals the value (ignoring case and surrounding spaces); before, it also returned records that only started with it. To find them, it now reads Insightly's search results in pages of 500 (up to 5,000) whatever the Limit, and applies the Limit to the exact matches. When more than 5,000 records start with the value and the exact matches found in the first 5,000 do not fill the Limit, the step fails and asks for a more specific value.
+- **Deleted Record** outputs `recordId` as a number; before, it was text.
+
+#### What you need to do
+
+- Agents that used the five record actions as tools: switch to the new Insightly agent actions.
+
 #### RSS 0.9.0: Feed URL output and items without a GUID
 
 **Read Feed** now returns the address it actually fetched as the feed's `feed_url`, after any redirects. Before, `feed_url` was the address the feed declares about itself whenever it declares one; that address is now in a new `self_url` field.

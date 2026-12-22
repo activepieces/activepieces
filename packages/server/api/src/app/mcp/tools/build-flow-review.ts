@@ -186,7 +186,7 @@ function pieceFieldProblems({ stepName, props, input }: { stepName: string, prop
     return Object.entries(props).flatMap(([field, prop]) => {
         const value = input[field]
         const provided = !isNil(value) && value !== ''
-        const options = staticOptionsOf(prop)
+        const options = mcpUtils.staticOptionsOf(prop)
         if (prop.required && !provided && DROPDOWN_TYPES.has(prop.type)) {
             const hint = isNil(options) ? 'pass the option label or value' : `one of ${formatOptions(options)}`
             return [{ step: stepName, field, kind: 'missing_field', message: `required (dropdown: ${hint})` }]
@@ -272,7 +272,7 @@ async function optionsFor({ prop, field, pieceName, pieceVersion, componentName,
     platformId: string
     log: FastifyBaseLogger
 }): Promise<DropdownOption[] | undefined> {
-    const staticOptions = staticOptionsOf(prop)
+    const staticOptions = mcpUtils.staticOptionsOf(prop)
     if (!isNil(staticOptions)) {
         return staticOptions
     }
@@ -376,13 +376,6 @@ function labelsToResolve(value: unknown): string[] {
 
 function isReference(value: unknown): boolean {
     return typeof value === 'string' && (value.includes('{{') || formulaEvaluator.containsWrapper(value))
-}
-
-function staticOptionsOf(prop: PieceProperty): DropdownOption[] | undefined {
-    if (prop.type === PropertyType.STATIC_DROPDOWN || prop.type === PropertyType.STATIC_MULTI_SELECT_DROPDOWN) {
-        return prop.options.options.map((option) => ({ label: String(option.label), value: option.value }))
-    }
-    return undefined
 }
 
 function formatOptions(options: DropdownOption[]): string {
