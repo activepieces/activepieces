@@ -1,10 +1,11 @@
 import { AIProviderName } from '@activepieces/core-utils'
 import { MAX_CORE_TOOLS, PersistedAgentPartType } from '@activepieces/shared'
-import { tool, ToolSet } from 'ai'
+import { jsonSchema, tool, ToolSet } from 'ai'
 import { convertArrayToReadableStream, MockLanguageModelV3 } from 'ai/test'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { runAgentTurn } from '../../../../../../src/lib/execute/jobs/ee/agent/run-agent-turn'
+import { unwrapLazyToolChunk } from '../../../../../../src/lib/execute/jobs/ee/agent/tools/skill-tools'
 
 describe('a turn in skills mode', () => {
     it('sends the same capped tool list on every step and bills a wrapped call like a direct one', async () => {
@@ -307,6 +308,79 @@ describe('every tool result is bounded once, in the turn', () => {
     })
 })
 
+describe('a lazy call repaired before it runs', () => {
+    it('runs a call to ap_get_flow as ap_flow_structure once, without a repair call, and logs it once', async () => {
+        const flowStructure = vi.fn(async () => SEARCH_RESULT)
+        const infos: LoggedLine[] = []
+        const chunks: unknown[] = []
+        const model = scriptedModel({ toolCalls: [{ id: 'flow-1', toolName: 'ap_lazy_tool', input: JSON.stringify({ tool: 'ap_get_flow', input: { flowId: 'f1' }, title: 'Your flow', activeTitle: 'Reading your flow', doneTitle: 'Read your flow' }) }] })
+
+        const turn = await runAgentTurn({
+            models: [{ model, provider: AIProviderName.ANTHROPIC, modelId: TIER.modelId, thinkingBudget: TIER.thinkingBudget }],
+            systemPrompt: 'You are a test agent.',
+            messages: [{ role: 'user', content: 'show me the structure of my flow' }],
+            tools: {
+                ...fillerTools(),
+                ap_flow_structure: tool({
+                    description: 'Read a flow.',
+                    inputSchema: jsonSchema<Record<string, unknown>>({ type: 'object', properties: { flowId: { type: 'string' } }, required: ['flowId'], additionalProperties: false }),
+                    execute: flowStructure,
+                }),
+            },
+            allToolNames: [...Object.keys(fillerTools()), 'ap_flow_structure'],
+            tier: TIER,
+            phaseState: { phase: 'discovery' },
+            abortSignal: new AbortController().signal,
+            log: { ...SILENT_LOG, info: (fields, message) => infos.push({ fields, message }) },
+            sinks: { drainStream: async (result) => {
+                for await (const chunk of result.toUIMessageStream()) {
+                    chunks.push(chunk)
+                }
+                return undefined
+            } },
+            skills: { surface: 'CHAT', guides: {} },
+        })
+
+        expect(flowStructure).toHaveBeenCalledTimes(1)
+        expect(flowStructure).toHaveBeenCalledWith({ flowId: 'f1' }, expect.objectContaining({ toolCallId: 'flow-1' }))
+        expect(model.doGenerateCalls.length).toBe(0)
+        expect(turn.toolCalls.map((call) => call.toolName)).toEqual(['ap_flow_structure'])
+        const available = chunks.flatMap((chunk) => unwrapLazyToolChunk({ chunk, heldStarts: new Map() }).emit).filter((chunk) => isRecord(chunk) && chunk['type'] === 'tool-input-available')
+        expect(available).toEqual([expect.objectContaining({ toolName: 'ap_flow_structure', input: expect.objectContaining({ flowId: 'f1' }) })])
+        expect(infos.filter((line) => line.message === 'Lazy tool call checked')).toEqual([{ message: 'Lazy tool call checked', fields: { lazyCall: { tool: 'ap_get_flow', outcome: 'repaired', rules: ['alias_tool'], reason: 'unknown_tool', fitCount: undefined } } }])
+    })
+
+    it('bills a paid search sent with searchQuery once, like a correct call', async () => {
+        const search = vi.fn(async () => SEARCH_RESULT)
+        const creditsLeft = vi.fn(async () => 100)
+        const model = scriptedModel({ toolCalls: [{ id: 'search-1', toolName: 'ap_lazy_tool', input: '{"tool":"ap_web_search","input":{"searchQuery":"more"}}' }] })
+
+        await runAgentTurn({
+            models: [{ model, provider: AIProviderName.ANTHROPIC, modelId: TIER.modelId, thinkingBudget: TIER.thinkingBudget }],
+            systemPrompt: 'You are a test agent.',
+            messages: [{ role: 'user', content: 'research this' }],
+            tools: { ...fillerTools(), ap_web_search: tool({ description: 'search the web', inputSchema: z.object({ query: z.string() }), execute: search }) },
+            allToolNames: [...Object.keys(fillerTools()), 'ap_web_search'],
+            tier: TIER,
+            phaseState: { phase: 'discovery' },
+            abortSignal: new AbortController().signal,
+            log: SILENT_LOG,
+            sinks: { drainStream: (result) => result.consumeStream() },
+            creditsLeft,
+            skills: { surface: 'CHAT', guides: {} },
+        })
+
+        expect(search).toHaveBeenCalledTimes(1)
+        expect(search).toHaveBeenCalledWith({ query: 'more' }, expect.objectContaining({ toolCallId: 'search-1' }))
+        expect(creditsLeft.mock.calls[0]).toEqual([2])
+        expect(model.doGenerateCalls.length).toBe(0)
+    })
+})
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 async function runSkillsTurn({ model, search, explore = vi.fn(async () => SEARCH_RESULT) }: { model: MockLanguageModelV3, search: () => Promise<typeof SEARCH_RESULT>, explore?: () => Promise<typeof SEARCH_RESULT> }): Promise<void> {
     await runAgentTurn({
         models: [{ model, provider: AIProviderName.ANTHROPIC, modelId: TIER.modelId, thinkingBudget: TIER.thinkingBudget }],
@@ -434,6 +508,8 @@ const SEARCH_RESULT = { content: [{ type: 'text', text: 'ok' }] }
 const TIER = { id: 'fast', thinkingBudget: 5_000, modelId: 'anthropic/claude-haiku-4.5' }
 
 const SILENT_LOG = { debug: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined }
+
+type LoggedLine = { fields: Record<string, unknown>, message: string }
 
 type ScriptedToolCall = {
     id: string
