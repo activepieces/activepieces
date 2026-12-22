@@ -28,7 +28,7 @@ jobs:
   cut:
     runs-on: ubuntu-24.04
     outputs:
-      skip: ${{ steps.schedule.outputs.skip }}
+      skip: ${{ steps.schedule.outputs.skip || steps.released.outputs.skip }}
       tag: ${{ steps.cloud.outputs.tag || steps.build.outputs.tag }}
       sha: ${{ steps.cloud.outputs.sha || steps.build.outputs.sha }}
       image: ${{ steps.cloud.outputs.image }}
@@ -142,12 +142,24 @@ jobs:
           echo "Release \`$TAG\`, built from \`$GITHUB_REF_NAME\` at \`$GITHUB_SHA\`" >> "$GITHUB_STEP_SUMMARY"
 
       # After a release, Cloud images keep its version until the sync PR that bumps main merges.
+      # A manual release can also ship the version early. When main is already past it, a scheduled run has
+      # nothing to release yet, because the images with the next version are less than 7 days old on Cloud.
       - name: Fail if the tag already exists
+        id: released
         if: steps.schedule.outputs.skip != 'true'
         env:
           TAG: ${{ steps.cloud.outputs.tag || steps.build.outputs.tag }}
         run: |
           if docker manifest inspect "activepieces/activepieces:$TAG" > /dev/null; then
+            if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+              MAIN_VERSION="$(jq -r .version package.json)"
+              NEWEST="$(printf '%s\n%s\n' "$TAG" "$MAIN_VERSION" | sort -V | tail -1)"
+              if [ "$MAIN_VERSION" != "$TAG" ] && [ "$NEWEST" = "$MAIN_VERSION" ]; then
+                echo "skip=true" >> "$GITHUB_OUTPUT"
+                echo "\`$TAG\` is already released and main is on \`$MAIN_VERSION\`, but no \`$MAIN_VERSION\` image has been on Cloud for 7 days. Nothing to release." >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
+            fi
             echo "::error::$TAG is already released. A Cloud image carries the version of main when staging built it: merge the open sync PR that bumps main, or name a newer image."
             exit 1
           fi
