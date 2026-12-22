@@ -20,10 +20,14 @@ test.describe('Pieces and piece sets', { tag: ['@feature:pieces', '@surface'] },
     expect(await pieceSets.pieceNames({ session }), 'The default project must see the piece before the test hides it').toContain(APPROVAL.name);
     const piecesPage = new PlatformPiecesPage(page);
 
-    await piecesPage.openPieceSet({ id: defaultPieceSet.id, displayName: APPROVAL.search });
-    await expect(piecesPage.pieceToggle(APPROVAL.name)).toBeChecked();
-    await piecesPage.togglePiece(APPROVAL.name);
-    await expect(piecesPage.pieceToggle(APPROVAL.name)).not.toBeChecked();
+    expect(defaultPieceSet.mode, 'The Default set must allow every piece except the ones it blocks').toBe('include_all');
+    await piecesPage.openPieceSet({ id: defaultPieceSet.id });
+    await piecesPage.searchSetPieces(APPROVAL.search);
+    const saved = await piecesPage.blockPiece(APPROVAL.displayName);
+    expect(saved.config.pieces.exceptions).toContain(APPROVAL.name);
+    await expect(piecesPage.blockButton(APPROVAL.displayName)).toBeHidden();
+    await piecesPage.openSetTab('blocked');
+    await expect(piecesPage.unblockButton(APPROVAL.displayName)).toBeVisible();
 
     const builder = new ProjectSettingsPage(page);
     await builder.openFlow({ projectId: session.projectId, flowId });
@@ -44,7 +48,7 @@ test.describe('Pieces and piece sets', { tag: ['@feature:pieces', '@surface'] },
     await piecesPage.installArchive(privatePiece.archive);
     const installed = await privatePiece.trackInstalled();
     expect(installed).toMatchObject({ name: privatePiece.name, version: privatePiece.version, pieceType: 'CUSTOM', packageType: 'ARCHIVE' });
-    await expect(piecesPage.pieceRow(privatePiece.name)).toBeVisible();
+    await expect(piecesPage.pieceRow(privatePiece.displayName)).toBeVisible();
 
     const { webhookUrl } = await privatePiece.seedFlow({ template: privateEcho });
     const value = randomInt(1, 1_000_000);
@@ -54,28 +58,39 @@ test.describe('Pieces and piece sets', { tag: ['@feature:pieces', '@surface'] },
     });
   });
 
-  test('give a piece set to a project and the project sees only its pieces', async ({ page, request, session, cleanup, secondProject, pieceSets }) => {
-    const project = await e2eApi.callApi<{ displayName: string }>({ request, session, method: 'GET', path: `/api/v1/projects/${secondProject.id}` });
+  test('give a piece set to a project and the project loses the pieces it blocks', async ({ page, session, cleanup, secondProject, pieceSets }) => {
+    const piecesPage = new PlatformPiecesPage(page);
+    await piecesPage.openPieceSets();
+    const pieceSet = await piecesPage.createPieceSet(e2eApi.uniqueName('piece set'));
+    cleanup.track({ resource: 'piece-sets', id: pieceSet.id });
+    expect(pieceSet.config.pieces, 'A new set starts with every piece allowed').toEqual({ mode: 'include_all', exceptions: [] });
+
+    await piecesPage.openPieceSet({ id: pieceSet.id });
+    await piecesPage.openSetTab('blocked');
+    const saved = await piecesPage.addPiece({ search: WEBHOOK.displayName, pieceName: WEBHOOK.name });
+    expect(saved.config.pieces).toEqual({ mode: 'include_all', exceptions: [WEBHOOK.name] });
+    await expect(piecesPage.pieceSetPieceRow(WEBHOOK.displayName)).toBeVisible();
+    await piecesPage.assignProject(secondProject.id);
+
+    const applied = await pieceSets.readForProject({ projectId: secondProject.id });
+    expect(applied.id).toBe(pieceSet.id);
+    const reachable = await pieceSets.pieceNames({ session: secondProject.session });
+    expect(reachable).toContain(HTTP.name);
+    expect(reachable).not.toContain(WEBHOOK.name);
+    expect(await pieceSets.pieceNames({ session }), 'The piece set reached the default project').toContain(WEBHOOK.name);
+  });
+
+  test('edit the embed key of a piece set in place', async ({ page, cleanup }) => {
     const piecesPage = new PlatformPiecesPage(page);
     await piecesPage.openPieceSets();
     const pieceSet = await piecesPage.createPieceSet(e2eApi.uniqueName('piece set'));
     cleanup.track({ resource: 'piece-sets', id: pieceSet.id });
 
     await piecesPage.openPieceSet({ id: pieceSet.id });
-    await piecesPage.toggleIncludeNewPieces();
-    await expect(piecesPage.includeNewPiecesToggle()).not.toBeChecked();
-    await piecesPage.excludeAllPieces();
-
-    await piecesPage.openPieceSet({ id: pieceSet.id, displayName: WEBHOOK.displayName });
-    await expect(piecesPage.pieceToggle(WEBHOOK.name)).not.toBeChecked();
-    const saved = await piecesPage.togglePiece(WEBHOOK.name);
-    expect(saved.config.pieces).toEqual({ mode: 'exclude_all', exceptions: [WEBHOOK.name] });
-    await piecesPage.assignProject(project.displayName);
-
-    const applied = await pieceSets.readForProject({ projectId: secondProject.id });
-    expect(applied.id).toBe(pieceSet.id);
-    expect(await pieceSets.pieceNames({ session: secondProject.session })).toEqual([WEBHOOK.name]);
-    expect(await pieceSets.pieceNames({ session }), 'The piece set reached the default project').toContain(HTTP.name);
+    const key = `e2e-set-${randomInt(1, 1_000_000)}`;
+    const saved = await piecesPage.editEmbedKey(key);
+    expect(saved.key).toBe(key);
+    await expect(piecesPage.embedKey()).toHaveText(key);
   });
 
   test('a user who is not a platform admin cannot hide a piece: the server refuses', async ({ request, secondProject, viewer, pieceSets }) => {

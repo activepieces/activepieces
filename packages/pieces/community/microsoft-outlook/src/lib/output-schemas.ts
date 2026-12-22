@@ -49,6 +49,24 @@ const attachmentFields: OutputSchema['fields'] = [
   { key: 'lastModifiedDateTime', label: 'Last Modified At', format: 'datetime' },
 ];
 
+const polledMessageFields: OutputSchema['fields'] = [
+  ...messageFields,
+  { key: '@odata.etag', value: "['@odata.etag']", label: 'OData ETag' },
+  { key: 'changeKey', label: 'Change Key' },
+  { key: 'conversationIndex', label: 'Conversation Index' },
+  { key: 'inferenceClassification', label: 'Inference Classification' },
+  { key: 'isDeliveryReceiptRequested', label: 'Delivery Receipt Requested', format: 'boolean' },
+  { key: 'isReadReceiptRequested', label: 'Read Receipt Requested', format: 'boolean' },
+];
+
+const fileAttachmentFields: OutputSchema['fields'] = [
+  ...attachmentFields,
+  { key: '@odata.type', value: "['@odata.type']", label: 'OData Type' },
+  { key: '@odata.mediaContentType', value: "['@odata.mediaContentType']", label: 'OData Media Content Type' },
+  { key: 'contentId', label: 'Content ID' },
+  { key: 'contentLocation', label: 'Content Location (not supported by Microsoft, always empty)' },
+];
+
 const dispatchResultFields: OutputSchema['fields'] = [
   { key: 'success', label: 'Success', format: 'boolean' },
   { key: 'message', label: 'Message' },
@@ -132,16 +150,16 @@ export const draftMessageActionOutputSchema: OutputSchema = {
 export const findEmailActionOutputSchema: OutputSchema = {
   fields: [
     { key: 'found', label: 'Found', format: 'boolean' },
-    { key: 'totalCount', label: 'Total Count', format: 'number' },
+    { key: 'totalCount', label: 'Emails Returned', format: 'number' },
     { key: 'hasMore', label: 'Has More', format: 'boolean' },
     { key: 'nextPageUrl', label: 'Next Page URL', format: 'url' },
-    { key: 'result', label: 'Emails', labelKey: 'subject', listItems: messageFields },
+    { key: 'result', label: 'Emails', labelKey: 'subject', listItems: polledMessageFields },
   ],
 };
 
 export const downloadAttachmentActionOutputSchema: OutputSchema = {
   itemLabel: '{name}',
-  fields: [{ key: 'attachments', label: 'Attachments', value: '', listItems: attachmentFields }],
+  fields: [{ key: 'attachments', label: 'Attachments', value: '', listItems: fileAttachmentFields }],
 };
 
 export const sendDraftEmailActionOutputSchema: OutputSchema = { fields: dispatchResultFields };
@@ -161,11 +179,11 @@ export const requestApprovalActionOutputSchema: OutputSchema = {
   fields: [{ key: 'approved', label: 'Approved', format: 'boolean' }],
 };
 
-export const newEmailTriggerOutputSchema: OutputSchema = { fields: messageFields };
+export const newEmailTriggerOutputSchema: OutputSchema = { fields: polledMessageFields };
 
 export const newAttachmentTriggerOutputSchema: OutputSchema = {
   fields: [
-    ...attachmentFields,
+    ...fileAttachmentFields,
     { key: 'fileError', label: 'File Error' },
     { key: 'messageId', label: 'Message ID' },
     { key: 'messageSubject', label: 'Message Subject' },
