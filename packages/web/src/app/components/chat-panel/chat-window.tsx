@@ -22,12 +22,16 @@ import {
   useChatPanel,
 } from '@/features/workspace/lib/chat-panel-open';
 import { useRailOpen } from '@/features/workspace/lib/rail-collapsed';
-import { useChatOn } from '@/features/workspace/lib/use-chat-on';
+import {
+  useChatEnabled,
+  useChatOn,
+} from '@/features/workspace/lib/use-chat-on';
 import { windowSizeHooks } from '@/features/workspace/lib/window-size-hooks';
 import { lazyWithRetry } from '@/lib/lazy-with-retry';
 import { useShellHandle } from '@/lib/shell-handle';
 import { cn } from '@/lib/utils';
 
+import { ChatGalleryScroller } from './chat-gallery-scroller';
 import { FollowAlongController } from './follow-along-controller';
 import { useKeyboardInset } from './use-keyboard-inset';
 import { useSheetSwipe } from './use-sheet-swipe';
@@ -114,6 +118,7 @@ export function ChatPanel({
   const sheet = useChatSheet();
   const full = chatWidth === 'full';
   const visible = chatWidth !== 'closed';
+  const chatEnabled = useChatEnabled();
   const sheetOpen = chatWidth === 'sheet';
   const phone = windowSizeHooks.useIsPhone() && !full;
   const side = full ? 'left' : mode;
@@ -247,23 +252,28 @@ export function ChatPanel({
         <ChatRouterBinding />
         <FollowAlongController chatVisible={visible} />
         <ChatAnnouncer />
-        <div
-          style={phone ? undefined : { width: full ? '100%' : `${width}px` }}
-          className={cn(
-            '@container/chat flex flex-col',
-            phone
-              ? 'min-h-0 flex-1'
-              : ['absolute inset-y-0', side === 'left' ? 'left-0' : 'right-0'],
-          )}
-        >
-          {mounted && (
-            <Suspense fallback={null}>
-              <ChatDropZoneProvider value={dropZone}>
-                <ChatChrome />
-              </ChatDropZoneProvider>
-            </Suspense>
-          )}
-        </div>
+        <ChatGalleryScroller enabled={full && chatEnabled}>
+          <div
+            style={phone ? undefined : { width: full ? '100%' : `${width}px` }}
+            className={cn(
+              '@container/chat flex flex-col',
+              phone
+                ? 'min-h-0 flex-1'
+                : [
+                    'absolute inset-y-0',
+                    side === 'left' ? 'left-0' : 'right-0',
+                  ],
+            )}
+          >
+            {mounted && (
+              <Suspense fallback={null}>
+                <ChatDropZoneProvider value={dropZone}>
+                  <ChatChrome />
+                </ChatDropZoneProvider>
+              </Suspense>
+            )}
+          </div>
+        </ChatGalleryScroller>
         {visible && !full && !phone && (
           <div
             role="separator"

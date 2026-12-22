@@ -623,6 +623,7 @@ function ComposerTextarea({
   return (
     <PromptInputTextarea
       data-chat-composer=""
+      data-testid="chat-composer"
       placeholder={dragging ? t('Drop files here') : placeholder}
       className={cn(
         INPUT_AREA_CLASS,

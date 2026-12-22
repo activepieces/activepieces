@@ -23,6 +23,8 @@ vi.mock('@/features/workspace/lib/use-chat-on', () => ({
   useChatOn: () => true,
 }));
 
+vi.mock('@/features/templates', () => ({ TemplateGallery: () => null }));
+
 vi.mock('@/app/components/chat-panel/follow-along-controller', () => ({
   FollowAlongController: () => null,
 }));

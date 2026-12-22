@@ -117,7 +117,7 @@ function DriversGroup() {
               type="link"
               to={chatRoute}
               icon={ChatSparkIcon}
-              label={t('Chat')}
+              label={t('Home')}
             />
           )}
           {reachesMcp && (
