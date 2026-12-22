@@ -8,13 +8,19 @@ const base = createCustomApiCallAction({
   auth: tarventAuth,
   baseUrl: () => tarventTransport.baseUrl,
   authMapping: async (auth) => tarventTransport.authHeaders(auth.props),
+  props: {
+    url: {
+      description: `Full URL, or a path relative to ${tarventTransport.baseUrl}`,
+      placeholder: '/graphql',
+    },
+  },
 });
 
 export const tarventCustomApiCall = createAction({
   auth: tarventAuth,
   name: base.name,
   displayName: base.displayName,
-  description: 'Send a raw GraphQL request to Tarvent (POST /graphql with a JSON body of query and variables). The API key and account ID headers are added for you. Note: Tarvent reports GraphQL errors with HTTP 200, so check body.errors.',
+  description: 'Send a GraphQL request to Tarvent. GraphQL errors return HTTP 200 in body.errors.',
   audience: 'human',
   classification: 'WRITE',
   outputSchema: tarventOutputSchemas.customApiCall,

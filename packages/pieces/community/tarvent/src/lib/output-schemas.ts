@@ -460,7 +460,6 @@ export const tarventOutputSchemas = {
   customApiCall: {
     fields: [
       { key: 'status', label: 'Status Code', format: 'number' },
-      { key: 'headers', label: 'Headers', dynamicKey: true },
       { key: 'body', label: 'Body' },
     ],
   },
