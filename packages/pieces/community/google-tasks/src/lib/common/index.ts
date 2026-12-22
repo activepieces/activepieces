@@ -219,6 +219,7 @@ export async function findTasks({
       deadlineGoverned,
       deadlineMs,
       stopOnTimeout: pages > 0,
+      timeoutMessage: `Google Tasks did not answer within ${REQUEST_TIMEOUT_MS / 1000} seconds. Try again.`,
     });
     if (sent === DEADLINE_REACHED) {
       return { tasks, nextPageToken: pageToken };
@@ -282,11 +283,13 @@ async function sendWithinDeadline({
   deadlineGoverned,
   deadlineMs,
   stopOnTimeout = false,
+  timeoutMessage,
 }: {
   request: HttpRequest;
   deadlineGoverned: boolean;
   deadlineMs?: number;
   stopOnTimeout?: boolean;
+  timeoutMessage?: string;
 }): Promise<HttpResponse<TasksResponse> | typeof DEADLINE_REACHED> {
   try {
     return await httpClient.sendRequest<TasksResponse>(request);
@@ -294,26 +297,26 @@ async function sendWithinDeadline({
     if (error instanceof HttpError) {
       throw error;
     }
-    if (deadlineGoverned && deadlineMs !== undefined && Date.now() >= deadlineMs) {
+    const timedOut = isAbort({ error });
+    if (
+      deadlineGoverned &&
+      deadlineMs !== undefined &&
+      (timedOut || Date.now() >= deadlineMs)
+    ) {
       return DEADLINE_REACHED;
     }
-    if (isTimeout({ error })) {
-      if (stopOnTimeout) {
-        return DEADLINE_REACHED;
-      }
-      throw new Error(
-        `Google Tasks did not answer within ${REQUEST_TIMEOUT_MS / 1000} seconds. Try the step again.`
-      );
+    if (timedOut && stopOnTimeout) {
+      return DEADLINE_REACHED;
+    }
+    if (timedOut && timeoutMessage !== undefined) {
+      throw new Error(timeoutMessage, { cause: error });
     }
     throw error;
   }
 }
 
-function isTimeout({ error }: { error: unknown }): boolean {
-  return (
-    error instanceof Error &&
-    (error.name === 'AbortError' || error.name === 'TimeoutError')
-  );
+function isAbort({ error }: { error: unknown }): boolean {
+  return error instanceof Error && error.name === 'AbortError';
 }
 
 export async function createTask(

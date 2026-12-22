@@ -7,7 +7,7 @@ import { googleTasksFindTasksAction } from '../src/lib/actions/find-tasks'
 type FakeTask = { kind: 'tasks#task', id: string, title: string, status: 'needsAction', updated: string }
 const tasks: FakeTask[] = []
 const calls: URL[] = []
-const fake: { emptyPagesBefore: number, msPerRequest: number, timeoutOnToken?: string } = { emptyPagesBefore: 0, msPerRequest: 0 }
+const fake: { emptyPagesBefore: number, msPerRequest: number, timeoutOnToken?: string, failOnToken?: { token: string, status: number } } = { emptyPagesBefore: 0, msPerRequest: 0 }
 
 function json({ body }: { body: unknown }): Response {
     return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
@@ -33,6 +33,9 @@ function installFetch(): void {
         vi.setSystemTime(Date.now() + fake.msPerRequest)
         if (fake.timeoutOnToken !== undefined && (url.searchParams.get('pageToken') ?? '') === fake.timeoutOnToken) {
             throw new DOMException('This operation was aborted', 'AbortError')
+        }
+        if (fake.failOnToken !== undefined && (url.searchParams.get('pageToken') ?? '') === fake.failOnToken.token) {
+            return new Response(JSON.stringify({ error: { code: fake.failOnToken.status, message: 'Backend Error' } }), { status: fake.failOnToken.status, headers: { 'content-type': 'application/json' } })
         }
         if (url.host === 'tasks.googleapis.com' && /^\/tasks\/v1\/lists\/[^/]+\/tasks$/.test(url.pathname)) {
             return listTasks({ url })
@@ -83,7 +86,7 @@ async function pageToEnd({ maxResults }: { maxResults?: number }) {
 
 describe('Find Tasks stops paging at a page cap and a time budget', () => {
     beforeEach(() => {
-        tasks.length = 0; calls.length = 0; fake.emptyPagesBefore = 0; fake.msPerRequest = 0; fake.timeoutOnToken = undefined
+        tasks.length = 0; calls.length = 0; fake.emptyPagesBefore = 0; fake.msPerRequest = 0; fake.timeoutOnToken = undefined; fake.failOnToken = undefined
         installFetch()
         vi.useFakeTimers({ toFake: ['Date'] })
         vi.setSystemTime(Date.parse('2026-12-22T10:00:00.000Z'))
@@ -150,7 +153,13 @@ describe('Find Tasks stops paging at a page cap and a time budget', () => {
     it('a first page that times out fails with a message that names Google Tasks and the wait', async () => {
         seed({ count: 10 })
         fake.timeoutOnToken = ''
-        await expect(find({})).rejects.toThrow('Google Tasks did not answer within 20 seconds. Try the step again.')
+        await expect(find({})).rejects.toThrow('Google Tasks did not answer within 20 seconds. Try again.')
+    })
+
+    it.each([401, 503])('a later page that answers %s still fails the run, with no truncated page', async (status) => {
+        seed({ count: 250 })
+        fake.failOnToken = { token: '200', status }
+        await expect(find({})).rejects.toMatchObject({ response: { status } })
     })
 
     it.each([0, -5, 0.5])('Max Results %s behaves like an empty Max Results', async (maxResults) => {
