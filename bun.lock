@@ -1454,6 +1454,21 @@
         "vitest": "5.0.5",
       },
     },
+    "packages/pieces/community/bright-data": {
+      "name": "@activepieces/piece-bright-data",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/core-piece-types": "workspace:*",
+        "@activepieces/core-utils": "workspace:*",
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+        "zod": "4.3.6",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/pieces/community/brilliant-directories": {
       "name": "@activepieces/piece-brilliant-directories",
       "version": "0.2.9",
@@ -11871,6 +11886,8 @@
     "@activepieces/piece-box": ["@activepieces/piece-box@workspace:packages/pieces/community/box"],
 
     "@activepieces/piece-brave-search": ["@activepieces/piece-brave-search@workspace:packages/pieces/community/brave-search"],
+
+    "@activepieces/piece-bright-data": ["@activepieces/piece-bright-data@workspace:packages/pieces/community/bright-data"],
 
     "@activepieces/piece-brilliant-directories": ["@activepieces/piece-brilliant-directories@workspace:packages/pieces/community/brilliant-directories"],
 

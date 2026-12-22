@@ -209,6 +209,9 @@
         "packages/pieces/community/bonjoro/src/index.ts"
       ],
       "@activepieces/piece-box": ["packages/pieces/community/box/src/index.ts"],
+      "@activepieces/piece-bright-data": [
+        "packages/pieces/community/bright-data/src/index.ts"
+      ],
       "@activepieces/piece-brilliant-directories": [
         "packages/pieces/community/brilliant-directories/src/index.ts"
       ],
