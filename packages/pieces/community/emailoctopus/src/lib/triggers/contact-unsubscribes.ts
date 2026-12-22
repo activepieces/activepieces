@@ -1,6 +1,7 @@
 import { MarkdownVariant, Property, createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
 import { emailOctopusAuth } from '../auth';
 import { emailOctopusProps } from '../common/props';
+import { emailOctopusUtils } from '../common/utils';
 import { contactEventTriggerOutputSchema } from '../output-schemas';
 
 export const contactUnsubscribesTrigger = createTrigger({
@@ -50,15 +51,11 @@ export const contactUnsubscribesTrigger = createTrigger({
     return;
   },
   async run(context) {
-    const body = context.payload.body as
-      | { type?: string; list_id?: string }
-      | { type?: string; list_id?: string }[];
-    const events = Array.isArray(body) ? body : [body];
-    const listIdFilter = context.propsValue.list_id;
-    return events.filter(
-      (event) =>
-        event?.type === 'contact.unsubscribed' &&
-        (!listIdFilter || event.list_id === listIdFilter)
-    );
+    return emailOctopusUtils.filterWebhookEvents({
+      body: context.payload.body,
+      type: 'contact.unsubscribed',
+      filterKey: 'list_id',
+      filterValue: context.propsValue.list_id,
+    });
   },
 });

@@ -45,10 +45,11 @@ export const emailBouncedTrigger = createTrigger({
     async onDisable() { return },
 
     async run(context) {
-        return emailOctopusUtils.filterCampaignEvents({
+        return emailOctopusUtils.filterWebhookEvents({
             body: context.payload.body,
             type: 'contact.bounced',
-            campaignId: context.propsValue.campaign_id,
+            filterKey: 'campaign_id',
+            filterValue: context.propsValue.campaign_id,
         });
     },
 });
