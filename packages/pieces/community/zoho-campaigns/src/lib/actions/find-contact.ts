@@ -16,7 +16,7 @@ export const findContactAction = createAction({
   outputSchema: zohoCampaignsFindContactOutputSchema,
   classification: 'SEARCH',
   displayName: 'Find Contact',
-  description: 'Look up an existing contact by email address.',
+  description: 'Find a contact on a mailing list by email address.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -27,14 +27,14 @@ export const findContactAction = createAction({
     listkey: zohoCampaignsProps.listKey({ required: true }),
     contactEmail: Property.ShortText({
       displayName: 'Contact Email',
-      description:
-        'Email of the contact to be found (partial matches supported)',
+      description: 'The full email address of the contact.',
+      placeholder: 'jane@example.com',
       required: true,
     }),
     status: Property.StaticDropdown<ZohoCampaignsContactStatus, true>({
-      displayName: 'Contact Status',
-      description: 'Filter contacts by status',
+      displayName: 'Status',
       required: true,
+      defaultValue: 'active',
       options: {
         options: [
           { label: 'Active', value: 'active' },
@@ -47,8 +47,8 @@ export const findContactAction = createAction({
     }),
     sort: Property.StaticDropdown<ZohoCampaignsSort, true>({
       displayName: 'Sort Order',
-      description: 'Sort order for results',
       required: true,
+      defaultValue: 'desc',
       options: {
         options: [
           { label: 'Ascending', value: 'asc' },
@@ -57,16 +57,34 @@ export const findContactAction = createAction({
       },
     }),
     fromindex: Property.Number({
-      displayName: 'From Index',
-      description: 'Starting index for pagination (optional, default: 1)',
+      displayName: 'Start Position',
+      description: 'Skip to this position in the list. Starts at 1.',
       required: false,
+      width: 'half',
     }),
     range: Property.Number({
-      displayName: 'Range',
-      description: 'Number of contacts to retrieve (optional, default: all)',
+      displayName: 'Number of Contacts',
+      description: 'How many contacts to search.',
       required: false,
+      width: 'half',
     }),
   },
+  propertyGroups: [
+    {
+      key: 'search',
+      display: 'section',
+      label: 'Search',
+      icon: 'filter',
+      props: ['listkey', 'contactEmail', 'status'],
+    },
+    {
+      key: 'results',
+      display: 'section',
+      label: 'Results',
+      icon: 'sliders',
+      props: ['sort', 'fromindex', 'range'],
+    },
+  ],
   async run({ auth, propsValue }) {
     await propsValidation.validateZod(propsValue, schema);
     const {

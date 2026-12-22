@@ -6,7 +6,7 @@ import { zohoCampaignsApi } from './api';
 function campaignKey<R extends boolean>({
 	required,
 	displayName = 'Campaign',
-	description = 'Select the campaign',
+	description = 'Only your most recent campaigns are listed.',
 }: PropParams<R>) {
 	return Property.Dropdown({
 		auth: zohoCampaignsAuth,
@@ -35,7 +35,7 @@ function campaignKey<R extends boolean>({
 function tagName<R extends boolean>({
 	required,
 	displayName = 'Tag',
-	description = 'Select the tag to associate with the contact',
+	description,
 }: PropParams<R>) {
 	return Property.Dropdown({
 		auth: zohoCampaignsAuth,
@@ -66,7 +66,7 @@ function tagName<R extends boolean>({
 function listKey<R extends boolean>({
 	required,
 	displayName = 'Mailing List',
-	description = 'Select the mailing list',
+	description,
 }: PropParams<R>) {
 	return Property.Dropdown({
 		auth: zohoCampaignsAuth,
@@ -95,7 +95,7 @@ function listKey<R extends boolean>({
 function listKeys<R extends boolean>({
 	required,
 	displayName = 'Mailing Lists',
-	description = 'Select the mailing lists',
+	description,
 }: PropParams<R>) {
 	return Property.MultiSelectDropdown({
 		auth: zohoCampaignsAuth,
@@ -124,7 +124,7 @@ function listKeys<R extends boolean>({
 function topicId<R extends boolean>({
 	required,
 	displayName = 'Topic',
-	description = 'Select the topic',
+	description,
 }: PropParams<R>) {
 	return Property.Dropdown({
 		auth: zohoCampaignsAuth,
@@ -153,7 +153,7 @@ function topicId<R extends boolean>({
 function contactInfo<R extends boolean>({
 	required,
 	displayName = 'Contact Information',
-	description = 'Information about the contact',
+	description,
 }: PropParams<R>) {
 	return Property.DynamicProperties({
 		auth: zohoCampaignsAuth,
@@ -164,33 +164,28 @@ function contactInfo<R extends boolean>({
 		props: async () => ({
 			'Contact Email': Property.ShortText({
 				displayName: 'Contact Email',
-				description: 'Email address of the contact',
+				placeholder: 'jane@example.com',
 				required: true,
 			}),
 			'First Name': Property.ShortText({
 				displayName: 'First Name',
-				description: 'First name of the contact',
 				required: false,
 			}),
 			'Last Name': Property.ShortText({
 				displayName: 'Last Name',
-				description: 'Last name of the contact',
 				required: false,
 			}),
 			Phone: Property.ShortText({
 				displayName: 'Phone',
-				description: 'Phone number of the contact',
 				required: false,
 			}),
 			'Company Name': Property.ShortText({
 				displayName: 'Company Name',
-				description: 'Company name of the contact',
 				required: false,
 			}),
 			additionalFields: Property.Object({
 				displayName: 'Additional Fields',
-				description:
-					'Additional fields for the contact in key-value pairs. For example, {"City": "New York", "State": "NY"}',
+				description: 'Other Zoho contact fields, by field name, e.g. City.',
 				required: false,
 			}),
 		}),
