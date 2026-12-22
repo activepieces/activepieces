@@ -1,9 +1,5 @@
 import { Permission } from '@activepieces/core-utils';
-import {
-  Template,
-  TemplateType,
-  UncategorizedFolderId,
-} from '@activepieces/shared';
+import { Template, UncategorizedFolderId } from '@activepieces/shared';
 import { t } from 'i18next';
 import {
   Bot,
@@ -224,12 +220,9 @@ export const AutomationsEmptyState = ({
   const userHasPermissionToWriteTable = checkAccess(Permission.WRITE_TABLE);
 
   const { platform } = platformHooks.useCurrentPlatform();
-  const isShowingOfficialTemplates = !platform.plan.manageTemplatesEnabled;
 
   const { templates, isLoading: isLoadingTemplates } =
-    templatesHooks.useTemplates(
-      isShowingOfficialTemplates ? TemplateType.OFFICIAL : TemplateType.CUSTOM,
-    );
+    templatesHooks.useTemplates();
 
   const { mutate: createFlow, isPending: isCreateFlowPending } =
     flowHooks.useStartFromScratch(UncategorizedFolderId);

@@ -95,6 +95,11 @@ export const PlatformEntity = new EntitySchema<PlatformSchema>({
             type: 'jsonb',
             nullable: true,
         },
+        showOfficialTemplates: {
+            type: Boolean,
+            nullable: false,
+            default: false,
+        },
         auditLogRetentionDays: {
             type: Number,
             nullable: true,

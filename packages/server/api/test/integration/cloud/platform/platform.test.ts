@@ -602,6 +602,7 @@ describe('Platform API', () => {
                 'pinnedPieces',
                 'plan',
                 'primaryColor',
+                'showOfficialTemplates',
                 'ssoDomain',
                 'ssoDomainVerification',
                 'themeColors',

@@ -17,10 +17,31 @@ const officialTemplates = vi.hoisted(() => [
   { id: 't4', name: 'Uncategorized helper', categories: [] as string[] },
 ]);
 
+const ownTemplate = vi.hoisted(() => {
+  const categories: string[] = [];
+  return { id: 'own', name: 'Our Slack intake', type: 'CUSTOM', categories };
+});
+
+const platform = vi.hoisted(() => ({
+  showOfficialTemplates: false,
+  plan: { manageTemplatesEnabled: false },
+}));
+
 const list = vi.hoisted(() =>
   vi.fn(
-    async ({ search, category }: { search?: string; category?: string }) => ({
-      data: officialTemplates.filter(
+    async ({
+      type,
+      search,
+      category,
+    }: {
+      type?: string;
+      search?: string;
+      category?: string;
+    }) => ({
+      data: [
+        ...(type === 'OFFICIAL' ? [] : [ownTemplate]),
+        ...(type === 'CUSTOM' ? [] : officialTemplates),
+      ].filter(
         (template) =>
           (!search ||
             template.name.toLowerCase().includes(search.toLowerCase())) &&
@@ -45,9 +66,7 @@ vi.mock('@/features/templates/api/templates-api', () => ({
 }));
 vi.mock('@/hooks/platform-hooks', () => ({
   platformHooks: {
-    useCurrentPlatform: () => ({
-      platform: { plan: { manageTemplatesEnabled: false } },
-    }),
+    useCurrentPlatform: () => ({ platform }),
   },
 }));
 vi.mock('@/features/flows', () => ({
@@ -135,6 +154,8 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
   list.mockClear();
+  platform.showOfficialTemplates = false;
+  platform.plan.manageTemplatesEnabled = false;
 });
 
 afterEach(() => {
@@ -176,5 +197,34 @@ describe('TemplatesPage search on the official gallery', () => {
     await renderPage('/templates?search=uncategorized');
     expect(shownByCategory()).toEqual({});
     expect(emptyStateTitle()).toBe('No templates found');
+  });
+});
+
+describe('TemplatesPage on a plan that manages templates', () => {
+  beforeEach(() => {
+    platform.plan.manageTemplatesEnabled = true;
+  });
+
+  it("shows only the platform's own templates by default", async () => {
+    await renderPage('/templates');
+    expect(shownInSelectedCategory()).toBe('Our Slack intake');
+    expect(shownByCategory()).toEqual({});
+  });
+
+  it('shows its own templates above the official categories when the admin shows both', async () => {
+    platform.showOfficialTemplates = true;
+    await renderPage('/templates');
+    expect(shownInSelectedCategory()).toBe('Our Slack intake');
+    expect(shownByCategory()).toEqual({
+      Sales: 'Slack alerts,Gmail digest',
+      Marketing: 'Gmail digest,Slack standup',
+    });
+  });
+
+  it('keeps its own matches when the search finds no official template', async () => {
+    platform.showOfficialTemplates = true;
+    await renderPage('/templates?search=intake');
+    expect(shownInSelectedCategory()).toBe('Our Slack intake');
+    expect(emptyStateTitle()).toBeUndefined();
   });
 });

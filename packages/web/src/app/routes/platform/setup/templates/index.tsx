@@ -41,6 +41,7 @@ import {
 import { sampleData } from '../../sample-data';
 
 import { CreateTemplateDialog } from './create-template-dialog';
+import { ShowOfficialTemplatesSwitch } from './show-official-templates-switch';
 import { UpdateTemplateDialog } from './update-template-dialog';
 
 const PlatformTemplatesPage = () => {
@@ -225,6 +226,7 @@ const PlatformTemplatesPage = () => {
           </AnimatedIconButton>
         </CreateTemplateDialog>
       </AdminPageHeader>
+      {!isSample && <ShowOfficialTemplatesSwitch />}
       <AdminDataTable
         emptyStateTextTitle={t('No templates found')}
         emptyStateTextDescription={t(

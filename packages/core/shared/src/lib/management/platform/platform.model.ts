@@ -244,6 +244,7 @@ export const Platform = z.object({
     autoCreatePersonalProjects: z.boolean(),
     pinnedPieces: z.array(z.string()),
     pieceSelectorConfig: Nullable(PieceSelectorConfig),
+    showOfficialTemplates: z.boolean(),
     auditLogRetentionDays: Nullable(z.number().int()),
 })
 export type Platform = z.infer<typeof Platform>
@@ -308,6 +309,7 @@ export const PlatformWithoutSensitiveData = z.object({
     autoCreatePersonalProjects: z.boolean(),
     pinnedPieces: z.array(z.string()),
     pieceSelectorConfig: Nullable(PieceSelectorConfig),
+    showOfficialTemplates: z.boolean(),
     auditLogRetentionDays: Nullable(z.number().int()),
 })
 export type PlatformWithoutSensitiveData = z.infer<typeof PlatformWithoutSensitiveData>

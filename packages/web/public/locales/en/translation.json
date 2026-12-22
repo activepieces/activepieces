@@ -4990,5 +4990,9 @@
   "What can I automate for my team?": "What can I automate for my team?",
   "Ask chat to build it": "Ask chat to build it",
   "Show all templates": "Show all templates",
-  "Home": "Home"
+  "Home": "Home",
+  "Show official templates": "Show official templates",
+  "Users see your templates first, then the official ones.": "Users see your templates first, then the official ones.",
+  "Users only see your templates.": "Users only see your templates.",
+  "Your team's templates": "Your team's templates"
 }

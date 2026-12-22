@@ -78,6 +78,7 @@ export const platformService = (log: FastifyBaseLogger) => ({
             cloudAuthEnabled: true,
             pinnedPieces: [],
             pieceSelectorConfig: null,
+            showOfficialTemplates: false,
             allowedEmbedOrigins: [],
             googleAuthEnabled: true,
         }
@@ -216,6 +217,7 @@ export const platformService = (log: FastifyBaseLogger) => ({
             ...spreadIfDefined('allowedEmbedOrigins', params.allowedEmbedOrigins),
             ...spreadIfDefined('pinnedPieces', params.pinnedPieces),
             ...spreadIfNotUndefined('pieceSelectorConfig', params.pieceSelectorConfig),
+            ...spreadIfDefined('showOfficialTemplates', params.showOfficialTemplates),
         }
         if (!isNil(params.plan)) {
             await platformPlanService(log).update({

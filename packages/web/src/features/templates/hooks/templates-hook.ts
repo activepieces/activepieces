@@ -10,12 +10,23 @@ import { t } from 'i18next';
 import { useSearchParams } from 'react-router-dom';
 import { useDebounce } from 'use-debounce';
 
+import { platformApi } from '@/api/platforms-api';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { runEach, RunEachResult } from '@/lib/run-each';
 
 import { templatesApi } from '../api/templates-api';
 
 export const templatesHooks = {
+  useListedTemplates: (): ListedTemplates => {
+    const { platform } = platformHooks.useCurrentPlatform();
+    if (!platform.plan.manageTemplatesEnabled) {
+      return { type: TemplateType.OFFICIAL, includesOfficial: true };
+    }
+    return platform.showOfficialTemplates
+      ? { type: undefined, includesOfficial: true }
+      : { type: TemplateType.CUSTOM, includesOfficial: false };
+  },
+
   useTemplateCategories: () => {
     return useQuery<string[], Error>({
       queryKey: ['template', 'categories'],
@@ -34,7 +45,8 @@ export const templatesHooks = {
     });
   },
 
-  useTemplates: (type?: TemplateType) => {
+  useTemplates: () => {
+    const { type, includesOfficial } = templatesHooks.useListedTemplates();
     const [searchParams, setSearchParams] = useSearchParams();
 
     const search = searchParams.get('search') ?? '';
@@ -43,7 +55,7 @@ export const templatesHooks = {
     const [debouncedSearch] = useDebounce(search, 300);
 
     const { data: templates, isLoading } = useQuery<Template[], Error>({
-      queryKey: ['templates', debouncedSearch, category],
+      queryKey: [...templateKeys.all, type, debouncedSearch, category],
       queryFn: async () => {
         const templates = await templatesApi.list({
           type,
@@ -81,6 +93,7 @@ export const templatesHooks = {
 
     return {
       templates,
+      includesOfficial,
       isLoading,
       search,
       setSearch,
@@ -90,10 +103,7 @@ export const templatesHooks = {
   },
 
   useTemplateGallery: () => {
-    const { platform } = platformHooks.useCurrentPlatform();
-    const type = platform.plan.manageTemplatesEnabled
-      ? TemplateType.CUSTOM
-      : TemplateType.OFFICIAL;
+    const { type, includesOfficial } = templatesHooks.useListedTemplates();
 
     const list = useQuery<Template[], Error>({
       queryKey: [...templateKeys.all, 'gallery', type],
@@ -103,13 +113,14 @@ export const templatesHooks = {
     const popular = useQuery<PopularTemplate[], Error>({
       queryKey: [...templateKeys.all, 'popular'],
       queryFn: async () => (await templatesApi.listPopular()).data,
+      enabled: includesOfficial,
       staleTime: 5 * 60 * 1000,
     });
     const categories = templatesHooks.useTemplateCategories();
 
     return {
       templates: list.data ?? NO_TEMPLATES,
-      usage: popular.data ?? NO_USAGE,
+      usage: (includesOfficial && popular.data) || NO_USAGE,
       preferredOrder: categories.data ?? NO_CATEGORIES,
       isLoading: list.isLoading,
       isLoadingError: list.isLoadingError,
@@ -128,6 +139,16 @@ export const templateKeys = {
 };
 
 export const templatesMutations = {
+  useSetShowOfficialTemplates: () => {
+    const queryClient = useQueryClient();
+    const { platform, setCurrentPlatform } = platformHooks.useCurrentPlatform();
+    return useMutation({
+      mutationFn: (showOfficialTemplates: boolean) =>
+        platformApi.update({ showOfficialTemplates }, platform.id),
+      onSuccess: (updatedPlatform) =>
+        setCurrentPlatform(queryClient, updatedPlatform),
+    });
+  },
   useBulkDeleteTemplates: ({
     onSuccess,
   }: {
@@ -153,4 +174,9 @@ export const templatesMutations = {
       },
     });
   },
+};
+
+type ListedTemplates = {
+  type: TemplateType | undefined;
+  includesOfficial: boolean;
 };

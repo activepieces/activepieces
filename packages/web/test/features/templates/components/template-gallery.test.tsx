@@ -18,9 +18,14 @@ import { TemplateGallery } from '@/features/templates/components/template-galler
 
 const server = vi.hoisted(() => {
   const templates: { type: string }[] = [];
+  const usage: { templateId: string; count: number }[] = [];
   return {
     templates,
-    plan: { manageTemplatesEnabled: false },
+    usage,
+    platform: {
+      showOfficialTemplates: false,
+      plan: { manageTemplatesEnabled: false },
+    },
     sendEvent: vi.fn(async () => undefined),
   };
 });
@@ -28,10 +33,12 @@ const server = vi.hoisted(() => {
 vi.mock('i18next', () => ({ t: (key: string) => key }));
 vi.mock('@/features/templates/api/templates-api', () => ({
   templatesApi: {
-    list: async ({ type }: { type: string }) => ({
-      data: server.templates.filter((template) => template.type === type),
+    list: async ({ type }: { type?: string }) => ({
+      data: server.templates.filter(
+        (template) => type === undefined || template.type === type,
+      ),
     }),
-    listPopular: async () => ({ data: [] }),
+    listPopular: async () => ({ data: server.usage }),
     getCategories: async () => ({ value: [] }),
   },
 }));
@@ -41,7 +48,7 @@ vi.mock('@/features/templates/api/templates-telemetry-api', () => ({
 vi.mock('@/hooks/platform-hooks', () => ({
   platformHooks: {
     useCurrentPlatform: () => ({
-      platform: { plan: server.plan },
+      platform: server.platform,
     }),
   },
 }));
@@ -58,7 +65,9 @@ describe('TemplateGallery', () => {
   beforeEach(() => {
     observers.clear();
     server.sendEvent.mockClear();
-    server.plan.manageTemplatesEnabled = false;
+    server.usage = [];
+    server.platform.showOfficialTemplates = false;
+    server.platform.plan.manageTemplatesEnabled = false;
     vi.stubGlobal(
       'ResizeObserver',
       class {
@@ -135,16 +144,37 @@ describe('TemplateGallery', () => {
   });
 
   it("shows a platform's own templates when its plan manages them", async () => {
-    server.plan.manageTemplatesEnabled = true;
+    server.platform.plan.manageTemplatesEnabled = true;
+    server.usage = [{ templateId: 'custom', count: 3 }];
     await renderGallery([
       template({ id: 'official', name: 'Lead alerts' }),
       template({ id: 'custom', name: 'Our intake', type: TemplateType.CUSTOM }),
     ]);
 
     expect(cards()).toHaveLength(1);
+    expect(screen.queryAllByRole('button', { name: 'Popular' })).toHaveLength(
+      0,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Our intake' }));
     expect(screen.getAllByText('/templates/custom')).toHaveLength(1);
     expect(server.sendEvent).not.toHaveBeenCalled();
+  });
+
+  it('adds the official templates after its own when the admin shows them', async () => {
+    server.platform.plan.manageTemplatesEnabled = true;
+    server.platform.showOfficialTemplates = true;
+    server.usage = [{ templateId: 'custom', count: 3 }];
+    await renderGallery([
+      template({ id: 'official', name: 'Lead alerts' }),
+      template({ id: 'custom', name: 'Our intake', type: TemplateType.CUSTOM }),
+    ]);
+
+    expect(cards().map((card) => card.textContent)).toEqual([
+      expect.stringContaining('Our intake'),
+      expect.stringContaining('Lead alerts'),
+    ]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Popular' }));
+    expect(cards()).toHaveLength(1);
   });
 
   it('opens an official template and counts the view', async () => {

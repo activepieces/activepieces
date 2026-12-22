@@ -42,7 +42,7 @@ const SelectedCategoryViewSkeleton = ({
 };
 
 type SelectedCategoryViewProps = {
-  category?: string;
+  title?: string;
   templates: Template[];
   onTemplateSelect: (template: Template) => void;
   isLoading?: boolean;
@@ -50,7 +50,7 @@ type SelectedCategoryViewProps = {
 };
 
 export const SelectedCategoryView = ({
-  category,
+  title,
   templates,
   onTemplateSelect,
   isLoading = false,
@@ -66,7 +66,7 @@ export const SelectedCategoryView = ({
     <div className="space-y-4">
       {showCategoryTitle && (
         <div className="flex items-center gap-2">
-          <h2 className="text-xl font-medium">{category}</h2>
+          <h2 className="text-xl font-medium">{title}</h2>
         </div>
       )}
 

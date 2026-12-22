@@ -234,4 +234,27 @@ describe('templateGallery.view', () => {
       'labelled',
     ]);
   });
+
+  it("puts a platform's own templates before the official ones, Featured first in each", () => {
+    const templates = [
+      template({ id: 'official' }),
+      template({ id: 'official-featured', categories: ['Featured', 'Sales'] }),
+      template({ id: 'own', type: TemplateType.CUSTOM, categories: ['Sales'] }),
+      template({
+        id: 'own-featured',
+        type: TemplateType.CUSTOM,
+        categories: ['Featured'],
+      }),
+    ];
+
+    expect(view({ templates }).ids).toEqual([
+      'own-featured',
+      'own',
+      'official-featured',
+      'official',
+    ]);
+    expect(
+      view({ templates, filter: { kind: 'category', name: 'Sales' } }).ids,
+    ).toEqual(['own', 'official-featured']);
+  });
 });
