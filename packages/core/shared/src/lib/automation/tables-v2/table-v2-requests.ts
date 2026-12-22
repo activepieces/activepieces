@@ -67,6 +67,12 @@ const DropdownOptionUpdate = z.object({
     value: OptionValue,
     color: NullableEnum(ColorName),
 })
+const DropdownSettingsUpdate = z.object({
+    options: z.array(DropdownOptionUpdate)
+        .max(TABLE_V2_OPTION_LIMITS.maxPerField, formErrors.tooManyOptions)
+        .refine((options) => tableV2Values.hasUniqueOptionNames(options.map((option) => option.value)), formErrors.duplicateOptionName)
+        .optional(),
+})
 
 export const TableV2ProjectQuery = z.object({
     projectId: z.string().optional(),
@@ -128,10 +134,7 @@ export const UpdateTableV2FieldRequest = z.discriminatedUnion('type', [
     UpdateFieldBase.extend({ type: z.literal(FieldType.DATETIME) }),
     UpdateFieldBase.extend({
         type: z.literal(FieldType.STATIC_DROPDOWN),
-        options: z.array(DropdownOptionUpdate)
-            .max(TABLE_V2_OPTION_LIMITS.maxPerField, formErrors.tooManyOptions)
-            .refine((options) => tableV2Values.hasUniqueOptionNames(options.map((option) => option.value)), formErrors.duplicateOptionName)
-            .optional(),
+        settings: DropdownSettingsUpdate.optional(),
     }),
 ])
 

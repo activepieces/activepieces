@@ -13,16 +13,16 @@ export const TableV2FieldOption = z.object({
 
 export type TableV2FieldOption = z.infer<typeof TableV2FieldOption>
 
-export const TableV2DropdownOption = TableV2FieldOption.pick({ id: true, value: true, color: true })
+export const TableV2FieldOptionResponse = TableV2FieldOption.pick({ id: true, value: true, color: true })
 
-export type TableV2DropdownOption = z.infer<typeof TableV2DropdownOption>
+export type TableV2FieldOptionResponse = z.infer<typeof TableV2FieldOptionResponse>
 
 export const TableV2FieldResponse = z.discriminatedUnion('type', [
     TableV2Field.extend({ type: z.literal(FieldType.TEXT) }),
     TableV2Field.extend({ type: z.literal(FieldType.NUMBER) }),
     TableV2Field.extend({ type: z.literal(FieldType.DATE) }),
     TableV2Field.extend({ type: z.literal(FieldType.DATETIME) }),
-    TableV2Field.extend({ type: z.literal(FieldType.STATIC_DROPDOWN), options: z.array(TableV2DropdownOption) }),
+    TableV2Field.extend({ type: z.literal(FieldType.STATIC_DROPDOWN), options: z.array(TableV2FieldOptionResponse) }),
 ])
 
 export type TableV2FieldResponse = z.infer<typeof TableV2FieldResponse>
