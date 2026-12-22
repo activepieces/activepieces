@@ -97,8 +97,9 @@ export const googleTasksUpdateTaskAction = createAction({
     } else if (hasDue) {
       patch.due = `${new Date(due).toISOString().split('T')[0]}T00:00:00Z`;
     }
-    if (status !== undefined && status !== null && status !== '') {
-      patch.status = parseStatus({ status });
+    const statusText = status === undefined || status === null ? '' : String(status).trim();
+    if (statusText !== '') {
+      patch.status = parseStatus({ status: statusText });
     }
 
     const response = await httpClient.sendRequest<Task>({
@@ -116,7 +117,7 @@ export const googleTasksUpdateTaskAction = createAction({
 });
 
 function parseStatus({ status }: { status: string }): TaskStatus {
-  const normalized = status.replace(/\s+/g, '').toLowerCase();
+  const normalized = status.replace(/[\s_-]+/g, '').toLowerCase();
   if (normalized === 'needsaction') {
     return TaskStatus.NEEDS_ACTION;
   }

@@ -241,11 +241,17 @@ describe('QA probes: Update Task', () => {
     it('status labels and case variants are accepted', async () => {
         await update({ status: 'Completed' })
         await update({ status: 'Needs Action' })
-        expect(calls.map((c) => c.body)).toEqual([{ status: 'completed' }, { status: 'needsAction' }])
+        await update({ status: 'NEEDS_ACTION' })
+        await update({ title: 'B', status: '   ' })
+        expect(calls.map((c) => c.body)).toEqual([{ status: 'completed' }, { status: 'needsAction' }, { status: 'needsAction' }, { title: 'B' }])
     })
 
     it('unknown status fails before any request', async () => {
         await expect(update({ title: 'A', status: 'bogus' })).rejects.toThrow(/Unknown Status "bogus"/)
+        await expect(googleTasksUpdateTaskAction.run({
+            ...createMockActionContext({ propsValue: { tasks_list: 'list-1', task_id: 't-0', status: JSON.parse('true') } }),
+            auth,
+        })).rejects.toThrow(/Unknown Status "true"/)
         expect(calls).toHaveLength(0)
     })
 })
