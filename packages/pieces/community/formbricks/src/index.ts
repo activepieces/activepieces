@@ -34,7 +34,7 @@ export const formbricks = createPiece({
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/formbricks.png',
   categories: [PieceCategory.BUSINESS_INTELLIGENCE],
-  authors: ['kanarelo', 'kishanprmr', 'MoShizzle', 'abuaboud', 'OdaiAhmed99'],
+  authors: ['kanarelo', 'kishanprmr', 'MoShizzle', 'abuaboud', 'OdaiAhmed99', 'Talaljaber'],
   actions: [
     listSurveysAction,
     getSurveyAction,
