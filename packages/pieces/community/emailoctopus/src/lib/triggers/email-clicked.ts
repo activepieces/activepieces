@@ -1,40 +1,31 @@
-import { Property, createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
 import { emailOctopusProps } from '../common/props';
+import { emailOctopusUtils } from '../common/utils';
 import { emailEventTriggerOutputSchema } from '../output-schemas';
 import { emailOctopusAuth } from '../auth';
-import { MarkdownVariant } from '@activepieces/pieces-framework';
 
 export const emailClickedTrigger = createTrigger({
   auth: emailOctopusAuth,
   name: 'emailClicked',
   classification: 'READ',
   displayName: 'Email Clicked',
-  description: 'Triggers when a link inside a specific campaign email is clicked.',
+  description: 'Triggers when a recipient clicks a link in a campaign email.',
   aiMetadata: {
     description: 'Fires when a recipient clicks a link inside an EmailOctopus campaign email (a contact.clicked webhook event), representing a click-through engagement. Can be scoped to a single campaign id, or left unfiltered to catch clicks across all campaigns.',
   },
+  propertyGroups: [
+    { key: 'source', display: 'section', label: 'Events From', icon: 'filter', props: ['campaign_id'] },
+    { key: 'setup', display: 'section', label: 'Webhook Setup', icon: 'send', props: ['liveMarkdown', 'instructions'] },
+  ],
   props: {
     campaign_id: emailOctopusProps.campaignId({ required: false }),
-     liveMarkdown: Property.MarkDown({
-          value: `
-          **Live URL:**
-    \`\`\`text
-    {{webhookUrl}}
-    \`\`\``,
-          variant: MarkdownVariant.BORDERLESS,
-        }),
+    liveMarkdown: Property.MarkDown({
+      value: '**Webhook URL**\n```text\n{{webhookUrl}}\n```',
+      variant: MarkdownVariant.BORDERLESS,
+    }),
     instructions: Property.MarkDown({
-      value: `
-      **Manual Setup Required**
-
-      1. Go to your EmailOctopus Dashboard.
-      2. Navigate to **API & Integrations** → **Webhooks**.
-      3. Click **Add webhook**.
-      4. Paste the Above URL into the **URL** field:
-      5. Select the **Email clicked** event.
-      6. (Optional) Choose the campaign you want to filter on in this trigger.
-      7. Save the webhook.
-      `,
+      variant: MarkdownVariant.INFO,
+      value: '1. In EmailOctopus, go to **API & Integrations > Webhooks**.\n2. Click **Add webhook** and paste the webhook URL above into **URL**.\n3. Select the **Email clicked** event and save.',
     }),
   },
   sampleData: {
@@ -55,15 +46,10 @@ export const emailClickedTrigger = createTrigger({
     return;
   },
   async run(context) {
-    const body = context.payload.body as
-      | { type?: string; campaign_id?: string }
-      | { type?: string; campaign_id?: string }[];
-    const events = Array.isArray(body) ? body : [body];
-    const campaignIdFilter = context.propsValue.campaign_id;
-    return events.filter(
-      (event) =>
-        event?.type === 'contact.clicked' &&
-        (!campaignIdFilter || event.campaign_id === campaignIdFilter)
-    );
+    return emailOctopusUtils.filterCampaignEvents({
+      body: context.payload.body,
+      type: 'contact.clicked',
+      campaignId: context.propsValue.campaign_id,
+    });
   },
 });

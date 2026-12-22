@@ -1,46 +1,36 @@
 import {
+  MarkdownVariant,
   Property,
   TriggerStrategy,
   createTrigger,
 } from '@activepieces/pieces-framework';
 import { emailOctopusAuth } from '../auth';
 import { emailOctopusProps } from '../common/props';
+import { emailOctopusUtils } from '../common/utils';
 import { emailEventTriggerOutputSchema } from '../output-schemas';
-import { MarkdownVariant } from '@activepieces/pieces-framework';
 
 export const emailOpenedTrigger = createTrigger({
   auth: emailOctopusAuth,
   name: 'email_opened',
   classification: 'READ',
   displayName: 'Email Opened',
-  description:
-    'Triggers when a recipient opens an email from a specified campaign.',
+  description: 'Triggers when a recipient opens a campaign email.',
   aiMetadata: {
     description: 'Fires when a recipient opens an EmailOctopus campaign email (a contact.opened webhook event), representing an engagement/open. Can be scoped to a single campaign id, or left unfiltered to catch opens across all campaigns.',
   },
+  propertyGroups: [
+    { key: 'source', display: 'section', label: 'Events From', icon: 'filter', props: ['campaign_id'] },
+    { key: 'setup', display: 'section', label: 'Webhook Setup', icon: 'send', props: ['liveMarkdown', 'instructions'] },
+  ],
   props: {
     campaign_id: emailOctopusProps.campaignId({ required: false }),
     liveMarkdown: Property.MarkDown({
-      value: `
-      **Live URL:**
-\`\`\`text
-{{webhookUrl}}
-\`\`\``,
+      value: '**Webhook URL**\n```text\n{{webhookUrl}}\n```',
       variant: MarkdownVariant.BORDERLESS,
     }),
     instructions: Property.MarkDown({
       variant: MarkdownVariant.INFO,
-
-      value: `
-            **Manual Setup Required**
-
-            1. Go to your EmailOctopus Dashboard.
-            2. Navigate to **API & Integrations**, then select the **Webhooks** tab.
-            3. Click **Add webhook**.
-            4. Paste the Above URL into the **URL** field:
-            5. Select the **Email opened** event.
-            6. Click **Add webhook**.
-            `,
+      value: '1. In EmailOctopus, go to **API & Integrations > Webhooks**.\n2. Click **Add webhook** and paste the webhook URL above into **URL**.\n3. Select the **Email opened** event and save.',
     }),
   },
   outputSchema: emailEventTriggerOutputSchema,
@@ -63,20 +53,10 @@ export const emailOpenedTrigger = createTrigger({
   },
 
   async run(context) {
-    const payloadBody = context.payload.body as {
-      type: string;
-      campaign_id: string;
-    };
-    const campaignIdFilter = context.propsValue.campaign_id;
-
-    if (payloadBody.type !== 'contact.opened') {
-      return [];
-    }
-
-    if (campaignIdFilter && payloadBody.campaign_id !== campaignIdFilter) {
-      return [];
-    }
-
-    return [payloadBody];
+    return emailOctopusUtils.filterCampaignEvents({
+      body: context.payload.body,
+      type: 'contact.opened',
+      campaignId: context.propsValue.campaign_id,
+    });
   },
 });

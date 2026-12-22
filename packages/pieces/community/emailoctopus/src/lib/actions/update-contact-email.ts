@@ -17,16 +17,28 @@ export const updateContactEmailAction = createAction({
       "Changes a contact's email address within an EmailOctopus list, locating the contact by its current email. Use to correct or migrate a subscriber's address. Requires the list id, the current email (used to find the record), and the new email. Not idempotent — once changed, the original email no longer resolves to the contact, so a repeated call with the same inputs will not match.",
     idempotent: false,
   },
+  propertyGroups: [
+    {
+      key: 'contact',
+      display: 'section',
+      label: 'Contact',
+      icon: 'user',
+      props: ['list_id', 'current_email_address', 'new_email_address'],
+    },
+  ],
   props: {
     list_id: emailOctopusProps.listId({ required: true }),
     current_email_address: Property.ShortText({
-      displayName: 'Current Email Address',
-      description: "The contact's current email address used to find them.",
+      displayName: 'Current Email',
+      width: 'half',
+      description: 'Must already be a contact in the chosen list.',
+      placeholder: 'old@example.com',
       required: true,
     }),
     new_email_address: Property.ShortText({
-      displayName: 'New Email Address',
-      description: 'The new email address for the contact.',
+      displayName: 'New Email',
+      width: 'half',
+      placeholder: 'new@example.com',
       required: true,
     }),
   },

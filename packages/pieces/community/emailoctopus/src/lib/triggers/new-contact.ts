@@ -1,11 +1,11 @@
 import {
+  MarkdownVariant,
   Property,
   createTrigger,
   TriggerStrategy,
 } from '@activepieces/pieces-framework';
 import { emailOctopusAuth } from '../auth';
 import { emailOctopusProps } from '../common/props';
-import { MarkdownVariant } from '@activepieces/pieces-framework';
 import { contactEventTriggerOutputSchema } from '../output-schemas';
 
 export const newContactTrigger = createTrigger({
@@ -14,33 +14,23 @@ export const newContactTrigger = createTrigger({
   outputSchema: contactEventTriggerOutputSchema,
   classification: 'READ',
   displayName: 'New Contact',
-  description: 'Triggers when a new contact is added to a particular list.',
+  description: 'Triggers when a contact is added to a list.',
   aiMetadata: {
     description: 'Fires when a new contact is created in EmailOctopus (a contact.created webhook event), representing a new subscriber. Can be scoped to a single list id, or left unfiltered to catch new contacts across all lists.',
   },
+  propertyGroups: [
+    { key: 'source', display: 'section', label: 'Events From', icon: 'filter', props: ['list_id'] },
+    { key: 'setup', display: 'section', label: 'Webhook Setup', icon: 'send', props: ['liveMarkdown', 'instructions'] },
+  ],
   props: {
-    list_id: emailOctopusProps.listId({ required: true }),
+    list_id: emailOctopusProps.listId({ required: true, description: 'Only events from this list start the flow.' }),
     liveMarkdown: Property.MarkDown({
-      value: `
-      **Live URL:**
-\`\`\`text
-{{webhookUrl}}
-\`\`\``,
+      value: '**Webhook URL**\n```text\n{{webhookUrl}}\n```',
       variant: MarkdownVariant.BORDERLESS,
     }),
     instructions: Property.MarkDown({
       variant: MarkdownVariant.INFO,
-      value: `
-      **Manual Setup Required**
-
-      1. Go to your EmailOctopus Dashboard.
-      2. Navigate to **API & Integrations → Webhooks**.
-      3. Click **Add webhook**.
-      4. Paste the Above URL.
-      5. Select the **Contact created** event.
-      6. (Optional) Restrict to the specific list chosen above.
-      7. Save the webhook.
-      `,
+      value: '1. In EmailOctopus, go to **API & Integrations > Webhooks**.\n2. Click **Add webhook** and paste the webhook URL above into **URL**.\n3. Select the **Contact created** event and save.',
     }),
   },
   sampleData: {
