@@ -4976,5 +4976,18 @@
   "Minimap": "Minimap",
   "Ask chat": "Ask chat",
   "Ask chat about {name}": "Ask chat about {name}",
-  "Saves {time}": "Saves {time}"
+  "Saves {time}": "Saves {time}",
+  "Help me set up the \"{name}\" template. {summary}": "Help me set up the \"{name}\" template. {summary}",
+  "Show all {count} templates": "Show all {count} templates",
+  "Search templates": "Search templates",
+  "Or start from a ready-made workflow": "Or start from a ready-made workflow",
+  "Ready-made workflows": "Ready-made workflows",
+  "Browse all": "Browse all",
+  "No templates match \"{search}\"": "No templates match \"{search}\"",
+  "No templates here yet": "No templates here yet",
+  "Describe what you want to automate and chat builds it for you.": "Describe what you want to automate and chat builds it for you.",
+  "Build me a workflow for: {search}": "Build me a workflow for: {search}",
+  "What can I automate for my team?": "What can I automate for my team?",
+  "Ask chat to build it": "Ask chat to build it",
+  "Show all templates": "Show all templates"
 }

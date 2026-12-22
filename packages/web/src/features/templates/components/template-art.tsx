@@ -36,6 +36,7 @@ export const TemplateArt = memo(function TemplateArt({
       className="relative h-40 overflow-hidden rounded-lg"
     >
       <div
+        data-testid="template-art-sky"
         className={cn('absolute inset-0', sky.flip && '-scale-x-100')}
         style={{
           backgroundImage: `url(${sky.image})`,

@@ -9,4 +9,5 @@ export {
   templatesMutations,
   templateKeys,
 } from './hooks/templates-hook';
+export { TemplateGallery } from './components/template-gallery';
 export { useGradientFromPieces } from './hooks/use-gradient-from-pieces';
