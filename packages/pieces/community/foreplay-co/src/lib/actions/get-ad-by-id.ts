@@ -10,7 +10,7 @@ const getAdById = createAction({
   name: 'getAdById',
   classification: 'READ',
   displayName: 'Get Ad by ID',
-  description: 'Get detailed information about a specific ad by its public ad library ID. Costs 1 Foreplay credit.',
+  description: 'Get one ad by its public ad library ID. Costs 1 credit.',
   audience: 'human',
   aiMetadata: {
     description: 'Fetch one Foreplay ad by its public ad library ID (the ad_id field of ads returned by other Foreplay steps, not the internal id) and return the raw ad object. Costs 1 credit.',
@@ -18,7 +18,7 @@ const getAdById = createAction({
   },
   outputSchema: foreplayOutputSchemas.rawAd,
   props: {
-    ad_id: Property.ShortText({ displayName: 'Public Ad ID', description: 'The public ad library ID: the ad_id field of ads returned by other Foreplay steps (not the internal id field).', required: true }),
+    ad_id: Property.ShortText({ displayName: 'Public Ad ID', description: 'The ad_id of an ad from another Foreplay step, not its id.', placeholder: '1234567890123456', required: true }),
   },
   async run({ auth, propsValue }) {
     const id = foreplayProps.foreplayId({ value: propsValue.ad_id, label: 'Public Ad ID' });
