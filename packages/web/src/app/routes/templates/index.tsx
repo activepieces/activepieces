@@ -1,3 +1,4 @@
+import { partition } from '@activepieces/core-utils';
 import {
   Template,
   TemplateTelemetryEventType,
@@ -14,7 +15,6 @@ import { SearchInput } from '@/components/custom/search-input';
 import { Button } from '@/components/ui/button';
 import { flowHooks } from '@/features/flows';
 import { templatesTelemetryApi, templatesHooks } from '@/features/templates';
-import { platformHooks } from '@/hooks/platform-hooks';
 import { DASHBOARD_CONTENT_PADDING_X } from '@/lib/utils';
 
 import { AllCategoriesView } from './all-categories-view';
@@ -25,12 +25,15 @@ import { SelectedCategoryView } from './selected-category-view';
 const TemplatesPage = () => {
   const navigate = useNavigate();
   const { data: templateCategories } = templatesHooks.useTemplateCategories();
-  const { platform } = platformHooks.useCurrentPlatform();
-  const isShowingOfficialTemplates = !platform.plan.manageTemplatesEnabled;
-  const { templates, isLoading, search, setSearch, category, setCategory } =
-    templatesHooks.useTemplates(
-      isShowingOfficialTemplates ? TemplateType.OFFICIAL : TemplateType.CUSTOM,
-    );
+  const {
+    templates,
+    includesOfficial: isShowingOfficialTemplates,
+    isLoading,
+    search,
+    setSearch,
+    category,
+    setCategory,
+  } = templatesHooks.useTemplates();
   const selectedCategory = category as string;
   const { mutate: createFlow, isPending: isCreateFlowPending } =
     flowHooks.useStartFromScratch(UncategorizedFolderId);
@@ -55,6 +58,17 @@ const TemplatesPage = () => {
   const showAllCategories =
     isShowingOfficialTemplates && selectedCategory === 'All';
 
+  const [ownTemplates, officialTemplates] = useMemo(
+    () =>
+      partition(
+        templates ?? [],
+        (template) => template.type === TemplateType.CUSTOM,
+      ),
+    [templates],
+  );
+  const showOwnSection =
+    showAllCategories && !isLoading && ownTemplates.length > 0;
+
   const templatesByCategory = useMemo(() => {
     const grouped: Record<string, Template[]> = {} as Record<
       string,
@@ -62,7 +76,7 @@ const TemplatesPage = () => {
     >;
 
     if (showAllCategories) {
-      templates?.forEach((template: Template) => {
+      officialTemplates.forEach((template: Template) => {
         if (template.categories?.length) {
           template.categories?.forEach((category: string) => {
             if (!grouped[category]) {
@@ -75,14 +89,14 @@ const TemplatesPage = () => {
     }
 
     return grouped;
-  }, [templates, showAllCategories]);
+  }, [officialTemplates, showAllCategories]);
 
   const categories = useMemo(() => {
     return ['All', ...(templateCategories || [])];
   }, [templateCategories]);
 
   const hasTemplates = showAllCategories
-    ? Object.keys(templatesByCategory).length > 0
+    ? showOwnSection || Object.keys(templatesByCategory).length > 0
     : templates && templates.length > 0;
   const showCategoryTitleForOfficialTemplates =
     isShowingOfficialTemplates && selectedCategory !== 'All';
@@ -130,19 +144,29 @@ const TemplatesPage = () => {
           {!hasTemplates && !isLoading ? (
             <EmptyTemplatesView />
           ) : showAllCategories ? (
-            <AllCategoriesView
-              templatesByCategory={templatesByCategory}
-              categories={categories.filter(
-                (category) => templatesByCategory[category],
+            <div className="space-y-6">
+              {showOwnSection && (
+                <SelectedCategoryView
+                  title={t("Your team's templates")}
+                  templates={ownTemplates}
+                  onTemplateSelect={handleTemplateSelect}
+                  showCategoryTitle
+                />
               )}
-              onCategorySelect={setCategory}
-              onTemplateSelect={handleTemplateSelect}
-              isLoading={isLoading}
-              hideHeader={!isShowingOfficialTemplates}
-            />
+              <AllCategoriesView
+                templatesByCategory={templatesByCategory}
+                categories={categories.filter(
+                  (category) => templatesByCategory[category],
+                )}
+                onCategorySelect={setCategory}
+                onTemplateSelect={handleTemplateSelect}
+                isLoading={isLoading}
+                hideHeader={!isShowingOfficialTemplates}
+              />
+            </div>
           ) : (
             <SelectedCategoryView
-              category={selectedCategory}
+              title={selectedCategory}
               templates={templates ?? []}
               onTemplateSelect={handleTemplateSelect}
               isLoading={isLoading}

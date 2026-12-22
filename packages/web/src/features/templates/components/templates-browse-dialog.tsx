@@ -1,4 +1,4 @@
-import { Template, TemplateType } from '@activepieces/shared';
+import { Template } from '@activepieces/shared';
 import { useQuery } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { LayoutGrid, Search } from 'lucide-react';
@@ -28,10 +28,10 @@ import {
 } from '@/components/ui/empty';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { platformHooks } from '@/hooks/platform-hooks';
 import { cn } from '@/lib/utils';
 
 import { templatesApi } from '../api/templates-api';
+import { templatesHooks } from '../hooks/templates-hook';
 
 import { ExploreTemplateCard } from './explore-template-card';
 import { UseTemplateDialog } from './use-template-dialog';
@@ -66,11 +66,8 @@ export const TemplatesBrowseDialog = ({
 
   const [debouncedSearch] = useDebounce(search, 300);
 
-  const { platform } = platformHooks.useCurrentPlatform();
-  const isShowingOfficialTemplates = !platform.plan.manageTemplatesEnabled;
-  const templateType = isShowingOfficialTemplates
-    ? TemplateType.OFFICIAL
-    : TemplateType.CUSTOM;
+  const { type: templateType, includesOfficial } =
+    templatesHooks.useListedTemplates();
 
   const { data: categories } = useQuery<string[]>({
     queryKey: ['template', 'categories'],
@@ -82,7 +79,9 @@ export const TemplatesBrowseDialog = ({
   });
 
   const categoryParam =
-    selectedCategory !== 'All' ? selectedCategory : undefined;
+    includesOfficial && selectedCategory !== 'All'
+      ? selectedCategory
+      : undefined;
 
   const { data: templates, isLoading } = useQuery<Template[]>({
     queryKey: [
@@ -141,7 +140,7 @@ export const TemplatesBrowseDialog = ({
             </div>
           </div>
 
-          {isShowingOfficialTemplates && allCategories.length > 1 && (
+          {includesOfficial && allCategories.length > 1 && (
             <div className="flex-shrink-0 border-t border-b py-2">
               <Carousel
                 opts={{ align: 'start', loop: false }}

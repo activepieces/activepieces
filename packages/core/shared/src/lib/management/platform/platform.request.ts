@@ -64,6 +64,7 @@ export const UpdatePlatformRequestBody = z.object({
     enforceAllowedAuthDomains: OptionalBooleanFromQuery,
     pinnedPieces: OptionalArrayFromQuery(z.string()),
     pieceSelectorConfig: NullablePieceSelectorConfigFromMultipart.optional(),
+    showOfficialTemplates: OptionalBooleanFromQuery,
     allowedEmbedOrigins: z.array(allowedEmbedOriginSchema)
         .optional(),
     auditLogRetentionDays: Nullable(z.number().int().positive()),

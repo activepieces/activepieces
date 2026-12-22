@@ -56,7 +56,7 @@ describe('Templates when cloud.activepieces.com is unreachable', () => {
 })
 
 describe('Templates when cloud.activepieces.com is reachable', () => {
-    it('GET /v1/templates merges the official templates with the platform\'s own', async () => {
+    it('GET /v1/templates lists the platform\'s own templates before the official ones', async () => {
         const ctx = await createTestContext(app, { plan: { manageTemplatesEnabled: true } })
         const customTemplate = createMockTemplate({ platformId: ctx.platform.id, type: TemplateType.CUSTOM })
         await db.save('template', customTemplate)
@@ -66,7 +66,7 @@ describe('Templates when cloud.activepieces.com is reachable', () => {
         const response = await ctx.get('/v1/templates')
 
         expect(response.statusCode).toBe(StatusCodes.OK)
-        expect(response.json().data.map((template: { id: string }) => template.id)).toEqual([officialTemplate.id, customTemplate.id])
+        expect(response.json().data.map((template: { id: string }) => template.id)).toEqual([customTemplate.id, officialTemplate.id])
     })
 
     it('GET /v1/templates/:id calls the cloud with a timeout and keeps the id inside the templates path', async () => {

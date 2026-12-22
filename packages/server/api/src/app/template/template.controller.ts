@@ -53,7 +53,7 @@ export const templateController: FastifyPluginAsyncZod = async (app) => {
         const customTemplates = await loadCustomTemplatesOrReturnEmpty(app.log, request.query, request.principal)
 
         return {
-            data: [...officialTemplates, ...customTemplates],
+            data: [...customTemplates, ...officialTemplates],
             next: null,
             previous: null,
         }

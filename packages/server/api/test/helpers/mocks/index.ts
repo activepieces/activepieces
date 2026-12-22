@@ -214,6 +214,7 @@ export const createMockPlatform = (platform?: Partial<Platform>): Platform => {
         emailAuthEnabled: platform?.emailAuthEnabled ?? faker.datatype.boolean(),
         autoCreatePersonalProjects: platform?.autoCreatePersonalProjects ?? true,
         pinnedPieces: platform?.pinnedPieces ?? [],
+        showOfficialTemplates: platform?.showOfficialTemplates ?? false,
         favIconUrl: platform?.favIconUrl ?? faker.image.url(),
         cloudAuthEnabled: platform?.cloudAuthEnabled ?? faker.datatype.boolean(),
         googleAuthEnabled: platform?.googleAuthEnabled ?? true,

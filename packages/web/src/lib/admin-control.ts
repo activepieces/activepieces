@@ -194,6 +194,7 @@ export enum AdminControl {
   TEMPLATES_EDIT_SUBMIT = 'templates.edit.submit',
   TEMPLATES_NEW_OPEN = 'templates.new.open',
   TEMPLATES_NEW_SUBMIT = 'templates.new.submit',
+  TEMPLATES_OFFICIAL_TOGGLE = 'templates.official.toggle',
   TRIAL_PLANS_OPEN = 'trial.plans.open',
   TRIAL_SALES_LINK = 'trial.sales.link',
   TRIAL_SEATS_OPEN = 'trial.seats.open',

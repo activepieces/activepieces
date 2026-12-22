@@ -1,5 +1,5 @@
 import { partition, unique } from '@activepieces/core-utils';
-import { PopularTemplate, Template } from '@activepieces/shared';
+import { PopularTemplate, Template, TemplateType } from '@activepieces/shared';
 
 function view({
   templates,
@@ -20,6 +20,13 @@ function view({
   };
 }
 
+function defaultOrder(templates: Template[]): Template[] {
+  return partition(
+    templates,
+    (template) => template.type === TemplateType.CUSTOM,
+  ).flatMap(featuredFirst);
+}
+
 function featuredFirst(templates: Template[]): Template[] {
   return partition(templates, (template) =>
     categoryNames(template).includes(FEATURED),
@@ -33,9 +40,9 @@ function applyFilter({
 }: Pick<ViewParams, 'templates' | 'usage' | 'filter'>): Template[] {
   switch (filter.kind) {
     case 'all':
-      return featuredFirst(templates);
+      return defaultOrder(templates);
     case 'category':
-      return featuredFirst(
+      return defaultOrder(
         templates.filter((template) =>
           categoryNames(template).includes(filter.name),
         ),
