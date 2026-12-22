@@ -65,8 +65,12 @@ export const PieceSelectorGroupList = ({
   edit,
   ...rowProps
 }: PieceSelectorGroupListProps) => {
-  if (edit && tab?.type === PieceSelectorTabType.EXPLORE) {
-    return <ExploreEditList groups={groups} edit={edit} {...rowProps} />;
+  if (
+    edit &&
+    (tab?.type === PieceSelectorTabType.EXPLORE ||
+      tab?.type === PieceSelectorTabType.APPS)
+  ) {
+    return <PinnedEditList groups={groups} edit={edit} {...rowProps} />;
   }
   if (edit && tab?.config?.kind === 'CUSTOM') {
     return (
@@ -230,7 +234,7 @@ const ListRowView = ({
   }
 };
 
-const ExploreEditList = ({
+const PinnedEditList = ({
   groups,
   edit,
   ...rowProps

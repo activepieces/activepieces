@@ -140,6 +140,7 @@ export const PieceSelectorEditor = ({
     !!listEdit &&
     !searching &&
     (activeTab?.type === PieceSelectorTabType.EXPLORE ||
+      activeTab?.type === PieceSelectorTabType.APPS ||
       activeTab?.config?.kind === 'CUSTOM');
 
   return (
