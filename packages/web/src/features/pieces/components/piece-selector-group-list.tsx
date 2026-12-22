@@ -70,7 +70,9 @@ export const PieceSelectorGroupList = ({
     (tab?.type === PieceSelectorTabType.EXPLORE ||
       tab?.type === PieceSelectorTabType.APPS)
   ) {
-    return <PinnedEditList groups={groups} edit={edit} {...rowProps} />;
+    return (
+      <PinnedEditList key={tab.key} groups={groups} edit={edit} {...rowProps} />
+    );
   }
   if (edit && tab?.config?.kind === 'CUSTOM') {
     return (
