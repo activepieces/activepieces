@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { bexioAuth } from '../auth';
 import { BexioClient } from '../common/client';
 import { bexioAi } from '../common/ai-helpers';
@@ -17,7 +17,6 @@ export const sendSalesInvoiceAction = createAction({
     invoice_id: Property.Dropdown({
       auth: bexioAuth,
       displayName: 'Invoice',
-      description: 'Select the invoice to send',
       required: true,
       refreshers: [],
       options: async ({ auth }) => {
@@ -63,7 +62,7 @@ export const sendSalesInvoiceAction = createAction({
     }),
     recipient_email: Property.ShortText({
       displayName: 'Recipient Email',
-      description: 'Email address to send the invoice to',
+      placeholder: 'billing@example.ch',
       required: true,
     }),
     subject: Property.ShortText({
@@ -71,24 +70,33 @@ export const sendSalesInvoiceAction = createAction({
       description: 'Email subject line',
       required: true,
     }),
+    networkLinkNote: Property.MarkDown({
+      value: 'The message must contain [Network Link]. Bexio replaces it with the invoice link.',
+      variant: MarkdownVariant.WARNING,
+    }),
     message: Property.LongText({
       displayName: 'Message',
-      description: 'Email message body. Must include "[Network Link]" placeholder',
+      placeholder: 'Your invoice: [Network Link]',
       required: true,
     }),
     mark_as_open: Property.Checkbox({
       displayName: 'Mark as Open',
-      description: 'Mark the invoice as open',
+      description: 'Set the invoice status to open.',
+      width: 'half',
       required: false,
       defaultValue: false,
     }),
     attach_pdf: Property.Checkbox({
       displayName: 'Attach PDF',
-      description: 'Attach PDF directly to the email',
+      width: 'half',
       required: false,
       defaultValue: false,
     }),
   },
+  propertyGroups: [
+    { key: 'invoice', display: 'section', label: 'Invoice', icon: 'file', props: ['invoice_id', 'mark_as_open', 'attach_pdf'] },
+    { key: 'email', display: 'section', label: 'Email', icon: 'send', props: ['recipient_email', 'subject', 'networkLinkNote', 'message'] },
+  ],
   async run({ auth, propsValue }) {
     const client = new BexioClient(auth);
     const invoiceId = propsValue['invoice_id'] as number;
