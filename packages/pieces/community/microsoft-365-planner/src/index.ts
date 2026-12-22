@@ -24,7 +24,7 @@ export const microsoft365Planner = createPiece({
   auth: microsoft365PlannerAuth,
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/microsoft-365-planner.png',
-  authors: ['LuizDMM', 'sanket-a11y'],
+  authors: ['LuizDMM', 'sanket-a11y', 'Talaljaber'],
   actions: [
     createPlanAction,
     createBucketAction,
