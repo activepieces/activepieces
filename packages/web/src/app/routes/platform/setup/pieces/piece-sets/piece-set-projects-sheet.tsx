@@ -1,6 +1,7 @@
 import {
   isNil,
   PieceSet,
+  PieceUsageFlow,
   ProjectWithLimits,
   tryCatch,
 } from '@activepieces/shared';
@@ -26,6 +27,7 @@ import {
   pieceSetMutations,
   pieceSetQueries,
   pieceSetUtils,
+  pieceUsageQueries,
   SaveProjectsFailure,
 } from '@/features/piece-sets';
 import { AdminControl, adminControl } from '@/lib/admin-control';
@@ -63,9 +65,15 @@ PieceSetProjectsSheet.displayName = 'PieceSetProjectsSheet';
 export function usePieceSetAssignedProjects(pieceSet: PieceSet): {
   projects: ProjectWithLimits[];
   isLoading: boolean;
+  isError: boolean;
+  refetch: () => Promise<unknown>;
 } {
-  const { projects: allProjects, isLoading } =
-    pieceSetQueries.usePlatformProjects();
+  const {
+    projects: allProjects,
+    isLoading,
+    isError,
+    refetch,
+  } = pieceSetQueries.usePlatformProjects();
   const projects = useMemo(
     () =>
       allProjects.filter((project) =>
@@ -73,7 +81,32 @@ export function usePieceSetAssignedProjects(pieceSet: PieceSet): {
       ),
     [allProjects, pieceSet],
   );
-  return { projects, isLoading };
+  return { projects, isLoading, isError, refetch };
+}
+
+export function useLiveFlowsInSet({
+  pieceName,
+  pieceSet,
+  enabled,
+}: {
+  pieceName: string;
+  pieceSet: PieceSet;
+  enabled: boolean;
+}): LiveFlowsInSet {
+  const assignedProjects = usePieceSetAssignedProjects(pieceSet);
+  const usage = pieceUsageQueries.usePieceUsage({ pieceName, enabled });
+  const projectIds = new Set(
+    assignedProjects.projects.map((project) => project.id),
+  );
+  const flows = (usage.data?.flows ?? []).filter(
+    (flow) => flow.published && projectIds.has(flow.projectId),
+  );
+  return {
+    flows,
+    isLoading: usage.isLoading || assignedProjects.isLoading,
+    isError: usage.isError || assignedProjects.isError,
+    refetch: () => Promise.all([usage.refetch(), assignedProjects.refetch()]),
+  };
 }
 
 function ProjectsSheetBody({
@@ -356,4 +389,11 @@ type PieceSetProjectsSheetProps = {
   pieceSet: PieceSet;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+};
+
+export type LiveFlowsInSet = {
+  flows: PieceUsageFlow[];
+  isLoading: boolean;
+  isError: boolean;
+  refetch: () => Promise<unknown>;
 };

@@ -11,6 +11,7 @@ import {
   UpdatePieceSetRequestBody,
 } from '@activepieces/shared';
 import {
+  MutationMeta,
   useMutation,
   useMutationState,
   useQuery,
@@ -150,7 +151,7 @@ export const pieceSetMutations = {
       },
     });
   },
-  useUpdatePieceSet: () => {
+  useUpdatePieceSet: ({ meta }: { meta?: MutationMeta } = {}) => {
     const queryClient = useQueryClient();
     return useMutation({
       mutationKey: pieceSetKeys.update,
@@ -175,6 +176,7 @@ export const pieceSetMutations = {
           verb: 'updated',
           name: updated.name,
         }),
+        ...meta,
       },
     });
   },
