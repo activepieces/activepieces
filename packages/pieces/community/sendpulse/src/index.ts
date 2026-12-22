@@ -15,7 +15,7 @@ export const sendpulse = createPiece({
   auth: sendpulseAuth,
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/sendpulse.png',
-  authors: ['aryel780', 'onyedikachi-david'],
+  authors: ['aryel780', 'onyedikachi-david', 'Talaljaber'],
   actions: [
     addSubscriberAction,
     changeVariableForSubscriberAction,
