@@ -8,6 +8,10 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Forms 0.7.0: direct posts missing a Required field no longer start a run
+
+When a **Web Form** submission is posted straight to the trigger URL (not through the hosted form page) and a Required text, text area or file field is missing or empty, the trigger now refuses it with `Field <name> is required` instead of starting a run with that field empty. Toggles that are missing count as off, and `on`, `yes`, `1`, `off`, `no` and `0` are now accepted as toggle values.
+
 #### Microsoft Outlook 0.9.0: Download Attachment no longer returns the file's raw content
 
 The **Download Attachment** action no longer includes `contentBytes` (the attachment's base64 content) in its output. The file is still returned as a stored file you can pass to later steps, and the other attachment details (name, content type, size) are unchanged.
