@@ -3,6 +3,7 @@ import { Client, GraphError } from '@microsoft/microsoft-graph-client';
 
 const batchChunkSize = 20;
 const maxRetryDelayMs = 15000;
+const unconfirmedStatuses = new Set([500, 502, 504]);
 
 function delay(ms: number): Promise<void> {
 	return new Promise((resolve) => setTimeout(resolve, ms));
@@ -85,9 +86,9 @@ function chunkFailure({
 	const status = isGraphError && error.statusCode > 0 ? error.statusCode : 500;
 	const code = isGraphError && error.code ? error.code : 'batchRequestFailed';
 	const reason = error instanceof Error ? error.message : String(error);
-	const message = isGraphError && error.statusCode > 0
-		? reason
-		: `Microsoft Graph did not answer, so these items may already have been applied. Check them before retrying. ${reason}`;
+	const message = unconfirmedStatuses.has(status)
+		? `Microsoft Graph did not confirm this chunk, so these items may already have been applied. Check them before retrying. ${reason}`
+		: reason;
 	return requests.map((request) => ({
 		id: request.id,
 		status,
