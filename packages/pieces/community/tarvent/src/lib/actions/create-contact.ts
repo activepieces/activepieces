@@ -4,17 +4,6 @@ import { tarventCommon } from '../common';
 import { tarventClient } from '../common/client';
 import { tarventOutputSchemas } from '../output-schemas';
 
-const TEXT_FIELD_LABELS: Record<string, string> = {
-  firstName: 'First Name',
-  lastName: 'Last Name',
-  streetAddress: 'Street Address',
-  streetAddress2: 'Street Address 2',
-  addressLocality: 'City',
-  addressRegion: 'State or Region',
-  postalCode: 'Postal Code',
-  addressCountry: 'Country',
-};
-
 export const createContact = createAction({
   auth: tarventAuth,
   name: 'tarvent_create_contact',
@@ -146,3 +135,14 @@ function contactTextFields(p: Record<string, unknown>): Record<string, string> {
     return value === undefined ? [] : [[key, value]];
   }));
 }
+
+const TEXT_FIELD_LABELS: Record<string, string> = {
+  firstName: 'First Name',
+  lastName: 'Last Name',
+  streetAddress: 'Street Address',
+  streetAddress2: 'Street Address 2',
+  addressLocality: 'City',
+  addressRegion: 'State or Region',
+  postalCode: 'Postal Code',
+  addressCountry: 'Country',
+};
