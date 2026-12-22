@@ -4,7 +4,7 @@ import { BASE_URL } from './common/props';
 
 export const motionAuth = PieceAuth.SecretText({
   displayName: 'API Key',
-  description: `You can obtain API key from [API Settings](https://app.usemotion.com/web/settings/api).`,
+  description: `Create an API key in Motion under [Settings > API](https://app.usemotion.com/web/settings/api) and paste it here.`,
   required: true,
   validate: async ({ auth }) => {
     try {
