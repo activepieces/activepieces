@@ -16,7 +16,7 @@ export const motion = createPiece({
   categories: [PieceCategory.PRODUCTIVITY],
   auth: motionAuth,
   minimumSupportedRelease: '0.88.2',
-  authors: ['Sanket6652', 'kishanprmr'],
+  authors: ['Sanket6652', 'kishanprmr', 'Talaljaber'],
   actions: [
     createTask,
     updateTask,
