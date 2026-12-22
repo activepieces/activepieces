@@ -24,7 +24,7 @@ export { amazonSqsAuth };
 export const awsSqs = createPiece({
   displayName: 'Amazon SQS',
   auth: amazonSqsAuth,
-  minimumSupportedRelease: '0.30.0',
+  minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/aws-sqs.png',
   authors: ['abuaboud'],
   actions: [
