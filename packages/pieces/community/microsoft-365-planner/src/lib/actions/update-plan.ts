@@ -10,7 +10,7 @@ export const updatePlanAction = createAction({
   outputSchema: microsoft365PlannerSuccessOutputSchema,
   classification: 'WRITE',
   displayName: 'Update Plan',
-  description: 'modify metadata of a plan (e.g. title changes).',
+  description: 'Rename a plan.',
   audience: 'human',
   aiMetadata: {
     description: 'Updates an existing Planner plan\'s title, identified by plan ID. Use to rename a plan. Idempotent: setting the same title repeatedly leaves the plan in the same end state.',
@@ -20,7 +20,8 @@ export const updatePlanAction = createAction({
     id: microsoft365PlannerProps.planId({ required: true }),
     title: Property.ShortText({
       displayName: 'Title',
-      description: 'The new title of the plan',
+      description: 'New name for the plan.',
+      placeholder: 'Marketing Launch',
       required: true,
     }),
   },

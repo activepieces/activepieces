@@ -11,8 +11,7 @@ export const createTaskAction = createAction({
   outputSchema: microsoft365PlannerCreatedTaskOutputSchema,
   classification: 'WRITE',
   displayName: 'Create Task',
-  description:
-    'Create a new planner task with title, assignments, due date, etc.',
+  description: 'Create a task in a plan, with assignees, dates and priority.',
   audience: 'human',
   aiMetadata: {
     description: 'Creates a new task in a Planner plan, optionally placing it in a bucket and setting assignees, due/start dates, priority, and percent complete. Use to add work items to a plan. Each call creates a separate task, so it is not idempotent.',
@@ -20,35 +19,71 @@ export const createTaskAction = createAction({
   },
   props: {
     planId: microsoft365PlannerProps.planId({ required: true }),
-    bucketId: microsoft365PlannerProps.bucketId({ required: false }),
+    bucketId: microsoft365PlannerProps.bucketId({
+      required: false,
+      description: 'Leave empty to add the task without a bucket.',
+    }),
     title: Property.ShortText({
       displayName: 'Title',
-      description: 'The title of the task to be created',
+      placeholder: 'Prepare the quarterly report',
       required: true,
     }),
-    assignments: microsoft365PlannerProps.assignments({ required: false }),
-    dueDateTime: Property.DateTime({
-      displayName: 'Due Date',
-      description: 'The due date and time for the task',
-      required: false,
-    }),
-    percentComplete: Property.Number({
-      displayName: 'Percent Complete',
-      description: 'The completion percentage of the task (0-100)',
-      required: false,
-    }),
-    priority: Property.Number({
-      displayName: 'Priority',
-      description:
-        'The priority of the task between 0 and 10, with the increasing value being lower priority (0 has the highest priority and 10 has the lowest priority).',
+    assignments: microsoft365PlannerProps.assignments({
       required: false,
     }),
     startDateTime: Property.DateTime({
       displayName: 'Start Date',
-      description: 'The start date and time for the task',
       required: false,
+      width: 'half',
+    }),
+    dueDateTime: Property.DateTime({
+      displayName: 'Due Date',
+      required: false,
+      width: 'half',
+    }),
+    percentComplete: Property.Number({
+      displayName: 'Percent Complete',
+      description: '100 marks the task complete.',
+      required: false,
+      width: 'half',
+    }),
+    priority: Property.Number({
+      displayName: 'Priority',
+      description: 'Urgent 1, Important 3, Medium 5, Low 9.',
+      required: false,
+      width: 'half',
     }),
   },
+  propertyGroups: [
+    {
+      key: 'where',
+      display: 'section',
+      label: 'Where',
+      icon: 'inbox',
+      props: ['planId', 'bucketId'],
+    },
+    {
+      key: 'task',
+      display: 'section',
+      label: 'Task',
+      icon: 'text',
+      props: ['title', 'assignments'],
+    },
+    {
+      key: 'schedule',
+      display: 'section',
+      label: 'Schedule',
+      icon: 'calendar',
+      props: ['startDateTime', 'dueDateTime'],
+    },
+    {
+      key: 'progress',
+      display: 'section',
+      label: 'Progress',
+      icon: 'sliders',
+      props: ['percentComplete', 'priority'],
+    },
+  ],
   async run({ auth, propsValue }) {
     const taskParams = {
       ...propsValue,
