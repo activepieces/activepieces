@@ -1,7 +1,6 @@
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { createPiece, PieceCategory } from '@activepieces/pieces-framework';
 import { formBricksAuth } from './lib/common/auth';
-import { normalizeAppUrl } from './lib/common/client';
+import { formbricksCustomApiCall } from './lib/actions/custom-api-call';
 import { createContactAttributeKeyAction } from './lib/actions/create-contact-attribute-key';
 import { createResponseAction } from './lib/actions/create-response';
 import { deleteContactAction } from './lib/actions/delete-contact';
@@ -61,13 +60,7 @@ export const formbricks = createPiece({
     findContactAiAction,
     createContactAttributeKeyAiAction,
     getContactSurveyLinkAiAction,
-    createCustomApiCallAction({
-      auth: formBricksAuth,
-      authMapping: async (auth) => ({
-        'x-api-key': auth.props.apiKey,
-      }),
-      baseUrl: (auth) => (auth ? `${normalizeAppUrl(auth.props.appUrl)}/api/v1` : ''),
-    }),
+    formbricksCustomApiCall,
   ],
   triggers,
 });
