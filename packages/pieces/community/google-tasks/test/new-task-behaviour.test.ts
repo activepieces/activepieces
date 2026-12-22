@@ -25,6 +25,7 @@ const vendor = {
   failNext: false,
   msPerCall: 0,
   delayMs: 0,
+  stallOnCall: 0,
   rejectPageTokens: false,
 };
 
@@ -72,6 +73,9 @@ function installFakeVendor() {
       vendor.calls += 1;
       if (vendor.delayMs > 0) {
         await waitOrAbort({ ms: vendor.delayMs, signal: init?.signal ?? undefined });
+      }
+      if (vendor.stallOnCall > 0 && vendor.calls === vendor.stallOnCall) {
+        await waitOrAbort({ ms: 25_000, signal: init?.signal ?? undefined });
       }
       if (vendor.msPerCall > 0) {
         clock += vendor.msPerCall;
@@ -222,6 +226,7 @@ beforeEach(() => {
   vendor.failNext = false;
   vendor.msPerCall = 0;
   vendor.delayMs = 0;
+  vendor.stallOnCall = 0;
   vendor.rejectPageTokens = false;
   clock = Date.parse('2026-11-01T10:00:00.000Z');
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -832,9 +837,29 @@ describe('Google Tasks New Task with requests aborted at the deadline', () => {
     const { store } = memoryStore();
     vendor.delayMs = 25_000;
     const enabling = trigger.onEnable(hookContext({ store }));
-    const outcome = expect(enabling).rejects.toThrow();
+    const outcome = expect(enabling).rejects.toThrow('Google Tasks did not answer within 20 seconds.');
     await vi.advanceTimersByTimeAsync(30_000);
     await outcome;
+  });
+
+  it('keeps the pages read when a later page times out with budget left, and resumes the baseline from that page', async () => {
+    Array.from({ length: 250 }, (_, index) => `old-${index}`).forEach((id) =>
+      addTask({ id, at: '2026-10-01T00:00:00.000Z' }),
+    );
+    const { store, data } = memoryStore();
+    vendor.stallOnCall = 2;
+    const enabling = trigger.onEnable(hookContext({ store }));
+    await vi.advanceTimersByTimeAsync(30_000);
+    await enabling;
+    expect(vendor.calls).toBe(2);
+    expect(storedState({ data }).pending?.pageToken).toBe('100');
+    vendor.stallOnCall = 0;
+    expect(await trigger.run(hookContext({ store }))).toEqual([]);
+    expect(storedState({ data }).pending).toBeNull();
+    clock = Date.now();
+    addTask({ id: 'new-1' });
+    tick(5);
+    expect(ids(await trigger.run(hookContext({ store })))).toEqual(['new-1']);
   });
 
   it('test() throws a clear error instead of returning older tasks when the list cannot be read in time', async () => {

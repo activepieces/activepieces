@@ -246,6 +246,7 @@ export async function getAllTasks({
 }): Promise<{ tasks: Task[]; complete: boolean; nextPageToken?: string }> {
   const tasks: Task[] = [];
   let pageToken: string | undefined = startPageToken ? startPageToken : undefined;
+  let pages = 0;
   do {
     const remainingMs =
       deadlineMs === undefined ? REQUEST_TIMEOUT_MS : deadlineMs - Date.now();
@@ -268,10 +269,17 @@ export async function getAllTasks({
       },
     };
     const deadlineGoverned = deadlineMs !== undefined && remainingMs <= REQUEST_TIMEOUT_MS;
-    const sent = await sendWithinDeadline({ request, deadlineGoverned, deadlineMs });
+    const sent = await sendWithinDeadline({
+      request,
+      deadlineGoverned,
+      deadlineMs,
+      stopOnTimeout: deadlineMs !== undefined && pages > 0,
+      timeoutMessage: `Google Tasks did not answer within ${REQUEST_TIMEOUT_MS / 1000} seconds.`,
+    });
     if (sent === DEADLINE_REACHED) {
       return { tasks, complete: false, nextPageToken: pageToken };
     }
+    pages += 1;
     tasks.push(...(sent.body.items ?? []));
     pageToken = sent.body.nextPageToken;
   } while (pageToken);
