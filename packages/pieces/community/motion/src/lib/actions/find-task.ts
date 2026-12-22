@@ -71,8 +71,8 @@ export const findTask = createAction({
     const qs: QueryParams = {
       name,
       workspaceId,
-      includeAllStatuses: includeAllStatuses ? 'true' : 'false',
     };
+    if (includeAllStatuses && !status) qs['includeAllStatuses'] = 'true';
     if (status) qs['status'] = status;
     if (projectId) qs['projectId'] = projectId;
     if (assigneeId) qs['assigneeId'] = assigneeId;

@@ -95,6 +95,7 @@ export const updateTask = createAction({
       duration,
       statusId,
       priority,
+      projectId,
       assigneeId,
     } = propsValue;
     const labels = propsValue.labels ?? [];
@@ -112,7 +113,8 @@ export const updateTask = createAction({
         priority,
         dueDate,
         duration,
-        staus: statusId,
+        status: statusId,
+        projectId,
         assigneeId,
         labels: labels.length > 0 ? labels : undefined,
       },
