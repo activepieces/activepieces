@@ -3,7 +3,13 @@ import { PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { arrayMove, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { t } from 'i18next';
-import { EyeIcon, EyeOffIcon, PlusIcon, Trash2Icon } from 'lucide-react';
+import {
+  EyeIcon,
+  EyeOffIcon,
+  GripVerticalIcon,
+  PlusIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import { ReactNode, useState } from 'react';
 
 import EditableText from '@/components/custom/editable-text';
@@ -265,12 +271,22 @@ const TabButton = ({
     data-testid="piece-selector-tab"
     onClick={onClick}
     className={cn(
-      'flex h-full items-center gap-1.5 rounded-lg px-2.5 text-sm text-gray-11 focus-visible:ring-2 focus-visible:ring-gray-8/50 focus-visible:outline-none [&_svg]:size-4 [&_svg]:shrink-0',
+      'group flex h-full items-center gap-1.5 rounded-lg px-2.5 text-sm text-gray-11 focus-visible:ring-2 focus-visible:ring-gray-8/50 focus-visible:outline-none [&_svg]:size-4 [&_svg]:shrink-0',
       active && 'font-medium text-gray-12',
       tab.hidden && 'text-gray-11',
     )}
   >
-    {tab.icon}
+    {dragProps ? (
+      <>
+        <span className="contents group-hover:hidden">{tab.icon}</span>
+        <GripVerticalIcon
+          aria-hidden="true"
+          className="hidden text-gray-9 group-hover:block"
+        />
+      </>
+    ) : (
+      tab.icon
+    )}
     <span className="max-w-40 truncate">{tab.name}</span>
     {tab.hidden && (
       <EyeOffIcon role="img" aria-label={t('Hidden from builders')} />

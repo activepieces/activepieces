@@ -104,7 +104,7 @@ export function GlobalConnectionAccessFields({
               htmlFor="connection-access-new-projects"
               className="font-normal"
             >
-              {t('Add to new projects')}
+              {t('Include by default in new projects')}
             </Label>
           </div>
         </>

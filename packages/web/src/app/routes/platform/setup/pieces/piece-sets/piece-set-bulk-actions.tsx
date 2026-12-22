@@ -1,7 +1,7 @@
 import { PieceMetadataModelSummary } from '@activepieces/pieces-framework';
 import { PieceSet, UpdatePieceSetRequestBody } from '@activepieces/shared';
 import { t } from 'i18next';
-import { Trash2 } from 'lucide-react';
+import { Ban } from 'lucide-react';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -55,8 +55,8 @@ export const BulkPieceSetActions = ({
         className="text-danger-11"
         onClick={removeSelected}
       >
-        <Trash2 className="size-4" />
-        {t('Remove from set')}
+        <Ban className="size-4" />
+        {t('Block')}
       </Button>
       <ConfirmExcludingRequiredActionsDialog
         excludedRequiredActions={

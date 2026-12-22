@@ -239,7 +239,7 @@ function AdminBackLink({ back }: { back: AdminPageBack }) {
 const WIDTH_CLASS: Record<AdminPageWidth, string> = {
   full: '',
   content: adminLayout.contentWidth,
-  wide: 'mx-auto max-w-5xl',
+  wide: adminLayout.wideWidth,
 };
 
 export function useAdminPageLock() {

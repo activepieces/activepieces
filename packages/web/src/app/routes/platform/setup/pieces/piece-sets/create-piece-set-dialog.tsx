@@ -1,7 +1,4 @@
-import {
-  CreatePieceSetRequestBody,
-  PieceSelectionMode,
-} from '@activepieces/shared';
+import { CreatePieceSetRequestBody } from '@activepieces/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { t } from 'i18next';
 import { Plus } from 'lucide-react';
@@ -81,18 +78,12 @@ const CreatePieceSetForm = ({
     pieceSetMutations.useCreatePieceSet();
 
   const handleSubmit = (data: FormValues) => {
-    createSet(
-      {
-        ...data,
-        pieces: { mode: PieceSelectionMode.EXCLUDE_ALL, exceptions: [] },
+    createSet(data, {
+      onSuccess: (pieceSet) => {
+        onOpenChange(false);
+        navigate(`/platform/pieces/piece-sets/${pieceSet.id}`);
       },
-      {
-        onSuccess: (pieceSet) => {
-          onOpenChange(false);
-          navigate(`/platform/pieces/piece-sets/${pieceSet.id}`);
-        },
-      },
-    );
+    });
   };
 
   return (

@@ -1,10 +1,11 @@
 import {
+  isPieceVisible,
   PieceSelectionMode,
   PieceSet,
   ProjectWithLimits,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import { ChevronRight, ChevronsUpDown } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { ReactNode, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -15,13 +16,14 @@ import {
   SettingsRowButton,
 } from '@/app/components/admin';
 import { CopyButton } from '@/components/custom/clipboard/copy-button';
+import EditableText from '@/components/custom/editable-text';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { pieceSetMutations, pieceSetUtils } from '@/features/piece-sets';
 import { piecesHooks } from '@/features/pieces';
@@ -84,27 +86,7 @@ export const PieceSetSettings = ({ pieceSet }: { pieceSet: PieceSet }) => {
         >
           <ChevronRight className="size-4 text-gray-11" />
         </SettingsRow>
-        {platform.plan.embeddingEnabled && (
-          <SettingsRow
-            title={t('Embed key')}
-            value={
-              pieceSet.key ? (
-                <span className="font-mono">{pieceSet.key}</span>
-              ) : (
-                t('None')
-              )
-            }
-          >
-            {pieceSet.key && (
-              <CopyButton
-                value={pieceSet.key}
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t('Copy embed key')}
-              />
-            )}
-          </SettingsRow>
-        )}
+        {platform.plan.embeddingEnabled && <EmbedKeyRow pieceSet={pieceSet} />}
       </SettingsPanel>
       <PieceSetProjectsSheet
         pieceSet={pieceSet}
@@ -119,6 +101,50 @@ export const PieceSetSettings = ({ pieceSet }: { pieceSet: PieceSet }) => {
     </AdminSection>
   );
 };
+
+function EmbedKeyRow({ pieceSet }: { pieceSet: PieceSet }) {
+  const [isEditing, setIsEditing] = useState(false);
+  const {
+    mutate: updateSet,
+    isPending,
+    variables,
+  } = pieceSetMutations.useUpdatePieceSet();
+  const key = isPending ? variables.request.key ?? pieceSet.key : pieceSet.key;
+
+  return (
+    <SettingsRow
+      title={t('Embed key')}
+      value={
+        key ? (
+          <div data-testid="piece-set-embed-key">
+            <EditableText
+              className="font-mono hover:cursor-text"
+              value={key}
+              readonly={false}
+              isEditing={isEditing}
+              setIsEditing={setIsEditing}
+              ariaLabel={t('Embed key')}
+              onValueChange={(value) =>
+                updateSet({ id: pieceSet.id, request: { key: value } })
+              }
+            />
+          </div>
+        ) : (
+          t('None')
+        )
+      }
+    >
+      {key && (
+        <CopyButton
+          value={key}
+          variant="ghost"
+          size="icon-sm"
+          aria-label={t('Copy embed key')}
+        />
+      )}
+    </SettingsRow>
+  );
+}
 
 function projectsSummary({
   projects,
@@ -150,18 +176,20 @@ function PiecesModeRow({ pieceSet }: { pieceSet: PieceSet }) {
     meta: { success: undefined },
   });
   const mode = pieceSet.config.pieces.mode;
-  const options = modeOptions();
+  const allowedCount = (pieces ?? []).filter((piece) =>
+    isPieceVisible({ pieces: pieceSet.config.pieces, name: piece.name }),
+  ).length;
+  const blockedCount = (pieces?.length ?? 0) - allowedCount;
 
-  const changeMode = (value: string) => {
-    const nextMode = options.find((option) => option.value === value)?.value;
-    if (!nextMode || nextMode === mode || !pieces) return;
+  const setMode = (newMode: PieceSelectionMode) => {
+    if (!pieces) return;
     updateSet(
       {
         id: pieceSet.id,
         request: {
           pieces: pieceSetInclusionUtils.flipSelectionMode({
             current: pieceSet.config.pieces,
-            mode: nextMode,
+            mode: newMode,
             knownPieceNames: pieces.map((piece) => piece.name),
           }),
         },
@@ -177,47 +205,7 @@ function PiecesModeRow({ pieceSet }: { pieceSet: PieceSet }) {
     );
   };
 
-  return (
-    <DropdownMenu>
-      <SettingsRow
-        title={
-          <DropdownMenuTrigger asChild disabled={isLoading}>
-            <SettingsRowButton
-              {...adminControl(AdminControl.PIECE_SETS_NEW_PIECES_TOGGLE)}
-              data-testid="piece-set-include-new-pieces"
-            >
-              {t('Pieces')}
-            </SettingsRowButton>
-          </DropdownMenuTrigger>
-        }
-        value={options.find((option) => option.value === mode)?.label}
-      >
-        <ChevronsUpDown className="size-4 text-gray-11" />
-      </SettingsRow>
-      <DropdownMenuContent align="start" className="max-w-80">
-        <DropdownMenuRadioGroup value={mode} onValueChange={changeMode}>
-          {options.map((option) => (
-            <DropdownMenuRadioItem key={option.value} value={option.value}>
-              <div className="flex flex-col gap-0.5">
-                <span>{option.label}</span>
-                <span className="text-xs text-gray-11">
-                  {option.description}
-                </span>
-              </div>
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-function modeOptions(): {
-  value: PieceSelectionMode;
-  label: string;
-  description: string;
-}[] {
-  return [
+  const options = [
     {
       value: PieceSelectionMode.INCLUDE_ALL,
       label: t('Allow all, block some'),
@@ -229,4 +217,86 @@ function modeOptions(): {
       description: t('Pieces added later stay hidden until you allow them.'),
     },
   ];
+
+  return (
+    <SettingsRow
+      title={t('Pieces')}
+      value={
+        isLoading ? (
+          <Skeleton className="h-4 w-40" />
+        ) : (
+          <PiecesModeSummary
+            mode={mode}
+            allowedCount={allowedCount}
+            blockedCount={blockedCount}
+          />
+        )
+      }
+    >
+      <Select
+        value={mode}
+        onValueChange={(value) =>
+          setMode(
+            value === PieceSelectionMode.INCLUDE_ALL
+              ? PieceSelectionMode.INCLUDE_ALL
+              : PieceSelectionMode.EXCLUDE_ALL,
+          )
+        }
+        disabled={isLoading}
+      >
+        <SelectTrigger
+          {...adminControl(AdminControl.PIECE_SETS_NEW_PIECES_TOGGLE)}
+          data-testid="piece-set-include-new-pieces"
+          aria-label={t('Pieces')}
+          className="w-auto"
+        >
+          <SelectValue>
+            {options.find((option) => option.value === mode)?.label}
+          </SelectValue>
+        </SelectTrigger>
+        <SelectContent align="end" className="max-w-80">
+          {options.map((option) => (
+            <SelectItem key={option.value} value={option.value}>
+              <div className="flex flex-col gap-0.5">
+                <span>{option.label}</span>
+                <span className="text-xs text-gray-11">
+                  {option.description}
+                </span>
+              </div>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </SettingsRow>
+  );
+}
+
+function PiecesModeSummary({
+  mode,
+  allowedCount,
+  blockedCount,
+}: {
+  mode: PieceSelectionMode;
+  allowedCount: number;
+  blockedCount: number;
+}) {
+  if (mode === PieceSelectionMode.INCLUDE_ALL) {
+    return blockedCount === 0
+      ? t('All pieces')
+      : t('All pieces except {count} blocked', { count: blockedCount });
+  }
+  if (allowedCount === 0) {
+    return (
+      <span className="flex flex-col">
+        <span>{t('No pieces allowed')}</span>
+        <span className="text-xs text-gray-11">
+          {t('Builders in these projects see no pieces.')}
+        </span>
+      </span>
+    );
+  }
+  return t(
+    '{count, plural, =1 {Only 1 allowed piece} other {Only # allowed pieces}}',
+    { count: allowedCount },
+  );
 }

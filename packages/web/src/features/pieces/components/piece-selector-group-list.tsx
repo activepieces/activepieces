@@ -6,6 +6,10 @@ import {
   PieceSelectorTabConfig,
   PieceSet,
 } from '@activepieces/shared';
+import {
+  restrictToFirstScrollableAncestor,
+  restrictToVerticalAxis,
+} from '@dnd-kit/modifiers';
 import { t } from 'i18next';
 import {
   EyeOffIcon,
@@ -61,8 +65,14 @@ export const PieceSelectorGroupList = ({
   edit,
   ...rowProps
 }: PieceSelectorGroupListProps) => {
-  if (edit && tab?.type === PieceSelectorTabType.EXPLORE) {
-    return <ExploreEditList groups={groups} edit={edit} {...rowProps} />;
+  if (
+    edit &&
+    (tab?.type === PieceSelectorTabType.EXPLORE ||
+      tab?.type === PieceSelectorTabType.APPS)
+  ) {
+    return (
+      <PinnedEditList key={tab.key} groups={groups} edit={edit} {...rowProps} />
+    );
   }
   if (edit && tab?.config?.kind === 'CUSTOM') {
     return (
@@ -226,7 +236,7 @@ const ListRowView = ({
   }
 };
 
-const ExploreEditList = ({
+const PinnedEditList = ({
   groups,
   edit,
   ...rowProps
@@ -236,6 +246,7 @@ const ExploreEditList = ({
 }) => (
   <Sortable
     value={edit.pinnedPieces.map((name) => ({ id: name }))}
+    modifiers={[restrictToVerticalAxis, restrictToFirstScrollableAncestor]}
     onValueChange={(items) =>
       edit.setPinnedPieces(items.map((item) => item.id))
     }
@@ -257,7 +268,7 @@ const ExploreEditList = ({
             pinnedPieces: edit.pinnedPieces,
           }),
           showSource: true,
-          pinnable: false,
+          pinnable: true,
           pinnedPieces: edit.pinnedPieces,
           startsList: false,
         }),
@@ -603,7 +614,11 @@ const PinToggle = ({
           <PinIcon className={cn(pinned && 'fill-current')} />
         </Button>
       </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
+      <TooltipContent>
+        {pinned
+          ? t('Unpin from the {tab} tab', { tab: edit.exploreTabName })
+          : t('Pin to the top of the {tab} tab', { tab: edit.exploreTabName })}
+      </TooltipContent>
     </Tooltip>
   );
 };
@@ -795,6 +810,7 @@ type RowProps = {
 
 export type PieceSelectorListEdit = PieceSelectorEdit & {
   pinnedPieces: string[];
+  exploreTabName: string;
   pieces: PieceMetadataModelSummary[];
   stepsByName: Map<string, StepMetadataWithSuggestions>;
   newSectionId: string | null;
