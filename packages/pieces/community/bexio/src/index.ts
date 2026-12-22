@@ -1,4 +1,3 @@
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import {
   createPiece,
 } from '@activepieces/pieces-framework';
@@ -35,12 +34,13 @@ import { newProjectTrigger } from './lib/triggers/new-project';
 import { newQuoteTrigger } from './lib/triggers/new-quote';
 import { bexioAuth } from './lib/auth';
 import { bexioAiActions } from './lib/actions/ai';
+import { bexioCustomApiCall } from './lib/actions/custom-api-call';
 
 export const bexio = createPiece({
   displayName: 'Bexio',
   description: 'Swiss business software for accounting, invoicing, and project management',
   auth: bexioAuth,
-  minimumSupportedRelease: '0.86.4',
+  minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/bexio.png',
   authors: ["onyedikachi-david", "OdaiAhmed99"],
   categories: [PieceCategory.BUSINESS_INTELLIGENCE],
@@ -69,21 +69,15 @@ export const bexio = createPiece({
     createSalesQuoteAction,
     createTimeTrackingAction,
     ...bexioAiActions,
-    createCustomApiCallAction({
-      baseUrl: () => 'https://api.bexio.com',
-      auth: bexioAuth,
-      authMapping: async (auth) => ({
-        Authorization: `Bearer ${(auth).access_token}`,
-      }),
-    }),
+    bexioCustomApiCall,
   ],
-      triggers: [
-        newUpdatedCompanyTrigger,
-        newUpdatedPersonTrigger,
-        newProductTrigger,
-        newProjectTrigger,
-        newSalesInvoiceTrigger,
-        newOrderTrigger,
-        newQuoteTrigger,
-      ],
+  triggers: [
+    newUpdatedCompanyTrigger,
+    newUpdatedPersonTrigger,
+    newProductTrigger,
+    newProjectTrigger,
+    newSalesInvoiceTrigger,
+    newOrderTrigger,
+    newQuoteTrigger,
+  ],
 });
