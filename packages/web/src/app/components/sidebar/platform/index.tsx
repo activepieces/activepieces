@@ -1,5 +1,6 @@
 import { ApEdition, ApFlagId } from '@activepieces/shared';
 import { t } from 'i18next';
+import { LayoutListIcon } from 'lucide-react';
 import { matchPath } from 'react-router-dom';
 
 import { McpSvg } from '@/assets/img/custom/mcp';
@@ -77,6 +78,13 @@ export function PlatformNav() {
           label: t('Pieces'),
           icon: PuzzleIcon,
           isActive: isPiecesListOrPiecePage,
+        },
+        {
+          to: '/platform/pieces/selector',
+          label: t('Piece selector'),
+          icon: LayoutListIcon,
+          locked: !platform.plan.managePiecesEnabled,
+          featureKey: PLATFORM_FEATURES.pieces.featureKey,
         },
         {
           to: '/platform/pieces/piece-sets',
