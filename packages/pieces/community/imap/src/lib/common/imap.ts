@@ -36,8 +36,12 @@ type Message = {
 };
 
 function buildImapClient(auth: ImapAuth): ImapFlow {
+  const host = auth.props.host.trim();
+  if (host === '') {
+    throw new ImapHostNotFoundError();
+  }
   const imapConfig = {
-    host: auth.props.host.trim(),
+    host,
     port: auth.props.port,
     secure: auth.props.tls,
     auth: { user: auth.props.username.trim(), pass: auth.props.password },

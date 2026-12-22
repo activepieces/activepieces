@@ -1,10 +1,11 @@
 import { AppConnectionType } from '@activepieces/pieces-framework';
 
-const fakeServer: FakeServer = { constructed: [], messages: [] };
+const fakeServer: FakeServer = { constructed: [], messages: [], appended: [] };
 
 function resetFakeServer(): void {
   fakeServer.constructed = [];
   fakeServer.messages = [];
+  fakeServer.appended = [];
 }
 
 function addMessage({ uid, source }: { uid: number; source: string }): void {
@@ -14,6 +15,7 @@ function addMessage({ uid, source }: { uid: number; source: string }): void {
 class FakeImapFlow {
   usable = true;
   capabilities = new Map<string, boolean>();
+  mailbox: { path: string; uidValidity: bigint } | false = false;
   constructor(options: FakeImapOptions) {
     fakeServer.constructed.push(options);
   }
@@ -26,8 +28,13 @@ class FakeImapFlow {
   async noop(): Promise<void> {
     return;
   }
-  async getMailboxLock(): Promise<{ release: () => void }> {
+  async getMailboxLock(path: string): Promise<{ release: () => void }> {
+    this.mailbox = { path, uidValidity: BigInt(1) };
     return { release: () => undefined };
+  }
+  async append(path: string, raw: string | Buffer): Promise<{ uid: number; uidValidity: bigint }> {
+    fakeServer.appended.push({ path, raw: raw.toString() });
+    return { uid: fakeServer.appended.length, uidValidity: BigInt(1) };
   }
   async fetchAll(): Promise<{ uid: number; internalDate: Date }[]> {
     return fakeServer.messages.map(({ uid, internalDate }) => ({ uid, internalDate }));
@@ -86,6 +93,7 @@ type FakeImapOptions = {
 type FakeServer = {
   constructed: FakeImapOptions[];
   messages: { uid: number; source: string; internalDate: Date }[];
+  appended: { path: string; raw: string }[];
 };
 
 export { FakeImapFlow, addMessage, buildAuth, fakeServer, rawEmail, resetFakeServer };
