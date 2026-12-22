@@ -31,7 +31,7 @@ const taskFields: OutputSchemaField[] = [
     description: 'Set only for a task assigned to you from Google Docs or a Chat space.',
     children: [
       { key: 'linkToTask', label: 'Original Task Link', format: 'url' },
-      { key: 'surfaceType', label: 'Assigned From', description: 'DOCUMENT or SPACE.' },
+      { key: 'surfaceType', label: 'Assigned From', description: 'DOCUMENT or SPACE. The whole assignment is absent on tasks not assigned from Docs or Chat.' },
       {
         key: 'driveResourceInfo',
         label: 'Document',
@@ -48,6 +48,8 @@ const taskFields: OutputSchemaField[] = [
     ],
   },
 ];
+
+const newTaskFields = taskFields.filter((field) => field.key !== 'hidden' && field.key !== 'assignmentInfo');
 
 const taskListFields: OutputSchemaField[] = [
   { key: 'title', label: 'Title' },
@@ -67,7 +69,7 @@ export const googleTasksCompleteTaskOutputSchema: OutputSchema = {
 };
 
 export const googleTasksCreateTaskOutputSchema: OutputSchema = {
-  fields: taskFields,
+  fields: newTaskFields,
 };
 
 export const googleTasksMoveTaskOutputSchema: OutputSchema = {
@@ -82,7 +84,7 @@ export const googleTasksAddTaskOutputSchema: OutputSchema = {
   fields: [
     { key: 'status', label: 'Status Code', format: 'number' },
     { key: 'headers', label: 'Headers', dynamicKey: true },
-    { key: 'body', label: 'Task', value: 'body', children: taskFields },
+    { key: 'body', label: 'Task', value: 'body', children: newTaskFields },
   ],
 };
 
