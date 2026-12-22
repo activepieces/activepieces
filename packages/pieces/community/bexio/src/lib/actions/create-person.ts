@@ -15,24 +15,25 @@ export const createPersonAction = createAction({
   props: {
     name_1: Property.ShortText({
       displayName: 'Last Name',
-      description: 'The last name of the person',
       required: true,
+      width: 'half',
     }),
     name_2: Property.ShortText({
       displayName: 'First Name',
-      description: 'The first name of the person',
       required: false,
+      width: 'half',
     }),
     nr: Property.ShortText({
       displayName: 'Contact Number',
-      description: 'Contact number (leave empty to auto-assign)',
+      description: 'Empty: Bexio assigns the next number.',
       required: false,
+      width: 'half',
     }),
     salutation_id: Property.Dropdown({
       auth: bexioAuth,
       displayName: 'Salutation',
-      description: 'Salutation for the person',
       required: false,
+      width: 'half',
       refreshers: [],
       options: async ({ auth }) => {
         if (!auth) {
@@ -65,14 +66,15 @@ export const createPersonAction = createAction({
     }),
     salutation_form: Property.Number({
       displayName: 'Salutation Form',
-      description: 'Salutation form (optional)',
+      description: 'Bexio salutation form number.',
       required: false,
+      advanced: true,
     }),
     title_id: Property.Dropdown({
       auth: bexioAuth,
       displayName: 'Title',
-      description: 'Title for the person (e.g., Dr., Prof.)',
       required: false,
+      width: 'half',
       refreshers: [],
       options: async ({ auth }) => {
         if (!auth) {
@@ -105,38 +107,42 @@ export const createPersonAction = createAction({
     }),
     birthday: Property.ShortText({
       displayName: 'Birthday',
-      description: 'Birthday date (YYYY-MM-DD)',
+      placeholder: 'YYYY-MM-DD',
       required: false,
+      width: 'half',
     }),
     street_name: Property.ShortText({
-      displayName: 'Street Name',
-      description: 'Street name',
+      displayName: 'Street',
+      placeholder: 'Bahnhofstrasse',
       required: false,
+      width: 'half',
     }),
     house_number: Property.ShortText({
       displayName: 'House Number',
-      description: 'House number',
+      placeholder: '12',
       required: false,
+      width: 'half',
     }),
     address_addition: Property.ShortText({
-      displayName: 'Address Addition',
-      description: 'Additional address information (e.g., "Building C")',
+      displayName: 'Address Line 2',
+      placeholder: 'Building C',
       required: false,
     }),
     postcode: Property.ShortText({
       displayName: 'Postcode',
-      description: 'Postal code',
+      placeholder: '8001',
       required: false,
+      width: 'half',
     }),
     city: Property.ShortText({
       displayName: 'City',
-      description: 'City',
+      placeholder: 'Zürich',
       required: false,
+      width: 'half',
     }),
     country_id: Property.Dropdown({
       auth: bexioAuth,
       displayName: 'Country',
-      description: 'Country',
       required: false,
       refreshers: [],
       options: async ({ auth }) => {
@@ -170,53 +176,56 @@ export const createPersonAction = createAction({
     }),
     mail: Property.ShortText({
       displayName: 'Email',
-      description: 'Primary email address',
+      placeholder: 'info@example.ch',
       required: false,
+      width: 'half',
     }),
     mail_second: Property.ShortText({
       displayName: 'Secondary Email',
-      description: 'Secondary email address',
       required: false,
+      width: 'half',
     }),
     phone_fixed: Property.ShortText({
       displayName: 'Phone',
-      description: 'Fixed phone number',
+      placeholder: '+41 44 123 45 67',
       required: false,
+      width: 'half',
     }),
     phone_fixed_second: Property.ShortText({
       displayName: 'Secondary Phone',
-      description: 'Secondary fixed phone number',
       required: false,
+      width: 'half',
     }),
     phone_mobile: Property.ShortText({
       displayName: 'Mobile Phone',
-      description: 'Mobile phone number',
       required: false,
+      width: 'half',
     }),
     fax: Property.ShortText({
       displayName: 'Fax',
-      description: 'Fax number',
       required: false,
+      width: 'half',
     }),
     url: Property.ShortText({
       displayName: 'Website',
-      description: 'Personal website URL',
+      placeholder: 'https://example.ch',
       required: false,
+      width: 'half',
     }),
     skype_name: Property.ShortText({
       displayName: 'Skype Name',
-      description: 'Skype username',
       required: false,
+      width: 'half',
     }),
     remarks: Property.LongText({
       displayName: 'Remarks',
-      description: 'Additional notes about the person',
+      description: 'Internal notes on the contact.',
       required: false,
     }),
     language_id: Property.Dropdown({
       auth: bexioAuth,
       displayName: 'Language',
-      description: 'Preferred language',
+      description: 'Language for documents sent to this contact.',
       required: false,
       refreshers: [],
       options: async ({ auth }) => {
@@ -251,7 +260,6 @@ export const createPersonAction = createAction({
     contact_group_ids: Property.MultiSelectDropdown({
       auth: bexioAuth,
       displayName: 'Contact Groups',
-      description: 'Select contact groups',
       required: false,
       refreshers: [],
       options: async ({ auth }) => {
@@ -285,8 +293,7 @@ export const createPersonAction = createAction({
     }),
     contact_branch_ids: Property.MultiSelectDropdown({
       auth: bexioAuth,
-      displayName: 'Contact Sectors',
-      description: 'Select contact sectors',
+      displayName: 'Sectors',
       required: false,
       refreshers: [],
       options: async ({ auth }) => {
@@ -321,8 +328,9 @@ export const createPersonAction = createAction({
     user_id: Property.Dropdown({
       auth: bexioAuth,
       displayName: 'User',
-      description: 'User assigned to this contact',
+      description: 'Bexio user responsible for the contact.',
       required: true,
+      width: 'half',
       refreshers: [],
       options: async ({ auth }) => {
         if (!auth) {
@@ -356,8 +364,9 @@ export const createPersonAction = createAction({
     owner_id: Property.Dropdown({
       auth: bexioAuth,
       displayName: 'Owner',
-      description: 'Owner of this contact',
+      description: 'Bexio user who owns the contact.',
       required: true,
+      width: 'half',
       refreshers: [],
       options: async ({ auth }) => {
         if (!auth) {
@@ -389,6 +398,43 @@ export const createPersonAction = createAction({
       },
     }),
   },
+  propertyGroups: [
+    {
+      key: 'name',
+      display: 'section',
+      label: 'Name',
+      icon: 'user',
+      props: ['salutation_id', 'title_id', 'name_2', 'name_1', 'birthday', 'nr'],
+    },
+    {
+      key: 'address',
+      display: 'section',
+      label: 'Address',
+      icon: 'location',
+      props: ['street_name', 'house_number', 'address_addition', 'postcode', 'city', 'country_id'],
+    },
+    {
+      key: 'channels',
+      display: 'section',
+      label: 'Contact Details',
+      icon: 'send',
+      props: ['mail', 'mail_second', 'phone_fixed', 'phone_fixed_second', 'phone_mobile', 'fax', 'url', 'skype_name'],
+    },
+    {
+      key: 'organisation',
+      display: 'section',
+      label: 'Organization',
+      icon: 'tag',
+      props: ['language_id', 'contact_group_ids', 'contact_branch_ids', 'remarks'],
+    },
+    {
+      key: 'assignment',
+      display: 'section',
+      label: 'Responsibility',
+      icon: 'users',
+      props: ['user_id', 'owner_id'],
+    },
+  ],
   async run(context) {
     const client = new BexioClient(context.auth);
 
