@@ -79,18 +79,39 @@ export const newEmailTriggerOutputSchema: OutputSchema = {
     { key: 'date', label: 'Date', format: 'datetime' },
     { key: 'from', label: 'From', children: addressFields },
     { key: 'to', label: 'To', children: addressFields },
-    { key: 'cc', label: 'Cc', children: addressFields },
-    { key: 'bcc', label: 'Bcc', children: addressFields },
+    {
+      key: 'cc',
+      label: 'Cc',
+      description: 'Absent when the email has no Cc header.',
+      children: addressFields,
+    },
+    {
+      key: 'bcc',
+      label: 'Bcc',
+      description:
+        'Absent when the email has no Bcc header. Sending servers remove it, so received emails rarely have it; drafts and sent copies may.',
+      children: addressFields,
+    },
     { key: 'replyTo', label: 'Reply To', children: addressFields },
     { key: 'text', label: 'Text Body' },
-    { key: 'html', label: 'HTML Body', format: 'html' },
+    {
+      key: 'html',
+      label: 'HTML Body',
+      format: 'html',
+      description: 'Null when the email has no HTML part.',
+    },
     { key: 'textAsHtml', label: 'Text Body as HTML', format: 'html' },
     { key: 'messageId', label: 'Message ID' },
-    { key: 'inReplyTo', label: 'In Reply To' },
+    {
+      key: 'inReplyTo',
+      label: 'In Reply To',
+      description: 'Absent when the email has no In-Reply-To header.',
+    },
     {
       key: 'references',
       label: 'References',
-      description: 'Message-IDs this email refers to; a single string when there is one, a list otherwise.',
+      description:
+        'Message-IDs this email refers to: a single string when there is one, a list when there are several. Absent when the email has no References header.',
     },
     { key: 'uid', label: 'Message UID', format: 'number' },
     {
@@ -103,7 +124,7 @@ export const newEmailTriggerOutputSchema: OutputSchema = {
       key: 'headers',
       label: 'Headers',
       description:
-        'Parsed header map. It is stored as a Map, so after serialization it is usually an empty object; read headerLines for the raw headers.',
+        'Always an empty object: the parsed headers are a Map, which becomes {} when the output is saved. Read Header Lines for the raw headers.',
     },
     {
       key: 'headerLines',
