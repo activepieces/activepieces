@@ -45,8 +45,8 @@ afterEach(() => {
 });
 
 describe('piece metadata', () => {
-  it('requires 0.86.4 and exposes ai atomics with metadata', () => {
-    expect(bexio.minimumSupportedRelease).toBe('0.86.4');
+  it('requires 0.88.2 and exposes ai atomics with metadata', () => {
+    expect(bexio.minimumSupportedRelease).toBe('0.88.2');
     expect(bexioAiActions.length).toBeGreaterThanOrEqual(95);
     const names = new Set<string>();
     for (const action of bexioAiActions) {
