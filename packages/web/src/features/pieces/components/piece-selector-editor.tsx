@@ -120,6 +120,9 @@ export const PieceSelectorEditor = ({
   const listEdit = edit && {
     ...edit,
     pinnedPieces,
+    exploreTabName:
+      tabs.find((tab) => tab.type === PieceSelectorTabType.EXPLORE)?.name ??
+      t('Explore'),
     pieces: allPieces ?? [],
     stepsByName,
     newSectionId,

@@ -4836,6 +4836,8 @@
   "Try tabs and pins here. Only you see them. Saving needs the Enterprise plan.": "Try tabs and pins here. Only you see them. Saving needs the Enterprise plan.",
   "New tab": "New tab",
   "Pin a piece": "Pin a piece",
+  "Pin to the top of the {tab} tab": "Pin to the top of the {tab} tab",
+  "Unpin from the {tab} tab": "Unpin from the {tab} tab",
   "Change icon": "Change icon",
   "What builders see when adding a step.": "What builders see when adding a step.",
   "Preview piece set": "Preview piece set",

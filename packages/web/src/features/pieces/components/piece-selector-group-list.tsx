@@ -262,7 +262,7 @@ const ExploreEditList = ({
             pinnedPieces: edit.pinnedPieces,
           }),
           showSource: true,
-          pinnable: false,
+          pinnable: true,
           pinnedPieces: edit.pinnedPieces,
           startsList: false,
         }),
@@ -608,7 +608,11 @@ const PinToggle = ({
           <PinIcon className={cn(pinned && 'fill-current')} />
         </Button>
       </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
+      <TooltipContent>
+        {pinned
+          ? t('Unpin from the {tab} tab', { tab: edit.exploreTabName })
+          : t('Pin to the top of the {tab} tab', { tab: edit.exploreTabName })}
+      </TooltipContent>
     </Tooltip>
   );
 };
@@ -800,6 +804,7 @@ type RowProps = {
 
 export type PieceSelectorListEdit = PieceSelectorEdit & {
   pinnedPieces: string[];
+  exploreTabName: string;
   pieces: PieceMetadataModelSummary[];
   stepsByName: Map<string, StepMetadataWithSuggestions>;
   newSectionId: string | null;
