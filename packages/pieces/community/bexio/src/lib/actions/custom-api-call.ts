@@ -1,5 +1,5 @@
 import { createCustomApiCallAction, httpClient, HttpMethod, HttpRequest, toFailsafeOutput } from '@activepieces/pieces-common';
-import { createAction, OutputSchema } from '@activepieces/pieces-framework';
+import { createAction } from '@activepieces/pieces-framework';
 import { bexioAuth } from '../auth';
 import { bexioCommon } from '../common';
 
@@ -127,13 +127,6 @@ const CONTENT_TYPE_EXTENSIONS: Record<string, string> = {
   'video/mp4': 'mp4',
 };
 
-const customApiCallOutputSchema: OutputSchema = {
-  fields: [
-    { key: 'status', label: 'Status Code', format: 'number' },
-    { key: 'body', label: 'Body' },
-  ],
-};
-
 export const bexioCustomApiCall = createAction({
   auth: bexioAuth,
   name: base.name,
@@ -141,7 +134,12 @@ export const bexioCustomApiCall = createAction({
   description: base.description,
   audience: 'human',
   classification: 'WRITE',
-  outputSchema: customApiCallOutputSchema,
+  outputSchema: {
+    fields: [
+      { key: 'status', label: 'Status Code', format: 'number' },
+      { key: 'body', label: 'Body' },
+    ],
+  },
   props: base.props,
   propertyGroups: base.propertyGroups,
   async run({ auth, propsValue, files }) {
