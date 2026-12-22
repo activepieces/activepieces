@@ -8987,6 +8987,17 @@
         "tslib": "2.6.2",
       },
     },
+    "packages/pieces/community/social-media-studio": {
+      "name": "@activepieces/piece-social-media-studio",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "^2.3.0",
+      },
+    },
     "packages/pieces/community/socialkit": {
       "name": "@activepieces/piece-socialkit",
       "version": "0.2.4",
@@ -12983,6 +12994,7 @@
 
     "@activepieces/piece-soap": ["@activepieces/piece-soap@workspace:packages/pieces/community/soap"],
 
+    "@activepieces/piece-social-media-studio": ["@activepieces/piece-social-media-studio@workspace:packages/pieces/community/social-media-studio"],
     "@activepieces/piece-socialkit": ["@activepieces/piece-socialkit@workspace:packages/pieces/community/socialkit"],
 
     "@activepieces/piece-softr": ["@activepieces/piece-softr@workspace:packages/pieces/community/softr"],
