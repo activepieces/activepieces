@@ -113,6 +113,7 @@ const invitationController: FastifyPluginAsyncZod = async (app) => {
             projectId,
             type: request.query.type,
             status: request.query.status,
+            search: request.query.search,
             cursor: request.query.cursor ?? null,
             limit: request.query.limit ?? 10,
         })

@@ -508,6 +508,36 @@ describe('User Invitation API', () => {
             expect(response.json().data).toEqual([expect.objectContaining({ email })])
         })
 
+        it('searches the invitations of the requested project by email, ignoring case', async () => {
+            const { mockOwner, mockOwnerToken, mockPlatform, mockProject } = await createBasicEnvironment({})
+            const otherProject = createMockProject({ ownerId: mockOwner.id, platformId: mockPlatform.id, type: ProjectType.TEAM })
+            await db.save('project', otherProject)
+            const adminRole = await db.findOneByOrFail<ProjectRole>('project_role', { name: DefaultProjectRole.ADMIN })
+            const invitations = [
+                { email: 'amelia.ross@northwind.co', projectId: mockProject.id },
+                { email: 'bruno@northwind.co', projectId: mockProject.id },
+                { email: 'amelia.ross@northwind.co', projectId: otherProject.id },
+            ].map(({ email, projectId }) => createMockUserInvitation({
+                email,
+                platformId: mockPlatform.id,
+                projectId,
+                type: InvitationType.PROJECT,
+                status: InvitationStatus.PENDING,
+                projectRole: adminRole,
+            }))
+            await db.save('user_invitation', invitations)
+
+            const response = await app!.inject({
+                method: 'GET',
+                url: '/api/v1/user-invitations',
+                headers: { authorization: `Bearer ${mockOwnerToken}` },
+                query: { type: InvitationType.PROJECT, projectId: mockProject.id, search: 'AMELIA' },
+            })
+
+            expect(response.statusCode).toBe(StatusCodes.OK)
+            expect(response.json().data.map((invitation: UserInvitation) => invitation.id)).toEqual([invitations[0].id])
+        })
+
         it('refuses a user from another platform naming this platform project', async () => {
             const { mockProject } = await createBasicEnvironment({})
             const { mockOwnerToken: foreignOwnerToken } = await createBasicEnvironment({})

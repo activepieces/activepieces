@@ -5,6 +5,7 @@ import { FastifyBaseLogger } from 'fastify'
 import { EntityManager, Equal, In } from 'typeorm'
 import { repoFactory } from '../../../core/db/repo-factory'
 import { distributedLock } from '../../../database/redis-connections'
+import { likePattern } from '../../../helper/like-pattern'
 import { buildPaginator } from '../../../helper/pagination/build-paginator'
 import { paginationHelper } from '../../../helper/pagination/pagination-utils'
 import { system } from '../../../helper/system/system'
@@ -96,6 +97,7 @@ export const projectMemberService = (log: FastifyBaseLogger) => ({
             cursorRequest,
             limit,
             projectRoleId,
+            search,
             includeLastProject = false,
         }: ListParams,
     ): Promise<SeekPage<ProjectMemberWithUser>> {
@@ -127,6 +129,13 @@ export const projectMemberService = (log: FastifyBaseLogger) => ({
 
         if (projectRoleId) {
             queryBuilder.andWhere({ projectRoleId })
+        }
+
+        if (search) {
+            queryBuilder.andWhere(
+                '(CONCAT(identity."firstName", \' \', identity."lastName") ILIKE :search OR identity.email ILIKE :search)',
+                { search: likePattern(search) },
+            )
         }
 
         const { data, cursor } = await paginator.paginate(queryBuilder)
@@ -373,6 +382,7 @@ type ListParams = {
     cursorRequest: Cursor | null
     limit: number
     projectRoleId?: string
+    search?: string
     includeLastProject?: boolean
 }
 
@@ -413,7 +423,6 @@ type AssertMemberKeepsAProjectParams = {
 }
 
 type NewProjectMember = Omit<ProjectMember, 'created' | 'projectRole'>
-
 
 type UpdateMemberRole = {
     id: ApId
