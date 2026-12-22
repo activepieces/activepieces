@@ -3,18 +3,18 @@ import { DataFilterCondition, DataFilterGroup, DataFilterItem } from '../store/d
 import { tableV2Errors } from '../table-v2-errors'
 import { recordValues } from './record-values'
 
-function withInternalFieldIds({ filters, fields }: WithInternalFieldIdsParams): DataFilterGroup | undefined {
+function validateAndCast({ filters, fields }: ValidateAndCastParams): DataFilterGroup | undefined {
     if (isNil(filters)) {
         return undefined
     }
     const fieldsByExternalId = new Map(fields.map((field) => [field.externalId, field]))
-    return groupWithInternalFieldIds({ group: filters, fieldsByExternalId })
+    return validateAndCastGroup({ group: filters, fieldsByExternalId })
 }
 
-function groupWithInternalFieldIds({ group, fieldsByExternalId }: GroupWithInternalFieldIdsParams): DataFilterGroup | undefined {
+function validateAndCastGroup({ group, fieldsByExternalId }: ValidateAndCastGroupParams): DataFilterGroup | undefined {
     const items = group.items.flatMap((item): DataFilterItem[] => {
         if (tableV2FilterGroup.isGroup(item)) {
-            const nestedGroup = groupWithInternalFieldIds({ group: item, fieldsByExternalId })
+            const nestedGroup = validateAndCastGroup({ group: item, fieldsByExternalId })
             return isNil(nestedGroup) ? [] : [nestedGroup]
         }
         const field = fieldsByExternalId.get(item.fieldExternalId)
@@ -87,15 +87,15 @@ function unsupportedOperator({ field, operator }: { field: TableV2Field, operato
 }
 
 export const recordFilters = {
-    withInternalFieldIds,
+    validateAndCast,
 }
 
-type WithInternalFieldIdsParams = {
+type ValidateAndCastParams = {
     filters: TableV2FilterGroup | undefined
     fields: TableV2Field[]
 }
 
-type GroupWithInternalFieldIdsParams = {
+type ValidateAndCastGroupParams = {
     group: TableV2FilterGroup
     fieldsByExternalId: Map<string, TableV2Field>
 }
