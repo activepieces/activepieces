@@ -156,7 +156,6 @@ async function fetchSubscribers({
   mailingListId: string;
 }): Promise<SubscriberRecord[]> {
   let subscribers: SubscriberRecord[] = [];
-  let snapshotSize = 0;
 
   for (let page = 0; page < MAX_PAGES; page++) {
     const response = await sendpulseApiCall<unknown>({
@@ -166,16 +165,23 @@ async function fetchSubscribers({
       query: { limit: PAGE_SIZE, offset: page * PAGE_SIZE },
     });
     const items: unknown[] = Array.isArray(response) ? response : [];
-    const records = items.filter(isSubscriberRecord);
-    subscribers = [...subscribers, ...records];
-    snapshotSize += Buffer.byteLength(JSON.stringify(records));
+    const candidate = [...subscribers, ...items.filter(isSubscriberRecord)];
 
-    if (items.length < PAGE_SIZE || snapshotSize > SNAPSHOT_BYTE_BUDGET) {
+    if (storedSize({ subscribers: candidate }) > SNAPSHOT_BYTE_BUDGET) {
+      break;
+    }
+    subscribers = candidate;
+
+    if (items.length < PAGE_SIZE) {
       break;
     }
   }
 
   return subscribers;
+}
+
+function storedSize({ subscribers }: { subscribers: SubscriberRecord[] }): number {
+  return Buffer.byteLength(JSON.stringify(JSON.stringify(subscribers)));
 }
 
 function parseSnapshot({ raw }: { raw: unknown }): SubscriberRecord[] {
