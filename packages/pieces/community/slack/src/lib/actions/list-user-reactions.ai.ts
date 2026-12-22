@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { slackAuth } from '../auth';
 import { WebClient } from '@slack/web-api';
-import { getBotToken, SlackAuthValue } from '../common/auth-helpers';
+import { getBotToken, getUserId, SlackAuthValue } from '../common/auth-helpers';
 import { listUserReactionsActionOutputSchema } from '../output-schemas';
 
 export const slackListUserReactions = createAction({
@@ -33,13 +33,14 @@ export const slackListUserReactions = createAction({
   async run(context) {
     const token = getBotToken(context.auth as SlackAuthValue);
     const client = new WebClient(token);
-    const { user, limit } = context.propsValue;
+    const { limit } = context.propsValue;
+    const user = context.propsValue.user || (await getUserId(context.auth as SlackAuthValue));
 
     const items = [];
     let cursor: string | undefined;
     do {
       const page = await client.reactions.list({
-        user: user || undefined,
+        user,
         limit: limit ?? 100,
         cursor,
       });
