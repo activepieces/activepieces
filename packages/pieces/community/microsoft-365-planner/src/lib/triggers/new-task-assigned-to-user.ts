@@ -59,21 +59,6 @@ const polling: Polling<
   },
 };
 
-function assignedDateTimeOf({
-  assignments,
-  userId,
-}: {
-  assignments: object | null | undefined;
-  userId: string;
-}): string | undefined {
-  const entry: unknown = Reflect.get(assignments ?? {}, userId);
-  if (typeof entry !== 'object' || entry === null) {
-    return undefined;
-  }
-  const assignedDateTime: unknown = Reflect.get(entry, 'assignedDateTime');
-  return typeof assignedDateTime === 'string' ? assignedDateTime : undefined;
-}
-
 export const newTaskAssignedToUserTrigger = createTrigger({
   auth: microsoft365PlannerAuth,
   name: 'newTaskAssignedToUser',
@@ -148,3 +133,18 @@ export const newTaskAssignedToUserTrigger = createTrigger({
     return await pollingHelper.poll(polling, context);
   },
 });
+
+function assignedDateTimeOf({
+  assignments,
+  userId,
+}: {
+  assignments: object | null | undefined;
+  userId: string;
+}): string | undefined {
+  const entry: unknown = Reflect.get(assignments ?? {}, userId);
+  if (typeof entry !== 'object' || entry === null) {
+    return undefined;
+  }
+  const assignedDateTime: unknown = Reflect.get(entry, 'assignedDateTime');
+  return typeof assignedDateTime === 'string' ? assignedDateTime : undefined;
+}
