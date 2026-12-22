@@ -14,11 +14,12 @@ export const googleTasksDeleteTaskAction = createAction({
   name: 'delete_task',
   classification: 'DESTRUCTIVE',
   displayName: 'Delete Task',
-  description: 'Permanently delete a task by ID.',
+  description:
+    'Permanently delete a task by ID. A task assigned from Google Docs or Chat is also deleted there.',
   audience: 'ai',
   aiMetadata: {
     description:
-      'Delete a task by id. Idempotent — deleting an already-removed task succeeds (converges to absent).',
+      'Delete a task by id. Idempotent — deleting an already-removed task succeeds (converges to absent). Deleting a task assigned from Google Docs or a Chat space (assignmentInfo set in Find Tasks) also deletes the original task in that Doc or space.',
     idempotent: true,
   },
   outputSchema: googleTasksDeleteTaskOutputSchema,
