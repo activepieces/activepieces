@@ -84,7 +84,10 @@ function chunkFailure({
 	const isGraphError = error instanceof GraphError;
 	const status = isGraphError && error.statusCode > 0 ? error.statusCode : 500;
 	const code = isGraphError && error.code ? error.code : 'batchRequestFailed';
-	const message = error instanceof Error ? error.message : String(error);
+	const reason = error instanceof Error ? error.message : String(error);
+	const message = isGraphError && error.statusCode > 0
+		? reason
+		: `Microsoft Graph did not answer, so these items may already have been applied. Check them before retrying. ${reason}`;
 	return requests.map((request) => ({
 		id: request.id,
 		status,

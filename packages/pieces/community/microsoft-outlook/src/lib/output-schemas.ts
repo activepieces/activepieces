@@ -51,7 +51,7 @@ const attachmentFields: OutputSchema['fields'] = [
 
 const polledMessageFields: OutputSchema['fields'] = [
   ...messageFields,
-  { key: '@odata.etag', label: 'OData ETag' },
+  { key: '@odata.etag', value: "['@odata.etag']", label: 'OData ETag' },
   { key: 'changeKey', label: 'Change Key' },
   { key: 'conversationIndex', label: 'Conversation Index' },
   { key: 'inferenceClassification', label: 'Inference Classification' },
@@ -61,8 +61,8 @@ const polledMessageFields: OutputSchema['fields'] = [
 
 const fileAttachmentFields: OutputSchema['fields'] = [
   ...attachmentFields,
-  { key: '@odata.type', label: 'OData Type' },
-  { key: '@odata.mediaContentType', label: 'OData Media Content Type' },
+  { key: '@odata.type', value: "['@odata.type']", label: 'OData Type' },
+  { key: '@odata.mediaContentType', value: "['@odata.mediaContentType']", label: 'OData Media Content Type' },
   { key: 'contentId', label: 'Content ID' },
   { key: 'contentLocation', label: 'Content Location' },
 ];
