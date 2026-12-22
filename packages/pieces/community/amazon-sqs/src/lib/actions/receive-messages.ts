@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { amazonSqsAuth } from '../auth';
 import {
   createSqsClient, loadSqs,
@@ -6,7 +6,7 @@ import {
   parseOptionalInt,
   resolveQueueUrl,
 } from '../common/client';
-import { manualQueueUrlProp, queueUrlDropdown } from '../common/props';
+import { manualQueueUrlProp, queueSection, queueUrlDropdown } from '../common/props';
 import { receiveMessagesOutputSchema } from '../output-schemas';
 
 export const receiveMessages = createAction({
@@ -15,7 +15,7 @@ export const receiveMessages = createAction({
   displayName: 'Receive Messages',
   auth: amazonSqsAuth,
   description:
-    'Receives up to 10 messages from a queue. Received messages are hidden from other consumers until the visibility timeout ends; delete them after processing.',
+    'Receives up to 10 messages from a queue.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -23,25 +23,41 @@ export const receiveMessages = createAction({
     idempotent: false,
   },
   outputSchema: receiveMessagesOutputSchema,
+  propertyGroups: [
+    queueSection,
+    { key: 'options', display: 'section', label: 'Options', icon: 'sliders', props: ['receiveInfo', 'maxNumberOfMessages', 'waitTimeSeconds', 'visibilityTimeout', 'includeAttributes'] },
+  ],
   props: {
     queueUrl: queueUrlDropdown,
     manualQueueUrl: manualQueueUrlProp,
+    receiveInfo: Property.MarkDown({
+      value: 'Received messages are hidden for the visibility timeout, then come back unless a later step deletes them.',
+      variant: MarkdownVariant.INFO,
+    }),
     maxNumberOfMessages: Property.Number({
       displayName: 'Max Number of Messages',
-      description: '1-10. Defaults to 1.',
+      description: 'How many messages to receive, 1-10. Default: 1.',
       required: false,
       defaultValue: 1,
-    }),
-    visibilityTimeout: Property.Number({
-      displayName: 'Visibility Timeout (seconds)',
-      description: 'Seconds (0-43200) to hide received messages. Empty uses queue default.',
-      required: false,
+      display: 'stepper',
+      min: 1,
+      max: 10,
+      step: 1,
     }),
     waitTimeSeconds: Property.Number({
-      displayName: 'Wait Time (seconds)',
-      description: 'Long polling wait (0-20) when the queue is empty. Defaults to 0.',
+      displayName: 'Wait Time',
+      description: 'Seconds (0-20) to wait when the queue is empty. Default: 0.',
       required: false,
       defaultValue: 0,
+      display: 'stepper',
+      min: 0,
+      max: 20,
+      step: 1,
+    }),
+    visibilityTimeout: Property.Number({
+      displayName: 'Visibility Timeout',
+      description: 'Seconds (0-43200) messages stay hidden. Empty: queue default.',
+      required: false,
     }),
     includeAttributes: Property.Checkbox({
       displayName: 'Include Attributes',

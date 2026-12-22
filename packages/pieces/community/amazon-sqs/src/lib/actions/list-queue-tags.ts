@@ -1,7 +1,7 @@
 import { createAction } from '@activepieces/pieces-framework';
 import { amazonSqsAuth } from '../auth';
 import { createSqsClient, loadSqs, resolveQueueUrl } from '../common/client';
-import { manualQueueUrlProp, queueUrlDropdown } from '../common/props';
+import { manualQueueUrlProp, queueSection, queueUrlDropdown } from '../common/props';
 import { listQueueTagsOutputSchema } from '../output-schemas';
 
 export const listQueueTags = createAction({
@@ -21,6 +21,9 @@ export const listQueueTags = createAction({
     queueUrl: queueUrlDropdown,
     manualQueueUrl: manualQueueUrlProp,
   },
+  propertyGroups: [
+    queueSection,
+  ],
   async run({ propsValue, auth }) {
     const queueUrl = resolveQueueUrl(propsValue);
     const sqs = await loadSqs();
