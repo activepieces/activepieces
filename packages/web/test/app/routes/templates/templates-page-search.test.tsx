@@ -211,6 +211,12 @@ describe('TemplatesPage on a plan that manages templates', () => {
     expect(shownByCategory()).toEqual({});
   });
 
+  it('ignores a category left in the address while official templates are hidden', async () => {
+    await renderPage('/templates?category=Sales');
+    expect(shownInSelectedCategory()).toBe('Our Slack intake');
+    expect(emptyStateTitle()).toBeUndefined();
+  });
+
   it('shows its own templates above the official categories when the admin shows both', async () => {
     platform.showOfficialTemplates = true;
     await renderPage('/templates');

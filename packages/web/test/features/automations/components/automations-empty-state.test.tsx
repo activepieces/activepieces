@@ -4,6 +4,7 @@
 import { TemplateType } from '@activepieces/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import * as React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -18,14 +19,35 @@ const platform = vi.hoisted(() => ({
 vi.mock('i18next', () => ({ t: (key: string) => key }));
 vi.mock('@/features/templates/api/templates-api', () => ({
   templatesApi: {
-    list: async ({ type }: { type?: TemplateType }) => ({
+    list: async ({
+      type,
+      category,
+    }: {
+      type?: TemplateType;
+      category?: string;
+    }) => ({
       data: [
         template({ name: 'Our intake', type: TemplateType.CUSTOM }),
         template({ name: 'Lead alerts', type: TemplateType.OFFICIAL }),
-      ].filter((item) => type === undefined || item.type === type),
+      ].filter(
+        (item) =>
+          (type === undefined || item.type === type) &&
+          (category === undefined || item.categories.includes(category)),
+      ),
     }),
-    getCategories: async () => ({ value: [] }),
+    getCategories: async () => ({ value: ['Sales'] }),
   },
+}));
+vi.mock('@/components/ui/carousel', () => ({
+  Carousel: ({ children }: React.PropsWithChildren) => <div>{children}</div>,
+  CarouselContent: ({ children }: React.PropsWithChildren) => (
+    <div>{children}</div>
+  ),
+  CarouselItem: ({ children }: React.PropsWithChildren) => (
+    <div>{children}</div>
+  ),
+  CarouselNext: () => null,
+  CarouselPrevious: () => null,
 }));
 vi.mock('@/hooks/platform-hooks', () => ({
   platformHooks: { useCurrentPlatform: () => ({ platform }) },
@@ -101,11 +123,27 @@ describe('AutomationsEmptyState templates', () => {
     await within(dialog).findByText(scenario.expected[0]);
     expect(templateNames(dialog)).toEqual(scenario.expected);
   });
+
+  it('drops the picked category when the official templates are hidden again', async () => {
+    platform.showOfficialTemplates = true;
+    const { rerender } = renderEmptyState();
+    fireEvent.click(screen.getByText('Use Templates'));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(await within(dialog).findByText('Sales'));
+    await within(dialog).findByText('No templates found');
+
+    platform.showOfficialTemplates = false;
+    rerender();
+
+    await within(dialog).findByText('Our intake');
+    expect(templateNames(dialog)).toEqual(['Our intake']);
+  });
 });
 
 function renderEmptyState() {
-  render(
-    <QueryClientProvider client={new QueryClient()}>
+  const queryClient = new QueryClient();
+  const emptyState = () => (
+    <QueryClientProvider client={queryClient}>
       <MemoryRouter>
         <AutomationsEmptyState
           onRefresh={vi.fn()}
@@ -115,8 +153,10 @@ function renderEmptyState() {
           onCreateAgent={vi.fn()}
         />
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const { rerender } = render(emptyState());
+  return { rerender: () => rerender(emptyState()) };
 }
 
 function templateNames(container: HTMLElement) {

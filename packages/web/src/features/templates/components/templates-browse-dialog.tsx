@@ -79,7 +79,9 @@ export const TemplatesBrowseDialog = ({
   });
 
   const categoryParam =
-    selectedCategory !== 'All' ? selectedCategory : undefined;
+    includesOfficial && selectedCategory !== 'All'
+      ? selectedCategory
+      : undefined;
 
   const { data: templates, isLoading } = useQuery<Template[]>({
     queryKey: [
