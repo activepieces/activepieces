@@ -51,7 +51,7 @@ async function createZone({ apiKey, product, name }: { apiKey: string; product: 
       throw error;
     }
     throw new BrightDataError({
-      message: `Your Bright Data account has no "${name}" zone and this API key is not allowed to create it. Use an API key with admin permissions, or pick an existing zone in this step's Zone field. (${error.message})`,
+      message: `Your Bright Data account has no "${name}" zone and it could not be created. This needs an API key with admin permissions and, for Web Unlocker, a verified business email and a payment method on the account. You can also pick an existing zone in this step's Zone field. (${error.message})`,
       status: error.status,
     });
   }

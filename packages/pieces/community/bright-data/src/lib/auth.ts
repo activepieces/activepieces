@@ -7,7 +7,7 @@ export const brightDataAuth = PieceAuth.SecretText({
   description: `
 **Get your Bright Data API key:**
 
-1. Sign in to Bright Data, or create a free account. The free tier includes 5,000 requests a month, with no credit card.
+1. Sign in to Bright Data, or create a free account. The free tier includes 5,000 credits a month. Reading web pages also needs a verified business email and a payment method on the account.
 2. Open the [API keys page](https://brightdata.com/cp/setting/users?utm_source=alg&utm_medium=referral&utm_campaign=oss-repos&utm_content=activepieces) in **Account settings**.
 3. Create a key with **Admin** permissions, so this piece can set up the zones it needs for you.
 4. Copy the key and paste it here.
