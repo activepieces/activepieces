@@ -837,29 +837,23 @@ describe('Google Tasks New Task with requests aborted at the deadline', () => {
     const { store } = memoryStore();
     vendor.delayMs = 25_000;
     const enabling = trigger.onEnable(hookContext({ store }));
-    const outcome = expect(enabling).rejects.toThrow('Google Tasks did not answer within 20 seconds.');
+    const outcome = expect(enabling).rejects.toThrow('Google Tasks did not answer within 20 seconds. Try again.');
     await vi.advanceTimersByTimeAsync(30_000);
     await outcome;
   });
 
-  it('keeps the pages read when a later page times out with budget left, and resumes the baseline from that page', async () => {
+  it('names the timeout when a later page times out with budget left, and keeps no partial baseline', async () => {
     Array.from({ length: 250 }, (_, index) => `old-${index}`).forEach((id) =>
       addTask({ id, at: '2026-10-01T00:00:00.000Z' }),
     );
     const { store, data } = memoryStore();
     vendor.stallOnCall = 2;
     const enabling = trigger.onEnable(hookContext({ store }));
+    const outcome = expect(enabling).rejects.toThrow('Google Tasks did not answer within 20 seconds. Try again.');
     await vi.advanceTimersByTimeAsync(30_000);
-    await enabling;
+    await outcome;
     expect(vendor.calls).toBe(2);
-    expect(storedState({ data }).pending?.pageToken).toBe('100');
-    vendor.stallOnCall = 0;
-    expect(await trigger.run(hookContext({ store }))).toEqual([]);
-    expect(storedState({ data }).pending).toBeNull();
-    clock = Date.now();
-    addTask({ id: 'new-1' });
-    tick(5);
-    expect(ids(await trigger.run(hookContext({ store })))).toEqual(['new-1']);
+    expect(data.size).toBe(0);
   });
 
   it('test() throws a clear error instead of returning older tasks when the list cannot be read in time', async () => {
