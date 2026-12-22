@@ -76,7 +76,7 @@ const iso = (ms: number) => new Date(ms).toISOString()
 
 function ctx({ runOn, isRepublish = false }: { runOn: string, isRepublish?: boolean }) {
     return {
-        ...createMockPollingTriggerContext<typeof newTaskTrigger.props>({ propsValue: { tasks_list: 'list-1', run_on: runOn, info: undefined } }),
+        ...createMockPollingTriggerContext<typeof newTaskTrigger.props>({ propsValue: { tasks_list: 'list-1', run_on: runOn, include_assigned: true, info: undefined } }),
         isRepublish,
         store: {
             put: async <T>(k: string, v: T) => { storeData.set(k, JSON.stringify(v)); return v },
