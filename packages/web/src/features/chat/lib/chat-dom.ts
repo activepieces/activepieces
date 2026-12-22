@@ -7,6 +7,12 @@ function composer(): HTMLElement | null {
   );
 }
 
+function historyList(): HTMLElement | null {
+  return document.querySelector<HTMLElement>(
+    '[data-chat-rail] input, [data-chat-rail] li button',
+  );
+}
+
 function inChat(target: EventTarget | null | undefined): boolean {
   return (
     target instanceof Element &&
@@ -73,6 +79,7 @@ const OPEN_OVERLAYS = overlaySelector('[data-state="open"]');
 
 export const chatDom = {
   composer,
+  historyList,
   composerFocused,
   inChat,
   escapeFree,

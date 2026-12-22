@@ -11,13 +11,13 @@ The frame the web app renders every route inside. One shell, picked per route by
 frame: `project`, `builder` or `platform`. Route files set the handle from `shellHandles`, never by hand.
 
 **`AppSidebar`** (`components/sidebar/app-sidebar.tsx`) is the left rail for every shell. `mode="app"`
-renders `AppNav` (Chat, Agents, Explore, the projects list and the credits meter).
+renders `AppNav` (Home, Agents, Explore, the projects list and the credits meter).
 Analytics (formerly Impact) lives in `PlatformNav`, admins only.
 `mode="platform"` renders `PlatformNav` (`components/sidebar/platform`), the platform-admin nav. It is
 the only nav that understands paid gating. Its groups and items are a literal built inline on every
 render, not a config.
 
-`ap-sidebar-item` is the item primitive. The platform nav uses it, and so does `AppNav` for its link entries (Chat, MCP, Agents, Workflows, Tables, Explore); the project list is drawn separately.
+`ap-sidebar-item` is the item primitive. The platform nav uses it, and so does `AppNav` for its link entries (Home, MCP, Agents, Workflows, Tables, Explore); the project list is drawn separately.
 
 ## Gotchas
 - **The pieces list is filtered by the current project too.** `piecesHooks.usePieces({})` sends `authenticationSession.getProjectId()`, so a project that hides a piece makes it vanish from icons and step lists for items of other projects. A page that shows items from many projects passes `skipProjectFilter` (to `usePieces` and to `PieceIconList`), which asks for the platform's list instead (ENG-1661).
