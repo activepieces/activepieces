@@ -56,7 +56,11 @@ export const googleTasksUpdateTaskOutputSchema: OutputSchema = {
 };
 
 export const googleTasksAddTaskOutputSchema: OutputSchema = {
-  fields: [{ key: 'body', label: 'Task', value: 'body', children: taskFields }],
+  fields: [
+    { key: 'status', label: 'Status Code', format: 'number' },
+    { key: 'headers', label: 'Headers', dynamicKey: true },
+    { key: 'body', label: 'Task', value: 'body', children: taskFields },
+  ],
 };
 
 export const googleTasksFindTasksOutputSchema: OutputSchema = {

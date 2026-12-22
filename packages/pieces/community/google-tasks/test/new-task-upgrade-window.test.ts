@@ -148,4 +148,24 @@ describe('New Task after upgrading from a version that did not see assigned task
         vi.setSystemTime(min(25))
         expect(await trigger.run(ctx({ runOn: 'new_only' }))).toEqual([])
     })
+    it.each([
+        { runOn: 'new_only', firstPoll: [], secondPoll: ['OLD-EDITED'] },
+        { runOn: 'new_and_edited', firstPoll: ['OLD-EDITED'], secondPoll: [] },
+    ])('an old assigned task edited inside the upgrade gap fires exactly once, an unedited one never fires ($runOn)', async ({ runOn, firstPoll, secondPoll }) => {
+        tasks.push({ kind: 'tasks#task', id: 'OLD-EDITED', title: 'Old assigned', status: 'needsAction', assigned: true, updated: iso(min(-60 * 24 * 30)) })
+        tasks.push({ kind: 'tasks#task', id: 'OLD-UNTOUCHED', title: 'Old assigned 2', status: 'needsAction', assigned: true, updated: iso(min(-60 * 24 * 30)) })
+        vi.setSystemTime(min(-90))
+        await trigger.onEnable(ctx({ runOn }))
+        simulatePreUpgradeState({ cursorMs: T0 })
+        tasks[0].title = 'Old assigned (edited)'
+        tasks[0].updated = new Date(T0 + 30_000).toISOString()
+        vi.setSystemTime(min(5))
+        expect(ids(await trigger.run(ctx({ runOn })))).toEqual(firstPoll)
+        vi.setSystemTime(min(10))
+        expect(ids(await trigger.run(ctx({ runOn })))).toEqual(secondPoll)
+        for (const step of [15, 20, 25]) {
+            vi.setSystemTime(min(step))
+            expect(await trigger.run(ctx({ runOn }))).toEqual([])
+        }
+    })
 })

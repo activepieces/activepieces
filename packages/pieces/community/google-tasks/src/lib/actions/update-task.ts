@@ -18,7 +18,7 @@ export const googleTasksUpdateTaskAction = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Edit an existing task\'s title, notes, due date, or status (e.g. rename, change due date, reopen). Partial update — only provided fields change; empty fields are left as they are. To remove the notes or the due date set clear_notes / clear_due to true (do not also pass a new value for that field). Not idempotent (use Mark Task Complete for the common complete case).',
+      'Edit an existing task\'s title, notes, due date, or status (e.g. rename, change due date, reopen). Partial update — only provided fields change; empty fields are left as they are. To remove the notes or the due date set clear_notes / clear_due to true (do not also pass a new value for that field). status accepts needsAction or completed; any other status value is ignored and the other fields are still updated. Not idempotent (use Mark Task Complete for the common complete case).',
     idempotent: false,
   },
   outputSchema: googleTasksUpdateTaskOutputSchema,
@@ -61,7 +61,7 @@ export const googleTasksUpdateTaskAction = createAction({
     status: Property.StaticDropdown({
       displayName: 'Status',
       description:
-        'Task status. To simply complete a task prefer Mark Task Complete; set needsAction here to reopen a completed task.',
+        'Task status. To simply complete a task prefer Mark Task Complete; set needsAction here to reopen a completed task. Any other value is ignored and the other fields are still updated.',
       required: false,
       options: {
         options: [
@@ -97,9 +97,9 @@ export const googleTasksUpdateTaskAction = createAction({
     } else if (hasDue) {
       patch.due = `${new Date(due).toISOString().split('T')[0]}T00:00:00Z`;
     }
-    const statusText = status === undefined || status === null ? '' : String(status).trim();
-    if (statusText !== '') {
-      patch.status = parseStatus({ status: statusText });
+    const parsedStatus = parseStatus({ status });
+    if (parsedStatus !== undefined) {
+      patch.status = parsedStatus;
     }
 
     const response = await httpClient.sendRequest<Task>({
@@ -116,7 +116,10 @@ export const googleTasksUpdateTaskAction = createAction({
   },
 });
 
-function parseStatus({ status }: { status: string }): TaskStatus {
+function parseStatus({ status }: { status: unknown }): TaskStatus | undefined {
+  if (typeof status !== 'string') {
+    return undefined;
+  }
   const normalized = status.replace(/[\s_-]+/g, '').toLowerCase();
   if (normalized === 'needsaction') {
     return TaskStatus.NEEDS_ACTION;
@@ -124,7 +127,7 @@ function parseStatus({ status }: { status: string }): TaskStatus {
   if (normalized === 'completed') {
     return TaskStatus.COMPLETED;
   }
-  throw new Error(`Unknown Status "${status}". Use "needsAction" or "completed".`);
+  return undefined;
 }
 
 type TaskPatch = {

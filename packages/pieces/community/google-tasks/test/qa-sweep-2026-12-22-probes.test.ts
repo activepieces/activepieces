@@ -246,13 +246,27 @@ describe('QA probes: Update Task', () => {
         expect(calls.map((c) => c.body)).toEqual([{ status: 'completed' }, { status: 'needsAction' }, { status: 'needsAction' }, { title: 'B' }])
     })
 
-    it('unknown status fails before any request', async () => {
-        await expect(update({ title: 'A', status: 'bogus' })).rejects.toThrow(/Unknown Status "bogus"/)
-        await expect(googleTasksUpdateTaskAction.run({
-            ...createMockActionContext({ propsValue: { tasks_list: 'list-1', task_id: 't-0', status: JSON.parse('true') } }),
-            auth,
-        })).rejects.toThrow(/Unknown Status "true"/)
-        expect(calls).toHaveLength(0)
+    it('unknown status is ignored and the other fields are still patched', async () => {
+        await update({ title: 'A', notes: 'n', status: 'bogus' })
+        expect(calls).toHaveLength(1)
+        expect(calls[0].method).toBe('PATCH')
+        expect(calls[0].body).toEqual({ title: 'A', notes: 'n' })
+        expect(tasks[0].status).toBe('needsAction')
+    })
+
+    it('non-string status values are ignored without crashing', async () => {
+        for (const status of [true, false, 7, 0, { a: 1 }, ['completed']]) {
+            await googleTasksUpdateTaskAction.run({
+                ...createMockActionContext({ propsValue: { tasks_list: 'list-1', task_id: 't-0', title: 'T', status: JSON.parse(JSON.stringify(status)) } }),
+                auth,
+            })
+        }
+        expect(calls.map((c) => c.body)).toEqual(Array(6).fill({ title: 'T' }))
+    })
+
+    it('valid status still applies alongside an unknown-free patch', async () => {
+        await update({ title: 'C', status: 'completed' })
+        expect(calls[0].body).toEqual({ title: 'C', status: 'completed' })
     })
 })
 
