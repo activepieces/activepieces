@@ -147,6 +147,29 @@ describe('PIE-1340 New Task never fires for tasks assigned to the user', () => {
         expect(await trigger.run(ctx({ runOn: 'new_only' }))).toEqual([])
     })
 
+    it.each([
+        ['a scan in progress', { scan: { pageToken: '1', windowMinMs: 0, startedAtMs: 0, maxUpdatedMs: 0 } }],
+        ['a baseline in progress', { pending: { pageToken: '1', startedAtMs: 0, seenUntilMs: null } }],
+    ])('after an upgrade with %s, an old assigned task does not fire when edited (Run on = new_only)', async (_label, extra) => {
+        vi.setSystemTime(min(0))
+        await trigger.onEnable(ctx({ runOn: 'new_only' }))
+        const stored = { ...JSON.parse(storeData.get('new_task_state') ?? '{}'), ...extra, seen: '' }
+        stored.cursorMs = min(4)
+        Reflect.deleteProperty(stored, 'assignedSeen')
+        storeData.set('new_task_state', JSON.stringify(stored))
+        tasks[0].title = 'Old from Doc (edited)'
+        tasks[0].updated = iso(min(3))
+        vi.setSystemTime(min(5))
+        expect(await trigger.run(ctx({ runOn: 'new_only' }))).toEqual([])
+        tasks[0].title = 'Old from Doc (edited again)'
+        tasks[0].updated = iso(min(7))
+        vi.setSystemTime(min(10))
+        expect(await trigger.run(ctx({ runOn: 'new_only' }))).toEqual([])
+        tasks.unshift({ kind: 'tasks#task', id: 'new-plain', title: 'New', status: 'needsAction', updated: iso(min(11)) })
+        vi.setSystemTime(min(15))
+        expect(ids(await trigger.run(ctx({ runOn: 'new_only' })))).toEqual(['new-plain'])
+    })
+
     it('the test sample includes assigned tasks', async () => {
         vi.setSystemTime(min(0))
         expect(ids(await trigger.test(ctx({ runOn: 'new_only' })))).toEqual(['old-assigned'])

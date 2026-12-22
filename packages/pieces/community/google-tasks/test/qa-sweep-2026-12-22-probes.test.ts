@@ -238,6 +238,12 @@ describe('QA probes: Update Task', () => {
         expect(calls[0].url.pathname).toBe('/tasks/v1/lists/l%2F1/tasks/x%2Fy')
     })
 
+    it('status labels and case variants are accepted', async () => {
+        await update({ status: 'Completed' })
+        await update({ status: 'Needs Action' })
+        expect(calls.map((c) => c.body)).toEqual([{ status: 'completed' }, { status: 'needsAction' }])
+    })
+
     it('unknown status fails before any request', async () => {
         await expect(update({ title: 'A', status: 'bogus' })).rejects.toThrow(/Unknown Status "bogus"/)
         expect(calls).toHaveLength(0)

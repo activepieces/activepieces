@@ -200,13 +200,16 @@ export const newTaskTrigger = createTrigger({
 });
 
 function withAssignedBaseline({ state }: { state: TriggerState }): TriggerState {
-  if (state.assignedSeen || state.mode !== RUN_ON_NEW_ONLY || state.pending || state.scan) {
+  if (state.assignedSeen || state.mode !== RUN_ON_NEW_ONLY) {
     return state;
   }
   return {
     ...state,
     assignedSeen: true,
-    pending: { pageToken: '', startedAtMs: state.cursorMs, seenUntilMs: state.cursorMs },
+    scan: null,
+    pending: state.pending
+      ? { ...state.pending, pageToken: '' }
+      : { pageToken: '', startedAtMs: state.cursorMs, seenUntilMs: state.cursorMs },
   };
 }
 
