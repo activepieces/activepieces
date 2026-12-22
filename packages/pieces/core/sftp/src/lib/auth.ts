@@ -24,6 +24,12 @@ export const sftpAuth = PieceAuth.CustomAuth({
       defaultValue: false,
       required: false,
     }),
+    implicit_tls: Property.Checkbox({
+      displayName: 'Implicit TLS',
+      description: 'FTPS only: turn on for servers that expect TLS on connect (port 990).',
+      defaultValue: false,
+      required: false,
+    }),
     allow_anonymous_login: Property.Checkbox({
       displayName: 'Allow Anonymous Login',
       description:
@@ -87,7 +93,7 @@ export const sftpAuth = PieceAuth.CustomAuth({
       if (!auth.privateKey && !auth.password && !auth.allow_anonymous_login) {
         return {
           valid: false,
-          error: 'Either password or private key must be provided for non-anonymous authentication.',
+          error: 'Either password or private key must be provided.',
         };
       }
 
