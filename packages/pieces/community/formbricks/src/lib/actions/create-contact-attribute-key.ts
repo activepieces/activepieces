@@ -18,10 +18,11 @@ export const createContactAttributeKeyAction = createAction({
   },
   props: {
     workspaceId: formbricksProps.workspace({ required: true }),
-    key: Property.ShortText({ displayName: 'Key', description: 'Letters, numbers and underscores, for example company_size.', required: true }),
-    name: Property.ShortText({ displayName: 'Display Name', required: false }),
+    key: Property.ShortText({ displayName: 'Key', placeholder: 'company_size', description: 'Letters, numbers and underscores, for example company_size.', required: true }),
+    name: Property.ShortText({ displayName: 'Display Name', description: 'Shown in Formbricks. Empty: the key.', placeholder: 'Company Size', required: false }),
     description: Property.LongText({ displayName: 'Description', required: false }),
   },
+  propertyGroups: [{ key: 'attribute', display: 'section', label: 'New attribute', icon: 'tag', props: ['workspaceId', 'key', 'name', 'description'] }],
   outputSchema: formbricksSchemas.attributeKey,
   async run({ auth, propsValue }) {
     return formbricksApi.createAttributeKey({

@@ -5,7 +5,7 @@ export const triggers = [
     name: 'response_created',
     eventType: 'responseCreated',
     displayName: 'Response Created',
-    description: 'Triggers when someone starts answering a survey (a new response is created).',
+    description: 'Triggers when someone starts a survey, often with partial answers.',
     aiMetadata: {
       description:
         'Fires once per new Formbricks response, usually after the first answered question, so answers may be partial (finished false). Payload is {webhookId, event, data} where data is the response with answers keyed by question ID.',
@@ -16,7 +16,7 @@ export const triggers = [
     name: 'response_updated',
     eventType: 'responseUpdated',
     displayName: 'Response Updated',
-    description: 'Triggers when an existing response gets new or changed answers.',
+    description: 'Triggers on each new or changed answer, including the last one.',
     aiMetadata: {
       description:
         'Fires each time a Formbricks response gets more answers or is edited, so one respondent can fire it several times. Payload is {webhookId, event, data} with the full response so far.',

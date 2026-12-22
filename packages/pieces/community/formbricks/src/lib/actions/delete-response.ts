@@ -12,7 +12,7 @@ export const deleteResponseAction = createAction({
   description: 'Permanently deletes a survey response.',
   audience: 'human',
   props: {
-    responseId: Property.ShortText({ displayName: 'Response ID', required: true }),
+    responseId: Property.ShortText({ displayName: 'Response ID', description: 'From a Formbricks trigger or List Responses.', required: true }),
   },
   outputSchema: formbricksSchemas.deleted,
   async run({ auth, propsValue }) {

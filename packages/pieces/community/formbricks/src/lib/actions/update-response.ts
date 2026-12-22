@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { formBricksAuth } from '../common/auth';
 import { formbricksApi } from '../common/api';
 import { formbricksInputs } from '../common/inputs';
@@ -17,19 +17,24 @@ export const updateResponseAction = createAction({
     idempotent: true,
   },
   props: {
-    responseId: Property.ShortText({ displayName: 'Response ID', required: true }),
+    changes_info: Property.MarkDown({ value: 'Fields left empty keep their current value.', variant: MarkdownVariant.INFO }),
+    responseId: Property.ShortText({ displayName: 'Response ID', description: 'From a Formbricks trigger or List Responses.', required: true }),
     data: Property.Json({
       displayName: 'Answers',
-      description: 'Answers keyed by question ID. Leave empty to keep them.',
+      description: 'Answers keyed by question ID. Run Get Survey to see the IDs.',
       required: false,
     }),
     finished: Property.StaticDropdown({
       displayName: 'Finished',
-      description: 'Leave empty to keep the current value.',
+      description: 'Yes marks it complete, No reopens it.',
       required: false,
       options: { options: [{ label: 'Yes', value: 'true' }, { label: 'No', value: 'false' }] },
     }),
   },
+  propertyGroups: [
+    { key: 'response', display: 'section', label: 'Response to update', icon: 'inbox', props: ['responseId'] },
+    { key: 'changes', display: 'section', label: 'Changes', icon: 'sliders', props: ['changes_info', 'data', 'finished'] },
+  ],
   outputSchema: formbricksSchemas.response,
   async run({ auth, propsValue }) {
     const finished = formbricksInputs.optionalString(propsValue.finished);

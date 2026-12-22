@@ -88,3 +88,22 @@ export const SURVEY_STATUS_CHANGE_OPTIONS = [
   { label: 'Paused', value: 'paused' },
   { label: 'Completed (stop collecting responses)', value: 'completed' },
 ];
+
+export const SURVEY_STATUS_LABELS: Record<string, string> = {
+  draft: 'Draft',
+  scheduled: 'Scheduled',
+  inProgress: 'In Progress',
+  paused: 'Paused',
+  completed: 'Completed',
+};
+
+export const SURVEY_STATUS_FILTER_CHOICES = ['draft', 'scheduled', 'inProgress', 'paused', 'completed'].map((status) => ({
+  label: SURVEY_STATUS_LABELS[status],
+  value: status,
+}));
+
+export const SURVEY_STATUS_CHANGE_CHOICES = [
+  { label: 'In Progress', value: 'inProgress', description: 'Accept answers' },
+  { label: 'Paused', value: 'paused', description: 'Hold for now' },
+  { label: 'Completed', value: 'completed', description: 'Stop collecting' },
+];
