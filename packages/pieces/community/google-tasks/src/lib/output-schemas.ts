@@ -10,13 +10,29 @@ const taskFields: OutputSchemaField[] = [
   { key: 'updated', label: 'Updated At', format: 'datetime' },
   { key: 'parent', label: 'Parent Task ID' },
   { key: 'position', label: 'Position' },
-  { key: 'webViewLink', label: 'Task Link', format: 'url' },
+  { key: 'webViewLink', label: 'Task Link', format: 'url', description: 'Link to the task in the Google Tasks web app. Set by Google; may be absent.' },
+  { key: 'selfLink', label: 'API Link', format: 'url', description: 'Google Tasks API URL of this task.' },
+  { key: 'etag', label: 'ETag', description: 'Version tag of the task; changes on every edit.' },
+  { key: 'kind', label: 'Kind', description: 'Always "tasks#task".' },
+  {
+    key: 'links',
+    label: 'Links',
+    description: 'Read-only links Google attached to the task, such as the email or chat message it came from. Empty or absent when there are none.',
+    listItems: [
+      { key: 'type', label: 'Link Type', description: 'For example email, generic, chat_message or keep_note.' },
+      { key: 'description', label: 'Link Description', description: 'May be empty.' },
+      { key: 'link', label: 'Link URL', format: 'url' },
+    ],
+  },
 ];
 
 const taskListFields: OutputSchemaField[] = [
   { key: 'title', label: 'Title' },
   { key: 'id', label: 'Task List ID' },
   { key: 'updated', label: 'Updated At', format: 'datetime' },
+  { key: 'selfLink', label: 'API Link', format: 'url', description: 'Google Tasks API URL of this task list.' },
+  { key: 'etag', label: 'ETag', description: 'Version tag of the task list.' },
+  { key: 'kind', label: 'Kind', description: 'Always "tasks#taskList".' },
 ];
 
 export const googleTasksGetTaskOutputSchema: OutputSchema = {
@@ -48,7 +64,7 @@ export const googleTasksFindTasksOutputSchema: OutputSchema = {
     { key: 'tasks', label: 'Tasks', listItems: taskFields, labelKey: 'title' },
     { key: 'count', label: 'Count', format: 'number' },
     { key: 'truncated', label: 'More Tasks Available', format: 'boolean' },
-    { key: 'next_page_token', label: 'Next Page Token' },
+    { key: 'next_page_token', label: 'Next Page Token', description: 'Pass as Page Token to get the next page. "#END" on the last page.' },
   ],
 };
 
