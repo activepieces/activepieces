@@ -64,6 +64,12 @@ const foreplayCo = createPiece({
     createCustomApiCallAction({
       baseUrl: () => FOREPLAY_API_URL,
       auth: foreplayCoAuth,
+      props: {
+        url: {
+          description: `Full URL, or a path relative to ${FOREPLAY_API_URL}`,
+          placeholder: '/api/discovery/ads',
+        },
+      },
       authMapping: async (auth, propsValue) => {
         const urlProp = propsValue['url'];
         const url = foreplayClient.isRecord(urlProp) && typeof urlProp['url'] === 'string' ? urlProp['url'].trim() : '';
