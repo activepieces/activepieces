@@ -6,6 +6,7 @@ import { googleTasksAuth } from '../src/lib/auth'
 type FakeTask = { kind: 'tasks#task', id: string, title: string, status: 'needsAction' | 'completed', updated: string, notes?: string, due?: string, hidden?: boolean, assigned?: boolean }
 const tasks: FakeTask[] = []
 const calls: { method: string, url: URL, body: unknown }[] = []
+const clock = { advancePerRequestMs: 0 }
 
 function json({ body, status = 200 }: { body: unknown, status?: number }): Response {
     return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
@@ -41,6 +42,7 @@ function installFetch(): void {
         const method = (init?.method ?? 'GET').toUpperCase()
         const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
         calls.push({ method, url, body })
+        if (clock.advancePerRequestMs > 0) vi.setSystemTime(Date.now() + clock.advancePerRequestMs)
         const match = /^\/tasks\/v1\/lists\/([^/]+)\/tasks(?:\/([^/]+))?$/.exec(url.pathname)
         if (url.host === 'tasks.googleapis.com' && match) {
             if (method === 'GET' && !match[2]) return listTasks({ url })
@@ -108,12 +110,12 @@ function simulatePreUpgradeState({ cursorMs }: { cursorMs: number }): void {
 
 describe('New Task after upgrading from a version that did not see assigned tasks', () => {
     beforeEach(() => {
-        storeData.clear(); tasks.length = 0; calls.length = 0; installFetch()
+        storeData.clear(); tasks.length = 0; calls.length = 0; clock.advancePerRequestMs = 0; installFetch()
         vi.useFakeTimers({ toFake: ['Date'] })
     })
     afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
-    it('skips an assigned task updated before the last poll, fires one updated after it once on the poll after the re-baseline, then never again', async () => {
+    it('marks assigned tasks listed at the upgrade as seen, fires an assigned task added after the upgrade once, then never again', async () => {
         tasks.push({ kind: 'tasks#task', id: 'A', title: 'Old from Doc', status: 'needsAction', assigned: true, updated: iso(min(-60)) })
         vi.setSystemTime(min(-90))
         await trigger.onEnable(ctx({ runOn: 'new_only' }))
@@ -121,14 +123,18 @@ describe('New Task after upgrading from a version that did not see assigned task
         tasks.unshift({ kind: 'tasks#task', id: 'B', title: 'From Chat', status: 'needsAction', assigned: true, updated: new Date(T0 + 30_000).toISOString() })
         vi.setSystemTime(min(5))
         expect(await trigger.run(ctx({ runOn: 'new_only' }))).toEqual([])
-        expect(JSON.parse(storeData.get('new_task_state') ?? '{}').assignedSeen).toBe(true)
+        const upgraded = JSON.parse(storeData.get('new_task_state') ?? '{}')
+        expect(upgraded.assignedSeen).toBe(true)
+        expect(upgraded.pending).toBeNull()
+        tasks.unshift({ kind: 'tasks#task', id: 'C', title: 'From a Doc', status: 'needsAction', assigned: true, updated: iso(min(7)) })
         vi.setSystemTime(min(10))
-        expect(ids(await trigger.run(ctx({ runOn: 'new_only' })))).toEqual(['B'])
+        expect(ids(await trigger.run(ctx({ runOn: 'new_only' })))).toEqual(['C'])
         vi.setSystemTime(min(15))
         expect(await trigger.run(ctx({ runOn: 'new_only' }))).toEqual([])
         vi.setSystemTime(min(20))
         expect(await trigger.run(ctx({ runOn: 'new_only' }))).toEqual([])
-        expect(calls.filter((c) => c.method === 'GET').every((c) => c.url.searchParams.get('showAssigned') === 'true')).toBe(true)
+        const lists = calls.filter((c) => c.method === 'GET')
+        expect(lists.filter((c) => c.url.searchParams.get('showAssigned') !== 'true').map((c) => c.url.searchParams.get('updatedMin'))).toEqual([iso(T0 - 60_000)])
     })
 
     it('a task already emitted never re-emits after later edits', async () => {
@@ -149,9 +155,9 @@ describe('New Task after upgrading from a version that did not see assigned task
         expect(await trigger.run(ctx({ runOn: 'new_only' }))).toEqual([])
     })
     it.each([
-        { runOn: 'new_only', firstPoll: [], secondPoll: ['OLD-EDITED'] },
+        { runOn: 'new_only', firstPoll: [], secondPoll: [] },
         { runOn: 'new_and_edited', firstPoll: ['OLD-EDITED'], secondPoll: [] },
-    ])('an old assigned task edited inside the upgrade gap fires exactly once, an unedited one never fires ($runOn)', async ({ runOn, firstPoll, secondPoll }) => {
+    ])('an old assigned task edited inside the upgrade gap fires only as an edit, an unedited one never fires ($runOn)', async ({ runOn, firstPoll, secondPoll }) => {
         tasks.push({ kind: 'tasks#task', id: 'OLD-EDITED', title: 'Old assigned', status: 'needsAction', assigned: true, updated: iso(min(-60 * 24 * 30)) })
         tasks.push({ kind: 'tasks#task', id: 'OLD-UNTOUCHED', title: 'Old assigned 2', status: 'needsAction', assigned: true, updated: iso(min(-60 * 24 * 30)) })
         vi.setSystemTime(min(-90))
@@ -167,5 +173,103 @@ describe('New Task after upgrading from a version that did not see assigned task
             vi.setSystemTime(min(step))
             expect(await trigger.run(ctx({ runOn }))).toEqual([])
         }
+    })
+})
+
+describe('New Task upgrade baseline marks tasks listed at the upgrade as seen', () => {
+    beforeEach(() => {
+        storeData.clear(); tasks.length = 0; calls.length = 0; clock.advancePerRequestMs = 0; installFetch()
+        vi.useFakeTimers({ toFake: ['Date'] })
+    })
+    afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
+
+    const DAY = 24 * 60 * 60_000
+    const poll = async ({ at }: { at: number }) => {
+        vi.setSystemTime(at)
+        return ids(await trigger.run(ctx({ runOn: 'new_only' })))
+    }
+
+    it.each([
+        ['completed', { status: 'completed' as const }],
+        ['renamed', { title: 'Old from Doc (renamed)' }],
+    ])('idle state on a quiet list: an old assigned task %s long after the last change never fires', async (_label, edit) => {
+        tasks.push({ kind: 'tasks#task', id: 'P', title: 'Plain', status: 'needsAction', updated: iso(T0 - 30 * DAY) })
+        tasks.push({ kind: 'tasks#task', id: 'A', title: 'Old from Doc', status: 'needsAction', assigned: true, updated: iso(T0 - 365 * DAY) })
+        vi.setSystemTime(T0)
+        await trigger.onEnable(ctx({ runOn: 'new_only' }))
+        simulatePreUpgradeState({ cursorMs: T0 })
+        Object.assign(tasks[1], edit, { updated: iso(T0 + 10 * DAY) })
+        const emitted: string[] = []
+        for (let step = 0; step < 5; step++) emitted.push(...await poll({ at: T0 + 20 * DAY + step * 300_000 }))
+        expect(emitted).toEqual([])
+    })
+
+    it('upgrade during the first baseline: old tasks never fire, tasks added after the upgrade fire exactly once', async () => {
+        for (let i = 0; i < 350; i++) {
+            tasks.push({ kind: 'tasks#task', id: `old${i}`, title: `Old ${i}`, status: 'needsAction', assigned: i % 3 === 0, updated: iso(T0 - DAY + i) })
+        }
+        vi.setSystemTime(T0)
+        clock.advancePerRequestMs = 100_000
+        await trigger.onEnable(ctx({ runOn: 'new_only' }))
+        const stored = JSON.parse(storeData.get('new_task_state') ?? '{}')
+        expect(stored.pending.seenUntilMs).toBeNull()
+        Reflect.deleteProperty(stored, 'assignedSeen')
+        stored.seen = ''
+        storeData.set('new_task_state', JSON.stringify(stored))
+        clock.advancePerRequestMs = 15_000
+        expect(await poll({ at: min(10) })).toEqual([])
+        const upgraded = JSON.parse(storeData.get('new_task_state') ?? '{}')
+        expect(upgraded.assignedSeen).toBe(true)
+        expect(upgraded.pending.seenUntilMs).toBe(min(10))
+        tasks.unshift({ kind: 'tasks#task', id: 'late-assigned', title: 'From a Doc', status: 'needsAction', assigned: true, updated: iso(min(12)) })
+        expect(await poll({ at: min(15) })).toEqual([])
+        expect(JSON.parse(storeData.get('new_task_state') ?? '{}').pending).toBeNull()
+        tasks.unshift({ kind: 'tasks#task', id: 'late-plain', title: 'New', status: 'needsAction', updated: iso(min(17)) })
+        expect(await poll({ at: min(20) })).toEqual(['late-plain', 'late-assigned'])
+        tasks[0].title = 'New (edited)'
+        tasks[0].updated = iso(min(21))
+        tasks[5].status = 'completed'
+        tasks[5].updated = iso(min(22))
+        const later: string[] = []
+        for (const step of [25, 30, 35]) later.push(...await poll({ at: min(step) }))
+        expect(later).toEqual([])
+    })
+
+    it('upgrade during a scan: the old scan finishes without assigned tasks and fires a plain task from its window, old assigned tasks never fire, a task added after the upgrade fires once', async () => {
+        tasks.push({ kind: 'tasks#task', id: 'O', title: 'Old from Doc', status: 'needsAction', assigned: true, updated: iso(T0 - 30 * DAY) })
+        tasks.push({ kind: 'tasks#task', id: 'P', title: 'Plain', status: 'needsAction', updated: iso(T0 - 30 * DAY) })
+        vi.setSystemTime(T0)
+        await trigger.onEnable(ctx({ runOn: 'new_only' }))
+        simulatePreUpgradeState({ cursorMs: T0 })
+        const stored = JSON.parse(storeData.get('new_task_state') ?? '{}')
+        stored.scan = { pageToken: '0', windowMinMs: T0 - 60_000, startedAtMs: min(4), maxUpdatedMs: T0 }
+        storeData.set('new_task_state', JSON.stringify(stored))
+        tasks.unshift({ kind: 'tasks#task', id: 'gap-plain', title: 'Plain in the gap', status: 'needsAction', updated: iso(min(2)) })
+        tasks[1].title = 'Old from Doc (edited)'
+        tasks[1].updated = iso(min(3))
+        calls.length = 0
+        expect(await poll({ at: min(5) })).toEqual(['gap-plain'])
+        expect(calls[0].url.searchParams.get('pageToken')).toBe('0')
+        expect(calls[0].url.searchParams.get('showAssigned')).toBeNull()
+        tasks.unshift({ kind: 'tasks#task', id: 'after', title: 'From Chat', status: 'needsAction', assigned: true, updated: iso(min(6)) })
+        expect(await poll({ at: min(10) })).toEqual(['after'])
+        tasks[2].updated = iso(min(11))
+        const later: string[] = []
+        for (const step of [15, 20, 25]) later.push(...await poll({ at: min(step) }))
+        expect(later).toEqual([])
+    })
+
+    it('a plain task added between the last poll and the upgrade, and one added right after it, each fire once', async () => {
+        tasks.push({ kind: 'tasks#task', id: 'O', title: 'Old from Doc', status: 'needsAction', assigned: true, updated: iso(T0 - 30 * DAY) })
+        vi.setSystemTime(T0)
+        await trigger.onEnable(ctx({ runOn: 'new_only' }))
+        simulatePreUpgradeState({ cursorMs: T0 })
+        tasks.unshift({ kind: 'tasks#task', id: 'before-upgrade', title: 'New 1', status: 'needsAction', updated: iso(min(3)) })
+        expect(await poll({ at: min(5) })).toEqual(['before-upgrade'])
+        tasks.unshift({ kind: 'tasks#task', id: 'after-upgrade', title: 'New 2', status: 'needsAction', updated: iso(min(6)) })
+        expect(await poll({ at: min(10) })).toEqual(['after-upgrade'])
+        const later: string[] = []
+        for (const step of [15, 20, 25]) later.push(...await poll({ at: min(step) }))
+        expect(later).toEqual([])
     })
 })

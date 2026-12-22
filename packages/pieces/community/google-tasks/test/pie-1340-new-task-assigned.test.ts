@@ -138,11 +138,11 @@ describe('PIE-1340 New Task never fires for tasks assigned to the user', () => {
         await trigger.onEnable(ctx({ runOn: 'new_only', isRepublish: true }))
         tasks.unshift({ kind: 'tasks#task', id: 'new-plain', title: 'New', status: 'needsAction', updated: iso(min(6)) })
         vi.setSystemTime(min(7))
-        expect(await trigger.run(ctx({ runOn: 'new_only' }))).toEqual([])
+        expect(ids(await trigger.run(ctx({ runOn: 'new_only' })))).toEqual(['new-plain'])
         tasks[1].title = 'Old from Doc (edited)'
         tasks[1].updated = iso(min(8))
         vi.setSystemTime(min(10))
-        expect(ids(await trigger.run(ctx({ runOn: 'new_only' })))).toEqual(['new-plain'])
+        expect(await trigger.run(ctx({ runOn: 'new_only' }))).toEqual([])
         vi.setSystemTime(min(15))
         expect(await trigger.run(ctx({ runOn: 'new_only' }))).toEqual([])
     })

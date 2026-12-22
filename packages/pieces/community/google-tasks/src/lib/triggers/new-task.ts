@@ -140,8 +140,7 @@ export const newTaskTrigger = createTrigger({
   async run(context) {
     const mode = resolveRunOn({ value: context.propsValue.run_on });
     const list = context.propsValue.tasks_list;
-    const loaded = await loadState({ store: context.store, list, mode });
-    const state = loaded ? withAssignedBaseline({ state: loaded }) : null;
+    const state = await loadState({ store: context.store, list, mode });
     const deadlineMs = Date.now() + POLL_BUDGET_MS;
     if (!state) {
       const lastPollMs = legacyCursorMs({ raw: await context.store.get(LEGACY_CURSOR_KEY) });
@@ -151,6 +150,16 @@ export const newTaskTrigger = createTrigger({
       );
       await context.store.delete(LEGACY_CURSOR_KEY);
       return [];
+    }
+    if (!state.assignedSeen && mode === RUN_ON_NEW_ONLY) {
+      const upgraded = await upgradeToAssigned({
+        auth: context.auth,
+        store: context.store,
+        state,
+        deadlineMs,
+      });
+      await context.store.put(STATE_KEY, upgraded.state);
+      return sortNewestFirst({ tasks: upgraded.emitted });
     }
     if (state.pending) {
       await context.store.put(
@@ -165,31 +174,17 @@ export const newTaskTrigger = createTrigger({
       );
       return [];
     }
-    const scan: PollScan = state.scan ?? {
-      pageToken: '',
-      windowMinMs: Math.max(0, state.cursorMs - OVERLAP_MS),
-      startedAtMs: Date.now(),
-      maxUpdatedMs: state.cursorMs,
-    };
+    const scan = state.scan ?? freshScan({ state });
     const listing = await listScanPage({
       auth: context.auth,
       store: context.store,
       state,
       scan,
-      mode,
+      params: listParams({ mode }),
       deadlineMs,
     });
     const live = liveTasks({ tasks: listing.tasks });
-    const maxUpdatedMs = maxUpdated({ fromMs: scan.maxUpdatedMs, tasks: live });
-    const progress: ScanProgress = listing.complete
-      ? {
-          cursorMs: Math.max(state.cursorMs, Math.min(maxUpdatedMs, scan.startedAtMs)),
-          scan: null,
-        }
-      : {
-          cursorMs: state.cursorMs,
-          scan: { ...scan, pageToken: listing.nextPageToken ?? scan.pageToken, maxUpdatedMs },
-        };
+    const progress = scanProgress({ state, scan, listing, tasks: live });
     const next =
       mode === RUN_ON_NEW_ONLY
         ? await advanceNewOnly({ auth: context.auth, state, tasks: live, progress, deadlineMs })
@@ -199,18 +194,98 @@ export const newTaskTrigger = createTrigger({
   },
 });
 
-function withAssignedBaseline({ state }: { state: TriggerState }): TriggerState {
-  if (state.assignedSeen || state.mode !== RUN_ON_NEW_ONLY) {
-    return state;
-  }
-  return {
-    ...state,
-    assignedSeen: true,
-    scan: null,
-    pending: state.pending
-      ? { ...state.pending, pageToken: '' }
-      : { pageToken: '', startedAtMs: state.cursorMs, seenUntilMs: state.cursorMs },
+async function upgradeToAssigned({
+  auth,
+  store,
+  state,
+  deadlineMs,
+}: {
+  auth: OAuth2PropertyValue;
+  store: Store;
+  state: TriggerState;
+  deadlineMs: number;
+}): Promise<{ state: TriggerState; emitted: LiveTask[] }> {
+  const upgradedAtMs = Date.now();
+  const caughtUp = state.pending
+    ? { state, emitted: [] }
+    : await scanWithoutAssigned({ auth, store, state, deadlineMs });
+  const pending: PendingBaseline = {
+    pageToken: '',
+    startedAtMs: caughtUp.state.pending?.startedAtMs ?? caughtUp.state.cursorMs,
+    seenUntilMs: upgradedAtMs,
   };
+  return {
+    emitted: caughtUp.emitted,
+    state: await continueBaseline({
+      auth,
+      store,
+      state: { ...caughtUp.state, assignedSeen: true, scan: null, pending },
+      pending,
+      deadlineMs,
+    }),
+  };
+}
+
+async function scanWithoutAssigned({
+  auth,
+  store,
+  state,
+  deadlineMs,
+}: {
+  auth: OAuth2PropertyValue;
+  store: Store;
+  state: TriggerState;
+  deadlineMs: number;
+}): Promise<{ state: TriggerState; emitted: LiveTask[] }> {
+  const scan = state.scan ?? freshScan({ state });
+  const listing = await listScanPage({
+    auth,
+    store,
+    state,
+    scan,
+    params: { showCompleted: 'true', showHidden: 'true' },
+    deadlineMs,
+  });
+  const live = liveTasks({ tasks: listing.tasks });
+  return advanceNewOnly({
+    auth,
+    state,
+    tasks: live,
+    progress: scanProgress({ state, scan, listing, tasks: live }),
+    deadlineMs,
+  });
+}
+
+function freshScan({ state }: { state: TriggerState }): PollScan {
+  return {
+    pageToken: '',
+    windowMinMs: Math.max(0, state.cursorMs - OVERLAP_MS),
+    startedAtMs: Date.now(),
+    maxUpdatedMs: state.cursorMs,
+  };
+}
+
+function scanProgress({
+  state,
+  scan,
+  listing,
+  tasks,
+}: {
+  state: TriggerState;
+  scan: PollScan;
+  listing: ScanListing;
+  tasks: LiveTask[];
+}): ScanProgress {
+  const maxUpdatedMs = maxUpdated({ fromMs: scan.maxUpdatedMs, tasks });
+  return listing.complete
+    ? {
+        cursorMs: Math.max(state.cursorMs, Math.min(maxUpdatedMs, scan.startedAtMs)),
+        scan: null,
+      }
+    : {
+        cursorMs: state.cursorMs,
+        scan: { ...scan, pageToken: listing.nextPageToken ?? scan.pageToken, maxUpdatedMs },
+      };
 }
 
 async function listScanPage({
@@ -218,22 +293,22 @@ async function listScanPage({
   store,
   state,
   scan,
-  mode,
+  params,
   deadlineMs,
 }: {
   auth: OAuth2PropertyValue;
   store: Store;
   state: TriggerState;
   scan: PollScan;
-  mode: RunOn;
+  params: Record<string, string>;
   deadlineMs: number;
-}): Promise<{ tasks: Task[]; complete: boolean; nextPageToken?: string }> {
+}): Promise<ScanListing> {
   try {
     return await getAllTasks({
       auth,
       taskListId: state.list,
       params: {
-        ...listParams({ mode }),
+        ...params,
         updatedMin: new Date(scan.windowMinMs).toISOString(),
       },
       deadlineMs,
@@ -740,5 +815,7 @@ type PollScan = {
 };
 
 type ScanProgress = { cursorMs: number; scan: PollScan | null };
+
+type ScanListing = { tasks: Task[]; complete: boolean; nextPageToken?: string };
 
 type PendingBaseline = { pageToken: string; startedAtMs: number; seenUntilMs: number | null };
