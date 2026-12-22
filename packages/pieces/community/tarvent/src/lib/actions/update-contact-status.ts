@@ -8,7 +8,7 @@ export const updateContactStatus = createAction({
   auth: tarventAuth,
   name: 'tarvent_update_contact_status',
   classification: 'WRITE',
-  displayName: 'Subscribe/Unsubscribe Contact From Audience',
+  displayName: 'Subscribe or Unsubscribe Contact',
   description: 'Subscribes or unsubscribes a contact in an audience.',
   audience: 'both',
   aiMetadata: {
@@ -17,16 +17,20 @@ export const updateContactStatus = createAction({
     idempotent: true,
   },
   outputSchema: tarventOutputSchemas.contactStatus,
+  propertyGroups: [
+    { key: 'subscription', display: 'section', label: 'Subscription', icon: 'user', props: ['contactId', 'action'] },
+  ],
   props: {
     contactId: tarventCommon.contactId,
     action: Property.StaticDropdown({
       displayName: 'Status',
-      description: 'Select whether to subscribe or unsubscribe the contact.',
+      description: 'Subscribe or unsubscribe the contact.',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { label: 'Subscribe', value: 'ACTIVE' },
-          { label: 'Unsubscribe', value: 'OPT_OUT' },
+          { label: 'Subscribe', value: 'ACTIVE', description: 'Gets email', icon: 'inbox' },
+          { label: 'Unsubscribe', value: 'OPT_OUT', description: 'No email', icon: 'user' },
         ],
       },
     }),

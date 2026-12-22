@@ -8,7 +8,7 @@ export const createContactNote = createAction({
   auth: tarventAuth,
   name: 'tarvent_create_contact_note',
   classification: 'WRITE',
-  displayName: 'Add Note To Contact',
+  displayName: 'Add Note to Contact',
   description: 'Adds a note to a contact.',
   audience: 'both',
   aiMetadata: {
@@ -21,10 +21,19 @@ export const createContactNote = createAction({
     contactId: tarventCommon.contactId,
     note: Property.LongText({
       displayName: 'Note',
-      description: 'The note to add to the contact (255 character limit).',
+      description: 'Up to 255 characters.',
       required: true,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'note',
+      display: 'section',
+      label: 'Note',
+      icon: 'text',
+      props: ['contactId', 'note'],
+    },
+  ],
   async run(context) {
     const contactId = tarventCommon.requireText({ value: context.propsValue.contactId, label: 'Contact ID' });
     const message = tarventCommon.requireText({ value: context.propsValue.note, label: 'Note' });

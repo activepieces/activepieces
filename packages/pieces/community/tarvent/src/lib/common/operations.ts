@@ -52,7 +52,7 @@ async function setGroupMembership({
   add: boolean;
 }) {
   const audience = tarventCommon.requireText({ value: audienceId, label: 'Audience' });
-  const group = tarventCommon.requireText({ value: groupId, label: 'Audience group' });
+  const group = tarventCommon.requireText({ value: groupId, label: 'Audience Group' });
   const id = tarventCommon.requireText({ value: contactId, label: 'Contact ID' });
   const mutation = add ? 'createGroupContact' : 'deleteGroupContact';
   await tarventTransport.field<{ id?: string }>({
@@ -106,7 +106,7 @@ async function deleteContact({ auth, audienceId, contactId }: { auth: TarventCre
 }
 
 async function recordCustomEvent({ auth, contactId, eventKey }: { auth: TarventCredentials; contactId: unknown; eventKey: unknown }) {
-  const key = tarventCommon.requireText({ value: eventKey, label: 'Custom event' });
+  const key = tarventCommon.requireText({ value: eventKey, label: 'Custom Event' });
   const id = tarventCommon.requireText({ value: contactId, label: 'Contact ID' });
   await tarventClient.booleanMutation({
     auth,
@@ -133,10 +133,10 @@ async function createAudienceGroup({
   isPublic: boolean;
 }) {
   const audience = tarventCommon.requireText({ value: audienceId, label: 'Audience' });
-  const groupName = tarventCommon.requireText({ value: name, label: 'Group name' });
+  const groupName = tarventCommon.requireText({ value: name, label: 'Group Name' });
   const text = tarventCommon.trimmed(description);
-  tarventCommon.checkLength({ value: groupName, label: 'Group name', max: 100 });
-  tarventCommon.checkLength({ value: text, label: 'Group description', max: 255 });
+  tarventCommon.checkLength({ value: groupName, label: 'Group Name', max: 100 });
+  tarventCommon.checkLength({ value: text, label: 'Group Description', max: 255 });
   return tarventTransport.field<Record<string, unknown>>({
     auth,
     query: 'mutation CreateAudienceGroup($input: CreateGroupInput!) { createAudienceGroup(input: $input) { id name description isPublic isDynamic } }',
@@ -165,7 +165,7 @@ async function findContact({
   const byEmail = emailIsLegacyId ? undefined : rawEmail;
   const byId = emailIsLegacyId ? rawEmail : rawId;
   if ((byEmail === undefined) === (byId === undefined)) {
-    throw new Error('Enter either Contact email or Contact ID (exactly one).');
+    throw new Error('Enter either Email or Contact ID (exactly one).');
   }
   const contact = await tarventClient.getContact({ auth, audienceId: audience, email: byEmail, contactId: byId });
   return { found: contact !== null, contact };

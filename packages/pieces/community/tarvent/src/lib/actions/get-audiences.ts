@@ -17,9 +17,13 @@ export const getAudiences = createAction({
     idempotent: true,
   },
   outputSchema: tarventOutputSchemas.audiencePage,
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['name', 'tags'] },
+    { key: 'paging', display: 'section', label: 'Paging', icon: 'sliders', props: ['limit'] },
+  ],
   props: {
-    name: Property.ShortText({ displayName: 'Audience name', description: 'Find audiences whose name contains this text.', required: false }),
-    tags: Property.LongText({ displayName: 'Audience tags', description: 'Find audiences with any of these tags. Separate multiple tags with a comma.', required: false }),
+    name: Property.ShortText({ displayName: 'Name', description: 'Audiences whose name contains this text.', required: false }),
+    tags: Property.LongText({ displayName: 'Tags', description: 'Comma-separated. Matches any of them.', required: false }),
     limit: tarventCommon.limit,
     cursor: tarventCommon.cursor,
   },

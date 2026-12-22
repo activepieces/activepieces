@@ -9,7 +9,7 @@ export const listContacts = createAction({
   name: 'tarvent_list_contacts',
   classification: 'SEARCH',
   displayName: 'List Contacts',
-  description: 'Lists contacts in an audience, optionally only those in one group or segment.',
+  description: 'Lists contacts in an audience, or only those in one group.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -23,6 +23,22 @@ export const listContacts = createAction({
     limit: tarventCommon.limit,
     cursor: tarventCommon.cursor,
   },
+  propertyGroups: [
+    {
+      key: 'contacts',
+      display: 'section',
+      label: 'Contacts',
+      icon: 'users',
+      props: ['audienceId', 'groupId'],
+    },
+    {
+      key: 'paging',
+      display: 'section',
+      label: 'Paging',
+      icon: 'sliders',
+      props: ['limit'],
+    },
+  ],
   async run(context) {
     return tarventOperations.listContacts({ auth: context.auth.props, audienceId: context.propsValue.audienceId, groupId: context.propsValue.groupId, limit: context.propsValue.limit, cursor: context.propsValue.cursor });
   },

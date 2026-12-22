@@ -8,36 +8,35 @@ export const contactGroupUpdatedTrigger = createTrigger({
   auth: tarventAuth,
   name: 'tarvent_contact_group_updated',
   classification: 'READ',
-  displayName: 'Contact Added Or Removed From A Group',
+  displayName: 'Contact Group Membership Changed',
   description: 'Triggers when a contact is added or removed from a group.',
   aiMetadata: {
     description: 'Fires when a contact is added to or removed from an audience group, with the direction (added vs. removed) selectable. Retried deliveries with the same event ID are ignored. Represents a change in group membership.',
   },
   type: TriggerStrategy.WEBHOOK,
   outputSchema: tarventOutputSchemas.contactEvent,
+  propertyGroups: [
+    { key: 'event', display: 'section', label: 'Event', icon: 'users', props: ['action'] },
+    { key: 'filters', display: 'section', label: 'Only Fire When', icon: 'filter', props: ['audienceId', 'groupId', 'tagId'] },
+    { key: 'output', display: 'section', label: 'Output', icon: 'sliders', props: ['include'] },
+  ],
   props: {
-    include: tarventCommon.include,
-    audienceId: tarventCommon.audienceId(false, 'If specified, the trigger will only fire if contact is in the selected audience.'),
-    groupId: tarventCommon.audienceGroupId(false, 'If specified, the trigger will only fire if contact is in the selected group.'),
-    tagId: tarventCommon.tagId(false, 'If specified, the trigger will only fire if contact has the selected tag.'),
     action: Property.StaticDropdown({
-      displayName: 'Contact action',
-      description: 'Select if the trigger should fire when a contact is added or removed.',
+      displayName: 'Change',
+      description: 'Fire when a contact joins or leaves a group.',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          {
-            label: 'Added',
-
-            value: 'Add',
-          },
-          {
-            label: 'Removed',
-            value: 'Remove',
-          },
+          { label: 'Added', value: 'Add', description: 'Joined', icon: 'users' },
+          { label: 'Removed', value: 'Remove', description: 'Left', icon: 'trash' },
         ],
       },
     }),
+    audienceId: tarventCommon.audienceId(false, 'Only fire for contacts in this audience.'),
+    groupId: tarventCommon.audienceGroupId(false, 'Only fire for contacts in this group.'),
+    tagId: tarventCommon.tagId(false, 'Only fire for contacts with this tag.'),
+    include: tarventCommon.include,
   },
   ...tarventWebhook.handlers({ type: 'contactGroupUpdated', storeKey: 'tarvent_contact_group_updated' }),
   sampleData: {

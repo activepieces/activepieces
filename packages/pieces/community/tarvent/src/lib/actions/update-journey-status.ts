@@ -8,7 +8,7 @@ export const updateJourneyStatus = createAction({
   auth: tarventAuth,
   name: 'tarvent_update_journey_status',
   classification: 'WRITE',
-  displayName: 'Start/Stop Journey',
+  displayName: 'Start or Stop Journey',
   description: 'Starts or stops a journey.',
   audience: 'human',
   aiMetadata: {
@@ -17,21 +17,25 @@ export const updateJourneyStatus = createAction({
     idempotent: false,
   },
   outputSchema: tarventOutputSchemas.journeyStatus,
+  propertyGroups: [
+    { key: 'change', display: 'section', label: 'Change', icon: 'sliders', props: ['journeyId', 'action'] },
+  ],
   props: {
     journeyId: tarventCommon.journeyId(true, 'Journey to start or stop.'),
     action: Property.StaticDropdown({
       displayName: 'Action',
-      description: 'Select whether to start or stop the journey.',
+      description: 'Start or stop the journey.',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { label: 'Start', value: 'Start' },
-          { label: 'Stop', value: 'Stop' },
+          { label: 'Start', value: 'Start', description: 'Runs it', icon: 'send' },
+          { label: 'Stop', value: 'Stop', description: 'Stops it', icon: 'blank' },
         ],
       },
     }),
   },
   async run(context) {
-    return tarventOperations.setJourneyStatus({ auth: context.auth.props, journeyId: context.propsValue.journeyId, start: context.propsValue.action === 'Start' });
+    return tarventOperations.setJourneyStatus({ auth: context.auth.props, journeyId: context.propsValue.journeyId, start: tarventCommon.isChoice({ value: context.propsValue.action, yes: 'Start', no: 'Stop' }) });
   },
 });

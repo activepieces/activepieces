@@ -19,7 +19,7 @@ export const getTransaction = createAction({
   },
   outputSchema: tarventOutputSchemas.transaction,
   props: {
-    transactionId: Property.ShortText({ displayName: 'Transaction ID', description: 'The transaction ID from Send A Transactional Email.', required: true }),
+    transactionId: Property.ShortText({ displayName: 'Transaction ID', description: 'The ID returned by Send Transactional Email.', required: true }),
   },
   async run(context) {
     const id = tarventCommon.requireText({ value: context.propsValue.transactionId, label: 'Transaction ID' });

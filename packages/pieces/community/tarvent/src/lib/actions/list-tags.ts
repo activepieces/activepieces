@@ -17,6 +17,9 @@ export const listTags = createAction({
     idempotent: true,
   },
   outputSchema: tarventOutputSchemas.tagPage,
+  propertyGroups: [
+    { key: 'paging', display: 'section', label: 'Paging', icon: 'sliders', props: ['limit'] },
+  ],
   props: {
     limit: tarventCommon.limit,
     cursor: tarventCommon.cursor,

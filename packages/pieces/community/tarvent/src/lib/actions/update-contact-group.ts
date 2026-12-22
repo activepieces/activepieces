@@ -8,7 +8,7 @@ export const updateContactGroup = createAction({
   auth: tarventAuth,
   name: 'tarvent_update_contact_group',
   classification: 'WRITE',
-  displayName: 'Add/Remove Contact From Audience Group',
+  displayName: 'Add or Remove Contact From Group',
   description: 'Adds or removes a contact from an audience group.',
   audience: 'human',
   aiMetadata: {
@@ -17,23 +17,28 @@ export const updateContactGroup = createAction({
     idempotent: false,
   },
   outputSchema: tarventOutputSchemas.contactGroup,
+  propertyGroups: [
+    { key: 'contact', display: 'section', label: 'Contact', icon: 'user', props: ['audienceId', 'contactId'] },
+    { key: 'change', display: 'section', label: 'Change', icon: 'users', props: ['action', 'groupId'] },
+  ],
   props: {
     audienceId: tarventCommon.audienceId(true, 'Audience the contact and group belong to.'),
     groupId: tarventCommon.audienceGroupId(true, 'Group to add the contact to or remove it from.'),
     contactId: tarventCommon.contactId,
     action: Property.StaticDropdown({
-      displayName: 'Add or remove',
-      description: 'Select whether to add or remove the contact from the group.',
+      displayName: 'Action',
+      description: 'Add the contact to the group or remove it.',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { label: 'Add', value: 'Add' },
-          { label: 'Remove', value: 'Remove' },
+          { label: 'Add', value: 'Add', description: 'Join group', icon: 'users' },
+          { label: 'Remove', value: 'Remove', description: 'Leave group', icon: 'trash' },
         ],
       },
     }),
   },
   async run(context) {
-    return tarventOperations.setGroupMembership({ auth: context.auth.props, audienceId: context.propsValue.audienceId, groupId: context.propsValue.groupId, contactId: context.propsValue.contactId, add: context.propsValue.action === 'Add' });
+    return tarventOperations.setGroupMembership({ auth: context.auth.props, audienceId: context.propsValue.audienceId, groupId: context.propsValue.groupId, contactId: context.propsValue.contactId, add: tarventCommon.isChoice({ value: context.propsValue.action, yes: 'Add', no: 'Remove' }) });
   },
 });

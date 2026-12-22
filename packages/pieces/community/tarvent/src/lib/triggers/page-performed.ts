@@ -9,18 +9,23 @@ export const pagePerformedTrigger = createTrigger({
   name: 'tarvent_page_performed',
   classification: 'READ',
   displayName: 'Landing Page CTA Performed',
-  description: 'Triggers when a known or unknown contact performs a Call-To-Action within a landing page.',
+  description: 'Triggers when someone clicks a call to action on a landing page.',
   aiMetadata: {
     description: 'Fires when a known or unknown contact performs a call-to-action on a Tarvent landing page. Retried deliveries with the same event ID are ignored. Represents a landing-page CTA interaction.',
   },
   type: TriggerStrategy.WEBHOOK,
   outputSchema: tarventOutputSchemas.pageEvent,
+  propertyGroups: [
+    { key: 'page', display: 'section', label: 'Landing Page', icon: 'file', props: ['landingPageId'] },
+    { key: 'filters', display: 'section', label: 'Only Fire When', icon: 'filter', props: ['audienceId', 'groupId', 'tagId'] },
+    { key: 'output', display: 'section', label: 'Output', icon: 'sliders', props: ['include'] },
+  ],
   props: {
-    include: tarventCommon.include,
     landingPageId: tarventCommon.landingPageId,
-    audienceId: tarventCommon.audienceId(false, 'If specified, the trigger will only fire if contact is in the selected audience.'),
-    groupId: tarventCommon.audienceGroupId(false, 'If specified, the trigger will only fire if contact is in the selected group.'),
-    tagId: tarventCommon.tagId(false, 'If specified, the trigger will only fire if contact has the selected tag.')
+    audienceId: tarventCommon.audienceId(false, 'Only fire for contacts in this audience.'),
+    groupId: tarventCommon.audienceGroupId(false, 'Only fire for contacts in this group.'),
+    tagId: tarventCommon.tagId(false, 'Only fire for contacts with this tag.'),
+    include: tarventCommon.include,
   },
   ...tarventWebhook.handlers({ type: 'landingPageCtaPerformed', storeKey: 'tarvent_page_performed' }),
   sampleData: {

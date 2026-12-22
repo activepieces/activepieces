@@ -15,12 +15,17 @@ export const surveySubmittedTrigger = createTrigger({
   },
   type: TriggerStrategy.WEBHOOK,
   outputSchema: tarventOutputSchemas.pageEvent,
+  propertyGroups: [
+    { key: 'survey', display: 'section', label: 'Survey', icon: 'file', props: ['surveyId'] },
+    { key: 'filters', display: 'section', label: 'Only Fire When', icon: 'filter', props: ['audienceId', 'groupId', 'tagId'] },
+    { key: 'output', display: 'section', label: 'Output', icon: 'sliders', props: ['include'] },
+  ],
   props: {
-    include: tarventCommon.include,
     surveyId: tarventCommon.surveyId,
-    audienceId: tarventCommon.audienceId(false, 'If specified, the trigger will only fire if contact is in the selected audience.'),
-    groupId: tarventCommon.audienceGroupId(false, 'If specified, the trigger will only fire if contact is in the selected group.'),
-    tagId: tarventCommon.tagId(false, 'If specified, the trigger will only fire if contact has the selected tag.')
+    audienceId: tarventCommon.audienceId(false, 'Only fire for contacts in this audience.'),
+    groupId: tarventCommon.audienceGroupId(false, 'Only fire for contacts in this group.'),
+    tagId: tarventCommon.tagId(false, 'Only fire for contacts with this tag.'),
+    include: tarventCommon.include,
   },
   ...tarventWebhook.handlers({ type: 'surveySubmitted', storeKey: 'tarvent_survey_submitted' }),
   sampleData: {
