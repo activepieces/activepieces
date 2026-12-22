@@ -39,7 +39,7 @@ export const newTaskTrigger = createTrigger({
     'Triggers when a task is added to a list, or also when one is edited if you choose New and edited tasks.',
   aiMetadata: {
     description:
-      'Fires when a task is added to the selected Google Tasks list, emitting that task once (Run on = New tasks only, the default for new flows; edits, renames, moves within the list and completions do not fire it again). With Run on = New and edited tasks it also fires each time an existing task is edited, or completed through the API (tasks completed in the Google Tasks apps are hidden and do not fire), so the same task can be emitted several times. Use to react to new tasks in a specific list.',
+      'Fires when a task is added to the selected Google Tasks list (including tasks assigned to you from Google Docs or Chat), emitting that task once (Run on = New tasks only, the default for new flows; edits, renames, moves within the list and completions do not fire it again). With Run on = New and edited tasks it also fires each time an existing task is edited, or completed through the API (tasks completed in the Google Tasks apps are hidden and do not fire), so the same task can be emitted several times. Use to react to new tasks in a specific list.',
   },
   type: TriggerStrategy.POLLING,
   props: {
@@ -558,7 +558,9 @@ function maxUpdated({ fromMs, tasks }: { fromMs: number; tasks: LiveTask[] }): n
 }
 
 function listParams({ mode }: { mode: RunOn }): Record<string, string> {
-  return mode === RUN_ON_NEW_ONLY ? { showCompleted: 'true', showHidden: 'true' } : {};
+  return mode === RUN_ON_NEW_ONLY
+    ? { showCompleted: 'true', showHidden: 'true', showAssigned: 'true' }
+    : { showAssigned: 'true' };
 }
 
 function liveTasks({ tasks }: { tasks: Task[] }): LiveTask[] {

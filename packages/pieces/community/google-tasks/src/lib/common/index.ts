@@ -136,7 +136,8 @@ export const googleTasksCommon = {
   }),
   due: Property.DateTime({
     displayName: 'Due Date',
-    description: 'Google Tasks keeps the date only; the time is ignored.',
+    description:
+      'Google Tasks keeps only the date, taken in UTC; the time is ignored. Enter a plain date like 2026-10-15 so the day does not shift.',
     placeholder: '2026-10-15',
     required: false,
   }),
@@ -174,23 +175,41 @@ export async function getLists(
   return lists;
 }
 
-export async function getTasks(
-  authProp: OAuth2PropertyValue,
-  tasklist: string,
-  params?: Record<string, string | number | boolean>
-): Promise<Task[]> {
-  // docs: https://developers.google.com/tasks/reference/rest/v1/tasks/list
-  const request: HttpRequest = {
-    method: HttpMethod.GET,
-    url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${tasklist}/tasks`,
-    authentication: {
-      type: AuthenticationType.BEARER_TOKEN,
-      token: authProp.access_token,
-    },
-    queryParams: params as Record<string, string>,
-  };
-  const response = await httpClient.sendRequest<TasksResponse>(request);
-  return response.body.items ?? [];
+export async function findTasks({
+  auth,
+  taskListId,
+  params,
+  limit,
+  startPageToken,
+}: {
+  auth: OAuth2PropertyValue;
+  taskListId: string;
+  params: Record<string, string>;
+  limit: number;
+  startPageToken?: string;
+}): Promise<{ tasks: Task[]; nextPageToken?: string }> {
+  const tasks: Task[] = [];
+  let pageToken: string | undefined = startPageToken ? startPageToken : undefined;
+  do {
+    const response = await httpClient.sendRequest<TasksResponse>({
+      method: HttpMethod.GET,
+      url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${encodeURIComponent(taskListId)}/tasks`,
+      authentication: {
+        type: AuthenticationType.BEARER_TOKEN,
+        token: auth.access_token,
+      },
+      headers: { Accept: 'application/json' },
+      timeout: REQUEST_TIMEOUT_MS,
+      queryParams: {
+        ...params,
+        maxResults: String(Math.min(MAX_PAGE_SIZE, limit - tasks.length)),
+        ...(pageToken ? { pageToken } : {}),
+      },
+    });
+    tasks.push(...(response.body.items ?? []));
+    pageToken = response.body.nextPageToken ? response.body.nextPageToken : undefined;
+  } while (pageToken && tasks.length < limit);
+  return { tasks: tasks.slice(0, limit), nextPageToken: pageToken };
 }
 
 export async function getAllTasks({
@@ -225,7 +244,7 @@ export async function getAllTasks({
       timeout: Math.min(REQUEST_TIMEOUT_MS, remainingMs),
       queryParams: {
         ...params,
-        maxResults: '100',
+        maxResults: String(MAX_PAGE_SIZE),
         ...(pageToken ? { pageToken } : {}),
       },
     };
@@ -271,7 +290,7 @@ export async function createTask(
 ) {
   const request: HttpRequest = {
     method: HttpMethod.POST,
-    url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${taskListId}/tasks`,
+    url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${encodeURIComponent(taskListId)}/tasks`,
     authentication: {
       type: AuthenticationType.BEARER_TOKEN,
       token: authProp.access_token,
@@ -283,4 +302,5 @@ export async function createTask(
 }
 
 const REQUEST_TIMEOUT_MS = 20_000;
+const MAX_PAGE_SIZE = 100;
 const DEADLINE_REACHED = 'deadline_reached';

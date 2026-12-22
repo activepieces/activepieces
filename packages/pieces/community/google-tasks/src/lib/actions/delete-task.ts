@@ -38,7 +38,7 @@ export const googleTasksDeleteTaskAction = createAction({
     try {
       await httpClient.sendRequest({
         method: HttpMethod.DELETE,
-        url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${tasks_list}/tasks/${task_id}`,
+        url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${encodeURIComponent(tasks_list)}/tasks/${encodeURIComponent(task_id)}`,
         authentication: {
           type: AuthenticationType.BEARER_TOKEN,
           token: authProp.access_token,

@@ -47,6 +47,8 @@ export const googleTasksFindTasksOutputSchema: OutputSchema = {
   fields: [
     { key: 'tasks', label: 'Tasks', listItems: taskFields, labelKey: 'title' },
     { key: 'count', label: 'Count', format: 'number' },
+    { key: 'truncated', label: 'More Tasks Available', format: 'boolean' },
+    { key: 'next_page_token', label: 'Next Page Token' },
   ],
 };
 

@@ -1,6 +1,5 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { OAuth2PropertyValue } from '@activepieces/pieces-framework';
-import { getTasks, googleTasksCommon } from '../common';
+import { findTasks, googleTasksCommon } from '../common';
 import { googleTasksAuth } from '../auth';
 import { googleTasksFindTasksOutputSchema } from '../output-schemas';
 
@@ -9,11 +8,12 @@ export const googleTasksFindTasksAction = createAction({
   name: 'find_tasks',
   classification: 'SEARCH',
   displayName: 'Find Tasks',
-  description: 'Search and list tasks in a task list with optional date-range and status filters.',
+  description:
+    'Search and list tasks in a task list, including tasks assigned to you, with optional date-range and status filters.',
   audience: 'ai',
   aiMetadata: {
     description:
-      'List tasks in a task list, filtered by due/completed/updated date ranges and status. The piece is otherwise write-only — call this first to find a task\'s id before completing, updating, or deleting it. Read-only.',
+      'List tasks in a task list (including tasks assigned to you from Docs or Chat, and tasks completed in the Google Tasks apps when completed tasks are included), filtered by due/completed/updated date ranges and status. Returns every match up to max_results (default and hard cap 1000); when more exist, truncated is true and next_page_token can be passed as page_token to continue. The piece is otherwise write-only — call this first to find a task\'s id before completing, updating, or deleting it. Read-only.',
     idempotent: true,
   },
   outputSchema: googleTasksFindTasksOutputSchema,
@@ -27,7 +27,8 @@ export const googleTasksFindTasksAction = createAction({
     }),
     show_hidden: Property.Checkbox({
       displayName: 'Show Hidden',
-      description: 'Include hidden tasks (tasks that have been completed and a day has passed). Defaults to false.',
+      description:
+        'Include hidden tasks: tasks completed in the Google Tasks apps and completed tasks that were cleared. They are always included while Show Completed is on; this setting only matters when Show Completed is off.',
       required: false,
       defaultValue: false,
     }),
@@ -64,20 +65,23 @@ export const googleTasksFindTasksAction = createAction({
     max_results: Property.Number({
       displayName: 'Max Results',
       description:
-        'Maximum number of tasks to return (1–100). Defaults to 20 when omitted.',
+        'Maximum number of tasks to return (1–1000). Leave empty to return every matching task, up to 1000.',
+      required: false,
+    }),
+    page_token: Property.ShortText({
+      displayName: 'Page Token',
+      description:
+        'Continue a previous search: paste the Next Page Token from its output, with the same filters. Leave empty to start from the first task.',
       required: false,
     }),
   },
   async run({ auth, propsValue }) {
-    const authProp = auth as OAuth2PropertyValue;
-    const params: Record<string, string | number | boolean> = {};
-
-    if (propsValue.show_completed !== undefined && propsValue.show_completed !== null) {
-      params['showCompleted'] = propsValue.show_completed;
-    }
-    if (propsValue.show_hidden !== undefined && propsValue.show_hidden !== null) {
-      params['showHidden'] = propsValue.show_hidden;
-    }
+    const showCompleted = propsValue.show_completed !== false;
+    const params: Record<string, string> = {
+      showCompleted: String(showCompleted),
+      showHidden: String(showCompleted || propsValue.show_hidden === true),
+      showAssigned: 'true',
+    };
     if (propsValue.due_min) {
       params['dueMin'] = new Date(propsValue.due_min).toISOString();
     }
@@ -93,15 +97,27 @@ export const googleTasksFindTasksAction = createAction({
     if (propsValue.updated_min) {
       params['updatedMin'] = new Date(propsValue.updated_min).toISOString();
     }
-    if (propsValue.max_results) {
-      params['maxResults'] = propsValue.max_results;
-    }
+    const maxResults = propsValue.max_results;
+    const limit =
+      typeof maxResults === 'number' && maxResults >= 1
+        ? Math.min(Math.floor(maxResults), MAX_TASKS)
+        : MAX_TASKS;
 
-    const tasks = await getTasks(authProp, propsValue.tasks_list!, params);
+    const { tasks, nextPageToken } = await findTasks({
+      auth,
+      taskListId: propsValue.tasks_list,
+      params,
+      limit,
+      startPageToken: propsValue.page_token?.trim(),
+    });
 
     return {
       tasks,
       count: tasks.length,
+      truncated: nextPageToken !== undefined,
+      ...(nextPageToken !== undefined ? { next_page_token: nextPageToken } : {}),
     };
   },
 });
+
+const MAX_TASKS = 1000;

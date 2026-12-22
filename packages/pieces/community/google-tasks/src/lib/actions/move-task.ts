@@ -74,7 +74,7 @@ export const googleTasksMoveTaskAction = createAction({
 
     const request: HttpRequest = {
       method: HttpMethod.POST,
-      url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${tasks_list}/tasks/${task_id}/move`,
+      url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${encodeURIComponent(tasks_list)}/tasks/${encodeURIComponent(task_id)}/move`,
       authentication: {
         type: AuthenticationType.BEARER_TOKEN,
         token: authProp.access_token,

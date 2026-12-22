@@ -68,7 +68,7 @@ export const googleTasksCreateTaskAction = createAction({
 
     const request: HttpRequest = {
       method: HttpMethod.POST,
-      url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${tasks_list}/tasks`,
+      url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${encodeURIComponent(tasks_list)}/tasks`,
       authentication: {
         type: AuthenticationType.BEARER_TOKEN,
         token: authProp.access_token,
