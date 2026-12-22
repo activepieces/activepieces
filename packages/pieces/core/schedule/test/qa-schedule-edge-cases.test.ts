@@ -19,9 +19,9 @@ describe('QA schedule edge cases', () => {
     ]);
   });
 
-  test('every hour timezone prop is required with UTC default', () => {
+  test('every hour timezone prop is optional with UTC default', () => {
     const prop = everyHourTrigger.props.timezone;
-    expect(prop.required).toBe(true);
+    expect(prop.required).toBe(false);
     expect(prop.defaultValue).toBe('UTC');
   });
 
