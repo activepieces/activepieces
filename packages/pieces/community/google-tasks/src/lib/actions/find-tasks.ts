@@ -13,7 +13,7 @@ export const googleTasksFindTasksAction = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'List tasks in a task list (including tasks assigned to you from Docs or Chat, and tasks completed in the Google Tasks apps when completed tasks are included), filtered by due/completed/updated date ranges and status. Returns every match up to max_results (default and hard cap 1000); when more exist, truncated is true; pass next_page_token as page_token with the same filters and repeat while truncated is true. On the last page next_page_token is "#END"; passing "#END" returns no tasks without calling Google. Keep max_results at 25 or less and page: a bigger page can be shortened before you see it, while count and next_page_token still describe the whole page. The piece is otherwise write-only — call this first to find a task\'s id before completing, updating, or deleting it. Read-only.',
+      'List tasks in a task list (including tasks assigned to you from Docs or Chat, and tasks completed in the Google Tasks apps when completed tasks are included), filtered by due/completed/updated date ranges and status. Returns every match up to max_results (default and hard cap 1000; 0 or less counts as not set); when more exist, or the list is too slow to read in one call, truncated is true and the page can hold fewer tasks than max_results; pass next_page_token as page_token with the same filters and repeat while truncated is true. On the last page next_page_token is "#END"; passing "#END" returns no tasks without calling Google. Keep max_results at 25 or less and page: a bigger page can be shortened before you see it, while count and next_page_token still describe the whole page. The piece is otherwise write-only — call this first to find a task\'s id before completing, updating, or deleting it. Read-only.',
     idempotent: true,
   },
   outputSchema: googleTasksFindTasksOutputSchema,
@@ -65,7 +65,7 @@ export const googleTasksFindTasksAction = createAction({
     max_results: Property.Number({
       displayName: 'Max Results',
       description:
-        'Maximum number of tasks to return (1–1000). Leave empty to return every matching task, up to 1000.',
+        'Most tasks to return, 1–1000. Empty or 0 returns every match, up to 1000.',
       required: false,
     }),
     page_token: Property.ShortText({
@@ -113,6 +113,7 @@ export const googleTasksFindTasksAction = createAction({
       params,
       limit,
       startPageToken,
+      deadlineMs: Date.now() + FIND_BUDGET_MS,
     });
 
     return {
@@ -125,4 +126,5 @@ export const googleTasksFindTasksAction = createAction({
 });
 
 const MAX_TASKS = 1000;
+const FIND_BUDGET_MS = 120_000;
 const END_OF_RESULTS = '#END';

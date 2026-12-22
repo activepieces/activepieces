@@ -181,17 +181,25 @@ export async function findTasks({
   params,
   limit,
   startPageToken,
+  deadlineMs,
 }: {
   auth: OAuth2PropertyValue;
   taskListId: string;
   params: Record<string, string>;
   limit: number;
   startPageToken?: string;
+  deadlineMs: number;
 }): Promise<{ tasks: Task[]; nextPageToken?: string }> {
   const tasks: Task[] = [];
   let pageToken: string | undefined = startPageToken ? startPageToken : undefined;
+  let pages = 0;
   do {
-    const response = await httpClient.sendRequest<TasksResponse>({
+    const remainingMs = deadlineMs - Date.now();
+    if (pages > 0 && (pages >= MAX_FIND_PAGES || remainingMs <= 0)) {
+      return { tasks, nextPageToken: pageToken };
+    }
+    const deadlineGoverned = pages > 0 && remainingMs <= REQUEST_TIMEOUT_MS;
+    const request: HttpRequest = {
       method: HttpMethod.GET,
       url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${encodeURIComponent(taskListId)}/tasks`,
       authentication: {
@@ -199,15 +207,20 @@ export async function findTasks({
         token: auth.access_token,
       },
       headers: { Accept: 'application/json' },
-      timeout: REQUEST_TIMEOUT_MS,
+      timeout: deadlineGoverned ? remainingMs : REQUEST_TIMEOUT_MS,
       queryParams: {
         ...params,
         maxResults: String(Math.min(MAX_PAGE_SIZE, limit - tasks.length)),
         ...(pageToken ? { pageToken } : {}),
       },
-    });
-    tasks.push(...(response.body.items ?? []));
-    pageToken = response.body.nextPageToken ? response.body.nextPageToken : undefined;
+    };
+    const sent = await sendWithinDeadline({ request, deadlineGoverned, deadlineMs });
+    if (sent === DEADLINE_REACHED) {
+      return { tasks, nextPageToken: pageToken };
+    }
+    pages += 1;
+    tasks.push(...(sent.body.items ?? []));
+    pageToken = sent.body.nextPageToken ? sent.body.nextPageToken : undefined;
   } while (pageToken && tasks.length < limit);
   return { tasks: tasks.slice(0, limit), nextPageToken: pageToken };
 }
@@ -303,4 +316,5 @@ export async function createTask(
 
 const REQUEST_TIMEOUT_MS = 20_000;
 const MAX_PAGE_SIZE = 100;
+const MAX_FIND_PAGES = 20;
 const DEADLINE_REACHED = 'deadline_reached';
