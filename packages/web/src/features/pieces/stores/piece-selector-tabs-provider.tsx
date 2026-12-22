@@ -1,7 +1,5 @@
 import { createContext, useContext, useState } from 'react';
 
-import { StepMetadataWithSuggestions } from '@/features/pieces/types';
-
 export enum PieceSelectorTabType {
   EXPLORE = 'EXPLORE',
   AI_AND_AGENTS = 'AI_AND_AGENTS',
@@ -20,8 +18,6 @@ export const PieceSelectorTabsContext = createContext({
     _customTabId?: string | null,
   ) => {},
   resetToBeforeNoneWasSelected: () => {},
-  setSelectedPieceInExplore: (_piece: StepMetadataWithSuggestions | null) => {},
-  selectedPieceInExplore: null as null | StepMetadataWithSuggestions,
 });
 
 export const PieceSelectorTabsProvider = ({
@@ -44,15 +40,11 @@ export const PieceSelectorTabsProvider = ({
       tab: initiallySelectedTab,
       customTabId: initiallySelectedCustomTabId,
     });
-  const [selectedPieceInExplore, setSelectedPieceInExplore] =
-    useState<StepMetadataWithSuggestions | null>(null);
   return (
     <PieceSelectorTabsContext.Provider
       value={{
         selectedTab,
         selectedCustomTabId,
-        setSelectedPieceInExplore,
-        selectedPieceInExplore,
         setSelectedTab: (
           tab: PieceSelectorTabType,
           customTabId: string | null = null,

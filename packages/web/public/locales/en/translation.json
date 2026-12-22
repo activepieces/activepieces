@@ -1897,6 +1897,7 @@
   "Access ended. The client will ask to sign in again.": "Access ended. The client will ask to sign in again.",
   "pieceDestructiveActionCount": "{count, plural, =1 {1 destructive} other {# destructive}}",
   "pieceActionCount": "{count, plural, =1 {1 action} other {# actions}}",
+  "pieceTriggerCount": "{count, plural, =1 {1 trigger} other {# triggers}}",
   "Can delete or overwrite data in {pieceName}.": "Can delete or overwrite data in {pieceName}.",
   "No piece or action matches your search.": "No piece or action matches your search.",
   "No pieces are reachable in this project.": "No pieces are reachable in this project.",

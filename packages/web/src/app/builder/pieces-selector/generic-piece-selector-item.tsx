@@ -1,18 +1,18 @@
 import { FlowActionType, FlowTriggerType } from '@activepieces/shared';
 
-import { CardListItem } from '@/components/custom/card-list';
+import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { Badge } from '@/components/ui/badge';
 import {
   PieceIcon,
   PieceSelectorItem,
   StepMetadataWithSuggestions,
-  PIECE_SELECTOR_ELEMENTS_HEIGHTS,
 } from '@/features/pieces';
 import { ACTION_CLASSIFICATION_BADGES } from '@/features/pieces/utils/action-classification';
 import { cn } from '@/lib/utils';
+
 type GenericActionOrTriggerItemProps = {
   item: PieceSelectorItem;
-  hidePieceIconAndDescription: boolean;
+  layout: 'nested' | 'pane' | 'with-icon';
   stepMetadataWithSuggestions: StepMetadataWithSuggestions;
   onClick: () => void;
 };
@@ -37,69 +37,49 @@ const getPieceSelectorItemInfo = (item: PieceSelectorItem) => {
 
 const GenericActionOrTriggerItem = ({
   item,
-  hidePieceIconAndDescription,
+  layout,
   stepMetadataWithSuggestions,
   onClick,
 }: GenericActionOrTriggerItemProps) => {
-  // we add this style because we hide the piece icon when they are in a virtualized list
-  const style = hidePieceIconAndDescription
-    ? {
-        height: `${PIECE_SELECTOR_ELEMENTS_HEIGHTS.ACTION_OR_TRIGGER_ITEM_HEIGHT}px`,
-        maxHeight: `${PIECE_SELECTOR_ELEMENTS_HEIGHTS.ACTION_OR_TRIGGER_ITEM_HEIGHT}px`,
-      }
-    : {
-        minHeight: '54px',
-      };
   const pieceSelectorItemInfo = getPieceSelectorItemInfo(item);
+  const description = pieceSelectorItemInfo.description.endsWith('.')
+    ? pieceSelectorItemInfo.description.slice(0, -1)
+    : pieceSelectorItemInfo.description;
   return (
-    <CardListItem
-      className="p-2 w-full"
+    <div
+      className={cn(
+        'flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-lg px-2 transition-colors duration-(--dur-micro) ease-(--ease-ap-out) hover:bg-gray-3',
+        layout === 'nested' ? 'h-12 pl-10.75' : 'py-2',
+      )}
       onClick={onClick}
-      style={style}
       data-testid={`action-or-trigger-${pieceSelectorItemInfo.displayName}`}
     >
-      <div className="flex gap-3 items-center w-full min-w-0">
-        <div
-          className={cn({
-            'opacity-0': hidePieceIconAndDescription,
-          })}
-        >
-          <PieceIcon
-            logoUrl={stepMetadataWithSuggestions.logoUrl}
-            displayName={stepMetadataWithSuggestions.displayName}
-            showTooltip={false}
-            size={'sm'}
-          />
+      {layout === 'with-icon' && (
+        <PieceIcon
+          logoUrl={stepMetadataWithSuggestions.logoUrl}
+          displayName={stepMetadataWithSuggestions.displayName}
+          showTooltip={false}
+          size="xs"
+        />
+      )}
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate text-sm text-gray-12">
+            {pieceSelectorItemInfo.displayName}
+          </span>
+          {pieceSelectorItemInfo.classification && (
+            <Badge variant="secondary" className="font-normal">
+              {ACTION_CLASSIFICATION_BADGES[
+                pieceSelectorItemInfo.classification
+              ].label()}
+            </Badge>
+          )}
         </div>
-        <div className="flex flex-col gap-0.5 min-w-0">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <div
-              className={cn('text-sm', {
-                truncate: hidePieceIconAndDescription,
-              })}
-            >
-              {pieceSelectorItemInfo.displayName}
-            </div>
-            {pieceSelectorItemInfo.classification && (
-              <Badge variant="secondary" className="font-normal">
-                {ACTION_CLASSIFICATION_BADGES[
-                  pieceSelectorItemInfo.classification
-                ].label()}
-              </Badge>
-            )}
-          </div>
-          <div
-            className={cn('text-xs text-gray-11', {
-              truncate: hidePieceIconAndDescription,
-            })}
-          >
-            {pieceSelectorItemInfo.description.endsWith('.')
-              ? pieceSelectorItemInfo.description.slice(0, -1)
-              : pieceSelectorItemInfo.description}
-          </div>
-        </div>
+        <TextWithTooltip tooltipMessage={description}>
+          <div className="truncate text-xs text-gray-11">{description}</div>
+        </TextWithTooltip>
       </div>
-    </CardListItem>
+    </div>
   );
 };
 
