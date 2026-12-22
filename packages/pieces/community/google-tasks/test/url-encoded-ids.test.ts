@@ -36,10 +36,6 @@ const cases: { name: string, list: string, task: string, listPart: string, taskP
     { name: 'normal id', list: 'MTIzNDU2Nzg5', task: 'dGFzay0x_AB-c', listPart: 'MTIzNDU2Nzg5', taskPart: 'dGFzay0x_AB-c' },
 ]
 
-async function runAction({ action, propsValue }: { action: { run: (ctx: never) => Promise<unknown> }, propsValue: Record<string, unknown> }): Promise<void> {
-    await action.run({ ...createMockActionContext({ propsValue }), auth } as never)
-}
-
 describe('task list and task ids are URL-encoded in every request path', () => {
     beforeEach(() => {
         urls.length = 0
@@ -52,20 +48,20 @@ describe('task list and task ids are URL-encoded in every request path', () => {
 
     it.each(cases)('task endpoints ($name)', async ({ list, task, listPart, taskPart }) => {
         const taskUrl = `https://tasks.googleapis.com/tasks/v1/lists/${listPart}/tasks/${taskPart}`
-        await runAction({ action: googleTasksGetTaskAction, propsValue: { tasks_list: list, task_id: task } })
-        await runAction({ action: googleTasksUpdateTaskAction, propsValue: { tasks_list: list, task_id: task, title: 'T' } })
-        await runAction({ action: googleTasksCompleteTaskAction, propsValue: { tasks_list: list, task_id: task } })
-        await runAction({ action: googleTasksDeleteTaskAction, propsValue: { tasks_list: list, task_id: task } })
-        await runAction({ action: googleTasksMoveTaskAction, propsValue: { tasks_list: list, task_id: task } })
+        await googleTasksGetTaskAction.run({ ...createMockActionContext<typeof googleTasksGetTaskAction.props>({ propsValue: { tasks_list: list, task_id: task } }), auth })
+        await googleTasksUpdateTaskAction.run({ ...createMockActionContext<typeof googleTasksUpdateTaskAction.props>({ propsValue: { tasks_list: list, task_id: task, title: 'T' } }), auth })
+        await googleTasksCompleteTaskAction.run({ ...createMockActionContext<typeof googleTasksCompleteTaskAction.props>({ propsValue: { tasks_list: list, task_id: task } }), auth })
+        await googleTasksDeleteTaskAction.run({ ...createMockActionContext<typeof googleTasksDeleteTaskAction.props>({ propsValue: { tasks_list: list, task_id: task } }), auth })
+        await googleTasksMoveTaskAction.run({ ...createMockActionContext<typeof googleTasksMoveTaskAction.props>({ propsValue: { tasks_list: list, task_id: task } }), auth })
         expect(urls.map((u) => u.split('?')[0])).toEqual([taskUrl, taskUrl, taskUrl, taskUrl, `${taskUrl}/move`])
     })
 
     it.each(cases)('list endpoints ($name)', async ({ list, listPart }) => {
         const listUrl = `https://tasks.googleapis.com/tasks/v1/lists/${listPart}`
-        await runAction({ action: googleTasksCreateTaskAction, propsValue: { tasks_list: list, title: 'T' } })
-        await runAction({ action: googleTasksAddNewTaskAction, propsValue: { tasks_list: list, title: 'T', completed: false } })
-        await runAction({ action: googleTasksFindTasksAction, propsValue: { tasks_list: list, show_completed: true, show_hidden: false } })
-        await runAction({ action: googleTasksClearCompletedTasksAction, propsValue: { tasks_list: list } })
+        await googleTasksCreateTaskAction.run({ ...createMockActionContext<typeof googleTasksCreateTaskAction.props>({ propsValue: { tasks_list: list, title: 'T' } }), auth })
+        await googleTasksAddNewTaskAction.run({ ...createMockActionContext<typeof googleTasksAddNewTaskAction.props>({ propsValue: { tasks_list: list, title: 'T', completed: false } }), auth })
+        await googleTasksFindTasksAction.run({ ...createMockActionContext<typeof googleTasksFindTasksAction.props>({ propsValue: { tasks_list: list, show_completed: true, show_hidden: false } }), auth })
+        await googleTasksClearCompletedTasksAction.run({ ...createMockActionContext<typeof googleTasksClearCompletedTasksAction.props>({ propsValue: { tasks_list: list } }), auth })
         expect(urls.map((u) => u.split('?')[0])).toEqual([`${listUrl}/tasks`, `${listUrl}/tasks`, `${listUrl}/tasks`, `${listUrl}/clear`])
     })
 })
