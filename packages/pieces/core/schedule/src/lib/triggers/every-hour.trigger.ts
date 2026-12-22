@@ -36,7 +36,7 @@ export const everyHourTrigger = createTrigger({
       options: {
         options: timezoneOptions,
       },
-      required: true,
+      required: false,
       defaultValue: 'UTC',
     }),
     run_on_weekends: Property.Checkbox({
