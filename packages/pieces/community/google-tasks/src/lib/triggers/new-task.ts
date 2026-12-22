@@ -60,8 +60,7 @@ export const newTaskTrigger = createTrigger({
     }),
     include_assigned: Property.Checkbox({
       displayName: 'Include tasks assigned from Docs or Chat',
-      description:
-        'Also run the flow for tasks assigned to you in Google Docs or Chat. Off unless ticked.',
+      description: 'Also run the flow for tasks assigned to you in Docs or Chat.',
       required: false,
       defaultValue: false,
     }),
