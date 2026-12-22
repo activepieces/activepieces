@@ -7,7 +7,7 @@ import { googleTasksFindTasksAction } from '../src/lib/actions/find-tasks'
 type FakeTask = { kind: 'tasks#task', id: string, title: string, status: 'needsAction', updated: string }
 const tasks: FakeTask[] = []
 const calls: URL[] = []
-const fake = { emptyPagesBefore: 0, msPerRequest: 0 }
+const fake: { emptyPagesBefore: number, msPerRequest: number, timeoutOnToken?: string } = { emptyPagesBefore: 0, msPerRequest: 0 }
 
 function json({ body }: { body: unknown }): Response {
     return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
@@ -31,6 +31,9 @@ function installFetch(): void {
         const url = new URL(typeof input === 'string' || input instanceof URL ? String(input) : input.url)
         calls.push(url)
         vi.setSystemTime(Date.now() + fake.msPerRequest)
+        if (fake.timeoutOnToken !== undefined && (url.searchParams.get('pageToken') ?? '') === fake.timeoutOnToken) {
+            throw new DOMException('This operation was aborted', 'AbortError')
+        }
         if (url.host === 'tasks.googleapis.com' && /^\/tasks\/v1\/lists\/[^/]+\/tasks$/.test(url.pathname)) {
             return listTasks({ url })
         }
@@ -80,7 +83,7 @@ async function pageToEnd({ maxResults }: { maxResults?: number }) {
 
 describe('Find Tasks stops paging at a page cap and a time budget', () => {
     beforeEach(() => {
-        tasks.length = 0; calls.length = 0; fake.emptyPagesBefore = 0; fake.msPerRequest = 0
+        tasks.length = 0; calls.length = 0; fake.emptyPagesBefore = 0; fake.msPerRequest = 0; fake.timeoutOnToken = undefined
         installFetch()
         vi.useFakeTimers({ toFake: ['Date'] })
         vi.setSystemTime(Date.parse('2026-12-22T10:00:00.000Z'))
@@ -130,6 +133,24 @@ describe('Find Tasks stops paging at a page cap and a time budget', () => {
         expect(first.truncated).toBe(true)
         expect(first.next_page_token).not.toBe('#END')
         expect(first.next_page_token).toBe('e20')
+    })
+
+    it('a later page that times out returns the pages read with truncated true and its token, and the next call reads on', async () => {
+        seed({ count: 250 })
+        fake.timeoutOnToken = '200'
+        const first = await find({})
+        expect(first).toMatchObject({ count: 200, truncated: true, next_page_token: '200' })
+        expect(first.tasks.map((t) => t.id)).toEqual(tasks.slice(0, 200).map((t) => t.id))
+        fake.timeoutOnToken = undefined
+        const second = await find({ pageToken: first.next_page_token })
+        expect(second.tasks.map((t) => t.id)).toEqual(tasks.slice(200).map((t) => t.id))
+        expect(second).toMatchObject({ count: 50, truncated: false, next_page_token: '#END' })
+    })
+
+    it('a first page that times out fails with a message that names Google Tasks and the wait', async () => {
+        seed({ count: 10 })
+        fake.timeoutOnToken = ''
+        await expect(find({})).rejects.toThrow('Google Tasks did not answer within 20 seconds. Try the step again.')
     })
 
     it.each([0, -5, 0.5])('Max Results %s behaves like an empty Max Results', async (maxResults) => {
