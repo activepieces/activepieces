@@ -78,8 +78,8 @@ export const newSalesInvoiceTrigger = createTrigger({
   auth: bexioAuth,
   name: 'new_sales_invoice',
   classification: 'READ',
-  displayName: 'New Sales-Invoice',
-  description: 'Triggers when a Sales-Invoice is created or updated with the chosen status',
+  displayName: 'New or Updated Sales Invoice',
+  description: 'Fires when a sales invoice is created or changed.',
   aiMetadata: {
     description: 'Fires when a sales invoice is created or its updated timestamp changes in Bexio, optionally filtered to a chosen invoice status. Emits each matching invoice with its document number, contact, totals (gross, net, taxes), validity dates, and status. Use to react to new or modified customer invoices.',
   },
@@ -89,7 +89,7 @@ export const newSalesInvoiceTrigger = createTrigger({
     status_id: Property.Dropdown({
       auth: bexioAuth,
       displayName: 'Status',
-      description: 'Filter invoices by status (leave empty to trigger for all statuses)',
+      description: 'Only fire for invoices with this status. Empty: any status.',
       required: false,
       refreshers: [],
       options: async ({ auth }) => {
@@ -111,7 +111,7 @@ export const newSalesInvoiceTrigger = createTrigger({
           if (statuses.length === 0) {
             return {
               disabled: false,
-              placeholder: 'Status filter not available - will trigger for all statuses',
+              placeholder: 'No statuses found. Leave empty to fire for every status.',
               options: [],
             };
           }
@@ -126,7 +126,7 @@ export const newSalesInvoiceTrigger = createTrigger({
         } catch (error) {
           return {
             disabled: false,
-            placeholder: 'Enter status ID manually or leave empty for all statuses',
+            placeholder: 'Failed to load statuses. Leave empty to fire for every status.',
             options: [],
           };
         }
