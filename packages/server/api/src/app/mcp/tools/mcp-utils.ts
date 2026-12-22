@@ -1,5 +1,5 @@
-import { ActivepiecesError, applyFunctionToValuesSync, connectionTemplate, ErrorCode, extractMustacheTokens, isNil, isObject, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
-import { AiMetadata, OutputSchema, OutputSchemaField, PieceMetadataModel, PiecePropertyMap, PropertyType } from '@activepieces/pieces-framework'
+import { ActivepiecesError, AIProviderName, applyFunctionToValuesSync, connectionTemplate, ErrorCode, extractMustacheTokens, isNil, isObject, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
+import { AgentPieceProps, AgentProviderModel, AiMetadata, OutputSchema, OutputSchemaField, PieceMetadataModel, PiecePropertyMap, PropertyType } from '@activepieces/pieces-framework'
 import { BranchOperator, EngineResponse, EngineResponseStatus, FlowActionType, flowStructureUtil, McpServerType, McpToolResult, MISSING_AUTH_INPUT_TEXT, ProjectScopedMcpServer, PropertyExecutionType, PropertySettings, singleValueConditions, WorkerJobType } from '@activepieces/shared'
 import type { BranchedAction, Step } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
@@ -284,14 +284,18 @@ function buildPropSummaries(props: PiecePropertyMap, depth = 0): PropSummary[] {
             if (prop.defaultValue !== undefined) {
                 summary.defaultValue = prop.defaultValue
             }
-            if ((prop.type === PropertyType.STATIC_DROPDOWN || prop.type === PropertyType.STATIC_MULTI_SELECT_DROPDOWN) && 'options' in prop && prop.options?.options) {
-                summary.options = prop.options.options.map((o: { label: string, value: unknown }) => ({ label: o.label, value: o.value }))
+            const staticOptions = staticOptionsOf(prop)
+            if (!isNil(staticOptions)) {
+                summary.options = staticOptions
             }
             if (prop.type === PropertyType.DROPDOWN || prop.type === PropertyType.MULTI_SELECT_DROPDOWN) {
                 summary.note = 'Resolve with ap_resolve_property_chain. Use the returned value (ID), not label.'
             }
             if (prop.type === PropertyType.DYNAMIC) {
                 summary.note = 'DYNAMIC — call ap_get_piece_props with auth+input to resolve sub-fields.'
+            }
+            if (isAiModelProp({ propertyName: name, type: prop.type })) {
+                summary.note = AI_MODEL_VALUE_HINT
             }
             if (prop.type === PropertyType.ARRAY && 'properties' in prop && isObject(prop.properties) && depth < MAX_PROP_DEPTH) {
                 const arraySubProps: PiecePropertyMap = prop.properties
@@ -303,7 +307,16 @@ function buildPropSummaries(props: PiecePropertyMap, depth = 0): PropSummary[] {
 
 const RESOLUTION_SENTINEL = '<resolve with ap_resolve_property_chain>'
 
+const AI_MODEL_PROVIDER_EXAMPLE: AgentProviderModel = { provider: AIProviderName.OPENAI, model: 'gpt-4o' }
+
+const AI_MODEL_TIER_EXAMPLE: AgentProviderModel = { modelTierId: '<tier id>' }
+
+const AI_MODEL_VALUE_HINT = `Set it to a provider and model id from ap_list_ai_models, e.g. ${JSON.stringify(AI_MODEL_PROVIDER_EXAMPLE)}, or to ${JSON.stringify(AI_MODEL_TIER_EXAMPLE)} to use a model tier.`
+
 function exampleValueForProp(prop: PropSummary): unknown {
+    if (isAiModelProp({ propertyName: prop.name, type: prop.type })) {
+        return AI_MODEL_PROVIDER_EXAMPLE
+    }
     if (prop.options && prop.options.length > 0) {
         return prop.options[0].value
     }
@@ -327,6 +340,32 @@ function exampleValueForProp(prop: PropSummary): unknown {
         default:
             return prop.defaultValue ?? `<${prop.displayName}>`
     }
+}
+
+function isAiModelProp({ propertyName, type }: { propertyName: string, type: PropertyType }): boolean {
+    return propertyName === AgentPieceProps.AI_PROVIDER_MODEL && type === PropertyType.OBJECT
+}
+
+function staticOptionsOf(prop: PieceProperty): Array<{ label: string, value: unknown }> | undefined {
+    if ((prop.type === PropertyType.STATIC_DROPDOWN || prop.type === PropertyType.STATIC_MULTI_SELECT_DROPDOWN) && Array.isArray(prop.options?.options)) {
+        return prop.options.options.map((option) => ({ label: String(option.label), value: option.value }))
+    }
+    return undefined
+}
+
+function refreshersOf(prop: PieceProperty): string[] {
+    return 'refreshers' in prop ? prop.refreshers : []
+}
+
+function directValueHint({ propertyName, type }: { propertyName: string, type: PropertyType }): string | undefined {
+    if (RESOLVABLE_PROP_TYPES.has(type)) {
+        return undefined
+    }
+    if (isAiModelProp({ propertyName, type })) {
+        return `"${propertyName}" is the AI model picker, it has no options to look up. ${AI_MODEL_VALUE_HINT}`
+    }
+    const kind = type.toLowerCase().replace(/_/g, ' ')
+    return `"${propertyName}" is ${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind} field, it has no options to look up; pass the value directly.`
 }
 
 function buildExampleInput({ props, providedInput = {} }: { props: PropSummary[], providedInput?: Record<string, unknown> }): Record<string, unknown> {
@@ -499,8 +538,7 @@ function findResolvableProps({ props, componentProps, auth, providedInput }: Fin
         if (isNil(propDef) || !RESOLVABLE_PROP_TYPES.has(prop.type) || !('refreshers' in propDef)) {
             return false
         }
-        const refreshers = (propDef as { refreshers: string[] }).refreshers
-        return refreshers.every(r => r === 'auth' ? !!auth : providedInput[r] !== undefined)
+        return refreshersOf(propDef).every(r => r === 'auth' ? !!auth : providedInput[r] !== undefined)
     })
 }
 
@@ -820,7 +858,7 @@ async function resolveDynamicPropertySettings({ pieceName, pieceVersion, compone
         return current
     }
     const needingSchema = Object.entries(component.props).filter(([name, prop]) => {
-        const watchedKeys = [name, ...('refreshers' in prop ? prop.refreshers : [])]
+        const watchedKeys = [name, ...refreshersOf(prop)]
         const needsSchema = isNil(current[name]?.schema) || watchedKeys.some((key) => changedKeys.includes(key))
         return prop.type === PropertyType.DYNAMIC && !isNil(input[name]) && needsSchema
     })
@@ -1017,6 +1055,9 @@ export const mcpUtils = {
     keepKnownInputProps,
     buildPropSummaries,
     buildExampleInput,
+    directValueHint,
+    staticOptionsOf,
+    refreshersOf,
     buildRequiredInputs,
     flattenOutputSchemaFields,
     describeWholeOutputSchema,
@@ -1043,6 +1084,8 @@ export const mcpUtils = {
     resolveDynamicPropertySettings,
     syncContainerExecutionTypes,
     RESOLVE_TIMEOUT_MS,
+    AI_MODEL_PROVIDER_EXAMPLE,
+    AI_MODEL_TIER_EXAMPLE,
     STEP_REFERENCE_HINT,
     BATCH_ITEMS_HINT,
     BRANCH_CONDITIONS_INPUT_SCHEMA,
@@ -1055,6 +1098,8 @@ export type PropertyResolutionResult =
     | { status: 'options', options: Array<{ label: string, value: unknown }> }
     | { status: 'dynamic', props: PiecePropertyMap }
     | { status: 'failed', message: string }
+
+type PieceProperty = PiecePropertyMap[string]
 
 type FindResolvablePropsParams = {
     props: PropSummary[]

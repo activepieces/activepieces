@@ -1,4 +1,4 @@
-import { PropertyType } from '@activepieces/pieces-framework'
+import { Property, PropertyType } from '@activepieces/pieces-framework'
 import { AiRouterAction, BranchExecutionType, EmptyTrigger, FlowActionType, FlowTriggerType, PropertyExecutionType } from '@activepieces/shared'
 import { describe, expect, it } from 'vitest'
 import { mcpUtils } from '../../../../src/app/mcp/tools/mcp-utils'
@@ -599,6 +599,44 @@ describe('mcpUtils.buildExampleInput — runnable, sentinel-free once resolved',
         expect(serialized).not.toContain('resolve with')
         expect(example.channel).toBe('C123')
         expect(example.fields).toEqual({ name: '<Name>' })
+    })
+})
+
+describe('mcpUtils — the AI model picker (aiProviderModel)', () => {
+    const aiModelProp = { type: PropertyType.OBJECT, displayName: 'Model', required: true }
+
+    it('summarizes aiProviderModel with the value shape and a pointer to ap_list_ai_models', () => {
+        const [summary] = mcpUtils.buildPropSummaries({ aiProviderModel: aiModelProp })
+        expect(summary.note).toContain('{"provider":"openai","model":"gpt-4o"}')
+        expect(summary.note).toContain('{"modelTierId":"<tier id>"}')
+        expect(summary.note).toContain('ap_list_ai_models')
+    })
+
+    it('gives aiProviderModel a provider and model example, and leaves other objects as {}', () => {
+        const summaries = mcpUtils.buildPropSummaries({ aiProviderModel: aiModelProp, headers: { type: PropertyType.OBJECT, displayName: 'Headers', required: true } })
+        expect(mcpUtils.buildExampleInput({ props: summaries })).toEqual({ aiProviderModel: { provider: 'openai', model: 'gpt-4o' }, headers: {} })
+        expect(summaries[1].note).toBeUndefined()
+    })
+
+    it('has no direct-value hint for fields that load options, and a type-specific one for the rest', () => {
+        expect(mcpUtils.directValueHint({ propertyName: 'channel', type: PropertyType.DROPDOWN })).toBeUndefined()
+        expect(mcpUtils.directValueHint({ propertyName: 'fields', type: PropertyType.DYNAMIC })).toBeUndefined()
+        expect(mcpUtils.directValueHint({ propertyName: 'spreadsheet_id', type: PropertyType.SHORT_TEXT })).toBe('"spreadsheet_id" is a short text field, it has no options to look up; pass the value directly.')
+        expect(mcpUtils.directValueHint({ propertyName: 'aiProviderModel', type: PropertyType.OBJECT })).toContain('AI model picker')
+        expect(mcpUtils.directValueHint({ propertyName: 'payload', type: PropertyType.OBJECT })).toContain('an object field')
+    })
+})
+
+describe('mcpUtils.staticOptionsOf — old piece metadata', () => {
+    it('skips a static dropdown stored without its options instead of throwing', () => {
+        const withoutList = Property.StaticDropdown({ displayName: 'Mode', required: false, options: { options: [{ label: 'Fast', value: 'fast' }] } })
+        Reflect.deleteProperty(withoutList.options, 'options')
+        const withoutState = Property.StaticDropdown({ displayName: 'Mode', required: false, options: { options: [] } })
+        Reflect.deleteProperty(withoutState, 'options')
+
+        expect(mcpUtils.staticOptionsOf(withoutList)).toBeUndefined()
+        expect(mcpUtils.staticOptionsOf(withoutState)).toBeUndefined()
+        expect(mcpUtils.buildPropSummaries({ mode: withoutList })[0].options).toBeUndefined()
     })
 })
 
