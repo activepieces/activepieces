@@ -168,11 +168,13 @@ describe('Tables v2 routes', () => {
 
             const updated = await ctx.post('/v1/tables-v2/orders/fields/status', {
                 type: FieldType.STATIC_DROPDOWN,
-                options: [
-                    { id: done.id, value: 'Open', color: ColorName.GREEN },
-                    { id: open.id, value: 'Done' },
-                    { value: 'Waiting' },
-                ],
+                settings: {
+                    options: [
+                        { id: done.id, value: 'Open', color: ColorName.GREEN },
+                        { id: open.id, value: 'Done' },
+                        { value: 'Waiting' },
+                    ],
+                },
             }, { query })
             const records = (await ctx.post('/v1/tables-v2/orders/records/list', {}, { query })).json().data
             const withStatus = await ctx.post('/v1/tables-v2/orders/records/count', { filters: { operator: 'and', items: [{ fieldExternalId: 'status', operator: TableV2FilterOperator.EXISTS }] } }, { query })
@@ -196,9 +198,9 @@ describe('Tables v2 routes', () => {
             const [open] = created.json().options
 
             const createdWithCaseDuplicate = await ctx.post('/v1/tables-v2/orders/fields', { name: 'Size', type: FieldType.STATIC_DROPDOWN, externalId: 'size', settings: { options: ['Big', 'big'] } }, { query })
-            const sameValue = await ctx.post('/v1/tables-v2/orders/fields/status', { type: FieldType.STATIC_DROPDOWN, options: [{ value: 'Open' }, { value: 'Open' }] }, { query })
-            const caseDuplicate = await ctx.post('/v1/tables-v2/orders/fields/status', { type: FieldType.STATIC_DROPDOWN, options: [{ id: open.id, value: 'Open' }, { value: ' OPEN ' }] }, { query })
-            const ownCase = await ctx.post('/v1/tables-v2/orders/fields/status', { type: FieldType.STATIC_DROPDOWN, options: [{ id: open.id, value: 'open' }] }, { query })
+            const sameValue = await ctx.post('/v1/tables-v2/orders/fields/status', { type: FieldType.STATIC_DROPDOWN, settings: { options: [{ value: 'Open' }, { value: 'Open' }] } }, { query })
+            const caseDuplicate = await ctx.post('/v1/tables-v2/orders/fields/status', { type: FieldType.STATIC_DROPDOWN, settings: { options: [{ id: open.id, value: 'Open' }, { value: ' OPEN ' }] } }, { query })
+            const ownCase = await ctx.post('/v1/tables-v2/orders/fields/status', { type: FieldType.STATIC_DROPDOWN, settings: { options: [{ id: open.id, value: 'open' }] } }, { query })
 
             for (const refused of [createdWithCaseDuplicate, sameValue, caseDuplicate]) {
                 expect(refused.statusCode).toBe(StatusCodes.BAD_REQUEST)
@@ -214,7 +216,7 @@ describe('Tables v2 routes', () => {
             await ctx.post('/v1/tables-v2', { name: 'Orders', externalId: 'orders' }, { query })
             await ctx.post('/v1/tables-v2/orders/fields', { name: 'Status', type: FieldType.STATIC_DROPDOWN, externalId: 'status', settings: { options: ['Open'] } }, { query })
 
-            const hexColour = await ctx.post('/v1/tables-v2/orders/fields/status', { type: FieldType.STATIC_DROPDOWN, options: [{ value: 'Open', color: '#ff0000' }] }, { query })
+            const hexColour = await ctx.post('/v1/tables-v2/orders/fields/status', { type: FieldType.STATIC_DROPDOWN, settings: { options: [{ value: 'Open', color: '#ff0000' }] } }, { query })
 
             expect(hexColour.statusCode).toBe(StatusCodes.BAD_REQUEST)
         })
@@ -224,11 +226,11 @@ describe('Tables v2 routes', () => {
             const query = { projectId: ctx.project.id }
             await ctx.post('/v1/tables-v2', { name: 'Orders', externalId: 'orders' }, { query })
             await ctx.post('/v1/tables-v2/orders/fields', { name: 'Status', type: FieldType.STATIC_DROPDOWN, externalId: 'status', settings: { options: ['Open'] } }, { query })
-            const coloured = await ctx.post('/v1/tables-v2/orders/fields/status', { type: FieldType.STATIC_DROPDOWN, options: [{ value: 'Open', color: ColorName.RED }] }, { query })
+            const coloured = await ctx.post('/v1/tables-v2/orders/fields/status', { type: FieldType.STATIC_DROPDOWN, settings: { options: [{ value: 'Open', color: ColorName.RED }] } }, { query })
             const [open] = coloured.json().options
 
-            const renamed = await ctx.post('/v1/tables-v2/orders/fields/status', { type: FieldType.STATIC_DROPDOWN, options: [{ id: open.id, value: 'Opened' }, { value: 'Closed' }] }, { query })
-            const cleared = await ctx.post('/v1/tables-v2/orders/fields/status', { type: FieldType.STATIC_DROPDOWN, options: [{ id: open.id, value: 'Opened', color: null }] }, { query })
+            const renamed = await ctx.post('/v1/tables-v2/orders/fields/status', { type: FieldType.STATIC_DROPDOWN, settings: { options: [{ id: open.id, value: 'Opened' }, { value: 'Closed' }] } }, { query })
+            const cleared = await ctx.post('/v1/tables-v2/orders/fields/status', { type: FieldType.STATIC_DROPDOWN, settings: { options: [{ id: open.id, value: 'Opened', color: null }] } }, { query })
 
             expect(renamed.json().options).toEqual([{ id: open.id, value: 'Opened', color: ColorName.RED }, { id: expect.any(String), value: 'Closed', color: null }])
             expect(cleared.json().options).toEqual([{ id: open.id, value: 'Opened', color: null }])
@@ -242,9 +244,9 @@ describe('Tables v2 routes', () => {
             const other = await ctx.post('/v1/tables-v2/orders/fields', { name: 'Size', type: FieldType.STATIC_DROPDOWN, externalId: 'size', settings: { options: ['S'] } }, { query })
             await ctx.post('/v1/tables-v2/orders/fields', { name: 'Status', type: FieldType.STATIC_DROPDOWN, externalId: 'status', settings: { options: ['Open'] } }, { query })
 
-            const wrongType = await ctx.post('/v1/tables-v2/orders/fields/name', { type: FieldType.STATIC_DROPDOWN, options: [{ value: 'A' }] }, { query })
+            const wrongType = await ctx.post('/v1/tables-v2/orders/fields/name', { type: FieldType.STATIC_DROPDOWN, settings: { options: [{ value: 'A' }] } }, { query })
             const noType = await ctx.post('/v1/tables-v2/orders/fields/name', { name: 'Full name' }, { query })
-            const foreignOption = await ctx.post('/v1/tables-v2/orders/fields/status', { type: FieldType.STATIC_DROPDOWN, options: [{ id: other.json().options[0].id, value: 'S' }] }, { query })
+            const foreignOption = await ctx.post('/v1/tables-v2/orders/fields/status', { type: FieldType.STATIC_DROPDOWN, settings: { options: [{ id: other.json().options[0].id, value: 'S' }] } }, { query })
 
             expect(wrongType.statusCode).toBe(StatusCodes.CONFLICT)
             expect(noType.statusCode).toBe(StatusCodes.BAD_REQUEST)

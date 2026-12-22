@@ -30,7 +30,7 @@ function isStaticDropdownFieldRequest(
   return (
     field.type === FieldType.STATIC_DROPDOWN &&
     request.type === FieldType.STATIC_DROPDOWN &&
-    !isNil(request.options)
+    !isNil(request.settings?.options)
   );
 }
 
@@ -40,12 +40,14 @@ function reordersOptions(fieldUpdate: FieldUpdate): boolean {
   }
   const { field, request } = fieldUpdate;
   const keptIds = new Set(
-    request.options.flatMap((option) => (isNil(option.id) ? [] : [option.id])),
+    request.settings.options.flatMap((option) =>
+      isNil(option.id) ? [] : [option.id],
+    ),
   );
   const orderBefore = field.options
     .map((option) => option.id)
     .filter((id) => keptIds.has(id));
-  const orderAfter = request.options.flatMap((option) =>
+  const orderAfter = request.settings.options.flatMap((option) =>
     isNil(option.id) || !orderBefore.includes(option.id) ? [] : [option.id],
   );
   return orderBefore.some((id, index) => orderAfter[index] !== id);
@@ -70,8 +72,8 @@ function didOptionsGetAddedDeletedOrRenamed(fieldUpdate: FieldUpdate): boolean {
     field.options.map((option) => [option.id, option.value]),
   );
   return (
-    request.options.length !== field.options.length ||
-    request.options.some(
+    request.settings.options.length !== field.options.length ||
+    request.settings.options.some(
       (option) =>
         isNil(option.id) || currentNameById.get(option.id) !== option.value,
     )
@@ -86,7 +88,7 @@ function findRenamedOrDeletedOptionNames(
   }
   const { field, request } = fieldUpdate;
   const requestOptionsNamesByIdMap = new Map(
-    request.options.flatMap((option) =>
+    request.settings.options.flatMap((option) =>
       isNil(option.id) ? [] : [[option.id, option.value]],
     ),
   );
@@ -131,7 +133,7 @@ function applyFieldUpdateRequest(
   return {
     ...field,
     ...nameAndDescription,
-    options: request.options.flatMap((option) =>
+    options: request.settings.options.flatMap((option) =>
       isNil(option.id)
         ? []
         : [{ id: option.id, value: option.value, color: option.color ?? null }],
@@ -150,11 +152,12 @@ function buildUndoFieldUpdateRequest({
       : { description: field.description ?? null };
   switch (field.type) {
     case FieldType.STATIC_DROPDOWN: {
-      const options =
-        request.type === FieldType.STATIC_DROPDOWN && !isNil(request.options)
-          ? { options: field.options }
+      const settings =
+        request.type === FieldType.STATIC_DROPDOWN &&
+        !isNil(request.settings?.options)
+          ? { settings: { options: field.options } }
           : {};
-      return { type: field.type, ...name, ...description, ...options };
+      return { type: field.type, ...name, ...description, ...settings };
     }
     case FieldType.TEXT:
     case FieldType.NUMBER:
@@ -192,18 +195,19 @@ export type FieldMove = {
 
 type StaticDropdownFieldUpdate = {
   field: Extract<TableV2FieldResponse, { type: FieldType.STATIC_DROPDOWN }>;
-  request: Extract<
-    UpdateTableV2FieldRequest,
-    { type: FieldType.STATIC_DROPDOWN }
-  > & {
-    options: NonNullable<
-      Extract<
-        UpdateTableV2FieldRequest,
-        { type: FieldType.STATIC_DROPDOWN }
-      >['options']
-    >;
+  request: StaticDropdownFieldUpdateRequest & {
+    settings: {
+      options: NonNullable<
+        NonNullable<StaticDropdownFieldUpdateRequest['settings']>['options']
+      >;
+    };
   };
 };
+
+type StaticDropdownFieldUpdateRequest = Extract<
+  UpdateTableV2FieldRequest,
+  { type: FieldType.STATIC_DROPDOWN }
+>;
 
 type IsSortedByParams = {
   queryKey: readonly unknown[];
