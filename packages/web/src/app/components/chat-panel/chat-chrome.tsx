@@ -150,7 +150,9 @@ function ChatPane({
         }
         if (railed) {
           onRailOpenChange(!railOpen);
-          if (!railOpen) requestAnimationFrame(focusRailSearch);
+          if (!railOpen) {
+            requestAnimationFrame(() => chatDom.historyList()?.focus());
+          }
           return;
         }
         setHistoryOpen(false);
@@ -401,14 +403,6 @@ function LayoutMenu() {
       </DropdownMenuContent>
     </DropdownMenu>
   );
-}
-
-function focusRailSearch() {
-  document
-    .querySelector<HTMLElement>(
-      '[data-chat-rail] input, [data-chat-rail] li button',
-    )
-    ?.focus();
 }
 
 function RailToggle({

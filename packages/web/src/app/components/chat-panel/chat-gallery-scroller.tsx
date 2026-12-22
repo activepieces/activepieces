@@ -150,23 +150,26 @@ function useReturnToChat({
 
   useEffect(() => {
     if (!galleryActive) return;
-    let focusComposer = false;
+    let landing: (() => HTMLElement | null) | null = null;
     const onKey = (event: KeyboardEvent) => {
       const shortcut = chatDom.shortcutOf(event);
       if (shortcut === null) return;
-      focusComposer = shortcut !== 'history';
+      landing =
+        shortcut === 'history' && !chatDom.historyList()
+          ? chatDom.historyList
+          : chatDom.composer;
       latestShowChat.current();
     };
     const unsubscribe = useChatPanel.subscribe((state, previous) => {
       if (state.newChatToken === previous.newChatToken) return;
-      focusComposer = true;
+      landing = chatDom.composer;
       latestShowChat.current();
     });
-    window.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, { capture: true });
     return () => {
-      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onKey, { capture: true });
       unsubscribe();
-      if (focusComposer) chatDom.composer()?.focus({ preventScroll: true });
+      landing?.()?.focus({ preventScroll: true });
     };
   }, [galleryActive]);
 }

@@ -3,7 +3,8 @@
  */
 import { TemplateTelemetryEventType } from '@activepieces/shared';
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -28,12 +29,31 @@ vi.mock('@/app/components/chat-panel/follow-along-controller', () => ({
 vi.mock('@/app/components/chat-panel/chat-chrome', () => ({
   ChatChrome: () => {
     const [draft, setDraft] = useState('');
+    const [historyOpen, setHistoryOpen] = useState(false);
+    useEffect(() => {
+      const onKey = (event: KeyboardEvent) => {
+        if (event.key === 'h') {
+          flushSync(() => setHistoryOpen((open) => !open));
+        }
+      };
+      document.addEventListener('keydown', onKey);
+      return () => document.removeEventListener('keydown', onKey);
+    }, []);
     return (
-      <textarea
-        data-chat-composer=""
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-      />
+      <>
+        {historyOpen && (
+          <ul data-chat-rail="">
+            <li>
+              <button>Old chat</button>
+            </li>
+          </ul>
+        )}
+        <textarea
+          data-chat-composer=""
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+        />
+      </>
     );
   },
 }));
@@ -165,7 +185,28 @@ describe('ChatPanel with the template gallery', () => {
     expect(galleryActive()).toBe('false');
     expect(composer.matches(':focus')).toBe(true);
   });
+
+  it('the history shortcut goes back up to the list it opens, or to the composer when it closes it', async () => {
+    openApp('/chat');
+    const composer = await screen.findByRole('textbox');
+    scrollTo('gallery');
+
+    fireEvent.keyDown(document.body, HISTORY_KEYS);
+
+    expect(galleryActive()).toBe('false');
+    expect(
+      screen.getByRole('button', { name: 'Old chat' }).matches(':focus'),
+    ).toBe(true);
+
+    scrollTo('gallery');
+    fireEvent.keyDown(document.body, HISTORY_KEYS);
+
+    expect(galleryActive()).toBe('false');
+    expect(composer.matches(':focus')).toBe(true);
+  });
 });
+
+const HISTORY_KEYS = { key: 'h', metaKey: true, shiftKey: true };
 
 function openApp(path: string) {
   const router = createMemoryRouter(
