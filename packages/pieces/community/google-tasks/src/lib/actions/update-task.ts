@@ -99,6 +99,8 @@ export const googleTasksUpdateTaskAction = createAction({
     }
     if (status === TaskStatus.NEEDS_ACTION || status === TaskStatus.COMPLETED) {
       patch.status = status;
+    } else if (status !== undefined && status !== null && status !== '') {
+      throw new Error(`Unknown Status "${status}". Use "needsAction" or "completed".`);
     }
 
     const response = await httpClient.sendRequest<Task>({

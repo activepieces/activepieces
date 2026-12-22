@@ -74,9 +74,10 @@ const T0 = Date.parse('2026-09-01T10:00:00.000Z')
 const min = (n: number) => T0 + n * 60_000
 const iso = (ms: number) => new Date(ms).toISOString()
 
-function ctx({ runOn }: { runOn: string }) {
+function ctx({ runOn, isRepublish = false }: { runOn: string, isRepublish?: boolean }) {
     return {
         ...createMockPollingTriggerContext<typeof newTaskTrigger.props>({ propsValue: { tasks_list: 'list-1', run_on: runOn, info: undefined } }),
+        isRepublish,
         store: {
             put: async <T>(k: string, v: T) => { storeData.set(k, JSON.stringify(v)); return v },
             get: async <T>(k: string): Promise<T | null> => {
@@ -123,6 +124,26 @@ describe('PIE-1340 New Task never fires for tasks assigned to the user', () => {
         tasks[0].title = 'Old from Doc (edited)'
         tasks[0].updated = iso(min(3))
         vi.setSystemTime(min(5))
+        expect(await trigger.run(ctx({ runOn: 'new_only' }))).toEqual([])
+    })
+
+    it('after an upgrade, an assigned task that existed before does not fire when edited, and a new task still fires (Run on = new_only)', async () => {
+        vi.setSystemTime(min(0))
+        await trigger.onEnable(ctx({ runOn: 'new_only' }))
+        const stored = JSON.parse(storeData.get('new_task_state') ?? '{}')
+        Reflect.deleteProperty(stored, 'assignedSeen')
+        stored.seen = ''
+        storeData.set('new_task_state', JSON.stringify(stored))
+        vi.setSystemTime(min(2))
+        await trigger.onEnable(ctx({ runOn: 'new_only', isRepublish: true }))
+        tasks.unshift({ kind: 'tasks#task', id: 'new-plain', title: 'New', status: 'needsAction', updated: iso(min(6)) })
+        vi.setSystemTime(min(7))
+        expect(await trigger.run(ctx({ runOn: 'new_only' }))).toEqual([])
+        tasks[1].title = 'Old from Doc (edited)'
+        tasks[1].updated = iso(min(8))
+        vi.setSystemTime(min(10))
+        expect(ids(await trigger.run(ctx({ runOn: 'new_only' })))).toEqual(['new-plain'])
+        vi.setSystemTime(min(15))
         expect(await trigger.run(ctx({ runOn: 'new_only' }))).toEqual([])
     })
 

@@ -74,9 +74,10 @@ const T0 = Date.parse('2026-09-01T10:00:00.000Z')
 const min = (n: number) => T0 + n * 60_000
 const iso = (ms: number) => new Date(ms).toISOString()
 
-function ctx({ runOn }: { runOn: string }) {
+function ctx({ runOn, isRepublish = false }: { runOn: string, isRepublish?: boolean }) {
     return {
         ...createMockPollingTriggerContext<typeof newTaskTrigger.props>({ propsValue: { tasks_list: 'list-1', run_on: runOn, info: undefined } }),
+        isRepublish,
         store: {
             put: async <T>(k: string, v: T) => { storeData.set(k, JSON.stringify(v)); return v },
             get: async <T>(k: string): Promise<T | null> => {
@@ -112,9 +113,9 @@ async function find(props: { max_results?: number, page_token?: string, show_com
     })
 }
 
-async function update(props: Record<string, unknown>) {
+async function update(props: { tasks_list?: string, task_id?: string, title?: string, notes?: string, due?: string, status?: string, clear_notes?: boolean, clear_due?: boolean }) {
     return googleTasksUpdateTaskAction.run({
-        ...createMockActionContext<typeof googleTasksUpdateTaskAction.props>({ propsValue: { tasks_list: 'list-1', task_id: 't-0', ...props } as never }),
+        ...createMockActionContext<typeof googleTasksUpdateTaskAction.props>({ propsValue: { tasks_list: 'list-1', task_id: 't-0', ...props } }),
         auth,
     })
 }
@@ -237,9 +238,9 @@ describe('QA probes: Update Task', () => {
         expect(calls[0].url.pathname).toBe('/tasks/v1/lists/l%2F1/tasks/x%2Fy')
     })
 
-    it('invalid status is not sent', async () => {
-        await update({ title: 'A', status: 'bogus' })
-        expect(calls[0].body).toEqual({ title: 'A' })
+    it('unknown status fails before any request', async () => {
+        await expect(update({ title: 'A', status: 'bogus' })).rejects.toThrow(/Unknown Status "bogus"/)
+        expect(calls).toHaveLength(0)
     })
 })
 
@@ -263,7 +264,7 @@ describe('QA probes: New Task multi-poll with showAssigned', () => {
         vi.setSystemTime(min(15))
         expect(await trigger.run(ctx({ runOn }))).toEqual([])
         vi.setSystemTime(min(20))
-        await trigger.onEnable({ ...ctx({ runOn }), isRepublish: true } as never)
+        await trigger.onEnable(ctx({ runOn, isRepublish: true }))
         vi.setSystemTime(min(25))
         expect(await trigger.run(ctx({ runOn }))).toEqual([])
         expect(calls.filter((c) => c.method === 'GET').every((c) => c.url.searchParams.get('showAssigned') === 'true')).toBe(true)

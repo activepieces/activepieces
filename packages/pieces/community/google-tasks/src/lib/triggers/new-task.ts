@@ -140,7 +140,8 @@ export const newTaskTrigger = createTrigger({
   async run(context) {
     const mode = resolveRunOn({ value: context.propsValue.run_on });
     const list = context.propsValue.tasks_list;
-    const state = await loadState({ store: context.store, list, mode });
+    const loaded = await loadState({ store: context.store, list, mode });
+    const state = loaded ? withAssignedBaseline({ state: loaded }) : null;
     const deadlineMs = Date.now() + POLL_BUDGET_MS;
     if (!state) {
       const lastPollMs = legacyCursorMs({ raw: await context.store.get(LEGACY_CURSOR_KEY) });
@@ -197,6 +198,17 @@ export const newTaskTrigger = createTrigger({
     return sortNewestFirst({ tasks: next.emitted });
   },
 });
+
+function withAssignedBaseline({ state }: { state: TriggerState }): TriggerState {
+  if (state.assignedSeen || state.mode !== RUN_ON_NEW_ONLY || state.pending || state.scan) {
+    return state;
+  }
+  return {
+    ...state,
+    assignedSeen: true,
+    pending: { pageToken: '', startedAtMs: state.cursorMs, seenUntilMs: state.cursorMs },
+  };
+}
 
 async function listScanPage({
   auth,
@@ -281,6 +293,7 @@ async function baselineState({
       prunedAtMs: now,
       pending: null,
       scan: null,
+      assignedSeen: true,
     };
   }
   const { tasks, complete, nextPageToken } = await getAllTasks({
@@ -306,6 +319,7 @@ async function baselineState({
       ? null
       : { pageToken: nextPageToken ?? '', startedAtMs, seenUntilMs: lastPollMs },
     scan: null,
+    assignedSeen: true,
   };
 }
 
@@ -386,6 +400,7 @@ function legacyState({ list, lastPoll }: { list: string; lastPoll: number }): Tr
     prunedAtMs: Date.now(),
     pending: null,
     scan: null,
+    assignedSeen: true,
   };
 }
 
@@ -633,6 +648,7 @@ function parseState({ raw }: { raw: unknown }): TriggerState | null {
   const prunedAtMs = Reflect.get(raw, 'prunedAtMs');
   const pending = parsePending({ raw: Reflect.get(raw, 'pending') });
   const scan = parseScan({ raw: Reflect.get(raw, 'scan') });
+  const assignedSeen = Reflect.get(raw, 'assignedSeen') === true;
   if (
     v !== STATE_VERSION ||
     (mode !== RUN_ON_NEW_ONLY && mode !== RUN_ON_NEW_AND_EDITED) ||
@@ -648,7 +664,7 @@ function parseState({ raw }: { raw: unknown }): TriggerState | null {
   ) {
     return null;
   }
-  return { v, mode, list, cursorMs, floorMs, seen, recent, prunedAtMs, pending, scan };
+  return { v, mode, list, cursorMs, floorMs, seen, recent, prunedAtMs, pending, scan, assignedSeen };
 }
 
 function parseScan({ raw }: { raw: unknown }): PollScan | null | undefined {
@@ -710,6 +726,7 @@ type TriggerState = {
   prunedAtMs: number;
   pending: PendingBaseline | null;
   scan: PollScan | null;
+  assignedSeen: boolean;
 };
 
 type PollScan = {
