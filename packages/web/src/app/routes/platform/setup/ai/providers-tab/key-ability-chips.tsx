@@ -1,11 +1,14 @@
 import {
   AI_PROVIDER_CAPABILITIES,
   AIProviderName,
+  AiProviderToolConfig,
   aiProviderUtils,
   AIProviderWithoutSensitiveData,
+  AiToolCapability,
+  AiToolConfigWithoutSensitiveData,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import { Database, Globe, Image, LucideIcon } from 'lucide-react';
+import { Database, Globe, Image, LucideIcon, Star } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import {
@@ -14,7 +17,13 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 
-export function KeyAbilityChips({ abilities }: { abilities: KeyAbility[] }) {
+export function KeyAbilityChips({
+  abilities,
+  defaults = [],
+}: {
+  abilities: KeyAbility[];
+  defaults?: KeyAbility[];
+}) {
   if (abilities.length === 0) {
     return null;
   }
@@ -32,9 +41,19 @@ export function KeyAbilityChips({ abilities }: { abilities: KeyAbility[] }) {
               >
                 <Icon className="size-3" />
                 {label}
+                {defaults.includes(ability) && (
+                  <Star
+                    className="size-3 fill-current text-warning-11"
+                    aria-label={t('Default')}
+                  />
+                )}
               </Badge>
             </TooltipTrigger>
-            <TooltipContent>{tooltip}</TooltipContent>
+            <TooltipContent>
+              {defaults.includes(ability)
+                ? t('Default for {job}', { job: label })
+                : tooltip}
+            </TooltipContent>
           </Tooltip>
         ))}
     </span>
@@ -107,8 +126,37 @@ function abilityCatalog(): {
   ];
 }
 
+function defaultsOf({
+  keyId,
+  toolConfigs,
+}: {
+  keyId: string;
+  toolConfigs: AiToolConfigWithoutSensitiveData[];
+}): KeyDefault[] {
+  return toolConfigs.flatMap((config) => {
+    const choice = AiProviderToolConfig.safeParse(config.config);
+    const ability = ABILITY_OF_JOB[config.capability];
+    const isThisKeysDefault =
+      config.isDefault &&
+      config.enabled &&
+      choice.success &&
+      choice.data.aiProviderId === keyId;
+    return isThisKeysDefault && ability !== undefined && choice.success
+      ? [{ ability, modelId: choice.data.modelId }]
+      : [];
+  });
+}
+
 const KEY_ABILITIES: KeyAbility[] = ['webSearch', 'images', 'embeddings'];
 
-export const keyAbilities = { of, ofProvider };
+const ABILITY_OF_JOB: Partial<Record<AiToolCapability, KeyAbility>> = {
+  [AiToolCapability.WEB_SEARCH]: 'webSearch',
+  [AiToolCapability.IMAGE_GENERATION]: 'images',
+  [AiToolCapability.EMBEDDINGS]: 'embeddings',
+};
+
+export const keyAbilities = { of, ofProvider, defaultsOf };
+
+export type KeyDefault = { ability: KeyAbility; modelId?: string };
 
 export type KeyAbility = 'webSearch' | 'images' | 'embeddings';

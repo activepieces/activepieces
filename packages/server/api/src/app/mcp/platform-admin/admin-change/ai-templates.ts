@@ -65,7 +65,7 @@ const CAPABILITY_NAMES: Record<AiToolCapability, string> = {
 }
 
 async function capabilityOf({ platformId, params, log }: DescribeInput) {
-    const config = await kit.found(aiToolConfigService(log).list(platformId).then((configs) => configs.find((item) => item.id === params.id)), 'Capability')
+    const config = await kit.found(aiToolConfigService(log).list({ platformId, includeSaved: true }).then((configs) => configs.find((item) => item.id === params.id)), 'Capability')
     return { config, capability: { key: CAPABILITY_NAMES[config.capability] } }
 }
 
@@ -228,7 +228,7 @@ export const aiTemplates: Record<string, AdminChangeTemplate> = {
             kit.refuse(`Nothing would change: this capability is already ${on ? 'on' : 'off'}. Tell the user it is already done.`)
         }
         return summary({
-            risk: 'setting', page: '/platform/ai/capabilities', verb: text(on ? k.verbTurnOn : k.verbTurnOff),
+            risk: 'setting', page: '/platform/ai', verb: text(on ? k.verbTurnOn : k.verbTurnOff),
             headline: text(on ? k.turnOnCapability : k.turnOffCapability, { capability }), done: text(on ? k.turnedOnCapability : k.turnedOffCapability, { capability }),
             consequences: [!on && text(k.capabilityOff)],
         })
@@ -236,7 +236,7 @@ export const aiTemplates: Record<string, AdminChangeTemplate> = {
     'DELETE /api/v1/ai-tools/:id': async (input) => {
         const { config, capability } = await capabilityOf(input)
         const fallback = config.capability !== AiToolCapability.WEB_SCRAPING
-        return summary({ risk: 'setting', page: '/platform/ai/capabilities', verb: text(k.verbReset), headline: text(k.resetCapability, { capability }), done: text(k.resetCapabilityDone, { capability }), consequences: [text(fallback ? k.capabilityBackToDefault : k.capabilityNoFallback)] })
+        return summary({ risk: 'setting', page: '/platform/ai', verb: text(k.verbReset), headline: text(k.resetCapability, { capability }), done: text(k.resetCapabilityDone, { capability }), consequences: [text(fallback ? k.capabilityBackToDefault : k.capabilityNoFallback)] })
     },
 }
 

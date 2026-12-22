@@ -1,4 +1,4 @@
-import { AiToolConfigWithoutSensitiveData, CreateAiToolConfigRequest, PrincipalType, SERVICE_KEY_SECURITY_OPENAPI, UpdateAiToolConfigRequest } from '@activepieces/shared'
+import { AiToolConfigWithoutSensitiveData, CreateAiToolConfigRequest, ListAiToolConfigsRequest, PrincipalType, SERVICE_KEY_SECURITY_OPENAPI, UpdateAiToolConfigRequest } from '@activepieces/shared'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
@@ -11,7 +11,7 @@ export const aiToolConfigController: FastifyPluginAsyncZod = async (app) => {
     app.addHook('onRoute', platformAdminApi.page('admin-guide/guides/ai-capabilities'))
     app.get('/', ListAiToolConfigs, async (request) => {
         const platformId = request.principal.platform.id
-        return aiToolConfigService(app.log).list(platformId)
+        return aiToolConfigService(app.log).list({ platformId, includeSaved: request.query.include === 'saved' })
     })
     app.post('/', UpsertAiToolConfig, async (request) => {
         const platformId = request.principal.platform.id
@@ -38,7 +38,8 @@ const ListAiToolConfigs = {
     schema: {
         tags: ['ai-capabilities'],
         security: [SERVICE_KEY_SECURITY_OPENAPI],
-        description: 'List the configured AI capabilities (web search, web scraping, image generation, embeddings). Secrets are never returned.',
+        description: 'List the configured AI capabilities (web search, web scraping, image generation, embeddings): the default of each one, plus the saved service keys when include=saved. Secrets are never returned.',
+        querystring: ListAiToolConfigsRequest,
         response: {
             [StatusCodes.OK]: z.array(AiToolConfigWithoutSensitiveData),
         },

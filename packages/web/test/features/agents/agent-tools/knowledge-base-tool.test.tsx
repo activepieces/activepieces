@@ -131,13 +131,13 @@ describe('adding knowledge to an agent', () => {
     expect(container.querySelector('a')).toBeNull();
   });
 
-  it('links an admin to the Embeddings capability', () => {
+  it('links an admin to the Embeddings default', () => {
     viewer.isAdmin = true;
 
     render();
 
     expect(container.querySelector('a')?.getAttribute('href')).toBe(
-      '/platform/ai/capabilities',
+      '/platform/ai',
     );
   });
 

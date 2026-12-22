@@ -248,6 +248,20 @@ describe('AI Tools API', () => {
             expect(listed.map((row: { provider: string, enabled: boolean }) => [row.provider, row.enabled])).toEqual([[AiToolProvider.SEARXNG, false]])
         })
 
+        it('lists saved keys only when asked', async () => {
+            const aiProvider = await mockAndSaveAIProvider({ platformId: ctx.platform.id, provider: AIProviderName.GOOGLE, projectScope: 'all' })
+            await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.TAVILY, auth: { apiKey: 'tavily-key' } })
+            await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.AI_PROVIDER, config: { aiProviderId: aiProvider.id } })
+
+            const defaults = (await ctx.get('/v1/ai-tools'))?.json()
+            const withSaved = (await ctx.get('/v1/ai-tools?include=saved'))?.json()
+
+            const shape = (rows: { provider: string, isDefault: boolean, hasApiKey: boolean }[]) => rows.map((row) => [row.provider, row.isDefault, row.hasApiKey]).sort()
+            expect(shape(defaults)).toEqual([[AiToolProvider.AI_PROVIDER, true, false]])
+            expect(shape(withSaved)).toEqual([[AiToolProvider.AI_PROVIDER, true, false], [AiToolProvider.TAVILY, false, true]])
+            expect(JSON.stringify(withSaved)).not.toContain('tavily-key')
+        })
+
         it('makes a saved key the default again when it is turned on', async () => {
             const aiProvider = await mockAndSaveAIProvider({ platformId: ctx.platform.id, provider: AIProviderName.GOOGLE, projectScope: 'all' })
             await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.TAVILY, auth: { apiKey: 'tavily-key' } })
@@ -326,7 +340,7 @@ describe('AI Tools API', () => {
                 provider: AiToolProvider.AI_PROVIDER,
                 config: { aiProviderId: aiProvider.id },
             })
-            const [saved] = await aiToolConfigService(app!.log).list(ctx.platform.id)
+            const [saved] = await aiToolConfigService(app!.log).list({ platformId: ctx.platform.id, includeSaved: false })
 
             const response = await ctx.post(`/v1/ai-tools/${saved.id}`, {
                 provider: AiToolProvider.TAVILY,

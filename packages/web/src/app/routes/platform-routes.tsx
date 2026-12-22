@@ -112,7 +112,6 @@ const HEALTH_TAB_PATHS = { system: '', runs: 'runs', queue: 'queue' };
 const WORKERS_TAB_PATHS = { health: '', 'worker-groups': 'groups' };
 const AI_TAB_PATHS = {
   providers: '',
-  capabilities: 'capabilities',
   tiers: 'tiers',
   usage: 'usage',
 };
@@ -181,19 +180,7 @@ export const platformRoutes = [
   },
   {
     path: '/platform/ai/capabilities',
-    element: (
-      <PlatformAdminGuard>
-        <PageTitle title="AI Capabilities">
-          <LegacyTabRedirect basePath="/platform/ai" tabPaths={AI_TAB_PATHS}>
-            <PlanFeatureSample feature="aiProviders">
-              <SuspenseWrapper>
-                <AIProvidersPage section="capabilities" />
-              </SuspenseWrapper>
-            </PlanFeatureSample>
-          </LegacyTabRedirect>
-        </PageTitle>
-      </PlatformAdminGuard>
-    ),
+    element: <Navigate to="/platform/ai" replace />,
   },
   {
     path: '/platform/ai/tiers',

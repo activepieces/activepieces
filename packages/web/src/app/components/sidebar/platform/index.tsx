@@ -117,10 +117,6 @@ export function PlatformNav() {
               : [
                   { to: '/platform/ai', label: t('Providers'), end: true },
                   { to: '/platform/ai/tiers', label: t('Tiers') },
-                  {
-                    to: '/platform/ai/capabilities',
-                    label: t('Capabilities'),
-                  },
                   { to: '/platform/ai/usage', label: t('Usage') },
                 ],
         },
