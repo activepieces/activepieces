@@ -64,7 +64,7 @@ const fileAttachmentFields: OutputSchema['fields'] = [
   { key: '@odata.type', value: "['@odata.type']", label: 'OData Type' },
   { key: '@odata.mediaContentType', value: "['@odata.mediaContentType']", label: 'OData Media Content Type' },
   { key: 'contentId', label: 'Content ID' },
-  { key: 'contentLocation', label: 'Content Location' },
+  { key: 'contentLocation', label: 'Content Location (not supported by Microsoft, always empty)' },
 ];
 
 const dispatchResultFields: OutputSchema['fields'] = [
