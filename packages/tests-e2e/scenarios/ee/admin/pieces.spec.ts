@@ -58,23 +58,26 @@ test.describe('Pieces and piece sets', { tag: ['@feature:pieces', '@surface'] },
     });
   });
 
-  test('give a piece set to a project and the project sees only its pieces', async ({ page, session, cleanup, secondProject, pieceSets }) => {
+  test('give a piece set to a project and the project loses the pieces it blocks', async ({ page, session, cleanup, secondProject, pieceSets }) => {
     const piecesPage = new PlatformPiecesPage(page);
     await piecesPage.openPieceSets();
     const pieceSet = await piecesPage.createPieceSet(e2eApi.uniqueName('piece set'));
     cleanup.track({ resource: 'piece-sets', id: pieceSet.id });
-    expect(pieceSet.config.pieces, 'A new set starts with no pieces').toEqual({ mode: 'exclude_all', exceptions: [] });
+    expect(pieceSet.config.pieces, 'A new set starts with every piece allowed').toEqual({ mode: 'include_all', exceptions: [] });
 
     await piecesPage.openPieceSet({ id: pieceSet.id });
+    await piecesPage.openSetTab('blocked');
     const saved = await piecesPage.addPiece({ search: WEBHOOK.displayName, pieceName: WEBHOOK.name });
-    expect(saved.config.pieces).toEqual({ mode: 'exclude_all', exceptions: [WEBHOOK.name] });
+    expect(saved.config.pieces).toEqual({ mode: 'include_all', exceptions: [WEBHOOK.name] });
     await expect(piecesPage.pieceSetPieceRow(WEBHOOK.displayName)).toBeVisible();
     await piecesPage.assignProject(secondProject.id);
 
     const applied = await pieceSets.readForProject({ projectId: secondProject.id });
     expect(applied.id).toBe(pieceSet.id);
-    expect(await pieceSets.pieceNames({ session: secondProject.session })).toEqual([WEBHOOK.name]);
-    expect(await pieceSets.pieceNames({ session }), 'The piece set reached the default project').toContain(HTTP.name);
+    const reachable = await pieceSets.pieceNames({ session: secondProject.session });
+    expect(reachable).toContain(HTTP.name);
+    expect(reachable).not.toContain(WEBHOOK.name);
+    expect(await pieceSets.pieceNames({ session }), 'The piece set reached the default project').toContain(WEBHOOK.name);
   });
 
   test('edit the embed key of a piece set in place', async ({ page, cleanup }) => {
