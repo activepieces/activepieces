@@ -171,7 +171,7 @@ export const tableV2RecordService = {
                     tableId: table.id,
                     fields,
                     returnFields,
-                    filters: recordFilters.withInternalFieldIds({ filters, fields }),
+                    filters: recordFilters.validateAndCast({ filters, fields }),
                     sort: sortWithFieldIds,
                     position,
                     limit: limit + 1,
@@ -190,7 +190,7 @@ export const tableV2RecordService = {
             access: TablesAccess.READ,
             operation: async (manager) => {
                 const { table, fields } = await loadTable({ manager, projectId, tableExternalId })
-                return dataTableDml.countRows({ manager, tableId: table.id, fields, filters: recordFilters.withInternalFieldIds({ filters, fields }) })
+                return dataTableDml.countRows({ manager, tableId: table.id, fields, filters: recordFilters.validateAndCast({ filters, fields }) })
             },
         })
     },
