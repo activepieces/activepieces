@@ -1,7 +1,6 @@
 import {
   createTrigger,
   TriggerStrategy,
-  WebhookResponse,
 } from '@activepieces/pieces-framework';
 import { sendpulseAuth } from '../common/auth';
 import { sendpulseApiCall } from '../common/client';
@@ -13,7 +12,7 @@ export const newUnsubscriberTrigger = createTrigger({
   name: 'new_unsubscriber',
   classification: 'READ',
   displayName: 'New Unsubscriber',
-  description: 'Fires when subscriber unsubscribes',
+  description: 'Fires when a subscriber unsubscribes from the mailing list.',
   aiMetadata: {
     description: 'Fires when a contact unsubscribes from the selected SendPulse mailing list (address book). Each event represents one unsubscribe and includes the email, the reason if provided, and whether they opted out of all lists.',
   },
@@ -48,8 +47,8 @@ export const newUnsubscriberTrigger = createTrigger({
       } else {
         throw new Error('Failed to create webhook');
       }
-    } catch (error: any) {
-      throw new Error(`Failed to enable unsubscriber trigger: ${error.message}`);
+    } catch (error) {
+      throw new Error(`Failed to enable unsubscriber trigger: ${error instanceof Error ? error.message : String(error)}`);
     }
   },
 
@@ -75,35 +74,20 @@ export const newUnsubscriberTrigger = createTrigger({
   async run(context) {
     const storedListId = await context.store.get('mailing_list_id');
     
-    interface UnsubscribePayload {
-      task_id: string;
-      timestamp: string;
-      from_all: string;
-      email: string;
-      reason: string | null;
-      book_id: string;
-      event: string;
-      categories: string;
-    }
-
-    const payload = context.payload.body as UnsubscribePayload | UnsubscribePayload[];
-    
-    const payloads = Array.isArray(payload) ? payload : [payload];
-    
     const results = [];
-    
-    for (const item of payloads) {
-      if (item.event === 'unsubscribe' && item.book_id === storedListId) {
+
+    for (const item of payloadRecords({ body: context.payload.body })) {
+      if (item['event'] === 'unsubscribe' && String(item['book_id']) === String(storedListId)) {
         results.push({
-          id: `${item.email}_${item.timestamp}`,
-          email: item.email,
-          mailingListId: item.book_id,
-          taskId: item.task_id,
-          fromAll: item.from_all === '1',
-          reason: item.reason || 'No reason provided',
-          categories: item.categories || '',
-          unsubscribedAt: new Date(parseInt(item.timestamp) * 1000).toISOString(),
-          timestamp: item.timestamp,
+          id: `${String(item['email'])}_${String(item['timestamp'])}`,
+          email: item['email'],
+          mailingListId: item['book_id'],
+          taskId: item['task_id'],
+          fromAll: item['from_all'] === '1',
+          reason: item['reason'] || 'No reason provided',
+          categories: item['categories'] || '',
+          unsubscribedAt: timestampIso({ timestamp: item['timestamp'] }),
+          timestamp: item['timestamp'],
         });
       }
     }
@@ -139,3 +123,16 @@ export const newUnsubscriberTrigger = createTrigger({
     timestamp: '1496827872',
   },
 });
+
+function payloadRecords({ body }: { body: unknown }): Record<string, unknown>[] {
+  const items: unknown[] = Array.isArray(body) ? body : [body];
+  return items.flatMap((item) =>
+    typeof item === 'object' && item !== null && !Array.isArray(item)
+      ? [Object.fromEntries(Object.entries(item))]
+      : []
+  );
+}
+
+function timestampIso({ timestamp }: { timestamp: unknown }): string {
+  return new Date(parseInt(String(timestamp), 10) * 1000).toISOString();
+}

@@ -1,7 +1,6 @@
 import {
   createTrigger,
   TriggerStrategy,
-  WebhookResponse,
 } from '@activepieces/pieces-framework';
 import { sendpulseAuth } from '../common/auth';
 import { sendpulseApiCall } from '../common/client';
@@ -13,7 +12,7 @@ export const newSubscriberTrigger = createTrigger({
   name: 'new_subscriber',
   classification: 'READ',
   displayName: 'New Subscriber',
-  description: 'Fires when new subscriber is added',
+  description: 'Fires when a subscriber is added to the mailing list.',
   aiMetadata: {
     description: 'Fires when a new email contact is added to the selected SendPulse mailing list (address book), via any source such as a subscription form or import. Each event represents one newly added subscriber and includes their email, source, and variables.',
   },
@@ -48,8 +47,8 @@ export const newSubscriberTrigger = createTrigger({
       } else {
         throw new Error('Failed to create webhook');
       }
-    } catch (error: any) {
-      throw new Error(`Failed to enable new subscriber trigger: ${error.message}`);
+    } catch (error) {
+      throw new Error(`Failed to enable new subscriber trigger: ${error instanceof Error ? error.message : String(error)}`);
     }
   },
 
@@ -75,31 +74,18 @@ export const newSubscriberTrigger = createTrigger({
   async run(context) {
     const storedListId = await context.store.get('mailing_list_id');
     
-    interface NewSubscriberPayload {
-      timestamp: string;
-      variables: any[];
-      email: string;
-      source: string;
-      book_id: string;
-      event: string;
-    }
-
-    const payload = context.payload.body as NewSubscriberPayload | NewSubscriberPayload[];
-    
-    const payloads = Array.isArray(payload) ? payload : [payload];
-    
     const results = [];
-    
-    for (const item of payloads) {
-      if (item.event === 'new_emails' && item.book_id === storedListId) {
+
+    for (const item of payloadRecords({ body: context.payload.body })) {
+      if (item['event'] === 'new_emails' && String(item['book_id']) === String(storedListId)) {
         results.push({
-          id: `${item.email}_${item.timestamp}`,
-          email: item.email,
-          mailingListId: item.book_id,
-          source: item.source,
-          variables: item.variables || {},
-          addedAt: new Date(parseInt(item.timestamp) * 1000).toISOString(),
-          timestamp: item.timestamp,
+          id: `${String(item['email'])}_${String(item['timestamp'])}`,
+          email: item['email'],
+          mailingListId: item['book_id'],
+          source: item['source'],
+          variables: item['variables'] || {},
+          addedAt: timestampIso({ timestamp: item['timestamp'] }),
+          timestamp: item['timestamp'],
         });
       }
     }
@@ -133,3 +119,16 @@ export const newSubscriberTrigger = createTrigger({
     timestamp: '1496827625',
   },
 });
+
+function payloadRecords({ body }: { body: unknown }): Record<string, unknown>[] {
+  const items: unknown[] = Array.isArray(body) ? body : [body];
+  return items.flatMap((item) =>
+    typeof item === 'object' && item !== null && !Array.isArray(item)
+      ? [Object.fromEntries(Object.entries(item))]
+      : []
+  );
+}
+
+function timestampIso({ timestamp }: { timestamp: unknown }): string {
+  return new Date(parseInt(String(timestamp), 10) * 1000).toISOString();
+}
