@@ -1,6 +1,6 @@
 import { TriggerStrategy } from '@activepieces/pieces-framework';
 import { createTrigger, Property } from '@activepieces/pieces-framework';
-import { timezoneOptions } from '../common';
+import { assertCronDateCanOccur, timezoneOptions } from '../common';
 
 export const cronExpressionTrigger = createTrigger({
   name: 'cron_expression',
@@ -40,6 +40,7 @@ export const cronExpressionTrigger = createTrigger({
   type: TriggerStrategy.POLLING,
   sampleData: {},
   onEnable: async (ctx) => {
+    assertCronDateCanOccur(ctx.propsValue.cronExpression);
     ctx.setSchedule({
       cronExpression: ctx.propsValue.cronExpression,
       timezone: ctx.propsValue.timezone,
