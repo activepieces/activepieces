@@ -32,17 +32,37 @@ type FormInput = {
   required: boolean;
 };
 
+const TRUE_VALUES = ['true', '1', 'yes', 'on'];
+const FALSE_VALUES = ['false', '0', 'no', 'off'];
+
+const isMissing = (value: unknown): boolean =>
+  value === undefined || value === null || value === '';
+
+const isMissingRequired = (value: unknown): boolean =>
+  isMissing(value) || (Array.isArray(value) && value.every(isMissing));
+
 const parseBoolean = (value: unknown, fieldName: string): boolean => {
   if (typeof value === 'boolean') {
     return value;
   }
-  if (typeof value === 'string') {
-    const lowerValue = value.toLowerCase();
-    if (lowerValue === 'true' || lowerValue === 'false') {
-      return lowerValue === 'true';
+  if (isMissing(value)) {
+    return false;
+  }
+  if (Array.isArray(value) && value.length > 0) {
+    return value.map((entry) => parseBoolean(entry, fieldName)).includes(true);
+  }
+  if (typeof value === 'number' || typeof value === 'string') {
+    const lowerValue = String(value).trim().toLowerCase();
+    if (TRUE_VALUES.includes(lowerValue)) {
+      return true;
+    }
+    if (FALSE_VALUES.includes(lowerValue)) {
+      return false;
     }
   }
-  throw new Error(`Field ${fieldName} must be a boolean or 'true'/'false' string`);
+  throw new Error(
+    `Field ${fieldName} must be a boolean or one of: ${[...TRUE_VALUES, ...FALSE_VALUES].join(', ')}`,
+  );
 };
 
 export const onFormSubmission = createTrigger({
@@ -123,7 +143,7 @@ export const onFormSubmission = createTrigger({
     const processedPayload: Record<string, unknown> = {};
     for (const input of inputs) {
       const key = createKeyForFormInput(input.displayName);
-      const value = payload[key];
+      const value = Object.prototype.hasOwnProperty.call(payload, key) ? payload[key] : undefined;
 
       switch (input.type) {
         case 'toggle':
@@ -132,6 +152,9 @@ export const onFormSubmission = createTrigger({
         case 'text':
         case 'text_area':
         case 'file':
+          if (input.required && isMissingRequired(value)) {
+            throw new Error(`Field ${input.displayName} is required`);
+          }
           processedPayload[key] = value;
           break;
       }
