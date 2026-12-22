@@ -28,7 +28,7 @@ export const googleTasksFindTasksAction = createAction({
     show_hidden: Property.Checkbox({
       displayName: 'Show Hidden',
       description:
-        'Include hidden tasks: tasks completed in the Google Tasks apps and completed tasks that were cleared. They are always included while Show Completed is on; this setting only matters when Show Completed is off.',
+        'Has no effect: hidden tasks (completed in the Google Tasks apps, or cleared) are returned while Show Completed is on and never while it is off.',
       required: false,
       defaultValue: false,
     }),
