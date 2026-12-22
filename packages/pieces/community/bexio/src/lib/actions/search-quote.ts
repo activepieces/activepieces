@@ -88,12 +88,9 @@ export const searchQuoteAction = createAction({
     }),
     limit: Property.Number({
       displayName: 'Max Results',
+      description: 'Up to 2000.',
       required: false,
       defaultValue: 500,
-      display: 'stepper',
-      min: 1,
-      max: 2000,
-      step: 1,
     }),
     offset: Property.Number({
       displayName: 'Skip',
