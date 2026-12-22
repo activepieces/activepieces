@@ -33,7 +33,7 @@ const foreplayCo = createPiece({
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/foreplay-co.png',
   categories: [PieceCategory.MARKETING],
-  authors: ['fortunamide', 'onyedikachi-david', 'OdaiAhmed99'],
+  authors: ['fortunamide', 'onyedikachi-david', 'OdaiAhmed99', 'Talaljaber'],
   actions: [
     getAdById,
     getAdsByPage,
