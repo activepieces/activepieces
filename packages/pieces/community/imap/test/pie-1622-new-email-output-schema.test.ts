@@ -52,4 +52,26 @@ describe('PIE-1622 New Email output schema covers cc, bcc, inReplyTo and referen
       expect(declared).toContain(key);
     }
   });
+
+  it('declares the address html strings and headers a real parsed email carries', async () => {
+    addMessage({
+      uid: 4,
+      source: rawEmail({ subject: 'Html', body: 'body', cc: 'Copy <copy@example.com>' }),
+    });
+    const [message] = await fetchEmails({
+      auth: buildAuth({ host: 'imap.example.com', username: 'user@example.com', password: 'secret' }),
+      lastPoll: 0,
+      lastPollUids: [],
+      mailbox: 'INBOX',
+    });
+    const data = JSON.parse(JSON.stringify(message.data));
+
+    for (const key of ['from', 'to', 'cc']) {
+      expect(typeof data[key].html).toBe('string');
+      expect(fieldFor({ key })?.children?.find((child) => child.key === 'html')?.format).toBe('html');
+    }
+    expect(fieldFor({ key: 'bcc' })?.children?.map((child) => child.key)).toContain('html');
+    expect(data.headers).toEqual({});
+    expect(fieldFor({ key: 'headers' })).toBeDefined();
+  });
 });

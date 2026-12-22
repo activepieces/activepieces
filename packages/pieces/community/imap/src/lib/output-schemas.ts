@@ -2,6 +2,7 @@ import { OutputSchema } from '@activepieces/pieces-framework';
 
 const addressFields: OutputSchema['fields'] = [
   { key: 'text', label: 'Address Text' },
+  { key: 'html', label: 'Address HTML', format: 'html' },
   {
     key: 'value',
     label: 'Addresses',
@@ -97,6 +98,12 @@ export const newEmailTriggerOutputSchema: OutputSchema = {
       label: 'Attachments',
       description:
         'Stored attachment references, one per attachment — each a signed download URL produced by writing the attachment to file storage. Pass an entry straight to an action that accepts a file or a URL; the original filename and content type are not carried here.',
+    },
+    {
+      key: 'headers',
+      label: 'Headers',
+      description:
+        'Parsed header map. It is stored as a Map, so after serialization it is usually an empty object; read headerLines for the raw headers.',
     },
     {
       key: 'headerLines',
