@@ -1,4 +1,9 @@
-import { ColorName, FieldType, TableV2FieldResponse, TableV2SortOrder } from '@activepieces/shared';
+import {
+  ColorName,
+  FieldType,
+  TableV2FieldResponse,
+  TableV2SortOrder,
+} from '@activepieces/shared';
 import { describe, expect, it } from 'vitest';
 
 import { tableV2FieldUpdates } from '@/features/tables-v2/lib/table-v2-field-updates';
@@ -63,13 +68,15 @@ describe('tableV2FieldUpdates.buildUndoFieldUpdateRequest', () => {
       field: DROPDOWN_FIELD,
       request: {
         type: FieldType.STATIC_DROPDOWN,
-        options: [{ id: 'opt_open', value: 'Open', color: ColorName.BLUE }],
+        settings: {
+          options: [{ id: 'opt_open', value: 'Open', color: ColorName.BLUE }],
+        },
       },
     });
 
     expect(undoRequest).toEqual({
       type: FieldType.STATIC_DROPDOWN,
-      options: DROPDOWN_FIELD.options,
+      settings: { options: DROPDOWN_FIELD.options },
     });
   });
 });
@@ -86,7 +93,7 @@ describe('tableV2FieldUpdates.didOptionsGetAddedDeletedOrRenamed', () => {
         field: fieldAfterDelete,
         request: {
           type: FieldType.STATIC_DROPDOWN,
-          options: DROPDOWN_FIELD.options,
+          settings: { options: DROPDOWN_FIELD.options },
         },
       }),
     ).toBe(true);
@@ -98,10 +105,12 @@ describe('tableV2FieldUpdates.didOptionsGetAddedDeletedOrRenamed', () => {
         field: DROPDOWN_FIELD,
         request: {
           type: FieldType.STATIC_DROPDOWN,
-          options: [
-            DROPDOWN_FIELD.options[0],
-            { ...DROPDOWN_FIELD.options[1], color: ColorName.RED },
-          ],
+          settings: {
+            options: [
+              DROPDOWN_FIELD.options[0],
+              { ...DROPDOWN_FIELD.options[1], color: ColorName.RED },
+            ],
+          },
         },
       }),
     ).toBe(false);
@@ -115,7 +124,9 @@ describe('tableV2FieldUpdates.findRenamedOrDeletedOptionNames', () => {
         field: DROPDOWN_FIELD,
         request: {
           type: FieldType.STATIC_DROPDOWN,
-          options: [{ ...DROPDOWN_FIELD.options[0], value: 'New' }],
+          settings: {
+            options: [{ ...DROPDOWN_FIELD.options[0], value: 'New' }],
+          },
         },
       }),
     ).toEqual({
