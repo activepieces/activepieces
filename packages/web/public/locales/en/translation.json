@@ -4973,7 +4973,5 @@
   "Builders in these projects see no pieces.": "Builders in these projects see no pieces.",
   "{count, plural, =1 {Only 1 allowed piece} other {Only # allowed pieces}}": "{count, plural, =1 {Only 1 allowed piece} other {Only # allowed pieces}}",
   "Failed to delete piece": "Failed to delete piece",
-  "Minimap": "Minimap",
-  "Hide preview": "Hide preview",
-  "Show preview": "Show preview"
+  "Minimap": "Minimap"
 }
