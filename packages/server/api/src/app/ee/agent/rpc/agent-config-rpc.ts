@@ -1,6 +1,6 @@
 import { ActivepiecesAiBilling, ActivepiecesAiConsumerSource, ActivepiecesError, ErrorCode, isFallbackWorthy, isNil, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
 import { agentAiUtils, aiProviderSignal, aiUtils, modelCatalog } from '@activepieces/server-utils'
-import { AgentConfigResponse, AgentConversation, AgentRunSource, GetAgentConfigRequest, GetEnabledAiToolsResponse, GetProviderConfigResponse, PersistedAgentMessage, PersistedAgentPartType, PersistedAgentRole, PlatformRole } from '@activepieces/shared'
+import { AgentConfigResponse, AgentConversation, AgentRunSource, GetAgentConfigRequest, GetProviderConfigResponse, PersistedAgentMessage, PersistedAgentPartType, PersistedAgentRole, PlatformRole } from '@activepieces/shared'
 import { LanguageModel, ModelMessage, TextPart, UserContent } from 'ai'
 import { FastifyBaseLogger } from 'fastify'
 import { agentApprovalGate } from '.././agent-approval-gate'
@@ -15,7 +15,6 @@ import { agentPageContextNote } from '.././prompt/agent-page-context-note'
 import { agentPrompt } from '.././prompt/agent-prompt'
 import { agentSurfaceNotes } from '.././prompt/agent-surface-notes'
 import { UserIdentity } from '.././prompt/agent-user-identity'
-import { aiToolConfigService } from '../../../ai/ai-tool-config-service'
 import { appConnectionService } from '../../../app-connection/app-connection-service/app-connection-service'
 import { system } from '../../../helper/system/system'
 import { AppSystemProp } from '../../../helper/system/system-props'
@@ -24,7 +23,7 @@ import { userService } from '../../../user/user-service'
 import { smtpEmailSender } from '../../helper/email/email-sender/smtp-email-sender'
 import { agentTaskService } from '../agent-task-service'
 
-import { chosenProviders } from './chosen-providers'
+import { chosenProviders, NO_CHOSEN_PROVIDERS } from './chosen-providers'
 import { CONNECTION_INVENTORY_LIMIT, loadOrStartConversation, markTurnAsHavingRead } from './rpc-shared'
 
 
@@ -40,11 +39,9 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
         const isBuilder = requestedSource === AgentRunSource.AGENT_BUILDER
         const carriesChatContext = requestedSource !== AgentRunSource.FLOW_STEP && requestedSource !== AgentRunSource.AGENT && !isBuilder
 
-        const [conversation, userProjects, enabledAiTools, providerChoices] = await Promise.all([
+        const [conversation, userProjects] = await Promise.all([
             loadOrStartConversation({ conversationId, runId: input.runId, platformId, userId, source: requestedSource, projectId: requestedProjectId, modelName, agentId: linkedAgentId, flowRunId, waitpointId }),
             agentHelpers.getUserProjects({ platformId, userId, log }),
-            aiToolConfigService(log).getEnabledTools({ platformId }),
-            aiToolConfigService(log).getProviderChoices({ platformId }),
         ])
 
         const [scopedMcpCredentials, runMemory, runUser, platformResult, identityResult, agentsSurfaceOn] = await Promise.all([
@@ -111,10 +108,10 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
             : []
         const userContent = await buildUserContentWithFiles({ text: userMessage, files, attachmentNote: buildAttachmentNote(attachmentRefs) })
 
-        const aiTools: GetEnabledAiToolsResponse = dryRun ? {} : enabledAiTools
         const chosen = dryRun
-            ? { search: null, image: null }
-            : await chosenProviders.resolveForRun({ platformId, choices: providerChoices, surface, scope: runScope, log })
+            ? NO_CHOSEN_PROVIDERS
+            : await chosenProviders.resolveForRun({ platformId, surface, scope: runScope, log })
+        const aiTools = chosen.aiTools
         const actingRun = !dryRun && !discoveryOnly
         const emailEnabled = actingRun && carriesChatContext && smtpEmailSender(log).isSmtpConfigured()
         const agentsAvailable = actingRun && agentsSurfaceOn
