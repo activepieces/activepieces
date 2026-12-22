@@ -9,27 +9,32 @@ export const addSubscriberAction = createAction({
   name: 'add-subscriber',
   classification: 'WRITE',
   displayName: 'Add Subscriber',
-  description: 'Add subscriber to mailing list',
+  description: 'Add a subscriber to a mailing list.',
   audience: 'both',
   aiMetadata: { description: 'Adds an email contact to a specific SendPulse mailing list (address book), optionally attaching subscriber variables (e.g. name, phone) and numeric tag IDs. Use to enroll a new contact into a list; requires the target mailing list ID and a valid email. Not idempotent — each call re-submits the contact to the list.', idempotent: false },
   props: {
     mailingListId: mailingListDropdown,
     email: Property.ShortText({
       displayName: 'Email Address',
-      description: 'Subscriber email address',
+      description: "The subscriber's email address.",
+      placeholder: 'subscriber@example.com',
       required: true,
     }),
     variables: Property.Object({
       displayName: 'Variables',
-      description: 'Optional subscriber variables (e.g., name, phone)',
+      description: 'Custom field names and values, such as name or phone.',
       required: false,
     }),
     tags: Property.Array({
       displayName: 'Tag IDs',
-      description: 'Optional tag IDs to assign',
+      description: 'Numeric IDs of tags to add to the subscriber.',
       required: false,
     }),
   },
+  propertyGroups: [
+    { key: 'subscriber', display: 'section', label: 'Subscriber', icon: 'user', props: ['mailingListId', 'email'] },
+    { key: 'details', display: 'section', label: 'Details', icon: 'tag', props: ['variables', 'tags'] },
+  ],
 
   async run(context) {
     const { mailingListId, email, variables, tags } = context.propsValue;
@@ -39,25 +44,17 @@ export const addSubscriberAction = createAction({
       throw new Error(`Invalid email format: ${email}`);
     }
 
-    const emailObject: any = { email };
-    if (variables && Object.keys(variables).length > 0) {
-      emailObject.variables = variables;
-    }
+    const hasVariables = variables !== undefined && Object.keys(variables).length > 0;
+    const emailObject: { email: string; variables?: Record<string, unknown> } = hasVariables
+      ? { email, variables }
+      : { email };
 
-    const requestBody: any = {
+    const tagNumbers = tags && tags.length > 0 ? toTagNumbers(tags) : undefined;
+
+    const requestBody: { emails: { email: string; variables?: Record<string, unknown> }[]; tags?: number[] } = {
       emails: [emailObject],
+      ...(tagNumbers ? { tags: tagNumbers } : {}),
     };
-
-    if (tags && tags.length > 0) {
-      const tagNumbers = tags.map((tag) => {
-        const num = Number(tag);
-        if (isNaN(num)) {
-          throw new Error(`Invalid tag ID: ${tag}. Tag IDs must be numbers.`);
-        }
-        return num;
-      });
-      requestBody.tags = tagNumbers;
-    }
 
     try {
       const result = await sendpulseApiCall<{ result: boolean }>({
@@ -74,13 +71,27 @@ export const addSubscriberAction = createAction({
           email,
           variables: variables || {},
           mailingListId,
-          tags: requestBody.tags || [],
+          tags: tagNumbers || [],
         };
       }
 
       throw new Error('SendPulse API returned failure');
-    } catch (error: any) {
-      throw new Error(`Failed to add subscriber: ${error.message || 'Unknown error'}`);
+    } catch (error: unknown) {
+      throw new Error(`Failed to add subscriber: ${messageOf(error)}`);
     }
   },
 });
+
+function toTagNumbers(tags: unknown[]): number[] {
+  return tags.map((tag) => {
+    const num = Number(tag);
+    if (isNaN(num)) {
+      throw new Error(`Invalid tag ID: ${String(tag)}. Tag IDs must be numbers.`);
+    }
+    return num;
+  });
+}
+
+function messageOf(error: unknown): string {
+  return (error instanceof Error && error.message) || 'Unknown error';
+}
