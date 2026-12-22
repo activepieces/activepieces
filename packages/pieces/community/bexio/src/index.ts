@@ -42,7 +42,7 @@ export const bexio = createPiece({
   auth: bexioAuth,
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/bexio.png',
-  authors: ["onyedikachi-david", "OdaiAhmed99"],
+  authors: ["onyedikachi-david", "OdaiAhmed99", "Talaljaber"],
   categories: [PieceCategory.BUSINESS_INTELLIGENCE],
   actions: [
     createManualEntryAction,
