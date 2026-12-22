@@ -13,7 +13,7 @@ export const googleTasksFindTasksAction = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'List tasks in a task list (including tasks assigned to you from Docs or Chat, and tasks completed in the Google Tasks apps when completed tasks are included), filtered by due/completed/updated date ranges and status. Returns every match up to max_results (default and hard cap 1000); when more exist, truncated is true and next_page_token can be passed as page_token to continue. The piece is otherwise write-only — call this first to find a task\'s id before completing, updating, or deleting it. Read-only.',
+      'List tasks in a task list (including tasks assigned to you from Docs or Chat, and tasks completed in the Google Tasks apps when completed tasks are included), filtered by due/completed/updated date ranges and status. Returns every match up to max_results (default and hard cap 1000); when more exist, truncated is true; pass next_page_token as page_token with the same filters and repeat while truncated is true. On the last page next_page_token is "#END"; passing "#END" returns no tasks without calling Google. The piece is otherwise write-only — call this first to find a task\'s id before completing, updating, or deleting it. Read-only.',
     idempotent: true,
   },
   outputSchema: googleTasksFindTasksOutputSchema,
@@ -71,11 +71,15 @@ export const googleTasksFindTasksAction = createAction({
     page_token: Property.ShortText({
       displayName: 'Page Token',
       description:
-        'Continue a previous search: paste the Next Page Token from its output, with the same filters. Leave empty to start from the first task.',
+        'Continue a previous search: map the Next Page Token from its output, with the same filters, and repeat while More Tasks Available is true. The last page returns #END; passing #END returns no tasks. Leave empty to start from the first task.',
       required: false,
     }),
   },
   async run({ auth, propsValue }) {
+    const startPageToken = propsValue.page_token?.trim();
+    if (startPageToken === END_OF_RESULTS) {
+      return { tasks: [], count: 0, truncated: false, next_page_token: END_OF_RESULTS };
+    }
     const showCompleted = propsValue.show_completed !== false;
     const params: Record<string, string> = {
       showCompleted: String(showCompleted),
@@ -108,16 +112,17 @@ export const googleTasksFindTasksAction = createAction({
       taskListId: propsValue.tasks_list,
       params,
       limit,
-      startPageToken: propsValue.page_token?.trim(),
+      startPageToken,
     });
 
     return {
       tasks,
       count: tasks.length,
       truncated: nextPageToken !== undefined,
-      ...(nextPageToken !== undefined ? { next_page_token: nextPageToken } : {}),
+      next_page_token: nextPageToken ?? END_OF_RESULTS,
     };
   },
 });
 
 const MAX_TASKS = 1000;
+const END_OF_RESULTS = '#END';

@@ -134,7 +134,7 @@ describe('QA probes: Find Tasks paging', () => {
         const second = await find({ max_results: 1000, page_token: first.next_page_token })
         expect(second.count).toBe(100)
         expect(second.truncated).toBe(false)
-        expect(second).not.toHaveProperty('next_page_token')
+        expect(second.next_page_token).toBe('#END')
         const all = [...first.tasks, ...second.tasks].map((t) => t.id)
         expect(new Set(all).size).toBe(250)
     })
@@ -146,9 +146,9 @@ describe('QA probes: Find Tasks paging', () => {
         expect(r.truncated).toBe(false)
     })
 
-    it('empty list: count 0, truncated false, no token key', async () => {
+    it('empty list: count 0, truncated false, #END token', async () => {
         const r = await find({})
-        expect(r).toEqual({ tasks: [], count: 0, truncated: false })
+        expect(r).toEqual({ tasks: [], count: 0, truncated: false, next_page_token: '#END' })
     })
 
     it('max_results 0, negative and 5000 fall back to the 1000 cap', async () => {
@@ -167,7 +167,7 @@ describe('QA probes: Find Tasks paging', () => {
 
     it('missing items key returns empty without crashing', async () => {
         vi.stubGlobal('fetch', vi.fn(async () => json({ body: { kind: 'tasks#tasks' } })))
-        expect(await find({})).toEqual({ tasks: [], count: 0, truncated: false })
+        expect(await find({})).toEqual({ tasks: [], count: 0, truncated: false, next_page_token: '#END' })
     })
 
     it('API error propagates', async () => {
