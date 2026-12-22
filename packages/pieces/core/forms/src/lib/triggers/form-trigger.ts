@@ -39,7 +39,7 @@ const isMissing = (value: unknown): boolean =>
   value === undefined || value === null || value === '';
 
 const isMissingRequired = (value: unknown): boolean =>
-  isMissing(value) || (Array.isArray(value) && value.length === 0);
+  isMissing(value) || (Array.isArray(value) && value.every(isMissing));
 
 const parseBoolean = (value: unknown, fieldName: string): boolean => {
   if (typeof value === 'boolean') {
@@ -48,8 +48,11 @@ const parseBoolean = (value: unknown, fieldName: string): boolean => {
   if (isMissing(value)) {
     return false;
   }
-  if (typeof value === 'string') {
-    const lowerValue = value.trim().toLowerCase();
+  if (Array.isArray(value) && value.length > 0) {
+    return value.map((entry) => parseBoolean(entry, fieldName)).includes(true);
+  }
+  if (typeof value === 'number' || typeof value === 'string') {
+    const lowerValue = String(value).trim().toLowerCase();
     if (TRUE_VALUES.includes(lowerValue)) {
       return true;
     }
@@ -140,7 +143,7 @@ export const onFormSubmission = createTrigger({
     const processedPayload: Record<string, unknown> = {};
     for (const input of inputs) {
       const key = createKeyForFormInput(input.displayName);
-      const value = payload[key];
+      const value = Object.prototype.hasOwnProperty.call(payload, key) ? payload[key] : undefined;
 
       switch (input.type) {
         case 'toggle':
