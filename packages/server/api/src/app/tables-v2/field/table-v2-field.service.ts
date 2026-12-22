@@ -201,8 +201,9 @@ export const tableV2FieldService = {
                     params: { message: `Field "${field.name}" is a ${field.type} Field, not ${request.type}. Send its own type; changing a Field's type is not supported yet.` },
                 })
             }
-            if (request.type === FieldType.STATIC_DROPDOWN && !isNil(request.options)) {
-                await replaceOptions({ manager, fieldId: field.id, options: request.options })
+            const options = request.type === FieldType.STATIC_DROPDOWN ? request.settings?.options : undefined
+            if (!isNil(options)) {
+                await replaceOptions({ manager, fieldId: field.id, options })
             }
             const changes = { ...spreadIfDefined('name', name), ...spreadIfNotUndefined('description', description) }
             if (Object.keys(changes).length > 0) {
