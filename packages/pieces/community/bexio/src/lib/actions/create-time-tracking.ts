@@ -16,7 +16,6 @@ export const createTimeTrackingAction = createAction({
     user_id: Property.Dropdown({
       auth: bexioAuth,
       displayName: 'User',
-      description: 'User for this timesheet entry',
       required: true,
       refreshers: [],
       options: async ({ auth }) => {
@@ -61,7 +60,6 @@ export const createTimeTrackingAction = createAction({
     status_id: Property.Dropdown({
       auth: bexioAuth,
       displayName: 'Status',
-      description: 'Timesheet status',
       required: false,
       refreshers: [],
       options: async ({ auth }) => {
@@ -96,8 +94,8 @@ export const createTimeTrackingAction = createAction({
     }),
     client_service_id: Property.Dropdown({
       auth: bexioAuth,
-      displayName: 'Client Service',
-      description: 'Business activity/client service',
+      displayName: 'Activity',
+      description: 'Bexio activity the time is booked to.',
       required: true,
       refreshers: [],
       options: async ({ auth }) => {
@@ -132,25 +130,27 @@ export const createTimeTrackingAction = createAction({
     }),
     text: Property.LongText({
       displayName: 'Description',
-      description: 'Description of the work performed',
+      description: 'What was done.',
       required: false,
     }),
     allowable_bill: Property.Checkbox({
-      displayName: 'Allowable Bill',
-      description: 'Whether this time is billable',
-      required: true,
+      displayName: 'Billable',
+      required: false,
       defaultValue: true,
+      width: 'half',
     }),
     charge: Property.ShortText({
       displayName: 'Charge',
-      description: 'Charge amount',
+      description: 'Amount to bill for this entry.',
+      placeholder: '120.00',
       required: false,
+      width: 'half',
     }),
     contact_id: Property.Dropdown({
       auth: bexioAuth,
       displayName: 'Contact',
-      description: 'Contact associated with this timesheet',
       required: false,
+      width: 'half',
       refreshers: [],
       options: async ({ auth }) => {
         if (!auth) {
@@ -195,9 +195,9 @@ export const createTimeTrackingAction = createAction({
     }),
     sub_contact_id: Property.Dropdown({
       auth: bexioAuth,
-      displayName: 'Sub Contact',
-      description: 'Sub contact (optional)',
+      displayName: 'Contact Person',
       required: false,
+      width: 'half',
       refreshers: [],
       options: async ({ auth }) => {
         if (!auth) {
@@ -243,7 +243,6 @@ export const createTimeTrackingAction = createAction({
     pr_project_id: Property.Dropdown({
       auth: bexioAuth,
       displayName: 'Project',
-      description: 'Project associated with this timesheet',
       required: false,
       refreshers: [],
       options: async ({ auth }) => {
@@ -280,37 +279,37 @@ export const createTimeTrackingAction = createAction({
       },
     }),
     pr_package_id: Property.Number({
-      displayName: 'Package ID',
-      description: 'Project package ID',
+      displayName: 'Work Package ID',
       required: false,
+      advanced: true,
     }),
     pr_milestone_id: Property.Number({
       displayName: 'Milestone ID',
-      description: 'Project milestone ID',
       required: false,
+      advanced: true,
     }),
     estimated_time: Property.ShortText({
       displayName: 'Estimated Time',
-      description: 'Estimated time (format: HH:MM)',
+      placeholder: 'HH:MM',
       required: false,
+      advanced: true,
     }),
     tracking_type: Property.StaticDropdown({
-      displayName: 'Tracking Type',
-      description: 'Type of time tracking',
+      displayName: 'Tracking',
       required: true,
       defaultValue: 'duration',
+      display: 'cards',
       options: {
         disabled: false,
         options: [
-          { label: 'Duration', value: 'duration' },
-          { label: 'Range', value: 'range' },
+          { label: 'Duration', value: 'duration', description: 'Date + hours', icon: 'sliders' },
+          { label: 'Range', value: 'range', description: 'Start to end', icon: 'calendar' },
         ],
       },
     }),
     tracking_details: Property.DynamicProperties({
       auth: bexioAuth,  
-      displayName: 'Tracking Details',
-      description: 'Time tracking details',
+      displayName: 'Time',
       required: true,
       refreshers: ['tracking_type'],
       props: async ({ tracking_type }) => {
@@ -320,24 +319,22 @@ export const createTimeTrackingAction = createAction({
         if (type === 'duration') {
           dynamicProps['date'] = Property.ShortText({
             displayName: 'Date',
-            description: 'Date of the timesheet entry (YYYY-MM-DD)',
+            placeholder: 'YYYY-MM-DD',
             required: true,
           });
           dynamicProps['duration'] = Property.ShortText({
             displayName: 'Duration',
-            description: 'Duration of time tracked (format: HH:MM)',
+            placeholder: 'HH:MM',
             required: true,
           });
         } else {
           // Range type
           dynamicProps['from'] = Property.DateTime({
             displayName: 'From',
-            description: 'Start date and time',
             required: true,
           });
           dynamicProps['to'] = Property.DateTime({
             displayName: 'To',
-            description: 'End date and time',
             required: true,
           });
         }
@@ -346,6 +343,11 @@ export const createTimeTrackingAction = createAction({
       },
     }),
   },
+  propertyGroups: [
+    { key: 'entry', display: 'section', label: 'Time Entry', icon: 'calendar', props: ['user_id', 'client_service_id', 'tracking_type', 'tracking_details', 'text'] },
+    { key: 'billing', display: 'section', label: 'Billing', icon: 'sliders', props: ['allowable_bill', 'charge', 'status_id'] },
+    { key: 'link', display: 'section', label: 'Linked To', icon: 'users', props: ['contact_id', 'sub_contact_id', 'pr_project_id'] },
+  ],
   async run({ auth, propsValue }) {
     const client = new BexioClient(auth);
     const props = propsValue;

@@ -17,7 +17,7 @@ export const createProductAction = createAction({
     user_id: Property.Dropdown({
       auth: bexioAuth,
       displayName: 'User',
-      description: 'User associated with this product',
+      description: 'Bexio user responsible for the product.',
       required: true,
       refreshers: [],
       options: async ({ auth }) => {
@@ -60,37 +60,37 @@ export const createProductAction = createAction({
       },
     }),
     article_type_id: Property.StaticDropdown({
-      displayName: 'Product Type',
-      description: 'Type of product',
+      displayName: 'Type',
       required: true,
       defaultValue: 1,
+      display: 'cards',
       options: {
         disabled: false,
         options: [
-          { label: 'Physical Product', value: 1 },
-          { label: 'Service', value: 2 },
+          { label: 'Product', value: 1, description: 'Physical item', icon: 'tag' },
+          { label: 'Service', value: 2, description: 'Work you bill', icon: 'users' },
         ],
       },
     }),
     intern_code: Property.ShortText({
-      displayName: 'Internal Code',
-      description: 'Internal product code',
+      displayName: 'Product Code',
+      placeholder: 'P-1001',
       required: true,
+      width: 'half',
     }),
     intern_name: Property.ShortText({
-      displayName: 'Internal Name',
-      description: 'Internal product name',
+      displayName: 'Product Name',
       required: true,
+      width: 'half',
     }),
     intern_description: Property.LongText({
-      displayName: 'Internal Description',
-      description: 'Internal product description',
+      displayName: 'Description',
       required: false,
     }),
     contact_id: Property.Dropdown({ 
       auth: bexioAuth,
       displayName: 'Contact',
-      description: 'Contact associated with this product',
+      description: 'Supplier or customer linked to the product.',
       required: false,
       refreshers: [],
       options: async ({ auth }) => {
@@ -136,48 +136,52 @@ export const createProductAction = createAction({
     }),
     deliverer_code: Property.ShortText({
       displayName: 'Supplier Code',
-      description: 'Supplier product code',
       required: false,
+      width: 'half',
     }),
     deliverer_name: Property.ShortText({
       displayName: 'Supplier Name',
-      description: 'Supplier product name',
       required: false,
+      width: 'half',
     }),
     deliverer_description: Property.LongText({
       displayName: 'Supplier Description',
-      description: 'Supplier product description',
       required: false,
     }),
     purchase_price: Property.ShortText({
       displayName: 'Purchase Price',
-      description: 'Purchase price',
+      placeholder: '12.50',
       required: false,
+      width: 'half',
     }),
     sale_price: Property.ShortText({
       displayName: 'Sale Price',
-      description: 'Sale price',
+      placeholder: '19.90',
       required: false,
+      width: 'half',
     }),
     purchase_total: Property.Number({
       displayName: 'Purchase Total',
-      description: 'Total purchase amount',
       required: false,
+      width: 'half',
     }),
     sale_total: Property.Number({
       displayName: 'Sale Total',
-      description: 'Total sale amount',
       required: false,
+      width: 'half',
     }),
-    currency_id: bexioCommonProps.currency({
-      displayName: 'Currency',
-      required: false,
-    }),
+    currency_id: {
+      ...bexioCommonProps.currency({
+        displayName: 'Currency',
+        required: false,
+      }),
+      width: 'half',
+    },
     tax_income_id: Property.Dropdown({  
       auth: bexioAuth,
-      displayName: 'Income Tax',
-      description: 'Tax for income/sales',
+      displayName: 'Sales Tax',
       required: false,
+      width: 'half',
       refreshers: [],
       options: async ({ auth }) => {
         if (!auth) {
@@ -218,9 +222,9 @@ export const createProductAction = createAction({
     }),
     tax_expense_id: Property.Dropdown({
       auth: bexioAuth,
-      displayName: 'Expense Tax',
-      description: 'Tax for expenses/purchases',
+      displayName: 'Purchase Tax',
       required: false,
+      width: 'half',
       refreshers: [],
       options: async ({ auth }) => {
         if (!auth) {
@@ -262,8 +266,8 @@ export const createProductAction = createAction({
     unit_id: Property.Dropdown({
       auth: bexioAuth,
       displayName: 'Unit',
-      description: 'Unit of measurement',
       required: false,
+      width: 'half',
       refreshers: [],
       options: async ({ auth }) => {
         if (!auth) {
@@ -295,15 +299,15 @@ export const createProductAction = createAction({
       },
     }),
     is_stock: Property.Checkbox({
-      displayName: 'Is Stock Item',
-      description: 'Whether this is a stock item (requires stock_edit scope)',
+      displayName: 'Stock Item',
+      description: 'Track inventory for this product. Needs stock access in Bexio.',
       required: false,
       defaultValue: false,
+      reveals: ['stock_id', 'stock_place_id', 'stock_nr', 'stock_min_nr'],
     }),
     stock_id: Property.Dropdown({
       auth: bexioAuth,
       displayName: 'Stock Location',
-      description: 'Stock location',
       required: false,
       refreshers: [],
       options: async ({ auth }) => {
@@ -339,7 +343,6 @@ export const createProductAction = createAction({
     stock_place_id: Property.Dropdown({
       auth: bexioAuth,
       displayName: 'Stock Area',
-      description: 'Stock area/place',
       required: false,
       refreshers: [],
       options: async ({ auth }) => {
@@ -373,51 +376,48 @@ export const createProductAction = createAction({
       },
     }),
     stock_nr: Property.Number({
-      displayName: 'Stock Number',
-      description: 'Current stock quantity',
-      required: true,
+      displayName: 'Stock Quantity',
+      required: false,
       defaultValue: 0,
     }),
     stock_min_nr: Property.Number({
       displayName: 'Minimum Stock',
-      description: 'Minimum stock quantity',
-      required: true,
+      required: false,
       defaultValue: 0,
     }),
     width: Property.Number({
       displayName: 'Width',
-      description: 'Product width',
       required: false,
+      advanced: true,
     }),
     height: Property.Number({
       displayName: 'Height',
-      description: 'Product height',
       required: false,
+      advanced: true,
     }),
     weight: Property.Number({
       displayName: 'Weight',
-      description: 'Product weight',
       required: false,
+      advanced: true,
     }),
     volume: Property.Number({
       displayName: 'Volume',
-      description: 'Product volume',
       required: false,
+      advanced: true,
     }),
     remarks: Property.LongText({
       displayName: 'Remarks',
-      description: 'Additional remarks',
       required: false,
+      advanced: true,
     }),
     delivery_price: Property.Number({
       displayName: 'Delivery Price',
-      description: 'Delivery price',
       required: false,
+      advanced: true,
     }),
     article_group_id: Property.Dropdown({
       auth: bexioAuth,
-      displayName: 'Article Group',
-      description: 'Product group/category',
+      displayName: 'Product Group',
       required: false,
       refreshers: [],
       options: async ({ auth }) => {
@@ -450,17 +450,28 @@ export const createProductAction = createAction({
         }
       },
     }),
-    account_id: bexioCommonProps.account({
-      displayName: 'Account',
-      description: 'Account for this product',
-      required: false,
-    }),
-    expense_account_id: bexioCommonProps.account({
-      displayName: 'Expense Account',
-      description: 'Expense account for this product',
-      required: false,
-    }),
+    account_id: {
+      ...bexioCommonProps.account({
+        displayName: 'Revenue Account',
+        required: false,
+      }),
+      width: 'half',
+    },
+    expense_account_id: {
+      ...bexioCommonProps.account({
+        displayName: 'Expense Account',
+        required: false,
+      }),
+      width: 'half',
+    },
   },
+  propertyGroups: [
+    { key: 'product', display: 'section', label: 'Product', icon: 'tag', props: ['article_type_id', 'intern_code', 'intern_name', 'intern_description', 'user_id'] },
+    { key: 'pricing', display: 'section', label: 'Pricing', icon: 'sliders', props: ['purchase_price', 'sale_price', 'purchase_total', 'sale_total', 'tax_expense_id', 'tax_income_id', 'currency_id', 'unit_id'] },
+    { key: 'stock', display: 'section', label: 'Stock', icon: 'inbox', props: ['is_stock'] },
+    { key: 'supplier', display: 'section', label: 'Supplier', icon: 'users', props: ['contact_id', 'deliverer_code', 'deliverer_name', 'deliverer_description'] },
+    { key: 'accounting', display: 'section', label: 'Accounting', icon: 'file', props: ['account_id', 'expense_account_id', 'article_group_id'] },
+  ],
   async run({ auth, propsValue }) {
     const client = new BexioClient(auth);
     const props = propsValue;
@@ -495,10 +506,10 @@ export const createProductAction = createAction({
     if (props['sale_price']) {
       requestBody['sale_price'] = props['sale_price'];
     }
-    if (props['purchase_total']) {
+    if (isSet(props['purchase_total'])) {
       requestBody['purchase_total'] = props['purchase_total'];
     }
-    if (props['sale_total']) {
+    if (isSet(props['sale_total'])) {
       requestBody['sale_total'] = props['sale_total'];
     }
     if (props['currency_id']) {
@@ -522,22 +533,22 @@ export const createProductAction = createAction({
     if (props['stock_place_id']) {
       requestBody['stock_place_id'] = props['stock_place_id'];
     }
-    if (props['width']) {
+    if (isSet(props['width'])) {
       requestBody['width'] = props['width'];
     }
-    if (props['height']) {
+    if (isSet(props['height'])) {
       requestBody['height'] = props['height'];
     }
-    if (props['weight']) {
+    if (isSet(props['weight'])) {
       requestBody['weight'] = props['weight'];
     }
-    if (props['volume']) {
+    if (isSet(props['volume'])) {
       requestBody['volume'] = props['volume'];
     }
     if (props['remarks']) {
       requestBody['remarks'] = props['remarks'];
     }
-    if (props['delivery_price']) {
+    if (isSet(props['delivery_price'])) {
       requestBody['delivery_price'] = props['delivery_price'];
     }
     if (props['article_group_id']) {
@@ -563,4 +574,8 @@ export const createProductAction = createAction({
     return response;
   },
 });
+
+function isSet(value: unknown): boolean {
+  return value !== undefined && value !== null && value !== '';
+}
 
