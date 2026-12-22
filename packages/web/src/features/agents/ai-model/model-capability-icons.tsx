@@ -5,7 +5,7 @@ import {
   AIProviderName,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import { Brain, Eye, Globe, ImageIcon, LucideIcon, Wrench } from 'lucide-react';
+import { Brain, Eye, Globe, LucideIcon, Wrench } from 'lucide-react';
 
 import {
   Tooltip,
@@ -35,17 +35,13 @@ export function ModelCapabilityIcons({
       on: metadata?.supportsReasoning === true,
     },
     { icon: Eye, label: t('Vision'), on: metadata?.supportsVision === true },
-    modelType === undefined
-      ? {
-          icon: Globe,
-          label: t('Web search'),
-          on: AI_PROVIDER_CAPABILITIES[provider]?.webSearch !== undefined,
-        }
-      : {
-          icon: ImageIcon,
-          label: t('Image generation'),
-          on: modelType === AIProviderModelType.IMAGE,
-        },
+    {
+      icon: Globe,
+      label: t('Web search'),
+      on:
+        (modelType === undefined || modelType === AIProviderModelType.TEXT) &&
+        AI_PROVIDER_CAPABILITIES[provider]?.webSearch !== undefined,
+    },
   ];
   return (
     <span className="flex shrink-0 items-center gap-1">

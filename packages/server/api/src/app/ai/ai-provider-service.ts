@@ -114,7 +114,8 @@ export const aiProviderService = (log: FastifyBaseLogger) => ({
 
     async listModelsForConfig({ platformId, configId }: { platformId: PlatformId, configId: string }): Promise<AIProviderModel[]> {
         const aiProvider = await getRowByIdOrThrow({ platformId, configId })
-        return fetchModels({ aiProvider, platformId, log })
+        const models = await fetchModels({ aiProvider, platformId, log })
+        return [...models, ...await builtInEmbeddingRows({ aiProvider, listed: models })]
     },
 
     async suggestModelsForConfig({ platformId, configId }: { platformId: PlatformId, configId: string }): Promise<string[]> {
@@ -699,6 +700,20 @@ async function fetchModels({ aiProvider, platformId, log }: { aiProvider: AIProv
         })))
     }
     return modelsCache.get(cacheKey)!
+}
+
+async function builtInEmbeddingRows({ aiProvider, listed }: { aiProvider: AIProviderSchema, listed: AIProviderModel[] }): Promise<AIProviderModel[]> {
+    const missing = aiProviderUtils.embeddingModelIds(aiProvider).filter((modelId) => !listed.some((model) => model.id === modelId))
+    if (missing.length === 0) {
+        return []
+    }
+    const catalog = await modelCatalog.load()
+    return missing.map((modelId) => ({
+        id: modelId,
+        name: modelId,
+        type: AIProviderModelType.EMBEDDING,
+        ...spreadIfDefined('metadata', catalog.lookup({ provider: aiProvider.provider, modelId })),
+    }))
 }
 
 function appliesChatModelIdRule({ provider, config }: { provider: AIProviderName, config: AIProviderConfig }): boolean {

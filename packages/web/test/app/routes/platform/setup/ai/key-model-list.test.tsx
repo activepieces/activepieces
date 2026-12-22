@@ -7,7 +7,7 @@ import {
   AIProviderModelType,
   AIProviderWithoutSensitiveData,
 } from '@activepieces/shared';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import * as React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -72,13 +72,62 @@ const renderList = (
   return { onChange };
 };
 
+const EMBEDDER: AIProviderModel = {
+  id: 'text-embedding-3-small',
+  name: 'text-embedding-3-small',
+  type: AIProviderModelType.EMBEDDING,
+};
+
 describe('KeyModelList', () => {
+  it('shows embedding models ticked and locked, and never saves them', () => {
+    const { onChange } = renderList({
+      models: [...MODELS, EMBEDDER],
+      config: { ...CONFIG, modelScope: 'all', modelIds: [] },
+      selection: { modelScope: 'all', modelIds: [] },
+    });
+    const embedder = screen.getByRole('checkbox', {
+      name: 'text-embedding-3-small',
+    });
+    expect(embedder.hasAttribute('disabled')).toBe(true);
+    expect(embedder.getAttribute('data-state')).toBe('checked');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'GPT Other' }));
+    expect(onChange).toHaveBeenCalledWith({
+      modelScope: 'selected',
+      modelIds: ['gpt-main', 'gpt-third'],
+    });
+  });
+
+  it('shows only the models of the chosen type tab', () => {
+    renderList({ models: [...MODELS, EMBEDDER] });
+    fireEvent.mouseDown(screen.getByRole('tab', { name: /Embedding/ }));
+    expect(
+      screen
+        .getAllByTestId('ai-provider-model-row')
+        .map((row) => row.textContent),
+    ).toEqual([expect.stringContaining('text-embedding-3-small')]);
+  });
+
+  it('keeps embedding models under selected only, since they are always ticked', () => {
+    renderList({ models: [...MODELS, EMBEDDER] });
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Selected only' }));
+    expect(screen.getByRole('checkbox', { name: 'text-embedding-3-small' })).toBeTruthy();
+  });
+
+  it('copies the model id when its name is clicked, without ticking it', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+    const { onChange } = renderList();
+    fireEvent.click(screen.getByRole('button', { name: 'GPT Other' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('gpt-other'));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('locks a model a tier uses and says which tier', () => {
     renderList();
     const main = screen.getByRole('checkbox', { name: 'GPT Main' });
     expect(main.hasAttribute('disabled')).toBe(true);
     expect(main.getAttribute('data-state')).toBe('checked');
-    expect(screen.getByText('Used by Smart')).toBeTruthy();
+    expect(screen.getByText('Smart')).toBeTruthy();
   });
 
   it('toggles a free model on', () => {
