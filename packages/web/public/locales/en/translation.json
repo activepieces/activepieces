@@ -2928,7 +2928,6 @@
   "Add new {provider} models automatically": "Add new {provider} models automatically",
   "Search models": "Search models",
   "Sort": "Sort",
-  "Can": "Can",
   "No models found": "No models found",
   "No model is selected yet.": "No model is selected yet.",
   "No model matches your search.": "No model matches your search.",
@@ -4970,5 +4969,16 @@
   "<b>{name}</b> refreshed": "<b>{name}</b> refreshed",
   "<b>{name}</b> cleared": "<b>{name}</b> cleared",
   "<b>{name}</b> revoked": "<b>{name}</b> revoked",
-  "<b>{name}</b> reset": "<b>{name}</b> reset"
+  "<b>{name}</b> reset": "<b>{name}</b> reset",
+  "Can do": "Can do",
+  "Used as": "Used as",
+  "Input/1M": "Input/1M",
+  "Output/1M": "Output/1M",
+  "Click to copy": "Click to copy",
+  "This key gives you": "This key gives you",
+  "Knowledge bases can always use this model": "Knowledge bases can always use this model",
+  "Images": "Images",
+  "Chat and agents on this key can search the web": "Chat and agents on this key can search the web",
+  "This key can make images": "This key can make images",
+  "Knowledge bases can index files with this key": "Knowledge bases can index files with this key"
 }

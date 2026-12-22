@@ -117,3 +117,31 @@ describe('GET /v1/ai-providers/:provider/models', () => {
         expect(response?.json().map((model: { id: string }) => model.id)).toEqual(['my-company-llm-v2', 'whisper-1'])
     })
 })
+
+describe('GET /v1/ai-providers/configs/:id/models', () => {
+    it('lists the built-in embedding models for the admin, but never offers them to chat', async () => {
+        mockSendRequest.mockResolvedValue({
+            body: {
+                data: [{ id: 'gpt-4o' }, { id: 'text-embedding-3-small' }]
+                    .map((model) => ({ ...model, object: 'model', created: 0, owned_by: 'openai' })),
+            },
+        })
+        const key = await mockAndSaveAIProvider({
+            platformId: ctx.platform.id,
+            provider: AIProviderName.OPENAI,
+            displayName: 'OpenAI',
+        })
+
+        const adminResponse = await ctx.get(`/v1/ai-providers/configs/${key.id}/models`)
+        const chatResponse = await ctx.get('/v1/ai-providers/openai/models', { projectId: ctx.project.id })
+
+        expect(adminResponse?.statusCode).toBe(StatusCodes.OK)
+        const adminModels: { id: string, type: string }[] = adminResponse?.json()
+        expect(adminModels.map((model) => [model.id, model.type])).toEqual([
+            ['gpt-4o', AIProviderModelType.TEXT],
+            ['text-embedding-3-small', AIProviderModelType.EMBEDDING],
+            ['text-embedding-3-large', AIProviderModelType.EMBEDDING],
+        ])
+        expect(chatResponse?.json().map((model: { id: string }) => model.id)).toEqual(['gpt-4o'])
+    })
+})
