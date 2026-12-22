@@ -49,6 +49,31 @@ async function listAllPages({ accessToken }: { accessToken: string }): Promise<F
   return pages;
 }
 
+/**
+ * Facebook can complete the login dialog without any Page being usable by the token: the
+ * pages_show_list permission can stay ungranted, or no Page gets allowed. In both cases
+ * me/accounts succeeds with an empty list, which looks like a broken connection. Inspect the
+ * granted permissions and fail with the reason instead.
+ */
+async function throwNoPagesError({ accessToken }: { accessToken: string }): Promise<never> {
+  const response = await graphRequest<{ data?: { permission: string; status: string }[] }>({
+    accessToken,
+    method: HttpMethod.GET,
+    path: 'me/permissions',
+  });
+  const granted = new Set(
+    (response.data ?? []).filter((entry) => entry.status === 'granted').map((entry) => entry.permission)
+  );
+  if (!granted.has('pages_show_list')) {
+    throw new Error(
+      'The Facebook login did not grant the pages_show_list permission, so no Pages can be listed. Reconnect the account and keep the Pages permission enabled on the Facebook consent screen.'
+    );
+  }
+  throw new Error(
+    'Facebook returned no Pages for this account. Reconnect and make sure the Page is selected on the Facebook consent screen. Pages only appear for accounts that have a role on the Page, so ask a Page admin to give your account a task on it if the list stays empty.'
+  );
+}
+
 function objectPath({ id }: { id: string }): string {
   return encodeURIComponent(id.trim());
 }
@@ -201,6 +226,7 @@ export const facebookPagesCommon = {
   graphRequest,
   pageRequest,
   getPageAccessToken,
+  throwNoPagesError,
   objectPath,
   toCursorPage,
   cursorQuery,
