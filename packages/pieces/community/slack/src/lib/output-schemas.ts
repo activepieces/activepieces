@@ -333,8 +333,20 @@ export const listUserReactionsActionOutputSchema: OutputSchema = {
   ],
 };
 
+const uploadedFilesField: OutputSchema['fields'][number] = {
+  key: 'files',
+  value: 'files[0].files',
+  label: 'Files',
+  listItems: fileFields,
+  labelKey: 'name',
+};
+
+export const sendChannelMessageOutputSchema: OutputSchema = {
+  fields: [...chatPostMessageOutputSchema.fields, uploadedFilesField],
+};
+
 export const uploadFileActionOutputSchema: OutputSchema = {
-  fields: [{ key: 'files', label: 'Files', listItems: fileFields, labelKey: 'name' }],
+  fields: [uploadedFilesField],
 };
 
 export const getFileActionOutputSchema: OutputSchema = {

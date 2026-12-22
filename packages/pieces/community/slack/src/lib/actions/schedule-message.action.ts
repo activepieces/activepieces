@@ -1,4 +1,5 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
+import { parseBlocks } from '../common/blocks';
 import { slackAuth } from '../auth';
 import { Block, KnownBlock, WebClient } from '@slack/web-api';
 import { textToSectionBlocks } from '../common/utils';
@@ -53,7 +54,8 @@ export const slackScheduleMessageAction = createAction({
   async run(context) {
     const { channel, postAt, text, threadTs, blocks } = context.propsValue;
 
-    if (!text && (!blocks || !Array.isArray(blocks) || blocks.length === 0)) {
+    const customBlocks = parseBlocks(blocks);
+    if (!text && customBlocks.length === 0) {
       throw new Error('Either Message or Block Kit blocks must be provided');
     }
     if (postAt <= Math.floor(Date.now() / 1000)) {
@@ -66,9 +68,7 @@ export const slackScheduleMessageAction = createAction({
     if (text) {
       blockList.push(...textToSectionBlocks(text));
     }
-    if (blocks && Array.isArray(blocks) && blocks.length > 0) {
-      blockList.push(...(blocks as unknown as (KnownBlock | Block)[]));
-    }
+    blockList.push(...customBlocks);
 
     return await client.chat.scheduleMessage({
       channel,
