@@ -16,11 +16,20 @@ export const pieceUsageKeys = {
 };
 
 export const pieceUsageQueries = {
-  usePieceUsage: (pieceName: string, enabled: boolean) =>
+  usePieceUsage: ({
+    pieceName,
+    enabled,
+    staleTime = 0,
+  }: {
+    pieceName: string;
+    enabled: boolean;
+    staleTime?: number;
+  }) =>
     useQuery({
       queryKey: pieceUsageKeys.one(pieceName),
       queryFn: () => pieceUsageApi.get(pieceName),
       enabled,
-      staleTime: 0,
+      staleTime,
+      retry: false,
     }),
 };
