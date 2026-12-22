@@ -1,42 +1,32 @@
 import {
   createTrigger,
   isNil,
+  MarkdownVariant,
+  Property,
   TriggerStrategy,
 } from '@activepieces/pieces-framework';
 import { sendpulseAuth } from '../common/auth';
-import { sendpulseApiCall } from '../common/client';
+import { sendpulseApiCall, SendPulseAuthProps } from '../common/client';
 import { mailingListDropdown } from '../common/props';
 import { HttpMethod } from '@activepieces/pieces-common';
-
-function detectChanges(previous: any, current: any): Record<string, { from: any; to: any }> {
-  const changes: Record<string, { from: any; to: any }> = {};
-  
-  const allKeys = new Set([...Object.keys(previous), ...Object.keys(current)]);
-  
-  for (const key of allKeys) {
-    if (JSON.stringify(previous[key]) !== JSON.stringify(current[key])) {
-      changes[key] = {
-        from: previous[key],
-        to: current[key],
-      };
-    }
-  }
-  
-  return changes;
-}
 
 export const updatedSubscriberTrigger = createTrigger({
   auth: sendpulseAuth,
   name: 'updated_subscriber',
   classification: 'READ',
   displayName: 'Updated Subscriber',
-  description: 'Fires when subscriber details change (polling)',
+  description: 'Fires when a subscriber\'s details change in the mailing list.',
   aiMetadata: {
     description: 'Polls the selected SendPulse mailing list (address book) and fires when an existing subscriber\'s details or variables change between checks. Each event represents one changed contact and includes the previous data, current data, and a diff of the changed fields.',
   },
   type: TriggerStrategy.POLLING,
   props: {
     mailingListId: mailingListDropdown,
+    info: Property.MarkDown({
+      value:
+        'Checks the list on a schedule. The first check only records subscribers; later checks fire on changes.',
+      variant: MarkdownVariant.INFO,
+    }),
   },
 
   async onEnable(context) {
@@ -64,39 +54,36 @@ export const updatedSubscriberTrigger = createTrigger({
     }
 
     try {
-      const currentSubscribers = await sendpulseApiCall<any[]>({
-        method: HttpMethod.GET,
+      const currentSubscribers = await fetchSubscribers({
         auth: context.auth.props,
-        resourceUri: `/addressbooks/${mailingListId}/emails`,
+        mailingListId: String(mailingListId),
       });
 
       const cachedSubscribers = await context.store.get('subscribers_cache');
-      
+
       if (!cachedSubscribers) {
         await context.store.put('subscribers_cache', JSON.stringify(currentSubscribers));
         return [];
       }
 
-      const previousSubscribers = JSON.parse(cachedSubscribers as string);
+      const previousByEmail = new Map(
+        parseSnapshot({ raw: cachedSubscribers }).map((subscriber) => [subscriber.email, subscriber])
+      );
       const changes = [];
 
       for (const current of currentSubscribers) {
-        const previous = previousSubscribers.find((p: any) => p.email === current.email);
-        
-        if (previous) {
-          const hasChanges = JSON.stringify(current) !== JSON.stringify(previous);
-          
-          if (hasChanges) {
-            changes.push({
-              id: `${current.email}_${Date.now()}`,
-              email: current.email,
-              mailingListId,
-              previousData: previous,
-              currentData: current,
-              updatedAt: new Date().toISOString(),
-              changes: detectChanges(previous, current),
-            });
-          }
+        const previous = previousByEmail.get(current.email);
+
+        if (previous && JSON.stringify(current) !== JSON.stringify(previous)) {
+          changes.push({
+            id: `${current.email}_${Date.now()}`,
+            email: current.email,
+            mailingListId,
+            previousData: previous,
+            currentData: current,
+            updatedAt: new Date().toISOString(),
+            changes: detectChanges({ previous, current }),
+          });
         }
       }
 
@@ -104,7 +91,7 @@ export const updatedSubscriberTrigger = createTrigger({
       await context.store.put('last_check', Date.now().toString());
 
       return changes;
-    } catch (error: any) {
+    } catch (error) {
       console.error('Error checking for subscriber updates:', error);
       return [];
     }
@@ -160,3 +147,64 @@ export const updatedSubscriberTrigger = createTrigger({
     },
   },
 });
+
+async function fetchSubscribers({
+  auth,
+  mailingListId,
+}: {
+  auth: SendPulseAuthProps;
+  mailingListId: string;
+}): Promise<SubscriberRecord[]> {
+  let subscribers: SubscriberRecord[] = [];
+  let snapshotSize = 0;
+
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const response = await sendpulseApiCall<unknown>({
+      method: HttpMethod.GET,
+      auth,
+      resourceUri: `/addressbooks/${mailingListId}/emails`,
+      query: { limit: PAGE_SIZE, offset: page * PAGE_SIZE },
+    });
+    const items: unknown[] = Array.isArray(response) ? response : [];
+    const records = items.filter(isSubscriberRecord);
+    subscribers = [...subscribers, ...records];
+    snapshotSize += Buffer.byteLength(JSON.stringify(records));
+
+    if (items.length < PAGE_SIZE || snapshotSize > SNAPSHOT_BYTE_BUDGET) {
+      break;
+    }
+  }
+
+  return subscribers;
+}
+
+function parseSnapshot({ raw }: { raw: unknown }): SubscriberRecord[] {
+  const parsed: unknown = JSON.parse(String(raw));
+  return Array.isArray(parsed) ? parsed.filter(isSubscriberRecord) : [];
+}
+
+function isSubscriberRecord(value: unknown): value is SubscriberRecord {
+  return typeof value === 'object' && value !== null && typeof Reflect.get(value, 'email') === 'string';
+}
+
+function detectChanges({
+  previous,
+  current,
+}: {
+  previous: Record<string, unknown>;
+  current: Record<string, unknown>;
+}): Record<string, { from: unknown; to: unknown }> {
+  const allKeys = new Set([...Object.keys(previous), ...Object.keys(current)]);
+
+  return Object.fromEntries(
+    [...allKeys]
+      .filter((key) => JSON.stringify(previous[key]) !== JSON.stringify(current[key]))
+      .map((key) => [key, { from: previous[key], to: current[key] }])
+  );
+}
+
+const PAGE_SIZE = 100;
+const MAX_PAGES = 100;
+const SNAPSHOT_BYTE_BUDGET = 450_000;
+
+type SubscriberRecord = { email: string } & Record<string, unknown>;
