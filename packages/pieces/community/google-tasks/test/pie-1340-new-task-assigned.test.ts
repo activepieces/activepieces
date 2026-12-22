@@ -113,8 +113,8 @@ describe('PIE-1340 New Task with Include tasks assigned from Docs or Chat', () =
     })
     afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
 
-    it('is ticked for new steps', () => {
-        expect(newTaskTrigger.props.include_assigned.defaultValue).toBe(true)
+    it('is off unless ticked, also for new steps', () => {
+        expect(newTaskTrigger.props.include_assigned.defaultValue).toBe(false)
         expect(newTaskTrigger.props.include_assigned.required).toBe(false)
     })
 

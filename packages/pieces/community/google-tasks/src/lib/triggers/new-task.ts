@@ -39,7 +39,7 @@ export const newTaskTrigger = createTrigger({
     'Triggers when a task is added to a list, or also when one is edited if you choose New and edited tasks.',
   aiMetadata: {
     description:
-      'Fires when a task is added to the selected Google Tasks list (with Include tasks assigned from Docs or Chat on, also tasks assigned to you from Google Docs or Chat), emitting that task once (Run on = New tasks only, the default for new flows; edits, renames, moves within the list and completions do not fire it again). With Run on = New and edited tasks it also fires each time an existing task is edited, or completed through the API (tasks completed in the Google Tasks apps are hidden and do not fire), so the same task can be emitted several times. Use to react to new tasks in a specific list.',
+      'Fires when a task is added to the selected Google Tasks list (with include_assigned set to true, also tasks assigned to you from Google Docs or Chat; left out or false, those tasks never fire it), emitting that task once (Run on = New tasks only, the default for new flows; edits, renames, moves within the list and completions do not fire it again). With Run on = New and edited tasks it also fires each time an existing task is edited, or completed through the API (tasks completed in the Google Tasks apps are hidden and do not fire), so the same task can be emitted several times. Use to react to new tasks in a specific list.',
   },
   type: TriggerStrategy.POLLING,
   props: {
@@ -60,9 +60,10 @@ export const newTaskTrigger = createTrigger({
     }),
     include_assigned: Property.Checkbox({
       displayName: 'Include tasks assigned from Docs or Chat',
-      description: 'Also run the flow for tasks assigned to you in Google Docs or Chat.',
+      description:
+        'Also run the flow for tasks assigned to you in Google Docs or Chat. Off unless ticked.',
       required: false,
-      defaultValue: true,
+      defaultValue: false,
     }),
     info: Property.MarkDown({
       value:
