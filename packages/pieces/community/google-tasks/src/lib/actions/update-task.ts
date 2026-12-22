@@ -18,7 +18,7 @@ export const googleTasksUpdateTaskAction = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Edit an existing task\'s title, notes, due date, or status (e.g. rename, change due date, reopen). Partial update — only provided fields change; empty fields are left as they are. To remove the notes or the due date set clear_notes / clear_due to true (do not also pass a new value for that field). status accepts needsAction or completed; any other status value is ignored and the other fields are still updated. Not idempotent (use Mark Task Complete for the common complete case).',
+      'Edit an existing task\'s title, notes, due date, or status (e.g. rename, change due date, reopen). Partial update — only provided fields change; empty fields are left as they are. To remove the notes or the due date set clear_notes / clear_due to true (do not also pass a new value for that field). status must be exactly needsAction or completed; any other value is refused. Not idempotent (use Mark Task Complete for the common complete case).',
     idempotent: false,
   },
   outputSchema: googleTasksUpdateTaskOutputSchema,
@@ -61,7 +61,7 @@ export const googleTasksUpdateTaskAction = createAction({
     status: Property.StaticDropdown({
       displayName: 'Status',
       description:
-        'Task status. To simply complete a task prefer Mark Task Complete; set needsAction here to reopen a completed task. Any other value is ignored and the other fields are still updated.',
+        'Task status. To simply complete a task prefer Mark Task Complete; set needsAction here to reopen a completed task. In a flow, a mapped value other than these two is ignored and the other fields are still updated.',
       required: false,
       options: {
         options: [

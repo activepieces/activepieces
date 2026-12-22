@@ -24,6 +24,29 @@ const taskFields: OutputSchemaField[] = [
       { key: 'link', label: 'Link URL', format: 'url' },
     ],
   },
+  { key: 'hidden', label: 'Hidden', format: 'boolean', description: 'True for a hidden task: completed and then cleared, or completed in the Google Tasks apps. May be absent.' },
+  {
+    key: 'assignmentInfo',
+    label: 'Assignment',
+    description: 'Set only for a task assigned to you from Google Docs or a Chat space.',
+    children: [
+      { key: 'linkToTask', label: 'Original Task Link', format: 'url' },
+      { key: 'surfaceType', label: 'Assigned From', description: 'DOCUMENT or SPACE.' },
+      {
+        key: 'driveResourceInfo',
+        label: 'Document',
+        children: [
+          { key: 'driveFileId', label: 'Drive File ID' },
+          { key: 'resourceKey', label: 'Resource Key' },
+        ],
+      },
+      {
+        key: 'spaceInfo',
+        label: 'Chat Space',
+        children: [{ key: 'space', label: 'Space', description: 'In the form spaces/{space}.' }],
+      },
+    ],
+  },
 ];
 
 const taskListFields: OutputSchemaField[] = [

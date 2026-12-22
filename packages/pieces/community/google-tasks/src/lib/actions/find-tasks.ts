@@ -13,7 +13,7 @@ export const googleTasksFindTasksAction = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'List tasks in a task list (including tasks assigned to you from Docs or Chat, and tasks completed in the Google Tasks apps when completed tasks are included), filtered by due/completed/updated date ranges and status. Returns every match up to max_results (default and hard cap 1000); when more exist, truncated is true; pass next_page_token as page_token with the same filters and repeat while truncated is true. On the last page next_page_token is "#END"; passing "#END" returns no tasks without calling Google. The piece is otherwise write-only — call this first to find a task\'s id before completing, updating, or deleting it. Read-only.',
+      'List tasks in a task list (including tasks assigned to you from Docs or Chat, and tasks completed in the Google Tasks apps when completed tasks are included), filtered by due/completed/updated date ranges and status. Returns every match up to max_results (default and hard cap 1000); when more exist, truncated is true; pass next_page_token as page_token with the same filters and repeat while truncated is true. On the last page next_page_token is "#END"; passing "#END" returns no tasks without calling Google. A tool result over 128 KB is cut to its first 200 tasks, so set max_results to 100 and page. The piece is otherwise write-only — call this first to find a task\'s id before completing, updating, or deleting it. Read-only.',
     idempotent: true,
   },
   outputSchema: googleTasksFindTasksOutputSchema,
