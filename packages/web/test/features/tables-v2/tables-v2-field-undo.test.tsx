@@ -175,7 +175,7 @@ function sentStatusOptions(callIndex: number) {
   const request = vi.mocked(tablesV2Api.updateField).mock.calls[callIndex]?.[0]
     .request;
   return request?.type === FieldType.STATIC_DROPDOWN
-    ? request.options ?? []
+    ? request.settings?.options ?? []
     : [];
 }
 

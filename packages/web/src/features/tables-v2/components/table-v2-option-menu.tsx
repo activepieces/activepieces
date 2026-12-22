@@ -1,6 +1,6 @@
 import {
   isNil,
-  TableV2DropdownOption,
+  TableV2FieldOptionResponse,
   tableV2Values,
 } from '@activepieces/shared';
 import { t } from 'i18next';
@@ -146,8 +146,8 @@ export function TableV2DeleteOptionDialog() {
 
 type TableV2OptionMenuProps = {
   fieldExternalId: string;
-  option: TableV2DropdownOption;
+  option: TableV2FieldOptionResponse;
   optionValues: string[];
-  onUpdate: (option: TableV2DropdownOption) => void;
+  onUpdate: (option: TableV2FieldOptionResponse) => void;
   children: React.ReactNode;
 };
