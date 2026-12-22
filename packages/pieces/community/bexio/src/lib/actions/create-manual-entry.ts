@@ -150,7 +150,7 @@ export const createManualEntryAction = createAction({
             tax_account: accountOptions.length > 0
               ? Property.StaticDropdown({
                   displayName: 'Tax Account',
-                  description: 'Account for tax calculation',
+                  description: 'Account for tax calculation.',
                   required: false,
                   options: {
                     disabled: false,
@@ -159,7 +159,7 @@ export const createManualEntryAction = createAction({
                 })
               : Property.Number({
                   displayName: 'Tax Account ID',
-                  description: 'Account ID for tax calculation',
+                  description: 'Account ID for tax calculation.',
                   required: false,
                 }),
             currency_id: currencyOptions.length > 0
@@ -177,7 +177,7 @@ export const createManualEntryAction = createAction({
                 }),
             currency_factor: Property.Number({
               displayName: 'Currency Factor',
-              description: 'Exchange rate factor (defaults to 1)',
+              description: 'Exchange rate factor. Empty: 1.',
               required: false,
             }),
           };
@@ -288,7 +288,7 @@ export const createManualEntryAction = createAction({
                     }),
                 currency_factor: Property.Number({
                   displayName: 'Currency Factor',
-                  description: 'Exchange rate factor (defaults to 1)',
+                  description: 'Exchange rate factor. Empty: 1.',
                   required: false,
                 }),
               },

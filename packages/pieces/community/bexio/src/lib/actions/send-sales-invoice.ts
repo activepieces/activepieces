@@ -67,7 +67,6 @@ export const sendSalesInvoiceAction = createAction({
     }),
     subject: Property.ShortText({
       displayName: 'Subject',
-      description: 'Email subject line',
       required: true,
     }),
     networkLinkNote: Property.MarkDown({

@@ -17,7 +17,6 @@ export const createSalesInvoiceAction = createAction({
     document_nr: Property.ShortText({
       displayName: 'Document Number',
       description: 'Needed only when automatic numbering is off in Bexio.',
-      width: 'half',
       required: false,
     }),
     title: Property.ShortText({
@@ -155,7 +154,6 @@ export const createSalesInvoiceAction = createAction({
     pr_project_id: Property.Dropdown({
       auth: bexioAuth,
       displayName: 'Project',
-      width: 'half',
       required: false,
       refreshers: [],
       options: async ({ auth }) => {

@@ -355,7 +355,7 @@ export const createTimeTrackingAction = createAction({
     const requestBody: Record<string, unknown> = {
       user_id: props['user_id'],
       client_service_id: props['client_service_id'],
-      allowable_bill: props['allowable_bill'],
+      allowable_bill: props['allowable_bill'] ?? true,
     };
 
     if (props['status_id']) {
