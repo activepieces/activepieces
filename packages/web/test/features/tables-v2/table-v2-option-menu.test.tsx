@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { ColorName, TableV2DropdownOption } from '@activepieces/shared';
+import { ColorName, TableV2FieldOptionResponse } from '@activepieces/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -52,9 +52,9 @@ function renderMenu({ onUpdate, onRowClick }: RenderMenuParams) {
   );
 }
 
-const OPTION: TableV2DropdownOption = { id: 'opt_open', value: 'Open', color: null };
+const OPTION: TableV2FieldOptionResponse = { id: 'opt_open', value: 'Open', color: null };
 
 type RenderMenuParams = {
-  onUpdate: (option: TableV2DropdownOption) => void;
+  onUpdate: (option: TableV2FieldOptionResponse) => void;
   onRowClick: () => void;
 };

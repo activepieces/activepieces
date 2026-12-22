@@ -4,7 +4,7 @@ import {
   CreateTableV2FieldRequest,
   FieldType,
   isNil,
-  TableV2DropdownOption,
+  TableV2FieldOptionResponse,
   TableV2FieldResponse,
 } from '@activepieces/shared';
 import {
@@ -274,7 +274,7 @@ export const tablesV2FieldHooks = {
     const { mutate: updateField } = tablesV2FieldHooks.useUpdateField();
 
     function saveOptions(
-      buildOptions: (options: TableV2DropdownOption[]) => OptionDraft[],
+      buildOptions: (options: TableV2FieldOptionResponse[]) => OptionDraft[],
     ): boolean {
       const field = queryClient
         .getQueryData<TableV2FieldResponse[]>(
@@ -288,7 +288,7 @@ export const tablesV2FieldHooks = {
         field,
         request: {
           type: FieldType.STATIC_DROPDOWN,
-          options: buildOptions(field.options),
+          settings: { options: buildOptions(field.options) },
         },
       });
       return true;
@@ -304,7 +304,7 @@ export const tablesV2FieldHooks = {
             color: tableV2OptionColor.pickNextUnusedColor(options),
           },
         ]),
-      update: (option: TableV2DropdownOption) =>
+      update: (option: TableV2FieldOptionResponse) =>
         saveOptions((options) =>
           options.map((other) => (other.id === option.id ? option : other)),
         ),
@@ -312,7 +312,7 @@ export const tablesV2FieldHooks = {
         saveOptions((options) =>
           options.filter((option) => option.id !== optionId),
         ),
-      reorder: (orderedOptions: TableV2DropdownOption[]) =>
+      reorder: (orderedOptions: TableV2FieldOptionResponse[]) =>
         saveOptions(() => orderedOptions),
     };
   },

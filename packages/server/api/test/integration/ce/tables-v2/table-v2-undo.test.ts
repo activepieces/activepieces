@@ -253,7 +253,7 @@ describe('Tables v2 undo support', () => {
             if (other === undefined) {
                 throw new Error('The other Field is missing')
             }
-            await ctx.post('/v1/tables-v2/orders/fields/other', { type: FieldType.STATIC_DROPDOWN, options: [] }, { query: query(ctx) })
+            await ctx.post('/v1/tables-v2/orders/fields/other', { type: FieldType.STATIC_DROPDOWN, settings: { options: [] } }, { query: query(ctx) })
             const trashedOtherOption = optionIdOf({ status: other, value: 'Z' })
 
             const response = await updateOptions({ ctx, options: [{ id: trashedOtherOption, value: 'Z' }] })
@@ -460,7 +460,7 @@ function optionIdOf({ status, value }: { status: TableV2FieldResponse, value: st
 }
 
 function updateOptions({ ctx, options }: { ctx: TestContext, options: OptionUpdate[] }): ReturnType<TestContext['post']> {
-    return ctx.post('/v1/tables-v2/orders/fields/status', { type: FieldType.STATIC_DROPDOWN, options }, { query: query(ctx) })
+    return ctx.post('/v1/tables-v2/orders/fields/status', { type: FieldType.STATIC_DROPDOWN, settings: { options } }, { query: query(ctx) })
 }
 
 async function removeOption({ ctx, optionId }: { ctx: TestContext, optionId: string }): Promise<void> {
