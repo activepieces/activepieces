@@ -1,4 +1,4 @@
-import { getHubspotAccessToken, hubspotAuth } from '../auth';
+import { hubspotAuth } from '../auth';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { staticListsDropdown } from '../common/props';
 import { contactListMemberships } from '../common/lists';
@@ -41,29 +41,34 @@ export const removeContactFromListAction = createAction({
 	},
 	async run(context) {
 		const { listId, email } = context.propsValue;
-		const accessToken = getHubspotAccessToken(context.auth);
-		const contactId = await contactListMemberships.findContactIdByEmail({ accessToken, email });
-		if (contactId === undefined) {
+		const prepared = await contactListMemberships.prepare({ auth: context.auth, listId, email });
+		if (prepared.contactId === undefined) {
 			throw new Error(
 				`No contact with email '${email}' was found. Unable to remove unknown contact from list.`,
 			);
 		}
-		const { listId: resolvedListId, result } = await contactListMemberships.updateContactListMemberships({
-			accessToken,
-			listId,
+		const result = await contactListMemberships.updateMemberships({
+			client: prepared.client,
+			listId: prepared.listId,
 			operation: 'remove',
-			recordIds: [contactId],
+			recordIds: [prepared.contactId],
 		});
+		if (result.recordIdsMissing.includes(prepared.contactId)) {
+			throw new Error(
+				`HubSpot reported contact ${prepared.contactId} (${email}) as missing, so it was not removed from list '${prepared.listId}'.`,
+			);
+		}
 		if (result.recordIdsRemoved.length === 0) {
 			throw new Error(
-				`Contact with email '${email}' wasn't a member of list with id '${listId}'.`,
+				`Contact with email '${email}' wasn't a member of list with id '${prepared.listId}'.`,
 			);
 		}
 		return contactListMemberships.toLegacyMembershipOutput({
-			listId: resolvedListId,
-			requestedIds: [contactId],
+			listId: prepared.listId,
+			requestedIds: [prepared.contactId],
 			changedIds: result.recordIdsRemoved,
 			result,
+			invalidEmails: [],
 		});
 	},
 });

@@ -7,7 +7,6 @@ import {
 	AuthenticationType,
 	httpClient,
 	HttpMethod,
-	HttpRequest,
 } from '@activepieces/pieces-common';
 import { WorkflowResponse, HubspotProperty, HubspotFieldType, ListBlogsResponse } from './types';
 import {
@@ -22,7 +21,8 @@ import {
 	STANDARD_OBJECT_TYPES,
 } from './constants';
 import { Client } from '@hubspot/api-client';
-import { LISTS_API_BASE } from './lists';
+import { contactListMemberships, LISTS_API_PATH } from './lists';
+import { createHubspotClient } from './client';
 import { getHubspotAccessToken, HubspotAuthValue, hubspotAuth } from '../auth';
 
 const buildEmptyList = ({ placeholder }: { placeholder: string }) => {
@@ -731,60 +731,61 @@ export const customObjectDropdown = Property.Dropdown({
 export const staticListsDropdown = Property.Dropdown({
 	auth: hubspotAuth,
 	displayName: 'Contact List',
-	description: 'Only static lists are shown.',
+	description: 'Only static contact lists are shown. Type to search lists by name.',
 	refreshers: [],
+	refreshOnSearch: true,
 	required: true,
-	options: async ({ auth }) => {
+	options: async ({ auth }, { searchValue }) => {
 		if (!auth) {
 			return buildEmptyList({
 				placeholder: 'Please connect your account.',
 			});
 		}
 
+		const client = createHubspotClient(auth);
+		const query = typeof searchValue === 'string' ? searchValue.trim() : '';
 		const options: DropdownOption<string>[] = [];
 
 		let offset = 0;
-		let hasMore = true;
 		let pages = 0;
-		do {
-			const request: HttpRequest = {
-				url: `${LISTS_API_BASE}/search`,
-				method: HttpMethod.POST,
-				headers: { Accept: 'application/json' },
-				authentication: {
-					type: AuthenticationType.BEARER_TOKEN,
-					token: getHubspotAccessToken(auth),
-				},
+		let hasMore = true;
+		while (hasMore && pages < STATIC_LISTS_MAX_PAGES) {
+			const response = await contactListMemberships.sendListsRequest<{
+				hasMore?: boolean;
+				lists?: Array<{ name?: string; listId?: string | number; objectTypeId?: string }>;
+			}>({
+				client,
+				method: 'POST',
+				path: `${LISTS_API_PATH}/search`,
 				body: {
-					count: 100,
+					count: STATIC_LISTS_PAGE_SIZE,
 					offset,
 					processingTypes: ['MANUAL', 'SNAPSHOT'],
+					...(query === '' ? {} : { query }),
 				},
-			};
-			const response = await httpClient.sendRequest<{
-				offset?: number;
-				hasMore?: boolean;
-				lists?: Array<{ name: string; listId: string | number; objectTypeId?: string }>;
-			}>(request);
-
-			for (const list of response.body.lists ?? []) {
-				if (list.objectTypeId !== '0-1') {
+			});
+			if (response.status < 200 || response.status >= 300) {
+				throw contactListMemberships.hubspotError({ status: response.status, body: response.body, doing: 'searching lists' });
+			}
+			const lists = response.body?.lists ?? [];
+			for (const list of lists) {
+				if (list.objectTypeId !== '0-1' || list.listId === undefined) {
 					continue;
 				}
 				options.push({
-					label: list.name,
+					label: list.name ?? String(list.listId),
 					value: String(list.listId),
 				});
 			}
-			const nextOffset = response.body.offset;
 			pages += 1;
-			hasMore = response.body.hasMore === true && typeof nextOffset === 'number' && nextOffset > offset && pages < 100;
-			offset = typeof nextOffset === 'number' ? nextOffset : offset;
-		} while (hasMore);
+			offset += lists.length;
+			hasMore = response.body?.hasMore === true && lists.length > 0;
+		}
 
 		return {
 			disabled: false,
 			options,
+			placeholder: hasMore ? 'Not every list is shown. Type part of the list name to search.' : undefined,
 		};
 	},
 });
@@ -1140,3 +1141,7 @@ export const 	pageType=Property.StaticDropdown({
 		]
 	}
 })
+
+const STATIC_LISTS_PAGE_SIZE = 100;
+
+const STATIC_LISTS_MAX_PAGES = 100;

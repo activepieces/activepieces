@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { httpClient, HttpError, HttpRequest } from '@activepieces/pieces-common'
+import { Client } from '@hubspot/api-client'
+import { httpClient } from '@activepieces/pieces-common'
 import { hubspotTestKit } from './support/hubspot-test-kit'
 import { createMockActionContext } from '../../../framework/src/lib/test'
 import { hubSpotListsAddContactAction } from '../src/lib/actions/add-contact-to-list-action'
@@ -10,119 +11,194 @@ afterEach(() => {
     vi.restoreAllMocks()
 })
 
-function ok({ body }: { body: unknown }) {
-    return { status: 200, headers: {}, body }
-}
+type SentRequest = { method: string, path: string, qs?: Record<string, string>, body?: unknown }
+type Answer = { status: number, body?: unknown }
 
-function notFound({ request }: { request: HttpRequest }) {
-    return new HttpError(request.body, { status: 404, responseBody: { message: 'not found' } })
-}
+const CONTACT_LIST = { list: { listId: '11', objectTypeId: '0-1', processingType: 'MANUAL' } }
 
-function mockHttp({ handler }: { handler: (request: HttpRequest) => unknown }) {
-    const requests: HttpRequest[] = []
-    vi.spyOn(httpClient, 'sendRequest').mockImplementation(async (request) => {
+function mockHubspot({ handler }: { handler: (request: SentRequest) => Answer }) {
+    const requests: SentRequest[] = []
+    const httpSpy = vi.spyOn(httpClient, 'sendRequest')
+    vi.spyOn(Client.prototype, 'apiRequest').mockImplementation(async (opts) => {
+        const request: SentRequest = { method: String(opts?.method), path: String(opts?.path), qs: opts?.qs, body: opts?.body }
         requests.push(request)
-        const result = handler(request)
-        if (result instanceof Error) {
-            throw result
-        }
-        return ok({ body: result })
+        const answer = handler(request)
+        return new Response(answer.body === undefined ? '' : JSON.stringify(answer.body), { status: answer.status })
     })
-    return requests
+    return { requests, httpSpy }
 }
 
-async function runAction({ action, listId }: { action: typeof hubSpotListsAddContactAction | typeof removeContactFromListAction, listId: string | number }) {
-    const propsValue = { listId, email: 'jane@example.com' }
+function ok(body: unknown): Answer {
+    return { status: 200, body }
+}
+
+function notFound(): Answer {
+    return { status: 404, body: { message: 'resource not found' } }
+}
+
+function searchBody({ request }: { request: SentRequest }): { offset?: number, query?: string } {
+    const body = request.body
+    if (typeof body !== 'object' || body === null) {
+        return {}
+    }
+    return {
+        offset: 'offset' in body && typeof body.offset === 'number' ? body.offset : undefined,
+        query: 'query' in body && typeof body.query === 'string' ? body.query : undefined,
+    }
+}
+
+function standardHandler({ membership }: { membership: Answer }) {
+    return (request: SentRequest): Answer => {
+        if (request.path.startsWith('/crm/v3/objects/contacts/')) return ok({ id: '501' })
+        if (request.path === '/crm/lists/2026-09/11') return ok(CONTACT_LIST)
+        if (request.path.endsWith('/memberships/add') || request.path.endsWith('/memberships/remove')) return membership
+        return notFound()
+    }
+}
+
+async function runAction({ action, listId, email = 'jane@example.com' }: { action: typeof hubSpotListsAddContactAction | typeof removeContactFromListAction, listId: unknown, email?: unknown }) {
+    const propsValue = { listId, email }
     return action.run({ ...createMockActionContext({ propsValue }), auth: hubspotTestKit.testAuth, propsValue })
 }
 
 describe('PIE-1394 lists on the date-based Lists API', () => {
-    it('dropdown pages through contact MANUAL/SNAPSHOT lists', async () => {
-        const requests = mockHttp({
-            handler: (request) => {
-                const body = request.body as { offset: number }
-                return body.offset === 0
-                    ? { lists: [{ listId: '11', name: 'A', objectTypeId: '0-1' }, { listId: '12', name: 'Co', objectTypeId: '0-2' }], offset: 2, hasMore: true }
-                    : { lists: [{ listId: 13, name: 'B', objectTypeId: '0-1' }], offset: 3, hasMore: false }
-            },
+    it('dropdown pages through static contact lists by the number of lists read and drops other object types', async () => {
+        const { requests } = mockHubspot({
+            handler: (request) => searchBody({ request }).offset === 0
+                ? ok({ lists: [{ listId: '11', name: 'A', objectTypeId: '0-1' }, { listId: '12', name: 'Co', objectTypeId: '0-2' }], offset: 0, hasMore: true })
+                : ok({ lists: [{ listId: 13, name: 'B', objectTypeId: '0-1' }], offset: 2, hasMore: false }),
         })
-        const result = await staticListsDropdown.options({ auth: hubspotTestKit.testAuth }, createMockActionContext({ propsValue: {} }))
-        expect(requests.map((r) => r.url)).toEqual(['https://api.hubapi.com/crm/lists/2026-09/search', 'https://api.hubapi.com/crm/lists/2026-09/search'])
+        const result = await staticListsDropdown.options({ auth: hubspotTestKit.testAuth }, { ...createMockActionContext({ propsValue: {} }), searchValue: undefined })
+        expect(requests.map((r) => [r.method, r.path])).toEqual([['POST', '/crm/lists/2026-09/search'], ['POST', '/crm/lists/2026-09/search']])
         expect(requests[0].body).toEqual({ count: 100, offset: 0, processingTypes: ['MANUAL', 'SNAPSHOT'] })
+        expect(searchBody({ request: requests[1] }).offset).toBe(2)
         expect(result.options).toEqual([{ label: 'A', value: '11' }, { label: 'B', value: '13' }])
     })
 
-    it('dropdown stops when the offset does not advance', async () => {
-        const requests = mockHttp({ handler: () => ({ lists: [], offset: 0, hasMore: true }) })
-        await staticListsDropdown.options({ auth: hubspotTestKit.testAuth }, createMockActionContext({ propsValue: {} }))
+    it('dropdown sends the typed search text and stops on an empty page', async () => {
+        const { requests } = mockHubspot({ handler: () => ok({ lists: [], offset: 0, hasMore: true }) })
+        await staticListsDropdown.options({ auth: hubspotTestKit.testAuth }, { ...createMockActionContext({ propsValue: {} }), searchValue: ' News ' })
         expect(requests).toHaveLength(1)
+        expect(searchBody({ request: requests[0] }).query).toBe('News')
     })
 
-    it('add resolves the contact by email and PUTs memberships/add', async () => {
-        const requests = mockHttp({
-            handler: (request) => request.url.includes('/objects/contacts/') ? { id: '501' } : { recordsIdsAdded: ['501'], recordIdsMissing: [] },
-        })
+    it('dropdown stops after 100 pages and says not every list is shown', async () => {
+        const { requests } = mockHubspot({ handler: () => ok({ lists: [{ listId: '1', name: 'L', objectTypeId: '0-2' }], hasMore: true }) })
+        const result = await staticListsDropdown.options({ auth: hubspotTestKit.testAuth }, { ...createMockActionContext({ propsValue: {} }), searchValue: undefined })
+        expect(requests).toHaveLength(100)
+        expect(result.placeholder).toContain('Not every list is shown')
+    })
+
+    it('add checks the list, resolves the contact by email and PUTs memberships/add through the HubSpot client', async () => {
+        const { requests, httpSpy } = mockHubspot({ handler: standardHandler({ membership: ok({ recordsIdsAdded: ['501'], recordIdsRemoved: [], recordIdsMissing: [] }) }) })
         const output = await runAction({ action: hubSpotListsAddContactAction, listId: '11' })
-        expect(requests[0].url).toBe('https://api.hubapi.com/crm/v3/objects/contacts/jane%40example.com')
-        expect(requests[0].queryParams).toEqual({ idProperty: 'email' })
-        expect(requests[1].method).toBe('PUT')
-        expect(requests[1].url).toBe('https://api.hubapi.com/crm/lists/2026-09/11/memberships/add')
-        expect(requests[1].body).toEqual(['501'])
+        expect(requests.map((r) => [r.method, r.path])).toEqual([
+            ['GET', '/crm/lists/2026-09/11'],
+            ['GET', '/crm/v3/objects/contacts/jane%40example.com'],
+            ['PUT', '/crm/lists/2026-09/11/memberships/add'],
+        ])
+        expect(requests[1].qs).toEqual({ idProperty: 'email' })
+        expect(requests[2].body).toEqual(['501'])
+        expect(httpSpy).not.toHaveBeenCalled()
         expect(output).toMatchObject({ listId: '11', updated: [501], discarded: [], invalidVids: [], invalidEmails: [] })
     })
 
     it('add reports an existing member as discarded', async () => {
-        mockHttp({ handler: (request) => request.url.includes('/objects/contacts/') ? { id: '501' } : { recordsIdsAdded: [], recordIdsMissing: [] } })
+        mockHubspot({ handler: standardHandler({ membership: ok({ recordsIdsAdded: [], recordIdsRemoved: [], recordIdsMissing: [] }) }) })
         const output = await runAction({ action: hubSpotListsAddContactAction, listId: '11' })
         expect(output).toMatchObject({ updated: [], discarded: [501] })
     })
 
-    it('maps a saved legacy numeric v1 list id through idmapping', async () => {
-        const requests = mockHttp({
+    it('add returns an unknown email in invalidEmails without changing the list, as the v1 endpoint did', async () => {
+        const { requests } = mockHubspot({
+            handler: (request) => request.path.startsWith('/crm/v3/objects/contacts/') ? notFound() : standardHandler({ membership: ok({}) })(request),
+        })
+        const output = await runAction({ action: hubSpotListsAddContactAction, listId: '11' })
+        expect(output).toMatchObject({ listId: '11', updated: [], discarded: [], invalidVids: [], invalidEmails: ['jane@example.com'] })
+        expect(requests.some((r) => r.method === 'PUT')).toBe(false)
+    })
+
+    it('add fails when HubSpot reports the contact record as missing', async () => {
+        mockHubspot({ handler: standardHandler({ membership: ok({ recordsIdsAdded: [], recordIdsRemoved: [], recordIdsMissing: ['501'] }) }) })
+        await expect(runAction({ action: hubSpotListsAddContactAction, listId: '11' })).rejects.toThrow('reported the record as missing')
+    })
+
+    it('a saved numeric v1 list id is mapped through idmapping before anything else', async () => {
+        const { requests } = mockHubspot({
             handler: (request) => {
-                if (request.url.includes('/objects/contacts/')) return { id: '501' }
-                if (request.url.endsWith('/idmapping')) return { legacyListId: '7', listId: '900' }
-                return { recordsIdsAdded: ['501'], recordIdsMissing: [] }
+                if (request.path === '/crm/lists/2026-09/idmapping') return ok({ legacyListId: '7', listId: '11' })
+                return standardHandler({ membership: ok({ recordsIdsAdded: ['501'], recordIdsRemoved: [], recordIdsMissing: [] }) })(request)
             },
         })
         const output = await runAction({ action: hubSpotListsAddContactAction, listId: 7 })
-        expect(requests[1].queryParams).toEqual({ legacyListId: '7' })
-        expect(requests[2].url).toBe('https://api.hubapi.com/crm/lists/2026-09/900/memberships/add')
-        expect(output).toMatchObject({ listId: '900' })
+        expect(requests[0]).toMatchObject({ path: '/crm/lists/2026-09/idmapping', qs: { legacyListId: '7' } })
+        expect(requests.at(-1)?.path).toBe('/crm/lists/2026-09/11/memberships/add')
+        expect(output).toMatchObject({ listId: '11' })
     })
 
-    it('retries a string id through idmapping when the list 404s', async () => {
-        const requests = mockHttp({
-            handler: (request) => {
-                if (request.url.includes('/objects/contacts/')) return { id: '501' }
-                if (request.url.endsWith('/idmapping')) return { legacyListId: '7', listId: '900' }
-                if (request.url.includes('/7/memberships')) return notFound({ request })
-                return { recordIdsRemoved: ['501'], recordIdsMissing: [] }
-            },
+    it('a saved numeric v1 list id with no mapping fails without writing to a list with the same number', async () => {
+        for (const answer of [notFound(), { status: 400, body: { message: 'bad id' } }]) {
+            const { requests } = mockHubspot({ handler: (request) => request.path.endsWith('/idmapping') ? answer : ok(CONTACT_LIST) })
+            await expect(runAction({ action: removeContactFromListAction, listId: 7 })).rejects.toThrow('HubSpot has no current list for the list id 7')
+            expect(requests.map((r) => r.path)).toEqual(['/crm/lists/2026-09/idmapping'])
+            vi.restoreAllMocks()
+        }
+    })
+
+    it('a text list id is used as the current list id and never remapped', async () => {
+        const { requests } = mockHubspot({ handler: () => notFound() })
+        await expect(runAction({ action: hubSpotListsAddContactAction, listId: ' 7 ' })).rejects.toThrow("HubSpot list '7' was not found")
+        expect(requests.map((r) => r.path)).toEqual(['/crm/lists/2026-09/7'])
+    })
+
+    it('a company list or an active list is refused before any membership change', async () => {
+        const cases: Array<{ list: Record<string, string>, message: string }> = [
+            { list: { objectTypeId: '0-2', processingType: 'MANUAL' }, message: 'is not a contact list' },
+            { list: { objectTypeId: '0-1', processingType: 'DYNAMIC' }, message: 'is an active list' },
+        ]
+        for (const { list, message } of cases) {
+            const { requests } = mockHubspot({ handler: (request) => request.path === '/crm/lists/2026-09/11' ? ok({ list }) : ok({ id: '501' }) })
+            await expect(runAction({ action: hubSpotListsAddContactAction, listId: '11' })).rejects.toThrow(message)
+            expect(requests.some((r) => r.method === 'PUT')).toBe(false)
+            vi.restoreAllMocks()
+        }
+    })
+
+    it('a missing list id or email fails before any request', async () => {
+        const { requests } = mockHubspot({ handler: () => ok(CONTACT_LIST) })
+        await expect(runAction({ action: hubSpotListsAddContactAction, listId: undefined })).rejects.toThrow('A HubSpot contact list is required.')
+        expect(requests).toHaveLength(0)
+        await expect(runAction({ action: removeContactFromListAction, listId: '11', email: '   ' })).rejects.toThrow('A contact email is required.')
+        const propsValue = { listId: '11' }
+        await expect(removeContactFromListAction.run({ ...createMockActionContext({ propsValue }), auth: hubspotTestKit.testAuth, propsValue })).rejects.toThrow('A contact email is required.')
+    })
+
+    it('a failed contact lookup is reported with HubSpot status and message', async () => {
+        mockHubspot({
+            handler: (request) => request.path.startsWith('/crm/v3/objects/contacts/') ? { status: 500, body: { message: 'internal error' } } : ok(CONTACT_LIST),
         })
-        const output = await runAction({ action: removeContactFromListAction, listId: '7' })
-        expect(requests.map((r) => r.url).slice(1)).toEqual([
-            'https://api.hubapi.com/crm/lists/2026-09/7/memberships/remove',
-            'https://api.hubapi.com/crm/lists/2026-09/idmapping',
-            'https://api.hubapi.com/crm/lists/2026-09/900/memberships/remove',
-        ])
-        expect(output).toMatchObject({ listId: '900', updated: [501] })
+        await expect(runAction({ action: hubSpotListsAddContactAction, listId: '11' })).rejects.toThrow('HubSpot answered 500 while looking up the contact by email: internal error')
     })
 
-    it('unknown list gives a clear error', async () => {
-        mockHttp({ handler: (request) => request.url.includes('/objects/contacts/') ? { id: '501' } : notFound({ request }) })
-        await expect(runAction({ action: hubSpotListsAddContactAction, listId: '7' })).rejects.toThrow("HubSpot list '7' was not found")
-    })
-
-    it('contact not found stops before touching the list', async () => {
-        const requests = mockHttp({ handler: (request) => notFound({ request }) })
-        await expect(runAction({ action: hubSpotListsAddContactAction, listId: '11' })).rejects.toThrow("No contact with email 'jane@example.com'")
+    it('remove stops on an unknown email before touching the list', async () => {
+        const { requests } = mockHubspot({
+            handler: (request) => request.path.startsWith('/crm/v3/objects/contacts/') ? notFound() : ok(CONTACT_LIST),
+        })
         await expect(runAction({ action: removeContactFromListAction, listId: '11' })).rejects.toThrow("No contact with email 'jane@example.com'")
-        expect(requests).toHaveLength(2)
+        expect(requests.some((r) => r.method === 'PUT')).toBe(false)
     })
 
-    it('remove errors when the contact was not a member', async () => {
-        mockHttp({ handler: (request) => request.url.includes('/objects/contacts/') ? { id: '501' } : { recordIdsRemoved: [], recordIdsMissing: [] } })
-        await expect(runAction({ action: removeContactFromListAction, listId: '11' })).rejects.toThrow("wasn't a member")
+    it('remove names the list it used when the contact was not a member, and reports a missing record apart', async () => {
+        mockHubspot({ handler: standardHandler({ membership: ok({ recordsIdsAdded: [], recordIdsRemoved: [], recordIdsMissing: [] }) }) })
+        await expect(runAction({ action: removeContactFromListAction, listId: '11' })).rejects.toThrow("wasn't a member of list with id '11'")
+        vi.restoreAllMocks()
+        mockHubspot({ handler: standardHandler({ membership: ok({ recordsIdsAdded: [], recordIdsRemoved: [], recordIdsMissing: ['501'] }) }) })
+        await expect(runAction({ action: removeContactFromListAction, listId: '11' })).rejects.toThrow('reported contact 501')
+    })
+
+    it('remove returns the v1 output keys on success', async () => {
+        mockHubspot({ handler: standardHandler({ membership: ok({ recordsIdsAdded: [], recordIdsRemoved: ['501'], recordIdsMissing: [] }) }) })
+        const output = await runAction({ action: removeContactFromListAction, listId: '11' })
+        expect(output).toMatchObject({ listId: '11', updated: [501], discarded: [], invalidVids: [], invalidEmails: [] })
     })
 })
