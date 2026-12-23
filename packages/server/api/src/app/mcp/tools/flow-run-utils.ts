@@ -175,7 +175,7 @@ export async function executePieceActionRun({
 
     // Empty-able container props (OBJECT/ARRAY) like custom_api_call's required headers/queryParams
     // mean "none" when omitted — fill them so a first-shot call isn't bounced for an empty bag.
-    const coercedInput = piecePropertiesUtils.coerceInput({ props: action.props, input: mcpUtils.coerceEmptyContainerInputs({ props: action.props, input: resolvedInput }) })
+    const coercedInput = piecePropertiesUtils.coerceInput({ props: action.props, input: mcpUtils.fillRequiredDefaults({ props: action.props, input: mcpUtils.coerceEmptyContainerInputs({ props: action.props, input: resolvedInput }) }) })
 
     const diagnosis = mcpUtils.diagnosePieceProps({
         props: action.props,

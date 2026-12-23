@@ -143,6 +143,15 @@ function coerceEmptyContainerInputs({ props, input }: { props: PiecePropertyMap,
     return coerced
 }
 
+function fillRequiredDefaults({ props, input }: { props: PiecePropertyMap, input: Record<string, unknown> }): Record<string, unknown> {
+    const defaults = Object.fromEntries(
+        Object.entries(props)
+            .filter(([propName, prop]) => prop.required && !NON_INPUT_PROP_TYPES.has(prop.type) && !isNil(prop.defaultValue) && input[propName] === undefined)
+            .map(([propName, prop]) => [propName, prop.defaultValue]),
+    )
+    return { ...input, ...defaults }
+}
+
 function diagnosePieceProps({ props, input, pieceAuth, requireAuth, componentType }: DiagnosePiecePropsParams): DiagnosisResult {
     const missing: string[] = []
     const uiRequired: string[] = []
@@ -161,7 +170,7 @@ function diagnosePieceProps({ props, input, pieceAuth, requireAuth, componentTyp
         allProps.push(`${propName} (${prop.type}${prop.required ? ', required' : ''}${optionsHint})`)
         const value = input[propName]
         const valueProvided = isValueProvided(value)
-        if (prop.required && !valueProvided) {
+        if (prop.required && !valueProvided && !(value === undefined && !isNil(prop.defaultValue))) {
             const descriptionHint = prop.description ? ` — ${prop.description}` : ''
             if (RESOLVABLE_PROP_TYPES.has(prop.type)) {
                 uiRequired.push(`${propName} (${prop.displayName})${descriptionHint}`)
@@ -667,7 +676,7 @@ async function fillDefaultsForMissingOptionalProps({ settings, platformId, log }
                 defaults[propName] = prop.defaultValue ?? false
             }
         }
-        settings.input = { ...defaults, ...(typeof settings.input === 'object' && settings.input !== null ? settings.input : {}) }
+        settings.input = fillRequiredDefaults({ props: action.props, input: { ...defaults, ...(typeof settings.input === 'object' && settings.input !== null ? settings.input : {}) } })
     }
     catch (err) {
         log.warn({ error: err, piece: { name: pieceName }, actionName }, 'fillDefaultsForMissingOptionalProps: failed, skipping defaults')
@@ -1048,6 +1057,7 @@ export const mcpUtils = {
     publishedFlowWarning,
     diagnosePieceProps,
     coerceEmptyContainerInputs,
+    fillRequiredDefaults,
     normalizeFormulaText,
     detectUnknownInputProps,
     rejectUnknownInputProps,
