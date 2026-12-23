@@ -31,7 +31,11 @@ export const getPageCommentsAction = createAction({
     }
 
     const client = notionClient.create({ auth: context.auth });
-    const allComments = await listComments({ client, pageId: page_id });
+    const comments = await listComments({ client, pageId: page_id });
+    const allComments = comments.map((comment) => ({
+      ...comment,
+      plain_text: notionUtils.richTextToPlain(comment.rich_text),
+    }));
     const { pageComments, discussionThreads } = notionUtils.groupComments({
       comments: allComments,
     });
