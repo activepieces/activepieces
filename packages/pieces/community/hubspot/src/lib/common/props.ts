@@ -789,7 +789,7 @@ export const staticListsDropdown = Property.Dropdown({
 			disabled: false,
 			options,
 			placeholder: hasMore
-				? 'Not every list is shown. To use another list, enter its list id from List Lists as text.'
+				? 'Not every list is shown. To use another list, switch this field to a dynamic value and enter its list id as text.'
 				: undefined,
 		};
 	},
