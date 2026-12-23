@@ -152,6 +152,22 @@ function fillRequiredDefaults({ props, input }: { props: PiecePropertyMap, input
     return { ...input, ...defaults }
 }
 
+async function fillRequiredTriggerDefaults({ pieceName, pieceVersion, triggerName, input, platformId, log }: {
+    pieceName: string
+    pieceVersion: string
+    triggerName: string
+    input: Record<string, unknown>
+    platformId: string
+    log: FastifyBaseLogger
+}): Promise<Record<string, unknown>> {
+    const { data: piece, error } = await tryCatch(() => pieceMetadataService(log).getOrThrow({ platformId, name: pieceName, version: pieceVersion }))
+    if (error) {
+        return input
+    }
+    const trigger = piece.triggers[triggerName]
+    return isNil(trigger) ? input : fillRequiredDefaults({ props: trigger.props, input })
+}
+
 function diagnosePieceProps({ props, input: rawInput, pieceAuth, requireAuth, componentType }: DiagnosePiecePropsParams): DiagnosisResult {
     const input = fillRequiredDefaults({ props, input: rawInput })
     const missing: string[] = []
@@ -1059,6 +1075,7 @@ export const mcpUtils = {
     diagnosePieceProps,
     coerceEmptyContainerInputs,
     fillRequiredDefaults,
+    fillRequiredTriggerDefaults,
     normalizeFormulaText,
     detectUnknownInputProps,
     rejectUnknownInputProps,

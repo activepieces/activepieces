@@ -82,3 +82,34 @@ describe('ap_update_trigger: required props with a defaultValue', () => {
         expect(savedInput()).toEqual({ sheet: 'Sheet1', include_header: false })
     })
 })
+
+describe('mcpUtils.fillRequiredTriggerDefaults: the trigger input ap_build_flow saves', () => {
+    async function fillScheduleCron({ input }: { input: Record<string, unknown> }): Promise<Record<string, unknown>> {
+        const { mcpUtils } = await import('../../../../src/app/mcp/tools/mcp-utils')
+        return mcpUtils.fillRequiredTriggerDefaults({ pieceName: '@activepieces/piece-schedule', pieceVersion: '0.1.0', triggerName: 'cron_expression', input, platformId: 'plat-1', log: log as never })
+    }
+
+    beforeEach(() => {
+        vi.clearAllMocks()
+        mockGetPiece.mockResolvedValue({
+            triggers: {
+                cron_expression: {
+                    props: {
+                        cronExpression: { type: PropertyType.SHORT_TEXT, displayName: 'Cron Expression', required: true, defaultValue: '0/5 * * * *' },
+                        timezone: { type: PropertyType.STATIC_DROPDOWN, displayName: 'Timezone', required: true, defaultValue: 'UTC', options: { options: [{ label: 'UTC', value: 'UTC' }] } },
+                    },
+                },
+            },
+        })
+    })
+
+    it('saves the default timezone when only the cron expression is given', async () => {
+        expect(await fillScheduleCron({ input: { cronExpression: '0 9 * * 1-5' } })).toEqual({ cronExpression: '0 9 * * 1-5', timezone: 'UTC' })
+    })
+
+    it('leaves the input as is when the piece metadata cannot be read', async () => {
+        mockGetPiece.mockRejectedValue(new Error('not found'))
+
+        expect(await fillScheduleCron({ input: { cronExpression: '0 9 * * 1-5' } })).toEqual({ cronExpression: '0 9 * * 1-5' })
+    })
+})
