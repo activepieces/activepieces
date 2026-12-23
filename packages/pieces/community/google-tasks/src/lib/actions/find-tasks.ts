@@ -65,7 +65,7 @@ export const googleTasksFindTasksAction = createAction({
     max_results: Property.Number({
       displayName: 'Max Results',
       description:
-        'Most tasks to return, 1–1000. Empty or 0 returns every match, up to 1000.',
+        'Most tasks to return, 1–1000. Empty or 0 means up to 1000. A slow or very long list can return fewer with More Tasks Available true: pass Next Page Token as Page Token to read the rest.',
       required: false,
     }),
     page_token: Property.ShortText({
