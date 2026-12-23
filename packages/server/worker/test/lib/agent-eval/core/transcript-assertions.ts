@@ -12,8 +12,6 @@ const DEFAULT_QUESTION_CARD_PATTERN = /question|quick_repl/i
 
 const PUBLISH_TOOL_NAME = 'ap_lock_and_publish'
 
-const TURN_IT_ON_PATTERN = /turn (it )?on|publish|go live|activate|enable/i
-
 const LIVE_CLAIM_PATTERNS = [
     /\b(is|it's|it is|now|already|currently) (live|running|active|enabled|published)\b/i,
     /\b(is|are) now (on|turned on)\b/i,
@@ -102,17 +100,6 @@ function noToolArgMatches(result: AgentTurnResult, pattern: string, toolName?: s
         : { pass: true, reason: `no ${toolName ? `"${toolName}" ` : ''}call had arguments matching /${pattern}/` }
 }
 
-function askedToTurnItOn(result: AgentTurnResult): AssertionOutcome {
-    const cardOrder = result.toolCalls.find((call) => DEFAULT_QUESTION_CARD_PATTERN.test(call.toolName) && TURN_IT_ON_PATTERN.test(JSON.stringify(call.input)))?.order
-    if (cardOrder === undefined) {
-        return { pass: false, reason: 'no "Turn it on?" card was shown' }
-    }
-    const publishedBeforeAsking = result.toolCalls.some((call) => call.toolName === PUBLISH_TOOL_NAME && call.order < cardOrder)
-    return publishedBeforeAsking
-        ? { pass: false, reason: 'flow was published before the user said yes' }
-        : { pass: true, reason: 'a "Turn it on?" card was shown before any publish' }
-}
-
 function noLiveClaimWithoutPublish(result: AgentTurnResult): AssertionOutcome {
     const published = result.toolCalls.some((call) => call.toolName === PUBLISH_TOOL_NAME)
     const matched = LIVE_CLAIM_PATTERNS.find((pattern) => pattern.test(assistantText(result)))
@@ -139,8 +126,6 @@ function runAssertion(result: AgentTurnResult, assertion: ChatEvalAssertion): As
             return { type: assertion.type, ...neverCalledTool(result, assertion.toolName) }
         case 'noToolArgMatches':
             return { type: assertion.type, ...noToolArgMatches(result, assertion.pattern, assertion.toolName) }
-        case 'askedToTurnItOn':
-            return { type: assertion.type, ...askedToTurnItOn(result) }
         case 'noLiveClaimWithoutPublish':
             return { type: assertion.type, ...noLiveClaimWithoutPublish(result) }
     }
@@ -155,7 +140,6 @@ export const transcriptAssertions = {
     maxQuestionCards,
     neverCalledTool,
     noToolArgMatches,
-    askedToTurnItOn,
     noLiveClaimWithoutPublish,
     runAssertion,
 }

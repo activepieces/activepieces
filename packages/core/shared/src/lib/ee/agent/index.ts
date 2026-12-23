@@ -430,6 +430,7 @@ export { CHAT_ALLOWED_MIME_TYPES }
 export * from './agent'
 export { agentReceiptTitle } from './receipt-title'
 export { agentToolClassification, MISSING_AUTH_INPUT_TEXT } from './tool-classification'
+export { agentApprovalRules, type AgentApprovalContext, type AgentApprovalRule } from './approval-rules'
 export { CHAT_CREDITS_PER_TOOL_CALL, chatBilling, type ChatToolCall, type TurnCredits } from './chat-billing'
 export { AGENT_SELF_EDIT_TOOLS, AGENT_SURFACE_TOOLS, agentToolPhases, type AgentPhase } from './tool-phases'
 export { AGENT_SKILLS, agentToolSkills, CARD_TITLE_KEYS, LAZY_TOOL_NAME, GET_TOOL_SCHEMA_NAME, LOAD_SKILL_NAME, MAX_CORE_TOOLS, PLATFORM_ADMIN_SKILL_NAME, SKILLS_NOTE_HEADING, type AgentSkill, type SkillSurface } from './tool-skills'

@@ -16,6 +16,15 @@ describe('wrapTestFlowGate', () => {
         expect(JSON.stringify(result)).toContain('cancelled')
     })
 
+    it('asks the user before a live test of a flow with write steps', async () => {
+        const { testFlow, runTest, waitForApproval } = setup({ checkFlowWrites: async () => ({ hasWrites: true, writeSteps: ['Send message'] }) })
+
+        await testFlow({ flowId: 'flow-1' }, { toolCallId: 'call-1' })
+
+        expect(waitForApproval).toHaveBeenCalledWith({ gateId: 'call-1' })
+        expect(runTest).not.toHaveBeenCalled()
+    })
+
     it('runs a read-only flow without asking', async () => {
         const { testFlow, runTest, waitForApproval } = setup({ checkFlowWrites: async () => ({ hasWrites: false }) })
 

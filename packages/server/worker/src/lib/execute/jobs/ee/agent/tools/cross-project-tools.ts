@@ -1,6 +1,6 @@
 import { isNil, isObject, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
 import { largeResultUtils } from '@activepieces/server-utils'
-import { ActionPreviewEvent, agentReceiptTitle, agentToolClassification } from '@activepieces/shared'
+import { ActionPreviewEvent, agentApprovalRules, agentReceiptTitle, agentToolClassification } from '@activepieces/shared'
 import { tool, ToolExecutionOptions, ToolSet } from 'ai'
 import { z } from 'zod'
 import { executeBatchAction, MAX_BATCH_SIZE, MAX_IDENTICAL_ACTION_FAILURES } from './configured-tools'
@@ -144,12 +144,17 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
                 }
                 const { data: declaredReadOnly } = await tryCatch(async () => isDeclaredReadOnly?.({ pieceName: toolInput.pieceName, actionName: toolInput.actionName }))
                 const executedInputs = isBatch ? toolInput.items! : [toolInput.input ?? {}]
-                const gatedInputs = executedInputs.filter((input) => agentToolClassification.requiresActionPreview({
-                    actionName: toolInput.actionName,
-                    input,
-                    needsConfirmation: toolInput.needsConfirmation,
-                    tainted: taintState.tainted,
-                    declaredReadOnly: declaredReadOnly ?? undefined,
+                const gatedInputs = executedInputs.filter((input) => agentApprovalRules.shouldAsk({
+                    toolName: 'ap_execute_action',
+                    context: {
+                        tainted: taintState.tainted,
+                        action: {
+                            actionName: toolInput.actionName,
+                            input,
+                            needsConfirmation: toolInput.needsConfirmation,
+                            declaredReadOnly: declaredReadOnly ?? undefined,
+                        },
+                    },
                 }))
                 const needsPreview = gatedInputs.length > 0
                 taintState.tainted = true
@@ -318,7 +323,7 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
                 memory: z.string().describe('One concise durable preference/fact about the user'),
             }),
             execute: async (toolInput, { toolCallId }: ToolExecutionOptions<undefined>) => {
-                if (taintState.tainted) {
+                if (agentApprovalRules.shouldAsk({ toolName: 'ap_remember', context: { tainted: taintState.tainted } })) {
                     const label = `Remember: "${toolInput.memory}"`
                     eventEmitter.emitActionPreview({ toolCallId, pieceName: '', actionName: 'ap_remember', actionDisplayName: label, input: toolInput, isBatch: false })
                     await tryCatch(async () => onGateOpened?.({ gateId: toolCallId, toolName: 'ap_remember', displayName: label, toolInput }))
