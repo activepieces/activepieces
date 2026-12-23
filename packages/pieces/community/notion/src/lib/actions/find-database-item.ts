@@ -4,11 +4,11 @@ import {
   MarkdownVariant,
   Property,
 } from '@activepieces/pieces-framework';
-import { getNotionToken, notionCommon } from '../common';
-import { Client } from '@notionhq/client';
+import { notionClient } from '../common/client';
+import { notionProps } from '../common/props';
 import { notionFindDatabaseItemActionOutputSchema } from '../output-schemas';
 
-export const findDatabaseItem = createAction({
+export const findDatabaseItemAction = createAction({
   auth: notionAuth,
   name: 'notion-find-database-item',
   classification: 'SEARCH',
@@ -37,26 +37,23 @@ export const findDatabaseItem = createAction({
     },
   ],
   props: {
-    database_id: notionCommon.database_id,
+    database_id: notionProps.databaseId({ required: true }),
     filter_hint: Property.MarkDown({
       value:
         'Pick a database, then fill one or more of its fields. Items must match every value exactly.',
       variant: MarkdownVariant.INFO,
     }),
-    filterDatabaseFields: notionCommon.filterDatabaseFields,
+    filterDatabaseFields: notionProps.filterDatabaseFields({ required: true }),
   },
   outputSchema: notionFindDatabaseItemActionOutputSchema,
   async run(context) {
     const databaseId = context.propsValue.database_id;
     const filterFields = context.propsValue.filterDatabaseFields;
 
-    const notion = new Client({
-      auth: getNotionToken(context.auth),
-      notionVersion: '2022-02-22',
-    });
+    const client = notionClient.create({ auth: context.auth });
 
-    const { properties } = await notion.databases.retrieve({
-      database_id: databaseId as string,
+    const { properties } = await client.databases.retrieve({
+      database_id: databaseId,
     });
 
     const filterArray = [];
@@ -149,8 +146,8 @@ export const findDatabaseItem = createAction({
       }
     }
 
-    const { results } = await notion.databases.query({
-      database_id: databaseId as string,
+    const { results } = await client.databases.query({
+      database_id: databaseId,
       filter: {
         and: filterArray,
       },

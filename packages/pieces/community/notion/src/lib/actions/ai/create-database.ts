@@ -1,10 +1,10 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { Client } from '@notionhq/client';
-import { notionAuth } from '../auth';
-import { getNotionToken } from '../common';
-import { notionCreateDatabaseActionOutputSchema } from '../output-schemas';
+import type { CreateDatabaseParameters } from '@notionhq/client/build/src/api-endpoints';
+import { notionAuth } from '../../auth';
+import { notionClient } from '../../common/client';
+import { notionCreateDatabaseActionOutputSchema } from '../../output-schemas';
 
-export const notionCreateDatabase = createAction({
+export const createDatabaseAction = createAction({
   auth: notionAuth,
   name: 'notion_create_database',
   classification: 'WRITE',
@@ -54,13 +54,10 @@ export const notionCreateDatabase = createAction({
       );
     }
 
-    const notion = new Client({
-      auth: getNotionToken(context.auth),
-      notionVersion: '2022-02-22',
-    });
+    const client = notionClient.create({ auth: context.auth });
 
     try {
-      const response = await notion.databases.create({
+      const response = await client.databases.create({
         parent: {
           type: 'page_id',
           page_id: parent_page_id,
@@ -71,41 +68,39 @@ export const notionCreateDatabase = createAction({
             text: { content: title },
           },
         ],
-        properties: properties as any,
+        properties: properties as CreateDatabaseParameters['properties'],
       });
 
       return {
         success: true,
         database: response,
       };
-    } catch (error: any) {
+    } catch (error) {
+      const { message, code, status } = notionClient.parseError({ error });
       if (
-        error.code === 'validation_error' ||
-        error.message?.includes('validation_error') ||
-        error.status === 400
+        code === 'validation_error' ||
+        message?.includes('validation_error') ||
+        status === 400
       ) {
         throw new Error(
-          `Notion rejected the schema (validation error): ${error.message}. Ensure exactly one property is of type "title", that the parent is a page (not a database), and that each property's type-config is valid.`
+          `Notion rejected the schema (validation error): ${message}. Ensure exactly one property is of type "title", that the parent is a page (not a database), and that each property's type-config is valid.`
         );
       }
       if (
-        error.message?.includes('permissions') ||
-        error.message?.includes('unauthorized') ||
-        error.code === 'unauthorized'
+        message?.includes('permissions') ||
+        message?.includes('unauthorized') ||
+        code === 'unauthorized'
       ) {
         throw new Error(
           'Unable to create database: the integration may lack "insert content" capability, or the parent page is not shared with the integration.'
         );
       }
-      if (
-        error.message?.includes('not_found') ||
-        error.code === 'object_not_found'
-      ) {
+      if (message?.includes('not_found') || code === 'object_not_found') {
         throw new Error(
           'Parent page not found. Check the parent_page_id (it must be a page, not a database), or share the page with the integration.'
         );
       }
-      throw new Error(`Failed to create database: ${error.message}`);
+      throw new Error(`Failed to create database: ${message}`);
     }
   },
 });

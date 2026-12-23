@@ -1,10 +1,11 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { Client } from '@notionhq/client';
-import { notionAuth } from '../auth';
-import { getNotionToken } from '../common';
-import { notionFindDatabaseItemsActionOutputSchema } from '../output-schemas';
+import type { QueryDatabaseParameters } from '@notionhq/client/build/src/api-endpoints';
+import { notionAuth } from '../../auth';
+import { notionAiProps } from '../../common/ai-props';
+import { notionClient } from '../../common/client';
+import { notionFindDatabaseItemsActionOutputSchema } from '../../output-schemas';
 
-export const notionFindDatabaseItem = createAction({
+export const findDatabaseItemAction = createAction({
   auth: notionAuth,
   name: 'notion_find_database_item',
   classification: 'SEARCH',
@@ -31,11 +32,7 @@ export const notionFindDatabaseItem = createAction({
         'A Notion query filter object. A single condition is { "property": "Email", "email": { "equals": "a@b.com" } }; compound is { "and": [ ...conditions ] } or { "or": [ ...conditions ] }. The condition key MUST match the property\'s type (e.g. title:{equals}, rich_text:{contains}, select:{equals}, status:{equals}, number:{equals}, checkbox:{equals}, date:{equals}, multi_select:{contains}). Run notion_get_database first to confirm property names and types.',
       required: true,
     }),
-    page_size: Property.Number({
-      displayName: 'Page Size',
-      description: 'Maximum number of rows to return (1–100). Defaults to 100.',
-      required: false,
-    }),
+    page_size: notionAiProps.pageSize({ required: false }),
   },
   async run(context) {
     const { database_id, filter, page_size } = context.propsValue;
@@ -54,21 +51,18 @@ export const notionFindDatabaseItem = createAction({
       );
     }
 
-    const notion = new Client({
-      auth: getNotionToken(context.auth),
-      notionVersion: '2022-02-22',
-    });
+    const client = notionClient.create({ auth: context.auth });
 
-    const queryParams: any = {
+    const queryParams: QueryDatabaseParameters = {
       database_id: database_id,
-      filter: filter,
+      filter: filter as QueryDatabaseParameters['filter'],
     };
     if (page_size !== undefined && page_size !== null) {
       queryParams.page_size = page_size;
     }
 
     try {
-      const response = await notion.databases.query(queryParams);
+      const response = await client.databases.query(queryParams);
       return {
         success: response.results.length > 0,
         results: response.results,
@@ -77,34 +71,32 @@ export const notionFindDatabaseItem = createAction({
         has_more: response.has_more,
         next_cursor: response.next_cursor,
       };
-    } catch (error: any) {
+    } catch (error) {
+      const { message, code, status } = notionClient.parseError({ error });
       if (
-        error.code === 'validation_error' ||
-        error.message?.includes('validation_error') ||
-        error.status === 400
+        code === 'validation_error' ||
+        message?.includes('validation_error') ||
+        status === 400
       ) {
         throw new Error(
-          `Notion rejected the filter (validation error): ${error.message}. Check that the filter property names and condition type-keys match the database schema — run notion_get_database to confirm.`
+          `Notion rejected the filter (validation error): ${message}. Check that the filter property names and condition type-keys match the database schema — run notion_get_database to confirm.`
         );
       }
       if (
-        error.message?.includes('permissions') ||
-        error.message?.includes('unauthorized') ||
-        error.code === 'unauthorized'
+        message?.includes('permissions') ||
+        message?.includes('unauthorized') ||
+        code === 'unauthorized'
       ) {
         throw new Error(
           'Unable to query database: the integration may lack read access, or the database is not shared with the integration.'
         );
       }
-      if (
-        error.message?.includes('not_found') ||
-        error.code === 'object_not_found'
-      ) {
+      if (message?.includes('not_found') || code === 'object_not_found') {
         throw new Error(
           'Database not found. Check the database_id, or share the database with the integration.'
         );
       }
-      throw new Error(`Failed to find database item: ${error.message}`);
+      throw new Error(`Failed to find database item: ${message}`);
     }
   },
 });

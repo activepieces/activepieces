@@ -1,10 +1,9 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { Client } from '@notionhq/client';
-import { notionAuth } from '../auth';
-import { getNotionToken } from '../common';
-import { notionDeleteBlockActionOutputSchema } from '../output-schemas';
+import { notionAuth } from '../../auth';
+import { notionClient } from '../../common/client';
+import { notionDeleteBlockActionOutputSchema } from '../../output-schemas';
 
-export const notionDeleteBlock = createAction({
+export const deleteBlockAction = createAction({
   auth: notionAuth,
   name: 'notion_delete_block',
   classification: 'DESTRUCTIVE',
@@ -33,23 +32,18 @@ export const notionDeleteBlock = createAction({
       throw new Error('Block ID is required');
     }
 
-    const notion = new Client({
-      auth: getNotionToken(context.auth),
-      notionVersion: '2022-02-22',
-    });
+    const client = notionClient.create({ auth: context.auth });
 
     try {
-      return await notion.blocks.delete({ block_id: block_id as string });
-    } catch (error: any) {
-      if (
-        error.message?.includes('permissions') ||
-        error.code === 'unauthorized'
-      ) {
+      return await client.blocks.delete({ block_id: block_id });
+    } catch (error) {
+      const { message, code } = notionClient.parseError({ error });
+      if (message?.includes('permissions') || code === 'unauthorized') {
         throw new Error(
           'Integration lacks required capabilities or the block is not shared with it. Ensure your Notion integration has "Update content" capability and the parent page is shared with it.'
         );
       }
-      if (error.code === 'object_not_found') {
+      if (code === 'object_not_found') {
         throw new Error(
           'Block not found. It may already be deleted, or is not shared with the integration.'
         );

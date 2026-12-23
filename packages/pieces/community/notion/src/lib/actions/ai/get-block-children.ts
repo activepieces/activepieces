@@ -1,12 +1,10 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { NotionToMarkdown } from 'notion-to-md';
-import { notionAuth } from '../auth';
-import { getNotionToken } from '../common';
-import { Client, collectPaginatedAPI, isFullBlock } from '@notionhq/client';
-import { PartialBlockObjectResponse } from '@notionhq/client/build/src/api-endpoints';
-import { notionGetBlockChildrenActionOutputSchema } from '../output-schemas';
+import { notionAuth } from '../../auth';
+import { notionApi } from '../../common/api';
+import { notionClient } from '../../common/client';
+import { notionGetBlockChildrenActionOutputSchema } from '../../output-schemas';
 
-export const notionGetBlockChildren = createAction({
+export const getBlockChildrenAction = createAction({
   auth: notionAuth,
   name: 'notion_get_block_children',
   classification: 'READ',
@@ -45,59 +43,16 @@ export const notionGetBlockChildren = createAction({
   async run(context) {
     const { block_id, markdown, depth } = context.propsValue;
 
-    const notion = new Client({
-      auth: getNotionToken(context.auth),
-      notionVersion: '2022-02-22',
-    });
+    const client = notionClient.create({ auth: context.auth });
 
     if (markdown) {
-      const n2m = new NotionToMarkdown({
-        notionClient: notion,
-        config: { parseChildPages: false },
-      });
-      return n2m.toMarkdownString(await n2m.pageToMarkdown(block_id as string))
-        .parent;
+      return await notionApi.getPageMarkdown({ client, pageId: block_id });
     }
 
-    return getBlockChildrenRecursively(
-      notion,
-      block_id as string,
-      depth ?? 1,
-      0
-    );
+    return await notionApi.listBlockChildren({
+      client,
+      blockId: block_id,
+      depth: depth ?? 1,
+    });
   },
 });
-
-async function getBlockChildrenRecursively(
-  notion: Client,
-  blockId: string,
-  depth: number,
-  currentDepth = 0
-) {
-  if (currentDepth >= depth) {
-    return [];
-  }
-
-  const children = await collectPaginatedAPI(notion.blocks.children.list, {
-    block_id: blockId,
-  });
-
-  for (const child of children) {
-    if (!isFullBlock(child) || !child.has_children) {
-      continue;
-    }
-    const childChildren = await getBlockChildrenRecursively(
-      notion,
-      child.id,
-      depth,
-      currentDepth + 1
-    );
-    (child as BlockObjectResponseWithChildren).children = childChildren;
-  }
-
-  return children;
-}
-
-type BlockObjectResponseWithChildren = PartialBlockObjectResponse & {
-  children?: BlockObjectResponseWithChildren[];
-};

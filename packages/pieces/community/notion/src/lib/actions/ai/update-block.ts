@@ -1,12 +1,10 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { Client } from '@notionhq/client';
-import { notionAuth } from '../auth';
-import { getNotionToken } from '../common';
-import { notionUpdateBlockActionOutputSchema } from '../output-schemas';
+import { notionAuth } from '../../auth';
+import { notionClient } from '../../common/client';
+import { notionUpdateBlockActionOutputSchema } from '../../output-schemas';
 
 const RICH_TEXT_LIMIT = 2000;
 
-// Block types whose body shape is `{ <type>: { rich_text: [...] } }`.
 const TEXT_BLOCK_TYPES = [
   'paragraph',
   'heading_1',
@@ -22,13 +20,11 @@ const TEXT_BLOCK_TYPES = [
 
 type TextBlockType = (typeof TEXT_BLOCK_TYPES)[number];
 
-// Split text into <=2000-char chunks so each rich_text object respects Notion's cap.
 function toRichText(content: string): Array<{ text: { content: string } }> {
   const chunks: Array<{ text: { content: string } }> = [];
   for (let i = 0; i < content.length; i += RICH_TEXT_LIMIT) {
     chunks.push({ text: { content: content.slice(i, i + RICH_TEXT_LIMIT) } });
   }
-  // An empty string still needs one (empty) rich-text object to clear the block.
   return chunks.length > 0 ? chunks : [{ text: { content: '' } }];
 }
 
@@ -53,7 +49,7 @@ function resolveChecked(value: unknown): boolean | undefined {
   return undefined;
 }
 
-export const notionUpdateBlock = createAction({
+export const updateBlockAction = createAction({
   auth: notionAuth,
   name: 'notion_update_block',
   classification: 'WRITE',
@@ -79,7 +75,7 @@ export const notionUpdateBlock = createAction({
         "The new plain-text content for the block. Split automatically at Notion's 2000-char-per-rich-text-object cap.",
       required: true,
     }),
-    block_type: Property.StaticDropdown({
+    block_type: Property.StaticDropdown<TextBlockType>({
       displayName: 'Block Type',
       description:
         "The type of the block being updated — must match the block's actual type (see its type in notion_get_block_children). Defaults to paragraph.",
@@ -129,12 +125,9 @@ export const notionUpdateBlock = createAction({
       throw new Error('Block ID is required');
     }
 
-    const type = (block_type ?? 'paragraph') as TextBlockType;
+    const type = block_type ?? 'paragraph';
 
-    const notion = new Client({
-      auth: getNotionToken(context.auth),
-      notionVersion: '2022-02-22',
-    });
+    const client = notionClient.create({ auth: context.auth });
 
     const checkedState = resolveChecked(checked);
     const body: Record<string, unknown> = {
@@ -145,28 +138,25 @@ export const notionUpdateBlock = createAction({
       ...(type === 'code' && language ? { language } : {}),
     };
 
+    const update = { block_id, [type]: body };
+
     try {
-      return await notion.blocks.update({
-        block_id: block_id as string,
-        [type]: body,
-      } as any);
-    } catch (error: any) {
-      if (
-        error.message?.includes('permissions') ||
-        error.code === 'unauthorized'
-      ) {
+      return await client.blocks.update(update);
+    } catch (error) {
+      const { message, code } = notionClient.parseError({ error });
+      if (message?.includes('permissions') || code === 'unauthorized') {
         throw new Error(
           'Integration lacks required capabilities or the block is not shared with it. Ensure your Notion integration has "Update content" capability and the parent page is shared with it.'
         );
       }
-      if (error.code === 'object_not_found') {
+      if (code === 'object_not_found') {
         throw new Error(
           'Block not found. It may have been deleted or is not shared with the integration.'
         );
       }
-      if (error.code === 'validation_error') {
+      if (code === 'validation_error') {
         throw new Error(
-          `Notion rejected the update: ${error.message}. Confirm the Block Type matches the block\'s actual type (see notion_get_block_children).`
+          `Notion rejected the update: ${message}. Confirm the Block Type matches the block's actual type (see notion_get_block_children).`
         );
       }
       throw error;

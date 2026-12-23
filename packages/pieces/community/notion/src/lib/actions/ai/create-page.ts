@@ -1,13 +1,11 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { Client } from '@notionhq/client';
-import { markdownToBlocks } from '@tryfabric/martian';
-import { BlockObjectRequest } from '@notionhq/client/build/src/api-endpoints';
 
-import { notionAuth } from '../auth';
-import { getNotionToken } from '../common';
-import { notionCreatePageActionOutputSchema } from '../output-schemas';
+import { notionAuth } from '../../auth';
+import { notionClient } from '../../common/client';
+import { notionUtils } from '../../common/utils';
+import { notionCreatePageActionOutputSchema } from '../../output-schemas';
 
-export const notionCreatePage = createAction({
+export const createPageAction = createAction({
   auth: notionAuth,
   name: 'notion_create_page',
   classification: 'WRITE',
@@ -43,12 +41,9 @@ export const notionCreatePage = createAction({
   async run(context) {
     const { parent_page_id, title, content } = context.propsValue;
 
-    const notion = new Client({
-      auth: getNotionToken(context.auth),
-      notionVersion: '2022-02-22',
-    });
+    const client = notionClient.create({ auth: context.auth });
 
-    const pageProperties: any = {
+    const pageProperties = {
       title: {
         title: [
           {
@@ -60,24 +55,19 @@ export const notionCreatePage = createAction({
       },
     };
 
-    const children = content
-      ? (markdownToBlocks(content) as unknown as BlockObjectRequest[])
-      : [];
+    const children = content ? notionUtils.toMarkdownBlocks({ content }) : [];
 
     try {
-      const page = await notion.pages.create({
+      return await client.pages.create({
         parent: {
-          page_id: parent_page_id as string,
+          page_id: parent_page_id,
         },
         properties: pageProperties,
         children,
       });
-      return page;
-    } catch (error: any) {
-      if (
-        error.message?.includes('permissions') ||
-        error.code === 'unauthorized'
-      ) {
+    } catch (error) {
+      const { message, code } = notionClient.parseError({ error });
+      if (message?.includes('permissions') || code === 'unauthorized') {
         throw new Error(
           'Integration lacks required capabilities or the parent page is not shared with it. Ensure your Notion integration has "Insert content" capability enabled and the parent page is shared with it.'
         );

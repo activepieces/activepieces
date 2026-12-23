@@ -1,13 +1,11 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { Client } from '@notionhq/client';
-import { markdownToBlocks } from '@tryfabric/martian';
-import { BlockObjectRequest } from '@notionhq/client/build/src/api-endpoints';
 
-import { notionAuth } from '../auth';
-import { getNotionToken } from '../common';
-import { notionAppendToPageActionOutputSchema } from '../output-schemas';
+import { notionAuth } from '../../auth';
+import { notionClient } from '../../common/client';
+import { notionUtils } from '../../common/utils';
+import { notionAppendToPageActionOutputSchema } from '../../output-schemas';
 
-export const notionAppendToPage = createAction({
+export const appendToPageAction = createAction({
   auth: notionAuth,
   name: 'notion_append_to_page',
   classification: 'WRITE',
@@ -38,21 +36,16 @@ export const notionAppendToPage = createAction({
   async run(context) {
     const { block_id, content } = context.propsValue;
 
-    const notion = new Client({
-      auth: getNotionToken(context.auth),
-      notionVersion: '2022-02-22',
-    });
+    const client = notionClient.create({ auth: context.auth });
 
     try {
-      return await notion.blocks.children.append({
-        block_id: block_id as string,
-        children: markdownToBlocks(content) as unknown as BlockObjectRequest[],
+      return await client.blocks.children.append({
+        block_id: block_id,
+        children: notionUtils.toMarkdownBlocks({ content }),
       });
-    } catch (error: any) {
-      if (
-        error.message?.includes('permissions') ||
-        error.code === 'unauthorized'
-      ) {
+    } catch (error) {
+      const { message, code } = notionClient.parseError({ error });
+      if (message?.includes('permissions') || code === 'unauthorized') {
         throw new Error(
           'Integration lacks required capabilities or the target is not shared with it. Ensure your Notion integration has "Insert content" capability enabled and the page is shared with it.'
         );

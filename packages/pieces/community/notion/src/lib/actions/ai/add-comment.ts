@@ -1,10 +1,9 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { Client } from '@notionhq/client';
-import { notionAuth } from '../auth';
-import { getNotionToken } from '../common';
-import { notionAddCommentActionOutputSchema } from '../output-schemas';
+import { notionAuth } from '../../auth';
+import { notionClient } from '../../common/client';
+import { notionAddCommentActionOutputSchema } from '../../output-schemas';
 
-export const notionAddComment = createAction({
+export const addCommentAction = createAction({
   auth: notionAuth,
   name: 'notion_add_comment',
   classification: 'WRITE',
@@ -41,26 +40,13 @@ export const notionAddComment = createAction({
       throw new Error('Comment text is required');
     }
 
-    const notion = new Client({
-      auth: getNotionToken(context.auth),
-      notionVersion: '2022-02-22',
-    });
-
-    const commentData: any = {
-      parent: {
-        page_id,
-      },
-      rich_text: [
-        {
-          text: {
-            content: comment_text,
-          },
-        },
-      ],
-    };
+    const client = notionClient.create({ auth: context.auth });
 
     try {
-      const response = await notion.comments.create(commentData);
+      const response = await client.comments.create({
+        parent: { page_id },
+        rich_text: [{ text: { content: comment_text } }],
+      });
       if (response.object === 'comment' && Object.keys(response).length <= 2) {
         return {
           success: true,
@@ -72,11 +58,9 @@ export const notionAddComment = createAction({
         success: true,
         comment: response,
       };
-    } catch (error: any) {
-      if (
-        error.message?.includes('permissions') ||
-        error.code === 'unauthorized'
-      ) {
+    } catch (error) {
+      const { message, code } = notionClient.parseError({ error });
+      if (message?.includes('permissions') || code === 'unauthorized') {
         throw new Error(
           'Integration lacks required comment capabilities. Ensure your Notion integration has "Insert comments" capability enabled and the page is shared with it.'
         );

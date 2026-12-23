@@ -1,10 +1,9 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { Client } from '@notionhq/client';
-import { notionAuth } from '../auth';
-import { getNotionToken } from '../common';
-import { notionMovePageActionOutputSchema } from '../output-schemas';
+import { notionAuth } from '../../auth';
+import { notionClient } from '../../common/client';
+import { notionMovePageActionOutputSchema } from '../../output-schemas';
 
-export const notionMovePage = createAction({
+export const movePageAction = createAction({
   auth: notionAuth,
   name: 'notion_move_page',
   classification: 'WRITE',
@@ -53,25 +52,18 @@ export const notionMovePage = createAction({
       );
     }
 
-    const notion = new Client({
-      auth: getNotionToken(context.auth),
-      notionVersion: '2022-02-22',
-    });
+    const client = notionClient.create({ auth: context.auth });
 
-    const parent: any = new_parent_database_id
+    const parent = new_parent_database_id
       ? { database_id: new_parent_database_id }
       : { page_id: new_parent_page_id };
+    const update = { page_id, parent };
 
     try {
-      return await notion.pages.update({
-        page_id: page_id as string,
-        parent,
-      } as any);
-    } catch (error: any) {
-      if (
-        error.message?.includes('permissions') ||
-        error.code === 'unauthorized'
-      ) {
+      return await client.pages.update(update);
+    } catch (error) {
+      const { message, code } = notionClient.parseError({ error });
+      if (message?.includes('permissions') || code === 'unauthorized') {
         throw new Error(
           'Integration lacks required capabilities or the page/parent is not shared with it. Ensure your Notion integration has "Update content" capability and both the page and the target parent are shared with it.'
         );
