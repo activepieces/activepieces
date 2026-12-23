@@ -57,6 +57,26 @@ function standardHandler({ membership }: { membership: Answer }) {
     }
 }
 
+function membershipHandler({ members, failFirstRemove }: { members: Set<string>, failFirstRemove: boolean }) {
+    let removeCalls = 0
+    return (request: SentRequest): Answer => {
+        const ids = Array.isArray(request.body) ? request.body.map(String) : []
+        if (request.path.endsWith('/memberships/add')) {
+            const added = ids.filter((id) => !members.has(id))
+            added.forEach((id) => members.add(id))
+            return ok({ recordsIdsAdded: added, recordIdsMissing: [] })
+        }
+        if (request.path.endsWith('/memberships/remove')) {
+            removeCalls += 1
+            const removed = ids.filter((id) => members.has(id))
+            removed.forEach((id) => members.delete(id))
+            if (failFirstRemove && removeCalls === 1) return { status: 502, body: { message: 'bad gateway' } }
+            return ok({ recordIdsRemoved: removed, recordIdsMissing: [] })
+        }
+        return standardHandler({ membership: notFound() })(request)
+    }
+}
+
 async function runAction({ action, listId, email = 'jane@example.com' }: { action: typeof hubSpotListsAddContactAction | typeof removeContactFromListAction, listId: unknown, email?: unknown }) {
     const propsValue = { listId, email }
     return action.run({ ...createMockActionContext({ propsValue }), auth: hubspotTestKit.testAuth, propsValue })
@@ -237,9 +257,10 @@ describe('PIE-1394 lists on the date-based Lists API', () => {
         expect(requests.some((r) => r.method === 'PUT')).toBe(false)
     })
 
-    it('remove names the list it used when the contact was not a member, and reports a missing record apart', async () => {
+    it('remove succeeds when the contact is already not in the list and says so, and reports a missing record apart', async () => {
         mockHubspot({ handler: standardHandler({ membership: ok({ recordsIdsAdded: [], recordIdsRemoved: [], recordIdsMissing: [] }) }) })
-        await expect(runAction({ action: removeContactFromListAction, listId: '11' })).rejects.toThrow("wasn't a member of list with id '11'")
+        const output = await runAction({ action: removeContactFromListAction, listId: '11' })
+        expect(output).toMatchObject({ listId: '11', updated: [], discarded: [501], invalidVids: [], invalidEmails: [], recordIdsRemoved: [], alreadyNotInList: true })
         vi.restoreAllMocks()
         mockHubspot({ handler: standardHandler({ membership: ok({ recordsIdsAdded: [], recordIdsRemoved: [], recordIdsMissing: ['501'] }) }) })
         await expect(runAction({ action: removeContactFromListAction, listId: '11' })).rejects.toThrow('reported contact 501')
@@ -248,7 +269,50 @@ describe('PIE-1394 lists on the date-based Lists API', () => {
     it('remove returns the v1 output keys on success', async () => {
         mockHubspot({ handler: standardHandler({ membership: ok({ recordsIdsAdded: [], recordIdsRemoved: ['501'], recordIdsMissing: [] }) }) })
         const output = await runAction({ action: removeContactFromListAction, listId: '11' })
-        expect(output).toMatchObject({ listId: '11', updated: [501], discarded: [], invalidVids: [], invalidEmails: [] })
+        expect(output).toMatchObject({ listId: '11', updated: [501], discarded: [], invalidVids: [], invalidEmails: [], alreadyNotInList: false })
+    })
+
+    it('remove run twice succeeds both times, the second with alreadyNotInList', async () => {
+        const members = new Set(['501'])
+        const { requests } = mockHubspot({ handler: membershipHandler({ members, failFirstRemove: false }) })
+        const first = await runAction({ action: removeContactFromListAction, listId: '11' })
+        const second = await runAction({ action: removeContactFromListAction, listId: '11' })
+        expect(first).toMatchObject({ updated: [501], discarded: [], recordIdsRemoved: ['501'], alreadyNotInList: false })
+        expect(second).toMatchObject({ updated: [], discarded: [501], recordIdsRemoved: [], alreadyNotInList: true })
+        expect(members.has('501')).toBe(false)
+        expect(requests.filter((r) => r.path.endsWith('/memberships/remove'))).toHaveLength(2)
+    })
+
+    it('remove rerun after HubSpot applied the removal but answered 5xx succeeds with alreadyNotInList', async () => {
+        const members = new Set(['501'])
+        const { requests } = mockHubspot({ handler: membershipHandler({ members, failFirstRemove: true }) })
+        await expect(runAction({ action: removeContactFromListAction, listId: '11' })).rejects.toThrow("HubSpot answered 502 while updating the members of list '11'")
+        expect(members.has('501')).toBe(false)
+        const rerun = await runAction({ action: removeContactFromListAction, listId: '11' })
+        expect(rerun).toMatchObject({ listId: '11', updated: [], discarded: [501], alreadyNotInList: true })
+        expect(requests.filter((r) => r.path.endsWith('/memberships/remove'))).toHaveLength(2)
+    })
+
+    it('add run twice succeeds both times, the second returning the contact in discarded', async () => {
+        const members = new Set<string>()
+        mockHubspot({ handler: membershipHandler({ members, failFirstRemove: false }) })
+        const first = await runAction({ action: hubSpotListsAddContactAction, listId: '11' })
+        const second = await runAction({ action: hubSpotListsAddContactAction, listId: '11' })
+        expect(first).toMatchObject({ updated: [501], discarded: [], recordsIdsAdded: ['501'] })
+        expect(second).toMatchObject({ updated: [], discarded: [501], recordsIdsAdded: [] })
+        expect(members.has('501')).toBe(true)
+    })
+
+    it('remove still fails on an unknown email or a list HubSpot does not find, and changes nothing', async () => {
+        const members = new Set(['501'])
+        const unknown = mockHubspot({ handler: (request) => request.path.startsWith('/crm/v3/objects/contacts/') ? notFound() : membershipHandler({ members, failFirstRemove: false })(request) })
+        await expect(runAction({ action: removeContactFromListAction, listId: '11' })).rejects.toThrow("No contact with email 'jane@example.com' was found")
+        expect(unknown.requests.some((r) => r.method === 'PUT')).toBe(false)
+        vi.restoreAllMocks()
+        const missingList = mockHubspot({ handler: membershipHandler({ members, failFirstRemove: false }) })
+        await expect(runAction({ action: removeContactFromListAction, listId: '12' })).rejects.toThrow("HubSpot list '12' was not found")
+        expect(missingList.requests.some((r) => r.method === 'PUT')).toBe(false)
+        expect(members.has('501')).toBe(true)
     })
 
     it('dropdown shows HubSpot status and message when the list search fails', async () => {
