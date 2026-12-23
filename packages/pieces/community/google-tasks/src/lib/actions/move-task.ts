@@ -40,7 +40,7 @@ export const googleTasksMoveTaskAction = createAction({
     previous_task_id: Property.ShortText({
       displayName: 'Previous Task ID',
       description:
-        'Place the task immediately after the sibling with this id (must be in the destination list). Obtain the id from Find Tasks. Omit to place it first among its siblings; to move it to the end, pass the last sibling\'s id (read the current order with Find Tasks).',
+        'Place the task immediately after the sibling with this id (must be in the destination list). Google: "The task set as previous must exist in the task list and can not be hidden." Obtain the id from Find Tasks; with Show Completed on it also lists hidden tasks (completed in Google\'s apps or cleared by Clear Completed Tasks), so pick one whose Hidden is not true. Omit to place it first among its siblings; to move it to the end, pass the last visible sibling\'s id (read the current order with Find Tasks).',
       required: false,
     }),
     destination_tasklist_id: Property.ShortText({
