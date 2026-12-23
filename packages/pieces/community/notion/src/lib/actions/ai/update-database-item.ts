@@ -1,10 +1,10 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { Client } from '@notionhq/client';
-import { notionAuth } from '../auth';
-import { getNotionToken } from '../common';
-import { notionUpdateDatabaseItemActionOutputSchema } from '../output-schemas';
+import type { UpdatePageParameters } from '@notionhq/client/build/src/api-endpoints';
+import { notionAuth } from '../../auth';
+import { notionClient } from '../../common/client';
+import { notionUpdateDatabaseItemActionOutputSchema } from '../../output-schemas';
 
-export const notionUpdateDatabaseItem = createAction({
+export const updateDatabaseItemAction = createAction({
   auth: notionAuth,
   name: 'notion_update_database_item',
   classification: 'WRITE',
@@ -49,48 +49,43 @@ export const notionUpdateDatabaseItem = createAction({
       );
     }
 
-    const notion = new Client({
-      auth: getNotionToken(context.auth),
-      notionVersion: '2022-02-22',
-    });
+    const client = notionClient.create({ auth: context.auth });
 
     try {
-      const response = await notion.pages.update({
+      const response = await client.pages.update({
         page_id: item_id,
-        properties: properties as any,
+        properties: properties as UpdatePageParameters['properties'],
       });
       return {
         success: true,
         item: response,
       };
-    } catch (error: any) {
+    } catch (error) {
+      const { message, code, status } = notionClient.parseError({ error });
       if (
-        error.code === 'validation_error' ||
-        error.message?.includes('validation_error') ||
-        error.status === 400
+        code === 'validation_error' ||
+        message?.includes('validation_error') ||
+        status === 400
       ) {
         throw new Error(
-          `Notion rejected the update (validation error): ${error.message}. Check that property names and value shapes match the database schema — run notion_get_database to confirm.`
+          `Notion rejected the update (validation error): ${message}. Check that property names and value shapes match the database schema — run notion_get_database to confirm.`
         );
       }
       if (
-        error.message?.includes('permissions') ||
-        error.message?.includes('unauthorized') ||
-        error.code === 'unauthorized'
+        message?.includes('permissions') ||
+        message?.includes('unauthorized') ||
+        code === 'unauthorized'
       ) {
         throw new Error(
           'Unable to update item: the integration may lack "update content" capability, or the page is not shared with the integration.'
         );
       }
-      if (
-        error.message?.includes('not_found') ||
-        error.code === 'object_not_found'
-      ) {
+      if (message?.includes('not_found') || code === 'object_not_found') {
         throw new Error(
           'Item not found. Check the item_id, or share the page with the integration.'
         );
       }
-      throw new Error(`Failed to update database item: ${error.message}`);
+      throw new Error(`Failed to update database item: ${message}`);
     }
   },
 });

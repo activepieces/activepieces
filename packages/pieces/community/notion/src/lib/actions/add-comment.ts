@@ -1,10 +1,10 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { Client } from '@notionhq/client';
 import { notionAuth } from '../auth';
-import { getNotionToken, notionCommon } from '../common';
+import { notionClient } from '../common/client';
+import { notionProps } from '../common/props';
 import { addCommentActionOutputSchema } from '../output-schemas';
 
-export const addComment = createAction({
+export const addCommentAction = createAction({
   auth: notionAuth,
   name: 'add_comment',
   classification: 'WRITE',
@@ -33,7 +33,7 @@ export const addComment = createAction({
     },
   ],
   props: {
-    page_id: notionCommon.page,
+    page_id: notionProps.pageId({ required: true }),
     comment_text: Property.LongText({
       displayName: 'Comment Text',
       description: 'Posted as a new comment thread on the page.',
@@ -48,31 +48,17 @@ export const addComment = createAction({
       throw new Error('Comment text is required');
     }
 
-    const notion = new Client({
-      auth: getNotionToken(context.auth),
-      notionVersion: '2022-02-22',
-    });
-
-    const commentData: any = {
-      rich_text: [
-        {
-          text: {
-            content: comment_text,
-          },
-        },
-      ],
-    };
+    const client = notionClient.create({ auth: context.auth });
 
     if (!page_id) {
       throw new Error('Page ID is required');
     }
 
-    commentData.parent = {
-      page_id: page_id,
-    };
-
     try {
-      const response = await notion.comments.create(commentData);
+      const response = await client.comments.create({
+        rich_text: [{ text: { content: comment_text } }],
+        parent: { page_id },
+      });
       if (response.object === 'comment' && Object.keys(response).length <= 2) {
         return {
           success: true,
@@ -89,8 +75,9 @@ export const addComment = createAction({
           '💬 Comment posted successfully! Your comment has been added to the page.',
         comment: response,
       };
-    } catch (error: any) {
-      if (error.message?.includes('permissions')) {
+    } catch (error) {
+      const { message } = notionClient.parseError({ error });
+      if (message?.includes('permissions')) {
         throw new Error(
           'Integration lacks required comment capabilities. Please ensure your Notion integration has "Insert comments" capability enabled.'
         );

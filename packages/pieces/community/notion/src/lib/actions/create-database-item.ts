@@ -3,13 +3,13 @@ import {
   DynamicPropsValue,
   Property,
 } from '@activepieces/pieces-framework';
-import { Client } from '@notionhq/client';
-import { NotionFieldMapping } from '../common/models';
 import { notionAuth } from '../auth';
-import { getNotionToken, notionCommon } from '../common';
+import { notionClient } from '../common/client';
+import { notionUtils } from '../common/utils';
+import { notionProps } from '../common/props';
 import { createDatabaseItemActionOutputSchema } from '../output-schemas';
 
-export const createDatabaseItem = createAction({
+export const createDatabaseItemAction = createAction({
   auth: notionAuth,
   name: 'create_database_item',
   classification: 'WRITE',
@@ -38,8 +38,8 @@ export const createDatabaseItem = createAction({
     },
   ],
   props: {
-    database_id: notionCommon.database_id,
-    databaseFields: notionCommon.databaseFields,
+    database_id: notionProps.databaseId({ required: true }),
+    databaseFields: notionProps.databaseFields({ required: true }),
     content: Property.LongText({
       displayName: 'Content',
       description: "Plain text added to the item's page body.",
@@ -52,12 +52,9 @@ export const createDatabaseItem = createAction({
     const databaseFields = context.propsValue.databaseFields;
     const content = context.propsValue.content;
     const notionFields: DynamicPropsValue = {};
-    const notion = new Client({
-      auth: getNotionToken(context.auth),
-      notionVersion: '2022-02-22',
-    });
-    const { properties } = await notion.databases.retrieve({
-      database_id: database_id as unknown as string,
+    const client = notionClient.create({ auth: context.auth });
+    const { properties } = await client.databases.retrieve({
+      database_id,
     });
 
     Object.keys(databaseFields).forEach((key) => {
@@ -71,36 +68,20 @@ export const createDatabaseItem = createAction({
         const fieldType: string = properties[key]?.type;
         if (fieldType) {
           notionFields[key] =
-            NotionFieldMapping[fieldType].buildNotionType(value);
+            notionUtils.fieldMapping[fieldType].buildNotionType(value);
         }
       }
     });
 
-    const children: any[] = [];
-    // Add content to page
-    if (content)
-      children.push({
-        object: 'block',
-        type: 'paragraph',
-        paragraph: {
-          rich_text: [
-            {
-              type: 'text',
-              text: {
-                content: content,
-              },
-            },
-          ],
-        },
-      });
+    const children = notionUtils.toParagraphBlocks({ content });
 
-    return await notion.pages.create({
+    return await client.pages.create({
       parent: {
         type: 'database_id',
-        database_id: database_id as string,
+        database_id,
       },
       properties: notionFields,
-      children: children,
+      children,
     });
   },
 });

@@ -1,10 +1,9 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { Client } from '@notionhq/client';
-import { notionAuth } from '../auth';
-import { getNotionToken } from '../common';
-import { notionArchivePageActionOutputSchema } from '../output-schemas';
+import { notionAuth } from '../../auth';
+import { notionClient } from '../../common/client';
+import { notionArchivePageActionOutputSchema } from '../../output-schemas';
 
-export const notionArchivePage = createAction({
+export const archivePageAction = createAction({
   auth: notionAuth,
   name: 'notion_archive_page',
   classification: 'DESTRUCTIVE',
@@ -39,26 +38,21 @@ export const notionArchivePage = createAction({
       throw new Error('Page ID is required');
     }
 
-    const notion = new Client({
-      auth: getNotionToken(context.auth),
-      notionVersion: '2022-02-22',
-    });
+    const client = notionClient.create({ auth: context.auth });
 
     try {
-      return await notion.pages.update({
-        page_id: page_id as string,
+      return await client.pages.update({
+        page_id: page_id,
         archived,
       });
-    } catch (error: any) {
-      if (
-        error.message?.includes('permissions') ||
-        error.code === 'unauthorized'
-      ) {
+    } catch (error) {
+      const { message, code } = notionClient.parseError({ error });
+      if (message?.includes('permissions') || code === 'unauthorized') {
         throw new Error(
           'Integration lacks required capabilities or the page is not shared with it. Ensure your Notion integration has "Update content" capability and the page is shared with it.'
         );
       }
-      if (error.code === 'object_not_found') {
+      if (code === 'object_not_found') {
         throw new Error(
           'Page not found. It may have been deleted or is not shared with the integration.'
         );

@@ -1,10 +1,11 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { Client } from '@notionhq/client';
 import { notionAuth } from '../auth';
-import { getNotionToken } from '../common';
+import { notionClient } from '../common/client';
+import type { NotionRecord } from '../common/types';
+import { notionUtils } from '../common/utils';
 import { findPageActionOutputSchema } from '../output-schemas';
 
-export const findPage = createAction({
+export const findPageAction = createAction({
   auth: notionAuth,
   name: 'find_page',
   classification: 'SEARCH',
@@ -66,17 +67,14 @@ export const findPage = createAction({
 
     const searchLimit = Math.min(Math.max(limit || 10, 1), 100);
 
-    const notion = new Client({
-      auth: getNotionToken(context.auth),
-      notionVersion: '2022-02-22',
-    });
+    const client = notionClient.create({ auth: context.auth });
 
-    const allPages: any[] = [];
+    const allPages: NotionRecord[] = [];
     let cursor: string | undefined;
     let hasMore = true;
 
     while (hasMore && allPages.length < searchLimit) {
-      const response = await notion.search({
+      const response = await client.search({
         query: title,
         filter: {
           property: 'object',
@@ -90,22 +88,21 @@ export const findPage = createAction({
         page_size: Math.min(100, searchLimit - allPages.length),
       });
 
-      allPages.push(...response.results);
+      allPages.push(...notionUtils.toRecords({ results: response.results }));
       hasMore = response.has_more;
       cursor = response.next_cursor || undefined;
     }
 
-    // Filter results based on exact match requirement
     let filteredPages = allPages;
 
     if (exact_match) {
-      filteredPages = allPages.filter((page: any) => {
-        const pageTitle = extractPageTitle(page);
+      filteredPages = allPages.filter((page) => {
+        const pageTitle = notionUtils.getFirstTitleSegment(page);
         return pageTitle && pageTitle.toLowerCase() === title.toLowerCase();
       });
     } else {
-      filteredPages = allPages.filter((page: any) => {
-        const pageTitle = extractPageTitle(page);
+      filteredPages = allPages.filter((page) => {
+        const pageTitle = notionUtils.getFirstTitleSegment(page);
         return (
           pageTitle && pageTitle.toLowerCase().includes(title.toLowerCase())
         );
@@ -114,9 +111,9 @@ export const findPage = createAction({
 
     const limitedResults = filteredPages.slice(0, searchLimit);
 
-    const formattedResults = limitedResults.map((page: any) => ({
+    const formattedResults = limitedResults.map((page) => ({
       id: page.id,
-      title: extractPageTitle(page),
+      title: notionUtils.getFirstTitleSegment(page),
       url: page.url,
       created_time: page.created_time,
       last_edited_time: page.last_edited_time,
@@ -155,26 +152,3 @@ export const findPage = createAction({
     };
   },
 });
-
-function extractPageTitle(page: any): string | null {
-  try {
-    if (page.properties) {
-      for (const [, prop] of Object.entries(page.properties)) {
-        if ((prop as any).type === 'title') {
-          const titleArray = (prop as any).title;
-          if (titleArray && titleArray.length > 0) {
-            return (
-              titleArray[0].plain_text ||
-              titleArray[0].text?.content ||
-              'Untitled'
-            );
-          }
-          return null;
-        }
-      }
-    }
-    return null;
-  } catch (error) {
-    return null;
-  }
-}

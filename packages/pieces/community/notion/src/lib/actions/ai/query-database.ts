@@ -1,10 +1,11 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { Client } from '@notionhq/client';
-import { notionAuth } from '../auth';
-import { getNotionToken } from '../common';
-import { notionQueryDatabaseActionOutputSchema } from '../output-schemas';
+import type { QueryDatabaseParameters } from '@notionhq/client/build/src/api-endpoints';
+import { notionAuth } from '../../auth';
+import { notionAiProps } from '../../common/ai-props';
+import { notionClient } from '../../common/client';
+import { notionQueryDatabaseActionOutputSchema } from '../../output-schemas';
 
-export const notionQueryDatabase = createAction({
+export const queryDatabaseAction = createAction({
   auth: notionAuth,
   name: 'notion_query_database',
   classification: 'SEARCH',
@@ -37,11 +38,7 @@ export const notionQueryDatabase = createAction({
         'Optional. An array of Notion sort objects. Sort by a property: [{ "property": "Name", "direction": "ascending" }]; sort by a timestamp: [{ "timestamp": "last_edited_time", "direction": "descending" }]. direction is "ascending" or "descending".',
       required: false,
     }),
-    page_size: Property.Number({
-      displayName: 'Page Size',
-      description: 'Maximum number of rows to return (1–100). Defaults to 100.',
-      required: false,
-    }),
+    page_size: notionAiProps.pageSize({ required: false }),
     start_cursor: Property.ShortText({
       displayName: 'Start Cursor',
       description:
@@ -57,10 +54,7 @@ export const notionQueryDatabase = createAction({
       throw new Error('Database ID is required');
     }
 
-    const notion = new Client({
-      auth: getNotionToken(context.auth),
-      notionVersion: '2022-02-22',
-    });
+    const client = notionClient.create({ auth: context.auth });
 
     if (filter !== undefined && filter !== null && typeof filter !== 'object') {
       throw new Error(
@@ -73,11 +67,11 @@ export const notionQueryDatabase = createAction({
       );
     }
 
-    const queryParams: any = {
+    const queryParams: QueryDatabaseParameters = {
       database_id: database_id,
     };
     if (filter !== undefined && filter !== null) {
-      queryParams.filter = filter;
+      queryParams.filter = filter as QueryDatabaseParameters['filter'];
     }
     if (sorts !== undefined && sorts !== null) {
       queryParams.sorts = sorts;
@@ -90,7 +84,7 @@ export const notionQueryDatabase = createAction({
     }
 
     try {
-      const response = await notion.databases.query(queryParams);
+      const response = await client.databases.query(queryParams);
       return {
         success: true,
         results: response.results,
@@ -98,34 +92,32 @@ export const notionQueryDatabase = createAction({
         has_more: response.has_more,
         next_cursor: response.next_cursor,
       };
-    } catch (error: any) {
+    } catch (error) {
+      const { message, code, status } = notionClient.parseError({ error });
       if (
-        error.code === 'validation_error' ||
-        error.message?.includes('validation_error') ||
-        error.status === 400
+        code === 'validation_error' ||
+        message?.includes('validation_error') ||
+        status === 400
       ) {
         throw new Error(
-          `Notion rejected the query (validation error): ${error.message}. Check that filter property names and condition type-keys match the database schema — run notion_get_database to confirm.`
+          `Notion rejected the query (validation error): ${message}. Check that filter property names and condition type-keys match the database schema — run notion_get_database to confirm.`
         );
       }
       if (
-        error.message?.includes('permissions') ||
-        error.message?.includes('unauthorized') ||
-        error.code === 'unauthorized'
+        message?.includes('permissions') ||
+        message?.includes('unauthorized') ||
+        code === 'unauthorized'
       ) {
         throw new Error(
           'Unable to query database: the integration may lack read access, or the database is not shared with the integration.'
         );
       }
-      if (
-        error.message?.includes('not_found') ||
-        error.code === 'object_not_found'
-      ) {
+      if (message?.includes('not_found') || code === 'object_not_found') {
         throw new Error(
           'Database not found. Check the database_id, or share the database with the integration.'
         );
       }
-      throw new Error(`Failed to query database: ${error.message}`);
+      throw new Error(`Failed to query database: ${message}`);
     }
   },
 });

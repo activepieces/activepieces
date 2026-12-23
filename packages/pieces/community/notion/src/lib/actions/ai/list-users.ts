@@ -1,10 +1,9 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { Client } from '@notionhq/client';
-import { notionAuth } from '../auth';
-import { getNotionToken } from '../common';
-import { notionListUsersActionOutputSchema } from '../output-schemas';
+import { notionAuth } from '../../auth';
+import { notionClient } from '../../common/client';
+import { notionListUsersActionOutputSchema } from '../../output-schemas';
 
-export const notionListUsers = createAction({
+export const listUsersAction = createAction({
   auth: notionAuth,
   name: 'notion_list_users',
   classification: 'SEARCH',
@@ -35,23 +34,20 @@ export const notionListUsers = createAction({
   async run(context) {
     const { page_size, start_cursor } = context.propsValue;
 
-    const notion = new Client({
-      auth: getNotionToken(context.auth),
-      notionVersion: '2022-02-22',
-    });
+    const client = notionClient.create({ auth: context.auth });
 
     try {
-      const response = await notion.users.list({
+      const response = await client.users.list({
         page_size: page_size ? Math.min(Math.max(page_size, 1), 100) : 100,
         start_cursor: start_cursor || undefined,
       });
 
-      const users = response.results.map((user: any) => ({
+      const users = response.results.map((user) => ({
         id: user.id,
         name: user.name,
         type: user.type,
         avatar_url: user.avatar_url,
-        email: user.person?.email,
+        email: user.type === 'person' ? user.person?.email : undefined,
       }));
 
       return {
@@ -60,11 +56,12 @@ export const notionListUsers = createAction({
         has_more: response.has_more,
         next_cursor: response.next_cursor,
       };
-    } catch (error: any) {
+    } catch (error) {
+      const { message, code } = notionClient.parseError({ error });
       if (
-        error.message?.includes('permissions') ||
-        error.code === 'unauthorized' ||
-        error.code === 'restricted_resource'
+        message?.includes('permissions') ||
+        code === 'unauthorized' ||
+        code === 'restricted_resource'
       ) {
         throw new Error(
           'Integration lacks the "Read user information" capability. Enable it for your Notion integration to list users.'

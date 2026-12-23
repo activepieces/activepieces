@@ -1,10 +1,9 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { Client } from '@notionhq/client';
-import { notionAuth } from '../auth';
-import { getNotionToken } from '../common';
-import { notionGetPageActionOutputSchema } from '../output-schemas';
+import { notionAuth } from '../../auth';
+import { notionClient } from '../../common/client';
+import { notionGetPageActionOutputSchema } from '../../output-schemas';
 
-export const notionGetPage = createAction({
+export const getPageAction = createAction({
   auth: notionAuth,
   name: 'notion_get_page',
   classification: 'READ',
@@ -33,15 +32,13 @@ export const notionGetPage = createAction({
       throw new Error('Page ID is required');
     }
 
-    const notion = new Client({
-      auth: getNotionToken(context.auth),
-      notionVersion: '2022-02-22',
-    });
+    const client = notionClient.create({ auth: context.auth });
 
     try {
-      return await notion.pages.retrieve({ page_id: page_id as string });
-    } catch (error: any) {
-      if (error.code === 'object_not_found' || error.code === 'unauthorized') {
+      return await client.pages.retrieve({ page_id: page_id });
+    } catch (error) {
+      const { code } = notionClient.parseError({ error });
+      if (code === 'object_not_found' || code === 'unauthorized') {
         throw new Error(
           'Page not found or not shared with the integration. Ensure the page exists and is shared with your Notion integration.'
         );

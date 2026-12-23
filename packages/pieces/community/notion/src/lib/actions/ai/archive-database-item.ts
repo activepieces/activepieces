@@ -1,10 +1,10 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { Client } from '@notionhq/client';
-import { notionAuth } from '../auth';
-import { getNotionToken } from '../common';
-import { notionArchiveDatabaseItemActionOutputSchema } from '../output-schemas';
+import { notionAuth } from '../../auth';
+import { notionClient } from '../../common/client';
+import { notionUtils } from '../../common/utils';
+import { notionArchiveDatabaseItemActionOutputSchema } from '../../output-schemas';
 
-export const notionArchiveDatabaseItem = createAction({
+export const archiveDatabaseItemAction = createAction({
   auth: notionAuth,
   name: 'notion_archive_database_item',
   classification: 'DESTRUCTIVE',
@@ -33,65 +33,45 @@ export const notionArchiveDatabaseItem = createAction({
       throw new Error('Item ID is required');
     }
 
-    const notion = new Client({
-      auth: getNotionToken(context.auth),
-      notionVersion: '2022-02-22',
-    });
+    const client = notionClient.create({ auth: context.auth });
 
     try {
-      const response = await notion.pages.update({
+      const response = await client.pages.update({
         page_id: item_id,
         archived: true,
       });
 
-      let itemTitle = 'Database item';
-      let itemUrl = undefined;
-
-      if ('properties' in response && response.properties) {
-        const firstProperty = Object.values(response.properties)[0];
-        if (
-          firstProperty &&
-          typeof firstProperty === 'object' &&
-          'title' in firstProperty &&
-          firstProperty.title
-        ) {
-          itemTitle =
-            (firstProperty.title as any)[0]?.plain_text || 'Untitled item';
-        }
-      }
-
-      if ('url' in response) {
-        itemUrl = response.url;
-      }
+      const { title, url } = notionUtils.describeItem({ response });
 
       return {
         success: true,
-        message: `"${itemTitle}" has been archived successfully`,
+        message: `"${title}" has been archived successfully`,
         archivedItem: {
           id: response.id,
-          title: itemTitle,
-          url: itemUrl,
+          title,
+          url,
           archived_at: new Date().toISOString(),
         },
         fullResponse: response,
       };
-    } catch (error: any) {
+    } catch (error) {
+      const { message } = notionClient.parseError({ error });
       if (
-        error.message?.includes('permissions') ||
-        error.message?.includes('unauthorized')
+        message?.includes('permissions') ||
+        message?.includes('unauthorized')
       ) {
         throw new Error(
           'Unable to archive item: Your Notion integration may lack edit permissions for this database. Please check your integration permissions in Notion and make sure the page is shared with the integration.'
         );
       }
 
-      if (error.message?.includes('not_found')) {
+      if (message?.includes('not_found')) {
         throw new Error(
           'The item could not be found. It may have been deleted, or the page is not shared with the integration.'
         );
       }
 
-      throw new Error(`Failed to archive database item: ${error.message}`);
+      throw new Error(`Failed to archive database item: ${message}`);
     }
   },
 });

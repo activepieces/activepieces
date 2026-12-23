@@ -1,10 +1,11 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { Client } from '@notionhq/client';
-import { notionAuth } from '../auth';
-import { getNotionToken } from '../common';
-import { notionCreateDatabaseItemActionOutputSchema } from '../output-schemas';
+import type { CreatePageParameters } from '@notionhq/client/build/src/api-endpoints';
+import { notionAuth } from '../../auth';
+import { notionClient } from '../../common/client';
+import { notionUtils } from '../../common/utils';
+import { notionCreateDatabaseItemActionOutputSchema } from '../../output-schemas';
 
-export const notionCreateDatabaseItem = createAction({
+export const createDatabaseItemAction = createAction({
   auth: notionAuth,
   name: 'notion_create_database_item',
   classification: 'WRITE',
@@ -55,68 +56,49 @@ export const notionCreateDatabaseItem = createAction({
       );
     }
 
-    const notion = new Client({
-      auth: getNotionToken(context.auth),
-      notionVersion: '2022-02-22',
-    });
+    const client = notionClient.create({ auth: context.auth });
 
-    const children: any[] = [];
-    if (content) {
-      children.push({
-        object: 'block',
-        type: 'paragraph',
-        paragraph: {
-          rich_text: [
-            {
-              type: 'text',
-              text: { content: content },
-            },
-          ],
-        },
-      });
-    }
+    const children = notionUtils.toParagraphBlocks({ content });
 
     try {
-      const response = await notion.pages.create({
+      const response = await client.pages.create({
         parent: {
           type: 'database_id',
           database_id: database_id,
         },
-        properties: properties as any,
-        children: children,
+        properties: properties as CreatePageParameters['properties'],
+        children,
       });
       return {
         success: true,
         item: response,
       };
-    } catch (error: any) {
+    } catch (error) {
+      const { message, code, status } = notionClient.parseError({ error });
       if (
-        error.code === 'validation_error' ||
-        error.message?.includes('validation_error') ||
-        error.status === 400
+        code === 'validation_error' ||
+        message?.includes('validation_error') ||
+        status === 400
       ) {
         throw new Error(
-          `Notion rejected the new item (validation error): ${error.message}. Check that property names and value shapes match the database schema — run notion_get_database to confirm.`
+          `Notion rejected the new item (validation error): ${message}. Check that property names and value shapes match the database schema — run notion_get_database to confirm.`
         );
       }
       if (
-        error.message?.includes('permissions') ||
-        error.message?.includes('unauthorized') ||
-        error.code === 'unauthorized'
+        message?.includes('permissions') ||
+        message?.includes('unauthorized') ||
+        code === 'unauthorized'
       ) {
         throw new Error(
           'Unable to create item: the integration may lack "insert content" capability, or the database is not shared with the integration.'
         );
       }
-      if (
-        error.message?.includes('not_found') ||
-        error.code === 'object_not_found'
-      ) {
+      if (message?.includes('not_found') || code === 'object_not_found') {
         throw new Error(
           'Database not found. Check the database_id, or share the database with the integration.'
         );
       }
-      throw new Error(`Failed to create database item: ${error.message}`);
+      throw new Error(`Failed to create database item: ${message}`);
     }
   },
 });

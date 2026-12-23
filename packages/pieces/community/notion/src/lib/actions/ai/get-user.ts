@@ -1,10 +1,9 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { Client } from '@notionhq/client';
-import { notionAuth } from '../auth';
-import { getNotionToken } from '../common';
-import { notionGetUserActionOutputSchema } from '../output-schemas';
+import { notionAuth } from '../../auth';
+import { notionClient } from '../../common/client';
+import { notionGetUserActionOutputSchema } from '../../output-schemas';
 
-export const notionGetUser = createAction({
+export const getUserAction = createAction({
   auth: notionAuth,
   name: 'notion_get_user',
   classification: 'READ',
@@ -32,34 +31,32 @@ export const notionGetUser = createAction({
       throw new Error('User ID is required');
     }
 
-    const notion = new Client({
-      auth: getNotionToken(context.auth),
-      notionVersion: '2022-02-22',
-    });
+    const client = notionClient.create({ auth: context.auth });
 
     try {
-      const user: any = await notion.users.retrieve({
-        user_id: user_id as string,
+      const user = await client.users.retrieve({
+        user_id: user_id,
       });
       return {
         id: user.id,
         name: user.name,
         type: user.type,
         avatar_url: user.avatar_url,
-        email: user.person?.email,
-        bot: user.bot,
+        email: user.type === 'person' ? user.person?.email : undefined,
+        bot: user.type === 'bot' ? user.bot : undefined,
       };
-    } catch (error: any) {
+    } catch (error) {
+      const { message, code } = notionClient.parseError({ error });
       if (
-        error.message?.includes('permissions') ||
-        error.code === 'unauthorized' ||
-        error.code === 'restricted_resource'
+        message?.includes('permissions') ||
+        code === 'unauthorized' ||
+        code === 'restricted_resource'
       ) {
         throw new Error(
           'Integration lacks the "Read user information" capability. Enable it for your Notion integration to retrieve users.'
         );
       }
-      if (error.code === 'object_not_found') {
+      if (code === 'object_not_found') {
         throw new Error(
           'User not found. Resolve a valid user id via notion_list_users.'
         );

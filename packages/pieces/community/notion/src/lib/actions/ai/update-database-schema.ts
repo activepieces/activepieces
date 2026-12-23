@@ -1,10 +1,10 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { Client } from '@notionhq/client';
-import { notionAuth } from '../auth';
-import { getNotionToken } from '../common';
-import { notionUpdateDatabaseSchemaActionOutputSchema } from '../output-schemas';
+import type { UpdateDatabaseParameters } from '@notionhq/client/build/src/api-endpoints';
+import { notionAuth } from '../../auth';
+import { notionClient } from '../../common/client';
+import { notionUpdateDatabaseSchemaActionOutputSchema } from '../../output-schemas';
 
-export const notionUpdateDatabaseSchema = createAction({
+export const updateDatabaseSchemaAction = createAction({
   auth: notionAuth,
   name: 'notion_update_database_schema',
   classification: 'DESTRUCTIVE',
@@ -61,12 +61,9 @@ export const notionUpdateDatabaseSchema = createAction({
       );
     }
 
-    const notion = new Client({
-      auth: getNotionToken(context.auth),
-      notionVersion: '2022-02-22',
-    });
+    const client = notionClient.create({ auth: context.auth });
 
-    const updateParams: any = {
+    const updateParams: UpdateDatabaseParameters = {
       database_id: database_id,
     };
     if (title !== undefined && title !== null && title !== '') {
@@ -78,43 +75,42 @@ export const notionUpdateDatabaseSchema = createAction({
       ];
     }
     if (properties !== undefined && properties !== null) {
-      updateParams.properties = properties;
+      updateParams.properties =
+        properties as UpdateDatabaseParameters['properties'];
     }
 
     try {
-      const response = await notion.databases.update(updateParams);
+      const response = await client.databases.update(updateParams);
       return {
         success: true,
         database: response,
       };
-    } catch (error: any) {
+    } catch (error) {
+      const { message, code, status } = notionClient.parseError({ error });
       if (
-        error.code === 'validation_error' ||
-        error.message?.includes('validation_error') ||
-        error.status === 400
+        code === 'validation_error' ||
+        message?.includes('validation_error') ||
+        status === 400
       ) {
         throw new Error(
-          `Notion rejected the schema update (validation error): ${error.message}. Check that property names match the existing schema (run notion_get_database) and that each type-config is valid.`
+          `Notion rejected the schema update (validation error): ${message}. Check that property names match the existing schema (run notion_get_database) and that each type-config is valid.`
         );
       }
       if (
-        error.message?.includes('permissions') ||
-        error.message?.includes('unauthorized') ||
-        error.code === 'unauthorized'
+        message?.includes('permissions') ||
+        message?.includes('unauthorized') ||
+        code === 'unauthorized'
       ) {
         throw new Error(
           'Unable to update database schema: the integration may lack "update content" capability, or the database is not shared with the integration.'
         );
       }
-      if (
-        error.message?.includes('not_found') ||
-        error.code === 'object_not_found'
-      ) {
+      if (message?.includes('not_found') || code === 'object_not_found') {
         throw new Error(
           'Database not found. Check the database_id, or share the database with the integration.'
         );
       }
-      throw new Error(`Failed to update database schema: ${error.message}`);
+      throw new Error(`Failed to update database schema: ${message}`);
     }
   },
 });

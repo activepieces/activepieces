@@ -1,11 +1,13 @@
-import {
+import { notionUtils } from './utils';
+
+const {
   richTextToPlain,
   getPageTitle,
   getDatabaseTitle,
   flattenPropertyValue,
   flattenProperties,
   enrichPage,
-} from './enrich-page';
+} = notionUtils;
 
 const rt = (text: string) => ({
   type: 'text',
