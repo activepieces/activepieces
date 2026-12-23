@@ -22,6 +22,7 @@ import {
 } from '@/features/workspace/lib/chat-panel-open';
 import { lazyWithRetry } from '@/lib/lazy-with-retry';
 import { routeLocation } from '@/lib/route-location';
+import { ALL_FLOWS_ROUTE, ALL_TABLES_ROUTE } from '@/lib/route-utils';
 import { shellHandles } from '@/lib/shell-handle';
 
 import { AppShellRoute } from '../components/app-shell';
@@ -30,6 +31,7 @@ import { RouteErrorBoundary } from '../components/global-error-boundary';
 
 import { AgentsFlagGuard } from './agents-flag-guard';
 import { DefaultRoute } from './default-route';
+import { HideTablesGuard } from './hide-tables-guard';
 import { RoutePermissionGuard } from './permission-guard';
 import { TokenCheckerWrapper } from './project-route-wrapper';
 
@@ -63,6 +65,49 @@ const agentRoutes = [
           </PageTitle>
         </RoutePermissionGuard>
       </AgentsFlagGuard>
+    ),
+  },
+];
+
+const AllFlowsPage = lazyWithRetry(
+  () =>
+    import('@/app/routes/all-items/all-flows-page').then((m) => ({
+      default: m.AllFlowsPage,
+    })),
+  'all-flows',
+);
+
+const AllTablesPage = lazyWithRetry(
+  () =>
+    import('@/app/routes/all-items/all-tables-page').then((m) => ({
+      default: m.AllTablesPage,
+    })),
+  'all-tables',
+);
+
+const allItemsRoutes = [
+  {
+    path: ALL_FLOWS_ROUTE,
+    handle: shellHandles.project,
+    element: (
+      <PageTitle title="Workflows">
+        <Suspense fallback={<RouteLoadingBar />}>
+          <AllFlowsPage />
+        </Suspense>
+      </PageTitle>
+    ),
+  },
+  {
+    path: ALL_TABLES_ROUTE,
+    handle: shellHandles.project,
+    element: (
+      <HideTablesGuard>
+        <PageTitle title="Tables">
+          <Suspense fallback={<RouteLoadingBar />}>
+            <AllTablesPage />
+          </Suspense>
+        </PageTitle>
+      </HideTablesGuard>
     ),
   },
 ];
@@ -114,6 +159,7 @@ const devRoutes =
 const shellRoutes = [
   ...chatRoutes,
   ...agentRoutes,
+  ...allItemsRoutes,
   ...accountRoutes,
   ...projectRoutes,
   ...platformRoutes,

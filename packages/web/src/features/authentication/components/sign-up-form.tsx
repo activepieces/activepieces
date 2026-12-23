@@ -49,6 +49,7 @@ import {
 import { authMutations } from '../hooks/auth-hooks';
 import { captchaUtils } from '../utils/captcha-utils';
 import { passwordValidation } from '../utils/password-validation-utils';
+import { SignInRefusal, signInRefusal } from '../utils/sign-in-refusal';
 
 import {
   TurnstileWidget,
@@ -58,9 +59,13 @@ import {
 const SignUpForm = ({
   showCheckYourEmailNote,
   setShowCheckYourEmailNote,
+  defaultEmail,
+  onRefused,
 }: {
   showCheckYourEmailNote: boolean;
   setShowCheckYourEmailNote: (value: boolean) => void;
+  defaultEmail: string;
+  onRefused: (refusal: SignInRefusal) => void;
 }) => {
   const [searchParams] = useSearchParams();
   const [showPassword, setShowPassword] = useState(false);
@@ -70,7 +75,7 @@ const SignUpForm = ({
     defaultValues: {
       newsLetter: false,
       password: '',
-      email: searchParams.get('email') || '',
+      email: defaultEmail || searchParams.get('email') || '',
     },
   });
   const websiteName = flagsHooks.useWebsiteBranding()?.websiteName;
@@ -177,8 +182,12 @@ const SignUpForm = ({
             break;
           }
           case ErrorCode.SIGN_IN_METHOD_NOT_ALLOWED: {
-            form.setError('root.serverError', {
-              message: t("Your organization doesn't allow this sign-in method"),
+            signInRefusal.showEmailRefusal({
+              error,
+              email: form.getValues().email,
+              onRefused,
+              onUnreadable: (message) =>
+                form.setError('root.serverError', { message }),
             });
             break;
           }

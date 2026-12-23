@@ -10,7 +10,7 @@ export const ListFlowsRequest = z.object({
     limit: z.coerce.number().optional(),
     cursor: z.string().optional(),
     status: OptionalArrayFromQuery(z.enum(FlowStatus)),
-    projectId: z.string(),
+    projectId: z.string().optional(),
     name: z.string().optional(),
     agentExternalIds: OptionalArrayFromQuery(z.string()),
     versionState: z.enum(FlowVersionState).optional(),

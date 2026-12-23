@@ -127,7 +127,7 @@ export const apBuildFlowTool = ({ mcp, userId }: McpToolContext, log: FastifyBas
                     input: { ...triggerUnknown.input, ...(trigger.auth ? { auth: `{{connections['${trigger.auth}']}}` } : {}) },
                     projectId, platformId, log,
                 })
-                const triggerInput = triggerLabels.input
+                const triggerInput = await mcpUtils.fillRequiredTriggerDefaults({ pieceName: triggerVersionResult.normalizedPieceName, pieceVersion: triggerVersionResult.pieceVersion, triggerName: trigger.triggerName, input: triggerLabels.input, platformId, log })
                 const triggerPayload = PieceTrigger.parse({
                     name: 'trigger',
                     displayName: trigger.triggerName,

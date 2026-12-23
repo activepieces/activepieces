@@ -18,6 +18,105 @@ The new piece provides a separate native action for each of the 425 public API o
 
 Flows remain on the piece version they were built with until you upgrade. Before upgrading, reconnect with a workspace key carrying the required scopes, replace numeric IDs with workspace UUIDs, reconfigure step inputs and remap downstream fields from the current response. Check polling intervals and use test data before testing billable actions. Existing assistant/channel webhook destinations remain unchanged.
 
+#### Google Tasks 0.9.0: Find Tasks returns every matching task, not only the first 20
+
+When **Max Results** is left empty, **Find Tasks** now returns up to 1000 tasks instead of the first 20. It also returns tasks assigned from Google Docs or Chat, and, while **Show Completed** is on, tasks completed in Google's own apps. Tasks hidden by **Clear Completed Tasks** (or completed in Google's own apps) are now returned by **Find Tasks** while **Show Completed** is on. Results are paged: the step returns `truncated` and `next_page_token`; on the last page `next_page_token` is `#END`.
+
+#### What you need to do
+
+- Flows that loop over Find Tasks output: set **Max Results** if you relied on getting at most 20 tasks.
+
+#### Forms 0.7.0: direct posts missing a Required field no longer start a run
+
+When a **Web Form** submission is posted straight to the trigger URL (not through the hosted form page) and a Required text, text area or file field is missing or empty, the trigger now refuses it with `Field <name> is required` instead of starting a run with that field empty. Toggles that are missing count as off, and `on`, `yes`, `1`, `off`, `no` and `0` are now accepted as toggle values.
+
+#### Microsoft Outlook 0.9.0: Download Attachment no longer returns the file's raw content
+
+The **Download Attachment** action no longer includes `contentBytes` (the attachment's base64 content) in its output. The file is still returned as a stored file you can pass to later steps, and the other attachment details (name, content type, size) are unchanged.
+
+#### What you need to do
+
+- Flows that read `contentBytes` from Download Attachment: use the returned file instead.
+
+#### Placid 0.3.0: Create Image, Create PDF and Create Video are no longer AI agent tools
+
+**Create Image**, **Create PDF** and **Create Video** are now shown only in the flow builder. AI agents and MCP clients get separate agent actions instead: List Templates, Get Template, List Collections, Create Image/PDF/Video and Delete Image/PDF/Video.
+
+After you upgrade:
+
+- Existing flows that use these actions keep working, with the same inputs.
+- When **Create Now** is on and Placid reports a failed render, the step fails right away with Placid's error message instead of "Polling timeout" after 5 minutes. When the 5-minute wait runs out, the step returns the still-queued render instead of failing.
+
+#### What you need to do
+
+- Agents that used the three create actions as tools: switch to the new Placid agent actions.
+
+#### Insightly 0.2.0: generic record actions are no longer AI agent tools
+
+**Create Record**, **Update Record**, **Get Record**, **Delete Record** and **Find Records** are now shown only in the flow builder. AI agents and MCP clients get dedicated Insightly tools instead (Find, Get, Create and Update Contact, Find Opportunities, Set Opportunity Stage, Get Record, Delete Record and others). Existing flow steps keep working.
+
+After you upgrade:
+
+- **Update Record** changes only the fields you fill in; before, it re-sent every field shown. Yes/no fields (such as Email Opted Out or Completed) are now Yes/No dropdowns that start empty, so they are no longer sent as No when left untouched.
+- The **Pod** field is optional and detected from the API key.
+- **Find Records** returns only records whose field equals the value (ignoring case and surrounding spaces); before, it also returned records that only started with it. To find them, it now reads Insightly's search results in pages of 500 (up to 5,000) whatever the Limit, and applies the Limit to the exact matches. When more than 5,000 records start with the value and the exact matches found in the first 5,000 do not fill the Limit, the step fails and asks for a more specific value.
+- **Deleted Record** outputs `recordId` as a number; before, it was text.
+
+#### What you need to do
+
+- Agents that used the five record actions as tools: switch to the new Insightly agent actions.
+
+#### RSS 0.9.0: Feed URL output and items without a GUID
+
+**Read Feed** now returns the address it actually fetched as the feed's `feed_url`, after any redirects. Before, `feed_url` was the address the feed declares about itself whenever it declares one; that address is now in a new `self_url` field.
+
+**New Item in Feed** and **New Items in Multiple Feeds** now tell apart items that have no GUID and share one link, such as a feed that links every post to its home page. Before, only the first of these items fired and the rest were skipped. Now each one fires once. Items already seen before the upgrade do not fire again, except items that have no GUID and no title and share a link with another item: those can fire once more after the upgrade.
+
+The keyword filter of **Read Feed** and **Read Multiple Feeds** now matches only the text a reader sees. A keyword that appeared only inside HTML markup, such as a link address or an image tag, no longer matches.
+
+#### What you need to do
+
+- If a step used `feed_url` to read the address a feed declares about itself, map `self_url` instead.
+- If a step filters on a word that appears only in links or image tags (for example a domain name), remove the keyword and filter the items in a later step instead.
+- Nothing else. Existing flows keep running on the version they were built with until you upgrade them.
+
+#### Changing a step's piece version across a minor or major version keeps its settings
+
+Before, picking a new minor or major version of a piece in a step reset every field of that step. Now each value carries over to the field of the same name in the new version. A field the new version removed loses its value, and so does a value the new field type can't hold, such as text in a field that became a list. The version dialog lists these fields before you apply the change, and the step shows a warning under each one. A saved connection is cleared only when the new version doesn't accept its login type. Test output is still cleared.
+
+#### What you need to do
+
+- Nothing for existing flows: their steps keep the version they're on.
+- After changing a step's version, check the fields the dialog lists, fill in any that were cleared, and retest the step.
+
+#### Vapi 0.2.0: three actions are no longer AI agent tools
+
+**Create Call**, **Get Call** and **Update Assistant** are now shown only in the flow builder. AI agents and MCP clients get **Place Call**, **Get Call Result** and **Update Assistant Settings** instead. Existing flow steps keep working unchanged.
+
+#### What you need to do
+
+- Agents that used Create Call, Get Call or Update Assistant as tools: switch to Place Call, Get Call Result or Update Assistant Settings.
+
+#### Village 0.5.0: ten actions are no longer AI agent tools
+
+**Search People**, **Search Companies**, **List People**, **List Companies**, **Add Items to List**, **Import Relationships**, **Enrich Person (Bulk)**, **Enrich Company (Bulk)**, **Enrich Person Email (Bulk)** and **Get Person Paths (Bulk)** are now shown only in the flow builder. AI agents and MCP clients get **Find People**, **Find Companies**, **List Network People**, **List Network Companies**, **Add Person to List**, **Add Relationship** and the single-item Enrich / Get Person Paths actions instead. Existing flow steps keep working; they now reject a few inputs Village would also reject (for example a non-numeric score) with a clear message before calling Village.
+
+#### What you need to do
+
+- Agents that used any of these ten actions as tools: switch to the agent actions listed above.
+
+#### Azure Active Directory 0.4.0: three list actions are no longer AI agent tools
+
+Azure Active Directory "List Users", "Get Enabled Users" and "List Enabled Users" are now available in the flow builder only, not as agent/MCP tools. Agents should use the new "Find Users" tool instead, which searches by name, email or user principal name, filters enabled accounts and pages with a cursor.
+
+#### What you need to do
+
+- If an agent or MCP client used one of the 3 actions as a tool, switch it to "Find Users".
+- Update User's "Account Enabled" checkbox is now a "Sign-in" choice (Allow / Block). An unticked checkbox no longer blocks sign-in; steps that relied on it to block a user should pick "Block sign-in" or use "Enable or Disable User".
+- Get Group Custom Attributes no longer repeats each `extension_…` value as a top-level output key; read it from `attributes` instead (for example `attributes.extension_<appId>_<name>`), which the data picker shows.
+- List Enabled Users now stops with an error after 50 pages (5,000 users at the default Page Size of 100) instead of loading every page. On a larger tenant, raise Page Size (up to 999) or use Find Users with its cursor.
+- Flow steps that use these actions keep working unchanged. Steps keep running on the version they were built with until you upgrade them.
+
 #### Trello 0.10.0: Card Deadline now fires for every card entering the window
 
 **Card Deadline** used to remember only the latest due date it had reported, so a card due sooner than one already reported never fired. From 0.10.0 it fires once per card and due date when the card comes within the configured lead time. A card fires again if its due date changes. Completed and archived cards are skipped.
@@ -52,7 +151,7 @@ When Catch Webhook uses **Header Auth** or **Basic Auth**, the header that carri
 
 #### What you need to do
 
-- Existing flows keep running on the version they were built with, and keep storing the credential, until you update their Catch Webhook trigger to 0.3.0. Updating resets the trigger's settings and clears its sample data: choose the authentication type again, enter the credential, send a new test request, and publish.
+- Existing flows keep running on the version they were built with, and keep storing the credential, until you update their Catch Webhook trigger to 0.3.0. Updating keeps the trigger's settings and clears its sample data: check the authentication type and credential, send a new test request, and publish.
 - Steps that read the authentication header from the trigger output (for example `headers.authorization`) now receive an empty value. If a step needs the value, use the same variable (or the same value) you set in the trigger's authentication fields instead of reading it from the trigger output. The request has already been authenticated before the flow runs.
 - Treat any credential that was stored in earlier run history or sample data as exposed, and rotate it if the flow's runs are visible to people who should not hold it. Updating the trigger does not remove it from earlier runs or earlier flow versions.
 

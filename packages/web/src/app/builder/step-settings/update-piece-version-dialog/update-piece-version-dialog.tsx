@@ -1,6 +1,5 @@
 import { formErrors, PieceAction, PieceTrigger } from '@activepieces/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { ArrowUp, ArrowUpDown } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
@@ -36,6 +35,8 @@ import {
   VersionChangeType,
 } from './update-piece-version-utils';
 import { UpgradePieceVersionContent } from './upgrade-piece-version-dialog';
+import { useVersionChange } from './use-version-change';
+import { VersionChangeIssuesList } from './version-change-issues-list';
 
 type DialogView = 'upgrade' | 'advanced';
 
@@ -161,12 +162,7 @@ const AdvancedForm: React.FC<AdvancedFormProps> = ({
   const pieceName = step.settings.pieceName;
 
   const { pieceVersions, isLoading } = piecesHooks.usePieceVersions(pieceName);
-  const [applyOperation, flowVersion, savePendingEdits] =
-    useBuilderStateContext((state) => [
-      state.applyOperation,
-      state.flowVersion,
-      state.savePendingEdits,
-    ]);
+  const flowVersion = useBuilderStateContext((state) => state.flowVersion);
   const [showAllVersions, setShowAllVersions] = useState(false);
   const [updateOtherSteps, setUpdateOtherSteps] = useState(false);
   const [versionSelectOpen, setVersionSelectOpen] = useState(false);
@@ -235,35 +231,22 @@ const AdvancedForm: React.FC<AdvancedFormProps> = ({
       })
     : [];
   const otherStepsToUpdate = updateOtherSteps ? otherSteps : [];
-
-  const { mutate: applyVersionChange, isPending: isApplyPending } = useMutation(
-    {
-      mutationFn: ({ version }: FormSchema) =>
-        changeVersionUtils.applyPieceVersionChange({
-          step,
-          targetVersion: version,
-          currentVersion,
-          applyOperation,
-          otherSteps: otherStepsToUpdate,
-        }),
-      onSuccess: (result) => {
-        changeVersionUtils.showUpdateResult({ ...result, savePendingEdits });
-        onClose();
-      },
-      onError: (error) => {
-        form.setError('root.serverError', {
-          type: 'manual',
-          message: error.message,
-        });
-      },
-    },
-  );
+  const { issues, missingActionOrTrigger, applyVersionChange, isPending } =
+    useVersionChange({
+      step,
+      currentVersion,
+      targetVersion: selectedVersion,
+      otherSteps: otherStepsToUpdate,
+      onSuccess: onClose,
+      onError: (message) =>
+        form.setError('root.serverError', { type: 'manual', message }),
+    });
 
   return (
     <Form {...form}>
       <form
         className="flex flex-col gap-4"
-        onSubmit={form.handleSubmit((data) => applyVersionChange(data))}
+        onSubmit={form.handleSubmit(() => applyVersionChange())}
       >
         <FormField
           control={form.control}
@@ -307,7 +290,14 @@ const AdvancedForm: React.FC<AdvancedFormProps> = ({
           )}
         />
 
-        {isMinorOrMajor && <MinorOrMajorSelectionAlert />}
+        {isMinorOrMajor && !missingActionOrTrigger && (
+          <MinorOrMajorSelectionAlert />
+        )}
+
+        <VersionChangeIssuesList
+          issues={issues}
+          missingActionOrTrigger={missingActionOrTrigger}
+        />
 
         {isPatchUpgrade && <PatchUpgradeInfoAlert />}
 
@@ -341,7 +331,7 @@ const AdvancedForm: React.FC<AdvancedFormProps> = ({
           </Button>
           <Button
             type="submit"
-            loading={isApplyPending}
+            loading={isPending}
             disabled={selectedVersion === currentVersion}
           >
             {t('Apply')}

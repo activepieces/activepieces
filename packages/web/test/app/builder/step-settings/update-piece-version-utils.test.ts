@@ -13,10 +13,9 @@ import {
   PieceAction,
 } from '@activepieces/shared';
 import { toast } from 'sonner';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { changeVersionUtils } from '@/app/builder/step-settings/update-piece-version-dialog/update-piece-version-utils';
-import { piecesApi } from '@/features/pieces';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn() } }));
 
@@ -190,20 +189,17 @@ describe('applyPieceVersionChange', () => {
 
   beforeEach(() => {
     applyOperation.mockClear();
-    vi.spyOn(piecesApi, 'get').mockResolvedValue(httpPieceWithSendRequest);
   });
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it('updates the other steps with one piece fetch and skips a step whose action is missing', async () => {
-    const result = await changeVersionUtils.applyPieceVersionChange({
+  it('updates the other steps and skips a step whose action is missing', () => {
+    const result = changeVersionUtils.applyPieceVersionChange({
       step: createPieceAction({
         name: 'http_1',
         pieceName: HTTP,
         pieceVersion: '0.9.1',
       }),
+      targetPiece: httpPieceWithSendRequest,
+      currentPiece: httpPieceWithSendRequest,
       targetVersion: '0.9.4',
       currentVersion: '0.9.1',
       applyOperation,
@@ -222,16 +218,15 @@ describe('applyPieceVersionChange', () => {
       ],
     });
 
-    expect(result).toEqual({ updatedCount: 2, skippedCount: 1 });
-    expect(piecesApi.get).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ updatedCount: 2, skippedCount: 1, issues: [] });
     expect(applyOperation.mock.calls).toEqual([
       [patchUpdateOf('http_1')],
       [patchUpdateOf('http_2')],
     ]);
   });
 
-  it('changes no step when the selected step has no action in the target version', async () => {
-    await expect(
+  it('changes no step when the selected step has no action in the target version', () => {
+    expect(() =>
       changeVersionUtils.applyPieceVersionChange({
         step: createPieceAction({
           name: 'http_1',
@@ -239,6 +234,8 @@ describe('applyPieceVersionChange', () => {
           pieceVersion: '0.9.1',
           actionName: 'removed_action',
         }),
+        targetPiece: httpPieceWithSendRequest,
+        currentPiece: httpPieceWithSendRequest,
         targetVersion: '0.9.4',
         currentVersion: '0.9.1',
         applyOperation,
@@ -250,7 +247,7 @@ describe('applyPieceVersionChange', () => {
           }),
         ],
       }),
-    ).rejects.toThrow();
+    ).toThrow();
     expect(applyOperation).not.toHaveBeenCalled();
   });
 });

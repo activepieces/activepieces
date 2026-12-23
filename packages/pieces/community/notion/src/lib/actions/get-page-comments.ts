@@ -1,10 +1,13 @@
 import { createAction } from '@activepieces/pieces-framework';
-import { Client } from '@notionhq/client';
+import type { Client } from '@notionhq/client';
 import { notionAuth } from '../auth';
-import { getNotionToken, notionCommon } from '../common';
+import { notionApi } from '../common/api';
+import { notionClient } from '../common/client';
+import { notionUtils } from '../common/utils';
+import { notionProps } from '../common/props';
 import { getPageCommentsActionOutputSchema } from '../output-schemas';
 
-export const getPageComments = createAction({
+export const getPageCommentsAction = createAction({
   auth: notionAuth,
   name: 'get_page_comments',
   classification: 'READ',
@@ -17,7 +20,7 @@ export const getPageComments = createAction({
     idempotent: true,
   },
   props: {
-    page_id: notionCommon.page,
+    page_id: notionProps.pageId({ required: true }),
   },
   outputSchema: getPageCommentsActionOutputSchema,
   async run(context) {
@@ -27,71 +30,24 @@ export const getPageComments = createAction({
       throw new Error('Page ID is required');
     }
 
-    const notion = new Client({
-      auth: getNotionToken(context.auth),
-      notionVersion: '2022-02-22',
+    const client = notionClient.create({ auth: context.auth });
+    const comments = await listComments({ client, pageId: page_id });
+    const allComments = comments.map((comment) => ({
+      ...comment,
+      plain_text: notionUtils.richTextToPlain(comment.rich_text),
+    }));
+    const { pageComments, discussionThreads } = notionUtils.groupComments({
+      comments: allComments,
     });
-
-    const allComments: any[] = [];
-    let cursor: string | undefined;
-    let hasMore = true;
-
-    while (hasMore) {
-      try {
-        const response = await notion.comments.list({
-          block_id: page_id,
-          start_cursor: cursor,
-        });
-
-        allComments.push(...response.results);
-        hasMore = response.has_more;
-        cursor = response.next_cursor || undefined;
-      } catch (error: any) {
-        if (error.message?.includes('permissions')) {
-          throw new Error(
-            'Integration lacks required "read comments" capability.'
-          );
-        }
-        throw error;
-      }
-    }
-
-    const commentsByDiscussion: { [key: string]: any[] } = {};
-    const pageComments: any[] = [];
-
-    allComments.forEach((comment: any) => {
-      if (comment.discussion_id) {
-        if (!commentsByDiscussion[comment.discussion_id]) {
-          commentsByDiscussion[comment.discussion_id] = [];
-        }
-        commentsByDiscussion[comment.discussion_id].push(comment);
-      } else {
-        pageComments.push(comment);
-      }
-    });
-
-    Object.keys(commentsByDiscussion).forEach((discussionId) => {
-      commentsByDiscussion[discussionId].sort(
-        (a: any, b: any) =>
-          new Date(a.created_time).getTime() -
-          new Date(b.created_time).getTime()
-      );
-    });
-
-    pageComments.sort(
-      (a: any, b: any) =>
-        new Date(a.created_time).getTime() - new Date(b.created_time).getTime()
-    );
-
-    const threadCount = Object.keys(commentsByDiscussion).length;
+    const threadCount = Object.keys(discussionThreads).length;
 
     return {
       success: true,
       totalComments: allComments.length,
-      pageComments: pageComments,
-      discussionThreads: commentsByDiscussion,
+      pageComments,
+      discussionThreads,
       discussionCount: threadCount,
-      allComments: allComments,
+      allComments,
       summary: {
         totalComments: allComments.length,
         discussionThreads: threadCount,
@@ -112,3 +68,21 @@ export const getPageComments = createAction({
     };
   },
 });
+
+async function listComments({
+  client,
+  pageId,
+}: {
+  client: Client;
+  pageId: string;
+}) {
+  try {
+    return await notionApi.listPageComments({ client, pageId });
+  } catch (error) {
+    const { message } = notionClient.parseError({ error });
+    if (message?.includes('permissions')) {
+      throw new Error('Integration lacks required "read comments" capability.');
+    }
+    throw error;
+  }
+}

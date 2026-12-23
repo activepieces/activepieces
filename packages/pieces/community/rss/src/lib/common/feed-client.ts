@@ -5,19 +5,21 @@ import FeedParser from 'feedparser';
 import { httpClient, HttpError, HttpMethod } from '@activepieces/pieces-common';
 import { tryCatch } from '@activepieces/pieces-framework';
 
+import { htmlText } from './html-text';
+
 async function fetchFeed({ url }: { url: string }): Promise<ParsedFeed> {
 	const response = await sendGet({ url, accept: FEED_ACCEPT });
-	return parseFeed({ body: decodeBody(response), url });
+	return parseFeed({ body: decodeBody(response), url: response.finalUrl });
 }
 
-async function fetchItems({ url }: { url: string }): Promise<FeedParser.Item[]> {
+async function fetchItems({ url }: { url: string }): Promise<FetchedItems> {
 	const response = await sendGet({ url, accept: FEED_ACCEPT });
 	const { items } = await runFeedParser({
 		body: decodeBody(response),
 		url,
 		options: { addmeta: true },
 	});
-	return items;
+	return { items, finalUrl: response.finalUrl };
 }
 
 async function fetchPage({ url }: { url: string }): Promise<FetchedPage> {
@@ -25,6 +27,7 @@ async function fetchPage({ url }: { url: string }): Promise<FetchedPage> {
 	return {
 		body: toText({ body: decodeBody(response) }),
 		contentType: response.contentType,
+		finalUrl: response.finalUrl,
 	};
 }
 
@@ -57,7 +60,7 @@ function filterItems({
 	if (after !== undefined && Number.isNaN(after)) {
 		throw new Error(`"${publishedAfter}" is not a valid date for Published After.`);
 	}
-	const needle = keyword?.trim().toLowerCase();
+	const needle = keyword === undefined ? undefined : normalizeText({ text: keyword });
 	return items
 		.filter(
 			(item) =>
@@ -67,9 +70,11 @@ function filterItems({
 		.filter(
 			(item) =>
 				!needle ||
-				[item.title, item.summary, item.content].some((text) =>
-					text?.toLowerCase().includes(needle),
-				),
+				[
+					item.title === null ? null : plainTextMatch({ text: item.title }),
+					item.summary === null ? null : htmlMatch({ html: item.summary }),
+					item.content === null ? null : htmlMatch({ html: item.content }),
+				].some((text) => text !== null && text.includes(needle)),
 		)
 		.sort(compareNewestFirst)
 		.slice(0, clampLimit({ limit }));
@@ -77,26 +82,33 @@ function filterItems({
 
 export const rssFeedClient = { fetchFeed, fetchItems, fetchPage, parseFeed, filterItems };
 
+function htmlMatch({ html }: { html: string }): string {
+	return normalizeText({ text: htmlText.toPlainText({ html }) });
+}
+
+function plainTextMatch({ text }: { text: string }): string {
+	return normalizeText({ text: htmlText.decodeEntities({ text }) });
+}
+
+function normalizeText({ text }: { text: string }): string {
+	return text.replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
 async function sendGet({ url, accept }: { url: string; accept: string }): Promise<FetchedBody> {
 	const deadline = new AbortController();
 	const timer = setTimeout(() => deadline.abort(), FETCH_TIMEOUT_MS);
 	const { data, error } = await tryCatch(async () => {
-		const response = await untilDeadline({
-			promise: httpClient.sendRequest({
-				method: HttpMethod.GET,
-				url,
-				responseType: 'stream',
-				timeout: FETCH_TIMEOUT_MS,
-				headers: { Accept: accept },
-			}),
-			signal: deadline.signal,
-		});
+		const response = await followRedirects({ url, accept, signal: deadline.signal });
 		const body = await readCapped({
 			stream: response.body,
 			contentLength: headerValue({ headers: response.headers, name: 'content-length' }),
 			signal: deadline.signal,
 		});
-		return { body, contentType: headerValue({ headers: response.headers, name: 'content-type' }) };
+		return {
+			body,
+			contentType: headerValue({ headers: response.headers, name: 'content-type' }),
+			finalUrl: response.finalUrl,
+		};
 	}).finally(() => clearTimeout(timer));
 	if (error) {
 		const status = error instanceof HttpError ? ` (HTTP ${error.response.status})` : '';
@@ -106,6 +118,41 @@ async function sendGet({ url, accept }: { url: string; accept: string }): Promis
 		);
 	}
 	return data;
+}
+
+async function followRedirects({
+	url,
+	accept,
+	signal,
+}: {
+	url: string;
+	accept: string;
+	signal: AbortSignal;
+}): Promise<RedirectedResponse> {
+	let current = url;
+	for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+		const response = await untilDeadline({
+			promise: httpClient.sendRequest({
+				method: HttpMethod.GET,
+				url: current,
+				responseType: 'stream',
+				timeout: FETCH_TIMEOUT_MS,
+				followRedirects: false,
+				headers: { Accept: accept },
+			}),
+			signal,
+		});
+		const location = headerValue({ headers: response.headers, name: 'location' });
+		if (response.status < 300 || response.status >= 400) {
+			return { body: response.body, headers: response.headers, finalUrl: current };
+		}
+		destroyBody({ body: response.body });
+		if (location === '' || !URL.canParse(location, current)) {
+			throw new Error(`the server answered HTTP ${response.status} without a valid redirect location`);
+		}
+		current = new URL(location, current).href;
+	}
+	throw new Error(`too many redirects (more than ${MAX_REDIRECTS})`);
 }
 
 function untilDeadline<T extends { body: unknown }>({
@@ -313,7 +360,8 @@ function toFeed({ meta, url }: { meta: FeedParser.Meta | null; url: string }): F
 		title: meta?.title || null,
 		description: meta?.description || null,
 		site_url: meta?.link || null,
-		feed_url: meta?.xmlurl || url,
+		feed_url: url,
+		self_url: meta?.xmlurl || null,
 		language: meta?.language || null,
 		author: meta?.author || null,
 		updated_at: toIso(meta?.date ?? meta?.pubdate ?? null),
@@ -330,7 +378,7 @@ function toItem(item: FeedParser.Item): FeedItem {
 		author: item.author || null,
 		published_at: toIso(item.pubdate ?? item.date),
 		updated_at: toIso(item.date),
-		summary: item.summary || null,
+		summary: item.summary || mediaDescription({ item }),
 		content: item.description || null,
 		categories: item.categories ?? [],
 		image_url: item.image?.url || null,
@@ -340,6 +388,32 @@ function toItem(item: FeedParser.Item): FeedItem {
 			length: enclosure.length ? Number(enclosure.length) : null,
 		})),
 	};
+}
+
+function mediaDescription({ item }: { item: FeedParser.Item }): string | null {
+	const raw: Record<string, unknown> = { ...item };
+	const group = raw['media:group'];
+	const candidates = [
+		typeof group === 'object' && group !== null && 'media:description' in group ? group['media:description'] : undefined,
+		raw['media:description'],
+	];
+	for (const candidate of candidates) {
+		const text = nodeText({ node: candidate });
+		if (text) {
+			return text;
+		}
+	}
+	return null;
+}
+
+function nodeText({ node }: { node: unknown }): string | null {
+	if (typeof node === 'string') {
+		return node.trim() || null;
+	}
+	if (typeof node === 'object' && node !== null && '#' in node && typeof node['#'] === 'string') {
+		return node['#'].trim() || null;
+	}
+	return null;
 }
 
 function toIso(date: Date | null): string | null {
@@ -369,6 +443,7 @@ function clampLimit({ limit }: { limit: number | undefined }): number {
 const DEFAULT_LIMIT = 20;
 const FETCH_TIMEOUT_MS = 20_000;
 const MAX_LIMIT = 100;
+const MAX_REDIRECTS = 5;
 const MAX_RESPONSE_BYTES = 20 * 1024 * 1024;
 const XML_DECLARATION_SCAN_BYTES = 512;
 const UNICODE_CHARSET = /^(utf-?8|utf-?16(le|be)?|unicode-1-1-utf-8)$/;
@@ -379,11 +454,24 @@ const PAGE_ACCEPT = 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q
 type FetchedBody = {
 	body: Buffer;
 	contentType: string;
+	finalUrl: string;
+};
+
+type FetchedItems = {
+	items: FeedParser.Item[];
+	finalUrl: string;
 };
 
 type FetchedPage = {
 	body: string;
 	contentType: string;
+	finalUrl: string;
+};
+
+type RedirectedResponse = {
+	body: unknown;
+	headers: Record<string, string | string[] | undefined> | undefined;
+	finalUrl: string;
 };
 
 export type FeedInfo = {
@@ -391,6 +479,7 @@ export type FeedInfo = {
 	description: string | null;
 	site_url: string | null;
 	feed_url: string;
+	self_url: string | null;
 	language: string | null;
 	author: string | null;
 	updated_at: string | null;

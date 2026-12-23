@@ -476,6 +476,19 @@ const getHiddenStepTypes = ({
   }
 };
 
+const getAiActionLogoUrl = (actionName: string): string | undefined =>
+  AI_ACTION_LOGO_URLS[actionName];
+
+const AI_ACTION_LOGO_URLS: Partial<Record<string, string>> = {
+  run_agent: 'https://cdn.activepieces.com/pieces/new-core/agent.svg',
+  generateImage: 'https://cdn.activepieces.com/pieces/new-core/image-ai.svg',
+  askAi: 'https://cdn.activepieces.com/pieces/new-core/text-ai.svg',
+  summarizeText: 'https://cdn.activepieces.com/pieces/new-core/text-ai.svg',
+  classifyText: 'https://cdn.activepieces.com/pieces/new-core/text-ai.svg',
+  extractStructuredData:
+    'https://cdn.activepieces.com/pieces/new-core/utility-ai.svg',
+};
+
 export const pieceSelectorUtils = {
   getDefaultStepValues,
   useAdjustPieceListHeightToAvailableSpace,
@@ -486,6 +499,7 @@ export const pieceSelectorUtils = {
   getStepNameFromOperationType,
   isStepInsideBatch,
   getHiddenStepTypes,
+  getAiActionLogoUrl,
   isManualTrigger: isManualPieceTrigger,
   PIECE_SELECTOR_CLIPPING_THRESHOLD: 20 as const,
 };

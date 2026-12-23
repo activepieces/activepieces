@@ -5,7 +5,7 @@ import type { APIRequestContext } from '@playwright/test';
 import { e2eApi, E2eSession, FlowTemplate, SeededFlow } from './api';
 import { test as base } from './index';
 
-export const test = base.extend<{ defaultPieceSet: { id: string }; privatePiece: PrivatePiece }>({
+export const test = base.extend<{ defaultPieceSet: { id: string; mode: string }; privatePiece: PrivatePiece }>({
   defaultPieceSet: async ({ request, session }, use) => {
     const before = await e2eApi.callApi<PieceSet>({
       request,
@@ -16,7 +16,7 @@ export const test = base.extend<{ defaultPieceSet: { id: string }; privatePiece:
     if (!before.isDefault) {
       throw new Error(`The default project uses piece set ${before.id}, not the Default set: a test moved the project and did not move it back`);
     }
-    await use({ id: before.id });
+    await use({ id: before.id, mode: before.config.pieces.mode });
     await e2eApi.callApi({
       request,
       session,
