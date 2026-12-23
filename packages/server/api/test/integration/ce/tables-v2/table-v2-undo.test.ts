@@ -232,6 +232,17 @@ describe('Tables v2 undo support', () => {
             expect(optionValues(await getStatus(ctx))).toEqual(['Open', 'Done', 'Later'])
         })
 
+        it('answers an API key with 409, not 403, for an option id that is not a server id format', async () => {
+            const ctx = await setupDropdownTable()
+            const service = await createServiceContext(app!, ctx)
+
+            const response = await updateOptions({ ctx: service, options: [...keptOptionsOf(await getStatus(ctx)), { id: 'short', value: 'Blocked' }] })
+
+            expect(response.statusCode).toBe(StatusCodes.CONFLICT)
+            expect(response.json().params.message).toBe('Option short is not an option of this Field.')
+            expect(optionValues(await getStatus(ctx))).toEqual(['Open', 'Done', 'Later'])
+        })
+
         it('refuses a new option id that a live option of another Field has, and changes nothing', async () => {
             const ctx = await setupDropdownTable()
             await ctx.post('/v1/tables-v2/orders/fields', { name: 'Other', type: FieldType.STATIC_DROPDOWN, externalId: 'other', settings: { options: ['Z'] } }, { query: query(ctx) })

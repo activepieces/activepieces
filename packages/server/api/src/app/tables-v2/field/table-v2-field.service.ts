@@ -45,11 +45,11 @@ async function replaceOptions({ manager, fieldId, options, callerIsUser }: Repla
     const nonSoftDeletedOptionIds = new Set(all.filter((option) => isNil(option.deleted)).map((option) => option.id))
     const keptIds = options.flatMap((option) => isNil(option.id) ? [] : [option.id])
     const chosenIds = keptIds.filter((id) => !nonSoftDeletedOptionIds.has(id))
-    tableV2Security.assertOnlyUiChoosesIds({ callerIsUser, choosesIds: chosenIds.length > 0, idOwner: 'an option' })
     const invalidId = chosenIds.find((id) => !ApId.safeParse(id).success && !storedOptionIds.has(id))
     if (!isNil(invalidId)) {
         throw invalidOptions(`Option ${invalidId} is not an option of this Field.`)
     }
+    tableV2Security.assertOnlyUsersChooseIds({ callerIsUser, choosesIds: chosenIds.length > 0, idOwner: 'an option' })
     if (new Set(keptIds).size !== keptIds.length) {
         throw invalidOptions('Each option id can appear only once.')
     }
