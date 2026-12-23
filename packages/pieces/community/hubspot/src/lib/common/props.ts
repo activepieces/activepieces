@@ -744,10 +744,11 @@ export const staticListsDropdown = Property.Dropdown({
 		const client = createHubspotClient(auth);
 		const options: DropdownOption<string>[] = [];
 
+		const deadline = Date.now() + LISTS_SEARCH_LIMITS.timeBudgetMs;
 		let offset = 0;
 		let pages = 0;
 		let hasMore = true;
-		while (hasMore && pages < LISTS_SEARCH_LIMITS.maxPages) {
+		while (hasMore && pages < LISTS_SEARCH_LIMITS.maxPages && Date.now() < deadline) {
 			const response = await contactListMemberships.sendListsRequest<{
 				hasMore?: boolean;
 				lists?: Array<{ name?: string; listId?: string | number; objectTypeId?: string }>;
@@ -759,6 +760,7 @@ export const staticListsDropdown = Property.Dropdown({
 				body: {
 					count: LISTS_SEARCH_LIMITS.pageSize,
 					offset,
+					objectTypeId: contactListMemberships.contactObjectTypeId,
 					processingTypes: ['MANUAL', 'SNAPSHOT'],
 				},
 			});

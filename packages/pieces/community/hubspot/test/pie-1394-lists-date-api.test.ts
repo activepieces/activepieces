@@ -91,7 +91,7 @@ describe('PIE-1394 lists on the date-based Lists API', () => {
         })
         const result = await staticListsDropdown.options({ auth: hubspotTestKit.testAuth }, { ...createMockActionContext({ propsValue: {} }), searchValue: undefined })
         expect(requests.map((r) => [r.method, r.path])).toEqual([['POST', '/crm/lists/2026-09/search'], ['POST', '/crm/lists/2026-09/search']])
-        expect(requests[0].body).toEqual({ count: 100, offset: 0, processingTypes: ['MANUAL', 'SNAPSHOT'] })
+        expect(requests[0].body).toEqual({ count: 100, offset: 0, objectTypeId: '0-1', processingTypes: ['MANUAL', 'SNAPSHOT'] })
         expect(searchBody({ request: requests[1] }).offset).toBe(2)
         expect(result.options).toEqual([{ label: 'A', value: '11' }, { label: 'B', value: '13' }])
     })
@@ -108,6 +108,19 @@ describe('PIE-1394 lists on the date-based Lists API', () => {
         const { requests } = mockHubspot({ handler: () => ok({ lists: [{ listId: '1', name: 'L', objectTypeId: '0-2' }], hasMore: true }) })
         const result = await staticListsDropdown.options({ auth: hubspotTestKit.testAuth }, { ...createMockActionContext({ propsValue: {} }), searchValue: undefined })
         expect(requests).toHaveLength(100)
+        expect(result.placeholder).toContain('Not every list is shown')
+    })
+
+    it('dropdown stops when its 45 second budget is spent, inside the 60 second options limit, and says not every list is shown', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] })
+        const { requests } = mockHubspot({
+            handler: () => {
+                vi.setSystemTime(Date.now() + 20_000)
+                return ok({ lists: [{ listId: '1', name: 'L', objectTypeId: '0-1' }], hasMore: true })
+            },
+        })
+        const result = await staticListsDropdown.options({ auth: hubspotTestKit.testAuth }, { ...createMockActionContext({ propsValue: {} }), searchValue: undefined })
+        expect(requests).toHaveLength(3)
         expect(result.placeholder).toContain('Not every list is shown')
     })
 

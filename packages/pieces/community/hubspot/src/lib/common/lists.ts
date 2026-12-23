@@ -260,7 +260,7 @@ type MembershipsUpdateResponse = {
 
 export const LISTS_API_PATH = '/crm/lists/2026-09';
 
-export const LISTS_SEARCH_LIMITS = { pageSize: 100, maxPages: 100 };
+export const LISTS_SEARCH_LIMITS = { pageSize: 100, maxPages: 100, timeBudgetMs: 45_000 };
 
 export const contactListMemberships = {
 	prepare,
@@ -270,4 +270,5 @@ export const contactListMemberships = {
 	hubspotError,
 	isSuccess,
 	isContactList: ({ objectTypeId }: { objectTypeId?: unknown }) => objectTypeId === CONTACT_OBJECT_TYPE_ID,
+	contactObjectTypeId: CONTACT_OBJECT_TYPE_ID,
 };
