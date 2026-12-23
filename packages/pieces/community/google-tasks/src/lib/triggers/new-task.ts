@@ -16,8 +16,6 @@ const RUN_ON_NEW_ONLY = 'new_only';
 const RUN_ON_NEW_AND_EDITED = 'new_and_edited';
 const STATE_KEY = 'new_task_state';
 const LEGACY_CURSOR_KEY = 'lastPoll';
-const TURNED_OFF_KEY = 'new_task_turned_off';
-const REPUBLISH_WINDOW_MS = 5 * 60_000;
 const STATE_VERSION = 1;
 const OVERLAP_MS = 60_000;
 const POLL_BUDGET_MS = 40_000;
@@ -41,7 +39,7 @@ export const newTaskTrigger = createTrigger({
     'Triggers when a task is added to a list, or also when one is edited if you choose New and edited tasks.',
   aiMetadata: {
     description:
-      'Fires when a task is added to the selected Google Tasks list (with Include tasks assigned from Docs or Chat ticked, also tasks assigned to you from Google Docs or Chat; unticked or left out, the default, those tasks never fire it), emitting that task once (Run on = New tasks only, the default for new flows; edits, renames, moves within the list and completions do not fire it again). With Run on = New and edited tasks it also fires each time an existing task is edited, or completed through the API (tasks completed in the Google Tasks apps are hidden and do not fire), so the same task can be emitted several times. Use to react to new tasks in a specific list.',
+      'Fires when a task is added to the selected Google Tasks list, emitting that task once (Run on = New tasks only, the default for new flows; edits, renames, moves within the list and completions do not fire it again). With Run on = New and edited tasks it also fires each time an existing task is edited, or completed through the API (tasks completed in the Google Tasks apps are hidden and do not fire), so the same task can be emitted several times. Use to react to new tasks in a specific list.',
   },
   type: TriggerStrategy.POLLING,
   props: {
@@ -60,12 +58,6 @@ export const newTaskTrigger = createTrigger({
         ],
       },
     }),
-    include_assigned: Property.Checkbox({
-      displayName: 'Include tasks assigned from Docs or Chat',
-      description: 'Also run the flow for tasks assigned to you in Docs or Chat.',
-      required: false,
-      defaultValue: false,
-    }),
     info: Property.MarkDown({
       value:
         'With **New tasks only**, renaming, editing, moving or completing a task does not run the flow again; a task moved here from another list counts as new. With **New and edited tasks**, renaming or editing a task, or completing it through the API, runs the flow again, so the same task can arrive more than once; completing a task in the Google Tasks apps hides it and does not run the flow. Upgrading this piece to a new version in the builder pre-selects **New tasks only**; choose **New and edited tasks** to keep the old behaviour.',
@@ -78,7 +70,7 @@ export const newTaskTrigger = createTrigger({
       display: 'section',
       label: 'Watch',
       icon: 'inbox',
-      props: ['tasks_list', 'run_on', 'include_assigned', 'info'],
+      props: ['tasks_list', 'run_on', 'info'],
     },
   ],
   outputSchema: googleTasksNewTaskTriggerOutputSchema,
@@ -102,10 +94,7 @@ export const newTaskTrigger = createTrigger({
     const { tasks, complete } = await getAllTasks({
       auth: context.auth,
       taskListId: context.propsValue.tasks_list,
-      params: listParams({
-        mode,
-        assigned: context.propsValue.include_assigned === true,
-      }),
+      params: listParams({ mode }),
       deadlineMs: Date.now() + TEST_BUDGET_MS,
     });
     if (!complete) {
@@ -118,14 +107,10 @@ export const newTaskTrigger = createTrigger({
   async onEnable(context) {
     const mode = resolveRunOn({ value: context.propsValue.run_on });
     const list = context.propsValue.tasks_list;
-    const assigned = context.propsValue.include_assigned === true;
-    const turnedOff = isTurnedOff({ mark: await context.store.get(TURNED_OFF_KEY) });
-    const existing =
-      context.isRepublish === true || (context.isRepublish === false && !turnedOff)
-        ? parseState({ raw: await context.store.get(STATE_KEY) })
-        : null;
-    if (existing && sameConfig({ state: existing, mode, list, assigned })) {
-      await context.store.delete(TURNED_OFF_KEY);
+    const existing = context.isRepublish
+      ? parseState({ raw: await context.store.get(STATE_KEY) })
+      : null;
+    if (existing && existing.mode === mode && existing.list === list) {
       return;
     }
     const lastPollMs =
@@ -133,12 +118,8 @@ export const newTaskTrigger = createTrigger({
         ? legacyCursorMs({ raw: await context.store.get(LEGACY_CURSOR_KEY) })
         : null;
     if (lastPollMs !== null && mode === RUN_ON_NEW_AND_EDITED) {
-      await context.store.put(
-        STATE_KEY,
-        legacyState({ list, assigned, lastPoll: lastPollMs }),
-      );
+      await context.store.put(STATE_KEY, legacyState({ list, lastPoll: lastPollMs }));
       await context.store.delete(LEGACY_CURSOR_KEY);
-      await context.store.delete(TURNED_OFF_KEY);
       return;
     }
     await context.store.put(
@@ -147,33 +128,25 @@ export const newTaskTrigger = createTrigger({
         auth: context.auth,
         list,
         mode,
-        assigned,
         lastPollMs,
         deadlineMs: Date.now() + ENABLE_BUDGET_MS,
       }),
     );
     await context.store.delete(LEGACY_CURSOR_KEY);
-    await context.store.delete(TURNED_OFF_KEY);
   },
-  async onDisable(context) {
-    if (context.isRepublish !== true) {
-      await context.store.put(TURNED_OFF_KEY, {
-        atMs: Date.now(),
-        republish: context.isRepublish === false,
-      });
-    }
+  async onDisable() {
+    return;
   },
   async run(context) {
     const mode = resolveRunOn({ value: context.propsValue.run_on });
     const list = context.propsValue.tasks_list;
-    const assigned = context.propsValue.include_assigned === true;
-    const state = await loadState({ store: context.store, list, mode, assigned });
+    const state = await loadState({ store: context.store, list, mode });
     const deadlineMs = Date.now() + POLL_BUDGET_MS;
     if (!state) {
       const lastPollMs = legacyCursorMs({ raw: await context.store.get(LEGACY_CURSOR_KEY) });
       await context.store.put(
         STATE_KEY,
-        await baselineState({ auth: context.auth, list, mode, assigned, lastPollMs, deadlineMs }),
+        await baselineState({ auth: context.auth, list, mode, lastPollMs, deadlineMs }),
       );
       await context.store.delete(LEGACY_CURSOR_KEY);
       return [];
@@ -245,12 +218,11 @@ async function listScanPage({
       auth,
       taskListId: state.list,
       params: {
-        ...listParams({ mode, assigned: state.assigned }),
+        ...listParams({ mode }),
         updatedMin: new Date(scan.windowMinMs).toISOString(),
       },
       deadlineMs,
       startPageToken: scan.pageToken,
-      keepPagesOnTimeout: true,
     });
   } catch (error) {
     if (scan.pageToken !== '' && error instanceof HttpError && error.response.status === 400) {
@@ -264,20 +236,18 @@ async function loadState({
   store,
   list,
   mode,
-  assigned,
 }: {
   store: Store;
   list: string;
   mode: RunOn;
-  assigned: boolean;
 }): Promise<TriggerState | null> {
   const existing = parseState({ raw: await store.get(STATE_KEY) });
   if (existing) {
-    return sameConfig({ state: existing, mode, list, assigned }) ? existing : null;
+    return existing.mode === mode && existing.list === list ? existing : null;
   }
   const legacyCursor = await store.get(LEGACY_CURSOR_KEY);
   if (mode === RUN_ON_NEW_AND_EDITED && isFiniteNumber(legacyCursor)) {
-    const migrated = legacyState({ list, assigned, lastPoll: legacyCursor });
+    const migrated = legacyState({ list, lastPoll: legacyCursor });
     await store.put(STATE_KEY, migrated);
     await store.delete(LEGACY_CURSOR_KEY);
     return migrated;
@@ -285,43 +255,16 @@ async function loadState({
   return null;
 }
 
-function isTurnedOff({ mark }: { mark: unknown }): boolean {
-  if (mark === null || mark === undefined) {
-    return false;
-  }
-  if (typeof mark !== 'object' || Reflect.get(mark, 'republish') !== true) {
-    return true;
-  }
-  const atMs = Reflect.get(mark, 'atMs');
-  return !isFiniteNumber(atMs) || Date.now() - atMs > REPUBLISH_WINDOW_MS;
-}
-
-function sameConfig({
-  state,
-  mode,
-  list,
-  assigned,
-}: {
-  state: TriggerState;
-  mode: RunOn;
-  list: string;
-  assigned: boolean;
-}): boolean {
-  return state.mode === mode && state.list === list && state.assigned === assigned;
-}
-
 async function baselineState({
   auth,
   list,
   mode,
-  assigned,
   lastPollMs,
   deadlineMs,
 }: {
   auth: OAuth2PropertyValue;
   list: string;
   mode: RunOn;
-  assigned: boolean;
   lastPollMs: number | null;
   deadlineMs: number;
 }): Promise<TriggerState> {
@@ -338,15 +281,13 @@ async function baselineState({
       prunedAtMs: now,
       pending: null,
       scan: null,
-      assigned,
     };
   }
   const { tasks, complete, nextPageToken } = await getAllTasks({
     auth,
     taskListId: list,
-    params: listParams({ mode, assigned }),
+    params: listParams({ mode }),
     deadlineMs,
-    keepPagesOnTimeout: true,
   });
   const startedAtMs = lastPollMs ?? now;
   return {
@@ -365,7 +306,6 @@ async function baselineState({
       ? null
       : { pageToken: nextPageToken ?? '', startedAtMs, seenUntilMs: lastPollMs },
     scan: null,
-    assigned,
   };
 }
 
@@ -386,19 +326,15 @@ async function continueBaseline({
     const { tasks, complete, nextPageToken } = await getAllTasks({
       auth,
       taskListId: state.list,
-      params: listParams({ mode: RUN_ON_NEW_ONLY, assigned: state.assigned }),
+      params: listParams({ mode: RUN_ON_NEW_ONLY }),
       deadlineMs,
       startPageToken: pending.pageToken,
-      keepPagesOnTimeout: true,
     });
     return {
       ...state,
       seen: mergeSeen({
         seen: state.seen,
-        tasks: updatedUntil({
-          tasks: liveTasks({ tasks }),
-          untilMs: pending.seenUntilMs ?? pending.startedAtMs,
-        }),
+        tasks: updatedUntil({ tasks: liveTasks({ tasks }), untilMs: pending.seenUntilMs }),
       }),
       cursorMs: complete ? pending.startedAtMs : state.cursorMs,
       pending: complete ? null : { ...pending, pageToken: nextPageToken ?? pending.pageToken },
@@ -438,15 +374,7 @@ function legacyCursorMs({ raw }: { raw: unknown }): number | null {
   return isFiniteNumber(raw) ? raw : null;
 }
 
-function legacyState({
-  list,
-  assigned,
-  lastPoll,
-}: {
-  list: string;
-  assigned: boolean;
-  lastPoll: number;
-}): TriggerState {
+function legacyState({ list, lastPoll }: { list: string; lastPoll: number }): TriggerState {
   return {
     v: STATE_VERSION,
     mode: RUN_ON_NEW_AND_EDITED,
@@ -458,7 +386,6 @@ function legacyState({
     prunedAtMs: Date.now(),
     pending: null,
     scan: null,
-    assigned,
   };
 }
 
@@ -494,13 +421,7 @@ async function advanceNewOnly({
     merged.length > SEEN_CAP &&
     now - state.prunedAtMs >= PRUNE_INTERVAL_MS;
   const pruned = pruneDue
-    ? await pruneSeen({
-        auth,
-        list: state.list,
-        assigned: state.assigned,
-        hashes: merged,
-        deadlineMs,
-      })
+    ? await pruneSeen({ auth, list: state.list, hashes: merged, deadlineMs })
     : null;
   const kept = pruned ?? merged;
   if (kept.length > SEEN_CAP) {
@@ -539,22 +460,19 @@ function nextPrunedAtMs({
 async function pruneSeen({
   auth,
   list,
-  assigned,
   hashes,
   deadlineMs,
 }: {
   auth: OAuth2PropertyValue;
   list: string;
-  assigned: boolean;
   hashes: string[];
   deadlineMs: number;
 }): Promise<string[] | null> {
   const { tasks, complete } = await getAllTasks({
     auth,
     taskListId: list,
-    params: listParams({ mode: RUN_ON_NEW_ONLY, assigned }),
+    params: listParams({ mode: RUN_ON_NEW_ONLY }),
     deadlineMs,
-    keepPagesOnTimeout: true,
   });
   if (!complete) {
     return null;
@@ -639,10 +557,8 @@ function maxUpdated({ fromMs, tasks }: { fromMs: number; tasks: LiveTask[] }): n
   }, fromMs);
 }
 
-function listParams({ mode, assigned }: { mode: RunOn; assigned: boolean }): Record<string, string> {
-  const base: Record<string, string> =
-    mode === RUN_ON_NEW_ONLY ? { showCompleted: 'true', showHidden: 'true' } : {};
-  return assigned ? { ...base, showAssigned: 'true' } : base;
+function listParams({ mode }: { mode: RunOn }): Record<string, string> {
+  return mode === RUN_ON_NEW_ONLY ? { showCompleted: 'true', showHidden: 'true' } : {};
 }
 
 function liveTasks({ tasks }: { tasks: Task[] }): LiveTask[] {
@@ -715,7 +631,6 @@ function parseState({ raw }: { raw: unknown }): TriggerState | null {
   const prunedAtMs = Reflect.get(raw, 'prunedAtMs');
   const pending = parsePending({ raw: Reflect.get(raw, 'pending') });
   const scan = parseScan({ raw: Reflect.get(raw, 'scan') });
-  const assigned = Reflect.get(raw, 'assigned') === true;
   if (
     v !== STATE_VERSION ||
     (mode !== RUN_ON_NEW_ONLY && mode !== RUN_ON_NEW_AND_EDITED) ||
@@ -731,7 +646,7 @@ function parseState({ raw }: { raw: unknown }): TriggerState | null {
   ) {
     return null;
   }
-  return { v, mode, list, cursorMs, floorMs, seen, recent, prunedAtMs, pending, scan, assigned };
+  return { v, mode, list, cursorMs, floorMs, seen, recent, prunedAtMs, pending, scan };
 }
 
 function parseScan({ raw }: { raw: unknown }): PollScan | null | undefined {
@@ -793,7 +708,6 @@ type TriggerState = {
   prunedAtMs: number;
   pending: PendingBaseline | null;
   scan: PollScan | null;
-  assigned: boolean;
 };
 
 type PollScan = {

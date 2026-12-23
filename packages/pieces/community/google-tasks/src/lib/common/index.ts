@@ -237,18 +237,15 @@ export async function getAllTasks({
   params,
   deadlineMs,
   startPageToken,
-  keepPagesOnTimeout = false,
 }: {
   auth: OAuth2PropertyValue;
   taskListId: string;
   params?: Record<string, string>;
   deadlineMs?: number;
   startPageToken?: string;
-  keepPagesOnTimeout?: boolean;
 }): Promise<{ tasks: Task[]; complete: boolean; nextPageToken?: string }> {
   const tasks: Task[] = [];
   let pageToken: string | undefined = startPageToken ? startPageToken : undefined;
-  let pages = 0;
   do {
     const remainingMs =
       deadlineMs === undefined ? REQUEST_TIMEOUT_MS : deadlineMs - Date.now();
@@ -257,7 +254,7 @@ export async function getAllTasks({
     }
     const request: HttpRequest = {
       method: HttpMethod.GET,
-      url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${encodeURIComponent(String(taskListId).trim())}/tasks`,
+      url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${encodeURIComponent(taskListId)}/tasks`,
       authentication: {
         type: AuthenticationType.BEARER_TOKEN,
         token: auth.access_token,
@@ -266,22 +263,15 @@ export async function getAllTasks({
       timeout: Math.min(REQUEST_TIMEOUT_MS, remainingMs),
       queryParams: {
         ...params,
-        maxResults: String(MAX_PAGE_SIZE),
+        maxResults: '100',
         ...(pageToken ? { pageToken } : {}),
       },
     };
     const deadlineGoverned = deadlineMs !== undefined && remainingMs <= REQUEST_TIMEOUT_MS;
-    const sent = await sendWithinDeadline({
-      request,
-      deadlineGoverned,
-      deadlineMs,
-      stopOnTimeout: keepPagesOnTimeout && pages > 0,
-      timeoutMessage: `Google Tasks did not answer within ${REQUEST_TIMEOUT_MS / 1000} seconds. Try again.`,
-    });
+    const sent = await sendWithinDeadline({ request, deadlineGoverned, deadlineMs });
     if (sent === DEADLINE_REACHED) {
       return { tasks, complete: false, nextPageToken: pageToken };
     }
-    pages += 1;
     tasks.push(...(sent.body.items ?? []));
     pageToken = sent.body.nextPageToken;
   } while (pageToken);
@@ -307,14 +297,10 @@ async function sendWithinDeadline({
     if (error instanceof HttpError) {
       throw error;
     }
-    const timedOut = isAbort({ error });
-    if (
-      deadlineGoverned &&
-      deadlineMs !== undefined &&
-      (timedOut || Date.now() >= deadlineMs)
-    ) {
+    if (deadlineGoverned && deadlineMs !== undefined && Date.now() >= deadlineMs) {
       return DEADLINE_REACHED;
     }
+    const timedOut = isAbort({ error });
     if (timedOut && stopOnTimeout) {
       return DEADLINE_REACHED;
     }

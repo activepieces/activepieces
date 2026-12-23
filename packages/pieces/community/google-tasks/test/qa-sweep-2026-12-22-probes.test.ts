@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createMockActionContext, createMockPollingTriggerContext } from '../../../framework/src/lib/test'
+import { createMockActionContext } from '../../../framework/src/lib/test'
 import { AppConnectionType, AppConnectionValueForAuthProperty } from '@activepieces/pieces-framework'
 import { googleTasksAuth } from '../src/lib/auth'
 
@@ -66,37 +66,6 @@ const auth: AppConnectionValueForAuthProperty<typeof googleTasksAuth> = {
     data: {},
 }
 
-import { TriggerStrategy } from '@activepieces/pieces-framework'
-import { newTaskTrigger } from '../src/lib/triggers/new-task'
-
-const storeData = new Map<string, string>()
-const T0 = Date.parse('2026-09-01T10:00:00.000Z')
-const min = (n: number) => T0 + n * 60_000
-const iso = (ms: number) => new Date(ms).toISOString()
-
-function ctx({ runOn, isRepublish = false }: { runOn: string, isRepublish?: boolean }) {
-    return {
-        ...createMockPollingTriggerContext<typeof newTaskTrigger.props>({ propsValue: { tasks_list: 'list-1', run_on: runOn, include_assigned: true, info: undefined } }),
-        isRepublish,
-        store: {
-            put: async <T>(k: string, v: T) => { storeData.set(k, JSON.stringify(v)); return v },
-            get: async <T>(k: string): Promise<T | null> => {
-                const raw = storeData.get(k)
-                return raw === undefined ? null : JSON.parse(raw)
-            },
-            delete: async (k: string) => { storeData.delete(k) },
-        },
-        auth,
-        files: createMockActionContext({ propsValue: {} }).files,
-    }
-}
-
-function pollingTrigger() {
-    if (newTaskTrigger.type !== TriggerStrategy.POLLING) throw new Error('expected a polling trigger')
-    return newTaskTrigger
-}
-const trigger = pollingTrigger()
-const ids = (events: unknown[]) => events.map((e) => (typeof e === 'object' && e !== null ? String(Reflect.get(e, 'id')) : ''))
 import { googleTasksFindTasksAction } from '../src/lib/actions/find-tasks'
 import { googleTasksUpdateTaskAction } from '../src/lib/actions/update-task'
 
@@ -121,7 +90,7 @@ async function update(props: { tasks_list?: string, task_id?: string, title?: st
 }
 
 describe('QA probes: Find Tasks paging', () => {
-    beforeEach(() => { tasks.length = 0; calls.length = 0; storeData.clear(); installFetch() })
+    beforeEach(() => { tasks.length = 0; calls.length = 0; installFetch() })
     afterEach(() => { vi.unstubAllGlobals() })
 
     it('max_results 150 on 250 tasks: 150 back, truncated, token resumes without overlap or gap', async () => {
@@ -267,32 +236,5 @@ describe('QA probes: Update Task', () => {
     it('valid status still applies alongside an unknown-free patch', async () => {
         await update({ title: 'C', status: 'completed' })
         expect(calls[0].body).toEqual({ title: 'C', status: 'completed' })
-    })
-})
-
-describe('QA probes: New Task multi-poll with showAssigned', () => {
-    beforeEach(() => {
-        storeData.clear(); tasks.length = 0; calls.length = 0; installFetch()
-        vi.useFakeTimers({ toFake: ['Date'] })
-        tasks.push({ kind: 'tasks#task', id: 'old-assigned', title: 'Old', status: 'needsAction', assigned: true, updated: '2026-08-01T09:00:00.000Z' })
-        tasks.push({ kind: 'tasks#task', id: 'old-own', title: 'Own', status: 'needsAction', updated: '2026-08-01T09:00:00.000Z' })
-    })
-    afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals() })
-
-    it.each(['new_only', 'new_and_edited'])('enable, nothing, new assigned once, nothing, republish nothing (%s)', async (runOn) => {
-        vi.setSystemTime(min(0))
-        await trigger.onEnable(ctx({ runOn }))
-        vi.setSystemTime(min(5))
-        expect(await trigger.run(ctx({ runOn }))).toEqual([])
-        tasks.unshift({ kind: 'tasks#task', id: 'new-assigned', title: 'New', status: 'needsAction', assigned: true, updated: iso(min(6)) })
-        vi.setSystemTime(min(10))
-        expect(ids(await trigger.run(ctx({ runOn })))).toEqual(['new-assigned'])
-        vi.setSystemTime(min(15))
-        expect(await trigger.run(ctx({ runOn }))).toEqual([])
-        vi.setSystemTime(min(20))
-        await trigger.onEnable(ctx({ runOn, isRepublish: true }))
-        vi.setSystemTime(min(25))
-        expect(await trigger.run(ctx({ runOn }))).toEqual([])
-        expect(calls.filter((c) => c.method === 'GET').every((c) => c.url.searchParams.get('showAssigned') === 'true')).toBe(true)
     })
 })
