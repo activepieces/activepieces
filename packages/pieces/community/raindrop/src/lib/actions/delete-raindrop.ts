@@ -1,7 +1,12 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  MarkdownVariant,
+  Property,
+} from '@activepieces/pieces-framework';
 import { raindropAuth } from '../auth';
 import { raindropClient } from '../common/client';
+import { raindropProps } from '../common/props';
 import { deleteRaindropOutputSchema } from '../output-schemas';
 
 export const deleteRaindropAction = createAction({
@@ -11,7 +16,7 @@ export const deleteRaindropAction = createAction({
   classification: 'DESTRUCTIVE',
   displayName: 'Delete Bookmark',
   description:
-    'Moves a bookmark to the trash. To permanently delete it, empty the trash in Raindrop.io.',
+    'Moves a bookmark to the trash, or deletes it permanently if it is already there.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -19,12 +24,11 @@ export const deleteRaindropAction = createAction({
     idempotent: false,
   },
   props: {
-    raindrop_id: Property.ShortText({
-      displayName: 'Bookmark ID',
-      description:
-        'The numeric ID of the bookmark to delete. You can find it in the URL when viewing the bookmark in Raindrop.io (e.g. raindrop.io/app/raindrop/123456789).',
-      required: true,
+    trash_warning: Property.MarkDown({
+      value: 'A bookmark that is already in the trash is deleted permanently.',
+      variant: MarkdownVariant.WARNING,
     }),
+    raindrop_id: raindropProps.bookmarkId(),
   },
   async run(context) {
     const { raindrop_id } = context.propsValue;

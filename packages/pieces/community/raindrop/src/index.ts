@@ -19,7 +19,7 @@ export const raindrop = createPiece({
   logoUrl: 'https://cdn.activepieces.com/pieces/raindrop.png',
   categories: [PieceCategory.PRODUCTIVITY, PieceCategory.CONTENT_AND_FILES],
   auth: raindropAuth,
-  authors: ['bs1tn'],
+  authors: ['bs1tn', 'Talaljaber'],
   actions: [
     createRaindropAction,
     getRaindropAction,
@@ -33,6 +33,12 @@ export const raindrop = createPiece({
       authMapping: async (auth) => ({
         Authorization: `Bearer ${auth.access_token}`,
       }),
+      props: {
+        url: {
+          description: `Full URL, or a path relative to ${raindropClient.baseUrl()}`,
+          placeholder: '/collections',
+        },
+      },
     }),
   ],
   triggers: [],
