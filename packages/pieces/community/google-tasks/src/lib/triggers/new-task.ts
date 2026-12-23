@@ -16,6 +16,7 @@ const RUN_ON_NEW_ONLY = 'new_only';
 const RUN_ON_NEW_AND_EDITED = 'new_and_edited';
 const STATE_KEY = 'new_task_state';
 const LEGACY_CURSOR_KEY = 'lastPoll';
+const TURNED_OFF_KEY = 'new_task_turned_off';
 const STATE_VERSION = 1;
 const OVERLAP_MS = 60_000;
 const POLL_BUDGET_MS = 40_000;
@@ -117,11 +118,13 @@ export const newTaskTrigger = createTrigger({
     const mode = resolveRunOn({ value: context.propsValue.run_on });
     const list = context.propsValue.tasks_list;
     const assigned = context.propsValue.include_assigned === true;
+    const turnedOff = (await context.store.get(TURNED_OFF_KEY)) !== null;
     const existing =
-      context.isRepublish === undefined
-        ? null
-        : parseState({ raw: await context.store.get(STATE_KEY) });
+      context.isRepublish === true || (context.isRepublish === false && !turnedOff)
+        ? parseState({ raw: await context.store.get(STATE_KEY) })
+        : null;
     if (existing && sameConfig({ state: existing, mode, list, assigned })) {
+      await context.store.delete(TURNED_OFF_KEY);
       return;
     }
     const lastPollMs =
@@ -134,6 +137,7 @@ export const newTaskTrigger = createTrigger({
         legacyState({ list, assigned, lastPoll: lastPollMs }),
       );
       await context.store.delete(LEGACY_CURSOR_KEY);
+      await context.store.delete(TURNED_OFF_KEY);
       return;
     }
     await context.store.put(
@@ -148,9 +152,12 @@ export const newTaskTrigger = createTrigger({
       }),
     );
     await context.store.delete(LEGACY_CURSOR_KEY);
+    await context.store.delete(TURNED_OFF_KEY);
   },
-  async onDisable() {
-    return;
+  async onDisable(context) {
+    if (context.isRepublish === undefined) {
+      await context.store.put(TURNED_OFF_KEY, Date.now());
+    }
   },
   async run(context) {
     const mode = resolveRunOn({ value: context.propsValue.run_on });
