@@ -15,17 +15,32 @@ export const createContactAction = createAction({
   props: {
     firstName: Property.ShortText({
       displayName: 'First Name',
+      placeholder: 'Jane',
+      width: 'half',
       required: true,
     }),
     lastName: Property.ShortText({
       displayName: 'Last Name',
+      placeholder: 'Doe',
+      width: 'half',
       required: false,
     }),
     email: Property.ShortText({
       displayName: 'Email',
+      description: 'Saved as the primary email. Must be unique in Twenty.',
+      placeholder: 'jane@example.com',
       required: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'contact',
+      display: 'section',
+      label: 'Contact',
+      icon: 'user',
+      props: ['firstName', 'lastName', 'email'],
+    },
+  ],
   async run(context) {
     const { firstName, lastName, email } = context.propsValue;
 
