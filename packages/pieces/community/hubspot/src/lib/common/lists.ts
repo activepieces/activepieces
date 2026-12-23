@@ -218,6 +218,8 @@ type MembershipsUpdateResponse = {
 
 export const LISTS_API_PATH = '/crm/lists/2026-09';
 
+export const LISTS_SEARCH_LIMITS = { pageSize: 100, maxPages: 100 };
+
 export const contactListMemberships = {
 	prepare,
 	updateMemberships,

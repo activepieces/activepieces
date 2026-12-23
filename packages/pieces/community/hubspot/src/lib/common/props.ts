@@ -21,7 +21,7 @@ import {
 	STANDARD_OBJECT_TYPES,
 } from './constants';
 import { Client } from '@hubspot/api-client';
-import { contactListMemberships, LISTS_API_PATH } from './lists';
+import { contactListMemberships, LISTS_API_PATH, LISTS_SEARCH_LIMITS } from './lists';
 import { createHubspotClient } from './client';
 import { getHubspotAccessToken, HubspotAuthValue, hubspotAuth } from '../auth';
 
@@ -749,7 +749,7 @@ export const staticListsDropdown = Property.Dropdown({
 		let offset = 0;
 		let pages = 0;
 		let hasMore = true;
-		while (hasMore && pages < STATIC_LISTS_MAX_PAGES) {
+		while (hasMore && pages < LISTS_SEARCH_LIMITS.maxPages) {
 			const response = await contactListMemberships.sendListsRequest<{
 				hasMore?: boolean;
 				lists?: Array<{ name?: string; listId?: string | number; objectTypeId?: string }>;
@@ -758,7 +758,7 @@ export const staticListsDropdown = Property.Dropdown({
 				method: 'POST',
 				path: `${LISTS_API_PATH}/search`,
 				body: {
-					count: STATIC_LISTS_PAGE_SIZE,
+					count: LISTS_SEARCH_LIMITS.pageSize,
 					offset,
 					processingTypes: ['MANUAL', 'SNAPSHOT'],
 					...(query === '' ? {} : { query }),
@@ -1141,7 +1141,3 @@ export const 	pageType=Property.StaticDropdown({
 		]
 	}
 })
-
-const STATIC_LISTS_PAGE_SIZE = 100;
-
-const STATIC_LISTS_MAX_PAGES = 100;
