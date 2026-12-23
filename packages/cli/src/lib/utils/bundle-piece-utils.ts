@@ -391,8 +391,9 @@ const NATIVE_EXTERNALS = new Set<string>([
     'sharp',
     'tiktoken',
     // native-backed SDK (pulls better-sqlite3), and packages that load sibling files at runtime:
-    // pg-format → require(__dirname + '/reserved.js'); clarifai-nodejs-grpc → loadSync('*.proto').
-    '@actual-app/api', 'pg-format', 'clarifai-nodejs-grpc',
+    // pg-format → require(__dirname + '/reserved.js'); clarifai-nodejs-grpc → loadSync('*.proto');
+    // wasmagic → loads libmagic-wrapper.wasm from beside its own code.
+    '@actual-app/api', 'pg-format', 'clarifai-nodejs-grpc', 'wasmagic',
 ])
 
 export const bundlePieceUtils = { bundlePiece, BUNDLE_FILENAME, readInlineConfig, unsafePackages, OPTIONAL_EXTERNALS }
