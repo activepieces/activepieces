@@ -755,6 +755,7 @@ export const staticListsDropdown = Property.Dropdown({
 				client,
 				method: 'POST',
 				path: `${LISTS_API_PATH}/search`,
+				waitOnRateLimit: false,
 				body: {
 					count: LISTS_SEARCH_LIMITS.pageSize,
 					offset,

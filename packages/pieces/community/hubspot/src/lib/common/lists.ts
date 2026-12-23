@@ -8,18 +8,20 @@ async function sendListsRequest<T>({
 	path,
 	qs,
 	body,
+	waitOnRateLimit = true,
 }: {
 	client: Client;
 	method: 'GET' | 'POST' | 'PUT';
 	path: string;
 	qs?: Record<string, string>;
 	body?: unknown;
+	waitOnRateLimit?: boolean;
 }): Promise<{ status: number; body: T | undefined; text: string }> {
 	for (let attempt = 1; ; attempt += 1) {
 		const response = await client.apiRequest({ method, path, qs, body });
 		const text = await response.text();
 		const parsed = parseJson<T>({ text });
-		const delay = retryDelayMs({ method, status: response.status, body: parsed, attempt });
+		const delay = retryDelayMs({ method, status: response.status, body: parsed, attempt, waitOnRateLimit });
 		if (delay === undefined) {
 			return { status: response.status, body: parsed, text };
 		}
@@ -32,11 +34,13 @@ function retryDelayMs({
 	status,
 	body,
 	attempt,
+	waitOnRateLimit,
 }: {
 	method: 'GET' | 'POST' | 'PUT';
 	status: number;
 	body: unknown;
 	attempt: number;
+	waitOnRateLimit: boolean;
 }): number | undefined {
 	if (attempt >= RETRY_POLICY.maxAttempts) {
 		return undefined;
@@ -44,7 +48,7 @@ function retryDelayMs({
 	if (status >= 500 && status <= 599 && method !== 'PUT') {
 		return RETRY_POLICY.serverErrorMs * attempt;
 	}
-	if (status !== 429 || typeof body !== 'object' || body === null) {
+	if (status !== 429 || !waitOnRateLimit || typeof body !== 'object' || body === null) {
 		return undefined;
 	}
 	if ('policyName' in body && body.policyName === 'TEN_SECONDLY_ROLLING') {

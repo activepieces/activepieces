@@ -310,4 +310,44 @@ describe('PIE-1394 lists on the date-based Lists API', () => {
         await expect(runAction({ action: removeContactFromListAction, listId: '11' })).rejects.toThrow('HubSpot answered 429')
         expect(daily.requests.filter((r) => r.path.endsWith('/memberships/remove'))).toHaveLength(1)
     })
+
+    it('dropdown retries a server error on the list search but shows a rate limit at once', async () => {
+        vi.useFakeTimers()
+        let failed = false
+        const flaky = mockHubspot({
+            handler: () => {
+                if (!failed) {
+                    failed = true
+                    return { status: 502, body: { message: 'bad gateway' } }
+                }
+                return ok({ lists: [{ listId: '11', name: 'A', objectTypeId: '0-1' }], hasMore: false })
+            },
+        })
+        const options = staticListsDropdown.options({ auth: hubspotTestKit.testAuth }, { ...createMockActionContext({ propsValue: {} }), searchValue: undefined })
+        await vi.advanceTimersByTimeAsync(200)
+        await expect(options).resolves.toMatchObject({ options: [{ label: 'A', value: '11' }] })
+        expect(flaky.requests).toHaveLength(2)
+        vi.restoreAllMocks()
+        const limited = mockHubspot({ handler: () => ({ status: 429, body: { policyName: 'TEN_SECONDLY_ROLLING', message: 'You have reached your ten_secondly_rolling limit.' } }) })
+        await expect(staticListsDropdown.options({ auth: hubspotTestKit.testAuth }, { ...createMockActionContext({ propsValue: {} }), searchValue: undefined })).rejects.toThrow('HubSpot answered 429 while searching lists: You have reached your ten_secondly_rolling limit.')
+        expect(limited.requests).toHaveLength(1)
+    })
+
+    it('a per-second rate limit on the contact lookup is retried after a second', async () => {
+        vi.useFakeTimers()
+        let limited = true
+        const { requests } = mockHubspot({
+            handler: (request) => {
+                if (request.path.startsWith('/crm/v3/objects/contacts/') && limited) {
+                    limited = false
+                    return { status: 429, body: { message: 'You have reached your secondly limit.' } }
+                }
+                return standardHandler({ membership: ok({ recordsIdsAdded: ['501'], recordIdsRemoved: [], recordIdsMissing: [] }) })(request)
+            },
+        })
+        const run = runAction({ action: hubSpotListsAddContactAction, listId: '11' })
+        await vi.advanceTimersByTimeAsync(1_000)
+        await expect(run).resolves.toMatchObject({ updated: [501] })
+        expect(requests.filter((r) => r.path.startsWith('/crm/v3/objects/contacts/'))).toHaveLength(2)
+    })
 })
