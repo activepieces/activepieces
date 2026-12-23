@@ -39,7 +39,7 @@ export const restoreDatabaseItemAction = createAction({
     }
 
     if (!archived_item_id) {
-      throw new Error('Please select an archived item to restore');
+      throw new Error('Enter the ID of the archived item to restore');
     }
 
     const client = notionClient.create({ auth: context.auth });
