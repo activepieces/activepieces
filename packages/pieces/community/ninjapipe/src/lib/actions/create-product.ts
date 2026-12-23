@@ -17,15 +17,19 @@ export const createProduct = createAction({
     idempotent: false,
   },
   outputSchema: ninjapipeSchemas.product,
+  propertyGroups: [
+    { key: 'product', display: 'section', label: 'Product', icon: 'tag', props: ['name', 'sku', 'category', 'description', 'status'] },
+    { key: 'pricing', display: 'section', label: 'Pricing', icon: 'sliders', props: ['price', 'cost', 'currency'] },
+  ],
   props: {
     name: Property.ShortText({ displayName: 'Name', required: true }),
-    sku: Property.ShortText({ displayName: 'SKU', required: false }),
-    price: Property.Number({ displayName: 'Price', required: false }),
-    cost: Property.Number({ displayName: 'Cost', required: false }),
+    sku: Property.ShortText({ displayName: 'SKU', required: false, width: 'half' }),
+    category: Property.ShortText({ displayName: 'Category', required: false, width: 'half' }),
     description: Property.LongText({ displayName: 'Description', required: false }),
-    currency: Property.ShortText({ displayName: 'Currency', description: 'ISO currency code, e.g. EUR.', required: false }),
-    status: Property.ShortText({ displayName: 'Status', required: false }),
-    category: Property.ShortText({ displayName: 'Category', required: false }),
+    status: Property.ShortText({ displayName: 'Status', placeholder: 'Active', required: false }),
+    price: Property.Number({ displayName: 'Price', required: false, width: 'half' }),
+    cost: Property.Number({ displayName: 'Cost', required: false, width: 'half' }),
+    currency: Property.ShortText({ displayName: 'Currency', description: 'Three-letter currency code.', placeholder: 'EUR', required: false }),
   },
   async run(context) {
     const p = context.propsValue;

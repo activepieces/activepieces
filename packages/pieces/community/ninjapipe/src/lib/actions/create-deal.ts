@@ -18,13 +18,17 @@ export const createDeal = createAction({
     idempotent: false,
   },
   outputSchema: ninjapipeSchemas.deal,
+  propertyGroups: [
+    { key: 'deal', display: 'section', label: 'Deal', icon: 'tag', props: ['name', 'value', 'status'] },
+    { key: 'people', display: 'section', label: 'People and Company', icon: 'users', props: ['contactId', 'companyId', 'owner'] },
+  ],
   props: {
-    name: Property.ShortText({ displayName: 'Name', required: true }),
-    value: Property.Number({ displayName: 'Value', description: 'Deal value as a number.', required: false }),
-    status: ninjapipeProps.staticDropdown({ displayName: 'Status', description: 'Status.', values: ['Open', 'In Progress', 'Won', 'Lost'] }),
-    owner: ninjapipeProps.member({ displayName: 'Owner', description: 'Workspace member who owns the deal (owner_id).' }),
-    contactId: ninjapipeProps.contactOptional(),
-    companyId: ninjapipeProps.companyOptional(),
+    name: Property.ShortText({ displayName: 'Name', placeholder: 'Enterprise plan', required: true }),
+    value: Property.Number({ displayName: 'Value', required: false, width: 'half' }),
+    status: ninjapipeProps.staticDropdown({ displayName: 'Status', values: ['Open', 'In Progress', 'Won', 'Lost'], width: 'half' }),
+    contactId: ninjapipeProps.contactOptional({ description: 'Contact linked to the deal. Type to search.' }),
+    companyId: ninjapipeProps.companyOptional({ description: 'Company linked to the deal. Type to search.' }),
+    owner: ninjapipeProps.member({ displayName: 'Owner', description: 'Workspace member who owns the deal.' }),
     customFields: ninjapipeProps.customFields({ update: false }),
   },
   async run(context) {
