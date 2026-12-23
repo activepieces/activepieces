@@ -1,4 +1,4 @@
-import { Property, DynamicPropsValue } from '@activepieces/pieces-framework';
+import { Property, DynamicPropsValue, MarkdownVariant } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { pandadocAuth } from './auth';
 import { pandadocRequest, PandaDocQuery } from './client';
@@ -69,8 +69,12 @@ async function contactOptions({ apiKey }: { apiKey: string }) {
   });
 }
 
+function loaded<T>({ options, emptyText }: { options: T[]; emptyText: string }) {
+  return { disabled: false, options, ...(options.length === 0 ? { placeholder: emptyText } : {}) };
+}
+
 function unauthenticated() {
-  return { disabled: true, placeholder: 'Please connect your PandaDoc account first', options: [] };
+  return { disabled: true, placeholder: 'Connect your account first', options: [] };
 }
 
 function failed(error: unknown) {
@@ -80,7 +84,7 @@ function failed(error: unknown) {
 export const documentDropdown = Property.Dropdown({
   auth: pandadocAuth,
   displayName: 'Document',
-  description: 'Select a document. The newest documents are listed first; type to search by name.',
+  description: 'Recently changed first. Type to search by name.',
   required: true,
   refreshers: [],
   refreshOnSearch: true,
@@ -89,7 +93,7 @@ export const documentDropdown = Property.Dropdown({
       return unauthenticated();
     }
     try {
-      return { disabled: false, options: await documentOptions({ apiKey: auth.secret_text, searchValue }) };
+      return loaded({ options: await documentOptions({ apiKey: auth.secret_text, searchValue }), emptyText: 'No documents found' });
     } catch (error) {
       return failed(error);
     }
@@ -99,7 +103,7 @@ export const documentDropdown = Property.Dropdown({
 export const templateDropdown = Property.Dropdown({
   auth: pandadocAuth,
   displayName: 'Template',
-  description: 'Select a template from your PandaDoc workspace. Type to search by name.',
+  description: 'Type to search by name.',
   required: true,
   refreshers: [],
   refreshOnSearch: true,
@@ -108,7 +112,7 @@ export const templateDropdown = Property.Dropdown({
       return unauthenticated();
     }
     try {
-      return { disabled: false, options: await templateOptions({ apiKey: auth.secret_text, searchValue }) };
+      return loaded({ options: await templateOptions({ apiKey: auth.secret_text, searchValue }), emptyText: 'No templates found' });
     } catch (error) {
       return failed(error);
     }
@@ -118,7 +122,7 @@ export const templateDropdown = Property.Dropdown({
 export const templateFilterDropdown = Property.MultiSelectDropdown({
   auth: pandadocAuth,
   displayName: 'Filter by Templates',
-  description: 'Only trigger for documents created from these templates (leave empty for all).',
+  description: 'Only documents from these templates. Empty: all.',
   required: false,
   refreshers: [],
   options: async ({ auth }) => {
@@ -126,7 +130,7 @@ export const templateFilterDropdown = Property.MultiSelectDropdown({
       return unauthenticated();
     }
     try {
-      return { disabled: false, options: await templateOptions({ apiKey: auth.secret_text, searchValue: undefined }) };
+      return loaded({ options: await templateOptions({ apiKey: auth.secret_text, searchValue: undefined }), emptyText: 'No templates found' });
     } catch (error) {
       return failed(error);
     }
@@ -136,7 +140,7 @@ export const templateFilterDropdown = Property.MultiSelectDropdown({
 export const folderFilterDropdown = Property.MultiSelectDropdown({
   auth: pandadocAuth,
   displayName: 'Filter by Folders',
-  description: 'Only trigger for documents stored in these folders (leave empty for all).',
+  description: 'Only documents directly in these top-level folders. Empty: all.',
   required: false,
   refreshers: [],
   options: async ({ auth }) => {
@@ -144,7 +148,7 @@ export const folderFilterDropdown = Property.MultiSelectDropdown({
       return unauthenticated();
     }
     try {
-      return { disabled: false, options: await folderOptions({ apiKey: auth.secret_text }) };
+      return loaded({ options: await folderOptions({ apiKey: auth.secret_text }), emptyText: 'No folders found' });
     } catch (error) {
       return failed(error);
     }
@@ -153,7 +157,6 @@ export const folderFilterDropdown = Property.MultiSelectDropdown({
 
 export const templateFields = Property.DynamicProperties({
   displayName: 'Template Fields',
-  description: 'Values for the template fields that have a merge field name. Leave a field empty to keep its default.',
   refreshers: ['template_uuid'],
   required: false,
   auth: pandadocAuth,
@@ -179,7 +182,6 @@ export const templateFields = Property.DynamicProperties({
           field.type === 'checkbox'
             ? Property.StaticDropdown({
                 displayName,
-                description: 'Leave empty to keep the template default.',
                 required: false,
                 options: {
                   options: [
@@ -190,13 +192,15 @@ export const templateFields = Property.DynamicProperties({
               })
             : Property.ShortText({
                 displayName,
-                description: field.type === 'date' ? 'Date in ISO 8601 format, for example 2026-12-31T00:00:00.000Z.' : undefined,
+                description: field.type === 'date' ? 'Date in ISO 8601 format.' : undefined,
+                placeholder: field.type === 'date' ? '2026-12-31T00:00:00.000Z' : undefined,
                 required: false,
               });
       }
     } catch (error) {
       fields['template_fields_error'] = Property.MarkDown({
         value: `Could not load the template fields: ${error instanceof Error ? error.message : 'unknown error'}`,
+        variant: MarkdownVariant.WARNING,
       });
     }
     return fields;
@@ -206,7 +210,7 @@ export const templateFields = Property.DynamicProperties({
 export const folderDropdown = Property.Dropdown({
   auth: pandadocAuth,
   displayName: 'Folder',
-  description: 'Select a folder from your PandaDoc workspace',
+  description: 'Lists top-level folders only.',
   required: false,
   refreshers: [],
   options: async ({ auth }) => {
@@ -214,7 +218,7 @@ export const folderDropdown = Property.Dropdown({
       return unauthenticated();
     }
     try {
-      return { disabled: false, options: await folderOptions({ apiKey: auth.secret_text }) };
+      return loaded({ options: await folderOptions({ apiKey: auth.secret_text }), emptyText: 'No folders found' });
     } catch (error) {
       return failed(error);
     }
@@ -224,7 +228,7 @@ export const folderDropdown = Property.Dropdown({
 export const contactDropdown = Property.Dropdown({
   auth: pandadocAuth,
   displayName: 'Contact',
-  description: 'Select a contact from your PandaDoc workspace',
+  description: 'Only documents with this recipient or approver.',
   required: false,
   refreshers: [],
   options: async ({ auth }) => {
@@ -232,7 +236,7 @@ export const contactDropdown = Property.Dropdown({
       return unauthenticated();
     }
     try {
-      return { disabled: false, options: await contactOptions({ apiKey: auth.secret_text }) };
+      return loaded({ options: await contactOptions({ apiKey: auth.secret_text }), emptyText: 'No contacts found' });
     } catch (error) {
       return failed(error);
     }
@@ -241,8 +245,8 @@ export const contactDropdown = Property.Dropdown({
 
 export const contactUpdateDropdown = Property.Dropdown({
   auth: pandadocAuth,
-  displayName: 'Contact ID (for Update)',
-  description: 'Select a contact to update. Leave empty to create a new contact.',
+  displayName: 'Contact to Update',
+  description: 'Leave empty to create a new contact.',
   required: false,
   refreshers: [],
   options: async ({ auth }) => {
@@ -250,7 +254,7 @@ export const contactUpdateDropdown = Property.Dropdown({
       return unauthenticated();
     }
     try {
-      return { disabled: false, options: await contactOptions({ apiKey: auth.secret_text }) };
+      return loaded({ options: await contactOptions({ apiKey: auth.secret_text }), emptyText: 'No contacts found' });
     } catch (error) {
       return failed(error);
     }
@@ -260,7 +264,7 @@ export const contactUpdateDropdown = Property.Dropdown({
 export const templateFilterSingleDropdown = Property.Dropdown({
   auth: pandadocAuth,
   displayName: 'Template',
-  description: 'Filter by parent template (cannot be used with Form)',
+  description: 'Only documents from this template. Cannot be used with Form.',
   required: false,
   refreshers: [],
   refreshOnSearch: true,
@@ -269,7 +273,7 @@ export const templateFilterSingleDropdown = Property.Dropdown({
       return unauthenticated();
     }
     try {
-      return { disabled: false, options: await templateOptions({ apiKey: auth.secret_text, searchValue }) };
+      return loaded({ options: await templateOptions({ apiKey: auth.secret_text, searchValue }), emptyText: 'No templates found' });
     } catch (error) {
       return failed(error);
     }
@@ -279,7 +283,7 @@ export const templateFilterSingleDropdown = Property.Dropdown({
 export const formDropdown = Property.Dropdown({
   auth: pandadocAuth,
   displayName: 'Form',
-  description: 'Select a form from your PandaDoc workspace',
+  description: 'Only documents from this form. Cannot be used with Template.',
   required: false,
   refreshers: [],
   options: async ({ auth }) => {
@@ -288,13 +292,13 @@ export const formDropdown = Property.Dropdown({
     }
     try {
       const forms = await fetchList({ apiKey: auth.secret_text, path: '/forms', query: { count: 100 } });
-      return {
-        disabled: false,
+      return loaded({
         options: forms.flatMap((form) => {
           const id = pandadocNormalize.str(form['id']);
           return id === null ? [] : [{ label: `${label({ name: form['name'], fallback: id })} (${pandadocNormalize.str(form['status']) ?? 'unknown'})`, value: id }];
         }),
-      };
+        emptyText: 'No forms found',
+      });
     } catch (error) {
       return failed(error);
     }
@@ -303,8 +307,8 @@ export const formDropdown = Property.Dropdown({
 
 export const memberDropdown = Property.Dropdown({
   auth: pandadocAuth,
-  displayName: 'Member',
-  description: 'Select a workspace member',
+  displayName: 'Document Owner',
+  description: 'Only documents owned by this workspace member.',
   required: false,
   refreshers: [],
   options: async ({ auth }) => {
@@ -313,8 +317,7 @@ export const memberDropdown = Property.Dropdown({
     }
     try {
       const members = await fetchList({ apiKey: auth.secret_text, path: '/members' });
-      return {
-        disabled: false,
+      return loaded({
         options: members
           .filter((member) => member['is_active'] === true)
           .flatMap((member) => {
@@ -325,7 +328,8 @@ export const memberDropdown = Property.Dropdown({
             const name = [pandadocNormalize.str(member['first_name']), pandadocNormalize.str(member['last_name'])].filter((part) => part !== null && part.length > 0).join(' ') || 'Unnamed';
             return [{ label: `${name} (${pandadocNormalize.str(member['role']) ?? 'member'}) - ${pandadocNormalize.str(member['email']) ?? ''}`, value: id }];
           }),
-      };
+        emptyText: 'No active members found',
+      });
     } catch (error) {
       return failed(error);
     }
@@ -335,7 +339,6 @@ export const memberDropdown = Property.Dropdown({
 export const documentAttachmentDropdown = Property.Dropdown({
   auth: pandadocAuth,
   displayName: 'Attachment',
-  description: 'Select an attachment from the document',
   required: true,
   refreshers: ['document_id'],
   options: async ({ auth, document_id }) => {
@@ -344,17 +347,17 @@ export const documentAttachmentDropdown = Property.Dropdown({
     }
     const documentId = pandadocNormalize.str(document_id);
     if (documentId === null || documentId.length === 0) {
-      return { disabled: true, placeholder: 'Please select a document first', options: [] };
+      return { disabled: true, placeholder: 'Select a document first', options: [] };
     }
     try {
       const attachments = await fetchList({ apiKey: auth.secret_text, path: `/documents/${encodeURIComponent(documentId)}/attachments` });
-      return {
-        disabled: false,
+      return loaded({
         options: attachments.flatMap((attachment) => {
           const id = pandadocNormalize.str(attachment['uuid']);
           return id === null ? [] : [{ label: label({ name: attachment['name'], fallback: 'Unnamed Attachment' }), value: id }];
         }),
-      };
+        emptyText: 'This document has no attachments',
+      });
     } catch (error) {
       return failed(error);
     }
@@ -363,7 +366,6 @@ export const documentAttachmentDropdown = Property.Dropdown({
 
 export const countryDropdown = Property.StaticDropdown({
   displayName: 'Country',
-  description: 'Select a country or choose "Other" to enter a custom country',
   required: false,
   options: {
     options: [
@@ -396,22 +398,19 @@ export const countryDropdown = Property.StaticDropdown({
       { label: 'South Africa', value: 'South Africa' },
       { label: 'Argentina', value: 'Argentina' },
       { label: 'Chile', value: 'Chile' },
-      { label: 'Other (Enter Custom)', value: 'custom' },
+      { label: 'Other', value: 'custom' },
     ],
   },
 });
 
 export const customCountryInput = Property.ShortText({
   displayName: 'Custom Country',
-  description:
-    'Enter your country name (only used if "Other" is selected above)',
+  description: 'Used when Country is Other.',
   required: false,
 });
 
 export const stateDropdown = Property.StaticDropdown({
-  displayName: 'State/Province',
-  description:
-    'Select a state/province or choose "Other" to enter a custom value',
+  displayName: 'State or Province',
   required: false,
   options: {
     options: [
@@ -494,22 +493,19 @@ export const stateDropdown = Property.StaticDropdown({
       { label: 'Western Australia (AU)', value: 'Western Australia' },
       { label: 'South Australia (AU)', value: 'South Australia' },
       { label: 'Tasmania (AU)', value: 'Tasmania' },
-      { label: 'Other (Enter Custom)', value: 'custom' },
+      { label: 'Other', value: 'custom' },
     ],
   },
 });
 
 export const customStateInput = Property.ShortText({
-  displayName: 'Custom State/Province',
-  description:
-    'Enter your state/province name (only used if "Other" is selected above)',
+  displayName: 'Custom State or Province',
+  description: 'Used when State or Province is Other.',
   required: false,
 });
 
 export const jobTitleDropdown = Property.StaticDropdown({
   displayName: 'Job Title',
-  description:
-    'Select a common job title or choose "Other" to enter a custom title',
   required: false,
   options: {
     options: [
@@ -557,22 +553,19 @@ export const jobTitleDropdown = Property.StaticDropdown({
       { label: 'Office Manager', value: 'Office Manager' },
       { label: 'Administrative Assistant', value: 'Administrative Assistant' },
       { label: 'Executive Assistant', value: 'Executive Assistant' },
-      { label: 'Other (Enter Custom)', value: 'custom' },
+      { label: 'Other', value: 'custom' },
     ],
   },
 });
 
 export const customJobTitleInput = Property.ShortText({
   displayName: 'Custom Job Title',
-  description:
-    'Enter a custom job title (only used if "Other" is selected above)',
+  description: 'Used when Job Title is Other.',
   required: false,
 });
 
 export const industryDropdown = Property.StaticDropdown({
   displayName: 'Industry',
-  description:
-    'Select an industry or choose "Other" to enter a custom industry',
   required: false,
   options: {
     options: [
@@ -609,22 +602,20 @@ export const industryDropdown = Property.StaticDropdown({
       { label: 'Food & Beverage', value: 'Food & Beverage' },
       { label: 'Hospitality & Tourism', value: 'Hospitality & Tourism' },
       { label: 'Sports & Recreation', value: 'Sports & Recreation' },
-      { label: 'Other (Enter Custom)', value: 'custom' },
+      { label: 'Other', value: 'custom' },
     ],
   },
 });
 
 export const customIndustryInput = Property.ShortText({
   displayName: 'Custom Industry',
-  description:
-    'Enter a custom industry (only used if "Other" is selected above)',
+  description: 'Used when Industry is Other.',
   required: false,
 });
 
 export const recipientRoleDropdown = Property.StaticDropdown({
   displayName: 'Recipient Role',
-  description:
-    'Select a common recipient role or choose "Other" to enter a custom role',
+  description: 'Must match a role name in the template. Empty: added as CC.',
   required: false,
   options: {
     options: [
@@ -648,22 +639,19 @@ export const recipientRoleDropdown = Property.StaticDropdown({
       { label: 'Executive', value: 'Executive' },
       { label: 'Board Member', value: 'Board Member' },
       { label: 'Stakeholder', value: 'Stakeholder' },
-      { label: 'Other (Enter Custom)', value: 'custom' },
+      { label: 'Other', value: 'custom' },
     ],
   },
 });
 
 export const customRecipientRoleInput = Property.ShortText({
   displayName: 'Custom Recipient Role',
-  description:
-    'Enter a custom recipient role (only used if "Other" is selected above)',
+  description: 'Used when Recipient Role is Other.',
   required: false,
 });
 
 export const watermarkTextDropdown = Property.StaticDropdown({
   displayName: 'Watermark Text',
-  description:
-    'Select common watermark text or choose "Custom" to enter your own',
   required: false,
   options: {
     options: [
@@ -681,21 +669,19 @@ export const watermarkTextDropdown = Property.StaticDropdown({
       { label: 'DUPLICATE', value: 'DUPLICATE' },
       { label: 'NOT FOR DISTRIBUTION', value: 'NOT FOR DISTRIBUTION' },
       { label: 'TRADE SECRET', value: 'TRADE SECRET' },
-      { label: 'Custom (Enter Your Own)', value: 'custom' },
+      { label: 'Custom', value: 'custom' },
     ],
   },
 });
 
 export const customWatermarkTextInput = Property.ShortText({
   displayName: 'Custom Watermark Text',
-  description:
-    'Enter custom watermark text (only used if "Custom" is selected above)',
+  description: 'Used when Watermark Text is Custom.',
   required: false,
 });
 
 export const tagDropdown = Property.StaticDropdown({
   displayName: 'Tag',
-  description: 'Select a common tag or choose "Custom" to enter your own',
   required: false,
   options: {
     options: [
@@ -720,14 +706,14 @@ export const tagDropdown = Property.StaticDropdown({
       { label: 'template', value: 'template' },
       { label: 'final', value: 'final' },
       { label: 'draft', value: 'draft' },
-      { label: 'Custom (Enter Your Own)', value: 'custom' },
+      { label: 'Custom', value: 'custom' },
     ],
   },
 });
 
 export const customTagInput = Property.ShortText({
   displayName: 'Custom Tag',
-  description: 'Enter a custom tag (only used if "Custom" is selected above)',
+  description: 'Used when Tag is Custom.',
   required: false,
 });
 
