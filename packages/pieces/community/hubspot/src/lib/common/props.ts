@@ -731,8 +731,7 @@ export const customObjectDropdown = Property.Dropdown({
 export const staticListsDropdown = Property.Dropdown({
 	auth: hubspotAuth,
 	displayName: 'Contact List',
-	description:
-		'Only static contact lists are shown. A list id given as a dynamic value is read as a current list id when it is text, and as an old (v1) list id when it is a number.',
+	description: 'Static contact lists; a text id is current, a number is an old v1 id.',
 	refreshers: [],
 	required: true,
 	options: async ({ auth }) => {
