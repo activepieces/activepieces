@@ -6,8 +6,6 @@ import { ninjapipeContacts } from '../common/contact-props';
 import { ninjapipeRecords } from '../common/records';
 import { ninjapipeSchemas } from '../output-schemas';
 
-const { customFields, ...contactFields } = ninjapipeContacts.contactProps({ emailRequired: true });
-
 export const createContact = createAction({
   auth: ninjapipeAuth,
   name: 'create_contact',
@@ -26,7 +24,7 @@ export const createContact = createAction({
     { key: 'existing', display: 'section', label: 'Existing Contacts', icon: 'users', props: ['ifContactExists'] },
   ],
   props: {
-    ...contactFields,
+    ...ninjapipeContacts.contactProps({ emailRequired: true }),
     ifContactExists: Property.StaticDropdown({
       displayName: 'If Contact Exists',
       description: 'What to do when a contact with this email already exists.',
@@ -41,7 +39,6 @@ export const createContact = createAction({
         ],
       },
     }),
-    customFields,
   },
   async run(context) {
     const auth = ninjapipeClient.readAuth(context.auth);

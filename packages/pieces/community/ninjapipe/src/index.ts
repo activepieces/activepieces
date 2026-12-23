@@ -93,7 +93,7 @@ export const ninjapipe = createPiece({
   logoUrl: 'https://cdn.activepieces.com/pieces/ninjapipe.png',
   categories: [PieceCategory.SALES_AND_CRM],
   auth: ninjapipeAuth,
-  authors: ['hemmilicious', 'OdaiAhmed99'],
+  authors: ['hemmilicious', 'OdaiAhmed99', 'Talaljaber'],
   actions: [
     addContactNote,
     addToList,
