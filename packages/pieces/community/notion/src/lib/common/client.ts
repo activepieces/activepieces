@@ -19,10 +19,16 @@ function getToken({ auth }: { auth: NotionAuthValue }): string {
   return getAccessTokenOrThrow(auth);
 }
 
-function create({ auth }: { auth: NotionAuthValue }): Client {
+function create({
+  auth,
+  notionVersion = NOTION_VERSION,
+}: {
+  auth: NotionAuthValue;
+  notionVersion?: string;
+}): Client {
   return new Client({
     auth: getToken({ auth }),
-    notionVersion: NOTION_VERSION,
+    notionVersion,
   });
 }
 

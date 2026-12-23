@@ -1,6 +1,11 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
+import type {
+  GetPageResponse,
+  UpdatePageResponse,
+} from '@notionhq/client/build/src/api-endpoints';
 import { notionAuth } from '../../auth';
 import { notionClient } from '../../common/client';
+import type { NotionAuthValue } from '../../common/types';
 import { notionMovePageActionOutputSchema } from '../../output-schemas';
 
 export const movePageAction = createAction({
@@ -54,13 +59,26 @@ export const movePageAction = createAction({
 
     const client = notionClient.create({ auth: context.auth });
 
-    const parent = new_parent_database_id
-      ? { database_id: new_parent_database_id }
-      : { page_id: new_parent_page_id };
-    const update = { page_id, parent };
-
     try {
-      return await client.pages.update(update);
+      const page = await client.pages.retrieve({ page_id });
+      const targetId = new_parent_database_id ?? new_parent_page_id ?? '';
+      if (isSameId({ a: currentParentId({ page }), b: targetId })) {
+        return page;
+      }
+      const parent = new_parent_database_id
+        ? {
+            type: 'data_source_id',
+            data_source_id: await getDataSourceId({
+              auth: context.auth,
+              databaseId: new_parent_database_id,
+            }),
+          }
+        : { type: 'page_id', page_id: new_parent_page_id };
+      return await client.request<UpdatePageResponse>({
+        path: `pages/${encodeURIComponent(page_id)}/move`,
+        method: 'post',
+        body: { parent },
+      });
     } catch (error) {
       const { message, code } = notionClient.parseError({ error });
       if (message?.includes('permissions') || code === 'unauthorized') {
@@ -72,3 +90,53 @@ export const movePageAction = createAction({
     }
   },
 });
+
+function currentParentId({
+  page,
+}: {
+  page: GetPageResponse;
+}): string | undefined {
+  if (!('parent' in page)) {
+    return undefined;
+  }
+  if (page.parent.type === 'page_id') {
+    return page.parent.page_id;
+  }
+  if (page.parent.type === 'database_id') {
+    return page.parent.database_id;
+  }
+  return undefined;
+}
+
+function isSameId({ a, b }: { a: string | undefined; b: string }): boolean {
+  return (
+    a !== undefined &&
+    a.replace(/-/g, '').toLowerCase() === b.replace(/-/g, '').toLowerCase()
+  );
+}
+
+async function getDataSourceId({
+  auth,
+  databaseId,
+}: {
+  auth: NotionAuthValue;
+  databaseId: string;
+}): Promise<string> {
+  const client = notionClient.create({
+    auth,
+    notionVersion: DATA_SOURCES_NOTION_VERSION,
+  });
+  const database = await client.request<{ data_sources?: { id: string }[] }>({
+    path: `databases/${encodeURIComponent(databaseId)}`,
+    method: 'get',
+  });
+  const dataSourceId = database.data_sources?.[0]?.id;
+  if (!dataSourceId) {
+    throw new Error(
+      `Notion returned no data source for database ${databaseId}. Check the New Parent Database ID.`
+    );
+  }
+  return dataSourceId;
+}
+
+const DATA_SOURCES_NOTION_VERSION = '2025-09-03';

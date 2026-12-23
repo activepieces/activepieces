@@ -527,6 +527,14 @@ function toNotionDate(value: unknown): unknown {
     : value;
 }
 
+function toNameList({ value }: { value: unknown }): string[] {
+  return Array.isArray(value)
+    ? value.flatMap((name) =>
+        typeof name === 'string' && name.trim() !== '' ? [name.trim()] : []
+      )
+    : [];
+}
+
 function withBlockText({
   blocks,
 }: {
@@ -554,6 +562,7 @@ function getBlockText(block: NotionBlockWithChildren): string {
 }
 
 export const notionUtils = {
+  toNameList,
   toNotionProperties,
   withBlockText,
   richTextToPlain,
