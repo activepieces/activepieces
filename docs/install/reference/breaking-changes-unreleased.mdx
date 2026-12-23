@@ -10,7 +10,7 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 #### Google Tasks 0.9.0: Find Tasks returns every matching task, not only the first 20
 
-When **Max Results** is left empty, **Find Tasks** now returns up to 1000 tasks instead of the first 20. It also returns tasks assigned from Google Docs or Chat, and, while **Show Completed** is on, tasks completed in Google's own apps. Results are paged: the step returns `truncated` and `next_page_token`; on the last page `next_page_token` is `#END`.
+When **Max Results** is left empty, **Find Tasks** now returns up to 1000 tasks instead of the first 20. It also returns tasks assigned from Google Docs or Chat, and, while **Show Completed** is on, tasks completed in Google's own apps. Tasks hidden by **Clear Completed Tasks** (or completed in Google's own apps) are now returned by **Find Tasks** while **Show Completed** is on. Results are paged: the step returns `truncated` and `next_page_token`; on the last page `next_page_token` is `#END`.
 
 #### What you need to do
 
