@@ -168,6 +168,48 @@ async function getDatabaseStructure({
   return notionUtils.describeDatabase({ database });
 }
 
+async function searchByTitle({
+  client,
+  query,
+  objectType,
+  exactMatch,
+  limit,
+}: {
+  client: Client;
+  query: string;
+  objectType?: 'page' | 'database';
+  exactMatch: boolean;
+  limit: number;
+}): Promise<NotionRecord[]> {
+  const matches: NotionRecord[] = [];
+  let cursor: string | undefined;
+  do {
+    const response = await client.search({
+      query,
+      ...(objectType
+        ? { filter: { property: 'object', value: objectType } }
+        : {}),
+      sort: {
+        direction: 'descending',
+        timestamp: 'last_edited_time',
+      },
+      start_cursor: cursor,
+      page_size: 100,
+    });
+    matches.push(
+      ...notionUtils.toRecords({ results: response.results }).filter((item) =>
+        notionUtils.titleMatches({
+          title: notionUtils.getTitle(item),
+          query,
+          exactMatch,
+        })
+      )
+    );
+    cursor = response.has_more ? response.next_cursor ?? undefined : undefined;
+  } while (cursor && matches.length < limit);
+  return matches.slice(0, limit);
+}
+
 export const notionApi = {
   listPages,
   listDatabaseItemsSince,
@@ -175,4 +217,5 @@ export const notionApi = {
   listBlockChildren,
   getPageMarkdown,
   getDatabaseStructure,
+  searchByTitle,
 };

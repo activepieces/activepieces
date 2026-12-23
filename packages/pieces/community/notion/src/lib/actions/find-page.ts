@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { notionAuth } from '../auth';
+import { notionApi } from '../common/api';
 import { notionClient } from '../common/client';
-import type { NotionRecord } from '../common/types';
 import { notionUtils } from '../common/utils';
 import { findPageActionOutputSchema } from '../output-schemas';
 
@@ -42,7 +42,8 @@ export const findPageAction = createAction({
     }),
     exact_match: Property.Checkbox({
       displayName: 'Exact Match',
-      description: 'Only return pages whose title equals the search exactly.',
+      description:
+        'Only return pages whose title equals the search exactly. Letter case is ignored.',
       required: false,
       defaultValue: false,
     }),
@@ -69,51 +70,17 @@ export const findPageAction = createAction({
 
     const client = notionClient.create({ auth: context.auth });
 
-    const allPages: NotionRecord[] = [];
-    let cursor: string | undefined;
-    let hasMore = true;
+    const filteredPages = await notionApi.searchByTitle({
+      client,
+      query: title,
+      objectType: 'page',
+      exactMatch: exact_match ?? false,
+      limit: searchLimit,
+    });
 
-    while (hasMore && allPages.length < searchLimit) {
-      const response = await client.search({
-        query: title,
-        filter: {
-          property: 'object',
-          value: 'page',
-        },
-        sort: {
-          direction: 'descending',
-          timestamp: 'last_edited_time',
-        },
-        start_cursor: cursor,
-        page_size: Math.min(100, searchLimit - allPages.length),
-      });
-
-      allPages.push(...notionUtils.toRecords({ results: response.results }));
-      hasMore = response.has_more;
-      cursor = response.next_cursor || undefined;
-    }
-
-    let filteredPages = allPages;
-
-    if (exact_match) {
-      filteredPages = allPages.filter((page) => {
-        const pageTitle = notionUtils.getFirstTitleSegment(page);
-        return pageTitle && pageTitle.toLowerCase() === title.toLowerCase();
-      });
-    } else {
-      filteredPages = allPages.filter((page) => {
-        const pageTitle = notionUtils.getFirstTitleSegment(page);
-        return (
-          pageTitle && pageTitle.toLowerCase().includes(title.toLowerCase())
-        );
-      });
-    }
-
-    const limitedResults = filteredPages.slice(0, searchLimit);
-
-    const formattedResults = limitedResults.map((page) => ({
+    const formattedResults = filteredPages.map((page) => ({
       id: page.id,
-      title: notionUtils.getFirstTitleSegment(page),
+      title: notionUtils.getTitle(page),
       url: page.url,
       created_time: page.created_time,
       last_edited_time: page.last_edited_time,

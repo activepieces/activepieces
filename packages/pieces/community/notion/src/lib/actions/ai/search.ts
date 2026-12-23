@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { notionAuth } from '../../auth';
+import { notionApi } from '../../common/api';
 import { notionClient } from '../../common/client';
-import type { NotionRecord } from '../../common/types';
 import { notionUtils } from '../../common/utils';
 import { notionSearchActionOutputSchema } from '../../output-schemas';
 
@@ -42,7 +42,7 @@ export const searchAction = createAction({
     exact_match: Property.Checkbox({
       displayName: 'Exact Match',
       description:
-        'When enabled, only return items whose title exactly equals the query. Disable for partial matching.',
+        'When enabled, only return items whose title exactly equals the query, ignoring letter case. Disable for partial matching.',
       required: false,
       defaultValue: false,
     }),
@@ -66,55 +66,18 @@ export const searchAction = createAction({
 
     const filterValue = filter_type ?? 'all';
 
-    const allResults: NotionRecord[] = [];
-    let cursor: string | undefined;
-    let hasMore = true;
-
-    while (hasMore && allResults.length < searchLimit) {
-      const response = await client.search({
-        query,
-        ...(filterValue !== 'all'
-          ? {
-              filter: {
-                property: 'object',
-                value: filterValue,
-              },
-            }
-          : {}),
-        sort: {
-          direction: 'descending',
-          timestamp: 'last_edited_time',
-        },
-        start_cursor: cursor,
-        page_size: Math.min(100, searchLimit - allResults.length),
-      });
-
-      allResults.push(...notionUtils.toRecords({ results: response.results }));
-      hasMore = response.has_more;
-      cursor = response.next_cursor || undefined;
-    }
-
-    let filtered = allResults;
-    if (exact_match) {
-      filtered = allResults.filter((item) => {
-        const itemTitle = notionUtils.getFirstTitleSegment(item);
-        return itemTitle && itemTitle.toLowerCase() === query.toLowerCase();
-      });
-    } else {
-      filtered = allResults.filter((item) => {
-        const itemTitle = notionUtils.getFirstTitleSegment(item);
-        return (
-          itemTitle && itemTitle.toLowerCase().includes(query.toLowerCase())
-        );
-      });
-    }
-
-    const limited = filtered.slice(0, searchLimit);
+    const limited = await notionApi.searchByTitle({
+      client,
+      query,
+      objectType: filterValue === 'all' ? undefined : filterValue,
+      exactMatch: exact_match ?? false,
+      limit: searchLimit,
+    });
 
     const results = limited.map((item) => ({
       id: item.id,
       object: item.object,
-      title: notionUtils.getFirstTitleSegment(item),
+      title: notionUtils.getTitle(item),
       url: item.url,
       created_time: item.created_time,
       last_edited_time: item.last_edited_time,

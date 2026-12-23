@@ -207,18 +207,37 @@ function toRecords({
   return results as NotionRecord[];
 }
 
-function getFirstTitleSegment(item: NotionRecord): string | null {
-  if (item.object === 'database' && Array.isArray(item.title)) {
-    return item.title[0]?.plain_text ?? item.title[0]?.text?.content ?? null;
-  }
-  const titleProperty = Object.values(item.properties ?? {}).find(
-    (property) => property.type === 'title'
-  );
-  const segments = titleProperty?.title;
+function getTitle(item: NotionRecord): string | null {
+  const segments =
+    item.object === 'database'
+      ? item.title
+      : Object.values(item.properties ?? {}).find(
+          (property) => property.type === 'title'
+        )?.title;
   if (!Array.isArray(segments) || segments.length === 0) {
     return null;
   }
-  return segments[0].plain_text || segments[0].text?.content || 'Untitled';
+  const title = segments
+    .map((segment) => segment.plain_text ?? segment.text?.content ?? '')
+    .join('');
+  return title || 'Untitled';
+}
+
+function titleMatches({
+  title,
+  query,
+  exactMatch,
+}: {
+  title: string | null;
+  query: string;
+  exactMatch: boolean;
+}): boolean {
+  if (!title) {
+    return false;
+  }
+  return exactMatch
+    ? title.toLowerCase() === query.toLowerCase()
+    : title.toLowerCase().includes(query.toLowerCase());
 }
 
 function describeItem({ response }: { response: UpdatePageResponse }): {
@@ -462,7 +481,8 @@ export const notionUtils = {
   flattenProperties,
   enrichPage,
   toRecords,
-  getFirstTitleSegment,
+  getTitle,
+  titleMatches,
   describeItem,
   groupComments,
   toParagraphBlocks,
