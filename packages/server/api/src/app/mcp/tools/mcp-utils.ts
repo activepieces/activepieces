@@ -143,7 +143,33 @@ function coerceEmptyContainerInputs({ props, input }: { props: PiecePropertyMap,
     return coerced
 }
 
-function diagnosePieceProps({ props, input, pieceAuth, requireAuth, componentType }: DiagnosePiecePropsParams): DiagnosisResult {
+function fillRequiredDefaults({ props, input }: { props: PiecePropertyMap, input: Record<string, unknown> }): Record<string, unknown> {
+    const defaults = Object.fromEntries(
+        Object.entries(props)
+            .filter(([propName, prop]) => prop.required && !NON_INPUT_PROP_TYPES.has(prop.type) && !isNil(prop.defaultValue) && input[propName] === undefined)
+            .map(([propName, prop]) => [propName, prop.defaultValue]),
+    )
+    return { ...input, ...defaults }
+}
+
+async function fillRequiredTriggerDefaults({ pieceName, pieceVersion, triggerName, input, platformId, log }: {
+    pieceName: string
+    pieceVersion: string
+    triggerName: string
+    input: Record<string, unknown>
+    platformId: string
+    log: FastifyBaseLogger
+}): Promise<Record<string, unknown>> {
+    const { data: piece, error } = await tryCatch(() => pieceMetadataService(log).getOrThrow({ platformId, name: pieceName, version: pieceVersion }))
+    if (error) {
+        return input
+    }
+    const trigger = piece.triggers[triggerName]
+    return isNil(trigger) ? input : fillRequiredDefaults({ props: trigger.props, input })
+}
+
+function diagnosePieceProps({ props, input: rawInput, pieceAuth, requireAuth, componentType }: DiagnosePiecePropsParams): DiagnosisResult {
+    const input = fillRequiredDefaults({ props, input: rawInput })
     const missing: string[] = []
     const uiRequired: string[] = []
     const invalidEnums: string[] = []
@@ -667,7 +693,7 @@ async function fillDefaultsForMissingOptionalProps({ settings, platformId, log }
                 defaults[propName] = prop.defaultValue ?? false
             }
         }
-        settings.input = { ...defaults, ...(typeof settings.input === 'object' && settings.input !== null ? settings.input : {}) }
+        settings.input = fillRequiredDefaults({ props: action.props, input: { ...defaults, ...(typeof settings.input === 'object' && settings.input !== null ? settings.input : {}) } })
     }
     catch (err) {
         log.warn({ error: err, piece: { name: pieceName }, actionName }, 'fillDefaultsForMissingOptionalProps: failed, skipping defaults')
@@ -1048,6 +1074,8 @@ export const mcpUtils = {
     publishedFlowWarning,
     diagnosePieceProps,
     coerceEmptyContainerInputs,
+    fillRequiredDefaults,
+    fillRequiredTriggerDefaults,
     normalizeFormulaText,
     detectUnknownInputProps,
     rejectUnknownInputProps,
