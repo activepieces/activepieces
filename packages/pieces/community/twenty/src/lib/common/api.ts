@@ -82,13 +82,13 @@ async function createOpportunity({
 		path: '/rest/opportunities',
 		body: {
 			name,
-			stage: stage ?? undefined,
+			stage: stage || undefined,
 			amount:
 				amount != null
 					? { amountMicros: Math.round(amount * 1_000_000), currencyCode: currency ?? 'USD' }
 					: undefined,
-			closeDate: closeDate ?? undefined,
-			companyId: companyId ?? undefined,
+			closeDate: closeDate || undefined,
+			companyId: companyId || undefined,
 		},
 	});
 }
@@ -197,8 +197,8 @@ async function updatePerson({
 		const existing = await getPerson({ auth, personId });
 		const existingName = existing.data?.person?.name ?? {};
 		body['name'] = {
-			firstName: firstName ?? existingName.firstName,
-			lastName: lastName ?? existingName.lastName,
+			firstName: firstName || existingName.firstName,
+			lastName: lastName || existingName.lastName,
 		};
 	}
 	if (email) {
