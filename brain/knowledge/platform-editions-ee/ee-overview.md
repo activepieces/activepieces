@@ -38,5 +38,5 @@ Entry point: `platformMustHaveFeatureEnabled`, exported from `ee/authentication/
 Paths verified 2026-07-26. An earlier version pointed at `packages/server/api/src/app/ee/license-keys/`; that module was removed when billing moved to Autumn.
 
 ## Gotchas
-- `ee/` means "not in the open-source build" (commercial license), not "Enterprise plan only". Free Cloud features such as invite-reward, billing and email live there too.
+- `ee/` means "commercially licensed", not "Enterprise plan only". The Community Edition build still includes this code; edition checks in `app.ts` and `hooksFactory` decide what runs. Free Cloud features such as invite-reward, billing and email live there too.
 - `applicationEvents.sendUserEvent` takes the platform from `principal.platform.id`. An onboarding principal has none, and a user acting on another platform logs to their current one, so pass the platform explicitly in those cases.
