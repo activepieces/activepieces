@@ -100,7 +100,7 @@ async function getStaticContactList({
 	if (response.status === 404) {
 		const saved = typeof savedListId === 'number' ? ` (mapped from the old v1 list id ${savedListId} saved in this step)` : '';
 		throw new Error(
-			`HubSpot list '${listId}'${saved} was not found. Pick the list again in the Contact List field, or use a list id from List Lists.`,
+			`HubSpot list '${listId}'${saved} was not found. Pick a list in the Contact List field, or pass the current id of an existing HubSpot contact list as text.`,
 		);
 	}
 	if (!isSuccess(response)) {

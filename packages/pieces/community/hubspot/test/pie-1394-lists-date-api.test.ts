@@ -195,7 +195,7 @@ describe('PIE-1394 lists on the date-based Lists API', () => {
 
     it('a text list id is used as the current list id and never remapped', async () => {
         const { requests } = mockHubspot({ handler: () => notFound() })
-        await expect(runAction({ action: hubSpotListsAddContactAction, listId: ' 7 ' })).rejects.toThrow("HubSpot list '7' was not found")
+        await expect(runAction({ action: hubSpotListsAddContactAction, listId: ' 7 ' })).rejects.toThrow("HubSpot list '7' was not found. Pick a list in the Contact List field, or pass the current id of an existing HubSpot contact list as text.")
         expect(requests.map((r) => r.path)).toEqual(['/crm/lists/2026-09/7'])
     })
 
