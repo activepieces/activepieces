@@ -8,6 +8,7 @@ import { removeContactFromListAction } from '../src/lib/actions/remove-contact-f
 import { staticListsDropdown } from '../src/lib/common/props'
 
 afterEach(() => {
+    vi.useRealTimers()
     vi.restoreAllMocks()
 })
 
@@ -248,5 +249,58 @@ describe('PIE-1394 lists on the date-based Lists API', () => {
         mockHubspot({ handler: standardHandler({ membership: ok({ recordsIdsAdded: [], recordIdsRemoved: ['501'], recordIdsMissing: [] }) }) })
         const output = await runAction({ action: removeContactFromListAction, listId: '11' })
         expect(output).toMatchObject({ listId: '11', updated: [501], discarded: [], invalidVids: [], invalidEmails: [] })
+    })
+
+    it('dropdown shows HubSpot status and message when the list search fails', async () => {
+        mockHubspot({ handler: () => ({ status: 403, body: { message: 'missing scope crm.lists.read' } }) })
+        await expect(staticListsDropdown.options({ auth: hubspotTestKit.testAuth }, { ...createMockActionContext({ propsValue: {} }), searchValue: undefined })).rejects.toThrow('HubSpot answered 403 while searching lists: missing scope crm.lists.read')
+    })
+
+    it('idmapping that answers without a list id fails as no mapping, and an idmapping error shows HubSpot status', async () => {
+        const empty = mockHubspot({ handler: (request) => request.path.endsWith('/idmapping') ? ok({ legacyListId: '7' }) : ok(CONTACT_LIST) })
+        await expect(runAction({ action: hubSpotListsAddContactAction, listId: 7 })).rejects.toThrow('HubSpot has no current list for the old (v1) list id 7')
+        expect(empty.requests.map((r) => r.path)).toEqual(['/crm/lists/2026-09/idmapping'])
+        vi.restoreAllMocks()
+        const denied = mockHubspot({ handler: (request) => request.path.endsWith('/idmapping') ? { status: 403, body: { message: 'missing scope' } } : ok(CONTACT_LIST) })
+        await expect(runAction({ action: hubSpotListsAddContactAction, listId: 7 })).rejects.toThrow('HubSpot answered 403 while looking up saved list id 7: missing scope')
+        expect(denied.requests.map((r) => r.path)).toEqual(['/crm/lists/2026-09/idmapping'])
+    })
+
+    it('a list read that fails with another status than 404 shows HubSpot status and changes nothing', async () => {
+        const { requests } = mockHubspot({ handler: (request) => request.path === '/crm/lists/2026-09/11' ? { status: 401, body: { message: 'expired token' } } : ok({ id: '501' }) })
+        await expect(runAction({ action: removeContactFromListAction, listId: '11' })).rejects.toThrow("HubSpot answered 401 while reading list '11': expired token")
+        expect(requests.map((r) => r.path)).toEqual(['/crm/lists/2026-09/11'])
+    })
+
+    it('a ten-second rate limit answer is retried after a wait, like the HubSpot client does', async () => {
+        vi.useFakeTimers()
+        let limited = true
+        const { requests } = mockHubspot({
+            handler: (request) => {
+                if (request.path.endsWith('/memberships/add') && limited) {
+                    limited = false
+                    return { status: 429, body: { policyName: 'TEN_SECONDLY_ROLLING', message: 'You have reached your ten_secondly_rolling limit.' } }
+                }
+                return standardHandler({ membership: ok({ recordsIdsAdded: ['501'], recordIdsRemoved: [], recordIdsMissing: [] }) })(request)
+            },
+        })
+        const run = runAction({ action: hubSpotListsAddContactAction, listId: '11' })
+        await vi.advanceTimersByTimeAsync(10_000)
+        await expect(run).resolves.toMatchObject({ updated: [501] })
+        expect(requests.filter((r) => r.path.endsWith('/memberships/add'))).toHaveLength(2)
+    })
+
+    it('a server error is retried twice and then reported, and a daily limit is not retried', async () => {
+        vi.useFakeTimers()
+        const failing = mockHubspot({ handler: (request) => request.path.endsWith('/memberships/remove') ? { status: 503, body: { message: 'unavailable' } } : standardHandler({ membership: ok({}) })(request) })
+        const run = runAction({ action: removeContactFromListAction, listId: '11' })
+        const outcome = expect(run).rejects.toThrow("HubSpot answered 503 while updating the members of list '11': unavailable")
+        await vi.advanceTimersByTimeAsync(1_000)
+        await outcome
+        expect(failing.requests.filter((r) => r.path.endsWith('/memberships/remove'))).toHaveLength(3)
+        vi.restoreAllMocks()
+        const daily = mockHubspot({ handler: (request) => request.path.endsWith('/memberships/remove') ? { status: 429, body: { policyName: 'DAILY', message: 'You have reached your daily limit.' } } : standardHandler({ membership: ok({}) })(request) })
+        await expect(runAction({ action: removeContactFromListAction, listId: '11' })).rejects.toThrow('HubSpot answered 429')
+        expect(daily.requests.filter((r) => r.path.endsWith('/memberships/remove'))).toHaveLength(1)
     })
 })

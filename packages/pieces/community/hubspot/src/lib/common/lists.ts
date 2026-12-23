@@ -15,9 +15,35 @@ async function sendListsRequest<T>({
 	qs?: Record<string, string>;
 	body?: unknown;
 }): Promise<{ status: number; body: T | undefined; text: string }> {
-	const response = await client.apiRequest({ method, path, qs, body });
-	const text = await response.text();
-	return { status: response.status, body: parseJson<T>({ text }), text };
+	for (let attempt = 1; ; attempt += 1) {
+		const response = await client.apiRequest({ method, path, qs, body });
+		const text = await response.text();
+		const parsed = parseJson<T>({ text });
+		const delay = retryDelayMs({ status: response.status, body: parsed, attempt });
+		if (delay === undefined) {
+			return { status: response.status, body: parsed, text };
+		}
+		await new Promise((resolve) => setTimeout(resolve, delay));
+	}
+}
+
+function retryDelayMs({ status, body, attempt }: { status: number; body: unknown; attempt: number }): number | undefined {
+	if (attempt >= RETRY_POLICY.maxAttempts) {
+		return undefined;
+	}
+	if (status >= 500 && status <= 599) {
+		return RETRY_POLICY.serverErrorMs * attempt;
+	}
+	if (status !== 429 || typeof body !== 'object' || body === null) {
+		return undefined;
+	}
+	if ('policyName' in body && body.policyName === 'TEN_SECONDLY_ROLLING') {
+		return RETRY_POLICY.tenSecondlyLimitMs * attempt;
+	}
+	if ('message' in body && body.message === 'You have reached your secondly limit.') {
+		return RETRY_POLICY.secondlyLimitMs * attempt;
+	}
+	return undefined;
 }
 
 function parseJson<T>({ text }: { text: string }): T | undefined {
@@ -207,6 +233,8 @@ function toLegacyMembershipOutput({
 const CONTACT_OBJECT_TYPE_ID = '0-1';
 
 const ERROR_TEXT_MAX_LENGTH = 500;
+
+const RETRY_POLICY = { maxAttempts: 3, serverErrorMs: 200, tenSecondlyLimitMs: 10_000, secondlyLimitMs: 1_000 };
 
 type MembershipOperation = 'add' | 'remove';
 
