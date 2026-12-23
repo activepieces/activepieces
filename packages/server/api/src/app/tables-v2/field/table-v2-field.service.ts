@@ -276,11 +276,14 @@ export const tableV2FieldService = {
     async delete({ projectId, tableExternalId, fieldExternalId }: DeleteParams): Promise<void> {
         const { error } = await tryCatch(() => transaction(async (manager) => {
             const table = await tableV2Service.lockOneByExternalIdOrThrow({ projectId, externalId: tableExternalId, manager })
-            const field = await fieldRepo(manager).findOneBy(nonSoftDeletedFields({ tableId: table.id, externalId: fieldExternalId }))
+            const fields = await tableV2FieldService.getAll({ tableId: table.id, manager })
+            const field = fields.find((candidate) => candidate.externalId === fieldExternalId)
             if (isNil(field)) {
                 throw fieldNotFound(fieldExternalId)
             }
             await fieldRepo(manager).update({ id: field.id, tableId: table.id }, { deleted: () => 'now()' })
+            const remainingFieldIds = fields.filter((candidate) => candidate.id !== field.id).map((candidate) => candidate.id)
+            await renumberFields({ manager, tableId: table.id, orderedFieldIds: remainingFieldIds })
         }))
         if (error !== null) {
             throw tableV2Errors.toTableV2Error({ error, duplicateMessage: 'A Field with this external id already exists in this Table.' })

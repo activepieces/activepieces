@@ -56,6 +56,17 @@ describe('Tables v2 undo support', () => {
             expect((await listFields(ctx)).map((field) => [field.externalId, field.position])).toEqual([['d', 0], ['c', 1]])
         })
 
+        it('puts the Fields back in their old order when several deletes are undone, last first', async () => {
+            const ctx = await setupFieldTable()
+            await ctx.delete('/v1/tables-v2/orders/fields/a', query(ctx))
+            await ctx.delete('/v1/tables-v2/orders/fields/b', query(ctx))
+
+            await ctx.post('/v1/tables-v2/orders/fields/b/restore', undefined, { query: query(ctx) })
+            await ctx.post('/v1/tables-v2/orders/fields/a/restore', undefined, { query: query(ctx) })
+
+            expect((await listFields(ctx)).map((field) => [field.externalId, field.position])).toEqual([['a', 0], ['b', 1], ['c', 2]])
+        })
+
         it('fails to restore an unknown Field or a Field that is not deleted', async () => {
             const ctx = await setupFieldTable()
 
@@ -111,7 +122,7 @@ describe('Tables v2 undo support', () => {
             const restored = await ctx.post('/v1/tables-v2/orders/fields/b/restore', undefined, { query: query(ctx) })
 
             expect(created.statusCode).toBe(StatusCodes.CREATED)
-            expect(created.json().position).toBe(3)
+            expect(created.json().position).toBe(2)
             expect(restored.statusCode).not.toBe(StatusCodes.OK)
             expect(restored.json().code).toBe(ErrorCode.VALIDATION)
         })

@@ -90,7 +90,7 @@ describe('Tables v2 routes', () => {
 
             expect(renamed.json()).toMatchObject({ externalId: 'c', name: 'Charlie', position: 0 })
             expect(deleted.statusCode).toBe(StatusCodes.NO_CONTENT)
-            expect(listed.json().map((field: { externalId: string, position: number }) => [field.externalId, field.position])).toEqual([['c', 0], ['b', 2]])
+            expect(listed.json().map((field: { externalId: string, position: number }) => [field.externalId, field.position])).toEqual([['c', 0], ['b', 1]])
         })
 
         it('sets, keeps and clears a Field description', async () => {
