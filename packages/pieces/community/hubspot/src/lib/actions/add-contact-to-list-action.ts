@@ -1,7 +1,7 @@
 import { staticListsDropdown } from '../common/props';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { getHubspotAccessToken, hubspotAuth } from '../auth';
-import { AuthenticationType, httpClient, HttpMethod } from '@activepieces/pieces-common';
+import { contactListMemberships } from '../common/lists';
 
 export const hubSpotListsAddContactAction = createAction({
 	auth: hubspotAuth,
@@ -38,19 +38,22 @@ export const hubSpotListsAddContactAction = createAction({
 
 	async run(context) {
 		const { listId, email } = context.propsValue;
-
-		const response = await httpClient.sendRequest({
-			method: HttpMethod.POST,
-			url: `https://api.hubapi.com/contacts/v1/lists/${listId}/add`,
-			body: {
-				emails: [email],
-			},
-			authentication: {
-				type: AuthenticationType.BEARER_TOKEN,
-				token: getHubspotAccessToken(context.auth),
-			},
-		})
-
-		return response.body;
+		const accessToken = getHubspotAccessToken(context.auth);
+		const contactId = await contactListMemberships.findContactIdByEmail({ accessToken, email });
+		if (contactId === undefined) {
+			throw new Error(`No contact with email '${email}' was found. Unable to add unknown contact to list.`);
+		}
+		const { listId: resolvedListId, result } = await contactListMemberships.updateContactListMemberships({
+			accessToken,
+			listId,
+			operation: 'add',
+			recordIds: [contactId],
+		});
+		return contactListMemberships.toLegacyMembershipOutput({
+			listId: resolvedListId,
+			requestedIds: [contactId],
+			changedIds: result.recordsIdsAdded,
+			result,
+		});
 	},
 });

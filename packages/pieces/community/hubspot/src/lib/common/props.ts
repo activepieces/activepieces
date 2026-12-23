@@ -22,6 +22,7 @@ import {
 	STANDARD_OBJECT_TYPES,
 } from './constants';
 import { Client } from '@hubspot/api-client';
+import { LISTS_API_BASE } from './lists';
 import { getHubspotAccessToken, HubspotAuthValue, hubspotAuth } from '../auth';
 
 const buildEmptyList = ({ placeholder }: { placeholder: string }) => {
@@ -740,38 +741,45 @@ export const staticListsDropdown = Property.Dropdown({
 			});
 		}
 
-		const options: DropdownOption<number>[] = [];
+		const options: DropdownOption<string>[] = [];
 
 		let offset = 0;
 		let hasMore = true;
+		let pages = 0;
 		do {
 			const request: HttpRequest = {
-				url: 'https://api.hubapi.com/contacts/v1/lists/static',
-				method: HttpMethod.GET,
+				url: `${LISTS_API_BASE}/search`,
+				method: HttpMethod.POST,
+				headers: { Accept: 'application/json' },
 				authentication: {
 					type: AuthenticationType.BEARER_TOKEN,
 					token: getHubspotAccessToken(auth),
 				},
-				queryParams: {
-					count: '100',
-					offset: offset.toString(),
+				body: {
+					count: 100,
+					offset,
+					processingTypes: ['MANUAL', 'SNAPSHOT'],
 				},
 			};
 			const response = await httpClient.sendRequest<{
-				total: number;
-				offset: number;
-				'has-more': boolean;
-				lists: Array<{ name: string; listId: number }>;
+				offset?: number;
+				hasMore?: boolean;
+				lists?: Array<{ name: string; listId: string | number; objectTypeId?: string }>;
 			}>(request);
 
-			for (const list of response.body.lists) {
+			for (const list of response.body.lists ?? []) {
+				if (list.objectTypeId !== '0-1') {
+					continue;
+				}
 				options.push({
 					label: list.name,
-					value: list.listId,
+					value: String(list.listId),
 				});
 			}
-			offset += 100;
-			hasMore = response.body['has-more'];
+			const nextOffset = response.body.offset;
+			pages += 1;
+			hasMore = response.body.hasMore === true && typeof nextOffset === 'number' && nextOffset > offset && pages < 100;
+			offset = typeof nextOffset === 'number' ? nextOffset : offset;
 		} while (hasMore);
 
 		return {

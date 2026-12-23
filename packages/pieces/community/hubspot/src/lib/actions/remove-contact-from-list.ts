@@ -1,9 +1,7 @@
 import { getHubspotAccessToken, hubspotAuth } from '../auth';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { staticListsDropdown } from '../common/props';
-import { HttpMethod } from '@activepieces/pieces-common';
-import { Client } from '@hubspot/api-client';
-import { FilterOperatorEnum, HubSpotAddContactsToListResponse } from '../common/types';
+import { contactListMemberships } from '../common/lists';
 
 export const removeContactFromListAction = createAction({
 	auth: hubspotAuth,
@@ -43,33 +41,29 @@ export const removeContactFromListAction = createAction({
 	},
 	async run(context) {
 		const { listId, email } = context.propsValue;
-
-		const client = new Client({ accessToken: getHubspotAccessToken(context.auth) });
-
-		const contact = await client.crm.contacts.searchApi.doSearch({
-			limit: 1,
-			filterGroups: [
-				{ filters: [{ propertyName: 'email', operator: FilterOperatorEnum.Eq, value: email }] },
-			],
-		});
-		if (contact.results.length === 0) {
+		const accessToken = getHubspotAccessToken(context.auth);
+		const contactId = await contactListMemberships.findContactIdByEmail({ accessToken, email });
+		if (contactId === undefined) {
 			throw new Error(
 				`No contact with email '${email}' was found. Unable to remove unknown contact from list.`,
 			);
 		}
-		const apiResponse = await client.apiRequest({
-			path: `/contacts/v1/lists/${listId}/remove`,
-			method: HttpMethod.POST,
-			body: { vids: [contact.results[0].id] },
-			defaultJson: true,
+		const { listId: resolvedListId, result } = await contactListMemberships.updateContactListMemberships({
+			accessToken,
+			listId,
+			operation: 'remove',
+			recordIds: [contactId],
 		});
-
-		const parsedResponse =(await apiResponse.json()) as HubSpotAddContactsToListResponse;
-		if(parsedResponse.updated.length === 0) {
+		if (result.recordIdsRemoved.length === 0) {
 			throw new Error(
 				`Contact with email '${email}' wasn't a member of list with id '${listId}'.`,
 			);
 		}
-        return parsedResponse;
+		return contactListMemberships.toLegacyMembershipOutput({
+			listId: resolvedListId,
+			requestedIds: [contactId],
+			changedIds: result.recordIdsRemoved,
+			result,
+		});
 	},
 });
