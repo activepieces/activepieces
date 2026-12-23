@@ -237,15 +237,18 @@ export async function getAllTasks({
   params,
   deadlineMs,
   startPageToken,
+  keepPagesOnTimeout = false,
 }: {
   auth: OAuth2PropertyValue;
   taskListId: string;
   params?: Record<string, string>;
   deadlineMs?: number;
   startPageToken?: string;
+  keepPagesOnTimeout?: boolean;
 }): Promise<{ tasks: Task[]; complete: boolean; nextPageToken?: string }> {
   const tasks: Task[] = [];
   let pageToken: string | undefined = startPageToken ? startPageToken : undefined;
+  let pages = 0;
   do {
     const remainingMs =
       deadlineMs === undefined ? REQUEST_TIMEOUT_MS : deadlineMs - Date.now();
@@ -272,11 +275,13 @@ export async function getAllTasks({
       request,
       deadlineGoverned,
       deadlineMs,
+      stopOnTimeout: keepPagesOnTimeout && pages > 0,
       timeoutMessage: `Google Tasks did not answer within ${REQUEST_TIMEOUT_MS / 1000} seconds. Try again.`,
     });
     if (sent === DEADLINE_REACHED) {
       return { tasks, complete: false, nextPageToken: pageToken };
     }
+    pages += 1;
     tasks.push(...(sent.body.items ?? []));
     pageToken = sent.body.nextPageToken;
   } while (pageToken);

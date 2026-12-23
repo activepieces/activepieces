@@ -117,15 +117,11 @@ export const newTaskTrigger = createTrigger({
     const mode = resolveRunOn({ value: context.propsValue.run_on });
     const list = context.propsValue.tasks_list;
     const assigned = context.propsValue.include_assigned === true;
-    const existing = context.isRepublish
-      ? parseState({ raw: await context.store.get(STATE_KEY) })
-      : null;
-    if (
-      existing &&
-      existing.mode === mode &&
-      existing.list === list &&
-      existing.assigned === assigned
-    ) {
+    const existing =
+      context.isRepublish === undefined
+        ? null
+        : parseState({ raw: await context.store.get(STATE_KEY) });
+    if (existing && sameConfig({ state: existing, mode, list, assigned })) {
       return;
     }
     const lastPollMs =
@@ -243,6 +239,7 @@ async function listScanPage({
       },
       deadlineMs,
       startPageToken: scan.pageToken,
+      keepPagesOnTimeout: true,
     });
   } catch (error) {
     if (scan.pageToken !== '' && error instanceof HttpError && error.response.status === 400) {
@@ -265,9 +262,7 @@ async function loadState({
 }): Promise<TriggerState | null> {
   const existing = parseState({ raw: await store.get(STATE_KEY) });
   if (existing) {
-    return existing.mode === mode && existing.list === list && existing.assigned === assigned
-      ? existing
-      : null;
+    return sameConfig({ state: existing, mode, list, assigned }) ? existing : null;
   }
   const legacyCursor = await store.get(LEGACY_CURSOR_KEY);
   if (mode === RUN_ON_NEW_AND_EDITED && isFiniteNumber(legacyCursor)) {
@@ -277,6 +272,20 @@ async function loadState({
     return migrated;
   }
   return null;
+}
+
+function sameConfig({
+  state,
+  mode,
+  list,
+  assigned,
+}: {
+  state: TriggerState;
+  mode: RunOn;
+  list: string;
+  assigned: boolean;
+}): boolean {
+  return state.mode === mode && state.list === list && state.assigned === assigned;
 }
 
 async function baselineState({
@@ -315,6 +324,7 @@ async function baselineState({
     taskListId: list,
     params: listParams({ mode, assigned }),
     deadlineMs,
+    keepPagesOnTimeout: true,
   });
   const startedAtMs = lastPollMs ?? now;
   return {
@@ -357,12 +367,16 @@ async function continueBaseline({
       params: listParams({ mode: RUN_ON_NEW_ONLY, assigned: state.assigned }),
       deadlineMs,
       startPageToken: pending.pageToken,
+      keepPagesOnTimeout: true,
     });
     return {
       ...state,
       seen: mergeSeen({
         seen: state.seen,
-        tasks: updatedUntil({ tasks: liveTasks({ tasks }), untilMs: pending.seenUntilMs }),
+        tasks: updatedUntil({
+          tasks: liveTasks({ tasks }),
+          untilMs: pending.seenUntilMs ?? pending.startedAtMs,
+        }),
       }),
       cursorMs: complete ? pending.startedAtMs : state.cursorMs,
       pending: complete ? null : { ...pending, pageToken: nextPageToken ?? pending.pageToken },
@@ -518,6 +532,7 @@ async function pruneSeen({
     taskListId: list,
     params: listParams({ mode: RUN_ON_NEW_ONLY, assigned }),
     deadlineMs,
+    keepPagesOnTimeout: true,
   });
   if (!complete) {
     return null;
