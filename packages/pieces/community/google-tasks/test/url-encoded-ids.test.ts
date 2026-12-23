@@ -34,6 +34,7 @@ const cases: { name: string, list: string, task: string, listPart: string, taskP
     { name: 'question mark', list: 'l?1', task: 'x?y=1', listPart: 'l%3F1', taskPart: 'x%3Fy%3D1' },
     { name: 'hash', list: 'l#1', task: 'x#y', listPart: 'l%231', taskPart: 'x%23y' },
     { name: 'normal id', list: 'MTIzNDU2Nzg5', task: 'dGFzay0x_AB-c', listPart: 'MTIzNDU2Nzg5', taskPart: 'dGFzay0x_AB-c' },
+    { name: 'mapped id with surrounding whitespace', list: ' MTIzNDU2Nzg5\t', task: 'dGFzay0x_AB-c \n', listPart: 'MTIzNDU2Nzg5', taskPart: 'dGFzay0x_AB-c' },
 ]
 
 describe('task list and task ids are URL-encoded in every request path', () => {

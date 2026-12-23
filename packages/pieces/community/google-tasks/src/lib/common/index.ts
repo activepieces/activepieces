@@ -201,7 +201,7 @@ export async function findTasks({
     const deadlineGoverned = pages > 0 && remainingMs <= REQUEST_TIMEOUT_MS;
     const request: HttpRequest = {
       method: HttpMethod.GET,
-      url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${encodeURIComponent(taskListId)}/tasks`,
+      url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${encodeURIComponent(taskListId.trim())}/tasks`,
       authentication: {
         type: AuthenticationType.BEARER_TOKEN,
         token: auth.access_token,
@@ -257,7 +257,7 @@ export async function getAllTasks({
     }
     const request: HttpRequest = {
       method: HttpMethod.GET,
-      url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${encodeURIComponent(taskListId)}/tasks`,
+      url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${encodeURIComponent(taskListId.trim())}/tasks`,
       authentication: {
         type: AuthenticationType.BEARER_TOKEN,
         token: auth.access_token,
@@ -336,7 +336,7 @@ export async function createTask(
 ) {
   const request: HttpRequest = {
     method: HttpMethod.POST,
-    url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${encodeURIComponent(taskListId)}/tasks`,
+    url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${encodeURIComponent(taskListId.trim())}/tasks`,
     authentication: {
       type: AuthenticationType.BEARER_TOKEN,
       token: authProp.access_token,

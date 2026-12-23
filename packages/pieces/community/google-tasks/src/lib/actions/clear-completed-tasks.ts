@@ -31,7 +31,7 @@ export const googleTasksClearCompletedTasksAction = createAction({
 
     await httpClient.sendRequest({
       method: HttpMethod.POST,
-      url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${encodeURIComponent(tasks_list)}/clear`,
+      url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${encodeURIComponent(tasks_list.trim())}/clear`,
       authentication: {
         type: AuthenticationType.BEARER_TOKEN,
         token: authProp.access_token,

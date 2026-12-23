@@ -104,7 +104,7 @@ export const googleTasksUpdateTaskAction = createAction({
 
     const response = await httpClient.sendRequest<Task>({
       method: HttpMethod.PATCH,
-      url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${encodeURIComponent(tasks_list)}/tasks/${encodeURIComponent(task_id)}`,
+      url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${encodeURIComponent(tasks_list.trim())}/tasks/${encodeURIComponent(task_id.trim())}`,
       authentication: {
         type: AuthenticationType.BEARER_TOKEN,
         token: auth.access_token,
