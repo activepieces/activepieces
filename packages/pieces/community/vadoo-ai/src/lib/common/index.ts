@@ -93,7 +93,8 @@ function topicDropdown() {
 
 function musicDropdown({ width }: { width: PropWidth }) {
   return listDropdown({
-    displayName: 'Background Music',
+    displayName: 'Music',
+    description: 'Plays in the background of the video.',
     width,
     path: 'get_background_music',
     items: 'background music',
