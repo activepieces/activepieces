@@ -15,27 +15,88 @@ export const DAY_HOURS = [
   'Noon',
   ...ELEVEN_HOURS.map((h) => h + 1 + ' pm'),
 ];
-export function validateHours(hours: number) {
-  if (!Number.isInteger(hours)) {
+export function validateHours(hours: unknown) {
+  const value = toInteger(hours);
+  if (value === null) {
     return 0;
   }
-  const hourOfTheDay = Math.min(Math.max(hours, 0), 23);
-  return hourOfTheDay;
+  return Math.min(Math.max(value, 0), 23);
 }
-export function validateWeekDays(days: number) {
-  if (!Number.isInteger(days)) {
+export function validateWeekDays(days: unknown) {
+  const value = toInteger(days);
+  if (value === null) {
     return 0;
   }
-  const dayOfTheWeek = Math.min(Math.max(0, days), 6);
-  return dayOfTheWeek;
-}
-export function validateMonthDays(days: number) {
-  if (!Number.isInteger(days)) {
+  if (value === 7) {
     return 0;
   }
-  const dayofTheMonth = Math.min(Math.max(0, days), 31);
-  return dayofTheMonth;
+  return Math.min(Math.max(0, value), 6);
 }
+export function validateMonthDays(days: unknown) {
+  const value = toInteger(days);
+  if (value === null) {
+    return 1;
+  }
+  return Math.min(Math.max(1, value), 31);
+}
+export function assertCronDateCanOccur(cronExpression: string) {
+  const fields = cronExpression.trim().split(/\s+/);
+  if (fields.length !== 5) {
+    return;
+  }
+  const [, , dayOfMonthField, monthField, dayOfWeekField] = fields;
+  if (dayOfWeekField !== '*' && dayOfWeekField !== '?') {
+    return;
+  }
+  const daysOfMonth = parseNumericField(dayOfMonthField);
+  const months = parseNumericField(monthField);
+  if (daysOfMonth === null || months === null) {
+    return;
+  }
+  if (months.some((month) => month < 1 || month > 12)) {
+    return;
+  }
+  const earliestDay = Math.min(...daysOfMonth);
+  const canOccur = months.some(
+    (month) => earliestDay <= MAX_DAYS_IN_MONTH[month - 1],
+  );
+  if (!canOccur) {
+    throw new Error(
+      `Cron expression "${cronExpression}" never fires: day ${daysOfMonth.join(
+        ',',
+      )} does not exist in month ${months.join(
+        ',',
+      )}. Pick a day that exists in at least one of the chosen months.`,
+    );
+  }
+}
+function toInteger(input: unknown): number | null {
+  const value =
+    typeof input === 'string' && input.trim() !== '' ? Number(input) : input;
+  if (typeof value !== 'number' || !Number.isInteger(value)) {
+    return null;
+  }
+  return value;
+}
+function parseNumericField(field: string): number[] | null {
+  const values: number[] = [];
+  for (const part of field.split(',')) {
+    const range = /^(\d+)(?:-(\d+))?$/.exec(part);
+    if (!range) {
+      return null;
+    }
+    const start = Number(range[1]);
+    const end = range[2] === undefined ? start : Number(range[2]);
+    if (end < start || end > 31) {
+      return null;
+    }
+    for (let value = start; value <= end; value++) {
+      values.push(value);
+    }
+  }
+  return values;
+}
+const MAX_DAYS_IN_MONTH = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
 function utcOffset({ timeZone, date }: { timeZone: string; date: Date }) {
   const name = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longOffset' })
