@@ -20,7 +20,7 @@ export const googleTasksDeleteTaskAction = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Delete a task by id. Idempotent — deleting an already-removed task succeeds (converges to absent); a task list id that does not exist fails with an error naming it. Deleting a task assigned from Google Docs or a Chat space (assignmentInfo set in Find Tasks) also deletes the original task in that Doc or space.',
+      'Delete a task by id. Idempotent — deleting an already-removed task succeeds (converges to absent); a task list id that does not exist fails with an error naming it. Pass the list the task is in (tasks_list from the Find Tasks call that returned it): with another existing list Google answers not found, the step returns alreadyAbsent true and the task stays in its own list. Deleting a task assigned from Google Docs or a Chat space (assignmentInfo set in Find Tasks) also deletes the original task in that Doc or space.',
     idempotent: true,
   },
   outputSchema: googleTasksDeleteTaskOutputSchema,
