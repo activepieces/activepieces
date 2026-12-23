@@ -3,6 +3,7 @@ import { OAuth2PropertyValue } from '@activepieces/pieces-framework';
 import {
   HttpMethod,
   AuthenticationType,
+  HttpError,
   httpClient,
 } from '@activepieces/pieces-common';
 import { googleTasksCommon } from '../common';
@@ -19,7 +20,7 @@ export const googleTasksDeleteTaskAction = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Delete a task by id. Idempotent — deleting an already-removed task succeeds (converges to absent). Deleting a task assigned from Google Docs or a Chat space (assignmentInfo set in Find Tasks) also deletes the original task in that Doc or space.',
+      'Delete a task by id. Idempotent — deleting an already-removed task succeeds (converges to absent); a task list id that does not exist fails with an error naming it. Deleting a task assigned from Google Docs or a Chat space (assignmentInfo set in Find Tasks) also deletes the original task in that Doc or space.',
     idempotent: true,
   },
   outputSchema: googleTasksDeleteTaskOutputSchema,
@@ -45,14 +46,45 @@ export const googleTasksDeleteTaskAction = createAction({
           token: authProp.access_token,
         },
       });
-    } catch (error: any) {
-      // Treat 404 as success — the task is already absent (idempotent convergence)
-      if (error?.response?.status === 404 || error?.status === 404) {
-        return { deleted: true, alreadyAbsent: true };
+    } catch (error) {
+      if (!isNotFound({ error })) {
+        throw error;
       }
-      throw error;
+      await assertListExists({ auth: authProp, taskListId: tasks_list });
+      return { deleted: true, alreadyAbsent: true };
     }
 
     return { deleted: true, alreadyAbsent: false };
   },
 });
+
+async function assertListExists({
+  auth,
+  taskListId,
+}: {
+  auth: OAuth2PropertyValue;
+  taskListId: string;
+}): Promise<void> {
+  try {
+    await httpClient.sendRequest({
+      method: HttpMethod.GET,
+      url: `${googleTasksCommon.baseUrl}/tasks/v1/users/@me/lists/${encodeURIComponent(taskListId)}`,
+      authentication: {
+        type: AuthenticationType.BEARER_TOKEN,
+        token: auth.access_token,
+      },
+    });
+  } catch (error) {
+    if (isNotFound({ error })) {
+      throw new Error(
+        `Task list "${taskListId}" was not found in this Google account. Choose a task list from the dropdown or get its id from List Task Lists.`,
+        { cause: error },
+      );
+    }
+    throw error;
+  }
+}
+
+function isNotFound({ error }: { error: unknown }): boolean {
+  return error instanceof HttpError && error.response.status === 404;
+}
