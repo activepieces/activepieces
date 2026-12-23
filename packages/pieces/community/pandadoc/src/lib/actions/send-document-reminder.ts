@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { pandadocAuth } from '../common/auth';
 import { pandadocApi } from '../common/api';
-import { pandadocAiProps } from '../common/ai-props';
+import { pandadocProps } from '../common/props';
 import { pandadocInputs } from '../common/inputs';
 import { pandadocSchemas } from '../common/schemas';
 
@@ -18,11 +18,15 @@ export const sendDocumentReminder = createAction({
     idempotent: false,
   },
   props: {
-    document_id: pandadocAiProps.documentId(),
-    recipient_ids: Property.Array({ displayName: 'Recipient IDs', description: 'Leave empty to remind all pending recipients.', required: false }),
-    subject: Property.ShortText({ displayName: 'Email Subject', required: false }),
+    document_id: pandadocProps.documentId(),
+    recipient_ids: Property.Array({ displayName: 'Recipient IDs', description: 'From Get Document. Empty: everyone who has not finished.', required: false }),
+    subject: Property.ShortText({ displayName: 'Email Subject', placeholder: 'Reminder: please sign', required: false }),
     message: Property.LongText({ displayName: 'Email Message', required: false }),
   },
+  propertyGroups: [
+    { key: 'document', display: 'section', label: 'Document', icon: 'file', props: ['document_id', 'recipient_ids'] },
+    { key: 'email', display: 'section', label: 'Email', icon: 'send', props: ['subject', 'message'] },
+  ],
   outputSchema: pandadocSchemas['reminder'],
   async run({ auth, propsValue }) {
     const apiKey = auth.secret_text;

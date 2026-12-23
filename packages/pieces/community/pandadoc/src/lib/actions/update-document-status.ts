@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { pandadocAuth } from '../common/auth';
 import { pandadocApi } from '../common/api';
-import { pandadocAiProps } from '../common/ai-props';
+import { pandadocProps } from '../common/props';
 import { pandadocInputs } from '../common/inputs';
 import { pandadocSchemas } from '../common/schemas';
 
@@ -18,22 +18,28 @@ export const updateDocumentStatus = createAction({
     idempotent: true,
   },
   props: {
-    document_id: pandadocAiProps.documentId(),
+    document_id: pandadocProps.documentId(),
     status: Property.StaticDropdown({
       displayName: 'New Status',
+      description: 'Paid needs a payment app connected in PandaDoc.',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { label: 'Completed', value: 2 },
-          { label: 'Paid', value: 10 },
-          { label: 'Voided', value: 11 },
-          { label: 'Declined', value: 12 },
+          { label: 'Completed', value: 2, description: 'All done', icon: 'file' },
+          { label: 'Paid', value: 10, description: 'Payment made', icon: 'tag' },
+          { label: 'Voided', value: 11, description: 'Expired', icon: 'blank' },
+          { label: 'Declined', value: 12, description: 'Turned down', icon: 'reply' },
         ],
       },
     }),
     note: Property.LongText({ displayName: 'Private Note', required: false }),
-    notify_recipients: Property.Checkbox({ displayName: 'Notify Recipients', required: false, defaultValue: false }),
+    notify_recipients: Property.Checkbox({ displayName: 'Notify Recipients', description: 'Emails all recipients about the change.', required: false, defaultValue: false }),
   },
+  propertyGroups: [
+    { key: 'document', display: 'section', label: 'Document', icon: 'file', props: ['document_id', 'status'] },
+    { key: 'note', display: 'section', label: 'Note and Notification', icon: 'text', props: ['note', 'notify_recipients'] },
+  ],
   outputSchema: pandadocSchemas['statusChange'],
   async run({ auth, propsValue }) {
     const apiKey = auth.secret_text;

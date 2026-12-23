@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, Property, MarkdownVariant } from '@activepieces/pieces-framework';
 import { pandadocAuth } from '../common/auth';
 import { pandadocApi } from '../common/api';
 import { pandadocFiles } from '../common/files';
@@ -19,22 +19,32 @@ export const createAttachment = createAction({
   },
   props: {
     document_id: documentDropdown,
+    file_note: Property.MarkDown({
+      value: 'Add a **File** or a **File URL**. The file is used if both are set.',
+      variant: MarkdownVariant.INFO,
+    }),
     source: Property.ShortText({
       displayName: 'File URL',
-      description: 'Public URL of the file to attach. Leave empty when you use the File field instead.',
+      description: 'Public HTTPS link to the file to attach.',
       required: false,
+      placeholder: 'https://example.com/terms.pdf',
     }),
     file: Property.File({
       displayName: 'File',
-      description: 'A file from a previous step to attach. Used instead of the File URL when both are set.',
+      description: 'File from an earlier step.',
       required: false,
     }),
     name: Property.ShortText({
       displayName: 'Attachment Name',
-      description: 'Optional name to set for the uploaded file.',
+      description: 'The name shown in PandaDoc.',
       required: false,
+      placeholder: 'Terms and Conditions',
     }),
   },
+  propertyGroups: [
+    { key: 'document', display: 'section', label: 'Document', icon: 'file', props: ['document_id'] },
+    { key: 'attachment', display: 'section', label: 'Attachment', icon: 'paperclip', props: ['file_note', 'file', 'source', 'name'] },
+  ],
   outputSchema: pandadocSchemas['rawAttachment'],
   async run({ auth, propsValue }) {
     return pandadocApi.createAttachmentRaw({

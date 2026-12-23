@@ -20,6 +20,9 @@ export const getDocumentAttachments = createAction({
     document_id: documentDropdown,
     attachment_id: documentAttachmentDropdown,
   },
+  propertyGroups: [
+    { key: 'attachment', display: 'section', label: 'Attachment', icon: 'paperclip', props: ['document_id', 'attachment_id'] },
+  ],
   outputSchema: pandadocSchemas['rawAttachment'],
   async run({ auth, propsValue }) {
     return pandadocApi.getAttachmentRaw({

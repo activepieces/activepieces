@@ -16,7 +16,7 @@ export const findContacts = createAction({
     idempotent: true,
   },
   props: {
-    email: Property.ShortText({ displayName: 'Email', description: 'Exact email to match. Leave empty to list all contacts.', required: false }),
+    email: Property.ShortText({ displayName: 'Email', description: 'Exact match. Empty: all contacts.', placeholder: 'jane@example.com', required: false }),
   },
   outputSchema: pandadocSchemas['contactList'],
   async run({ auth, propsValue }) {

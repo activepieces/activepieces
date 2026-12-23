@@ -1,6 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { pandadocAuth } from '../common/auth';
 import { pandadocApi } from '../common/api';
+import { pandadocProps } from '../common/props';
 import { PandaDocQuery } from '../common/client';
 import { metadataQuery, pandadocInputs } from '../common/inputs';
 import { pandadocSchemas } from '../common/schemas';
@@ -19,7 +20,7 @@ export const findDocument = createAction({
   auth: pandadocAuth,
   name: 'findDocument',
   classification: 'SEARCH',
-  displayName: 'Find Document(s)',
+  displayName: 'Find Documents',
   description: 'Finds documents using filters such as name, status, template, folder, contact and dates.',
   audience: 'human',
   aiMetadata: {
@@ -27,62 +28,68 @@ export const findDocument = createAction({
     idempotent: true,
   },
   props: {
-    q: Property.ShortText({ displayName: 'Search Query', description: 'Search documents by name or reference number', required: false }),
-    id: Property.ShortText({ displayName: 'Document ID', description: 'Search for document by its specific ID', required: false }),
+    q: Property.ShortText({ displayName: 'Search Text', description: 'Matches the document name or reference number.', required: false }),
+    id: Property.ShortText({ displayName: 'Document ID', description: 'Only the document with this ID.', required: false }),
     status: Property.StaticDropdown({
       displayName: 'Status',
-      description: 'Filter documents by status',
+      description: 'Only documents with this status.',
       required: false,
       options: { options: DOCUMENT_STATUS_OPTIONS },
     }),
     status__ne: Property.StaticDropdown({
       displayName: 'Exclude Status',
-      description: 'Exclude documents with this status',
+      description: 'Leave out documents with this status.',
       required: false,
       options: { options: DOCUMENT_STATUS_OPTIONS },
     }),
     template_id: templateFilterSingleDropdown,
     form_id: formDropdown,
-    folder_uuid: folderDropdown,
+    folder_uuid: { ...folderDropdown, description: 'Only documents in this folder. Lists top-level folders only.' },
     contact_id: contactDropdown,
     membership_id: memberDropdown,
-    tag: tagDropdown,
+    tag: { ...tagDropdown, description: 'Only documents with this tag.' },
     custom_tag: customTagInput,
-    created_from: Property.DateTime({ displayName: 'Created From', description: 'Include only documents created on or after this date', required: false }),
-    created_to: Property.DateTime({ displayName: 'Created To', description: 'Include only documents created before this date', required: false }),
-    completed_from: Property.DateTime({ displayName: 'Completed From', description: 'Include only documents completed on or after this date', required: false }),
-    completed_to: Property.DateTime({ displayName: 'Completed To', description: 'Include only documents completed before this date', required: false }),
-    modified_from: Property.DateTime({ displayName: 'Modified From', description: 'Include only documents modified on or after this date', required: false }),
-    modified_to: Property.DateTime({ displayName: 'Modified To', description: 'Include only documents modified before this date', required: false }),
+    created_from: Property.DateTime({ displayName: 'Created From', description: 'On or after this time.', required: false, width: 'half', placeholder: '2026-01-31' }),
+    created_to: Property.DateTime({ displayName: 'Created To', description: 'Before this time.', required: false, width: 'half', placeholder: '2026-01-31' }),
+    completed_from: Property.DateTime({ displayName: 'Completed From', description: 'On or after this time.', required: false, width: 'half', placeholder: '2026-01-31' }),
+    completed_to: Property.DateTime({ displayName: 'Completed To', description: 'Before this time.', required: false, width: 'half', placeholder: '2026-01-31' }),
+    modified_from: Property.DateTime({ displayName: 'Modified From', description: 'On or after this time.', required: false, width: 'half', placeholder: '2026-01-31' }),
+    modified_to: Property.DateTime({ displayName: 'Modified To', description: 'Before this time.', required: false, width: 'half', placeholder: '2026-01-31' }),
     deleted: Property.Checkbox({
       displayName: 'Only Deleted Documents',
-      description: 'When on, returns only deleted documents instead of active ones.',
+      description: 'Returns deleted documents instead of active ones.',
       required: false,
     }),
-    count: Property.Number({ displayName: 'Results Count', description: 'Number of documents to return (default: 50, max: 100)', required: false }),
-    page: Property.Number({ displayName: 'Page Number', description: 'Page number for pagination (starts with 1)', required: false }),
+    count: pandadocProps.resultsPerPage(),
+    page: pandadocProps.page(),
     order_by: Property.StaticDropdown({
       displayName: 'Order By',
-      description: 'Sort results by field',
       required: false,
       options: {
         options: [
           { label: 'Date Status Changed (default)', value: 'date_status_changed' },
-          { label: 'Date Created (ascending)', value: 'date_created' },
-          { label: 'Date Created (descending)', value: '-date_created' },
-          { label: 'Date Modified (ascending)', value: 'date_modified' },
-          { label: 'Date Modified (descending)', value: '-date_modified' },
-          { label: 'Name (ascending)', value: 'name' },
-          { label: 'Name (descending)', value: '-name' },
+          { label: 'Date Created (oldest first)', value: 'date_created' },
+          { label: 'Date Created (newest first)', value: '-date_created' },
+          { label: 'Date Modified (oldest first)', value: 'date_modified' },
+          { label: 'Date Modified (newest first)', value: '-date_modified' },
+          { label: 'Name (A to Z)', value: 'name' },
+          { label: 'Name (Z to A)', value: '-name' },
         ],
       },
     }),
     metadata: Property.Object({
       displayName: 'Metadata Filters',
-      description: 'Filter by metadata key-value pairs. Use format: {"key": "value"}',
+      description: 'Only documents with these metadata keys and values.',
       required: false,
+      advanced: true,
     }),
   },
+  propertyGroups: [
+    { key: 'search', display: 'section', label: 'Search', icon: 'filter', props: ['q', 'id', 'status', 'status__ne'] },
+    { key: 'related_to', display: 'section', label: 'Related To', icon: 'file', props: ['template_id', 'form_id', 'folder_uuid', 'contact_id', 'membership_id', 'tag', 'custom_tag'] },
+    { key: 'dates', display: 'section', label: 'Dates', icon: 'calendar', props: ['created_from', 'created_to', 'completed_from', 'completed_to', 'modified_from', 'modified_to'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['order_by', 'deleted', 'count', 'page'] },
+  ],
   outputSchema: pandadocSchemas['rawFindDocuments'],
   async run({ auth, propsValue }) {
     const query: PandaDocQuery = {
@@ -103,7 +110,7 @@ export const findDocument = createAction({
       modified_from: pandadocInputs.optionalString(propsValue.modified_from),
       modified_to: pandadocInputs.optionalString(propsValue.modified_to),
       deleted: propsValue.deleted === true ? true : undefined,
-      count: pandadocInputs.boundedCount({ value: propsValue.count, label: 'Results Count' }),
+      count: pandadocInputs.boundedCount({ value: propsValue.count, label: 'Results per Page' }),
       page: pandadocInputs.positivePage(propsValue.page),
       order_by: pandadocInputs.optionalString(propsValue.order_by),
       ...metadataQuery(propsValue.metadata),

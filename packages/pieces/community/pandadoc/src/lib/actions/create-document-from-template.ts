@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, Property, MarkdownVariant } from '@activepieces/pieces-framework';
 import { pandadocAuth } from '../common/auth';
 import { pandadocApi } from '../common/api';
 import { pandadocInputs } from '../common/inputs';
@@ -29,37 +29,41 @@ export const createDocumentFromTemplate = createAction({
     template_uuid: templateDropdown,
     name: Property.ShortText({
       displayName: 'Document Name',
-      description: 'Name the document you are creating',
       required: true,
+      placeholder: 'Proposal for Acme',
     }),
     recipients: Property.Array({
       displayName: 'Recipients',
-      description: 'People who will receive the document. Use the role names defined in the template so they get the right fields.',
+      description: 'Each recipient needs an email or a phone number.',
       required: true,
       properties: {
-        email: Property.ShortText({ displayName: 'Email', description: 'Recipient email address', required: false }),
-        phone: Property.ShortText({ displayName: 'Phone', description: 'Recipient phone number', required: false }),
+        email: Property.ShortText({ displayName: 'Email', required: false, placeholder: 'jane@example.com' }),
+        phone: Property.ShortText({ displayName: 'Phone', required: false, placeholder: '+14155550123' }),
         first_name: Property.ShortText({ displayName: 'First Name', required: false }),
         last_name: Property.ShortText({ displayName: 'Last Name', required: false }),
         role: recipientRoleDropdown,
         custom_role: customRecipientRoleInput,
-        signing_order: Property.Number({ displayName: 'Signing Order', description: 'Set a signing order for recipient', required: false }),
+        signing_order: Property.Number({ displayName: 'Signing Order', description: 'Lower numbers sign first.', required: false }),
       },
+    }),
+    fields_note: Property.MarkDown({
+      value: 'Template fields left empty keep the template default.',
+      variant: MarkdownVariant.INFO,
     }),
     fields: templateFields,
     tokens: Property.Array({
-      displayName: 'Variables/Tokens',
-      description: 'Pass values for the variables in the template',
+      displayName: 'Variables',
+      description: 'Values for the variables in the template.',
       required: false,
       properties: {
-        name: Property.ShortText({ displayName: 'Variable Name', required: true }),
+        name: Property.ShortText({ displayName: 'Variable Name', required: true, placeholder: 'Client.Company' }),
         value: Property.ShortText({ displayName: 'Variable Value', required: true }),
       },
     }),
-    folder_uuid: folderDropdown,
+    folder_uuid: { ...folderDropdown, description: 'Lists top-level folders only.' },
     tags: Property.Array({
       displayName: 'Tags',
-      description: 'Tag the document for filtering and organization',
+      description: 'Used to filter documents in PandaDoc.',
       required: false,
       properties: {
         tag: tagDropdown,
@@ -68,17 +72,22 @@ export const createDocumentFromTemplate = createAction({
     }),
     metadata: Property.Object({
       displayName: 'Metadata',
-      description: 'Additional data in key-value format to associate with document',
+      description: 'Extra keys and values to store with the document.',
       required: false,
     }),
     wait_until_ready: Property.Checkbox({
       displayName: 'Wait Until Ready to Send',
-      description:
-        'PandaDoc prepares new documents in the background. Turn this on to wait (up to 90 seconds) until the document is in draft, so a following Send Document step does not fail.',
+      description: 'Waits until a Send Document step can follow. Fails after 90 seconds.',
       required: false,
       defaultValue: false,
     }),
   },
+  propertyGroups: [
+    { key: 'document', display: 'section', label: 'Document', icon: 'file', props: ['template_uuid', 'name'] },
+    { key: 'recipients', display: 'section', label: 'Recipients', icon: 'users', props: ['recipients'] },
+    { key: 'template_values', display: 'section', label: 'Template Values', icon: 'text', props: ['fields_note', 'fields', 'tokens'] },
+    { key: 'organize', display: 'section', label: 'Organize', icon: 'tag', props: ['folder_uuid', 'tags', 'metadata'] },
+  ],
   outputSchema: pandadocSchemas['rawCreatedDocument'],
   async run({ auth, propsValue }) {
     const fields = pandadocInputs.fieldValues(propsValue.fields);

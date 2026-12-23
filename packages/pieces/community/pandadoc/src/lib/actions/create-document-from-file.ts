@@ -1,7 +1,7 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, Property, MarkdownVariant } from '@activepieces/pieces-framework';
 import { pandadocAuth } from '../common/auth';
 import { pandadocApi } from '../common/api';
-import { pandadocAiProps } from '../common/ai-props';
+import { pandadocProps } from '../common/props';
 import { pandadocFiles } from '../common/files';
 import { pandadocInputs } from '../common/inputs';
 import { pandadocSchemas } from '../common/schemas';
@@ -11,7 +11,7 @@ export const createDocumentFromFile = createAction({
   name: 'create_document_from_file',
   classification: 'WRITE',
   displayName: 'Create Document from File',
-  description: 'Creates a document from a PDF (or DOCX) file or a public file URL.',
+  description: 'Creates a document from a PDF or DOCX file, or a public link to a PDF.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -19,22 +19,32 @@ export const createDocumentFromFile = createAction({
     idempotent: false,
   },
   props: {
-    name: Property.ShortText({ displayName: 'Document Name', required: true }),
-    file: Property.File({ displayName: 'File', description: 'A PDF or DOCX file. Used instead of File URL when both are set.', required: false }),
-    url: Property.ShortText({ displayName: 'File URL', description: 'Public URL of a PDF or DOCX file.', required: false }),
-    recipients: pandadocAiProps.recipients({ required: true }),
-    fields: pandadocAiProps.fieldValues(),
+    name: Property.ShortText({ displayName: 'Document Name', required: true, placeholder: 'Proposal for Acme' }),
+    file_note: Property.MarkDown({
+      value: 'Add a **File** or a **File URL**. The file is used if both are set.',
+      variant: MarkdownVariant.INFO,
+    }),
+    file: Property.File({ displayName: 'File', description: 'PDF or DOCX from an earlier step.', required: false }),
+    url: Property.ShortText({ displayName: 'File URL', description: 'Public HTTPS link to a PDF file.', required: false, placeholder: 'https://example.com/proposal.pdf' }),
+    recipients: pandadocProps.recipients(),
+    fields: pandadocProps.fieldValues(),
     parse_form_fields: Property.Checkbox({
       displayName: 'Parse Form Fields',
-      description: 'Turn on for PDFs with fillable form fields; leave off for PDFs with PandaDoc field tags.',
+      description: 'On for PDFs with fillable fields, off for PandaDoc field tags.',
       required: false,
       defaultValue: false,
     }),
-    folder_id: Property.ShortText({ displayName: 'Folder ID', required: false }),
-    tags: Property.Array({ displayName: 'Tags', required: false }),
-    metadata: Property.Object({ displayName: 'Metadata', required: false }),
-    wait_until_ready: pandadocAiProps.waitUntilReady(),
+    folder_id: Property.ShortText({ displayName: 'Folder ID', description: 'From List Document Folders.', required: false }),
+    tags: Property.Array({ displayName: 'Tags', description: 'Used to filter documents in PandaDoc.', required: false }),
+    metadata: Property.Object({ displayName: 'Metadata', description: 'Extra keys and values to store with the document.', required: false }),
+    wait_until_ready: pandadocProps.waitUntilReady(),
   },
+  propertyGroups: [
+    { key: 'document', display: 'section', label: 'Document', icon: 'file', props: ['name', 'file_note', 'file', 'url'] },
+    { key: 'recipients', display: 'section', label: 'Recipients', icon: 'users', props: ['recipients'] },
+    { key: 'fields', display: 'section', label: 'Fields', icon: 'text', props: ['fields', 'parse_form_fields'] },
+    { key: 'organize', display: 'section', label: 'Organize', icon: 'tag', props: ['folder_id', 'tags', 'metadata'] },
+  ],
   outputSchema: pandadocSchemas['createdDocument'],
   async run({ auth, propsValue }) {
     const fields = pandadocInputs.fieldValues(propsValue.fields);
