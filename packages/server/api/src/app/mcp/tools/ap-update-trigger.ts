@@ -1,4 +1,4 @@
-import { isNil, Permission } from '@activepieces/core-utils'
+import { isNil, Permission, tryCatch } from '@activepieces/core-utils'
 import { FlowOperationRequest, FlowOperationType, FlowTriggerType, McpToolContext, McpToolDefinition, PieceTrigger } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { z } from 'zod'
@@ -70,10 +70,11 @@ export const apUpdateTriggerTool = ({ mcp, userId }: McpToolContext, log: Fastif
                 ...(rewritten.input ?? {}),
                 ...(auth !== undefined && { auth: `{{connections['${auth}']}}` }),
             }
-            const { input, error: unknownPropsError } = await mcpUtils.keepKnownInputProps({ pieceName: resolvedPieceName, pieceVersion, componentName: triggerName, componentType: 'trigger', input: { ...(existingPieceSettings?.input ?? {}), ...callerInput }, callerInput, platformId: project.platformId, log })
+            const { input: knownInput, error: unknownPropsError } = await mcpUtils.keepKnownInputProps({ pieceName: resolvedPieceName, pieceVersion, componentName: triggerName, componentType: 'trigger', input: { ...(existingPieceSettings?.input ?? {}), ...callerInput }, callerInput, platformId: project.platformId, log })
             if (unknownPropsError) {
                 return unknownPropsError
             }
+            const input = await fillRequiredTriggerDefaults({ pieceName: resolvedPieceName, pieceVersion, triggerName, input: knownInput, platformId: project.platformId, log })
 
             const triggerPayload = {
                 name: flow.version.trigger.name,
@@ -135,6 +136,22 @@ export const apUpdateTriggerTool = ({ mcp, userId }: McpToolContext, log: Fastif
             }
         },
     }
+}
+
+async function fillRequiredTriggerDefaults({ pieceName, pieceVersion, triggerName, input, platformId, log }: {
+    pieceName: string
+    pieceVersion: string
+    triggerName: string
+    input: Record<string, unknown>
+    platformId: string
+    log: FastifyBaseLogger
+}): Promise<Record<string, unknown>> {
+    const { data: piece, error } = await tryCatch(() => pieceMetadataService(log).getOrThrow({ platformId, name: pieceName, version: pieceVersion }))
+    if (error) {
+        return input
+    }
+    const trigger = piece.triggers[triggerName]
+    return isNil(trigger) ? input : mcpUtils.fillRequiredDefaults({ props: trigger.props, input })
 }
 
 async function diagnoseMissingTriggerInputs({ pieceName, pieceVersion, triggerName, input, platformId, log }: {

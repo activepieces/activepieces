@@ -846,15 +846,12 @@ describe('mcpUtils required props with a defaultValue', () => {
         range: { type: PropertyType.SHORT_TEXT, displayName: 'Range', required: true },
     }
 
-    it('does not report an omitted required prop with a default as missing', () => {
-        const diagnosis = mcpUtils.diagnosePieceProps({ props, input: { range: 'A1:B2' }, pieceAuth: undefined, requireAuth: false, componentType: 'action' })
-        expect(diagnosis.missing).toEqual([])
-    })
-
-    it('still reports an omitted required prop without a default as missing', () => {
-        const diagnosis = mcpUtils.diagnosePieceProps({ props, input: {}, pieceAuth: undefined, requireAuth: false, componentType: 'action' })
-        expect(diagnosis.missing).toHaveLength(1)
-        expect(diagnosis.missing[0]).toContain('range')
+    it.each([
+        { name: 'omitted required props with a default are not missing', input: { range: 'A1:B2' }, missing: [] },
+        { name: 'an omitted required prop without a default is still missing', input: {}, missing: ['range'] },
+    ])('$name', ({ input, missing }) => {
+        const diagnosis = mcpUtils.diagnosePieceProps({ props, input, pieceAuth: undefined, requireAuth: false, componentType: 'action' })
+        expect(diagnosis.missing.map((entry) => entry.split(' ')[0])).toEqual(missing)
     })
 
     it('fills the default for an omitted required prop and never overwrites a provided value', () => {

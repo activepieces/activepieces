@@ -152,7 +152,8 @@ function fillRequiredDefaults({ props, input }: { props: PiecePropertyMap, input
     return { ...input, ...defaults }
 }
 
-function diagnosePieceProps({ props, input, pieceAuth, requireAuth, componentType }: DiagnosePiecePropsParams): DiagnosisResult {
+function diagnosePieceProps({ props, input: rawInput, pieceAuth, requireAuth, componentType }: DiagnosePiecePropsParams): DiagnosisResult {
+    const input = fillRequiredDefaults({ props, input: rawInput })
     const missing: string[] = []
     const uiRequired: string[] = []
     const invalidEnums: string[] = []
@@ -170,7 +171,7 @@ function diagnosePieceProps({ props, input, pieceAuth, requireAuth, componentTyp
         allProps.push(`${propName} (${prop.type}${prop.required ? ', required' : ''}${optionsHint})`)
         const value = input[propName]
         const valueProvided = isValueProvided(value)
-        if (prop.required && !valueProvided && !(value === undefined && !isNil(prop.defaultValue))) {
+        if (prop.required && !valueProvided) {
             const descriptionHint = prop.description ? ` — ${prop.description}` : ''
             if (RESOLVABLE_PROP_TYPES.has(prop.type)) {
                 uiRequired.push(`${propName} (${prop.displayName})${descriptionHint}`)
