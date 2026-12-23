@@ -9,13 +9,18 @@ function taskProps({ titleRequired }: { titleRequired: boolean }) {
       ? Property.ShortText({ displayName: 'Title', required: true })
       : Property.ShortText({ displayName: 'Title', required: false }),
     description: Property.LongText({ displayName: 'Description', required: false }),
-    status: ninjapipeProps.staticDropdown({ displayName: 'Status', description: 'Task status.', values: TASK_STATUSES }),
-    priority: ninjapipeProps.staticDropdown({ displayName: 'Priority', description: 'Task priority.', values: TASK_PRIORITIES }),
+    status: ninjapipeProps.staticDropdown({ displayName: 'Status', values: TASK_STATUSES, width: 'half' }),
+    priority: ninjapipeProps.staticDropdown({ displayName: 'Priority', values: TASK_PRIORITIES, width: 'half' }),
     assigneeId: ninjapipeProps.member({ displayName: 'Assignee', description: 'Workspace member the task is assigned to.' }),
-    dueDate: Property.DateTime({ displayName: 'Due Date', description: 'Date (YYYY-MM-DD).', required: false }),
-    parentId: Property.ShortText({ displayName: 'Parent Task ID', description: 'Make this a subtask of another task in the same project.', required: false }),
-    estimatedHours: Property.Number({ displayName: 'Estimated Hours', required: false }),
+    dueDate: Property.DateTime({ displayName: 'Due Date', description: 'Only the date is used.', placeholder: '2026-12-31', width: 'half', required: false }),
+    estimatedHours: Property.Number({ displayName: 'Estimated Hours', width: 'half', required: false }),
     tags: Property.Array({ displayName: 'Tags', required: false }),
+    parentId: Property.ShortText({
+      displayName: 'Parent Task ID',
+      description: 'Makes this a subtask. Use a Task ID from List Tasks, same project.',
+      required: false,
+      advanced: true,
+    }),
   };
 }
 
@@ -50,7 +55,9 @@ const TASK_CLEARABLE: Record<string, string> = {
   estimated_hours: 'Estimated Hours',
 };
 
-export const ninjapipeTasks = { taskProps, taskBody, parentFilter, TASK_STATUSES, TASK_PRIORITIES, TASK_CLEARABLE };
+const TASK_PLANNING_FIELDS: string[] = ['status', 'priority', 'assigneeId', 'dueDate', 'estimatedHours', 'tags'];
+
+export const ninjapipeTasks = { taskProps, taskBody, parentFilter, TASK_STATUSES, TASK_PRIORITIES, TASK_CLEARABLE, TASK_PLANNING_FIELDS };
 
 export type TaskInput = {
   title?: unknown;
