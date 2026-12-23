@@ -2,21 +2,26 @@ import {
   DropdownState,
   DynamicPropsValue,
   Property,
+  tryCatch,
 } from '@activepieces/pieces-framework';
+import { Client, iteratePaginatedAPI } from '@notionhq/client';
+import type { ListUsersResponse } from '@notionhq/client/build/src/api-endpoints';
 import { notionAuth } from '../auth';
 import { notionApi } from './api';
 import { notionClient } from './client';
+import { notionUtils } from './utils';
 import type {
   NotionAuthValue,
   NotionDatabaseProperty,
   NotionOption,
+  NotionRecord,
   NotionTitledPage,
 } from './types';
 
 function databaseId<R extends boolean>({
   required,
   displayName = 'Database',
-  description = 'Only databases shared with your integration are listed.',
+  description = 'Only databases shared with your integration are listed. Type to search by title.',
 }: PropParams<R>) {
   return Property.Dropdown<string, R, typeof notionAuth>({
     auth: notionAuth,
@@ -24,31 +29,29 @@ function databaseId<R extends boolean>({
     required,
     description,
     refreshers: [],
-    options: async ({ auth }) => {
+    refreshOnSearch: true,
+    options: async ({ auth }, { searchValue }) => {
       if (!auth) {
         return disabledOptions({
           placeholder: 'Connect your Notion account first',
         });
       }
       const client = notionClient.create({ auth });
-      const databases = await client.search({
-        filter: {
-          property: 'object',
-          value: 'database',
-        },
-      });
+      const databases = searchValue
+        ? await notionApi.searchByTitle({
+            client,
+            query: searchValue,
+            objectType: 'database',
+            exactMatch: false,
+            limit: 100,
+          })
+        : await listRecentDatabases({ client });
       return {
         placeholder: 'Select a database',
-        options: databases.results.flatMap((database) =>
-          'title' in database && database.title.length > 0
-            ? [
-                {
-                  label: database.title[0]?.plain_text ?? 'Unknown title',
-                  value: database.id,
-                },
-              ]
-            : []
-        ),
+        options: databases.map((database) => ({
+          label: notionUtils.getTitle(database) ?? 'Untitled',
+          value: database.id,
+        })),
       };
     },
   });
@@ -57,7 +60,7 @@ function databaseId<R extends boolean>({
 function databaseItemId<R extends boolean>({
   required,
   displayName = 'Database Item',
-  description = 'Items in the selected database, listed by title.',
+  description = 'Items in the selected database, listed by title. Type to search by title.',
 }: PropParams<R>) {
   return Property.Dropdown<string, R, typeof notionAuth>({
     auth: notionAuth,
@@ -65,7 +68,8 @@ function databaseItemId<R extends boolean>({
     description,
     required,
     refreshers: ['database_id'],
-    options: async ({ auth, database_id }) => {
+    refreshOnSearch: true,
+    options: async ({ auth, database_id }, { searchValue }) => {
       if (!auth) {
         return disabledOptions({
           placeholder: 'Connect your Notion account first',
@@ -78,13 +82,15 @@ function databaseItemId<R extends boolean>({
       const { results } = await client.databases.query({
         database_id: String(database_id),
         filter_properties: ['title'],
+        page_size: 100,
+        ...(searchValue
+          ? { filter: { property: 'title', title: { contains: searchValue } } }
+          : {}),
       });
       return {
         disabled: false,
-        options: toTitledPages(results).map((item) => ({
-          label:
-            Object.values(item.properties)[0].title[0]?.plain_text ??
-            'No Title',
+        options: notionUtils.toRecords({ results }).map((item) => ({
+          label: notionUtils.getTitle(item) ?? 'No Title',
           value: item.id,
         })),
       };
@@ -94,61 +100,10 @@ function databaseItemId<R extends boolean>({
 
 function archivedDatabaseItemId<R extends boolean>({
   required,
-  displayName = 'Archived Item',
-  description = 'Archived items in the selected database.',
+  displayName = 'Archived Item ID',
+  description = "ID of the archived item. Map it from the step that archived it, or copy it from the item's link in Notion. Notion doesn't let integrations list archived items.",
 }: PropParams<R>) {
-  return Property.Dropdown<string, R, typeof notionAuth>({
-    auth: notionAuth,
-    displayName,
-    description,
-    required,
-    refreshers: ['database_id'],
-    options: async ({ auth, database_id }) => {
-      if (!auth) {
-        return disabledOptions({
-          placeholder: 'Connect your Notion account first',
-        });
-      }
-      if (!database_id) {
-        return disabledOptions({ placeholder: 'Select a database first' });
-      }
-
-      try {
-        const client = notionClient.create({ auth });
-        const { results } = await client.databases.query({
-          database_id: String(database_id),
-          filter_properties: ['title'],
-          archived: true,
-        });
-
-        if (results.length === 0) {
-          return {
-            disabled: false,
-            options: [],
-            placeholder: 'No archived items in this database',
-          };
-        }
-
-        return {
-          disabled: false,
-          placeholder: 'Select an archived item to restore',
-          options: toTitledPages(results).map((item) => {
-            const property = Object.values(item.properties)[0];
-            const title = property?.title?.[0]?.plain_text || 'Untitled';
-            return {
-              label: `${title} (archived)`,
-              value: item.id,
-            };
-          }),
-        };
-      } catch {
-        return disabledOptions({
-          placeholder:
-            'Could not load items. Check the integration has access.',
-        });
-      }
-    },
-  });
+  return Property.ShortText({ displayName, description, required });
 }
 
 function databaseFields<R extends boolean>({
@@ -175,7 +130,7 @@ function databaseFields<R extends boolean>({
           Property.StaticMultiSelectDropdown({
             displayName: name,
             required: false,
-            options: { disabled: false, options },
+            options,
           }),
       });
     },
@@ -204,7 +159,7 @@ function filterDatabaseFields<R extends boolean>({
           Property.StaticDropdown({
             displayName: name,
             required: false,
-            options: { disabled: false, options },
+            options,
           }),
       });
     },
@@ -256,50 +211,94 @@ async function loadDatabaseFields({
   checkboxAsChoice?: boolean;
   buildPeopleField: (params: {
     name: string;
-    options: { label: string; value: string }[];
+    options: DropdownState<string>;
   }) => DynamicPropsValue[string];
 }): Promise<DynamicPropsValue> {
   const fields: DynamicPropsValue = {};
-  try {
-    const client = notionClient.create({ auth });
-    const { properties } = await client.databases.retrieve({
-      database_id: databaseId,
-    });
-    for (const property of Object.values(properties)) {
-      if (property.type === 'people') {
-        try {
-          const { results } = await client.users.list({ page_size: 100 });
-          fields[property.name] = buildPeopleField({
-            name: property.name,
-            options: results.flatMap((user) =>
-              user.type === 'person' && user.name !== null
-                ? [{ label: user.name, value: user.id }]
-                : []
-            ),
-          });
-        } catch {
-          continue;
-        }
-      } else if (property.type === 'checkbox' && checkboxAsChoice) {
-        fields[property.name] = Property.StaticDropdown({
-          displayName: property.name,
-          required: false,
-          options: {
-            disabled: false,
-            options: [
-              { label: 'Checked', value: true },
-              { label: 'Unchecked', value: false },
-            ],
-          },
-        });
-      } else if (property.type in fieldBuilders) {
-        fields[property.name] = fieldBuilders[property.type](property);
-      }
+  const client = notionClient.create({ auth });
+  const { properties } = await client.databases.retrieve({
+    database_id: databaseId,
+  });
+  const peopleOptions = Object.values(properties).some(
+    (property) => property.type === 'people'
+  )
+    ? await loadPeopleOptions({ client })
+    : undefined;
+  for (const property of Object.values(properties)) {
+    if (property.type === 'people' && peopleOptions) {
+      fields[property.name] = buildPeopleField({
+        name: property.name,
+        options: peopleOptions,
+      });
+    } else if (property.type === 'checkbox' && checkboxAsChoice) {
+      fields[property.name] = Property.StaticDropdown({
+        displayName: property.name,
+        required: false,
+        options: {
+          disabled: false,
+          options: [
+            { label: 'Checked', value: true },
+            { label: 'Unchecked', value: false },
+          ],
+        },
+      });
+    } else if (property.type in fieldBuilders) {
+      fields[property.name] = fieldBuilders[property.type](property);
     }
-  } catch {
-    return fields;
   }
   return fields;
+}
+
+async function listRecentDatabases({
+  client,
+}: {
+  client: Client;
+}): Promise<NotionRecord[]> {
+  const { results } = await client.search({
+    filter: { property: 'object', value: 'database' },
+    sort: { direction: 'descending', timestamp: 'last_edited_time' },
+    page_size: 100,
+  });
+  return notionUtils.toRecords({ results });
+}
+
+async function loadPeopleOptions({
+  client,
+}: {
+  client: Client;
+}): Promise<DropdownState<string> | undefined> {
+  const { data } = await tryCatch(() => listUsers({ client }));
+  if (!data) {
+    return undefined;
+  }
+  return {
+    disabled: false,
+    options: data.users.flatMap((user) =>
+      user.type === 'person' && user.name !== null
+        ? [{ label: user.name, value: user.id }]
+        : []
+    ),
+    placeholder: data.hasMore
+      ? `Showing the first ${MAX_PEOPLE_OPTIONS.toLocaleString(
+          'en-US'
+        )} users; map a user ID for anyone else.`
+      : undefined,
+  };
+}
+
+async function listUsers({
+  client,
+}: {
+  client: Client;
+}): Promise<{ users: ListUsersResponse['results']; hasMore: boolean }> {
+  const users: ListUsersResponse['results'] = [];
+  for await (const user of iteratePaginatedAPI(client.users.list, {})) {
+    if (users.length === MAX_PEOPLE_OPTIONS) {
+      return { users, hasMore: true };
+    }
+    users.push(user);
+  }
+  return { users, hasMore: false };
 }
 
 function toTitledPages(results: { id: string }[]): NotionTitledPage[] {
@@ -323,6 +322,8 @@ function disabledOptions({
 }): DropdownState<never> {
   return { disabled: true, options: [], placeholder };
 }
+
+const MAX_PEOPLE_OPTIONS = 1000;
 
 const fieldBuilders: Record<
   string,
