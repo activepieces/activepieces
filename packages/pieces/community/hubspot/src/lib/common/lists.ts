@@ -45,7 +45,13 @@ function hubspotError({ status, body, doing }: { status: number; body: unknown; 
 
 async function resolveListId({ client, listId }: { client: Client; listId: unknown }): Promise<string> {
 	if (typeof listId === 'number') {
-		return mapLegacyListId({ client, legacyListId: listId });
+		const mapped = await mapLegacyListId({ client, legacyListId: listId });
+		if (mapped !== String(listId) && (await listExists({ client, listId: String(listId) }))) {
+			throw new Error(
+				`The list id ${listId} saved in this step is an old (v1) HubSpot list id and also the id of a different current list. Pick the list again in the Contact List field, or pass a current list id as text.`,
+			);
+		}
+		return mapped;
 	}
 	const id = typeof listId === 'string' ? listId.trim() : '';
 	if (id === '') {
@@ -67,10 +73,25 @@ async function mapLegacyListId({ client, legacyListId }: { client: Client; legac
 	}
 	if (response.status === 404 || response.status === 400 || isSuccess(response)) {
 		throw new Error(
-			`HubSpot has no current list for the list id ${legacyListId} saved in this step. Pick the list again in the Contact List field.`,
+			`HubSpot has no current list for the old (v1) list id ${legacyListId} saved in this step. Pick the list again in the Contact List field, or pass a current list id as text.`,
 		);
 	}
 	throw hubspotError({ status: response.status, body: response.body, doing: `looking up saved list id ${legacyListId}` });
+}
+
+async function listExists({ client, listId }: { client: Client; listId: string }): Promise<boolean> {
+	const response = await sendListsRequest<unknown>({
+		client,
+		method: 'GET',
+		path: `${LISTS_API_PATH}/${encodeURIComponent(listId)}`,
+	});
+	if (response.status === 404) {
+		return false;
+	}
+	if (!isSuccess(response)) {
+		throw hubspotError({ status: response.status, body: response.body, doing: `reading list '${listId}'` });
+	}
+	return true;
 }
 
 async function getStaticContactList({ client, listId }: { client: Client; listId: string }): Promise<void> {

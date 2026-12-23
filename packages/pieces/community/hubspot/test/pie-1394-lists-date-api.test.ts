@@ -132,6 +132,7 @@ describe('PIE-1394 lists on the date-based Lists API', () => {
         })
         const output = await runAction({ action: hubSpotListsAddContactAction, listId: 7 })
         expect(requests[0]).toMatchObject({ path: '/crm/lists/2026-09/idmapping', qs: { legacyListId: '7' } })
+        expect(requests[1].path).toBe('/crm/lists/2026-09/7')
         expect(requests.at(-1)?.path).toBe('/crm/lists/2026-09/11/memberships/add')
         expect(output).toMatchObject({ listId: '11' })
     })
@@ -139,10 +140,37 @@ describe('PIE-1394 lists on the date-based Lists API', () => {
     it('a saved numeric v1 list id with no mapping fails without writing to a list with the same number', async () => {
         for (const answer of [notFound(), { status: 400, body: { message: 'bad id' } }]) {
             const { requests } = mockHubspot({ handler: (request) => request.path.endsWith('/idmapping') ? answer : ok(CONTACT_LIST) })
-            await expect(runAction({ action: removeContactFromListAction, listId: 7 })).rejects.toThrow('HubSpot has no current list for the list id 7')
+            await expect(runAction({ action: removeContactFromListAction, listId: 7 })).rejects.toThrow('HubSpot has no current list for the old (v1) list id 7')
             expect(requests.map((r) => r.path)).toEqual(['/crm/lists/2026-09/idmapping'])
             vi.restoreAllMocks()
         }
+    })
+
+    it('a numeric id that is both an old v1 id and a different current list is refused, whichever was meant', async () => {
+        const { requests } = mockHubspot({
+            handler: (request) => {
+                if (request.path === '/crm/lists/2026-09/idmapping') return ok({ legacyListId: '900', listId: '1200' })
+                return ok({ list: { listId: '900', objectTypeId: '0-1', processingType: 'MANUAL' } })
+            },
+        })
+        await expect(runAction({ action: hubSpotListsAddContactAction, listId: 900 })).rejects.toThrow('also the id of a different current list')
+        expect(requests.some((r) => r.method === 'PUT')).toBe(false)
+    })
+
+    it('a numeric id whose v1 mapping is the same id is used as is', async () => {
+        const { requests } = mockHubspot({
+            handler: (request) => {
+                if (request.path === '/crm/lists/2026-09/idmapping') return ok({ legacyListId: '11', listId: '11' })
+                return standardHandler({ membership: ok({ recordsIdsAdded: ['501'], recordIdsRemoved: [], recordIdsMissing: [] }) })(request)
+            },
+        })
+        await runAction({ action: hubSpotListsAddContactAction, listId: 11 })
+        expect(requests.map((r) => r.path)).toEqual([
+            '/crm/lists/2026-09/idmapping',
+            '/crm/lists/2026-09/11',
+            '/crm/v3/objects/contacts/jane%40example.com',
+            '/crm/lists/2026-09/11/memberships/add',
+        ])
     })
 
     it('a text list id is used as the current list id and never remapped', async () => {
