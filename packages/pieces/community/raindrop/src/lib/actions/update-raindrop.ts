@@ -1,5 +1,9 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  MarkdownVariant,
+  Property,
+} from '@activepieces/pieces-framework';
 import { raindropAuth } from '../auth';
 import { raindropClient } from '../common/client';
 import { raindropProps } from '../common/props';
@@ -20,38 +24,61 @@ export const updateRaindropAction = createAction({
       'Updates an existing Raindrop.io bookmark identified by its numeric ID, changing any of title, excerpt, note, tags, collection, or favourite flag. Only supplied fields are changed; supplying tags replaces the existing tag list. Idempotent: repeating the same update yields the same final state.',
     idempotent: true,
   },
+  propertyGroups: [
+    {
+      key: 'bookmark',
+      display: 'section',
+      label: 'Bookmark to Update',
+      icon: 'file',
+      props: ['raindrop_id'],
+    },
+    {
+      key: 'changes',
+      display: 'section',
+      label: 'Changes',
+      icon: 'text',
+      props: [
+        'changes_info',
+        'title',
+        'excerpt',
+        'note',
+        'collection_id',
+        'tags',
+        'important',
+      ],
+    },
+  ],
   props: {
-    raindrop_id: Property.ShortText({
-      displayName: 'Bookmark ID',
-      description:
-        'The numeric ID of the bookmark to update. You can find it in the URL when viewing the bookmark in Raindrop.io (e.g. raindrop.io/app/raindrop/123456789).',
-      required: true,
+    raindrop_id: raindropProps.bookmarkId(),
+    changes_info: Property.MarkDown({
+      value:
+        'Empty fields keep their current value. Favorite is always applied: leaving it off removes the bookmark from your favorites.',
+      variant: MarkdownVariant.WARNING,
     }),
     title: Property.ShortText({
-      displayName: 'New Title',
-      description: 'Updated title for the bookmark',
+      displayName: 'Title',
       required: false,
     }),
     excerpt: Property.LongText({
-      displayName: 'New Excerpt',
-      description: 'Updated short description or summary of the page',
+      displayName: 'Excerpt',
       required: false,
     }),
     note: Property.LongText({
-      displayName: 'New Note',
-      description: 'Updated personal note attached to the bookmark',
+      displayName: 'Note',
       required: false,
     }),
-    collection_id: raindropProps.collectionId({ required: false }),
+    collection_id: raindropProps.collectionId({
+      required: false,
+      description: 'Moves the bookmark to this collection.',
+    }),
     tags: Property.Array({
       displayName: 'Tags',
-      description:
-        'New list of tags (replaces existing tags). Leave empty to keep existing tags unchanged.',
+      description: 'One tag per row. These replace all current tags.',
       required: false,
     }),
     important: Property.Checkbox({
-      displayName: 'Mark as Favourite',
-      description: 'Mark or unmark this bookmark as important / favourite',
+      displayName: 'Favorite',
+      description: 'Off removes the bookmark from your favorites.',
       required: false,
     }),
   },
