@@ -1,4 +1,5 @@
 import { createHmac } from 'crypto';
+import 'undici';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createOrUpdateContact } from '../src/lib/actions/create-or-update-contact';
 import { buildPandaDocError, buildPandaDocUrl, fileNameFromDisposition, PandaDocApiError } from '../src/lib/common/client';
