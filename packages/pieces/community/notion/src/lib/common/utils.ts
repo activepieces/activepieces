@@ -446,7 +446,9 @@ const fieldMapping: Record<
   }
 > = {
   checkbox: { buildNotionType: (value) => ({ checkbox: value }) },
-  date: { buildNotionType: (value) => ({ date: { start: value } }) },
+  date: {
+    buildNotionType: (value) => ({ date: { start: toNotionDate(value) } }),
+  },
   email: { buildNotionType: (value) => ({ email: value }) },
   select: { buildNotionType: (value) => ({ select: { name: value } }) },
   multi_select: {
@@ -456,7 +458,9 @@ const fieldMapping: Record<
   },
   status: { buildNotionType: (value) => ({ status: { name: value } }) },
   number: { buildNotionType: (value) => ({ number: Number(value) }) },
-  phone_number: { buildNotionType: (value) => ({ phone_number: value }) },
+  phone_number: {
+    buildNotionType: (value) => ({ phone_number: String(value) }),
+  },
   rich_text: {
     buildNotionType: (value) => ({
       rich_text: [{ type: 'text', text: { content: value } }],
@@ -474,6 +478,54 @@ const fieldMapping: Record<
     }),
   },
 };
+
+function toNotionProperties({
+  databaseFields,
+  properties,
+}: {
+  databaseFields: DynamicPropsValue;
+  properties: Record<string, { type: string }>;
+}): DynamicPropsValue {
+  return Object.fromEntries(
+    Object.entries(databaseFields).flatMap(([key, value]) => {
+      if (isEmptyFieldValue(value)) {
+        return [];
+      }
+      const fieldType = properties[key]?.type;
+      const mapping = fieldType ? fieldMapping[fieldType] : undefined;
+      if (mapping) {
+        return [[key, mapping.buildNotionType(value)]];
+      }
+      if (value === false) {
+        return [];
+      }
+      if (!fieldType) {
+        throw new Error(
+          `The column "${key}" is no longer in this database. Reopen the step and map the value again.`
+        );
+      }
+      throw new Error(
+        `This step can't fill the column "${key}" (${fieldType}). Reopen the step and clear its value.`
+      );
+    })
+  );
+}
+
+function isEmptyFieldValue(value: unknown): boolean {
+  return (
+    value === '' ||
+    value === undefined ||
+    value === null ||
+    (Array.isArray(value) && value.length === 0)
+  );
+}
+
+function toNotionDate(value: unknown): unknown {
+  return typeof value === 'string' &&
+    /^\d{4}-\d{2}-\d{2}T00:00:00(\.000)?Z$/.test(value)
+    ? value.slice(0, 10)
+    : value;
+}
 
 function withBlockText({
   blocks,
@@ -502,6 +554,7 @@ function getBlockText(block: NotionBlockWithChildren): string {
 }
 
 export const notionUtils = {
+  toNotionProperties,
   withBlockText,
   richTextToPlain,
   getPageTitle,
@@ -517,5 +570,4 @@ export const notionUtils = {
   toParagraphBlocks,
   toMarkdownBlocks,
   describeDatabase,
-  fieldMapping,
 };

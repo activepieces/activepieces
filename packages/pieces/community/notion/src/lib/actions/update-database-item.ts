@@ -1,6 +1,5 @@
 import {
   createAction,
-  DynamicPropsValue,
   MarkdownVariant,
   Property,
 } from '@activepieces/pieces-framework';
@@ -43,10 +42,13 @@ export const updateDatabaseItemAction = createAction({
     database_item_id: notionProps.databaseItemId({ required: true }),
     changes_info: Property.MarkDown({
       value:
-        'Empty fields keep their current value. Checkboxes are always saved as shown.',
+        'Empty fields keep their current value. Leave a checkbox empty to keep it as it is.',
       variant: MarkdownVariant.INFO,
     }),
-    databaseFields: notionProps.databaseFields({ required: true }),
+    databaseFields: notionProps.databaseFields({
+      required: true,
+      checkboxAsChoice: true,
+    }),
   },
   outputSchema: updateDatabaseItemActionOutputSchema,
   async run(context) {
@@ -55,25 +57,14 @@ export const updateDatabaseItemAction = createAction({
 
     if (!database_item_id) throw new Error('Item ID is required');
 
-    const notionFields: DynamicPropsValue = {};
-
     const client = notionClient.create({ auth: context.auth });
     const { properties } = await client.databases.retrieve({
       database_id,
     });
 
-    Object.keys(databaseFields).forEach((key) => {
-      const value = databaseFields[key];
-      if (
-        value !== '' &&
-        value !== undefined &&
-        value !== null &&
-        !(Array.isArray(value) && value.length === 0)
-      ) {
-        const fieldType: string = properties[key].type;
-        notionFields[key] =
-          notionUtils.fieldMapping[fieldType].buildNotionType(value);
-      }
+    const notionFields = notionUtils.toNotionProperties({
+      databaseFields,
+      properties,
     });
     return await client.pages.update({
       page_id: database_item_id,
