@@ -1,4 +1,8 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  DropdownState,
+  Property,
+} from '@activepieces/pieces-framework';
 import { vadooAiAuth } from '../auth';
 import {
   httpClient,
@@ -7,70 +11,95 @@ import {
 } from '@activepieces/pieces-common';
 import { generateAiImageSchema } from '../schemas';
 import { isEmpty } from '@activepieces/pieces-framework';
+import { vadooCommon } from '../common';
 
 export const generateAiImage = createAction({
   auth: vadooAiAuth,
   name: 'generate_ai_image',
   classification: 'WRITE',
   displayName: 'Generate AI Image',
-  description: 'Generates AI generated image based on prompt for a character.',
+  description: 'Create an image of one of your Vadoo characters from a prompt.',
   audience: 'both',
   aiMetadata: {
     description:
       'Generates an AI image for an existing Vadoo character from a text prompt and waits (polls up to ~5 minutes) for it to finish, returning the completed image URL. Requires the character ID (selected from the account character list), an aspect ratio, and a prompt. Each call starts a new generation job, so it is not idempotent.',
     idempotent: false,
   },
+  propertyGroups: [
+    {
+      key: 'character',
+      display: 'section',
+      label: 'Subject',
+      icon: 'user',
+      props: ['id'],
+    },
+    {
+      key: 'image',
+      display: 'section',
+      label: 'Image',
+      icon: 'text',
+      props: ['wait_notice', 'prompt', 'ratio'],
+    },
+  ],
   props: {
     id: Property.Dropdown({
-  auth: vadooAiAuth,
+      auth: vadooAiAuth,
       displayName: 'Character',
-      description: 'Select the character to generate an image for',
+      description: 'Characters saved in your Vadoo account.',
       required: true,
       refreshers: [],
-      options: async ({ auth }) => {
+      options: async ({ auth }): Promise<DropdownState<string>> => {
         if (!auth) {
           return {
             disabled: true,
             options: [],
-            placeholder: 'Please authenticate first',
+            placeholder: 'Please connect your account first',
           };
         }
 
+        const failed = {
+          disabled: true,
+          options: [],
+          placeholder: 'Failed to load characters. Check your connection.',
+        };
+
         try {
-          const response = await httpClient.sendRequest({
-            method: HttpMethod.GET,
-            url: 'https://viralapi.vadoo.tv/api/get_all_characters',
-            headers: {
-              'X-API-KEY': auth.secret_text,
-            },
+          const body = await vadooCommon.fetchList({
+            apiKey: auth.secret_text,
+            path: 'get_all_characters',
           });
-
-          const characters = response.body as Array<{
-            id: number;
-            name: string;
-            url: string;
-            createdAt: string;
-          }>;
-
+          if (!Array.isArray(body)) {
+            return failed;
+          }
+          const characters = body.filter(isCharacter);
+          if (characters.length === 0) {
+            return {
+              disabled: false,
+              options: [],
+              placeholder: 'No characters found. Create one in Vadoo first.',
+            };
+          }
           return {
             disabled: false,
             options: characters.map((character) => ({
               label: `${character.name} (ID: ${character.id})`,
-              value: character.id.toString(),
+              value: String(character.id),
             })),
           };
         } catch (error) {
-          return {
-            disabled: true,
-            options: [],
-            placeholder: 'Failed to load characters',
-          };
+          return failed;
         }
       },
     }),
+    wait_notice: vadooCommon.waitNotice({ item: 'image' }),
+    prompt: Property.LongText({
+      displayName: 'Image Prompt',
+      description: 'Describe the scene and the pose.',
+      placeholder: 'e.g. Sitting in a sunny cafe, smiling at the camera',
+      required: true,
+    }),
     ratio: Property.StaticDropdown({
       displayName: 'Aspect Ratio',
-      description: 'The aspect ratio for the generated image',
       required: true,
       options: {
         options: [
@@ -82,14 +111,8 @@ export const generateAiImage = createAction({
         ],
       },
     }),
-    prompt: Property.LongText({
-      displayName: 'Image Prompt',
-      description: 'Prompt to generate a character image',
-      required: true,
-    }),
   },
   async run(context) {
-    // Validate props with Zod schema
     await propsValidation.validateZod(
       context.propsValue,
       generateAiImageSchema
@@ -97,14 +120,13 @@ export const generateAiImage = createAction({
 
     const { id, ratio, prompt } = context.propsValue;
 
-    // Build request body
-    const requestBody: Record<string, any> = {
-      id: parseInt(id as string, 10),
+    const requestBody: Record<string, unknown> = {
+      id: parseInt(id, 10),
       ratio: ratio,
       prompt: prompt,
     };
 
-    const response = await httpClient.sendRequest<{ id: number }>({
+    const response = await httpClient.sendRequest<{ id: string | number }>({
       method: HttpMethod.POST,
       url: 'https://viralapi.vadoo.tv/api/generate_character_image',
       headers: {
@@ -118,31 +140,22 @@ export const generateAiImage = createAction({
       throw new Error('Failed to generate image.');
     }
 
-    const imageId = response.body.id;
-    let status = 'pending';
-    const timeoutAt = Date.now() + 5 * 60 * 1000;
-
-    do {
-      await new Promise((resolve) => setTimeout(resolve, 5000));
-      const pollRes = await httpClient.sendRequest<{
-        url: string;
-        status: string;
-      }>({
-        method: HttpMethod.GET,
-        url: 'https://viralapi.vadoo.tv/api/get_character_image',
-        headers: {
-          'X-API-KEY': context.auth.secret_text,
-          'Content-Type': 'application/json',
-        },
-        queryParams: {
-          id: imageId.toString(),
-        },
-      });
-
-      status = pollRes.body.status;
-      if (status === 'complete') return pollRes.body;
-    } while (status !== 'complete' && Date.now() < timeoutAt);
-
-    throw new Error('Generate Image timed out or failed.');
+    return vadooCommon.waitForResult({
+      apiKey: context.auth.secret_text,
+      path: 'get_character_image',
+      id: response.body.id,
+      label: 'Image',
+    });
   },
 });
+
+function isCharacter(
+  value: unknown
+): value is { id: string | number; name?: unknown } {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'id' in value &&
+    (typeof value.id === 'string' || typeof value.id === 'number')
+  );
+}
