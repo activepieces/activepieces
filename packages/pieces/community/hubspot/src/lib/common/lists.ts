@@ -19,7 +19,7 @@ async function sendListsRequest<T>({
 		const response = await client.apiRequest({ method, path, qs, body });
 		const text = await response.text();
 		const parsed = parseJson<T>({ text });
-		const delay = retryDelayMs({ status: response.status, body: parsed, attempt });
+		const delay = retryDelayMs({ method, status: response.status, body: parsed, attempt });
 		if (delay === undefined) {
 			return { status: response.status, body: parsed, text };
 		}
@@ -27,11 +27,21 @@ async function sendListsRequest<T>({
 	}
 }
 
-function retryDelayMs({ status, body, attempt }: { status: number; body: unknown; attempt: number }): number | undefined {
+function retryDelayMs({
+	method,
+	status,
+	body,
+	attempt,
+}: {
+	method: 'GET' | 'POST' | 'PUT';
+	status: number;
+	body: unknown;
+	attempt: number;
+}): number | undefined {
 	if (attempt >= RETRY_POLICY.maxAttempts) {
 		return undefined;
 	}
-	if (status >= 500 && status <= 599) {
+	if (status >= 500 && status <= 599 && method !== 'PUT') {
 		return RETRY_POLICY.serverErrorMs * attempt;
 	}
 	if (status !== 429 || typeof body !== 'object' || body === null) {

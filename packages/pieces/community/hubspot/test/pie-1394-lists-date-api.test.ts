@@ -290,14 +290,21 @@ describe('PIE-1394 lists on the date-based Lists API', () => {
         expect(requests.filter((r) => r.path.endsWith('/memberships/add'))).toHaveLength(2)
     })
 
-    it('a server error is retried twice and then reported, and a daily limit is not retried', async () => {
+    it('a server error on a read is retried twice and then reported', async () => {
         vi.useFakeTimers()
-        const failing = mockHubspot({ handler: (request) => request.path.endsWith('/memberships/remove') ? { status: 503, body: { message: 'unavailable' } } : standardHandler({ membership: ok({}) })(request) })
+        const { requests } = mockHubspot({ handler: (request) => request.path.startsWith('/crm/v3/objects/contacts/') ? { status: 503, body: { message: 'unavailable' } } : ok(CONTACT_LIST) })
         const run = runAction({ action: removeContactFromListAction, listId: '11' })
-        const outcome = expect(run).rejects.toThrow("HubSpot answered 503 while updating the members of list '11': unavailable")
+        const outcome = expect(run).rejects.toThrow('HubSpot answered 503 while looking up the contact by email: unavailable')
         await vi.advanceTimersByTimeAsync(1_000)
         await outcome
-        expect(failing.requests.filter((r) => r.path.endsWith('/memberships/remove'))).toHaveLength(3)
+        expect(requests.filter((r) => r.path.startsWith('/crm/v3/objects/contacts/'))).toHaveLength(3)
+        expect(requests.some((r) => r.method === 'PUT')).toBe(false)
+    })
+
+    it('a membership change that HubSpot answers with a server error is not sent again, and a daily limit is not retried', async () => {
+        const failing = mockHubspot({ handler: (request) => request.path.endsWith('/memberships/remove') ? { status: 504, body: { message: 'gateway timeout' } } : standardHandler({ membership: ok({}) })(request) })
+        await expect(runAction({ action: removeContactFromListAction, listId: '11' })).rejects.toThrow("HubSpot answered 504 while updating the members of list '11': gateway timeout")
+        expect(failing.requests.filter((r) => r.path.endsWith('/memberships/remove'))).toHaveLength(1)
         vi.restoreAllMocks()
         const daily = mockHubspot({ handler: (request) => request.path.endsWith('/memberships/remove') ? { status: 429, body: { policyName: 'DAILY', message: 'You have reached your daily limit.' } } : standardHandler({ membership: ok({}) })(request) })
         await expect(runAction({ action: removeContactFromListAction, listId: '11' })).rejects.toThrow('HubSpot answered 429')
