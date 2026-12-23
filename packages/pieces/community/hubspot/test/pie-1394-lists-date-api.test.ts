@@ -75,11 +75,12 @@ describe('PIE-1394 lists on the date-based Lists API', () => {
         expect(result.options).toEqual([{ label: 'A', value: '11' }, { label: 'B', value: '13' }])
     })
 
-    it('dropdown sends the typed search text and stops on an empty page', async () => {
+    it('dropdown stops on an empty page and keeps its choices closed for agents', async () => {
         const { requests } = mockHubspot({ handler: () => ok({ lists: [], offset: 0, hasMore: true }) })
-        await staticListsDropdown.options({ auth: hubspotTestKit.testAuth }, { ...createMockActionContext({ propsValue: {} }), searchValue: ' News ' })
+        await staticListsDropdown.options({ auth: hubspotTestKit.testAuth }, { ...createMockActionContext({ propsValue: {} }), searchValue: undefined })
         expect(requests).toHaveLength(1)
-        expect(searchBody({ request: requests[0] }).query).toBe('News')
+        expect(searchBody({ request: requests[0] }).query).toBeUndefined()
+        expect(staticListsDropdown.refreshOnSearch).toBeUndefined()
     })
 
     it('dropdown stops after 100 pages and says not every list is shown', async () => {
@@ -132,7 +133,7 @@ describe('PIE-1394 lists on the date-based Lists API', () => {
         })
         const output = await runAction({ action: hubSpotListsAddContactAction, listId: 7 })
         expect(requests[0]).toMatchObject({ path: '/crm/lists/2026-09/idmapping', qs: { legacyListId: '7' } })
-        expect(requests[1].path).toBe('/crm/lists/2026-09/7')
+        expect(requests[1].path).toBe('/crm/lists/2026-09/11')
         expect(requests.at(-1)?.path).toBe('/crm/lists/2026-09/11/memberships/add')
         expect(output).toMatchObject({ listId: '11' })
     })
@@ -146,15 +147,34 @@ describe('PIE-1394 lists on the date-based Lists API', () => {
         }
     })
 
-    it('a numeric id that is both an old v1 id and a different current list is refused, whichever was meant', async () => {
+    it('a saved number is always read as a v1 id, even when a current list has the same number', async () => {
         const { requests } = mockHubspot({
             handler: (request) => {
-                if (request.path === '/crm/lists/2026-09/idmapping') return ok({ legacyListId: '900', listId: '1200' })
-                return ok({ list: { listId: '900', objectTypeId: '0-1', processingType: 'MANUAL' } })
+                if (request.path === '/crm/lists/2026-09/idmapping') return ok({ legacyListId: '900', listId: '11' })
+                if (request.path === '/crm/lists/2026-09/900') return ok({ list: { listId: '900', objectTypeId: '0-1', processingType: 'MANUAL' } })
+                return standardHandler({ membership: ok({ recordsIdsAdded: ['501'], recordIdsRemoved: [], recordIdsMissing: [] }) })(request)
             },
         })
-        await expect(runAction({ action: hubSpotListsAddContactAction, listId: 900 })).rejects.toThrow('also the id of a different current list')
-        expect(requests.some((r) => r.method === 'PUT')).toBe(false)
+        const output = await runAction({ action: hubSpotListsAddContactAction, listId: 900 })
+        expect(requests.map((r) => r.path)).not.toContain('/crm/lists/2026-09/900')
+        expect(requests.at(-1)?.path).toBe('/crm/lists/2026-09/11/memberships/add')
+        expect(output).toMatchObject({ listId: '11' })
+    })
+
+    it('a mapped list that no longer exists names the saved v1 id too', async () => {
+        mockHubspot({
+            handler: (request) => request.path === '/crm/lists/2026-09/idmapping' ? ok({ legacyListId: '7', listId: '11' }) : notFound(),
+        })
+        await expect(runAction({ action: hubSpotListsAddContactAction, listId: 7 })).rejects.toThrow("HubSpot list '11' (mapped from the old v1 list id 7 saved in this step) was not found")
+    })
+
+    it('a non-JSON error body is shown as text', async () => {
+        vi.spyOn(Client.prototype, 'apiRequest').mockImplementation(async (opts) => {
+            if (String(opts?.path).endsWith('/memberships/add')) return new Response('upstream connect error', { status: 502 })
+            if (String(opts?.path).startsWith('/crm/v3/objects/contacts/')) return new Response(JSON.stringify({ id: '501' }), { status: 200 })
+            return new Response(JSON.stringify(CONTACT_LIST), { status: 200 })
+        })
+        await expect(runAction({ action: hubSpotListsAddContactAction, listId: '11' })).rejects.toThrow("HubSpot answered 502 while updating the members of list '11': upstream connect error")
     })
 
     it('a numeric id whose v1 mapping is the same id is used as is', async () => {

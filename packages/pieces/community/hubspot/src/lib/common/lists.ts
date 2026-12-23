@@ -14,10 +14,10 @@ async function sendListsRequest<T>({
 	path: string;
 	qs?: Record<string, string>;
 	body?: unknown;
-}): Promise<{ status: number; body: T | undefined }> {
+}): Promise<{ status: number; body: T | undefined; text: string }> {
 	const response = await client.apiRequest({ method, path, qs, body });
 	const text = await response.text();
-	return { status: response.status, body: parseJson<T>({ text }) };
+	return { status: response.status, body: parseJson<T>({ text }), text };
 }
 
 function parseJson<T>({ text }: { text: string }): T | undefined {
@@ -35,23 +35,27 @@ function isSuccess({ status }: { status: number }): boolean {
 	return status >= 200 && status < 300;
 }
 
-function hubspotError({ status, body, doing }: { status: number; body: unknown; doing: string }): Error {
+function hubspotError({
+	status,
+	body,
+	text,
+	doing,
+}: {
+	status: number;
+	body: unknown;
+	text: string;
+	doing: string;
+}): Error {
 	const message =
 		typeof body === 'object' && body !== null && 'message' in body && typeof body.message === 'string'
 			? body.message
-			: JSON.stringify(body ?? null);
+			: text.trim().slice(0, ERROR_TEXT_MAX_LENGTH) || 'no response body';
 	return new Error(`HubSpot answered ${status} while ${doing}: ${message}`);
 }
 
 async function resolveListId({ client, listId }: { client: Client; listId: unknown }): Promise<string> {
 	if (typeof listId === 'number') {
-		const mapped = await mapLegacyListId({ client, legacyListId: listId });
-		if (mapped !== String(listId) && (await listExists({ client, listId: String(listId) }))) {
-			throw new Error(
-				`The list id ${listId} saved in this step is an old (v1) HubSpot list id and also the id of a different current list. Pick the list again in the Contact List field, or pass a current list id as text.`,
-			);
-		}
-		return mapped;
+		return mapLegacyListId({ client, legacyListId: listId });
 	}
 	const id = typeof listId === 'string' ? listId.trim() : '';
 	if (id === '') {
@@ -76,37 +80,31 @@ async function mapLegacyListId({ client, legacyListId }: { client: Client; legac
 			`HubSpot has no current list for the old (v1) list id ${legacyListId} saved in this step. Pick the list again in the Contact List field, or pass a current list id as text.`,
 		);
 	}
-	throw hubspotError({ status: response.status, body: response.body, doing: `looking up saved list id ${legacyListId}` });
+	throw hubspotError({ status: response.status, body: response.body, text: response.text, doing: `looking up saved list id ${legacyListId}` });
 }
 
-async function listExists({ client, listId }: { client: Client; listId: string }): Promise<boolean> {
-	const response = await sendListsRequest<unknown>({
-		client,
-		method: 'GET',
-		path: `${LISTS_API_PATH}/${encodeURIComponent(listId)}`,
-	});
-	if (response.status === 404) {
-		return false;
-	}
-	if (!isSuccess(response)) {
-		throw hubspotError({ status: response.status, body: response.body, doing: `reading list '${listId}'` });
-	}
-	return true;
-}
-
-async function getStaticContactList({ client, listId }: { client: Client; listId: string }): Promise<void> {
+async function getStaticContactList({
+	client,
+	listId,
+	savedListId,
+}: {
+	client: Client;
+	listId: string;
+	savedListId: unknown;
+}): Promise<void> {
 	const response = await sendListsRequest<{ list?: { objectTypeId?: unknown; processingType?: unknown } }>({
 		client,
 		method: 'GET',
 		path: `${LISTS_API_PATH}/${encodeURIComponent(listId)}`,
 	});
 	if (response.status === 404) {
+		const saved = typeof savedListId === 'number' ? ` (mapped from the old v1 list id ${savedListId} saved in this step)` : '';
 		throw new Error(
-			`HubSpot list '${listId}' was not found. Pick the list again in the Contact List field, or use a list id from List Lists.`,
+			`HubSpot list '${listId}'${saved} was not found. Pick the list again in the Contact List field, or use a list id from List Lists.`,
 		);
 	}
 	if (!isSuccess(response)) {
-		throw hubspotError({ status: response.status, body: response.body, doing: `reading list '${listId}'` });
+		throw hubspotError({ status: response.status, body: response.body, text: response.text, doing: `reading list '${listId}'` });
 	}
 	const list = response.body?.list;
 	if (list?.objectTypeId !== CONTACT_OBJECT_TYPE_ID) {
@@ -134,7 +132,7 @@ async function findContactIdByEmail({ client, email }: { client: Client; email: 
 		return undefined;
 	}
 	if (!isSuccess(response)) {
-		throw hubspotError({ status: response.status, body: response.body, doing: 'looking up the contact by email' });
+		throw hubspotError({ status: response.status, body: response.body, text: response.text, doing: 'looking up the contact by email' });
 	}
 	const id = response.body?.id;
 	return (typeof id === 'string' || typeof id === 'number') && String(id) !== '' ? String(id) : undefined;
@@ -158,7 +156,7 @@ async function updateMemberships({
 		body: recordIds,
 	});
 	if (!isSuccess(response)) {
-		throw hubspotError({ status: response.status, body: response.body, doing: `updating the members of list '${listId}'` });
+		throw hubspotError({ status: response.status, body: response.body, text: response.text, doing: `updating the members of list '${listId}'` });
 	}
 	return {
 		recordsIdsAdded: idList(response.body?.recordsIdsAdded),
@@ -174,7 +172,7 @@ function idList(value: unknown): string[] {
 async function prepare({ auth, listId, email }: { auth: HubspotAuthValue; listId: unknown; email: unknown }) {
 	const client = createHubspotClient(auth);
 	const resolvedListId = await resolveListId({ client, listId });
-	await getStaticContactList({ client, listId: resolvedListId });
+	await getStaticContactList({ client, listId: resolvedListId, savedListId: listId });
 	const contactId = await findContactIdByEmail({ client, email });
 	return { client, listId: resolvedListId, contactId };
 }
@@ -208,6 +206,8 @@ function toLegacyMembershipOutput({
 
 const CONTACT_OBJECT_TYPE_ID = '0-1';
 
+const ERROR_TEXT_MAX_LENGTH = 500;
+
 type MembershipOperation = 'add' | 'remove';
 
 type MembershipsUpdateResponse = {
@@ -226,4 +226,6 @@ export const contactListMemberships = {
 	toLegacyMembershipOutput,
 	sendListsRequest,
 	hubspotError,
+	isSuccess,
+	isContactList: ({ objectTypeId }: { objectTypeId?: unknown }) => objectTypeId === CONTACT_OBJECT_TYPE_ID,
 };

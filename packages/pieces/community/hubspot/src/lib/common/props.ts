@@ -731,11 +731,11 @@ export const customObjectDropdown = Property.Dropdown({
 export const staticListsDropdown = Property.Dropdown({
 	auth: hubspotAuth,
 	displayName: 'Contact List',
-	description: 'Only static contact lists are shown. Type to search lists by name.',
+	description:
+		'Only static contact lists are shown. A list id given as a dynamic value is read as a current list id when it is text, and as an old (v1) list id when it is a number.',
 	refreshers: [],
-	refreshOnSearch: true,
 	required: true,
-	options: async ({ auth }, { searchValue }) => {
+	options: async ({ auth }) => {
 		if (!auth) {
 			return buildEmptyList({
 				placeholder: 'Please connect your account.',
@@ -743,7 +743,6 @@ export const staticListsDropdown = Property.Dropdown({
 		}
 
 		const client = createHubspotClient(auth);
-		const query = typeof searchValue === 'string' ? searchValue.trim() : '';
 		const options: DropdownOption<string>[] = [];
 
 		let offset = 0;
@@ -761,15 +760,19 @@ export const staticListsDropdown = Property.Dropdown({
 					count: LISTS_SEARCH_LIMITS.pageSize,
 					offset,
 					processingTypes: ['MANUAL', 'SNAPSHOT'],
-					...(query === '' ? {} : { query }),
 				},
 			});
-			if (response.status < 200 || response.status >= 300) {
-				throw contactListMemberships.hubspotError({ status: response.status, body: response.body, doing: 'searching lists' });
+			if (!contactListMemberships.isSuccess(response)) {
+				throw contactListMemberships.hubspotError({
+					status: response.status,
+					body: response.body,
+					text: response.text,
+					doing: 'searching lists',
+				});
 			}
 			const lists = response.body?.lists ?? [];
 			for (const list of lists) {
-				if (list.objectTypeId !== '0-1' || list.listId === undefined) {
+				if (!contactListMemberships.isContactList(list) || list.listId === undefined) {
 					continue;
 				}
 				options.push({
@@ -785,7 +788,9 @@ export const staticListsDropdown = Property.Dropdown({
 		return {
 			disabled: false,
 			options,
-			placeholder: hasMore ? 'Not every list is shown. Type part of the list name to search.' : undefined,
+			placeholder: hasMore
+				? 'Not every list is shown. To use another list, enter its list id from List Lists as text.'
+				: undefined,
 		};
 	},
 });
