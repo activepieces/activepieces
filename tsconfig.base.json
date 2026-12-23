@@ -1125,6 +1125,9 @@
       "@activepieces/piece-queue": [
         "packages/pieces/community/queue/src/index.ts"
       ],
+      "@activepieces/piece-quick-sop": [
+        "packages/pieces/community/quick-sop/src/index.ts"
+      ],
       "@activepieces/piece-quickbooks": [
         "packages/pieces/community/quickbooks/src/index.ts"
       ],
