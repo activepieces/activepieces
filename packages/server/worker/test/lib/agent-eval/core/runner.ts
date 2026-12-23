@@ -1,7 +1,8 @@
 import { aiUtils } from '@activepieces/server-utils'
 import { AIProviderName, aiProviderCredentials, spreadIfDefined, tryCatch } from '@activepieces/core-utils';
 import { AgentPhase, PersistedAgentPartType } from '@activepieces/shared';
-import { hasToolCall, isLoopFinished, ModelMessage, ToolSet } from 'ai'
+import { hasToolCall, isLoopFinished, ModelMessage, tool, ToolSet } from 'ai'
+import { z } from 'zod'
 import { evalCalibration } from './calibration'
 import { costCapture } from './cost-capture'
 import { evalFormat, JudgeAgreement } from './eval-format'
@@ -276,6 +277,11 @@ function buildEvalToolSet({ replay }: { replay: ReplayExecutor }): ToolSet {
         ...agentWorkerTools.createDisplayTools({ waitForApproval: dismissCard, displayToolTimeoutMs: 1_000, onConnectionSelected: async () => {}, onGateOpened: noopGate }),
         ...agentWorkerTools.createCrossProjectTools({ executeTool: replay.executeTool, eventEmitter, waitForApproval: approveGate, onGateOpened: noopGate, taintState: agentWorkerTools.createTaintState({ carried: false }) }),
         ...agentWorkerTools.createThinkingTools(),
+        ap_lock_and_publish: tool({
+            description: 'Publish and enable the current draft version of a flow. This locks the draft, sets it as the published version, and enables the flow. Returns validation errors if the flow is not ready.',
+            inputSchema: z.object({ flowId: z.string().describe('The id of the flow to publish') }),
+            execute: async (toolInput) => replay.executeTool('ap_lock_and_publish', toolInput),
+        }),
     }
 }
 
