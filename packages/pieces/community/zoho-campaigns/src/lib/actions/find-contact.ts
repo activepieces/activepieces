@@ -105,7 +105,7 @@ export const findContactAction = createAction({
 
 const schema = {
   listkey: z.string(),
-  contactEmail: z.string().check(z.email()),
+  contactEmail: z.string(),
   status: z.optional(
     z.enum(['active', 'recent', 'most recent', 'unsub', 'bounce'])
   ),

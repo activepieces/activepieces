@@ -17,6 +17,7 @@ import { platformService } from '../../platform/platform.service'
 import { ProjectEntity } from '../../project/project-entity'
 import { applyProjectsAccessFilters, projectService } from '../../project/project-service'
 import { userService } from '../../user/user-service'
+import { pieceSetService } from '../pieces/piece-set/piece-set.service'
 import { concurrencyPoolService } from '../platform/concurrency-pool/concurrency-pool.service'
 import { platformPlanService } from '../platform/platform-plan/platform-plan.service'
 import { projectMemberService } from './project-members/project-member.service'
@@ -72,6 +73,12 @@ export const platformProjectService = (log: FastifyBaseLogger) => ({
     async create(params: CreateProjectParams): Promise<ProjectWithLimits> {
         const platformPlan = await platformPlanService(log).getOrCreateForPlatform(params.platformId)
         const platform = await platformService(log).getOneOrThrow(params.platformId)
+        const pieceSetId = await resolveRequestedPieceSetId({
+            pieceSetId: params.pieceSetId,
+            platformId: params.platformId,
+            managePiecesEnabled: platformPlan.managePiecesEnabled,
+            log,
+        })
         const project = await transaction(async (entityManager) => {
             const savedProject = await projectService(log).create({
                 ownerId: platform.ownerId,
@@ -81,6 +88,7 @@ export const platformProjectService = (log: FastifyBaseLogger) => ({
                 metadata: params.metadata,
                 maxConcurrentJobs: params.maxConcurrentJobs,
                 sensitive: params.sensitive,
+                pieceSetId,
                 type: ProjectType.TEAM,
                 callPostCreateHooks: false,
                 entityManager,
@@ -344,6 +352,20 @@ async function resolvePoolId({ platformId, projectId, maxConcurrentJobs, log }: 
     return undefined
 }
 
+async function resolveRequestedPieceSetId({ pieceSetId, platformId, managePiecesEnabled, log }: ResolveRequestedPieceSetIdParams): Promise<string | undefined> {
+    if (isNil(pieceSetId)) {
+        return undefined
+    }
+    if (!managePiecesEnabled) {
+        throw new ActivepiecesError({
+            code: ErrorCode.FEATURE_DISABLED,
+            params: { message: 'Piece sets are not enabled on this plan' },
+        })
+    }
+    const pieceSet = await pieceSetService(log).getOne({ id: pieceSetId, platformId })
+    return pieceSet.id
+}
+
 type ResolvePoolIdParams = {
     platformId: string
     projectId: string
@@ -398,6 +420,14 @@ type CreateProjectParams = {
     globalConnectionExternalIds?: string[]
     alertReceiverEmail?: string | null
     sensitive?: boolean
+    pieceSetId?: string
+}
+
+type ResolveRequestedPieceSetIdParams = {
+    pieceSetId: string | undefined
+    platformId: string
+    managePiecesEnabled: boolean
+    log: FastifyBaseLogger
 }
 
 type DeleteProjectParams = {

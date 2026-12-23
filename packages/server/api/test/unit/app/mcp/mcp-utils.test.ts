@@ -838,3 +838,24 @@ describe('mcpUtils.normalizeAuth', () => {
         expect(mcpUtils.validateAuth(garbage)).not.toBeNull()
     })
 })
+
+describe('mcpUtils required props with a defaultValue', () => {
+    const props = {
+        major_dimension: { type: PropertyType.STATIC_DROPDOWN, displayName: 'Major Dimension', required: true, defaultValue: 'ROWS', options: { options: [{ label: 'Rows', value: 'ROWS' }, { label: 'Columns', value: 'COLUMNS' }] } },
+        include_header: { type: PropertyType.CHECKBOX, displayName: 'Include Header', required: true, defaultValue: true },
+        range: { type: PropertyType.SHORT_TEXT, displayName: 'Range', required: true },
+    }
+
+    it.each([
+        { name: 'omitted required props with a default are not missing', input: { range: 'A1:B2' }, missing: [] },
+        { name: 'an omitted required prop without a default is still missing', input: {}, missing: ['range'] },
+    ])('$name', ({ input, missing }) => {
+        const diagnosis = mcpUtils.diagnosePieceProps({ props, input, pieceAuth: undefined, requireAuth: false, componentType: 'action' })
+        expect(diagnosis.missing.map((entry) => entry.split(' ')[0])).toEqual(missing)
+    })
+
+    it('fills the default for an omitted required prop and never overwrites a provided value', () => {
+        const filled = mcpUtils.fillRequiredDefaults({ props, input: { range: 'A1:B2', include_header: false } })
+        expect(filled).toEqual({ range: 'A1:B2', major_dimension: 'ROWS', include_header: false })
+    })
+})

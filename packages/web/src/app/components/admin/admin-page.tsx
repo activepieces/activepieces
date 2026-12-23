@@ -84,6 +84,7 @@ export function AdminPageHeader({
   back,
   badge,
   resources,
+  media,
   children,
 }: AdminPageHeaderProps) {
   const { embedState } = useEmbedding();
@@ -97,6 +98,7 @@ export function AdminPageHeader({
     back,
     badge,
     resources,
+    media,
     actions,
     hidden: embedState.hidePageHeader,
     embedded: embedState.isEmbedded,
@@ -113,6 +115,7 @@ function headerContent({
   back,
   badge,
   resources,
+  media,
   actions,
   hidden,
   embedded,
@@ -142,12 +145,8 @@ function headerContent({
   const hasResources =
     !embedded && resources !== undefined && resources.length > 0;
 
-  return (
-    <header
-      data-slot="admin-page-header"
-      className="flex shrink-0 flex-col gap-2"
-    >
-      {back && <AdminBackLink back={back} />}
+  const titleBlock = (
+    <>
       {(title || badge || hasResources || actions) && (
         <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
@@ -170,6 +169,23 @@ function headerContent({
       )}
       {description && (
         <div className="max-w-3xl text-sm text-gray-11">{description}</div>
+      )}
+    </>
+  );
+
+  return (
+    <header
+      data-slot="admin-page-header"
+      className="flex shrink-0 flex-col gap-2"
+    >
+      {back && <AdminBackLink back={back} />}
+      {media ? (
+        <div className="flex items-start gap-4">
+          <div className="shrink-0">{media}</div>
+          <div className="flex min-w-0 flex-1 flex-col gap-1">{titleBlock}</div>
+        </div>
+      ) : (
+        titleBlock
       )}
     </header>
   );
@@ -223,7 +239,7 @@ function AdminBackLink({ back }: { back: AdminPageBack }) {
 const WIDTH_CLASS: Record<AdminPageWidth, string> = {
   full: '',
   content: adminLayout.contentWidth,
-  wide: 'mx-auto max-w-5xl',
+  wide: adminLayout.wideWidth,
 };
 
 export function useAdminPageLock() {
@@ -254,6 +270,7 @@ type AdminPageHeaderProps = {
   back?: AdminPageBack;
   badge?: ReactNode;
   resources?: AdminResource[];
+  media?: ReactNode;
   children?: ReactNode;
 };
 
