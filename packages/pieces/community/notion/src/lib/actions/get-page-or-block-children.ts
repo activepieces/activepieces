@@ -6,6 +6,7 @@ import {
 import { notionAuth } from '../auth';
 import { notionApi } from '../common/api';
 import { notionClient } from '../common/client';
+import { notionUtils } from '../common/utils';
 import { getPageOrBlockChildrenActionOutputSchema } from '../output-schemas';
 
 export const getPageOrBlockChildrenAction = createAction({
@@ -80,11 +81,12 @@ export const getPageOrBlockChildrenAction = createAction({
         pageId: context.propsValue.parentId,
       });
     } else {
-      return await notionApi.listBlockChildren({
+      const blocks = await notionApi.listBlockChildren({
         client,
         blockId: context.propsValue.parentId,
-        depth: context.propsValue.dynamic['depth'],
+        depth: context.propsValue.dynamic['depth'] ?? 1,
       });
+      return notionUtils.withBlockText({ blocks });
     }
   },
 });

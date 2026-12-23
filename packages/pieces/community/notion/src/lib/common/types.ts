@@ -116,6 +116,11 @@ export type NotionBlockWithChildren = (
   | PartialBlockObjectResponse
 ) & { children?: NotionBlockWithChildren[] };
 
+export type NotionBlockWithText = NotionBlockWithChildren & {
+  plain_text: string;
+  children?: NotionBlockWithText[];
+};
+
 export type NotionOption = { name: string; color: string; id: string };
 
 export type NotionDatabaseProperty = {

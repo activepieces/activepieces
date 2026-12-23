@@ -8,6 +8,8 @@ import type {
 import { markdownToBlocks } from '@tryfabric/martian';
 import type {
   FormStructure,
+  NotionBlockWithChildren,
+  NotionBlockWithText,
   NotionDatabase,
   NotionDatabaseStructure,
   NotionDate,
@@ -473,7 +475,34 @@ const fieldMapping: Record<
   },
 };
 
+function withBlockText({
+  blocks,
+}: {
+  blocks: NotionBlockWithChildren[];
+}): NotionBlockWithText[] {
+  return blocks.map((block) => ({
+    ...block,
+    plain_text: getBlockText(block),
+    children: block.children
+      ? withBlockText({ blocks: block.children })
+      : undefined,
+  }));
+}
+
+function getBlockText(block: NotionBlockWithChildren): string {
+  if (!('type' in block)) {
+    return '';
+  }
+  const content: unknown = Object.entries(block).find(
+    ([key]) => key === block.type
+  )?.[1];
+  return content && typeof content === 'object' && 'rich_text' in content
+    ? richTextToPlain(content.rich_text)
+    : '';
+}
+
 export const notionUtils = {
+  withBlockText,
   richTextToPlain,
   getPageTitle,
   getDatabaseTitle,
