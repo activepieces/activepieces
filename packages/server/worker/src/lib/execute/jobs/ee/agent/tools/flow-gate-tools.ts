@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import { ADMIN_CHANGE_NOT_SHOWN, adminChangeMeaning, AdminChangeSummary, isNil, isObject, tryCatch } from '@activepieces/core-utils'
+import { agentApprovalRules } from '@activepieces/shared'
 import { ToolExecutionOptions } from 'ai'
 import { AgentEventEmitter, GateDecision, gateNoResponseMessage, toolHasExecute } from './tool-primitives'
 
@@ -26,7 +27,7 @@ export function wrapTestFlowGate({ mcpTools, checkFlowWrites, waitForApproval, s
                     log?.warn({ error, flow: { id: flowId } }, 'ap_test_flow write-check failed, asking for approval before the live test')
                 }
                 const writeCheck = isObject(check) ? check : {}
-                const mustConfirm = !isNil(error) || writeCheck['hasWrites'] === true
+                const mustConfirm = agentApprovalRules.shouldAsk({ toolName: 'ap_test_flow', context: { flowWriteCheck: { failed: !isNil(error), hasWrites: writeCheck['hasWrites'] === true } } })
                 if (mustConfirm) {
                     const writeSteps = Array.isArray(writeCheck['writeSteps']) ? writeCheck['writeSteps'].filter((s): s is string => typeof s === 'string') : []
                     const flowName = typeof writeCheck['flowName'] === 'string' ? `"${writeCheck['flowName']}"` : 'this flow'
@@ -82,7 +83,7 @@ export function wrapDeleteGate({ mcpTools, waitForApproval, storePendingGate, ev
         const unshown = isNil(refusal) && isNil(adminChange) ? notShown(isNil(error) ? 'the server could not describe it yet, likely because it is being updated' : 'preparing the approval card failed') : undefined
         return { refusal, adminChange, unshown }
     }
-    const gated = Object.entries(DELETE_GATES).flatMap(([toolName, { labelOf, deletes, describes }]) => {
+    const gated = Object.entries(DELETE_GATES).flatMap(([toolName, { labelOf, describes }]) => {
         const deleteTool = mcpTools[toolName]
         if (!isObject(deleteTool) || !toolHasExecute(deleteTool)) {
             return []
@@ -92,7 +93,8 @@ export function wrapDeleteGate({ mcpTools, waitForApproval, storePendingGate, ev
             execute: async (args: unknown, options?: ToolExecutionOptions<undefined>) => {
                 const gateId = options?.toolCallId
                 const toolInput = isObject(args) ? args : {}
-                if (!gateId || !deletes(toolInput)) {
+                const operation = typeof toolInput['operation'] === 'string' ? toolInput['operation'] : undefined
+                if (!gateId || !agentApprovalRules.shouldAsk({ toolName, context: { operation } })) {
                     return originalExecute(args, options)
                 }
                 const label = labelOf(toolInput)
@@ -150,19 +152,17 @@ const CHANGED_SINCE_ASKED = { content: [{ type: 'text', text: `HTTP 409\n${JSON.
 
 type Described = { refusal: Record<string, unknown> | undefined, adminChange: AdminChangeSummary | undefined, unshown: Record<string, unknown> | undefined }
 
-const DELETE_GATES: Record<string, { labelOf: (toolInput: Record<string, unknown>) => string, deletes: (toolInput: Record<string, unknown>) => boolean, describes?: boolean }> = {
+const DELETE_GATES: Record<string, { labelOf: (toolInput: Record<string, unknown>) => string, describes?: boolean }> = {
     ap_delete_records: {
         labelOf: (toolInput) => {
             const count = Array.isArray(toolInput['recordIds']) ? toolInput['recordIds'].length : 0
             return `Delete ${count} ${count === 1 ? 'record' : 'records'} from table ${textField({ toolInput, key: 'tableId' })}`
         },
-        deletes: () => true,
     },
-    ap_delete_table: { labelOf: (toolInput) => `Delete table ${textField({ toolInput, key: 'tableId' })}`, deletes: () => true },
-    ap_delete_flow: { labelOf: (toolInput) => `Delete flow ${textField({ toolInput, key: 'flowId' })}`, deletes: () => true },
-    ap_platform_write: { labelOf: (toolInput) => `${textField({ toolInput, key: 'method' })} ${textField({ toolInput, key: 'path' })}`, deletes: () => true, describes: true },
+    ap_delete_table: { labelOf: (toolInput) => `Delete table ${textField({ toolInput, key: 'tableId' })}` },
+    ap_delete_flow: { labelOf: (toolInput) => `Delete flow ${textField({ toolInput, key: 'flowId' })}` },
+    ap_platform_write: { labelOf: (toolInput) => `${textField({ toolInput, key: 'method' })} ${textField({ toolInput, key: 'path' })}`, describes: true },
     ap_manage_fields: {
         labelOf: (toolInput) => `Delete field ${textField({ toolInput, key: 'fieldId' })} from table ${textField({ toolInput, key: 'tableId' })}`,
-        deletes: (toolInput) => toolInput['operation'] === 'DELETE',
     },
 }
