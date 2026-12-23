@@ -1,8 +1,4 @@
-import {
-  createAction,
-  DynamicPropsValue,
-  Property,
-} from '@activepieces/pieces-framework';
+import { createAction, Property } from '@activepieces/pieces-framework';
 import { notionAuth } from '../auth';
 import { notionClient } from '../common/client';
 import { notionUtils } from '../common/utils';
@@ -51,26 +47,14 @@ export const createDatabaseItemAction = createAction({
     const database_id = context.propsValue.database_id;
     const databaseFields = context.propsValue.databaseFields;
     const content = context.propsValue.content;
-    const notionFields: DynamicPropsValue = {};
     const client = notionClient.create({ auth: context.auth });
     const { properties } = await client.databases.retrieve({
       database_id,
     });
 
-    Object.keys(databaseFields).forEach((key) => {
-      const value = databaseFields[key];
-      if (
-        value !== '' &&
-        value !== undefined &&
-        value !== null &&
-        !(Array.isArray(value) && value.length === 0)
-      ) {
-        const fieldType: string = properties[key]?.type;
-        if (fieldType) {
-          notionFields[key] =
-            notionUtils.fieldMapping[fieldType].buildNotionType(value);
-        }
-      }
+    const notionFields = notionUtils.toNotionProperties({
+      databaseFields,
+      properties,
     });
 
     const children = notionUtils.toParagraphBlocks({ content });

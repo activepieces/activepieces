@@ -155,7 +155,8 @@ function databaseFields<R extends boolean>({
   required,
   displayName = 'Fields',
   description,
-}: PropParams<R>) {
+  checkboxAsChoice = false,
+}: PropParams<R> & { checkboxAsChoice?: boolean }) {
   return Property.DynamicProperties({
     auth: notionAuth,
     displayName,
@@ -169,6 +170,7 @@ function databaseFields<R extends boolean>({
       return await loadDatabaseFields({
         auth,
         databaseId: String(database_id),
+        checkboxAsChoice,
         buildPeopleField: ({ name, options }) =>
           Property.StaticMultiSelectDropdown({
             displayName: name,
@@ -247,9 +249,11 @@ async function loadDatabaseFields({
   auth,
   databaseId,
   buildPeopleField,
+  checkboxAsChoice = false,
 }: {
   auth: NotionAuthValue;
   databaseId: string;
+  checkboxAsChoice?: boolean;
   buildPeopleField: (params: {
     name: string;
     options: { label: string; value: string }[];
@@ -276,6 +280,18 @@ async function loadDatabaseFields({
         } catch {
           continue;
         }
+      } else if (property.type === 'checkbox' && checkboxAsChoice) {
+        fields[property.name] = Property.StaticDropdown({
+          displayName: property.name,
+          required: false,
+          options: {
+            disabled: false,
+            options: [
+              { label: 'Checked', value: true },
+              { label: 'Unchecked', value: false },
+            ],
+          },
+        });
       } else if (property.type in fieldBuilders) {
         fields[property.name] = fieldBuilders[property.type](property);
       }
@@ -337,7 +353,7 @@ const fieldBuilders: Record<
     }),
   number: ({ name }) => Property.Number({ displayName: name, required: false }),
   phone_number: ({ name }) =>
-    Property.Number({ displayName: name, required: false }),
+    Property.ShortText({ displayName: name, required: false }),
   rich_text: ({ name }) =>
     Property.LongText({ displayName: name, required: false }),
   title: ({ name }) =>
