@@ -42,7 +42,7 @@ export const tableV2RecordController: FastifyPluginAsyncZod = async (app) => {
     })
 
     app.post('/', InsertRequest, async (request, reply) => {
-        tableV2Security.assertOnlyUiChoosesIds({
+        tableV2Security.assertOnlyUsersChooseIds({
             callerIsUser: request.principal.type === PrincipalType.USER,
             choosesIds: request.body.records.some((record) => !isNil(record.id)),
             idOwner: 'a record',

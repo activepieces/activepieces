@@ -15,7 +15,7 @@ function writeAsUser(): ProjectRouteSecurity {
     return securityAccess.project([PrincipalType.USER], Permission.WRITE_TABLE, { type: ProjectResourceType.QUERY })
 }
 
-function assertOnlyUiChoosesIds({ callerIsUser, choosesIds, idOwner }: AssertOnlyUiChoosesIdsParams): void {
+function assertOnlyUsersChooseIds({ callerIsUser, choosesIds, idOwner }: AssertOnlyUsersChooseIdsParams): void {
     if (!callerIsUser && choosesIds) {
         throw new ActivepiecesError({
             code: ErrorCode.AUTHORIZATION,
@@ -28,12 +28,12 @@ export const tableV2Security = {
     read,
     write,
     writeAsUser,
-    assertOnlyUiChoosesIds,
+    assertOnlyUsersChooseIds,
 }
 
 type ProjectRouteSecurity = ReturnType<typeof securityAccess.project>
 
-type AssertOnlyUiChoosesIdsParams = {
+type AssertOnlyUsersChooseIdsParams = {
     callerIsUser: boolean
     choosesIds: boolean
     idOwner: 'a record' | 'an option'
