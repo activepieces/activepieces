@@ -18,13 +18,17 @@ export const createProject = createAction({
     idempotent: false,
   },
   outputSchema: ninjapipeSchemas.project,
+  propertyGroups: [
+    { key: 'project', display: 'section', label: 'Project', icon: 'text', props: ['name', 'description', 'status', 'priority', 'dueDate'] },
+    { key: 'team', display: 'section', label: 'Team and Tags', icon: 'users', props: ['team', 'tags'] },
+  ],
   props: {
     name: Property.ShortText({ displayName: 'Name', required: true }),
     description: Property.LongText({ displayName: 'Description', required: false }),
-    status: ninjapipeProps.staticDropdown({ displayName: 'Status', description: 'Status.', values: ['Planning', 'In Progress', 'Completed', 'On Hold', 'Cancelled'] }),
-    priority: ninjapipeProps.staticDropdown({ displayName: 'Priority', description: 'Priority.', values: ['High', 'Medium', 'Low'] }),
-    dueDate: Property.DateTime({ displayName: 'Due Date', description: 'Date (YYYY-MM-DD).', required: false }),
-    team: Property.Array({ displayName: 'Team Member IDs', required: false }),
+    status: ninjapipeProps.staticDropdown({ displayName: 'Status', values: ['Planning', 'In Progress', 'Completed', 'On Hold', 'Cancelled'], width: 'half' }),
+    priority: ninjapipeProps.staticDropdown({ displayName: 'Priority', values: ['High', 'Medium', 'Low'], width: 'half' }),
+    dueDate: Property.DateTime({ displayName: 'Due Date', description: 'Only the date is used.', placeholder: '2026-12-31', required: false }),
+    team: Property.Array({ displayName: 'Team Member IDs', description: 'Member IDs, like the Owner ID in the output of a Get Contact step.', required: false }),
     tags: Property.Array({ displayName: 'Tags', required: false }),
   },
   async run(context) {

@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { ninjapipeAuth } from '../auth';
 import { ninjapipeClient } from '../common/client';
 import { ninjapipeFields } from '../common/fields';
@@ -18,16 +18,48 @@ export const createBudget = createAction({
     idempotent: false,
   },
   outputSchema: ninjapipeSchemas.budget,
+  propertyGroups: [
+    { key: 'budget', display: 'section', label: 'Budget', icon: 'tag', props: ['name', 'allocated', 'currency', 'description'] },
+    { key: 'cycle', display: 'section', label: 'Category and Period', icon: 'sliders', props: ['category', 'period', 'status'] },
+    { key: 'dates', display: 'section', label: 'Dates', icon: 'calendar', props: ['datesInfo', 'startDate', 'endDate'] },
+  ],
   props: {
     name: Property.ShortText({ displayName: 'Name', required: true }),
-    allocated: Property.Number({ displayName: 'Allocated Amount', required: true }),
+    allocated: Property.Number({ displayName: 'Allocated Amount', required: true, width: 'half' }),
+    currency: Property.ShortText({ displayName: 'Currency', required: false, description: 'Three-letter currency code.', placeholder: 'EUR', width: 'half' }),
     description: Property.LongText({ displayName: 'Description', required: false }),
-    category: Property.StaticDropdown({ displayName: 'Category', description: 'Category.', required: true, options: { options: [{ label: 'Marketing', value: 'Marketing' }, { label: 'Sales', value: 'Sales' }, { label: 'Product', value: 'Product' }, { label: 'Operations', value: 'Operations' }] } }),
-    period: Property.StaticDropdown({ displayName: 'Period', description: 'Budget cycle. NinjaPipe derives the end date from the start date and period.', required: true, options: { options: [{ label: 'Monthly', value: 'Monthly' }, { label: 'Quarterly', value: 'Quarterly' }, { label: 'Yearly', value: 'Yearly' }] } }),
-    currency: Property.ShortText({ displayName: 'Currency', required: false }),
-    status: ninjapipeProps.staticDropdown({ displayName: 'Status', description: 'Status.', values: ['Active', 'Inactive', 'Completed'] }),
-    startDate: Property.DateTime({ displayName: 'Start Date', description: 'Date (YYYY-MM-DD).', required: false }),
-    endDate: Property.DateTime({ displayName: 'End Date', description: 'Date (YYYY-MM-DD).', required: false }),
+    category: Property.StaticDropdown({
+      displayName: 'Category',
+      required: true,
+      display: 'cards',
+      options: {
+        options: [
+          { label: 'Marketing', value: 'Marketing', icon: 'send' },
+          { label: 'Sales', value: 'Sales', icon: 'users' },
+          { label: 'Product', value: 'Product', icon: 'tag' },
+          { label: 'Operations', value: 'Operations', icon: 'sliders' },
+        ],
+      },
+    }),
+    period: Property.StaticDropdown({
+      displayName: 'Period',
+      required: true,
+      display: 'cards',
+      options: {
+        options: [
+          { label: 'Monthly', value: 'Monthly', icon: 'calendar' },
+          { label: 'Quarterly', value: 'Quarterly', icon: 'calendar' },
+          { label: 'Yearly', value: 'Yearly', icon: 'calendar' },
+        ],
+      },
+    }),
+    status: ninjapipeProps.staticDropdown({ displayName: 'Status', values: ['Active', 'Inactive', 'Completed'] }),
+    datesInfo: Property.MarkDown({
+      value: 'Fill in a Start Date or an End Date. With a Start Date, the end date follows from the period.',
+      variant: MarkdownVariant.INFO,
+    }),
+    startDate: Property.DateTime({ displayName: 'Start Date', description: 'Only the date is used.', placeholder: '2026-12-31', required: false, width: 'half' }),
+    endDate: Property.DateTime({ displayName: 'End Date', description: 'Only the date is used.', placeholder: '2026-12-31', required: false, width: 'half' }),
   },
   async run(context) {
     const p = context.propsValue;

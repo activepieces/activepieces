@@ -16,14 +16,18 @@ export const listOrders = createAction({
     idempotent: true,
   },
   outputSchema: ninjapipeSchemas.orderList,
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['search', 'statusFilter'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['sortBy', 'sortOrder', 'returnAll', 'limit'] },
+  ],
   props: {
     search: ninjapipeProps.search(),
-    statusFilter: ninjapipeProps.staticDropdown({ displayName: 'Status', description: 'Only orders with this status.', values: ['Processing', 'Shipped', 'Delivered', 'Cancelled'] }),
-    sortBy: ninjapipeProps.staticDropdown({ displayName: 'Sort By', description: 'Field to sort by. Default: created_at.', values: ['created_at', 'updated_at', 'order_date', 'total_amount'] }),
-    sortOrder: ninjapipeProps.staticDropdown({ displayName: 'Sort Order', description: 'Default: desc.', values: ['desc', 'asc'] }),
+    statusFilter: ninjapipeProps.staticDropdown({ displayName: 'Status', values: ['Processing', 'Shipped', 'Delivered', 'Cancelled'], description: 'Only orders with this status.' }),
+    sortBy: ninjapipeProps.sortBy({ fields: { created_at: 'Date Created', updated_at: 'Date Updated', order_date: 'Order Date', total_amount: 'Total Amount' } }),
+    sortOrder: ninjapipeProps.sortOrder(),
+    returnAll: ninjapipeProps.returnAll(),
     limit: ninjapipeProps.limit(),
     page: ninjapipeProps.page(),
-    returnAll: ninjapipeProps.returnAll(),
   },
   async run(context) {
     const p = context.propsValue;

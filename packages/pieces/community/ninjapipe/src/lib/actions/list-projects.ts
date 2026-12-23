@@ -16,14 +16,18 @@ export const listProjects = createAction({
     idempotent: true,
   },
   outputSchema: ninjapipeSchemas.projectList,
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['search', 'statusFilter'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['sortBy', 'sortOrder', 'returnAll', 'limit'] },
+  ],
   props: {
     search: ninjapipeProps.search(),
-    statusFilter: Property.ShortText({ displayName: 'Status', description: 'Only projects with this status, e.g. Planning or In Progress.', required: false }),
-    sortBy: ninjapipeProps.staticDropdown({ displayName: 'Sort By', description: 'Field to sort by. Default: created_at.', values: ['created_at', 'updated_at', 'name', 'due_date'] }),
-    sortOrder: ninjapipeProps.staticDropdown({ displayName: 'Sort Order', description: 'Default: desc.', values: ['desc', 'asc'] }),
+    statusFilter: Property.ShortText({ displayName: 'Status', required: false, description: 'Only projects with this status.', placeholder: 'Planning' }),
+    sortBy: ninjapipeProps.sortBy({ fields: { created_at: 'Date Created', updated_at: 'Date Updated', name: 'Name', due_date: 'Due Date' } }),
+    sortOrder: ninjapipeProps.sortOrder(),
+    returnAll: ninjapipeProps.returnAll(),
     limit: ninjapipeProps.limit(),
     page: ninjapipeProps.page(),
-    returnAll: ninjapipeProps.returnAll(),
   },
   async run(context) {
     const p = context.propsValue;

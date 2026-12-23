@@ -16,14 +16,18 @@ export const listBudgets = createAction({
     idempotent: true,
   },
   outputSchema: ninjapipeSchemas.budgetList,
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['search', 'statusFilter'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['sortBy', 'sortOrder', 'returnAll', 'limit'] },
+  ],
   props: {
     search: ninjapipeProps.search(),
-    statusFilter: Property.ShortText({ displayName: 'Status', description: 'Only budgets with this status.', required: false }),
-    sortBy: ninjapipeProps.staticDropdown({ displayName: 'Sort By', description: 'Field to sort by. Default: created_at.', values: ['created_at', 'updated_at', 'name'] }),
-    sortOrder: ninjapipeProps.staticDropdown({ displayName: 'Sort Order', description: 'Default: desc.', values: ['desc', 'asc'] }),
+    statusFilter: Property.ShortText({ displayName: 'Status', required: false, description: 'Only budgets with this status.', placeholder: 'Active' }),
+    sortBy: ninjapipeProps.sortBy({ fields: { created_at: 'Date Created', updated_at: 'Date Updated', name: 'Name' } }),
+    sortOrder: ninjapipeProps.sortOrder(),
+    returnAll: ninjapipeProps.returnAll(),
     limit: ninjapipeProps.limit(),
     page: ninjapipeProps.page(),
-    returnAll: ninjapipeProps.returnAll(),
   },
   async run(context) {
     const p = context.propsValue;

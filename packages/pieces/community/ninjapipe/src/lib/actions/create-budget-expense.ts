@@ -18,12 +18,15 @@ export const createBudgetExpense = createAction({
     idempotent: false,
   },
   outputSchema: ninjapipeSchemas.budgetExpense,
+  propertyGroups: [
+    { key: 'expense', display: 'section', label: 'Expense', icon: 'tag', props: ['budgetId', 'description', 'amount', 'category', 'date'] },
+  ],
   props: {
     budgetId: ninjapipeProps.budgetRequired(),
     description: Property.ShortText({ displayName: 'Description', required: true }),
-    amount: Property.Number({ displayName: 'Amount', required: true }),
-    category: Property.ShortText({ displayName: 'Category', required: false }),
-    date: Property.DateTime({ displayName: 'Date', description: 'Date (YYYY-MM-DD). Defaults to today.', required: false }),
+    amount: Property.Number({ displayName: 'Amount', required: true, width: 'half' }),
+    category: Property.ShortText({ displayName: 'Category', required: false, width: 'half' }),
+    date: Property.DateTime({ displayName: 'Date', description: 'Only the date is used. Defaults to today.', placeholder: '2026-12-31', required: false }),
   },
   async run(context) {
     const p = context.propsValue;

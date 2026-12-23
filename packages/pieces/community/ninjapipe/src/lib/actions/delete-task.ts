@@ -16,7 +16,11 @@ export const deleteTask = createAction({
     idempotent: false,
   },
   outputSchema: ninjapipeSchemas.deleted,
+  propertyGroups: [
+    { key: 'record', display: 'section', label: 'Task to Delete', icon: 'trash', props: ['deleteWarning', 'projectId', 'taskId'] },
+  ],
   props: {
+    deleteWarning: ninjapipeProps.deleteWarning(),
     projectId: ninjapipeProps.projectRequired(),
     taskId: ninjapipeProps.task(),
   },
