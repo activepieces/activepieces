@@ -4,9 +4,11 @@ import {
     ApIdSchema,
     BaseColumnSchemaPart,
 } from '../database/database-common'
+import { JoinPolicy } from './join-policy/join-policy'
 
 type PlatformSchema = Platform & {
     owner: User
+    joinPolicy: JoinPolicy | null
 }
 
 export const PlatformEntity = new EntitySchema<PlatformSchema>({
@@ -97,6 +99,10 @@ export const PlatformEntity = new EntitySchema<PlatformSchema>({
         },
         auditLogRetentionDays: {
             type: Number,
+            nullable: true,
+        },
+        joinPolicy: {
+            type: String,
             nullable: true,
         },
     },

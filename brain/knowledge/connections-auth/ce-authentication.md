@@ -57,3 +57,7 @@ Entry point: `authenticationService`, a log-taking factory called per request fr
 - `packages/web/src/app/routes/auth-routes.tsx` — route declarations: /sign-in, /sign-up, /forget-password, /reset-password, /verify-email, /invitation
 
 Paths verified 2026-07-17.
+
+## Gotchas
+- Password sign-up into an existing platform saves the identity as `verified: true` without checking the email (`authenticationService.signUp`, platformId branch). A rule that trusts an email domain, such as joining by domain, must not rely on it.
+- Platforms are created on three paths: `provisionOrOnboard`, `completeSignUp` and `POST /v1/platforms`. A new platform column with a default has to be set on all three.

@@ -36,3 +36,7 @@ Entry point: `platformMustHaveFeatureEnabled`, exported from `ee/authentication/
 - `packages/server/api/src/app/ee/helper/` — SMTP email service and appearance/branding helper
 
 Paths verified 2026-07-26. An earlier version pointed at `packages/server/api/src/app/ee/license-keys/`; that module was removed when billing moved to Autumn.
+
+## Gotchas
+- `ee/` means "not in the open-source build" (commercial license), not "Enterprise plan only". Free Cloud features such as invite-reward, billing and email live there too.
+- `applicationEvents.sendUserEvent` takes the platform from `principal.platform.id`. An onboarding principal has none, and a user acting on another platform logs to their current one, so pass the platform explicitly in those cases.
