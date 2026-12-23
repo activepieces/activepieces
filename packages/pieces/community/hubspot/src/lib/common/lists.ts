@@ -97,7 +97,8 @@ async function resolveListId({ client, listId }: { client: Client; listId: unkno
 	if (typeof listId === 'number') {
 		return mapLegacyListId({ client, legacyListId: listId });
 	}
-	const id = typeof listId === 'string' ? listId.trim() : '';
+	const text = typeof listId === 'string' ? listId.trim() : '';
+	const id = text.startsWith(LIST_OPTION_PREFIX) ? text.slice(LIST_OPTION_PREFIX.length).trim() : text;
 	if (id === '') {
 		throw new Error('A HubSpot contact list is required.');
 	}
@@ -217,6 +218,10 @@ async function prepare({ auth, listId, email }: { auth: HubspotAuthValue; listId
 	return { client, listId: resolvedListId, contactId };
 }
 
+function toListOptionValue({ listId }: { listId: string | number }): string {
+	return `${LIST_OPTION_PREFIX}${listId}`;
+}
+
 function toLegacyMembershipOutput({
 	listId,
 	requestedIds,
@@ -246,6 +251,8 @@ function toLegacyMembershipOutput({
 
 const CONTACT_OBJECT_TYPE_ID = '0-1';
 
+const LIST_OPTION_PREFIX = 'list:';
+
 const ERROR_TEXT_MAX_LENGTH = 500;
 
 const RETRY_POLICY = { maxAttempts: 3, serverErrorMs: 200, tenSecondlyLimitMs: 10_000, secondlyLimitMs: 1_000 };
@@ -266,6 +273,7 @@ export const contactListMemberships = {
 	prepare,
 	updateMemberships,
 	toLegacyMembershipOutput,
+	toListOptionValue,
 	sendListsRequest,
 	hubspotError,
 	isSuccess,

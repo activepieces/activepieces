@@ -93,7 +93,7 @@ describe('PIE-1394 lists on the date-based Lists API', () => {
         expect(requests.map((r) => [r.method, r.path])).toEqual([['POST', '/crm/lists/2026-09/search'], ['POST', '/crm/lists/2026-09/search']])
         expect(requests[0].body).toEqual({ count: 100, offset: 0, objectTypeId: '0-1', processingTypes: ['MANUAL', 'SNAPSHOT'] })
         expect(searchBody({ request: requests[1] }).offset).toBe(2)
-        expect(result.options).toEqual([{ label: 'A', value: '11' }, { label: 'B', value: '13' }])
+        expect(result.options).toEqual([{ label: 'A', value: 'list:11' }, { label: 'B', value: 'list:13' }])
     })
 
     it('dropdown stops on an empty page and keeps its choices closed for agents', async () => {
@@ -231,6 +231,30 @@ describe('PIE-1394 lists on the date-based Lists API', () => {
         const { requests } = mockHubspot({ handler: () => notFound() })
         await expect(runAction({ action: hubSpotListsAddContactAction, listId: ' 7 ' })).rejects.toThrow("HubSpot list '7' was not found. Pick a list in the Contact List field, or pass the current id of an existing HubSpot contact list as text.")
         expect(requests.map((r) => r.path)).toEqual(['/crm/lists/2026-09/7'])
+    })
+
+    it('a list picked in the dropdown is saved as list:<id> and runs on that current list without idmapping', async () => {
+        const { requests } = mockHubspot({ handler: standardHandler({ membership: ok({ recordsIdsAdded: ['501'], recordIdsRemoved: [], recordIdsMissing: [] }) }) })
+        const output = await runAction({ action: hubSpotListsAddContactAction, listId: 'list:11' })
+        expect(requests.map((r) => r.path)).not.toContain('/crm/lists/2026-09/idmapping')
+        expect(requests.at(-1)?.path).toBe('/crm/lists/2026-09/11/memberships/add')
+        expect(output).toMatchObject({ listId: '11', updated: [501] })
+    })
+
+    it('a saved v1 number never loosely equals a list:<id> option, so the builder cannot restore it as that list, and still runs through idmapping', async () => {
+        mockHubspot({ handler: () => ok({ lists: [{ listId: '11', name: 'A', objectTypeId: '0-1' }], hasMore: false }) })
+        const result = await staticListsDropdown.options({ auth: hubspotTestKit.testAuth }, { ...createMockActionContext({ propsValue: {} }), searchValue: undefined })
+        const savedV1Id = 11
+        expect(result.options.map((option) => Number(option.value) === savedV1Id)).toEqual([false])
+        expect(Number('11') === savedV1Id).toBe(true)
+        vi.restoreAllMocks()
+        const { requests } = mockHubspot({
+            handler: (request) => request.path === '/crm/lists/2026-09/idmapping' ? ok({ legacyListId: '11', listId: '40' }) : request.path === '/crm/lists/2026-09/40' ? ok({ list: { listId: '40', objectTypeId: '0-1', processingType: 'MANUAL' } }) : standardHandler({ membership: ok({ recordsIdsAdded: ['501'], recordIdsRemoved: [], recordIdsMissing: [] }) })(request),
+        })
+        const output = await runAction({ action: hubSpotListsAddContactAction, listId: savedV1Id })
+        expect(requests[0]).toMatchObject({ path: '/crm/lists/2026-09/idmapping', qs: { legacyListId: '11' } })
+        expect(requests.at(-1)?.path).toBe('/crm/lists/2026-09/40/memberships/add')
+        expect(output).toMatchObject({ listId: '40' })
     })
 
     it('a company list or an active list is refused before any membership change', async () => {
@@ -402,7 +426,7 @@ describe('PIE-1394 lists on the date-based Lists API', () => {
         })
         const options = staticListsDropdown.options({ auth: hubspotTestKit.testAuth }, { ...createMockActionContext({ propsValue: {} }), searchValue: undefined })
         await vi.advanceTimersByTimeAsync(200)
-        await expect(options).resolves.toMatchObject({ options: [{ label: 'A', value: '11' }] })
+        await expect(options).resolves.toMatchObject({ options: [{ label: 'A', value: 'list:11' }] })
         expect(flaky.requests).toHaveLength(2)
         vi.restoreAllMocks()
         const limited = mockHubspot({ handler: () => ({ status: 429, body: { policyName: 'TEN_SECONDLY_ROLLING', message: 'You have reached your ten_secondly_rolling limit.' } }) })

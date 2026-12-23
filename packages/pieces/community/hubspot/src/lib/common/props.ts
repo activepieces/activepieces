@@ -779,7 +779,7 @@ export const staticListsDropdown = Property.Dropdown({
 				}
 				options.push({
 					label: list.name ?? String(list.listId),
-					value: String(list.listId),
+					value: contactListMemberships.toListOptionValue({ listId: list.listId }),
 				});
 			}
 			pages += 1;
