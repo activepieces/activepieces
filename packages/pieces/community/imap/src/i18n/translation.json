@@ -210,11 +210,19 @@
   "Folder to watch for new emails.": "Folder to watch for new emails.",
   "New emails in this folder start the flow, in the order they arrived. To act on only some, add a **Router** step after this trigger.": "New emails in this folder start the flow, in the order they arrived. To act on only some, add a **Router** step after this trigger.",
   "Address Text": "Address Text",
+  "Address HTML": "Address HTML",
   "Addresses": "Addresses",
   "Text Body as HTML": "Text Body as HTML",
   "Message ID": "Message ID",
+  "Headers": "Headers",
   "Header Lines": "Header Lines",
   "Header Name": "Header Name",
   "Raw Header Line": "Raw Header Line",
-  "Stored attachment references, one per attachment — each a signed download URL produced by writing the attachment to file storage. Pass an entry straight to an action that accepts a file or a URL; the original filename and content type are not carried here.": "Stored attachment references, one per attachment — each a signed download URL produced by writing the attachment to file storage. Pass an entry straight to an action that accepts a file or a URL; the original filename and content type are not carried here."
+  "Absent when the email has no Cc header.": "Absent when the email has no Cc header.",
+  "Absent when the email has no Bcc header. Sending servers remove it, so received emails rarely have it; drafts and sent copies may.": "Absent when the email has no Bcc header. Sending servers remove it, so received emails rarely have it; drafts and sent copies may.",
+  "Null when the email has no HTML part.": "Null when the email has no HTML part.",
+  "Absent when the email has no In-Reply-To header.": "Absent when the email has no In-Reply-To header.",
+  "Message-IDs this email refers to: a single string when there is one, a list when there are several. Absent when the email has no References header.": "Message-IDs this email refers to: a single string when there is one, a list when there are several. Absent when the email has no References header.",
+  "Stored attachment references, one per attachment — each a signed download URL produced by writing the attachment to file storage. Pass an entry straight to an action that accepts a file or a URL; the original filename and content type are not carried here.": "Stored attachment references, one per attachment — each a signed download URL produced by writing the attachment to file storage. Pass an entry straight to an action that accepts a file or a URL; the original filename and content type are not carried here.",
+  "Always an empty object: the parsed headers are a Map, which becomes {} when the output is saved. Read Header Lines for the raw headers.": "Always an empty object: the parsed headers are a Map, which becomes {} when the output is saved. Read Header Lines for the raw headers."
 }
