@@ -62,19 +62,19 @@ export const googleTasksMoveTaskAction = createAction({
 
     // parent / previous / destinationTasklist are all QUERY params on tasks.move.
     const queryParams: Record<string, string> = {};
-    if (parent_task_id) {
-      queryParams['parent'] = parent_task_id;
+    if (parent_task_id?.trim()) {
+      queryParams['parent'] = parent_task_id.trim();
     }
-    if (previous_task_id) {
-      queryParams['previous'] = previous_task_id;
+    if (previous_task_id?.trim()) {
+      queryParams['previous'] = previous_task_id.trim();
     }
-    if (destination_tasklist_id) {
-      queryParams['destinationTasklist'] = destination_tasklist_id;
+    if (destination_tasklist_id?.trim()) {
+      queryParams['destinationTasklist'] = destination_tasklist_id.trim();
     }
 
     const request: HttpRequest = {
       method: HttpMethod.POST,
-      url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${encodeURIComponent(tasks_list.trim())}/tasks/${encodeURIComponent(task_id.trim())}/move`,
+      url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${encodeURIComponent(String(tasks_list).trim())}/tasks/${encodeURIComponent(String(task_id).trim())}/move`,
       authentication: {
         type: AuthenticationType.BEARER_TOKEN,
         token: authProp.access_token,

@@ -249,6 +249,23 @@ describe('New Task keeps its state when an upgrade republish only adds an untick
         expect(await trigger.run(ctx({ runOn, includeAssigned: false }))).toEqual([])
     })
 
+    it.each(modes)('a flow published as disabled and published enabled later starts from now (Run on = %s)', async (runOn) => {
+        vi.setSystemTime(min(0))
+        await trigger.onEnable(ctx({ runOn, includeAssigned: false }))
+        vi.setSystemTime(min(5))
+        expect(await trigger.run(ctx({ runOn, includeAssigned: false }))).toEqual([])
+        vi.setSystemTime(min(6))
+        await trigger.onDisable(ctx({ runOn, includeAssigned: false, isRepublish: false }))
+        addTask({ id: 'while-disabled', at: min(7) })
+        vi.setSystemTime(min(60))
+        await trigger.onEnable(ctx({ runOn, includeAssigned: false, isRepublish: false }))
+        vi.setSystemTime(min(61))
+        expect(await trigger.run(ctx({ runOn, includeAssigned: false }))).toEqual([])
+        addTask({ id: 'after-publish', at: min(62) })
+        vi.setSystemTime(min(65))
+        expect(ids(await trigger.run(ctx({ runOn, includeAssigned: false })))).toEqual(['after-publish'])
+    })
+
     it.each(modes)('turning the flow off and on still starts from now (Run on = %s)', async (runOn) => {
         vi.setSystemTime(min(0))
         await trigger.onEnable(ctx({ runOn, includeAssigned: false }))

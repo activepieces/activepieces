@@ -17,6 +17,7 @@ const RUN_ON_NEW_AND_EDITED = 'new_and_edited';
 const STATE_KEY = 'new_task_state';
 const LEGACY_CURSOR_KEY = 'lastPoll';
 const TURNED_OFF_KEY = 'new_task_turned_off';
+const REPUBLISH_WINDOW_MS = 5 * 60_000;
 const STATE_VERSION = 1;
 const OVERLAP_MS = 60_000;
 const POLL_BUDGET_MS = 40_000;
@@ -118,7 +119,7 @@ export const newTaskTrigger = createTrigger({
     const mode = resolveRunOn({ value: context.propsValue.run_on });
     const list = context.propsValue.tasks_list;
     const assigned = context.propsValue.include_assigned === true;
-    const turnedOff = (await context.store.get(TURNED_OFF_KEY)) !== null;
+    const turnedOff = isTurnedOff({ mark: await context.store.get(TURNED_OFF_KEY) });
     const existing =
       context.isRepublish === true || (context.isRepublish === false && !turnedOff)
         ? parseState({ raw: await context.store.get(STATE_KEY) })
@@ -155,8 +156,11 @@ export const newTaskTrigger = createTrigger({
     await context.store.delete(TURNED_OFF_KEY);
   },
   async onDisable(context) {
-    if (context.isRepublish === undefined) {
-      await context.store.put(TURNED_OFF_KEY, Date.now());
+    if (context.isRepublish !== true) {
+      await context.store.put(TURNED_OFF_KEY, {
+        atMs: Date.now(),
+        republish: context.isRepublish === false,
+      });
     }
   },
   async run(context) {
@@ -279,6 +283,17 @@ async function loadState({
     return migrated;
   }
   return null;
+}
+
+function isTurnedOff({ mark }: { mark: unknown }): boolean {
+  if (mark === null || mark === undefined) {
+    return false;
+  }
+  if (typeof mark !== 'object' || Reflect.get(mark, 'republish') !== true) {
+    return true;
+  }
+  const atMs = Reflect.get(mark, 'atMs');
+  return !isFiniteNumber(atMs) || Date.now() - atMs > REPUBLISH_WINDOW_MS;
 }
 
 function sameConfig({

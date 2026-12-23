@@ -65,4 +65,15 @@ describe('task list and task ids are URL-encoded in every request path', () => {
         await googleTasksClearCompletedTasksAction.run({ ...createMockActionContext<typeof googleTasksClearCompletedTasksAction.props>({ propsValue: { tasks_list: list } }), auth })
         expect(urls.map((u) => u.split('?')[0])).toEqual([`${listUrl}/tasks`, `${listUrl}/tasks`, `${listUrl}/tasks`, `${listUrl}/clear`])
     })
+    it('trims parent, previous and destination ids sent as query values', async () => {
+        await googleTasksCreateTaskAction.run({ ...createMockActionContext<typeof googleTasksCreateTaskAction.props>({ propsValue: { tasks_list: 'l1', title: 'T', parent_task_id: ' p1\n', previous_task_id: 'v1 ' } }), auth })
+        await googleTasksMoveTaskAction.run({ ...createMockActionContext<typeof googleTasksMoveTaskAction.props>({ propsValue: { tasks_list: 'l1', task_id: 't1', parent_task_id: '\tp2', previous_task_id: 'v2\n', destination_tasklist_id: ' l2 ' } }), auth })
+        await googleTasksCreateTaskAction.run({ ...createMockActionContext<typeof googleTasksCreateTaskAction.props>({ propsValue: { tasks_list: 'l1', title: 'T', parent_task_id: '  ' } }), auth })
+        const queries = urls.map((u) => Object.fromEntries(new URL(u).searchParams))
+        expect(queries).toEqual([
+            { parent: 'p1', previous: 'v1' },
+            { parent: 'p2', previous: 'v2', destinationTasklist: 'l2' },
+            {},
+        ])
+    })
 })

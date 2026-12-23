@@ -98,4 +98,13 @@ describe('Delete Task tells a wrong task list from an already deleted task', () 
         vendor.listGetStatus = 503
         await expect(runDelete({ list: 'list-1', task: 'gone' })).rejects.toThrow()
     })
+    it('trims a padded list id in the list check after a 404', async () => {
+        lists.set('list-1', new Set())
+        const out = await runDelete({ list: ' list-1\n', task: 'gone' })
+        expect(out).toEqual({ deleted: true, alreadyAbsent: true })
+        expect(requests).toEqual([
+            { method: 'DELETE', path: '/tasks/v1/lists/list-1/tasks/gone' },
+            { method: 'GET', path: '/tasks/v1/users/@me/lists/list-1' },
+        ])
+    })
 })
