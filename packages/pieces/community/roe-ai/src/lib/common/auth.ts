@@ -4,7 +4,7 @@ export const roeAiAuth = PieceAuth.CustomAuth({
   displayName: 'Roe AI Auth',
   description: 'Authenticate with Roe AI using your API key',
   props: {
-    apiKey: Property.ShortText({
+    apiKey: PieceAuth.SecretText({
       displayName: 'API Key',
       description: 'Enter your Roe AI API key',
       required: true,

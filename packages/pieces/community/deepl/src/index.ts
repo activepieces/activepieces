@@ -19,7 +19,7 @@ Free plan keys end in \`:fx\`.
 export const deeplAuth = PieceAuth.CustomAuth({
   description: markdownDescription,
   props: {
-    key: Property.ShortText({
+    key: PieceAuth.SecretText({
       displayName: 'API Key',
       description: 'Found under API Keys in your DeepL account.',
       required: true,

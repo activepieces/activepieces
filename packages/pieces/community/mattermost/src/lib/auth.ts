@@ -20,7 +20,7 @@ If Bot Accounts is missing, a System Admin turns it on in **System Console > Int
       placeholder: 'https://your-workspace.cloud.mattermost.com',
       required: true,
     }),
-    token: Property.ShortText({
+    token: PieceAuth.SecretText({
       displayName: 'Bot Token',
       description: 'Shown only once, right after you create the bot.',
       required: true,

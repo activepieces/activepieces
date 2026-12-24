@@ -26,7 +26,7 @@ export const drupalAuth = PieceAuth.CustomAuth({
       required: true,
       description: 'The Drupal user Activepieces signs in as.',
     }),
-    password: Property.ShortText({
+    password: PieceAuth.SecretText({
       displayName: 'Password',
       required: true,
       description: `That user's password.`,

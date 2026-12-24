@@ -11,7 +11,7 @@ export const oktaAuth = PieceAuth.CustomAuth({
       description: 'Your Okta organization domain (e.g., https://dev-12345.okta.com or dev-12345.okta.com)',
       required: true,
     }),
-    apiToken: Property.ShortText({
+    apiToken: PieceAuth.SecretText({
       displayName: 'API Token',
       description: 'Your Okta API token (from Admin → Security → API → Tokens)',
       required: true,

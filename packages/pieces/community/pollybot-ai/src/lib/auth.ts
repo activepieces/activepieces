@@ -5,7 +5,7 @@ export const pollybotAuth = PieceAuth.CustomAuth({
   description: 'Connect to your PollyBot instance',
   required: true,
   props: {
-    apiKey: Property.LongText({
+    apiKey: PieceAuth.SecretText({
       displayName: 'PollyBot API Key',
       description:
         'Your API Key starting with `sk-workspace_...`. Find your API Key in your [PollyBot Dashboard Settings](https://pollybot.app/docs/authentication).',
