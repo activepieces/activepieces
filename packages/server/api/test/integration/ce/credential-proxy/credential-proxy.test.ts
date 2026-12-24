@@ -60,6 +60,20 @@ describe('Credential proxy', () => {
             })
         })
 
+        it('returns the real value for a piece that signs locally or speaks a non-HTTP protocol', async () => {
+            const ctx = await createTestContext(app)
+            const connection = createMockConnection({ platformId: ctx.platform.id, projectIds: [ctx.project.id], pieceName: '@activepieces/piece-postgres' }, ctx.user.id)
+            await db.save('app_connection', {
+                ...connection,
+                value: await encryptUtils.encryptObject({ type: AppConnectionType.SECRET_TEXT, secret_text: 'real-secret' }),
+            })
+
+            const response = await fetchAsEngine({ ctx, externalId: connection.externalId })
+
+            expect(response.statusCode).toBe(StatusCodes.OK)
+            expect(response.json().value.secret_text).toBe('real-secret')
+        })
+
         it('reuses the grant for the same job and mints a new one for another job', async () => {
             const ctx = await createTestContext(app)
             const externalId = await saveSecretTextConnection({ ctx, secret: 's' })
