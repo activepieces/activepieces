@@ -1,18 +1,21 @@
 import {
-  DedupeStrategy,
-  Polling,
-  pollingHelper,
-} from '@activepieces/pieces-common';
-import {
   createTrigger,
+  isNil,
+  Store,
   TriggerStrategy,
-  AppConnectionValueForAuthProperty,
 } from '@activepieces/pieces-framework';
-import dayjs from 'dayjs';
+import {
+  Client,
+  collectPaginatedAPI,
+  isFullBlock,
+  isFullComment,
+} from '@notionhq/client';
+import type { CommentObjectResponse } from '@notionhq/client/build/src/api-endpoints';
 import { notionAuth } from '../auth';
 import { notionClient } from '../common/client';
 import { notionProps } from '../common/props';
 import type { NotionAuthValue } from '../common/types';
+import { notionUtils, type NotionCheckpoint } from '../common/utils';
 import { newCommentTriggerOutputSchema } from '../output-schemas';
 
 export const newCommentTrigger = createTrigger({
@@ -20,10 +23,11 @@ export const newCommentTrigger = createTrigger({
   name: 'new_comment',
   classification: 'READ',
   displayName: 'New Comment',
-  description: 'Triggers when a comment is added to a page.',
+  description:
+    'Triggers when a comment is added to a page or to text inside it (the first 500 blocks of the page are checked).',
   aiMetadata: {
     description:
-      'Fires when a new comment is posted on the selected Notion page, emitting the comment. Use to react to feedback or discussion activity on a specific page; requires read-comments capability on the integration.',
+      'Fires when a new comment is posted on the selected Notion page or on text inside it (first 500 blocks), emitting the comment. Use to react to feedback or discussion activity on a specific page; requires read-comments capability on the integration.',
   },
   props: {
     page_id: notionProps.pageId({ required: true }),
@@ -69,95 +73,130 @@ export const newCommentTrigger = createTrigger({
   },
   type: TriggerStrategy.POLLING,
   async test(ctx) {
-    return await pollingHelper.test(polling, ctx);
+    const comments = await listComments({
+      auth: ctx.auth,
+      pageId: ctx.propsValue.page_id ?? '',
+    });
+    return comments.slice(0, SAMPLE_SIZE).map((comment) => comment.data);
   },
   async onEnable(ctx) {
-    await pollingHelper.onEnable(polling, ctx);
+    if (ctx.isRepublish && !isNil(await loadCheckpoint({ store: ctx.store }))) {
+      return;
+    }
+    const comments = await listComments({
+      auth: ctx.auth,
+      pageId: ctx.propsValue.page_id ?? '',
+    });
+    await ctx.store.put(
+      CHECKPOINT_KEY,
+      notionUtils.startCheckpoint({ items: comments })
+    );
   },
-  async onDisable(ctx) {
-    await pollingHelper.onDisable(polling, ctx);
+  async onDisable() {
+    return;
   },
   async run(ctx) {
-    return await pollingHelper.poll(polling, ctx);
+    const comments = await listComments({
+      auth: ctx.auth,
+      pageId: ctx.propsValue.page_id ?? '',
+    });
+    const checkpoint = await loadCheckpoint({ store: ctx.store });
+    if (isNil(checkpoint)) {
+      await ctx.store.put(
+        CHECKPOINT_KEY,
+        notionUtils.startCheckpoint({ items: comments })
+      );
+      return [];
+    }
+    const { fresh, next } = notionUtils.advanceCheckpoint({
+      checkpoint,
+      items: comments,
+    });
+    await ctx.store.put(CHECKPOINT_KEY, next);
+    return fresh.map((comment) => comment.data);
   },
 });
 
-const polling: Polling<
-  AppConnectionValueForAuthProperty<typeof notionAuth>,
-  { page_id: string | undefined }
-> = {
-  strategy: DedupeStrategy.LAST_ITEM,
-  items: async ({ auth, propsValue, lastItemId }) => {
-    const lastItem = lastItemId as string;
-    let lastCreatedDate: string | null;
+async function loadCheckpoint({
+  store,
+}: {
+  store: Store;
+}): Promise<NotionCheckpoint | null> {
+  const saved = await store.get<NotionCheckpoint>(CHECKPOINT_KEY);
+  if (!isNil(saved)) {
+    return saved;
+  }
+  const legacy = await store.get<string>(LEGACY_KEY);
+  if (typeof legacy !== 'string' || !legacy.includes('|')) {
+    return null;
+  }
+  const [id, time] = legacy.split('|');
+  return { since: Number(time), seen: [id] };
+}
 
-    if (lastItem) {
-      const lastUpdatedEpochMS = Number(lastItem.split('|')[1]);
-      lastCreatedDate = dayjs(lastUpdatedEpochMS).toISOString();
-    } else {
-      lastCreatedDate = lastItem;
-    }
-
-    const items = await getComments(
-      auth,
-      propsValue.page_id || '',
-      lastCreatedDate
-    );
-    return items.map((item) => {
-      const comment = item as { created_time: string; id: string };
-      return {
-        id: comment.id + '|' + dayjs(comment.created_time).valueOf(),
-        data: item,
-      };
-    });
-  },
-};
-
-const getComments = async (
-  authentication: NotionAuthValue,
-  page_id: string,
-  startDate: string | null
-) => {
-  const client = notionClient.create({ auth: authentication });
-
-  let cursor;
-  let hasMore = true;
-  let shouldContinue = true;
-
-  const results = [];
-
-  do {
-    try {
-      const response = await client.comments.list({
-        start_cursor: cursor,
-        block_id: page_id,
+async function listComments({
+  auth,
+  pageId,
+}: {
+  auth: NotionAuthValue;
+  pageId: string;
+}): Promise<CommentItem[]> {
+  const client = notionClient.create({ auth });
+  try {
+    const blockIds = await listBlockIds({ client, pageId });
+    const comments: CommentObjectResponse[] = [];
+    for (const blockId of [pageId, ...blockIds]) {
+      const page = await collectPaginatedAPI(client.comments.list, {
+        block_id: blockId,
       });
-
-      hasMore = response.has_more;
-      cursor = response.next_cursor ?? undefined;
-
-      for (const comment of response.results) {
-        if (
-          startDate &&
-          !dayjs(comment.created_time).isAfter(dayjs(startDate))
-        ) {
-          shouldContinue = false;
-          break;
-        }
-        results.push(comment);
-      }
-    } catch (error) {
-      if (notionClient.parseError({ error }).message?.includes('permissions')) {
-        throw new Error(
-          'Integration lacks required "read comments" capability.'
-        );
-      }
-      throw error;
+      comments.push(...page.filter(isFullComment).reverse());
     }
-  } while (hasMore && shouldContinue);
+    return comments
+      .map((comment) => ({
+        key: comment.id,
+        time: Date.parse(comment.created_time),
+        data: comment,
+      }))
+      .sort((a, b) => b.time - a.time);
+  } catch (error) {
+    if (notionClient.parseError({ error }).message?.includes('permissions')) {
+      throw new Error('Integration lacks required "read comments" capability.');
+    }
+    throw error;
+  }
+}
 
-  return results.sort(
-    (a: { created_time: string }, b: { created_time: string }) =>
-      dayjs(b.created_time).valueOf() - dayjs(a.created_time).valueOf()
-  );
-};
+async function listBlockIds({
+  client,
+  pageId,
+}: {
+  client: Client;
+  pageId: string;
+}): Promise<string[]> {
+  const found: string[] = [];
+  const parents = [pageId];
+  while (parents.length > 0 && found.length < MAX_BLOCKS) {
+    const parentId = parents.shift() ?? '';
+    const children = await collectPaginatedAPI(client.blocks.children.list, {
+      block_id: parentId,
+    });
+    for (const block of children.filter(isFullBlock)) {
+      if (found.length >= MAX_BLOCKS) {
+        break;
+      }
+      found.push(block.id);
+      if (block.has_children && !SEPARATE_PAGE_TYPES.includes(block.type)) {
+        parents.push(block.id);
+      }
+    }
+  }
+  return found;
+}
+
+const CHECKPOINT_KEY = 'checkpoint';
+const LEGACY_KEY = 'lastItem';
+const SAMPLE_SIZE = 5;
+const MAX_BLOCKS = 500;
+const SEPARATE_PAGE_TYPES = ['child_page', 'child_database'];
+
+type CommentItem = { key: string; time: number; data: CommentObjectResponse };

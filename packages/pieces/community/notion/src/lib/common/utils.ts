@@ -545,6 +545,44 @@ function isCheckedFilter({ value }: { value: unknown }): boolean {
   return value === true || value === 'checked';
 }
 
+function startCheckpoint({
+  items,
+}: {
+  items: CheckpointItem[];
+}): NotionCheckpoint {
+  if (items.length === 0) {
+    return { since: 0, seen: [] };
+  }
+  const since = Math.max(...items.map((item) => item.time));
+  return {
+    since,
+    seen: items.filter((item) => item.time === since).map((item) => item.key),
+  };
+}
+
+function advanceCheckpoint<T extends CheckpointItem>({
+  checkpoint,
+  items,
+}: {
+  checkpoint: NotionCheckpoint;
+  items: T[];
+}): { fresh: T[]; next: NotionCheckpoint } {
+  const fresh = items.filter(
+    (item) =>
+      item.time > checkpoint.since ||
+      (item.time === checkpoint.since && !checkpoint.seen.includes(item.key))
+  );
+  const since = Math.max(checkpoint.since, ...items.map((item) => item.time));
+  const carried = since === checkpoint.since ? checkpoint.seen : [];
+  const seenNow = items
+    .filter((item) => item.time === since)
+    .map((item) => item.key);
+  return {
+    fresh,
+    next: { since, seen: [...new Set([...carried, ...seenNow])] },
+  };
+}
+
 function toNotionDate(value: unknown): unknown {
   return typeof value === 'string' &&
     /^\d{4}-\d{2}-\d{2}T00:00:00(\.000)?Z$/.test(value)
@@ -619,6 +657,8 @@ function getBlockText(block: NotionBlockWithChildren): string {
 }
 
 export const notionUtils = {
+  startCheckpoint,
+  advanceCheckpoint,
   toActiveFilters,
   isCheckedFilter,
   toNameList,
@@ -647,3 +687,7 @@ type ActiveFilter = {
   value: DynamicPropsValue[string];
   type: string;
 };
+
+type CheckpointItem = { key: string; time: number };
+
+export type NotionCheckpoint = { since: number; seen: string[] };
