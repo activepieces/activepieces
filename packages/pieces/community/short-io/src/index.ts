@@ -1,4 +1,3 @@
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { createPiece } from '@activepieces/pieces-framework';
 import { addTagToLinksAction } from './lib/actions/add-tag-to-links';
 import { createLinkAiAction } from './lib/actions/ai/create-link';
@@ -36,13 +35,14 @@ import { unarchiveLinkAction } from './lib/actions/unarchive-link';
 import { updateShortLinkAction } from './lib/actions/update-short-link';
 import { shortIoAuth } from './lib/common/auth';
 import { newLinkCreatedTrigger } from './lib/triggers/new-link-created';
+import { shortIoCustomApiCall } from './lib/actions/custom-api-call';
 
 export const shortIo = createPiece({
   displayName: 'Short.io',
   auth: shortIoAuth,
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/short-io.png',
-  authors: ['aryel780'],
+  authors: ['aryel780', 'Talaljaber'],
   actions: [
     createCountryTargetingRuleAction,
     createShortLinkAction,
@@ -78,13 +78,7 @@ export const shortIo = createPiece({
     deleteLinkAiAction,
     setCountryRuleAiAction,
     getDomainStatisticsAiAction,
-    createCustomApiCallAction({
-      auth: shortIoAuth,
-      baseUrl: () => 'https://api.short.io',
-      authMapping: async (auth) => ({
-        Authorization: auth.props.apiKey,
-      }),
-    }),
+    shortIoCustomApiCall,
   ],
   triggers: [newLinkCreatedTrigger],
 });

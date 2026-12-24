@@ -1,4 +1,5 @@
 {
+  "Bumpups API Key": "Chave API do Bumpups",
   "**Enter your Bumpups API Key.**\n---\n### How to obtain your API key\n1. Sign up or log in at [bumpups.com](https://bumpups.com).\n2. Go to **Settings** → **API**.\n3. Enable API access and generate a key.\n4. Copy and paste it here.\n": "**Digite sua chave de API do Bumpup.**\n---\n### Como obter a sua chave de API\n1. Registre-se ou faça login no [bumpups.com](https://bumpups.com).\n2. Vá para **Configurações** → **API**.\n3. Habilite o acesso à API e gere uma chave.\n4. Copie e cole aqui.\n",
   "Generate Creator Description": "Gerar Descrição do Criador",
   "Generate Creator Hashtags": "Gerar Hashtags do Criador",
@@ -27,8 +28,8 @@
   "Body Type": "Tipo de Corpo",
   "Body": "Conteúdo",
   "Response is Binary": "A resposta é binária ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Retornar erro como saída",
+  "Timeout": "Tempo esgotado",
   "Follow redirects": "Seguir redirecionamentos",
   "The YouTube video URL.": "A URL do vídeo do YouTube.",
   "Whether to include emojis in the generated takeaways.": "Se deve incluir emojis nas takeaways geradas.",

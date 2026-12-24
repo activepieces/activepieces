@@ -1,6 +1,6 @@
-import { ActivepiecesError, applyFunctionToValuesSync, connectionTemplate, ErrorCode, extractMustacheTokens, isNil, isObject, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
-import { AiMetadata, OutputSchema, OutputSchemaField, PieceMetadataModel, PiecePropertyMap, PropertyType } from '@activepieces/pieces-framework'
-import { BranchOperator, EngineResponse, EngineResponseStatus, FlowActionType, flowStructureUtil, McpServerType, McpToolResult, ProjectScopedMcpServer, PropertyExecutionType, PropertySettings, singleValueConditions, WorkerJobType } from '@activepieces/shared'
+import { ActivepiecesError, AIProviderName, applyFunctionToValuesSync, connectionTemplate, ErrorCode, extractMustacheTokens, isNil, isObject, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
+import { AgentPieceProps, AgentProviderModel, AiMetadata, OutputSchema, OutputSchemaField, PieceMetadataModel, PiecePropertyMap, PropertyType } from '@activepieces/pieces-framework'
+import { BranchOperator, EngineResponse, EngineResponseStatus, FlowActionType, flowStructureUtil, McpServerType, McpToolResult, MISSING_AUTH_INPUT_TEXT, ProjectScopedMcpServer, PropertyExecutionType, PropertySettings, singleValueConditions, WorkerJobType } from '@activepieces/shared'
 import type { BranchedAction, Step } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { z } from 'zod'
@@ -143,7 +143,33 @@ function coerceEmptyContainerInputs({ props, input }: { props: PiecePropertyMap,
     return coerced
 }
 
-function diagnosePieceProps({ props, input, pieceAuth, requireAuth, componentType }: DiagnosePiecePropsParams): DiagnosisResult {
+function fillRequiredDefaults({ props, input }: { props: PiecePropertyMap, input: Record<string, unknown> }): Record<string, unknown> {
+    const defaults = Object.fromEntries(
+        Object.entries(props)
+            .filter(([propName, prop]) => prop.required && !NON_INPUT_PROP_TYPES.has(prop.type) && !isNil(prop.defaultValue) && input[propName] === undefined)
+            .map(([propName, prop]) => [propName, prop.defaultValue]),
+    )
+    return { ...input, ...defaults }
+}
+
+async function fillRequiredTriggerDefaults({ pieceName, pieceVersion, triggerName, input, platformId, log }: {
+    pieceName: string
+    pieceVersion: string
+    triggerName: string
+    input: Record<string, unknown>
+    platformId: string
+    log: FastifyBaseLogger
+}): Promise<Record<string, unknown>> {
+    const { data: piece, error } = await tryCatch(() => pieceMetadataService(log).getOrThrow({ platformId, name: pieceName, version: pieceVersion }))
+    if (error) {
+        return input
+    }
+    const trigger = piece.triggers[triggerName]
+    return isNil(trigger) ? input : fillRequiredDefaults({ props: trigger.props, input })
+}
+
+function diagnosePieceProps({ props, input: rawInput, pieceAuth, requireAuth, componentType }: DiagnosePiecePropsParams): DiagnosisResult {
+    const input = fillRequiredDefaults({ props, input: rawInput })
     const missing: string[] = []
     const uiRequired: string[] = []
     const invalidEnums: string[] = []
@@ -184,7 +210,7 @@ function diagnosePieceProps({ props, input, pieceAuth, requireAuth, componentTyp
 
     const hasAuth = pieceAuth !== undefined && pieceAuth !== null && requireAuth
     if (hasAuth && !input.auth) {
-        missing.push('auth (connection required — use ap_list_connections)')
+        missing.push(MISSING_AUTH_INPUT_TEXT)
     }
     const parts: string[] = []
     if (unknownKeys.length > 0) {
@@ -208,7 +234,7 @@ function diagnosePieceProps({ props, input, pieceAuth, requireAuth, componentTyp
         parts.push(`Missing required inputs: ${missing.join(', ')}.`)
     }
     if (uiRequired.length > 0) {
-        parts.push(`These inputs are dropdown/dynamic fields — resolve their values with ap_resolve_property_options (or ap_get_piece_props with auth) and pass the returned value (ID), then retry: ${uiRequired.join(', ')}.`)
+        parts.push(`These inputs are dropdown/dynamic fields — resolve their values with ap_resolve_property_chain (or ap_get_piece_props with auth) and pass the returned value (ID), then retry: ${uiRequired.join(', ')}.`)
     }
     if (allProps.length > 0 && unknownKeys.length === 0) {
         parts.push(`Expected inputs: ${allProps.join(', ')}.`)
@@ -284,14 +310,18 @@ function buildPropSummaries(props: PiecePropertyMap, depth = 0): PropSummary[] {
             if (prop.defaultValue !== undefined) {
                 summary.defaultValue = prop.defaultValue
             }
-            if ((prop.type === PropertyType.STATIC_DROPDOWN || prop.type === PropertyType.STATIC_MULTI_SELECT_DROPDOWN) && 'options' in prop && prop.options?.options) {
-                summary.options = prop.options.options.map((o: { label: string, value: unknown }) => ({ label: o.label, value: o.value }))
+            const staticOptions = staticOptionsOf(prop)
+            if (!isNil(staticOptions)) {
+                summary.options = staticOptions
             }
             if (prop.type === PropertyType.DROPDOWN || prop.type === PropertyType.MULTI_SELECT_DROPDOWN) {
-                summary.note = 'Resolve with ap_resolve_property_options. Use the returned value (ID), not label.'
+                summary.note = 'Resolve with ap_resolve_property_chain. Use the returned value (ID), not label.'
             }
             if (prop.type === PropertyType.DYNAMIC) {
                 summary.note = 'DYNAMIC — call ap_get_piece_props with auth+input to resolve sub-fields.'
+            }
+            if (isAiModelProp({ propertyName: name, type: prop.type })) {
+                summary.note = AI_MODEL_VALUE_HINT
             }
             if (prop.type === PropertyType.ARRAY && 'properties' in prop && isObject(prop.properties) && depth < MAX_PROP_DEPTH) {
                 const arraySubProps: PiecePropertyMap = prop.properties
@@ -301,9 +331,18 @@ function buildPropSummaries(props: PiecePropertyMap, depth = 0): PropSummary[] {
         })
 }
 
-const RESOLUTION_SENTINEL = '<resolve with ap_resolve_property_options>'
+const RESOLUTION_SENTINEL = '<resolve with ap_resolve_property_chain>'
+
+const AI_MODEL_PROVIDER_EXAMPLE: AgentProviderModel = { provider: AIProviderName.OPENAI, model: 'gpt-4o' }
+
+const AI_MODEL_TIER_EXAMPLE: AgentProviderModel = { modelTierId: '<tier id>' }
+
+const AI_MODEL_VALUE_HINT = `Set it to a provider and model id from ap_list_ai_models, e.g. ${JSON.stringify(AI_MODEL_PROVIDER_EXAMPLE)}, or to ${JSON.stringify(AI_MODEL_TIER_EXAMPLE)} to use a model tier.`
 
 function exampleValueForProp(prop: PropSummary): unknown {
+    if (isAiModelProp({ propertyName: prop.name, type: prop.type })) {
+        return AI_MODEL_PROVIDER_EXAMPLE
+    }
     if (prop.options && prop.options.length > 0) {
         return prop.options[0].value
     }
@@ -327,6 +366,32 @@ function exampleValueForProp(prop: PropSummary): unknown {
         default:
             return prop.defaultValue ?? `<${prop.displayName}>`
     }
+}
+
+function isAiModelProp({ propertyName, type }: { propertyName: string, type: PropertyType }): boolean {
+    return propertyName === AgentPieceProps.AI_PROVIDER_MODEL && type === PropertyType.OBJECT
+}
+
+function staticOptionsOf(prop: PieceProperty): Array<{ label: string, value: unknown }> | undefined {
+    if ((prop.type === PropertyType.STATIC_DROPDOWN || prop.type === PropertyType.STATIC_MULTI_SELECT_DROPDOWN) && Array.isArray(prop.options?.options)) {
+        return prop.options.options.map((option) => ({ label: String(option.label), value: option.value }))
+    }
+    return undefined
+}
+
+function refreshersOf(prop: PieceProperty): string[] {
+    return 'refreshers' in prop ? prop.refreshers : []
+}
+
+function directValueHint({ propertyName, type }: { propertyName: string, type: PropertyType }): string | undefined {
+    if (RESOLVABLE_PROP_TYPES.has(type)) {
+        return undefined
+    }
+    if (isAiModelProp({ propertyName, type })) {
+        return `"${propertyName}" is the AI model picker, it has no options to look up. ${AI_MODEL_VALUE_HINT}`
+    }
+    const kind = type.toLowerCase().replace(/_/g, ' ')
+    return `"${propertyName}" is ${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind} field, it has no options to look up; pass the value directly.`
 }
 
 function buildExampleInput({ props, providedInput = {} }: { props: PropSummary[], providedInput?: Record<string, unknown> }): Record<string, unknown> {
@@ -398,7 +463,8 @@ function flattenOutputSchemaFields(fields: OutputSchemaField[], prefix = ''): st
         }
         const typeHint = field.format ? ` (${field.format})` : ''
         const dynamicNote = field.dynamicKey ? ' (dynamic key)' : ''
-        return [`${path}${typeHint}${dynamicNote}`]
+        const description = field.description ? ` — ${field.description}` : ''
+        return [`${path}${typeHint}${dynamicNote}${description}`]
     })
 }
 
@@ -443,7 +509,7 @@ function normalizePieceName(pieceName: string | undefined): string | undefined {
     return `@activepieces/piece-${normalized}`
 }
 
-async function lookupPieceComponent({ pieceName, componentName, componentType, projectId, platformId, log }: LookupPieceComponentParams): Promise<LookupPieceComponentResult> {
+async function lookupPieceComponent({ pieceName, componentName, componentType, projectId, platformId, version, log }: LookupPieceComponentParams): Promise<LookupPieceComponentResult> {
     const normalized = normalizePieceName(pieceName)
     if (isNil(normalized)) {
         return { error: mcpToolError('Validation failed', new Error('pieceName is required')) }
@@ -459,7 +525,11 @@ async function lookupPieceComponent({ pieceName, componentName, componentType, p
     else {
         return { error: mcpToolError('Validation failed', new Error('Either platformId or projectId is required to look up a piece')) }
     }
-    const piece = await pieceMetadataService(log).get({ name: normalized, projectId, platformId: resolvedPlatformId })
+    const piece = await pieceMetadataService(log).get({ name: normalized, projectId, platformId: resolvedPlatformId, ...spreadIfDefined('version', version) })
+    return pickPieceComponent({ piece, pieceName: normalized, componentName, componentType })
+}
+
+function pickPieceComponent({ piece, pieceName: normalized, componentName, componentType }: PickPieceComponentParams): LookupPieceComponentResult {
     if (isNil(piece)) {
         return { error: { content: [{ type: 'text', text: `❌ Piece "${normalized}" not found. Use ap_research_pieces to get valid piece names.` }], isError: true } }
     }
@@ -494,8 +564,7 @@ function findResolvableProps({ props, componentProps, auth, providedInput }: Fin
         if (isNil(propDef) || !RESOLVABLE_PROP_TYPES.has(prop.type) || !('refreshers' in propDef)) {
             return false
         }
-        const refreshers = (propDef as { refreshers: string[] }).refreshers
-        return refreshers.every(r => r === 'auth' ? !!auth : providedInput[r] !== undefined)
+        return refreshersOf(propDef).every(r => r === 'auth' ? !!auth : providedInput[r] !== undefined)
     })
 }
 
@@ -624,7 +693,7 @@ async function fillDefaultsForMissingOptionalProps({ settings, platformId, log }
                 defaults[propName] = prop.defaultValue ?? false
             }
         }
-        settings.input = { ...defaults, ...(typeof settings.input === 'object' && settings.input !== null ? settings.input : {}) }
+        settings.input = fillRequiredDefaults({ props: action.props, input: { ...defaults, ...(typeof settings.input === 'object' && settings.input !== null ? settings.input : {}) } })
     }
     catch (err) {
         log.warn({ error: err, piece: { name: pieceName }, actionName }, 'fillDefaultsForMissingOptionalProps: failed, skipping defaults')
@@ -815,7 +884,7 @@ async function resolveDynamicPropertySettings({ pieceName, pieceVersion, compone
         return current
     }
     const needingSchema = Object.entries(component.props).filter(([name, prop]) => {
-        const watchedKeys = [name, ...('refreshers' in prop ? prop.refreshers : [])]
+        const watchedKeys = [name, ...refreshersOf(prop)]
         const needsSchema = isNil(current[name]?.schema) || watchedKeys.some((key) => changedKeys.includes(key))
         return prop.type === PropertyType.DYNAMIC && !isNil(input[name]) && needsSchema
     })
@@ -1005,6 +1074,8 @@ export const mcpUtils = {
     publishedFlowWarning,
     diagnosePieceProps,
     coerceEmptyContainerInputs,
+    fillRequiredDefaults,
+    fillRequiredTriggerDefaults,
     normalizeFormulaText,
     detectUnknownInputProps,
     rejectUnknownInputProps,
@@ -1012,12 +1083,16 @@ export const mcpUtils = {
     keepKnownInputProps,
     buildPropSummaries,
     buildExampleInput,
+    directValueHint,
+    staticOptionsOf,
+    refreshersOf,
     buildRequiredInputs,
     flattenOutputSchemaFields,
     describeWholeOutputSchema,
     deriveFieldPathsFromSample,
     normalizePieceName,
     lookupPieceComponent,
+    pickPieceComponent,
     findResolvableProps,
     resolveConnectionExternalId,
     validateAuth,
@@ -1037,6 +1112,8 @@ export const mcpUtils = {
     resolveDynamicPropertySettings,
     syncContainerExecutionTypes,
     RESOLVE_TIMEOUT_MS,
+    AI_MODEL_PROVIDER_EXAMPLE,
+    AI_MODEL_TIER_EXAMPLE,
     STEP_REFERENCE_HINT,
     BATCH_ITEMS_HINT,
     BRANCH_CONDITIONS_INPUT_SCHEMA,
@@ -1049,6 +1126,8 @@ export type PropertyResolutionResult =
     | { status: 'options', options: Array<{ label: string, value: unknown }> }
     | { status: 'dynamic', props: PiecePropertyMap }
     | { status: 'failed', message: string }
+
+type PieceProperty = PiecePropertyMap[string]
 
 type FindResolvablePropsParams = {
     props: PropSummary[]
@@ -1103,7 +1182,15 @@ type LookupPieceComponentParams = {
     componentType: 'action' | 'trigger'
     projectId: string | undefined
     platformId?: string
+    version?: string
     log: FastifyBaseLogger
+}
+
+type PickPieceComponentParams = {
+    piece: PieceMetadataModel | undefined
+    pieceName: string
+    componentName: string
+    componentType: 'action' | 'trigger'
 }
 
 type LookupPieceComponentResult =

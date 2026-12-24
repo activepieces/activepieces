@@ -24,6 +24,7 @@ test.describe('Flow journey', () => {
 
     const webhookUrl = await test.step('Catch a webhook and capture sample data', async () => {
       await builderPage.selectTrigger({ piece: 'Webhook', trigger: 'Catch Webhook' });
+      await builderPage.chooseWebhookAuthentication('None');
       const url = await builderPage.webhookUrl();
       await builderPage.testWebhookTrigger({ webhookUrl: url, value: sampleValue });
       return url;

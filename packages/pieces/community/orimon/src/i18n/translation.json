@@ -1,4 +1,5 @@
 {
+  "Orimon API Key": "Orimon API Key",
   "\nTo get your Orimon API Key:\n\n1. **Login to your Orimon Dashboard**\n2. **Click the profile icon** (image icon) in the Top Right corner\n3. **Select \"Profile\"** from the menu\n4. **Click \"Generate Your Secret Key\"** to create a new API key\n5. **Click the eye icon** to reveal your key\n6. **Copy the key** and paste it here\n\nFor more details, visit: [Orimon Developer API Docs](https://orimon.gitbook.io/docs/developer-api/getting-started-with-apis)\n  ": "\nTo get your Orimon API Key:\n\n1. **Login to your Orimon Dashboard**\n2. **Click the profile icon** (image icon) in the Top Right corner\n3. **Select \"Profile\"** from the menu\n4. **Click \"Generate Your Secret Key\"** to create a new API key\n5. **Click the eye icon** to reveal your key\n6. **Copy the key** and paste it here\n\nFor more details, visit: [Orimon Developer API Docs](https://orimon.gitbook.io/docs/developer-api/getting-started-with-apis)\n  ",
   "Send Message": "Send Message",
   "Custom API Call": "Custom API Call",

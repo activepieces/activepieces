@@ -16,12 +16,12 @@ const errorFields: OutputSchema['fields'] = [
         key: 'code',
         label: 'Error Code',
         description:
-          'On SFTP, the numeric SFTP status code (2 = no such file, 3 = permission denied) or a Node error code such as ERR_BAD_PATH.',
+          'On SFTP, the numeric SFTP status code (2 = no such file, 3 = permission denied) or a Node error code such as ERR_BAD_PATH. On FTP and FTPS, the server reply code (550 = file unavailable, 553 = file name not allowed).',
       },
       {
         key: 'error',
         label: 'Error Detail',
-        description: 'Only populated on FTP and FTPS.',
+        description: 'Only populated on FTP and FTPS: the error message the server sent.',
       },
     ],
   },

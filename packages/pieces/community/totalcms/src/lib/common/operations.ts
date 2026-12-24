@@ -22,27 +22,31 @@ export const totalcmsOperations = {
   cloneObject,
 };
 
-function findProps() {
+function findProps({ pagingWidth }: { pagingWidth?: 'half' | 'full' } = {}) {
   return {
     search: Property.ShortText({
       displayName: 'Search',
       description: 'Words to search for in any field. Use "quotes" for an exact phrase and "or" between words to match any.',
+      placeholder: 'spring sale',
       required: false,
     }),
     include: Property.ShortText({
       displayName: 'Only Include',
       description:
         'Keep only objects matching ALL of these filters, separated by commas. Examples: draft:false, featured, category:in:news|events, price:lte:100.',
+      placeholder: 'draft:false, featured',
       required: false,
     }),
     exclude: Property.ShortText({
       displayName: 'Exclude',
       description: 'Drop objects matching ANY of these filters, separated by commas. Example: draft:true.',
+      placeholder: 'status:archived',
       required: false,
     }),
     sort: Property.ShortText({
       displayName: 'Sort By',
       description: 'A field name to sort by. Put - in front for newest or largest first, for example -created or -date.',
+      placeholder: '-date',
       required: false,
     }),
     limit: Property.Number({
@@ -50,12 +54,14 @@ function findProps() {
       description: `How many objects to return (1-${MAX_LIMIT}).`,
       required: false,
       defaultValue: 20,
+      width: pagingWidth,
     }),
     offset: Property.Number({
       displayName: 'Offset',
-      description: 'How many matching objects to skip. Use Next Offset from a previous run to get the next page.',
+      description: 'Objects to skip. Use Next Offset from a previous run.',
       required: false,
       defaultValue: 0,
+      width: pagingWidth,
     }),
   };
 }
@@ -148,8 +154,10 @@ function uploadExtraProps() {
     ...totalcmsUpload.fileProps(),
     folder: Property.ShortText({
       displayName: 'Folder',
-      description: 'Depot fields only: an optional folder path, such as 2026/reports.',
+      description: 'Depot fields only: an optional folder path.',
+      placeholder: '2026/reports',
       required: false,
+      advanced: true,
     }),
   };
 }
@@ -175,12 +183,13 @@ function adjustProps() {
   return {
     direction: Property.StaticDropdown({
       displayName: 'Change',
+      display: 'cards',
       required: true,
       defaultValue: 'increment',
       options: {
         options: [
-          { label: 'Increase', value: 'increment' },
-          { label: 'Decrease', value: 'decrement' },
+          { label: 'Increase', value: 'increment', description: 'Add amount' },
+          { label: 'Decrease', value: 'decrement', description: 'Subtract amount' },
         ],
       },
     }),
@@ -212,7 +221,8 @@ async function adjustNumber({ auth, input }: { auth: TotalCmsConnection; input: 
 function newIdProp() {
   return Property.ShortText({
     displayName: 'New Object ID',
-    description: 'The ID (URL slug) for the copy, for example my-post-copy. Must not exist yet.',
+    description: 'The ID (URL slug) for the copy. It must not exist yet.',
+    placeholder: 'my-post-copy',
     required: true,
   });
 }

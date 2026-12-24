@@ -1,3 +1,6 @@
+import { AppConnectionStatus } from '@activepieces/shared';
+import { t } from 'i18next';
+
 function ofGroup({
   online,
   inUse,
@@ -11,7 +14,45 @@ function ofGroup({
   return inUse ? WorkerHealth.OFFLINE : WorkerHealth.EMPTY;
 }
 
+function ofConnection(status: AppConnectionStatus): ConnectionHealth {
+  switch (status) {
+    case AppConnectionStatus.ACTIVE:
+      return ConnectionHealth.HEALTHY;
+    case AppConnectionStatus.ERROR:
+      return ConnectionHealth.NEEDS_RECONNECTING;
+    case AppConnectionStatus.MISSING:
+      return ConnectionHealth.MISSING;
+  }
+}
+
 export const workerHealthUtils = { ofGroup };
+
+function statusLabel(status: LabelledChatStatus): string {
+  switch (status) {
+    case ChatStatus.WORKING:
+      return t('Working');
+    case ChatStatus.NEEDS_YOU:
+      return t('Needs you');
+    case ChatStatus.DONE:
+      return t('Done');
+    case ChatStatus.FAILED:
+      return t('Failed');
+    case ChatStatus.STOPPED:
+      return t('Stopped');
+    case ChatStatus.UNREAD:
+      return t('New response');
+  }
+}
+
+export const chatStatusUtils = { statusLabel };
+
+export const connectionHealthUtils = { ofConnection };
+
+export enum ConnectionHealth {
+  HEALTHY = 'CONNECTION_HEALTHY',
+  NEEDS_RECONNECTING = 'CONNECTION_NEEDS_RECONNECTING',
+  MISSING = 'CONNECTION_MISSING',
+}
 
 export enum CreditsSeverity {
   DEFAULT = 'DEFAULT',
@@ -33,9 +74,15 @@ export enum MemberStatus {
   INVITED = 'INVITED',
 }
 
+export enum DataFetchStatus {
+  LOAD_FAILED = 'LOAD_FAILED',
+}
+
 export enum SaveBarStatus {
   LOCKED = 'LOCKED',
   UNSAVED = 'UNSAVED',
+  SAVING = 'SAVING',
+  FAILED = 'FAILED',
 }
 
 export enum HandlerFlowStatus {
@@ -85,4 +132,16 @@ export enum BatchChildStatus {
   NEVER_STARTED = 'NEVER_STARTED',
   DID_NOT_RUN = 'DID_NOT_RUN',
   LOGS_UNAVAILABLE = 'LOGS_UNAVAILABLE',
+}
+
+export type LabelledChatStatus = Exclude<ChatStatus, ChatStatus.INTERRUPTED>;
+
+export enum ChatStatus {
+  WORKING = 'WORKING',
+  NEEDS_YOU = 'NEEDS_YOU',
+  DONE = 'DONE',
+  FAILED = 'FAILED',
+  INTERRUPTED = 'INTERRUPTED',
+  STOPPED = 'CHAT_STOPPED',
+  UNREAD = 'UNREAD',
 }

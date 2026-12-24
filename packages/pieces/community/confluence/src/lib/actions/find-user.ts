@@ -9,17 +9,22 @@ export const findUserAction = createAction({
 	outputSchema: findUserOutputSchema,
 	classification: 'SEARCH',
 	displayName: 'Find User',
-	description: 'Looks up Confluence users by name, email, or keyword.',
+	description: 'Finds Confluence users by name or account ID.',
 	audience: 'both',
-	aiMetadata: { description: 'Searches Confluence users by a keyword matched against full name and username (via CQL), returning matching user records plus a found flag and count. Use to resolve a person\'s name or email to a Confluence user/account ID. Read-only and idempotent.', idempotent: true },
+	aiMetadata: { description: 'Searches Confluence users by a keyword matched against full name or account ID (via CQL), returning matching user records plus a found flag and count. Use to resolve a person\'s name to a Confluence account ID (email search is not supported). Read-only and idempotent.', idempotent: true },
+	propertyGroups: [
+		{ key: 'search', display: 'section', label: 'Search', icon: 'user', props: ['keyword', 'limit'] },
+	],
 	props: {
 		keyword: Property.ShortText({
-			displayName: 'Keyword',
-			description: 'Username, email, or display name to search for.',
+			displayName: 'Name or Account ID',
+			description: "Full name, or the user's account ID.",
+			placeholder: 'Jane Doe',
 			required: true,
 		}),
 		limit: Property.Number({
 			displayName: 'Limit',
+			description: 'Most users to return.',
 			required: false,
 			defaultValue: 25,
 		}),

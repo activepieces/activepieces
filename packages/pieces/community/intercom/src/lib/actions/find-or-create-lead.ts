@@ -1,5 +1,5 @@
 import { intercomAuth } from '../auth';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { intercomClient } from '../common';
 import { findOrCreateLeadOutputSchema } from '../output-schemas';
 
@@ -18,13 +18,14 @@ export const findOrCreateLeadAction = createAction({
 	props: {
 		searchField: Property.StaticDropdown({
 			displayName: 'Search Field',
+			display: 'cards',
 			required: true,
 			defaultValue: 'email',
 			options: {
 				disabled: false,
 				options: [
 					{ label: 'Email', value: 'email' },
-					{ label: 'ID', value: 'id' },
+					{ label: 'Intercom ID', value: 'id' },
 					{ label: 'User ID', value: 'external_id' },
 				],
 			},
@@ -33,19 +34,41 @@ export const findOrCreateLeadAction = createAction({
 			displayName: 'Search Value',
 			required: true,
 		}),
+		info: Property.MarkDown({
+			value: 'Used only when no lead is found by Email or User ID.',
+			variant: MarkdownVariant.INFO,
+		}),
 		name: Property.ShortText({
 			displayName: 'Full Name',
 			required: false,
+			width: 'half',
 		}),
 		phone: Property.ShortText({
 			displayName: 'Phone',
 			required: false,
+			width: 'half',
 		}),
 		customAttributes: Property.Object({
 			displayName: 'Custom Attributes',
 			required: false,
 		}),
 	},
+	propertyGroups: [
+		{
+			key: 'lookUp',
+			display: 'section',
+			label: 'Look Up',
+			icon: 'filter',
+			props: ['searchField', 'searchValue'],
+		},
+		{
+			key: 'ifCreated',
+			display: 'section',
+			label: 'If Created',
+			icon: 'sliders',
+			props: ['info', 'name', 'phone', 'customAttributes'],
+		},
+	],
 	outputSchema: findOrCreateLeadOutputSchema,
 	async run(context) {
 		const { searchField, searchValue, name, phone, customAttributes } = context.propsValue;

@@ -1,5 +1,4 @@
 import { PieceAction, PieceTrigger } from '@activepieces/shared';
-import { useMutation } from '@tanstack/react-query';
 import { t } from 'i18next';
 import React, { useState } from 'react';
 
@@ -11,7 +10,10 @@ import { useBuilderStateContext } from '../../builder-hooks';
 import {
   changeVersionUtils,
   LatestVersionAvailableAlert,
+  UpdateOtherStepsCheckbox,
 } from './update-piece-version-utils';
+import { useVersionChange } from './use-version-change';
+import { VersionChangeIssuesList } from './version-change-issues-list';
 
 export const UpgradePieceVersionContent: React.FC<
   UpgradePieceVersionContentProps
@@ -24,32 +26,42 @@ export const UpgradePieceVersionContent: React.FC<
   onOpenAdvanced,
 }) => {
   const [serverError, setServerError] = useState<string | undefined>(undefined);
+  const [updateOtherSteps, setUpdateOtherSteps] = useState(false);
 
-  const applyOperation = useBuilderStateContext(
-    (state) => state.applyOperation,
-  );
-
-  const { mutate: applyUpgrade, isPending: isUpgradePending } = useMutation({
-    mutationFn: async () => {
-      await changeVersionUtils.applyPieceVersionChange({
+  const flowVersion = useBuilderStateContext((state) => state.flowVersion);
+  const otherSteps = isLatestMinorOrMajor
+    ? []
+    : changeVersionUtils.getOtherStepsToUpdate({
+        flowVersion,
         step,
         targetVersion: latestVersion,
-        currentVersion,
-        applyOperation,
       });
-    },
-    onSuccess: () => {
-      onClose();
-    },
-    onError: (error) => {
-      setServerError(error.message);
-    },
-  });
+  const otherStepsToUpdate = updateOtherSteps ? otherSteps : [];
+  const { issues, missingActionOrTrigger, applyVersionChange, isPending } =
+    useVersionChange({
+      step,
+      currentVersion,
+      targetVersion: latestVersion,
+      otherSteps: otherStepsToUpdate,
+      onSuccess: onClose,
+      onError: setServerError,
+    });
 
   return (
     <div className="flex flex-col gap-4">
       <LatestVersionAvailableAlert
         isLatestMinorOrMajor={isLatestMinorOrMajor}
+      />
+
+      <VersionChangeIssuesList
+        issues={issues}
+        missingActionOrTrigger={missingActionOrTrigger}
+      />
+
+      <UpdateOtherStepsCheckbox
+        steps={otherSteps}
+        checked={updateOtherSteps}
+        onCheckedChange={setUpdateOtherSteps}
       />
 
       {serverError && (
@@ -70,11 +82,16 @@ export const UpgradePieceVersionContent: React.FC<
         </Button>
         <Button
           type="button"
-          loading={isUpgradePending}
-          onClick={() => applyUpgrade()}
+          loading={isPending}
+          onClick={() => applyVersionChange()}
         >
           {isLatestMinorOrMajor
             ? t('Upgrade to v{version}', { version: latestVersion })
+            : otherStepsToUpdate.length > 0
+            ? t('Update {count} steps to v{version}', {
+                count: otherStepsToUpdate.length + 1,
+                version: latestVersion,
+              })
             : t('Update to v{version}', { version: latestVersion })}
         </Button>
       </DialogFooter>

@@ -10,7 +10,7 @@ export const getLinkByPathAction = createAction({
   name: 'get-short-link-info-by-path',
   classification: 'READ',
   displayName: 'Get Link by Path',
-  description: 'Retrieve detailed information about a short link using its domain and path.',
+  description: "Get a short link's details from its domain and path.",
   audience: 'human',
   aiMetadata: {
     description:
@@ -21,8 +21,9 @@ export const getLinkByPathAction = createAction({
   props: {
     domain: domainIdDropdown,
     path: Property.ShortText({
-      displayName: 'Link Path',
-      description: 'The path/slug of the short link (e.g., "abc123", "my-link"). Do not include domain or slashes.',
+      displayName: 'Path',
+      description: 'Ending after the domain, without slashes.',
+      placeholder: 'spring-sale',
       required: true,
     }),
   },

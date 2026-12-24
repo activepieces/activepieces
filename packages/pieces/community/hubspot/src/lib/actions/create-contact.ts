@@ -1,3 +1,4 @@
+import { propertyValue } from '../common/property-value';
 import { getHubspotAccessToken, hubspotAuth } from '../auth';
 import { createAction, Property } from '@activepieces/pieces-framework';
 
@@ -48,8 +49,10 @@ Pick more under **Advanced**.`,
 
 		// Add additional properties to the contactProperties object
 		Object.entries(objectProperties).forEach(([key, value]) => {
-			// Format values if they are arrays
-			contactProperties[key] = Array.isArray(value) ? value.join(';') : value;
+			if (Array.isArray(value) && value.length === 0) {
+				return;
+			}
+			contactProperties[key] = propertyValue.format({ name: key, value });
 		});
 
 		const client = new Client({ accessToken: getHubspotAccessToken(context.auth) });

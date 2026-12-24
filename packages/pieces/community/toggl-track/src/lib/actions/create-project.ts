@@ -1,6 +1,7 @@
 import {
   createAction,
   isNil,
+  MarkdownVariant,
   Property,
 } from '@activepieces/pieces-framework';
 import { togglTrackAuth } from '../auth';
@@ -26,79 +27,127 @@ export const createProject = createAction({
     name: Property.ShortText({
       displayName: 'Project Name',
       description: 'The name of the new project.',
+      placeholder: 'Website Redesign',
       required: true,
     }),
     client_id: togglCommon.client_id,
-    is_private: Property.Checkbox({
-      displayName: 'Private',
-      description: 'Whether the project is private or not.',
+    color: Property.ShortText({
+      displayName: 'Project Color',
+      description: 'Hex color code.',
+      placeholder: '#06aaf5',
       required: false,
-      defaultValue: false,
-    }),
-    billable: Property.Checkbox({
-      displayName: 'Billable',
-      description: 'Whether the project is billable. (Premium feature)',
-      required: false,
-      defaultValue: false,
-    }),
-    template: Property.Checkbox({
-      displayName: 'Is Template',
-      description: 'Whether the project is a template. (Premium feature)',
-      required: false,
-      defaultValue: false,
     }),
     external_reference: Property.ShortText({
       displayName: 'External Reference',
       description:
-        'External system reference. Toggl Track (Classic) only.',
+        'An ID from another system. Toggl Track (Classic) only.',
       required: false,
     }),
-    color: Property.ShortText({
-      displayName: 'Project Color',
-      description: 'Project color in hex format (e.g. #ff0000).',
-      required: false,
-    }),
-    active: Property.Checkbox({
-      displayName: 'Active',
-      description: 'Whether the project is active. Toggl Track (Classic) only.',
-      required: false,
-      defaultValue: true,
-    }),
-    auto_estimates: Property.Checkbox({
-      displayName: 'Auto Estimates',
-      description:
-        'Whether estimates are based on task hours. (Premium feature)',
+    is_private: Property.Checkbox({
+      displayName: 'Private',
+      description: 'Only project members can see it.',
       required: false,
       defaultValue: false,
     }),
-    estimated_hours: Property.Number({
-      displayName: 'Estimated Hours',
-      description: 'Estimated hours for the project. (Premium feature)',
+    active: Property.Checkbox({
+      displayName: 'Active',
+      description:
+        'Uncheck to create the project archived. Toggl Track (Classic) only.',
       required: false,
+      defaultValue: true,
+    }),
+    template: Property.Checkbox({
+      displayName: 'Template',
+      description: 'Use the project as a template. Paid plans only.',
+      required: false,
+      defaultValue: false,
+    }),
+    billing_info: Property.MarkDown({
+      value: 'Billing and estimate fields need a paid Toggl plan.',
+      variant: MarkdownVariant.INFO,
+    }),
+    billable: Property.Checkbox({
+      displayName: 'Billable',
+      description: 'Time tracked on this project is billable.',
+      required: false,
+      defaultValue: false,
     }),
     rate: Property.Number({
       displayName: 'Hourly Rate',
       description:
-        'Hourly rate. Premium feature, Toggl Track (Classic) only.',
+        'Per hour, in the workspace currency. Toggl Track (Classic) only.',
       required: false,
+      width: 'half',
     }),
     fixed_fee: Property.Number({
       displayName: 'Fixed Fee',
-      description:
-        'Project fixed fee, in the workspace currency. (Premium feature)',
+      description: 'In the workspace currency.',
       required: false,
+      width: 'half',
+    }),
+    estimated_hours: Property.Number({
+      displayName: 'Estimated Hours',
+      description: 'Hours you expect the project to take.',
+      required: false,
+    }),
+    auto_estimates: Property.Checkbox({
+      displayName: 'Auto Estimates',
+      description: 'Use the sum of the task estimates.',
+      required: false,
+      defaultValue: false,
     }),
     start_date: Property.ShortText({
       displayName: 'Start Date',
-      description: 'Start date of project timeframe (YYYY-MM-DD).',
+      description: 'First day of the project.',
+      placeholder: 'YYYY-MM-DD',
       required: false,
+      width: 'half',
     }),
     end_date: Property.ShortText({
       displayName: 'End Date',
-      description: 'End date of project timeframe (YYYY-MM-DD).',
+      description: 'Last day of the project.',
+      placeholder: 'YYYY-MM-DD',
       required: false,
+      width: 'half',
     }),
   },
+  propertyGroups: [
+    {
+      key: 'project',
+      display: 'section',
+      label: 'Project',
+      icon: 'file',
+      props: ['workspace_id', 'name', 'client_id', 'color', 'external_reference'],
+    },
+    {
+      key: 'settings',
+      display: 'section',
+      label: 'Settings',
+      icon: 'sliders',
+      props: ['is_private', 'active', 'template'],
+    },
+    {
+      key: 'billing',
+      display: 'section',
+      label: 'Billing',
+      icon: 'sliders',
+      props: [
+        'billing_info',
+        'billable',
+        'rate',
+        'fixed_fee',
+        'estimated_hours',
+        'auto_estimates',
+      ],
+    },
+    {
+      key: 'timeframe',
+      display: 'section',
+      label: 'Timeframe',
+      icon: 'calendar',
+      props: ['start_date', 'end_date'],
+    },
+  ],
   outputSchema: togglOutputSchemas.project,
   async run(context) {
     const {

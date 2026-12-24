@@ -14,6 +14,7 @@ import {
   adminPageResources,
 } from '@/app/components/admin';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
+import { RefreshFailedNote } from '@/components/custom/refresh-failed-note';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -86,13 +87,16 @@ export function WorkerGroupsPage() {
         description={groupParam && !searching ? undefined : modelSentence()}
         resources={adminPageResources.workerGroups}
       />
-      {overviewQuery.isError && !overview ? (
+      {overviewQuery.isLoadingError ? (
         <DataFetchErrorState
           entity={t('worker groups')}
           onRetry={() => overviewQuery.refetch()}
         />
       ) : (
         <>
+          {overviewQuery.isRefetchError && (
+            <RefreshFailedNote updatedAt={overviewQuery.dataUpdatedAt} />
+          )}
           {(searching || !groupParam) && (
             <SearchBox
               value={query}

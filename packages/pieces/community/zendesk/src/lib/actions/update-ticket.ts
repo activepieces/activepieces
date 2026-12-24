@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import {
   HttpMethod,
   httpClient,
@@ -20,45 +20,101 @@ export const updateTicketAction = createAction({
   outputSchema: updateTicketOutputSchema,
   classification: 'WRITE',
   displayName: 'Update Ticket',
-  description: 'Modify ticket fields or status via API call.',
+  description: "Change a ticket's fields or status, or add a comment.",
   audience: 'human',
   aiMetadata: { description: 'Updates an existing ticket identified by ticket ID, changing fields such as subject, status, priority, type, assignee, organization, tags, due date, or custom fields. Use to advance or edit a ticket already created. Two effects to note: setting the tags array REPLACES all existing tags (use Add Tag to Ticket to append), and supplying a comment body APPENDS a new comment on each call, so repeated calls with a comment are not idempotent; field-only updates are effectively idempotent. At least one field must be provided.', idempotent: false },
+  propertyGroups: [
+    {
+      key: 'ticket',
+      display: 'section',
+      label: 'Ticket',
+      icon: 'inbox',
+      props: ['changes_info', 'ticket_id', 'subject'],
+    },
+    {
+      key: 'message',
+      display: 'section',
+      label: 'Comment',
+      icon: 'text',
+      props: ['comment_body', 'comment_html_body', 'comment_public'],
+    },
+    {
+      key: 'people',
+      display: 'section',
+      label: 'People',
+      icon: 'users',
+      props: ['requester_email', 'assignee_email', 'group_id', 'collaborator_emails', 'follower_emails'],
+    },
+    {
+      key: 'details',
+      display: 'section',
+      label: 'Details',
+      icon: 'tag',
+      props: ['priority', 'type', 'status', 'custom_status_id', 'tags'],
+    },
+    {
+      key: 'collision',
+      display: 'section',
+      label: 'Conflict Check',
+      icon: 'sliders',
+      props: ['safe_update', 'updated_stamp'],
+    },
+  ],
   props: {
+    changes_info: Property.MarkDown({
+      value: 'Fields left empty keep their current value. Custom checkbox fields are always saved.',
+      variant: MarkdownVariant.INFO,
+    }),
     ticket_id: ticketIdDropdown,
     subject: Property.ShortText({
       displayName: 'Subject',
-      description: 'Update the subject of the ticket',
       required: false,
     }),
     comment_body: Property.LongText({
-      displayName: 'Comment Body',
-      description: 'Add a comment to the ticket (plain text)',
+      displayName: 'Comment',
+      description: 'Plain text. Adds a comment to the ticket.',
       required: false,
     }),
     comment_html_body: Property.LongText({
-      displayName: 'Comment HTML Body',
-      description:
-        'Add a comment to the ticket (HTML). If provided, this takes precedence over Comment Body.',
+      displayName: 'HTML Comment',
+      description: 'Sent instead of Comment when both are set.',
       required: false,
     }),
     comment_public: Property.Checkbox({
       displayName: 'Public Comment',
-      description:
-        'Whether the comment is public (visible to the requester). Defaults to true.',
+      description: 'Off: an internal note the requester cannot see.',
+      required: false,
+    }),
+    requester_email: Property.ShortText({
+      displayName: 'Requester Email',
+      description: 'Email of the new requester.',
+      placeholder: 'customer@example.com',
       required: false,
     }),
     assignee_email: Property.ShortText({
       displayName: 'Assignee Email',
-      description: 'Email address of the agent to assign the ticket to',
+      description: 'Agent who works the ticket.',
+      placeholder: 'agent@example.com',
+      required: false,
+    }),
+    group_id: groupIdDropdown,
+    collaborator_emails: Property.Array({
+      displayName: 'Collaborator Emails',
+      description: 'Replaces everyone copied. Unknown emails are skipped.',
+      required: false,
+    }),
+    follower_emails: Property.Array({
+      displayName: 'Follower Emails',
+      description: 'Replaces the followers. Unknown emails are skipped.',
       required: false,
     }),
     priority: Property.StaticDropdown({
       displayName: 'Priority',
-      description: 'Update the priority of the ticket',
       required: false,
+      width: 'half',
       options: {
         disabled: false,
-        placeholder: 'Select priority (optional)',
+        placeholder: 'Select priority',
         options: [
           { label: 'Low', value: 'low' },
           { label: 'Normal', value: 'normal' },
@@ -69,11 +125,11 @@ export const updateTicketAction = createAction({
     }),
     type: Property.StaticDropdown({
       displayName: 'Type',
-      description: 'Update the type of ticket',
       required: false,
+      width: 'half',
       options: {
         disabled: false,
-        placeholder: 'Select type (optional)',
+        placeholder: 'Select type',
         options: [
           { label: 'Problem', value: 'problem' },
           { label: 'Incident', value: 'incident' },
@@ -84,11 +140,10 @@ export const updateTicketAction = createAction({
     }),
     status: Property.StaticDropdown({
       displayName: 'Status',
-      description: 'Update the status of the ticket',
       required: false,
       options: {
         disabled: false,
-        placeholder: 'Select status (optional)',
+        placeholder: 'Select status',
         options: [
           { label: 'New', value: 'new' },
           { label: 'Open', value: 'open' },
@@ -99,28 +154,53 @@ export const updateTicketAction = createAction({
         ],
       },
     }),
-    tags: Property.Array({
-      displayName: 'Tags',
-      description:
-        'Replace all tags with this array. Use "Add Tag to Ticket" action to add tags without replacing existing ones.',
+    custom_status_id: Property.Number({
+      displayName: 'Custom Status ID',
+      description: 'ID of one of your custom ticket statuses.',
       required: false,
     }),
-    organization_id: organizationIdDropdown,
-    group_id: groupIdDropdown,
+    tags: Property.Array({
+      displayName: 'Tags',
+      description: 'Replaces every tag. To keep them, use Add Tag to Ticket.',
+      required: false,
+    }),
+    safe_update: Property.Checkbox({
+      displayName: 'Check for Conflicts',
+      description: 'Fails if the ticket changed after Last Updated At.',
+      required: false,
+    }),
+    updated_stamp: Property.ShortText({
+      displayName: 'Last Updated At',
+      description: "The ticket's updated_at value from an earlier step.",
+      placeholder: '2024-01-15T10:30:00Z',
+      required: false,
+    }),
+    organization_id: organizationIdDropdown({ required: false }),
+    brand_id: brandIdDropdown,
+    problem_id: problemTicketIdDropdown,
     external_id: Property.ShortText({
       displayName: 'External ID',
-      description: 'Update the external ID for the ticket',
+      description: 'Your own ID, to link this ticket to another system.',
       required: false,
+      advanced: true,
     }),
     due_at: Property.DateTime({
       displayName: 'Due Date',
-      description: 'Update the date and time when the ticket is due',
+      description: 'Only used when Type is Task.',
       required: false,
+      advanced: true,
+    }),
+    forum_topic_id: Property.Number({
+      displayName: 'Forum Topic ID',
+      description: 'Help Center topic linked to this ticket.',
+      required: false,
+      advanced: true,
     }),
     custom_fields: Property.DynamicProperties({
       auth: zendeskAuth,
       displayName: 'Custom Fields',
-      description: 'Update custom ticket field values',
+      description: 'Values for your custom ticket fields.',
+      advanced: true,
       required: false,
       refreshers: ['auth'],
       props: async ({ auth }) => {
@@ -260,43 +340,6 @@ export const updateTicketAction = createAction({
         }
       },
     }),
-    custom_status_id: Property.Number({
-      displayName: 'Custom Status ID',
-      description: 'Set a custom status ID for the ticket',
-      required: false,
-    }),
-    forum_topic_id: Property.Number({
-      displayName: 'Forum Topic ID',
-      description: 'Update the forum topic associated with the ticket',
-      required: false,
-    }),
-    collaborator_emails: Property.Array({
-      displayName: 'Collaborator Emails',
-      description: 'Replace collaborators with this array of email addresses',
-      required: false,
-    }),
-    follower_emails: Property.Array({
-      displayName: 'Follower Emails',
-      description: 'Replace followers with this array of email addresses',
-      required: false,
-    }),
-    requester_email: Property.ShortText({
-      displayName: 'Requester Email',
-      description: 'Update the requester of the ticket',
-      required: false,
-    }),
-    safe_update: Property.Checkbox({
-      displayName: 'Safe Update',
-      description: 'Prevent update collisions by checking timestamp',
-      required: false,
-    }),
-    updated_stamp: Property.ShortText({
-      displayName: 'Updated Timestamp',
-      description: 'Ticket timestamp from updated_at field for collision prevention',
-      required: false,
-    }),
-    brand_id: brandIdDropdown,
-    problem_id: problemTicketIdDropdown,
   },
   async run({ propsValue, auth }) {
     const authentication = auth;
@@ -395,7 +438,9 @@ export const updateTicketAction = createAction({
           collaboratorIds.push(collaboratorId);
         }
       }
-      ticket.collaborator_ids = collaboratorIds;
+      if (collaboratorIds.length > 0) {
+        ticket.collaborator_ids = collaboratorIds;
+      }
     }
 
     if (
@@ -410,7 +455,9 @@ export const updateTicketAction = createAction({
           followerIds.push(followerId);
         }
       }
-      ticket.follower_ids = followerIds;
+      if (followerIds.length > 0) {
+        ticket.follower_ids = followerIds;
+      }
     }
 
     if (safe_update) {
@@ -438,7 +485,7 @@ export const updateTicketAction = createAction({
     };
 
     for (const [key, value] of Object.entries(optionalParams)) {
-      if (value !== null && value !== undefined && value !== '') {
+      if (value !== null && value !== undefined && value !== '' && !(Array.isArray(value) && value.length === 0)) {
         ticket[key] = value;
       }
     }
@@ -460,6 +507,7 @@ export const updateTicketAction = createAction({
         const customFieldsArray: Array<{ id: number; value: unknown }> = [];
         for (const [propKey, value] of Object.entries(custom_fields)) {
           if (value === undefined || value === null || value === '') continue;
+          if (Array.isArray(value) && value.length === 0) continue;
           const fieldKey = propKey.startsWith('field_') ? propKey.substring(6) : propKey;
           const def = fieldDefinitions.find(f => (f.key ?? `custom_field_${f.id}`) === fieldKey || f.key === fieldKey);
           if (!def) continue;

@@ -7,7 +7,6 @@ import {
 	AuthenticationType,
 	httpClient,
 	HttpMethod,
-	HttpRequest,
 } from '@activepieces/pieces-common';
 import { WorkflowResponse, HubspotProperty, HubspotFieldType, ListBlogsResponse } from './types';
 import {
@@ -22,6 +21,8 @@ import {
 	STANDARD_OBJECT_TYPES,
 } from './constants';
 import { Client } from '@hubspot/api-client';
+import { contactListMemberships, LISTS_API_PATH, LISTS_SEARCH_LIMITS } from './lists';
+import { createHubspotClient } from './client';
 import { getHubspotAccessToken, HubspotAuthValue, hubspotAuth } from '../auth';
 
 const buildEmptyList = ({ placeholder }: { placeholder: string }) => {
@@ -148,6 +149,39 @@ async function fetchCurrenciesOptions(accessToken: string): Promise<DropdownOpti
 // 	return options;
 // }
 
+async function fetchOptionsOrNull(request: Promise<DropdownOption<string>[]>): Promise<DropdownOption<string>[] | null> {
+	try {
+		return await request;
+	} catch (error) {
+		if (getErrorStatus(error) === 403) {
+			return null;
+		}
+		throw error;
+	}
+}
+
+function getErrorStatus(error: unknown): number | undefined {
+	if (typeof error !== 'object' || error === null) {
+		return undefined;
+	}
+	if ('code' in error && typeof error.code === 'number') {
+		return error.code;
+	}
+	if ('response' in error && typeof error.response === 'object' && error.response !== null && 'status' in error.response && typeof error.response.status === 'number') {
+		return error.response.status;
+	}
+	return undefined;
+}
+
+function lookupFallbackProperty({ displayName, description, placeholder }: { displayName: string; description: string; placeholder?: string }) {
+	return Property.ShortText({
+		displayName,
+		description,
+		placeholder,
+		required: false,
+	});
+}
+
 async function createReferencedPropertyDefinition(
 	property: HubspotProperty,
 	propertyDisplayName: string,
@@ -156,9 +190,14 @@ async function createReferencedPropertyDefinition(
 	let options: DropdownOption<string>[] = [];
 
 	switch (property.referencedObjectType) {
-		case 'OWNER':
-			options = await fetchOwnersOptions(accessToken);
+		case 'OWNER': {
+			const ownerOptions = await fetchOptionsOrNull(fetchOwnersOptions(accessToken));
+			if (ownerOptions === null) {
+				return lookupFallbackProperty({ displayName: propertyDisplayName, description: 'HubSpot owner ID. The owner list could not be loaded with this connection.' });
+			}
+			options = ownerOptions;
 			break;
+		}
 		default:
 			return null;
 	}
@@ -207,6 +246,12 @@ function createPropertyDefinition(property: HubspotProperty, propertyDisplayName
 		case HubspotFieldType.Number:
 			return Property.Number({
 				displayName: propertyDisplayName,
+				required: false,
+			});
+		case HubspotFieldType.File:
+			return Property.ShortText({
+				displayName: propertyDisplayName,
+				description: 'HubSpot file ID.',
 				required: false,
 			});
 		case HubspotFieldType.PhoneNumber:
@@ -299,8 +344,8 @@ async function retrieveObjectProperties(
 			continue;
 		}
 		if (property.name === 'hs_shared_user_ids') {
-			const userOptions = await fetchUsersOptions(getHubspotAccessToken(auth));
-			props[property.name] = Property.StaticMultiSelectDropdown({
+			const userOptions = await fetchOptionsOrNull(fetchUsersOptions(getHubspotAccessToken(auth)));
+			props[property.name] = userOptions === null ? lookupFallbackProperty({ displayName: propertyDisplayName, description: 'HubSpot user IDs, separated by semicolons. The user list could not be loaded.', placeholder: '123;456' }) : Property.StaticMultiSelectDropdown({
 				displayName: propertyDisplayName,
 				required: false,
 				options: {
@@ -311,8 +356,8 @@ async function retrieveObjectProperties(
 			continue;
 		}
 		if (['hs_shared_team_ids', 'hs_attributed_team_ids'].includes(property.name)) {
-			const teamOptions = await fetchTeamsOptions(getHubspotAccessToken(auth));
-			props[property.name] = Property.StaticMultiSelectDropdown({
+			const teamOptions = await fetchOptionsOrNull(fetchTeamsOptions(getHubspotAccessToken(auth)));
+			props[property.name] = teamOptions === null ? lookupFallbackProperty({ displayName: propertyDisplayName, description: 'HubSpot team IDs, separated by semicolons. The team list could not be loaded.', placeholder: '123;456' }) : Property.StaticMultiSelectDropdown({
 				displayName: propertyDisplayName,
 				required: false,
 				options: {
@@ -323,8 +368,8 @@ async function retrieveObjectProperties(
 			continue;
 		}
 		if (property.name === 'deal_currency_code') {
-			const currencyOptions = await fetchCurrenciesOptions(getHubspotAccessToken(auth));
-			props[property.name] = Property.StaticDropdown({
+			const currencyOptions = await fetchOptionsOrNull(fetchCurrenciesOptions(getHubspotAccessToken(auth)));
+			props[property.name] = currencyOptions === null ? lookupFallbackProperty({ displayName: propertyDisplayName, description: 'Three-letter currency code, for example USD. The currency list could not be loaded with this connection.' }) : Property.StaticDropdown({
 				displayName: propertyDisplayName,
 				required: false,
 				options: {
@@ -376,10 +421,13 @@ export const customObjectDynamicProperties = Property.DynamicProperties({
 	refreshers: ['customObjectType'],
 	required: false,
 	props: async ({ auth, customObjectType }) => {
-		if (!auth || !customObjectType) {
+		if (!auth) {
 			return {};
 		}
-		
+		if (!customObjectType) {
+			throw new Error('Pick a Custom Object Type first.');
+		}
+
 		return await retrieveObjectProperties(auth, customObjectType as unknown as string);
 	},
 });
@@ -454,8 +502,11 @@ export const customObjectPropertiesDropdown = ({
 		required,
 		advanced,
 		props: async ({ auth, customObjectType }) => {
-			if (!auth || !customObjectType) {
+			if (!auth) {
 				return {};
+			}
+			if (!customObjectType) {
+				throw new Error('Pick a Custom Object Type first.');
 			}
 
 			const client = new Client({ accessToken: getHubspotAccessToken(auth) });
@@ -680,7 +731,7 @@ export const customObjectDropdown = Property.Dropdown({
 export const staticListsDropdown = Property.Dropdown({
 	auth: hubspotAuth,
 	displayName: 'Contact List',
-	description: 'Only static lists are shown.',
+	description: 'Static contact lists; a text id is current, a number is an old v1 id.',
 	refreshers: [],
 	required: true,
 	options: async ({ auth }) => {
@@ -690,43 +741,58 @@ export const staticListsDropdown = Property.Dropdown({
 			});
 		}
 
-		const options: DropdownOption<number>[] = [];
+		const client = createHubspotClient(auth);
+		const options: DropdownOption<string>[] = [];
 
+		const deadline = Date.now() + LISTS_SEARCH_LIMITS.timeBudgetMs;
 		let offset = 0;
+		let pages = 0;
 		let hasMore = true;
-		do {
-			const request: HttpRequest = {
-				url: 'https://api.hubapi.com/contacts/v1/lists/static',
-				method: HttpMethod.GET,
-				authentication: {
-					type: AuthenticationType.BEARER_TOKEN,
-					token: getHubspotAccessToken(auth),
+		while (hasMore && pages < LISTS_SEARCH_LIMITS.maxPages && Date.now() < deadline) {
+			const response = await contactListMemberships.sendListsRequest<{
+				hasMore?: boolean;
+				lists?: Array<{ name?: string; listId?: string | number; objectTypeId?: string }>;
+			}>({
+				client,
+				method: 'POST',
+				path: `${LISTS_API_PATH}/search`,
+				waitOnRateLimit: false,
+				body: {
+					count: LISTS_SEARCH_LIMITS.pageSize,
+					offset,
+					objectTypeId: contactListMemberships.contactObjectTypeId,
+					processingTypes: ['MANUAL', 'SNAPSHOT'],
 				},
-				queryParams: {
-					count: '100',
-					offset: offset.toString(),
-				},
-			};
-			const response = await httpClient.sendRequest<{
-				total: number;
-				offset: number;
-				'has-more': boolean;
-				lists: Array<{ name: string; listId: number }>;
-			}>(request);
-
-			for (const list of response.body.lists) {
-				options.push({
-					label: list.name,
-					value: list.listId,
+			});
+			if (!contactListMemberships.isSuccess(response)) {
+				throw contactListMemberships.hubspotError({
+					status: response.status,
+					body: response.body,
+					text: response.text,
+					doing: 'searching lists',
 				});
 			}
-			offset += 100;
-			hasMore = response.body['has-more'];
-		} while (hasMore);
+			const lists = response.body?.lists ?? [];
+			for (const list of lists) {
+				if (!contactListMemberships.isContactList(list) || list.listId === undefined) {
+					continue;
+				}
+				options.push({
+					label: list.name ?? String(list.listId),
+					value: contactListMemberships.toListOptionValue({ listId: list.listId }),
+				});
+			}
+			pages += 1;
+			offset += lists.length;
+			hasMore = response.body?.hasMore === true && lists.length > 0;
+		}
 
 		return {
 			disabled: false,
 			options,
+			placeholder: hasMore
+				? 'Not every list is shown. To use another list, switch this field to a dynamic value and enter its list id as text.'
+				: undefined,
 		};
 	},
 });
@@ -747,9 +813,20 @@ export const fromObjectTypeAssociationDropdown = (params: DropdownParams) =>
 
 			const client = new Client({ accessToken: getHubspotAccessToken(auth) });
 
-			const customObjectsResponse = await client.crm.schemas.coreApi.getAll();
+			const customObjectsResponse = await client.crm.schemas.coreApi.getAll().catch((error: unknown) => {
+				if (getErrorStatus(error) === 403) {
+					return null;
+				}
+				throw error;
+			});
+			if (customObjectsResponse === null) {
+				return {
+					disabled: false,
+					options: STANDARD_OBJECT_TYPES,
+					placeholder: 'Custom object types could not be loaded with this connection; standard types are listed.',
+				};
+			}
 
-			//
 			const options = customObjectsResponse.results.map((customObj) => {
 				return {
 					label: customObj.labels.plural ?? customObj.name,
@@ -795,57 +872,68 @@ export const associationTypeDropdown = Property.Dropdown({
 	},
 });
 
+
+const TO_RECORDS_PAGE_SIZE = 100;
+
+const TO_RECORD_LABEL_PROPERTY: Record<string, string> = {
+	[OBJECT_TYPE.CONTACT]: 'email',
+	contacts: 'email',
+	[OBJECT_TYPE.COMPANY]: 'name',
+	companies: 'name',
+	[OBJECT_TYPE.DEAL]: 'dealname',
+	deals: 'dealname',
+	[OBJECT_TYPE.TICKET]: 'subject',
+	tickets: 'subject',
+	[OBJECT_TYPE.LINE_ITEM]: 'name',
+	line_items: 'name',
+	products: 'name',
+	leads: 'hs_lead_name',
+	tasks: 'hs_task_subject',
+	calls: 'hs_call_title',
+	meetings: 'hs_meeting_title',
+	emails: 'hs_email_subject',
+};
+
 export const toObjectIdsDropdown = (params: DropdownParams) =>
 	Property.MultiSelectDropdown({
 		auth: hubspotAuth,
 		displayName: params.displayName,
 		description: params.description,
 		refreshers: ['toObjectType'],
+		refreshOnSearch: true,
 		required: params.required,
-		options: async ({ auth, toObjectType }) => {
+		options: async ({ auth, toObjectType }, { searchValue }) => {
 			if (!auth) {
 				return buildEmptyList({
 					placeholder: 'Please connect your account.',
 				});
 			}
 
-			const client = new Client({ accessToken: getHubspotAccessToken(auth) });
+			if (typeof toObjectType !== 'string' || toObjectType === '') {
+				return buildEmptyList({
+					placeholder: 'Please select an object type first.',
+				});
+			}
 
-			const limit = 100;
-			const options: DropdownOption<string>[] = [];
-			let after: string | undefined;
-			do {
-				const response = await client.crm.objects.basicApi.getPage(
-					toObjectType as string,
-					limit,
-					after,
-				);
-				for (const object of response.results) {
-					let labelName;
-					switch (toObjectType) {
-						case OBJECT_TYPE.CONTACT:
-							labelName = 'email';
-							break;
-						case OBJECT_TYPE.COMPANY:
-							labelName = 'name';
-							break;
-						case OBJECT_TYPE.DEAL:
-							labelName = 'dealname';
-							break;
-						case OBJECT_TYPE.TICKET:
-							labelName = 'subject';
-							break;
-						case OBJECT_TYPE.LINE_ITEM:
-							labelName = 'name';
-							break;
-					}
-					options.push({
-						label: object.properties[labelName!] ?? object.id,
-						value: object.id,
-					});
+			const client = new Client({ accessToken: getHubspotAccessToken(auth) });
+			const labelName = TO_RECORD_LABEL_PROPERTY[toObjectType];
+			const labelProperties = labelName ? [labelName] : undefined;
+			const toOption = (object: { id: string; properties: Record<string, string | null> }): DropdownOption<string> => ({
+				label: (labelName ? object.properties[labelName] : undefined) || object.id,
+				value: object.id,
+			});
+			const term = typeof searchValue === 'string' ? searchValue.trim() : '';
+
+			const listed = term === ''
+				? await listAllRecords({ client, objectType: toObjectType, properties: labelProperties })
+				: await searchRecords({ client, objectType: toObjectType, term, properties: labelProperties });
+			const options = listed.map(toOption);
+			if (/^\d+$/.test(term) && !options.some((option) => option.value === term)) {
+				const [typed] = await readRecords({ client, objectType: toObjectType, ids: [term], properties: labelProperties });
+				if (typed) {
+					options.unshift(toOption(typed));
 				}
-				after = response.paging?.next?.after;
-			} while (after);
+			}
 
 			return {
 				disabled: false,
@@ -853,6 +941,48 @@ export const toObjectIdsDropdown = (params: DropdownParams) =>
 			};
 		},
 	});
+
+async function listAllRecords({ client, objectType, properties }: { client: Client; objectType: string; properties?: string[] }) {
+	const records: { id: string; properties: Record<string, string | null> }[] = [];
+	let after: string | undefined;
+	do {
+		const response = await client.crm.objects.basicApi.getPage(objectType, TO_RECORDS_PAGE_SIZE, after, properties);
+		records.push(...response.results);
+		after = response.paging?.next?.after;
+	} while (after);
+	return records;
+}
+
+async function searchRecords({ client, objectType, term, properties }: { client: Client; objectType: string; term: string; properties?: string[] }) {
+	try {
+		const response = await client.crm.objects.searchApi.doSearch(objectType, { query: term, limit: TO_RECORDS_PAGE_SIZE, properties: properties ?? [], filterGroups: [], sorts: [], after: '0' });
+		return response.results;
+	} catch (error) {
+		if ([400, 404].includes(getErrorStatus(error) ?? 0)) {
+			return [];
+		}
+		throw error;
+	}
+}
+
+async function readRecords({ client, objectType, ids, properties }: { client: Client; objectType: string; ids: string[]; properties?: string[] }) {
+	const records: { id: string; properties: Record<string, string | null> }[] = [];
+	for (let start = 0; start < ids.length; start += TO_RECORDS_PAGE_SIZE) {
+		try {
+			const response = await client.crm.objects.batchApi.read(objectType, {
+				inputs: ids.slice(start, start + TO_RECORDS_PAGE_SIZE).map((id) => ({ id })),
+				properties: properties ?? [],
+				propertiesWithHistory: [],
+			});
+			records.push(...response.results);
+		} catch (error) {
+			if (![400, 404].includes(getErrorStatus(error) ?? 0)) {
+				throw error;
+			}
+		}
+	}
+	return records;
+}
 
 export const formDropdown = Property.Dropdown({
 	auth: hubspotAuth,

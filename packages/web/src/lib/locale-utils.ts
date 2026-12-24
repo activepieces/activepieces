@@ -5,6 +5,16 @@ function toLocale(language: string): LocalesEnum {
   return locale ?? LocalesEnum.ENGLISH;
 }
 
+function activeLocale({
+  resolvedLanguage,
+  language,
+}: {
+  resolvedLanguage?: string;
+  language: string;
+}): LocalesEnum {
+  return toLocale(resolvedLanguage ?? language);
+}
+
 export const localesMap = {
   [LocalesEnum.CHINESE_SIMPLIFIED]: '简体中文',
   [LocalesEnum.GERMAN]: 'Deutsch',
@@ -17,4 +27,4 @@ export const localesMap = {
   [LocalesEnum.CHINESE_TRADITIONAL]: '繁體中文',
 };
 
-export const localeUtils = { toLocale };
+export const localeUtils = { toLocale, activeLocale };

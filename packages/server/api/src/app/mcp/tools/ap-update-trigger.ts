@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { flowService } from '../../flows/flow/flow.service'
 import { pieceMetadataService } from '../../pieces/metadata/piece-metadata-service'
 import { projectService } from '../../project/project-service'
+import { buildFlowReview } from './build-flow-review'
 import { mcpUtils } from './mcp-utils'
 
 const updateTriggerInput = z.object({
@@ -69,10 +70,11 @@ export const apUpdateTriggerTool = ({ mcp, userId }: McpToolContext, log: Fastif
                 ...(rewritten.input ?? {}),
                 ...(auth !== undefined && { auth: `{{connections['${auth}']}}` }),
             }
-            const { input, error: unknownPropsError } = await mcpUtils.keepKnownInputProps({ pieceName: resolvedPieceName, pieceVersion, componentName: triggerName, componentType: 'trigger', input: { ...(existingPieceSettings?.input ?? {}), ...callerInput }, callerInput, platformId: project.platformId, log })
+            const { input: knownInput, error: unknownPropsError } = await mcpUtils.keepKnownInputProps({ pieceName: resolvedPieceName, pieceVersion, componentName: triggerName, componentType: 'trigger', input: { ...(existingPieceSettings?.input ?? {}), ...callerInput }, callerInput, platformId: project.platformId, log })
             if (unknownPropsError) {
                 return unknownPropsError
             }
+            const input = await mcpUtils.fillRequiredTriggerDefaults({ pieceName: resolvedPieceName, pieceVersion, triggerName, input: knownInput, platformId: project.platformId, log })
 
             const triggerPayload = {
                 name: flow.version.trigger.name,
@@ -121,10 +123,12 @@ export const apUpdateTriggerTool = ({ mcp, userId }: McpToolContext, log: Fastif
                             type: 'text',
                             text: `⚠️ Trigger updated but still invalid. ${hint}${draftWarning}`,
                         }],
+                        structuredContent: buildFlowReview.flowState(updatedFlow),
                     }
                 }
                 return {
                     content: [{ type: 'text', text: `✅ Successfully updated trigger to "${resolvedPieceName}/${triggerName}".${draftWarning}` }],
+                    structuredContent: buildFlowReview.flowState(updatedFlow),
                 }
             }
             catch (err) {

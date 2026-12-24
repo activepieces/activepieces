@@ -9,12 +9,13 @@ import {
   AppConnectionValueForAuthProperty,
 } from '@activepieces/pieces-framework';
 import dayjs from 'dayjs';
-import { getNotionToken, NotionAuthValue, notionCommon } from '../common';
-import { Client } from '@notionhq/client';
 import { notionAuth } from '../auth';
+import { notionClient } from '../common/client';
+import { notionProps } from '../common/props';
+import type { NotionAuthValue } from '../common/types';
 import { newCommentTriggerOutputSchema } from '../output-schemas';
 
-export const newComment = createTrigger({
+export const newCommentTrigger = createTrigger({
   auth: notionAuth,
   name: 'new_comment',
   classification: 'READ',
@@ -25,7 +26,7 @@ export const newComment = createTrigger({
       'Fires when a new comment is posted on the selected Notion page, emitting the comment. Use to react to feedback or discussion activity on a specific page; requires read-comments capability on the integration.',
   },
   props: {
-    page_id: notionCommon.page,
+    page_id: notionProps.pageId({ required: true }),
   },
   outputSchema: newCommentTriggerOutputSchema,
   sampleData: {
@@ -117,10 +118,7 @@ const getComments = async (
   page_id: string,
   startDate: string | null
 ) => {
-  const notion = new Client({
-    auth: getNotionToken(authentication),
-    notionVersion: '2022-02-22',
-  });
+  const client = notionClient.create({ auth: authentication });
 
   let cursor;
   let hasMore = true;
@@ -130,7 +128,7 @@ const getComments = async (
 
   do {
     try {
-      const response = await notion.comments.list({
+      const response = await client.comments.list({
         start_cursor: cursor,
         block_id: page_id,
       });
@@ -149,7 +147,7 @@ const getComments = async (
         results.push(comment);
       }
     } catch (error) {
-      if ((error as Error).message?.includes('permissions')) {
+      if (notionClient.parseError({ error }).message?.includes('permissions')) {
         throw new Error(
           'Integration lacks required "read comments" capability.'
         );

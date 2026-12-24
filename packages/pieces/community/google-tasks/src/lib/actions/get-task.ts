@@ -36,7 +36,7 @@ export const googleTasksGetTaskAction = createAction({
 
     const response = await httpClient.sendRequest<Task>({
       method: HttpMethod.GET,
-      url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${tasks_list}/tasks/${task_id}`,
+      url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${encodeURIComponent(String(tasks_list).trim())}/tasks/${encodeURIComponent(String(task_id).trim())}`,
       authentication: {
         type: AuthenticationType.BEARER_TOKEN,
         token: authProp.access_token,

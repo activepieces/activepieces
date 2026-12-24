@@ -16,6 +16,7 @@ import {
 } from '.';
 import { eventScan } from './event-scan';
 import { GoogleCalendarEvent } from './types';
+import { calendarIdUtils } from './calendar-id';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -152,9 +153,7 @@ async function getEventOrNull({
   const response = await tryCatch(() =>
     httpClient.sendRequest<GoogleCalendarEvent>({
       method: HttpMethod.GET,
-      url: `${googleCalendarCommon.baseUrl}/calendars/${encodeURIComponent(
-        calendarId
-      )}/events/${encodeURIComponent(eventId)}`,
+      url: `${googleCalendarCommon.baseUrl}/calendars/${calendarIdUtils.encode(calendarId)}/events/${encodeURIComponent(eventId)}`,
       authentication: {
         type: AuthenticationType.BEARER_TOKEN,
         token,
@@ -182,9 +181,7 @@ async function getCalendarTimeZone({
   const token = await getAccessToken(auth);
   const response = await httpClient.sendRequest<{ timeZone?: string }>({
     method: HttpMethod.GET,
-    url: `${googleCalendarCommon.baseUrl}/calendars/${encodeURIComponent(
-      calendarId
-    )}`,
+    url: `${googleCalendarCommon.baseUrl}/calendars/${calendarIdUtils.encode(calendarId)}`,
     queryParams: { fields: 'timeZone' },
     authentication: {
       type: AuthenticationType.BEARER_TOKEN,
@@ -260,9 +257,7 @@ function buildRangeRequest({
 }): HttpRequest {
   return {
     method: HttpMethod.GET,
-    url: `${googleCalendarCommon.baseUrl}/calendars/${encodeURIComponent(
-      calendarId
-    )}/events`,
+    url: `${googleCalendarCommon.baseUrl}/calendars/${calendarIdUtils.encode(calendarId)}/events`,
     authentication: {
       type: AuthenticationType.BEARER_TOKEN,
       token,

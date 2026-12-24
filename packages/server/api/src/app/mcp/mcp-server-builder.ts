@@ -1,5 +1,5 @@
 import { isNil, Permission } from '@activepieces/core-utils'
-import { FlowStatus, McpOAuthClientKey, McpProperty, McpServer as McpServerSchema, McpToolDefinition, mcpToolNameUtils, McpToolResult, McpTrigger, PopulatedFlow, PopulatedMcpServer, ProjectScopedMcpServer, TelemetryEventName } from '@activepieces/shared'
+import { FlowStatus, McpOAuthClientKey, McpProperty, McpServer as McpServerSchema, McpToolDefinition, mcpToolNameUtils, McpToolResult, McpTrigger, PlatformRole, PopulatedFlow, PopulatedMcpServer, ProjectScopedMcpServer, TelemetryEventName } from '@activepieces/shared'
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { FastifyBaseLogger } from 'fastify'
 import { flowService } from '../flows/flow/flow.service'
@@ -7,6 +7,7 @@ import { rejectedPromiseHandler } from '../helper/promise-handler'
 import { system } from '../helper/system/system'
 import { AppSystemProp } from '../helper/system/system-props'
 import { instrumentMcpServer, telemetry } from '../helper/telemetry.utils'
+import { userService } from '../user/user-service'
 import { WebhookFlowVersionToRun, webhookService } from '../webhooks/webhook.service'
 import { McpActivityContext, withActivityRecording } from './activity/mcp-activity-recorder'
 import { mcpAccess } from './mcp-access'
@@ -14,7 +15,8 @@ import { ALLOW_ALL, deny, PermissionChecker, resolveMcpPermissionChecker, resolv
 import { mcpProjectSelection, ProjectSelectionScope } from './mcp-project-selection'
 import { mcpToolInput } from './mcp-tool-input'
 import { McpCallBilling, mcpUsageTracker, withCallBilling } from './mcp-usage-tracker'
-import { activepiecesTools, ALL_CONTROLLABLE_TOOL_NAMES, LOCKED_TOOL_NAMES, PLATFORM_LEVEL_TOOL_NAMES } from './tools'
+import { PLATFORM_WRITE_TOOL_NAME, platformAdminTools } from './platform-admin/platform-admin-tools'
+import { activepiecesTools, ALL_CONTROLLABLE_TOOL_NAMES, inAppChatTools, LOCKED_TOOL_NAMES, PLATFORM_LEVEL_TOOL_NAMES } from './tools'
 import { apSetProjectContextTool, SET_PROJECT_CONTEXT_TOOL_NAME } from './tools/ap-set-project-context'
 
 const PLATFORM_LEVEL_TOOL_SET = new Set<string>(PLATFORM_LEVEL_TOOL_NAMES)
@@ -86,10 +88,16 @@ export async function buildMcpServer({ mcp, userId, platformId, platformDisabled
             : ALLOW_ALL
         const activityContext: McpActivityContext | null = isNil(platformId) || isNil(userId) ? null : { platformId, projectId, userId, clientKey }
         registerFlowTools({ server, mcp, projectId, permissionChecker, billing, isInAppChat, log })
-        registerStaticTools({ server, mcp, projectId, userId, platformDisabledTools, permissionChecker, activityContext, billing, log })
+        registerStaticTools({ server, mcp, projectId, userId, platformDisabledTools, permissionChecker, activityContext, billing, isInAppChat, log })
+        const isInAppChatUser = isInAppChat && !isNil(userId)
+        if (isInAppChatUser) {
+            const chatDisabledTools = platformDisabledTools.filter((name) => name !== PLATFORM_WRITE_TOOL_NAME)
+            await registerPlatformAdminTools({ server, userId, disabledTools: chatDisabledTools, log })
+        }
     }
     else if (!isNil(mcp.platformId) && !isNil(userId) && !isNil(resolveProjectMcp)) {
-        registerPlatformTools({ server, mcp, platformId: mcp.platformId, userId, clientKey, selectionScope: { platformId: mcp.platformId, userId, clientId }, resolveProjectMcp, billing, log })
+        registerPlatformTools({ server, mcp, platformId: mcp.platformId, userId, clientKey, selectionScope: { platformId: mcp.platformId, userId, clientId }, resolveProjectMcp, billing, isInAppChat, log })
+        await registerPlatformAdminTools({ server, userId, disabledTools: mcp.disabledTools, log })
     }
     else {
         registerPlaceholderTools(server)
@@ -99,7 +107,22 @@ export async function buildMcpServer({ mcp, userId, platformId, platformDisabled
     return server
 }
 
-function registerPlatformTools({ server, mcp, platformId, userId, clientKey, selectionScope, resolveProjectMcp, billing, log }: {
+async function registerPlatformAdminTools({ server, userId, disabledTools, log }: {
+    server: McpServer
+    userId: string
+    disabledTools: string[] | null
+    log: FastifyBaseLogger
+}): Promise<void> {
+    const user = await userService(log).getOneOrFail({ id: userId })
+    if (user.platformRole !== PlatformRole.ADMIN) {
+        return
+    }
+    filterEnabledTools({ tools: platformAdminTools({ userId, log }), disabledTools }).forEach((tool) => {
+        server.registerTool(tool.title, buildToolConfig(tool), (args: Record<string, unknown>) => tool.execute(args))
+    })
+}
+
+function registerPlatformTools({ server, mcp, platformId, userId, clientKey, selectionScope, resolveProjectMcp, billing, isInAppChat, log }: {
     server: McpServer
     mcp: PopulatedMcpServer
     platformId: string
@@ -108,13 +131,14 @@ function registerPlatformTools({ server, mcp, platformId, userId, clientKey, sel
     selectionScope: ProjectSelectionScope
     resolveProjectMcp: (projectId: string) => Promise<McpServerSchema>
     billing: McpCallBilling
+    isInAppChat: boolean
     log: FastifyBaseLogger
 }): void {
     const contextTool = apSetProjectContextTool({ platformId, userId, selectionScope, log })
     server.registerTool(contextTool.title, buildToolConfig(contextTool), (args: Record<string, unknown>) => withMcpReach({ execute: withCallBilling({ execute: contextTool.execute, toolName: contextTool.title, projectId: null, billing }), toolTitle: contextTool.title, platformId, userId, log })(args))
 
     const templateMcp: ProjectScopedMcpServer = { ...mcp, projectId: platformId }
-    const tools = filterEnabledTools({ tools: activepiecesTools(templateMcp, userId, log), disabledTools: mcp.disabledTools })
+    const tools = filterEnabledTools({ tools: toolsFor({ isInAppChat })(templateMcp, userId, log), disabledTools: mcp.disabledTools })
 
     tools.forEach((tool) => {
         if (PLATFORM_LEVEL_TOOL_SET.has(tool.title)) {
@@ -129,7 +153,7 @@ function registerPlatformTools({ server, mcp, platformId, userId, clientKey, sel
             }
             const activityContext: McpActivityContext = { platformId, projectId: selectedProjectId, userId, clientKey }
             const recordedExecute = withActivityRecording({
-                execute: (toolArgs: Record<string, unknown>) => executeInSelectedProject({ toolTitle: tool.title, args: toolArgs, projectId: selectedProjectId, userId, resolveProjectMcp, billing, log }),
+                execute: (toolArgs: Record<string, unknown>) => executeInSelectedProject({ toolTitle: tool.title, args: toolArgs, projectId: selectedProjectId, userId, resolveProjectMcp, billing, isInAppChat, log }),
                 tool,
                 resolveContext: () => Promise.resolve(activityContext),
                 log,
@@ -139,19 +163,20 @@ function registerPlatformTools({ server, mcp, platformId, userId, clientKey, sel
     })
 }
 
-async function executeInSelectedProject({ toolTitle, args, projectId, userId, resolveProjectMcp, billing, log }: {
+async function executeInSelectedProject({ toolTitle, args, projectId, userId, resolveProjectMcp, billing, isInAppChat, log }: {
     toolTitle: string
     args: Record<string, unknown>
     projectId: string
     userId: string
     resolveProjectMcp: (projectId: string) => Promise<McpServerSchema>
     billing: McpCallBilling
+    isInAppChat: boolean
     log: FastifyBaseLogger
 }): Promise<McpToolResult> {
     const projectMcp = await resolveProjectMcp(projectId)
     const projectScopedMcp: ProjectScopedMcpServer = { ...projectMcp, projectId }
     const permissionChecker = await resolveMcpPermissionChecker({ userId, projectId, log })
-    const realTools = activepiecesTools(projectScopedMcp, userId, log)
+    const realTools = toolsFor({ isInAppChat })(projectScopedMcp, userId, log)
     const realTool = realTools.find(t => t.title === toolTitle)
     if (isNil(realTool)) {
         return deny(`Tool "${toolTitle}" is not available for this project.`)
@@ -180,6 +205,10 @@ function withMcpReach({ execute, toolTitle, platformId, userId, log }: {
         }
         return execute(args)
     }
+}
+
+function toolsFor({ isInAppChat }: { isInAppChat: boolean }): typeof activepiecesTools {
+    return isInAppChat ? inAppChatTools : activepiecesTools
 }
 
 function filterEnabledTools({ tools, disabledTools }: {
@@ -296,10 +325,11 @@ export async function runFlowAsTool({ flow, properties, payload, returnsResponse
     return { content: [{ type: 'text', text }], ...(isOkay ? {} : { isError: true }) }
 }
 
-function registerStaticTools({ server, mcp, projectId, userId, platformDisabledTools, permissionChecker, activityContext, billing, log }: RegisterStaticToolsParams): void {
+function registerStaticTools({ server, mcp, projectId, userId, platformDisabledTools, permissionChecker, activityContext, billing, isInAppChat, log }: RegisterStaticToolsParams): void {
+    const disabledTools = [...(mcp.disabledTools ?? []), ...platformDisabledTools]
     const tools = filterEnabledTools({
-        tools: activepiecesTools({ ...mcp, projectId }, userId, log),
-        disabledTools: [...(mcp.disabledTools ?? []), ...platformDisabledTools],
+        tools: toolsFor({ isInAppChat })({ ...mcp, projectId, disabledTools }, userId, log),
+        disabledTools,
     })
 
     tools.forEach((tool) => {
@@ -366,4 +396,5 @@ type RegisterStaticToolsParams = RegisterToolsParams & {
     userId?: string
     platformDisabledTools: string[]
     activityContext: McpActivityContext | null
+    isInAppChat: boolean
 }
