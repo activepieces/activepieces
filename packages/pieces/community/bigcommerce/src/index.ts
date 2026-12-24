@@ -21,7 +21,7 @@ import { listCategories } from './lib/actions/list-categories';
 import { createBlogPost } from './lib/actions/create-blog-post';
 import { createCustomerAddress } from './lib/actions/create-customer-address';
 import { createCustomApiCallAction } from '@activepieces/pieces-common';
-import { GET_BASE_URL } from './lib/common/constants';
+import { GET_BASE_URL, mayReceiveToken } from './lib/common/constants';
 import { searchCustomer } from './lib/actions/search-customer';
 import { searchProduct } from './lib/actions/search-product';
 import { searchCustomerAddress } from './lib/actions/search-customer-address';
@@ -76,8 +76,8 @@ export const bigcommerce = createPiece({
     createCustomApiCallAction({
       auth: bigcommerceAuth,
       baseUrl: (auth) => (auth ? GET_BASE_URL(auth.props.storeHash) : ''),
-      authMapping: async (auth) => ({
-        'X-Auth-Token': auth.props.accessToken.trim(),
+      authMapping: async (auth, propsValue) => ({
+        ...(mayReceiveToken(propsValue['url']?.['url']) ? { 'X-Auth-Token': auth.props.accessToken.trim() } : {}),
         'Content-Type': 'application/json',
         Accept: 'application/json',
       }),

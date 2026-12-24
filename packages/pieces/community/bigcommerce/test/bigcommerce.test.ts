@@ -892,6 +892,22 @@ describe('errors a user can act on', () => {
     });
   });
 
+  it('a custom API call sends the access token to BigCommerce only', async () => {
+    const { bigcommerce } = await import('../src/index');
+    const action = bigcommerce.getAction('custom_api_call');
+    if (!action) throw new Error('custom_api_call is missing');
+    const spy = mockResponse({ status: 200, body: {} });
+    const tokenFor = async (url: string) => {
+      await runAction({ action, propsValue: { url: { url }, method: 'GET', headers: {}, queryParams: {} } });
+      return spy.mock.calls.at(-1)?.[0].headers?.['X-Auth-Token'];
+    };
+    expect(await tokenFor('/v3/customers')).toBe('token');
+    expect(await tokenFor('https://api.bigcommerce.com/stores/abc123/v2/store')).toBe('token');
+    for (const url of ['https://evil.test/x', 'https://bigcommerce.com.evil.test/x', 'https://evil.test@evil.test/bigcommerce.com', 'http://api.bigcommerce.com/x']) {
+      expect(await tokenFor(url), url).toBeUndefined();
+    }
+  });
+
   it('never repeats a broken access token in the error', async () => {
     const broken = { storeHash: 'abc', accessToken: 'tok\nen-secret' };
     const error = await bigCommerceApiService.fetchOrderStatuses({ auth: broken }).then(() => '', (err: Error) => err.message);

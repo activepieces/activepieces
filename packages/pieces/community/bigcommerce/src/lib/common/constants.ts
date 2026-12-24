@@ -14,6 +14,13 @@ export function normalizeStoreHash(storeHash: string): string {
 export const GET_BASE_URL = (storeHash: string) =>
   `https://api.bigcommerce.com/stores/${normalizeStoreHash(storeHash)}`;
 
+export function mayReceiveToken(url: unknown): boolean {
+  if (typeof url !== 'string' || !/^https?:\/\//.test(url)) return true;
+  if (!URL.canParse(url)) return false;
+  const { protocol, hostname } = new URL(url);
+  return protocol === 'https:' && (hostname === 'bigcommerce.com' || hostname.endsWith('.bigcommerce.com'));
+}
+
 export function handleDropdownError(msg: string) {
   return {
     disabled: true,
