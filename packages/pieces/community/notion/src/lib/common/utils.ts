@@ -542,11 +542,12 @@ function toActiveFilters({
 }
 
 function isCheckedFilter({ value }: { value: unknown }): boolean {
-  return (
-    value === true ||
-    (typeof value === 'string' &&
-      ['checked', 'true'].includes(value.trim().toLowerCase()))
-  );
+  if (typeof value === 'string') {
+    return !['unchecked', 'false', 'no', '0', 'off'].includes(
+      value.trim().toLowerCase()
+    );
+  }
+  return value !== 0;
 }
 
 function startCheckpoint({

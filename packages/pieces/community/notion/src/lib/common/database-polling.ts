@@ -42,14 +42,19 @@ async function onEnable({
     });
     return;
   }
+  const newestTime = Math.max(...newest.map((item) => item.time));
   const sameMinute = await notionApi.readDatabaseItems({
     client,
     databaseId,
     timestamp,
-    since: Math.max(...newest.map((item) => item.time)),
+    since: newestTime,
     cursor: undefined,
     maxPages: MAX_PAGES_PER_CHECK,
   });
+  if (!isNil(sameMinute.cursor)) {
+    await store.put(CHECKPOINT_KEY, { since: newestTime + 60000, seen: [] });
+    return;
+  }
   await store.put(
     CHECKPOINT_KEY,
     notionUtils.startCheckpoint({
@@ -162,7 +167,12 @@ function toItem({
 function fingerprint({ item }: { item: NotionRecord }): string {
   const editable = Object.entries(item.properties ?? {})
     .filter(([, property]) => !UNCOMPARED_TYPES.includes(property.type ?? ''))
-    .sort(([a], [b]) => a.localeCompare(b));
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([name, property]) =>
+      property.type === 'files'
+        ? [name, (property.files ?? []).map((file) => file.name)]
+        : [name, property]
+    );
   return createHash('sha1')
     .update(JSON.stringify(editable))
     .digest('hex')
@@ -181,7 +191,6 @@ const LEGACY_KEY = 'lastItem';
 const SAMPLE_SIZE = 5;
 const MAX_PAGES_PER_CHECK = 10;
 const UNCOMPARED_TYPES = [
-  'files',
   'formula',
   'rollup',
   'created_time',

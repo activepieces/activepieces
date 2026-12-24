@@ -25,10 +25,10 @@ export const newCommentTrigger = createTrigger({
   classification: 'READ',
   displayName: 'New Comment',
   description:
-    'Triggers when a comment is added to a page or to text inside it (the first 90 blocks of the page are checked).',
+    'Triggers when a comment is added to a page or to text inside it (up to about 90 blocks of the page are checked, top-level blocks first).',
   aiMetadata: {
     description:
-      'Fires when a new comment is posted on the selected Notion page or on text inside it (first 90 blocks), emitting the comment. Use to react to feedback or discussion activity on a specific page; requires read-comments capability on the integration.',
+      'Fires when a new comment is posted on the selected Notion page or on text inside it (up to about 90 blocks, top-level blocks first), emitting the comment. Use to react to feedback or discussion activity on a specific page; requires read-comments capability on the integration.',
   },
   props: {
     page_id: notionProps.pageId({ required: true }),
@@ -142,8 +142,8 @@ async function listComments({
   pageId: string;
 }): Promise<CommentItem[]> {
   const client = notionClient.create({ auth });
+  const blockIds = await listBlockIds({ client, pageId });
   try {
-    const blockIds = await listBlockIds({ client, pageId });
     const comments: CommentObjectResponse[] = [];
     for (const blockId of [pageId, ...blockIds]) {
       const page = await collectPaginatedAPI(client.comments.list, {
@@ -175,12 +175,21 @@ async function listBlockIds({
 }): Promise<string[]> {
   const found: string[] = [];
   const parents = [pageId];
-  while (parents.length > 0 && found.length < MAX_BLOCKS) {
+  let listRequests = 0;
+  const underBudget = () =>
+    PAGE_COMMENT_REQUESTS + listRequests + found.length < MAX_REQUESTS;
+  while (parents.length > 0 && underBudget()) {
     const parentId = parents.shift() ?? '';
+    let read = 0;
+    listRequests += 1;
     for await (const block of iteratePaginatedAPI(client.blocks.children.list, {
       block_id: parentId,
     })) {
-      if (found.length >= MAX_BLOCKS) {
+      if (read > 0 && read % CHILDREN_PAGE_SIZE === 0) {
+        listRequests += 1;
+      }
+      read += 1;
+      if (!underBudget()) {
         break;
       }
       if (!isFullBlock(block) || SEPARATE_PAGE_TYPES.includes(block.type)) {
@@ -198,7 +207,9 @@ async function listBlockIds({
 const CHECKPOINT_KEY = 'checkpoint';
 const LEGACY_KEY = 'lastItem';
 const SAMPLE_SIZE = 5;
-const MAX_BLOCKS = 90;
+const MAX_REQUESTS = 90;
+const PAGE_COMMENT_REQUESTS = 1;
+const CHILDREN_PAGE_SIZE = 100;
 const SEPARATE_PAGE_TYPES = ['child_page', 'child_database'];
 
 type CommentItem = { key: string; time: number; data: CommentObjectResponse };

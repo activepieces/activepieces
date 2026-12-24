@@ -144,6 +144,10 @@ export const findDatabaseItemAction = createAction({
       }
     }
 
+    if (filterArray.length === 0) {
+      throw new Error('Pick at least one filter to find items.');
+    }
+
     const results: QueryDatabaseResponse['results'] = [];
     let cursor: string | undefined;
     let hasMore = true;
