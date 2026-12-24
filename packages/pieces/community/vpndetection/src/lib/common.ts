@@ -1,10 +1,10 @@
-import { HttpError, HttpMethod, httpClient } from '@activepieces/pieces-common';
+import { send, type Call } from './client';
 
 export const VPNDETECTION_API_URL = 'https://api.vpndetection.io';
 
 // The piece's own version, held to package.json's by a test. The User-Agent names the brand first, as every
 // VPNDetection client does.
-export const PIECE_VERSION = '0.0.6';
+export const PIECE_VERSION = '0.0.7';
 export const USER_AGENT = `vpndetection-activepieces/${PIECE_VERSION}`;
 
 // The most addresses POST /batch takes in one call.
@@ -24,23 +24,25 @@ export function readKey(auth: { secret_text: string }): string {
   return auth.secret_text.trim();
 }
 
-async function call<T>(params: { method: HttpMethod; path: string; apiKey: string; body?: unknown }): Promise<T> {
-  try {
-    const response = await httpClient.sendRequest<T>({
-      method: params.method,
-      url: `${VPNDETECTION_API_URL}${params.path}`,
-      headers: { Authorization: `Bearer ${params.apiKey}`, 'User-Agent': USER_AGENT },
-      body: params.body,
-    });
-    return response.body;
-  } catch (error) {
-    if (error instanceof HttpError) {
-      const { status, body } = error.errorMessage().response;
-      const message = (body as { error?: unknown } | undefined)?.error;
-      throw new Error(`VPNDetection answered ${status}: ${typeof message === 'string' ? message : JSON.stringify(body)}`);
-    }
-    throw error;
+async function call<T>(params: { method: Call['method']; path: string; apiKey: string; body?: unknown }): Promise<T> {
+  const { status, body } = await send(`${VPNDETECTION_API_URL}${params.path}`, {
+    method: params.method,
+    headers: headersFor(params.apiKey),
+    body: params.body,
+  });
+  if (status < 200 || status > 299) {
+    const message = (body as { error?: unknown } | null)?.error;
+    throw new Error(`VPNDetection answered ${status}: ${typeof message === 'string' ? message : JSON.stringify(body)}`);
   }
+  // A proxy's own page sent as a 200 is no lookup: a flow would read it as an address with nothing against it.
+  if (typeof body !== 'object' || body === null) {
+    throw new Error('VPNDetection could not be reached: the answer was not JSON');
+  }
+  return body as T;
+}
+
+export function headersFor(apiKey: string): Record<string, string> {
+  return { Authorization: `Bearer ${apiKey}`, 'User-Agent': USER_AGENT };
 }
 
 // A field mapped from an earlier step can resolve empty when the flow runs, which the builder's required check never
@@ -62,7 +64,7 @@ export async function lookupIp(apiKey: string, ip: string): Promise<LookupResult
   if (text !== '' && !ADDRESS.test(text)) {
     throw new Error(`"${text}" is not an IP address`);
   }
-  return call<LookupResult>({ method: HttpMethod.GET, path: `/${pathPart(ip, 'The IP address')}`, apiKey });
+  return call<LookupResult>({ method: 'GET', path: `/${pathPart(ip, 'The IP address')}`, apiKey });
 }
 
 export type BatchAnswer = {
@@ -71,7 +73,7 @@ export type BatchAnswer = {
 };
 
 export async function lookupIps(apiKey: string, ips: string[]): Promise<BatchAnswer> {
-  return call<BatchAnswer>({ method: HttpMethod.POST, path: '/batch', apiKey, body: { ips } });
+  return call<BatchAnswer>({ method: 'POST', path: '/batch', apiKey, body: { ips } });
 }
 
 // Each address's answer, in the order asked. Read as maps, since `constructor` is "in" every object.

@@ -1,6 +1,6 @@
-import { HttpMethod, httpClient } from '@activepieces/pieces-common';
 import { PieceAuth } from '@activepieces/pieces-framework';
-import { USER_AGENT, VPNDETECTION_API_URL } from './common';
+import { send } from './client';
+import { headersFor, VPNDETECTION_API_URL } from './common';
 
 export const vpndetectionAuth = PieceAuth.SecretText({
   displayName: 'API Key',
@@ -10,14 +10,14 @@ A free key answers the VPN, Tor and relay flags, location and ASN. A paid plan, 
   required: true,
   validate: async ({ auth }) => {
     try {
-      await httpClient.sendRequest({
-        method: HttpMethod.GET,
-        url: `${VPNDETECTION_API_URL}/api/v1/entitlement`,
-        headers: { Authorization: `Bearer ${auth}`, 'User-Agent': USER_AGENT },
-      });
-      return { valid: true };
-    } catch {
-      return { valid: false, error: 'VPNDetection did not accept this API key.' };
+      const { status } = await send(`${VPNDETECTION_API_URL}/api/v1/entitlement`, { method: 'GET', headers: headersFor(auth.trim()) });
+      if (status === 200) {
+        return { valid: true };
+      }
+      const refused = status === 401 || status === 403;
+      return { valid: false, error: refused ? 'VPNDetection did not accept this API key.' : `VPNDetection answered ${status}: try again shortly.` };
+    } catch (error) {
+      return { valid: false, error: error instanceof Error ? error.message : String(error) };
     }
   },
 });

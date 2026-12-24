@@ -10065,11 +10065,10 @@
     },
     "packages/pieces/community/vpndetection": {
       "name": "@activepieces/piece-vpndetection",
-      "version": "0.0.6",
+      "version": "0.0.7",
       "dependencies": {
         "@activepieces/core-piece-types": "workspace:*",
         "@activepieces/core-utils": "workspace:*",
-        "@activepieces/pieces-common": "workspace:*",
         "@activepieces/pieces-framework": "workspace:*",
       },
       "devDependencies": {
