@@ -75,6 +75,43 @@ describe('requests', () => {
   });
 });
 
+describe('connection', () => {
+  it.each(['create_purchase', 'create_event'])('stays out of the body of %s', async (action) => {
+    sendRequest.mockResolvedValue({ status: 201, headers: {}, body: { ok: true } });
+
+    await runAction({ action, propsValue: { email: EMAIL } });
+
+    const body = JSON.stringify(sendRequest.mock.calls[0][0].body);
+    expect(body).toBe(`{"site_slug":"my-site","data":{"email":"${EMAIL}"}}`);
+    expect(body).not.toContain('key-1');
+  });
+});
+
+describe('input that must not reach Talkable', () => {
+  it.each([
+    ['update-referral-status', { origin_slug: '42' }, 'Status must be'],
+    ['update-referral-status', { origin_slug: '42', status: null }, 'Status must be'],
+    ['update-referral-status', { origin_slug: '42', status: '' }, 'Status must be'],
+    ['create_purchases_batch', {}, 'Purchases must be a JSON array'],
+    ['create_purchases_batch', { purchases: {} }, 'Purchases must be a JSON array'],
+    ['create_events_batch', {}, 'Events must be a JSON array'],
+    ['create_events_batch', { events: {} }, 'Events must be a JSON array'],
+    ['update_person', { first_name: 'Ann' }, 'is not a valid email'],
+    ['unsubscribe_person', { email: null }, 'is not a valid email'],
+  ])('%s with %j', async (action, propsValue, message) => {
+    await expect(runAction({ action, propsValue })).rejects.toThrow(message);
+    expect(sendRequest).not.toHaveBeenCalled();
+  });
+});
+
+it('claim-offer keeps the emails out of an HTTP error', async () => {
+  sendRequest.mockResolvedValue({ status: 200, headers: {}, body: {} });
+
+  await runAction({ action: 'claim-offer', propsValue: { advocate_email: EMAIL, friend_email: EMAIL, campaign_tag: 'invite' } });
+
+  expect(sendRequest.mock.calls[0][0].redactBodyInErrors).toBe(true);
+});
+
 function existingActions(): { name: string; props: InputPropertyMap }[] {
   return Object.values(talkable.actions()).filter((action) => action.name !== 'custom_api_call');
 }
@@ -89,17 +126,16 @@ function dropdownValues({ action, prop }: { action: string; prop: string }): unk
 
 function runAction({ action, propsValue }: { action: string; propsValue: Record<string, unknown> }): Promise<unknown> {
   const target = talkable.actions()[action];
-  const context = createMockActionContext<InputPropertyMap>({ propsValue });
-  return Reflect.apply(target.run, target, [
-    { ...context, auth: { type: 'CUSTOM_AUTH', props: { site: 'my-site', api_key: 'key-1' } } },
-  ]);
+  const auth = { type: 'CUSTOM_AUTH', props: { site: 'my-site', api_key: 'key-1' } };
+  const context = createMockActionContext<InputPropertyMap>({ propsValue: { ...propsValue, auth } });
+  return Reflect.apply(target.run, target, [{ ...context, auth }]);
 }
 
 function requestCases(): RequestCase[] {
   const site_slug = 'my-site';
   const queryParams = { site_slug };
-  const purchase = { email: EMAIL, order_number: '42', subtotal: 10 };
-  const event = { email: EMAIL, event_category: 'signup', event_number: '42', subtotal: 0 };
+  const purchase = { email: EMAIL, order_number: '42', subtotal: 10, currency_iso_code: 'EUR' };
+  const event = { email: EMAIL, event_category: 'signup', event_number: '42', subtotal: 0, currency_iso_code: 'EUR' };
   const personFields = { first_name: 'Ann', gated_param_subscribed: 'true' };
   return [
     ...[
@@ -153,6 +189,20 @@ function requestCases(): RequestCase[] {
       body: { site_slug, data: { status: 'approved' } },
     },
     {
+      action: 'update-referral-status',
+      propsValue: { origin_slug: 'signup:42', status: 'voided' },
+      method: 'PUT',
+      path: '/origins/signup%3A42/referral',
+      body: { site_slug, data: { status: 'voided' } },
+    },
+    {
+      action: 'create_events_batch',
+      propsValue: { events: [] },
+      method: 'POST',
+      path: '/origins/batch/events',
+      body: { site_slug, data: [], create_offers: undefined },
+    },
+    {
       action: 'refund',
       propsValue: { origin_slug: 'signup:4/2', refund_subtotal: 5 },
       method: 'POST',
@@ -164,14 +214,14 @@ function requestCases(): RequestCase[] {
       propsValue: purchase,
       method: 'POST',
       path: '/origins/purchase',
-      body: { site_slug, data: purchase },
+      body: { site_slug, data: { email: EMAIL, order_number: '42', subtotal: 10, currency_iso_code: 'EUR' } },
     },
     {
       action: 'create_event',
       propsValue: event,
       method: 'POST',
       path: '/origins/event',
-      body: { site_slug, data: event },
+      body: { site_slug, data: { email: EMAIL, event_category: 'signup', event_number: '42', subtotal: 0, currency_iso_code: 'EUR' } },
     },
     {
       action: 'create_purchases_batch',

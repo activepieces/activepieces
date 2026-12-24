@@ -13,8 +13,12 @@ async function request({ auth, method, path, query, body }: TalkableRequestParam
   return response.body;
 }
 
+function withoutConnection(propsValue: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(propsValue).filter(([name]) => name !== 'auth'));
+}
+
 function encodePathSegment(segment: string): string {
-  const value = String(segment);
+  const value = String(segment ?? '');
   if (['', '.', '..'].includes(value.trim())) {
     throw new Error(`"${value}" is not a valid email, code or number for a Talkable request.`);
   }
@@ -26,7 +30,7 @@ function toQueryParams(query: TalkableRequestParams['query'] = {}): Record<strin
   return Object.fromEntries(filled.map(([key, value]) => [key, String(value)]));
 }
 
-export const talkableClient = { request };
+export const talkableClient = { request, withoutConnection };
 
 type TalkableRequestParams = {
   auth: { api_key: string };

@@ -20,21 +20,21 @@ export const createPurchasesBatch = createAction({
     }),
     purchases: Property.Json({
       displayName: 'Purchases',
-      description: 'Array of purchases. Example: [{"email": "customer@example.com", "order_number": "20", "subtotal": 100.44, "currency_iso_code": "USD"}]',
+      description: 'Array of purchases. On a multi-currency site each row needs `currency_iso_code`. Example: [{"email": "customer@example.com", "order_number": "20", "subtotal": 100.44, "currency_iso_code": "USD"}]',
       required: false,
     }),
   },
   async run(context) {
     const { site, api_key } = context.auth.props;
+    const { purchases, create_offers } = context.propsValue;
+    if (!Array.isArray(purchases)) {
+      throw new Error('Purchases must be a JSON array.');
+    }
     return talkableClient.request({
       auth: { api_key },
       method: HttpMethod.POST,
       path: ['origins', 'batch', 'purchases'],
-      body: {
-        site_slug: site,
-        data: context.propsValue.purchases,
-        create_offers: context.propsValue.create_offers,
-      },
+      body: { site_slug: site, data: purchases, create_offers },
     });
   },
 });

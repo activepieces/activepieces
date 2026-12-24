@@ -20,21 +20,21 @@ export const createEventsBatch = createAction({
     }),
     events: Property.Json({
       displayName: 'Events',
-      description: 'Array of events. Example: [{"email": "customer@example.com", "event_category": "signup", "event_number": "42", "subtotal": 0, "currency_iso_code": "USD"}]',
+      description: 'Array of events. On a multi-currency site each row needs `currency_iso_code`. Example: [{"email": "customer@example.com", "event_category": "signup", "event_number": "42", "subtotal": 0, "currency_iso_code": "USD"}]',
       required: false,
     }),
   },
   async run(context) {
     const { site, api_key } = context.auth.props;
+    const { events, create_offers } = context.propsValue;
+    if (!Array.isArray(events)) {
+      throw new Error('Events must be a JSON array.');
+    }
     return talkableClient.request({
       auth: { api_key },
       method: HttpMethod.POST,
       path: ['origins', 'batch', 'events'],
-      body: {
-        site_slug: site,
-        data: context.propsValue.events,
-        create_offers: context.propsValue.create_offers,
-      },
+      body: { site_slug: site, data: events, create_offers },
     });
   },
 });

@@ -133,10 +133,7 @@ export const createEvent = createAction({
       auth: { api_key },
       method: HttpMethod.POST,
       path: ['origins', 'event'],
-      body: {
-        site_slug: site,
-        data: context.propsValue,
-      },
+      body: { site_slug: site, data: talkableClient.withoutConnection(context.propsValue) },
     });
   },
 });
