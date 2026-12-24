@@ -163,11 +163,11 @@ describe('video generated successfully trigger', () => {
 
   it('falls back to project_id when video_id is empty, and skips an event with neither', async () => {
     const store = makeStore();
-    const send = (id: string, data: unknown) =>
+    const send = ({ id, data }: { id: string; data: unknown }) =>
       call({ fn: trigger.run, target: trigger, context: runCtx({ store, body: event({ id, name: 'generated_video_success', data }) }) });
-    expect(await send('a', { video_id: '', project_id: 'p1' })).toHaveLength(1);
-    expect(await send('b', { video_id: null, project_id: 'p2' })).toHaveLength(1);
-    expect(await send('c', { video_id: null, project_id: null })).toEqual([]);
+    expect(await send({ id: 'a', data: { video_id: '', project_id: 'p1' } })).toHaveLength(1);
+    expect(await send({ id: 'b', data: { video_id: null, project_id: 'p2' } })).toHaveLength(1);
+    expect(await send({ id: 'c', data: { video_id: null, project_id: null } })).toEqual([]);
   });
 
   it('still knows a delivery after 300 newer videos', async () => {
