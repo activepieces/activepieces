@@ -17,7 +17,7 @@ async function avatars({ apiKey, isCustom }: { apiKey: string; isCustom: boolean
     options: loaded.items.flatMap((avatar) => {
       const value = avatar['avatar_id'];
       const status = isCustom && typeof avatar['status'] === 'number' ? ` (${AVATAR_STATUS[avatar['status']] ?? 'Processing'})` : '';
-      return typeof value === 'number' ? [{ label: `${String(avatar['name'] ?? value)}${status}`, value }] : [];
+      return typeof value === 'number' ? [{ label: `${joggAiClient.firstFilledText([avatar['name']]) ?? value}${status}`, value }] : [];
     }),
   };
 }
@@ -40,14 +40,14 @@ async function templates({ apiKey, isCustom }: { apiKey: string; isCustom: boole
     ...(loaded.items.length === 0 ? { placeholder: emptyText } : {}),
     options: loaded.items.flatMap((template) => {
       const value = template['id'];
-      return typeof value === 'number' ? [{ label: String(template['name'] ?? value), value }] : [];
+      return typeof value === 'number' ? [{ label: joggAiClient.firstFilledText([template['name']]) ?? String(value), value }] : [];
     }),
   };
 }
 
 async function voices({ apiKey }: { apiKey: string }): Promise<DropdownOptions<string>> {
   const [custom, library] = await Promise.all([
-    loadList({ apiKey, path: '/v1/voices/custom', op: 'list custom voices', key: 'voices' }),
+    loadList({ apiKey, path: '/v1/voices/custom', op: 'list custom voices', key: 'voices', timeoutMs: VOICE_TIMEOUT_MS }),
     loadLibraryVoices({ apiKey }),
   ]);
   const byId = new Map<string, Record<string, unknown>>();
@@ -57,17 +57,17 @@ async function voices({ apiKey }: { apiKey: string }): Promise<DropdownOptions<s
       byId.set(id, voice);
     }
   }
-  const note = [
+  const notes = [
     custom.error,
     library.error,
-    library.isPartial ? `Showing the first ${library.items.length} library voices` : undefined,
-  ].find((text) => text !== undefined);
-  const placeholder = note ?? (byId.size === 0 ? 'No voices found' : undefined);
+    library.isPartial ? `Showing ${byId.size} voices, JoggAI has more` : undefined,
+  ].filter((text) => text !== undefined);
+  const placeholder = notes.length > 0 ? notes.join('. ') : byId.size === 0 ? 'No voices found' : undefined;
   return {
-    disabled: byId.size === 0 && note !== undefined,
+    disabled: byId.size === 0 && notes.length > 0,
     ...(placeholder === undefined ? {} : { placeholder }),
     options: [...byId].map(([value, voice]) => {
-      const name = typeof voice['name'] === 'string' ? voice['name'] : value;
+      const name = joggAiClient.firstFilledText([voice['name']]) ?? value;
       const details = [voice['language'], voice['gender'], voice['age']].filter(
         (part) => typeof part === 'string' && part.length > 0
       );
@@ -84,6 +84,7 @@ async function loadLibraryVoices({ apiKey }: { apiKey: string }): Promise<Loaded
       op: 'list voices',
       key: 'voices',
       queryParams: { page: String(page), page_size: String(VOICE_PAGE_SIZE) },
+      timeoutMs: VOICE_TIMEOUT_MS,
     });
   const first = await loadPage(1);
   if (first.error !== undefined || !first.hasMore) {
@@ -106,18 +107,21 @@ async function loadList({
   op,
   key,
   queryParams,
+  timeoutMs,
 }: {
   apiKey: string;
   path: string;
   op: string;
   key: string;
   queryParams?: Record<string, string>;
+  timeoutMs?: number;
 }): Promise<LoadedList> {
   try {
-    const data = await joggAiClient.request({ apiKey, method: HttpMethod.GET, path, op, queryParams });
+    const data = await joggAiClient.request({ apiKey, method: HttpMethod.GET, path, op, queryParams, timeoutMs });
+    const items = joggAiClient.listOf({ value: data, key });
     return {
-      items: joggAiClient.listOf({ value: data, key }),
-      hasMore: data['has_more'] === true,
+      items,
+      hasMore: data['has_more'] === true || Number(data['total'] ?? 0) > items.length,
       error: undefined,
     };
   } catch (error) {
@@ -128,6 +132,7 @@ async function loadList({
 const AVATAR_STATUS: Partial<Record<number, string>> = { 0: 'Processing', 1: 'Ready', 2: 'Failed' };
 const VOICE_PAGE_SIZE = 100;
 const MAX_VOICE_PAGES = 10;
+const VOICE_TIMEOUT_MS = 14000;
 
 export const joggAiDropdowns = { avatars, templates, voices };
 

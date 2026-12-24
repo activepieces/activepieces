@@ -44,7 +44,7 @@ export const aiListTemplates = createAction({
     return {
       templates: joggAiClient
         .listOf({ value: data, key: 'templates' })
-        .map((template) => ({ ...template, template_id: template['template_id'] ?? template['id'] })),
+        .map(({ id, ...template }) => ({ ...template, template_id: template['template_id'] ?? id })),
     };
   },
 });

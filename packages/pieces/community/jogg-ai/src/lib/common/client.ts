@@ -4,14 +4,26 @@ import {
   QueryParams,
   httpClient,
 } from '@activepieces/pieces-common';
-import { createHmac, timingSafeEqual } from 'crypto';
+import { createHash, createHmac, timingSafeEqual } from 'crypto';
 import { DEDUPE_KEY_PROPERTY, Store } from '@activepieces/pieces-framework';
 
 const BASE_URL = 'https://api.jogg.ai';
-const MAX_SEEN_KEYS = 800;
+const SEEN_GROUPS = 100;
+const MAX_SEEN_PER_GROUP = 40;
 const READ_TIMEOUT_MS = 30000;
 const WRITE_TIMEOUT_MS = 60000;
+const CRAWL_TIMEOUT_MS = 180000;
 const NO_CODE = -1;
+const SYSTEM_ERROR = 50000;
+
+const HTML_ENTITIES: Record<string, string> = {
+  '&amp;': '&',
+  '&lt;': '<',
+  '&gt;': '>',
+  '&quot;': '"',
+  '&nbsp;': ' ',
+  '&#39;': "'",
+};
 
 const KNOWN_CODES: Record<number, string> = {
   10104: 'Record not found',
@@ -39,14 +51,16 @@ function readEnvelope(body: unknown): JoggAiEnvelope {
     return { code: NO_CODE, msg: 'empty response' };
   }
   const code = typeof body['code'] === 'number' ? body['code'] : NO_CODE;
-  const msg = [body['msg'], body['message'], body['error']].find(isFilledText) ?? '';
+  const nested = isRecord(body['error']) ? body['error']['message'] : body['error'];
+  const msg = [body['msg'], body['message'], nested].find(isFilledText) ?? '';
   return { ...body, code, msg, data: body['data'] };
 }
 
 function plainText(text: string): string {
   return text
     .replace(/<(style|script)[^>]*>[^]*?<\/\1>/gi, ' ')
-    .replace(/<[^>]*>/g, ' ')
+    .replace(/<[/!]?[a-z][^>]*>/gi, ' ')
+    .replace(/&(?:amp|lt|gt|quot|nbsp|#39);/g, (entity) => HTML_ENTITIES[entity] ?? entity)
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -55,10 +69,29 @@ function isFilledText(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
+function firstFilledText(values: unknown[]): string | undefined {
+  return values.find(isFilledText)?.trim();
+}
+
 function describeCode({ code, msg, retryAfter }: JoggAiEnvelope): string {
   const known = KNOWN_CODES[code];
-  const text = known && msg && !msg.toLowerCase().startsWith(known.toLowerCase()) ? `${known} - ${msg}` : msg || known || 'Unknown error';
-  return typeof retryAfter === 'number' ? `${text} Retry after ${retryAfter} seconds.` : text;
+  const text = joinKnownText({ known, msg });
+  return typeof retryAfter === 'number' ? `${endSentence(text)} Retry after ${retryAfter} seconds.` : text;
+}
+
+function joinKnownText({ known, msg }: { known: string | undefined; msg: string }): string {
+  if (!known || !msg) {
+    return msg || known || 'Unknown error';
+  }
+  const start = msg.split('.')[0].trim().toLowerCase();
+  if (start && known.toLowerCase().startsWith(start)) {
+    return known;
+  }
+  return msg.toLowerCase().startsWith(known.toLowerCase()) ? msg : `${known} - ${msg}`;
+}
+
+function endSentence(text: string): string {
+  return /[.!?]$/.test(text) ? text : `${text}.`;
 }
 
 function describeTransportError({ error, timeoutMs }: { error: unknown; timeoutMs: number }): string {
@@ -118,7 +151,7 @@ async function requestEnvelope({
       throw new JoggAiError({
         message: `JoggAI ${op} failed (HTTP ${details.response.status}${
           envelope.code === NO_CODE ? '' : `, code ${envelope.code}`
-        }): ${describeCode(envelope)}${details.response.status >= 500 ? retryWarning : ''}`,
+        }): ${details.response.status >= 500 && retryWarning ? `${endSentence(describeCode(envelope))}${retryWarning}` : describeCode(envelope)}`,
         code: envelope.code,
         status: details.response.status,
         responseBody: details.response.body,
@@ -132,8 +165,12 @@ async function requestEnvelope({
   }
   const envelope = readEnvelope(raw);
   if (envelope.code !== 0) {
+    const isUnclear = envelope.code === NO_CODE || envelope.code === SYSTEM_ERROR;
+    const text = describeCode(envelope);
     throw new JoggAiError({
-      message: `JoggAI ${op} failed (${envelope.code}): ${describeCode(envelope)}`,
+      message: `JoggAI ${op} failed${envelope.code === NO_CODE ? '' : ` (${envelope.code})`}: ${
+        isUnclear && retryWarning ? `${endSentence(text)}${retryWarning}` : text
+      }`,
       code: envelope.code,
       responseBody: raw,
     });
@@ -190,13 +227,22 @@ async function requestPage({
       hasMore: items.length > pageNumber * size,
     };
   }
-  if (pageNumber > 1 && items.length > 0) {
-    const firstPage = await load(1);
-    if (JSON.stringify(firstPage) === JSON.stringify(items)) {
-      return { items: [], hasMore: false };
-    }
+  const isFull = items.length === size;
+  if (items.length === 0 || (pageNumber === 1 && !isFull)) {
+    return { items, hasMore: false };
   }
-  return { items, hasMore: items.length === size };
+  const other = await load(isFull ? pageNumber + 1 : 1).catch(() => undefined);
+  if (other === undefined) {
+    return { items, hasMore: isFull };
+  }
+  if (idsOf(other) === idsOf(items)) {
+    return { items: pageNumber === 1 ? items : [], hasMore: false };
+  }
+  return { items, hasMore: isFull && other.length > 0 };
+}
+
+function idsOf(items: Record<string, unknown>[]): string {
+  return JSON.stringify(items.map((item) => item['id'] ?? item));
 }
 
 function records(value: unknown): Record<string, unknown>[] {
@@ -286,12 +332,8 @@ async function registerWebhook({
   store: Store;
   storeKey: string;
 }): Promise<void> {
-  const leftover = endpointIdOf(await store.get<unknown>(storeKey));
-  if (leftover !== undefined) {
-    await deleteEndpoint({ apiKey, endpointId: leftover }).catch((error: unknown) => {
-      console.warn(`[jogg-ai] could not remove the earlier webhook endpoint ${leftover}`, error);
-    });
-  }
+  const saved = readSavedWebhook(await store.get<unknown>(storeKey));
+  const { failedIds } = await deleteEndpoints({ apiKey, endpointIds: saved.endpointIds });
   const data = await request({
     apiKey,
     method: HttpMethod.POST,
@@ -300,7 +342,7 @@ async function registerWebhook({
     body: { url, status: 'enabled', events },
   });
   const endpointId = data['endpoint_id'];
-  if (typeof endpointId !== 'string' && typeof endpointId !== 'number') {
+  if (typeof endpointId !== 'number' && !isFilledText(endpointId)) {
     throw new Error(
       'JoggAI register webhook failed: the response did not include an endpoint_id, so the endpoint cannot be removed automatically. Delete it in the JoggAI dashboard before enabling again.'
     );
@@ -308,8 +350,8 @@ async function registerWebhook({
   const secret = data['secret'];
   try {
     await store.put(storeKey, {
-      endpoint_id: String(endpointId),
-      ...(typeof secret === 'string' && secret.length > 0 ? { secret } : {}),
+      endpoint_ids: [String(endpointId), ...failedIds],
+      secrets: isFilledText(secret) ? [secret, ...saved.secrets].slice(0, 2) : [],
     });
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
@@ -322,9 +364,35 @@ async function registerWebhook({
   }
 }
 
-function endpointIdOf(saved: unknown): string | undefined {
-  const endpointId = isRecord(saved) ? saved['endpoint_id'] : undefined;
-  return isFilledText(endpointId) ? endpointId : undefined;
+function readSavedWebhook(saved: unknown): SavedWebhook {
+  if (!isRecord(saved)) {
+    return { endpointIds: [], secrets: [] };
+  }
+  const endpointIds = Array.isArray(saved['endpoint_ids']) ? saved['endpoint_ids'] : [saved['endpoint_id']];
+  const secrets = Array.isArray(saved['secrets']) ? saved['secrets'] : [saved['secret']];
+  return { endpointIds: endpointIds.filter(isFilledText), secrets: secrets.filter(isFilledText) };
+}
+
+async function deleteEndpoints({
+  apiKey,
+  endpointIds,
+}: {
+  apiKey: string;
+  endpointIds: string[];
+}): Promise<{ failedIds: string[]; error: unknown }> {
+  const results = await Promise.all(
+    endpointIds.map((endpointId) =>
+      deleteEndpoint({ apiKey, endpointId }).then(
+        () => [],
+        (error: unknown) => {
+          console.warn(`[jogg-ai] could not remove webhook endpoint ${endpointId}`, error);
+          return [{ endpointId, error }];
+        }
+      )
+    )
+  );
+  const failures = results.flat();
+  return { failedIds: failures.map(({ endpointId }) => endpointId), error: failures[0]?.error };
 }
 
 async function deleteEndpoint({ apiKey, endpointId }: { apiKey: string; endpointId: string }): Promise<void> {
@@ -353,11 +421,16 @@ async function unregisterWebhook({
   store: Store;
   storeKey: string;
 }): Promise<void> {
-  const endpointId = endpointIdOf(await store.get<unknown>(storeKey));
-  if (endpointId !== undefined) {
-    await deleteEndpoint({ apiKey, endpointId });
+  const saved = readSavedWebhook(await store.get<unknown>(storeKey));
+  const { failedIds, error } = await deleteEndpoints({ apiKey, endpointIds: saved.endpointIds });
+  if (failedIds.length === 0 && saved.secrets.length === 0) {
+    await store.delete(storeKey);
+    return;
   }
-  await store.delete(storeKey);
+  await store.put(storeKey, { endpoint_ids: failedIds, secrets: saved.secrets });
+  if (failedIds.length > 0) {
+    throw error;
+  }
 }
 
 async function acceptEvent({
@@ -382,27 +455,27 @@ async function acceptEvent({
     ? [data['video_id'], data['project_id']].find((id) => typeof id === 'number' || isFilledText(id))
     : undefined;
   if (videoId === undefined) {
+    console.warn('[jogg-ai] ignored a webhook delivery without a video_id');
     return [];
   }
-  const saved = await store.get<unknown>(storeKey);
-  const secret = isRecord(saved) && typeof saved['secret'] === 'string' ? saved['secret'] : undefined;
-  if (secret !== undefined) {
+  const { secrets } = readSavedWebhook(await store.get<unknown>(storeKey));
+  if (secrets.length > 0) {
     const signature = headerValue({ headers: payload.headers, name: 'x-webhook-signature' });
-    if (!signature || !isValidSignature({ secret, signature, rawBody: payload.rawBody })) {
+    if (!signature || !secrets.some((secret) => isValidSignature({ secret, signature, rawBody: payload.rawBody }))) {
       console.warn('[jogg-ai] ignored a webhook delivery with a missing or wrong X-Webhook-Signature');
       return [];
     }
   }
   const outcome = body['event'].endsWith('_failed') ? 'failed' : 'success';
   const videoKey = `${String(videoId)}:${outcome}`;
-  const eventId = body['event_id'];
-  const keys = isFilledText(eventId) ? [`event:${eventId}`, `video:${videoKey}`] : [`video:${videoKey}`];
-  const seen = await store.get<unknown>(dedupeKey);
+  const group = createHash('sha256').update(videoKey).digest().readUInt32BE(0) % SEEN_GROUPS;
+  const groupKey = `${dedupeKey}_${group}`;
+  const seen = await store.get<unknown>(groupKey);
   const seenKeys = Array.isArray(seen) ? seen.filter((key): key is string => typeof key === 'string') : [];
-  if (keys.some((key) => seenKeys.includes(key))) {
+  if (seenKeys.includes(videoKey)) {
     return [];
   }
-  await store.put(dedupeKey, [...seenKeys, ...keys].slice(-MAX_SEEN_KEYS));
+  await store.put(groupKey, [...seenKeys, videoKey].slice(-MAX_SEEN_PER_GROUP));
   return [{ ...body, [DEDUPE_KEY_PROPERTY]: videoKey }];
 }
 
@@ -444,6 +517,8 @@ class JoggAiError extends Error {
   }
 }
 
+type SavedWebhook = { endpointIds: string[]; secrets: string[] };
+
 type JoggAiRequest = {
   apiKey: string;
   method: HttpMethod;
@@ -471,6 +546,8 @@ export const joggAiClient = {
   toYesNo,
   toWord,
   requiredText,
+  crawlTimeoutMs: CRAWL_TIMEOUT_MS,
+  firstFilledText,
   aspectRatios: ['portrait', 'landscape', 'square'],
   listOf,
   records,

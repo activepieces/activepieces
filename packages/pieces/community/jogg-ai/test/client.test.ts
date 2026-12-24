@@ -67,7 +67,10 @@ describe('joggAiClient.request', () => {
 
   it.each([
     ['does not repeat the known text', { code: 40000, msg: 'Parameter error: avatar_id is required' }, 'JoggAI op failed (40000): Parameter error: avatar_id is required'],
-    ['names the wait on a rate limit', { code: 429, msg: 'Rate limit exceeded. Please try again later.', retryAfter: 37 }, 'Retry after 37 seconds.'],
+    ['names the wait on a rate limit', { code: 429, msg: 'Rate limit exceeded. Please try again later.', retryAfter: 37 }, 'JoggAI op failed (429): Rate limit exceeded (JoggAI allows 20 create requests a minute). Retry after 37 seconds.'],
+    ['reads a nested error message', { code: 1, error: { message: 'Under repair' } }, 'JoggAI op failed (1): Under repair'],
+    ['keeps comparison signs in plain text', 'size must be < 101 and > 0', 'JoggAI op failed: size must be < 101 and > 0'],
+    ['decodes an HTML page', '<p>You don&#39;t have access &amp; must log in</p>', "You don't have access & must log in"],
     ['reads message when msg is absent', { code: 1, message: 'Maintenance' }, 'Maintenance'],
   ])('%s', async (_name, body, message) => {
     mockBody({ body });
@@ -80,7 +83,17 @@ describe('joggAiClient.request', () => {
     );
     await expect(
       joggAiClient.request({ apiKey: 'k', method: HttpMethod.POST, path: '/x', op: 'create video', body: {} })
-    ).rejects.toThrow('JoggAI create video failed (HTTP 504): Gateway timeout The request may still have been applied');
+    ).rejects.toThrow('JoggAI create video failed (HTTP 504): Gateway timeout. The request may still have been applied');
+  });
+
+  it.each([
+    ['an unreadable answer', ''],
+    ['a system error', { code: 50000, msg: 'System error' }],
+  ])('warns that a write may have been applied after %s', async (_name, body) => {
+    mockBody({ body });
+    const send = (method: HttpMethod) => joggAiClient.request({ apiKey: 'k', method, path: '/x', op: 'create video' });
+    await expect(send(HttpMethod.POST)).rejects.toThrow(/failed[^-]*\. The request may still have been applied/);
+    await expect(send(HttpMethod.GET)).rejects.not.toThrow('may still have been applied');
   });
 
   it('names a timeout and the cause of a network failure', async () => {

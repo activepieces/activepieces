@@ -150,7 +150,9 @@ describe('ai actions', () => {
     expect(await page({ page: 1, page_size: 2 })).toEqual({ avatars: [{ id: 1 }, { id: 2 }], has_more: true });
     expect(await page({ page: 3, page_size: 2 })).toEqual({ avatars: [{ id: 5 }], has_more: false });
     expect(await page({ page: 4, page_size: 2 })).toEqual({ avatars: [], has_more: false });
+    expect(await page({ page: 1, page_size: 5 })).toEqual({ avatars, has_more: false });
     expect(await page({ page: 2, page_size: 5 })).toEqual({ avatars: [], has_more: false });
+    expect(await page({ page: 2, page_size: 9 })).toEqual({ avatars: [], has_more: false });
   });
 
   it('keeps a page that JoggAI paged itself', async () => {
@@ -160,6 +162,27 @@ describe('ai actions', () => {
       body: { code: 0, msg: 'Success', data: { avatars: [{ id: Number(request.queryParams?.['page']) }] } },
     }));
     expect(await run({ action: aiListCustomAvatars, props: { page: 2, page_size: 1 } })).toEqual({ avatars: [{ id: 2 }], has_more: true });
+  });
+
+  it('says there is no more after an exactly full last page, and keeps a page when the look ahead fails', async () => {
+    const vendor = ({ failAfter }: { failAfter: number }) =>
+      vi.spyOn(httpClient, 'sendRequest').mockImplementation(async (request: HttpRequest) => {
+        const page = Number(request.queryParams?.['page']);
+        if (page > failAfter) throw new Error('down');
+        return { status: 200, headers: {}, body: { code: 0, msg: 'Success', data: { avatars: page === 1 ? [{ id: 1 }, { id: 2 }] : [] } } };
+      });
+    const first = () => run({ action: aiListCustomAvatars, props: { page: 1, page_size: 2 } });
+    vendor({ failAfter: 9 });
+    expect(await first()).toEqual({ avatars: [{ id: 1 }, { id: 2 }], has_more: false });
+    vendor({ failAfter: 1 });
+    expect(await first()).toEqual({ avatars: [{ id: 1 }, { id: 2 }], has_more: true });
+  });
+
+  it('list voices reads false and No as no custom voices', async () => {
+    const spy = mockByPath({ responses: {} });
+    await run({ action: aiListVoices, props: { include_custom: 'No' } });
+    await run({ action: aiListVoices, props: { include_custom: false } });
+    expect(spy.mock.calls.map(([request]) => new URL(request.url).pathname)).toEqual(['/v2/voices', '/v2/voices']);
   });
 
   it('list custom and photo avatars hit their own paths', async () => {
@@ -214,7 +237,7 @@ describe('ai actions', () => {
       },
     });
     expect(await run({ action: aiListVoices, props: { gender: 'male' } })).toEqual({
-      voices: [{ voice_id: 'm', gender: 'Male', is_custom: true }, { voice_id: 'unknown', is_custom: true }],
+      voices: [{ voice_id: 'm', gender: 'Male', is_custom: true }],
       has_more: false,
     });
   });
@@ -231,6 +254,7 @@ describe('ai actions', () => {
       run({ action: aiCreateAvatarVideo, props: { avatar_id: '1', voice_id: 'v', script: 'Hi', ...props } });
     await expect(video({ avatar_type: 'mine' })).rejects.toThrow('Avatar Type must be public or custom.');
     await expect(video({ screen_style: 'round' })).rejects.toThrow('Screen Style must be one of');
+    await expect(video({ screen_style: 'constructor' })).rejects.toThrow('Screen Style must be one of');
     await expect(video({ caption: 'maybe' })).rejects.toThrow('Captions must be yes or no.');
     expect(spy).not.toHaveBeenCalled();
     await video({ avatar_type: 'Custom', caption: false });
@@ -254,7 +278,7 @@ describe('ai actions', () => {
     const out = await run({ action: aiListTemplates, props: { aspect_ratio: 'portrait' } });
     expect(out).toEqual({
       templates: [
-        { id: 7, name: 'A', template_id: 7 },
+        { name: 'A', template_id: 7 },
         { template_id: 8, name: 'B' },
       ],
     });
@@ -337,6 +361,17 @@ describe('create template video variables', () => {
       ],
     });
     expect(sent({ spy, index: 1 }).body).toMatchObject({ variables: [] });
+  });
+
+  it('reads an empty object as no variables, prefers a filled nested value and keeps long numbers out', async () => {
+    const spy = mockByPath({ responses: { '/v2/create_video_with_template': { video_id: 'v' } } });
+    const send = (variables: unknown) => run({ action: aiCreateTemplateVideo, props: { template_id: '1', voice_language: 'english', variables } });
+    await send({});
+    await send([{ type: 'text', name: 't', content: '', properties: { content: 'Hello' } }]);
+    expect(sent({ spy }).body).toMatchObject({ variables: [] });
+    expect(sent({ spy, index: 1 }).body).toMatchObject({ variables: [{ properties: { content: 'Hello' } }] });
+    await expect(send([{ type: 'image', name: 'logo', url: true }])).rejects.toThrow('Variable "logo" needs a url.');
+    await expect(send('[{"type":"text","name":"code","content":12345678901234567890}]')).rejects.toThrow('too long to keep exactly');
   });
 
   it('rejects invalid variables before calling JoggAI', async () => {

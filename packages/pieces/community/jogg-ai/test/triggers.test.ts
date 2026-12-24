@@ -67,7 +67,7 @@ describe('video generated successfully trigger', () => {
     });
     const store = makeStore();
     await call({ fn: trigger.onEnable, target: trigger, context: { ...runCtx({ store, body: {} }), webhookUrl: 'https://h/w' } });
-    expect(store.data.get('_video_generation_success_webhook')).toEqual({ endpoint_id: 'wh_1', secret: 'whsec' });
+    expect(store.data.get('_video_generation_success_webhook')).toEqual({ endpoint_ids: ['wh_1'], secrets: ['whsec'] });
     const sent = spy.mock.calls[0][0];
     expect(sent.url).toBe('https://api.jogg.ai/v2/endpoint');
     expect(sent.method).toBe(HttpMethod.POST);
@@ -125,7 +125,7 @@ describe('video generated successfully trigger', () => {
     store.data.set('_video_generation_success_webhook', { endpoint_id: 'wh_old' });
     const spy = vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new HttpError({}, { status: 500, responseBody: 'down' }));
     await expect(call({ fn: trigger.onDisable, target: trigger, context: runCtx({ store, body: {} }) })).rejects.toThrow('HTTP 500');
-    expect(store.data.get('_video_generation_success_webhook')).toEqual({ endpoint_id: 'wh_old' });
+    expect(store.data.get('_video_generation_success_webhook')).toEqual({ endpoint_ids: ['wh_old'], secrets: [] });
     spy.mockClear();
     spy.mockResolvedValue({ status: 200, headers: {}, body: { code: 0, msg: 'Success', data: { endpoint_id: 'wh_new', secret: 's' } } });
     await call({ fn: trigger.onEnable, target: trigger, context: { ...runCtx({ store, body: {} }), webhookUrl: 'https://h/w' } });
@@ -133,7 +133,54 @@ describe('video generated successfully trigger', () => {
       [HttpMethod.DELETE, '/v2/endpoint/wh_old'],
       [HttpMethod.POST, '/v2/endpoint'],
     ]);
-    expect(store.data.get('_video_generation_success_webhook')).toEqual({ endpoint_id: 'wh_new', secret: 's' });
+    expect(store.data.get('_video_generation_success_webhook')).toEqual({ endpoint_ids: ['wh_new'], secrets: ['s'] });
+  });
+
+  it('keeps an endpoint that still cannot be removed, so the next disable tries it again', async () => {
+    const store = makeStore();
+    store.data.set('_video_generation_success_webhook', { endpoint_ids: ['wh_old'], secrets: [] });
+    const spy = vi.spyOn(httpClient, 'sendRequest').mockImplementation(async (request) => {
+      if (request.method === HttpMethod.DELETE) throw new HttpError({}, { status: 500, responseBody: 'down' });
+      return { status: 200, headers: {}, body: { code: 0, msg: 'Success', data: { endpoint_id: 'wh_new', secret: 's' } } };
+    });
+    await call({ fn: trigger.onEnable, target: trigger, context: { ...runCtx({ store, body: {} }), webhookUrl: 'https://h/w' } });
+    expect(store.data.get('_video_generation_success_webhook')).toEqual({ endpoint_ids: ['wh_new', 'wh_old'], secrets: ['s'] });
+    spy.mockReset().mockResolvedValue({ status: 200, headers: {}, body: { code: 0, msg: 'Success' } });
+    await call({ fn: trigger.onDisable, target: trigger, context: runCtx({ store, body: {} }) });
+    expect(spy.mock.calls.map(([request]) => new URL(request.url).pathname)).toEqual(['/v2/endpoint/wh_new', '/v2/endpoint/wh_old']);
+  });
+
+  it('accepts a delivery signed before a republish, and drops the secret before that', async () => {
+    const store = makeStore();
+    const deliver = ({ id, secret }: { id: string; secret: string }) => {
+      const body = event({ id, name: 'generated_video_success', data: { video_id: id } });
+      const raw = JSON.stringify(body);
+      const headers = { 'x-webhook-signature': sign({ secret, raw }) };
+      return call({ fn: trigger.run, target: trigger, context: runCtx({ store, body, rawBody: raw, headers }) });
+    };
+    for (const secret of ['one', 'two', 'three']) {
+      vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: { code: 0, msg: 'Success', data: { endpoint_id: `wh_${secret}`, secret } } });
+      await call({ fn: trigger.onDisable, target: trigger, context: runCtx({ store, body: {} }) });
+      await call({ fn: trigger.onEnable, target: trigger, context: { ...runCtx({ store, body: {} }), webhookUrl: 'https://h/w' } });
+    }
+    expect(await deliver({ id: 'a', secret: 'three' })).toHaveLength(1);
+    expect(await deliver({ id: 'b', secret: 'two' })).toHaveLength(1);
+    expect(await deliver({ id: 'c', secret: 'one' })).toEqual([]);
+  });
+
+  it('remembers two videos whose deliveries run at the same time', async () => {
+    const store = makeStore();
+    const send = (id: string) =>
+      call({ fn: trigger.run, target: trigger, context: runCtx({ store, body: event({ id, name: 'generated_video_success', data: { video_id: id } }) }) });
+    expect((await Promise.all([send('v1'), send('v2')])).flat()).toHaveLength(2);
+    expect([await send('v1'), await send('v2')]).toEqual([[], []]);
+  });
+
+  it('refuses an empty endpoint_id', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: { code: 0, msg: 'Success', data: { endpoint_id: '' } } });
+    await expect(
+      call({ fn: trigger.onEnable, target: trigger, context: { ...runCtx({ store: makeStore(), body: {} }), webhookUrl: 'https://h/w' } })
+    ).rejects.toThrow('did not include an endpoint_id');
   });
 
   it('names the endpoint when neither saving nor removing it works', async () => {

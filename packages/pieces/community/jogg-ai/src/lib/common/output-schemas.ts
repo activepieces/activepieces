@@ -81,7 +81,6 @@ const voiceFields: OutputSchemaField[] = [
 const templateVariableFields: OutputSchemaField[] = [
   { key: 'type', label: 'Type', description: 'text, image, video or script.' },
   { key: 'name', label: 'Name' },
-  { key: 'required', label: 'Required', format: 'boolean', description: 'Whether the variable must be filled, when JoggAI reports it.' },
 ];
 
 const templateSummaryFields: OutputSchemaField[] = [
@@ -166,7 +165,7 @@ export const joggAiOutputSchemas = {
       { key: 'video_url', label: 'Video URL', format: 'url' },
       { key: 'cover_url', label: 'Cover Image', format: 'image' },
       { key: 'video_duration', label: 'Duration (seconds)', format: 'number' },
-      { key: 'created_at', label: 'Created At', format: 'number' },
+      { key: 'created_at', label: 'Created At', format: 'number', description: 'Unix time in seconds.' },
     ],
   }),
   uploadMedia: envelope({
@@ -192,7 +191,7 @@ export const joggAiOutputSchemas = {
       { key: 'status', label: 'Status', description: VIDEO_STATUS_TEXT },
       { key: 'video_url', label: 'Video URL', format: 'url' },
       { key: 'cover_url', label: 'Cover Image', format: 'image' },
-      { key: 'created_at', label: 'Created At', format: 'number' },
+      { key: 'created_at', label: 'Created At', format: 'number', description: 'Unix time in seconds.' },
       renderErrorField,
     ],
   },
@@ -205,8 +204,8 @@ export const joggAiOutputSchemas = {
       { key: 'cover_url', label: 'Cover Image', format: 'image', value: 'data.cover_url' },
       { key: 'duration_seconds', label: 'Duration (seconds)', format: 'number', value: 'data.duration_seconds' },
       { key: 'deducted_credit', label: 'Credits Used', format: 'number', value: 'data.deducted_credit' },
-      { key: 'created_at', label: 'Created At', format: 'number' },
-      { key: 'completed_at', label: 'Completed At', format: 'number' },
+      { key: 'created_at', label: 'Created At', format: 'number', description: 'Unix time in seconds.' },
+      { key: 'completed_at', label: 'Completed At', format: 'number', description: 'Unix time in seconds.' },
       renderErrorField,
     ],
   },

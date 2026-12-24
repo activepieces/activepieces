@@ -98,12 +98,20 @@ describe('ai_create_product media', () => {
 
   it('refuses a media item without a URL instead of dropping it', async () => {
     const spy = mockOk();
-    for (const item of [{ name: 'x' }, 5, true]) {
+    for (const item of [{ name: 'x' }, { url: '', asset_id: ' ' }, 5, true]) {
       await expect(run({ props: { url: 'https://shop.example/p', media_urls: ['https://h/a.jpg', item] } })).rejects.toThrow(
         'Media URL 2 must be a URL text.'
       );
     }
     expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('keeps the type and name of a media object and uses asset_id when url is blank', async () => {
+    const spy = mockOk();
+    await run({ props: { url: 'https://s/p', media_urls: [{ type: 2, name: 'Demo', url: 'https://h/raw' }, { url: '', asset_id: 'https://h/b.jpg' }] } });
+    expect(spy.mock.calls[0][0].body).toMatchObject({
+      media: [{ type: 2, name: 'Demo', url: 'https://h/raw' }, { type: 1, name: 'b.jpg', url: 'https://h/b.jpg' }],
+    });
   });
 
   it('decodes the media name and keeps a name that cannot be decoded', async () => {

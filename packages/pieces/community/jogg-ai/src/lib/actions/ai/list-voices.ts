@@ -14,7 +14,7 @@ export const aiListVoices = createAction({
   outputSchema: joggAiOutputSchemas.aiListVoices,
   aiMetadata: {
     description:
-      'Lists text-to-speech voices for avatar and template videos, one page at a time, filtered by language, gender, age or use case. On page 1 the account custom voices that match the filters are listed first with is_custom true. Use it to find a voice_id for Create Avatar Video or Create Template Video. has_more tells whether more public voices exist. Read-only.',
+      'Lists text-to-speech voices for avatar and template videos, one page at a time, filtered by language, gender, age or use case. On page 1 the account custom voices that match the filters are listed first with is_custom true. A custom voice with no gender, age or use case on record is left out when that filter is set, so list without filters to see them all. Use it to find a voice_id for Create Avatar Video or Create Template Video. has_more tells whether more public voices exist. Read-only.',
     idempotent: true,
   },
   props: {
@@ -65,7 +65,7 @@ export const aiListVoices = createAction({
     const { page, page_size, language, gender, age, use_case, include_custom } = context.propsValue;
     const apiKey = context.auth.secret_text;
     const pageParams = joggAiClient.pageParams({ page, pageSize: page_size });
-    const wantCustom = include_custom !== 'no' && pageParams['page'] === '1';
+    const wantCustom = joggAiClient.toYesNo({ value: include_custom, label: 'Include Custom Voices' }) !== false && pageParams['page'] === '1';
     const [publicData, customData] = await Promise.all([
       joggAiClient.request({
         apiKey,
@@ -89,7 +89,7 @@ export const aiListVoices = createAction({
       .filter((voice) =>
         Object.entries(joggAiClient.compact({ gender, age, use_case })).every(([key, wanted]) => {
           const actual = voice[key];
-          return typeof actual !== 'string' || !actual || actual.toLowerCase() === wanted.toLowerCase();
+          return typeof actual === 'string' && actual.toLowerCase() === wanted.toLowerCase();
         })
       )
       .map((voice) => ({ ...voice, is_custom: true }));

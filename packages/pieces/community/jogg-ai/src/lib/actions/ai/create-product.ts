@@ -66,7 +66,7 @@ export const aiCreateProduct = createAction({
         method: HttpMethod.POST,
         path: '/v2/product',
         op: 'create product',
-        ...(url?.trim() ? { timeoutMs: CRAWL_TIMEOUT_MS } : {}),
+        ...(url?.trim() ? { timeoutMs: joggAiClient.crawlTimeoutMs } : {}),
         body: {
           ...joggAiClient.compact({ url, name, description, target_audience }),
           ...(media.length > 0 ? { media } : {}),
@@ -82,6 +82,7 @@ export const aiCreateProduct = createAction({
             message:
               'JoggAI create product failed (10400): JoggAI only accepts media it hosts. Upload the files with Upload Media first and pass the returned asset URLs.',
             code: error.code,
+            status: error.status,
             responseBody: error.responseBody,
           });
         }
@@ -118,7 +119,9 @@ function toMedia({ value }: { value: unknown }): ProductMedia[] {
     const isVideo = VIDEO_EXTENSIONS.some((extension) =>
       fileName.toLowerCase().endsWith(extension)
     );
-    return [{ type: isVideo ? 2 : 1, name: fileName, url: text }];
+    const given = joggAiClient.isRecord(item) ? item : {};
+    const type = [1, 2].find((known) => known === Number(given['type'])) ?? (isVideo ? 2 : 1);
+    return [{ type, name: joggAiClient.firstFilledText([given['name']]) ?? fileName, url: text }];
   });
 }
 
@@ -126,8 +129,10 @@ function mediaUrlOf(item: unknown): string | undefined {
   if (item === null || item === undefined) {
     return '';
   }
-  const url = joggAiClient.isRecord(item) ? item['url'] ?? item['asset_id'] : item;
-  return typeof url === 'string' ? url.trim() : undefined;
+  if (joggAiClient.isRecord(item)) {
+    return joggAiClient.firstFilledText([item['url'], item['asset_id']]);
+  }
+  return typeof item === 'string' ? item.trim() : undefined;
 }
 
 function decodeName(name: string): string {
@@ -138,7 +143,6 @@ function decodeName(name: string): string {
   }
 }
 
-const CRAWL_TIMEOUT_MS = 180000;
 const MIN_MEDIA = 3;
 const VIDEO_EXTENSIONS = ['.mp4', '.mov', '.webm', '.m4v', '.avi'];
 

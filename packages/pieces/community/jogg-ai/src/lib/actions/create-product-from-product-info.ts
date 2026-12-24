@@ -146,7 +146,7 @@ export const createProductFromProductInfo = createAction({
       method: HttpMethod.POST,
       path: '/v1/product',
       op: 'create product',
-      ...(url ? { timeoutMs: 180000 } : {}),
+      ...(url ? { timeoutMs: joggAiClient.crawlTimeoutMs } : {}),
       body: requestBody,
     });
   },

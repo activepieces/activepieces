@@ -50,7 +50,7 @@ export const createAvatarVideo = createAction({
           };
         }
 
-        return joggAiDropdowns.avatars({ apiKey: auth.secret_text, isCustom: avatar_type === 1 });
+        return joggAiDropdowns.avatars({ apiKey: auth.secret_text, isCustom: String(avatar_type) === '1' });
       },
     }),
     avatar_type: Property.StaticDropdown({

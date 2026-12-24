@@ -72,6 +72,27 @@ it('leaves an empty optional avatar out of a template video', async () => {
   expect(spy.mock.calls[0][0].body).not.toHaveProperty('avatar_id');
 });
 
+it('takes a template id given as text and leaves out a blank avatar type', async () => {
+  const spy = mockVendor(() => ok({}));
+  await run({ name: 'createVideoFromTemplate', props: { template_type: 'user', template_id: '2400', lang: 'english', avatar_type: '' } });
+  expect(spy.mock.calls[0][0].body).toMatchObject({ template_id: 2400 });
+  expect(spy.mock.calls[0][0].body).not.toHaveProperty('avatar_type');
+});
+
+it.each(['createProductFromUrl', 'createProductFromProductInfo'])('%s gives JoggAI longer to crawl a page', async (name) => {
+  const spy = mockVendor(() => ok({}));
+  await run({ name, props: { url: 'https://s/p' } });
+  expect(spy.mock.calls[0][0].timeout).toBe(180000);
+});
+
+it.each(['createAvatarVideo', 'createVideoFromTemplate'])('%s lists your own avatars when the type is the text 1', async (name) => {
+  const spy = mockVendor(() => ok({ avatars: [] }));
+  const prop: { options?: unknown } = joggAi.actions()[name].props['avatar_id'];
+  if (typeof prop.options !== 'function') throw new Error('not a dropdown');
+  await prop.options({ auth: { secret_text: 'k' }, avatar_type: '1' }, {});
+  expect(new URL(spy.mock.calls[0][0].url).pathname).toBe('/v1/avatars/custom');
+});
+
 describe('connection check', () => {
   const validate = async () => {
     const fn: unknown = joggAiAuth.validate;
@@ -106,12 +127,23 @@ describe('dropdowns', () => {
     const endless = mockVendor(({ path, page }) =>
       path.endsWith('/custom') ? ok({ voices: [] }) : ok({ has_more: true, voices: [{ voice_id: `p${page}` }] })
     );
-    expect(await joggAiDropdowns.voices({ apiKey: 'k' })).toMatchObject({ disabled: false, placeholder: 'Showing the first 10 library voices' });
+    expect(await joggAiDropdowns.voices({ apiKey: 'k' })).toMatchObject({ disabled: false, placeholder: 'Showing 10 voices, JoggAI has more' });
     expect(endless).toHaveBeenCalledTimes(11);
     endless.mockRestore();
     const single = mockVendor(() => ok({ has_more: false, voices: [{ voice_id: 'p1' }] }));
     expect((await joggAiDropdowns.voices({ apiKey: 'k' })).placeholder).toBeUndefined();
     expect(single).toHaveBeenCalledTimes(2);
+  });
+
+  it('loads later voice pages from the total when has_more is missing', async () => {
+    mockVendor(({ path, page }) => (path.endsWith('/custom') ? ok({ voices: [] }) : ok({ total: 2, voices: page < 3 ? [{ voice_id: `p${page}` }] : [] })));
+    expect((await joggAiDropdowns.voices({ apiKey: 'k' })).options.map((option) => option.value)).toEqual(['p1', 'p2']);
+  });
+
+  it('shows the id of an avatar or template without a name', async () => {
+    mockVendor(() => ok({ avatars: [{ avatar_id: 1, name: '' }], templates: [{ id: 2, name: ' ' }] }));
+    expect((await joggAiDropdowns.avatars({ apiKey: 'k', isCustom: true })).options).toEqual([{ label: '1', value: 1 }]);
+    expect((await joggAiDropdowns.templates({ apiKey: 'k', isCustom: true })).options).toEqual([{ label: '2', value: 2 }]);
   });
 
   it('does not show a status on library avatars', async () => {

@@ -102,6 +102,9 @@ function parseVariables({ value }: { value: unknown }): TemplateVariable[] {
   if (!list) {
     throw new Error('Variables must be a list of {type, name, content or url}.');
   }
+  if (!Array.isArray(parsed) && Object.keys(list[0]).length === 0) {
+    return [];
+  }
   return list.map((item, index) => {
     if (!joggAiClient.isRecord(item)) {
       throw new Error(`Variable ${index + 1} must be an object with type and name.`);
@@ -117,16 +120,22 @@ function parseVariables({ value }: { value: unknown }): TemplateVariable[] {
     const isText = type === 'text' || type === 'script';
     const key = isText ? 'content' : 'url';
     const nested = joggAiClient.isRecord(item['properties']) ? item['properties'] : {};
-    const text = scalarText(item[key] ?? nested[key]);
-    if (!text.trim()) {
+    const text = [item[key], nested[key]].map((given) => variableText({ given, isText, name })).find((given) => given.trim()) ?? '';
+    if (!text) {
       throw new Error(`Variable "${name}" needs ${isText ? 'content' : 'a url'}.`);
     }
     return { type, name, properties: isText ? { content: text } : { url: text.trim() } };
   });
 }
 
-function scalarText(value: unknown): string {
-  return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';
+function variableText({ given, isText, name }: { given: unknown; isText: boolean; name: string }): string {
+  if (typeof given === 'string') {
+    return given;
+  }
+  if (isText && typeof given === 'number' && Number.isInteger(given) && !Number.isSafeInteger(given)) {
+    throw new Error(`Variable "${name}" is a number too long to keep exactly. Put it in quotes.`);
+  }
+  return isText && (typeof given === 'number' || typeof given === 'boolean') ? String(given) : '';
 }
 
 function safeParse({ text }: { text: string }): unknown {

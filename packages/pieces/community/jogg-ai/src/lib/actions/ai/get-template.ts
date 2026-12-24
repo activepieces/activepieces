@@ -14,7 +14,7 @@ export const aiGetTemplate = createAction({
   outputSchema: joggAiOutputSchemas.aiGetTemplate,
   aiMetadata: {
     description:
-      'Gets one of the account custom video templates by template_id, including the variables (name, type and, when JoggAI reports it, whether each is required) it expects. Call it before Create Template Video to learn which variable names to fill. Read-only.',
+      'Gets one of the account custom video templates by template_id, including the variables (name and type) it expects. Call it before Create Template Video to learn which variable names to fill. Read-only.',
     idempotent: true,
   },
   props: {

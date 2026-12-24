@@ -120,7 +120,7 @@ export const createVideoFromTemplate = createAction({
           };
         }
 
-        return joggAiDropdowns.avatars({ apiKey: auth.secret_text, isCustom: avatar_type === 1 });
+        return joggAiDropdowns.avatars({ apiKey: auth.secret_text, isCustom: String(avatar_type) === '1' });
       },
     }),
     voice_id: Property.ShortText({
@@ -160,7 +160,8 @@ export const createVideoFromTemplate = createAction({
       video_name,
     } = propsValue;
 
-    await propsValidation.validateZod(propsValue, {
+    const templateId = joggAiClient.toIntegerId({ value: template_id, label: 'Template ID' });
+    await propsValidation.validateZod({ ...propsValue, template_id: templateId }, {
       template_id: z.number().check(z.minimum(1, 'Template ID is required')),
       lang: z.string().check(z.minLength(1, 'Language cannot be empty')),
       video_name: z.optional(z.string().check(z.minLength(1, 'Video name cannot be empty'))),
@@ -222,7 +223,7 @@ export const createVideoFromTemplate = createAction({
       music_id?: number;
       video_name?: string;
     } = {
-      template_id,
+      template_id: templateId,
       lang,
       template_type,
       variables: processedVariables,
@@ -231,7 +232,7 @@ export const createVideoFromTemplate = createAction({
     if (avatar_id) {
       requestBody.avatar_id = avatar_id;
     }
-    if (avatar_type !== undefined) {
+    if (String(avatar_type ?? '') !== '') {
       requestBody.avatar_type = avatar_type;
     }
     if (voice_id) {

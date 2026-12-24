@@ -93,9 +93,9 @@ export const aiCreateAvatarVideo = createAction({
       throw new Error('Provide exactly one of Script or Audio URL.');
     }
     const voiceId = joggAiClient.requiredText({ value: voice_id, label: 'Voice ID' });
-    const screenStyle = SCREEN_STYLES[screen_style || 'full'];
+    const screenStyle = SCREEN_STYLES.get(screen_style || 'full');
     if (screenStyle === undefined) {
-      throw new Error(`Screen Style must be one of ${Object.keys(SCREEN_STYLES).join(', ')}.`);
+      throw new Error(`Screen Style must be one of ${[...SCREEN_STYLES.keys()].join(', ')}.`);
     }
     const captionEnabled = joggAiClient.toYesNo({ value: caption, label: 'Captions' });
     const video_id = await joggAiClient.requestId({
@@ -122,8 +122,8 @@ export const aiCreateAvatarVideo = createAction({
   },
 });
 
-const SCREEN_STYLES: Partial<Record<string, number>> = {
-  full: 1,
-  split: 2,
-  picture_in_picture: 3,
-};
+const SCREEN_STYLES = new Map([
+  ['full', 1],
+  ['split', 2],
+  ['picture_in_picture', 3],
+]);
