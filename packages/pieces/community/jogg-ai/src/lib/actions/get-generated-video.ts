@@ -11,8 +11,7 @@ export const getGeneratedVideo = createAction({
   name: 'getGeneratedVideo',
   classification: 'READ',
   displayName: 'Get Generated Video',
-  description:
-    'Get information about a specific generated video project using its ID',
+  description: "Gets a video's status and download link.",
   audience: 'both',
   aiMetadata: {
     description:
@@ -23,7 +22,8 @@ export const getGeneratedVideo = createAction({
   props: {
     project_id: Property.ShortText({
       displayName: 'Project ID',
-      description: 'The ID of the project to retrieve information for',
+      description: 'The project ID returned when you started the video.',
+      placeholder: 'fa6228c0f52c4f3986e88f7ffa5d2864',
       required: true,
     }),
   },

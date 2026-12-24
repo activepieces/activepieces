@@ -3,7 +3,7 @@ import {
   HttpMethod,
   propsValidation,
 } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import * as z from 'zod/mini'
 import { joggAiAuth } from '../..';
 
@@ -11,7 +11,7 @@ export const updateProductInfo = createAction({
   name: 'updateProductInfo',
   classification: 'WRITE',
   displayName: 'Update Product Info',
-  description: 'Updates existing product information using product ID',
+  description: "Updates a product's details or media.",
   audience: 'both',
   aiMetadata: {
     description:
@@ -19,35 +19,54 @@ export const updateProductInfo = createAction({
     idempotent: true,
   },
   auth: joggAiAuth,
+  propertyGroups: [
+    {
+      key: 'product',
+      display: 'section',
+      label: 'Product',
+      icon: 'tag',
+      props: ['product_id'],
+    },
+    {
+      key: 'changes',
+      display: 'section',
+      label: 'Changes',
+      icon: 'sliders',
+      props: ['changes_info', 'name', 'target_audience', 'description', 'media'],
+    },
+  ],
   props: {
     product_id: Property.ShortText({
       displayName: 'Product ID',
-      description: 'Product ID obtained from product creation',
+      description: 'The product ID returned by Create Product.',
+      placeholder: 'NTQ0MTkzNjg',
       required: true,
+    }),
+    changes_info: Property.MarkDown({
+      value:
+        'Fields left empty keep their current value. Media you add replaces all existing media.',
+      variant: MarkdownVariant.INFO,
     }),
     name: Property.ShortText({
       displayName: 'Product Name',
-      description: 'Updated product name',
       required: false,
-    }),
-    description: Property.LongText({
-      displayName: 'Product Description',
-      description: 'Updated product description',
-      required: false,
+      width: 'half',
     }),
     target_audience: Property.ShortText({
       displayName: 'Target Audience',
-      description: 'Updated target audience for the product',
+      required: false,
+      width: 'half',
+    }),
+    description: Property.LongText({
+      displayName: 'Product Description',
       required: false,
     }),
     media: Property.Array({
       displayName: 'Media',
-      description:
-        'Updated media resources for the product (replaces existing media)',
+      description: 'Images or videos of the product.',
       properties: {
         type: Property.StaticDropdown({
-          displayName: 'Media Type',
-          description: 'Type of media',
+          displayName: 'Type',
           required: true,
           options: {
             options: [
@@ -57,18 +76,17 @@ export const updateProductInfo = createAction({
           },
         }),
         name: Property.ShortText({
-          displayName: 'Media Name',
-          description: 'Name/filename of the media',
+          displayName: 'Name',
+          description: 'File name of the image or video.',
           required: true,
         }),
         url: Property.ShortText({
-          displayName: 'Media URL',
-          description: 'URL of the media file',
+          displayName: 'URL',
+          placeholder: 'https://example.com/mug.jpg',
           required: true,
         }),
         description: Property.LongText({
-          displayName: 'Media Description',
-          description: 'Description of the media',
+          displayName: 'Description',
           required: false,
         }),
       },
@@ -88,7 +106,7 @@ export const updateProductInfo = createAction({
     );
     if (!hasUpdates) {
       throw new Error(
-        'You must provide at least one field to update (name, description, target_audience, or media)'
+        'Fill in at least one field to change.'
       );
     }
 

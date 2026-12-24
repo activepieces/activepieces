@@ -3,7 +3,7 @@ import {
   HttpMethod,
   propsValidation,
 } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import * as z from 'zod/mini'
 import { joggAiAuth } from '../..';
 
@@ -11,7 +11,7 @@ export const createProductFromProductInfo = createAction({
   name: 'createProductFromProductInfo',
   classification: 'WRITE',
   displayName: 'Create Product from Product Info',
-  description: 'Creates a product from product information',
+  description: 'Creates a product from a page URL, your own details, or both.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -19,34 +19,56 @@ export const createProductFromProductInfo = createAction({
     idempotent: false,
   },
   auth: joggAiAuth,
+  propertyGroups: [
+    {
+      key: 'source',
+      display: 'section',
+      label: 'Source',
+      icon: 'type',
+      props: ['source_info', 'url'],
+    },
+    {
+      key: 'details',
+      display: 'section',
+      label: 'Details',
+      icon: 'tag',
+      props: ['name', 'target_audience', 'description', 'media'],
+    },
+  ],
   props: {
+    source_info: Property.MarkDown({
+      value: 'Fill in a product page URL, the details below, or both.',
+      variant: MarkdownVariant.INFO,
+    }),
     url: Property.ShortText({
       displayName: 'Product URL',
-      description: 'URL of the product to crawl for information',
+      description: 'JoggAI reads the product details from this page.',
+      placeholder: 'https://example.com/products/blue-mug',
       required: false,
     }),
     name: Property.ShortText({
       displayName: 'Product Name',
-      description: 'Name of the product',
+      placeholder: 'Blue Ceramic Mug',
       required: false,
-    }),
-    description: Property.LongText({
-      displayName: 'Product Description',
-      description: 'Product introduction and selling points',
-      required: false,
+      width: 'half',
     }),
     target_audience: Property.ShortText({
       displayName: 'Target Audience',
-      description: 'Target audience for the product',
+      placeholder: 'Home cooks',
+      required: false,
+      width: 'half',
+    }),
+    description: Property.LongText({
+      displayName: 'Product Description',
+      description: 'What the product is and why people buy it.',
       required: false,
     }),
     media: Property.Array({
       displayName: 'Media',
-      description: 'Media resources for the product',
+      description: 'Images or videos of the product.',
       properties: {
         type: Property.StaticDropdown({
-          displayName: 'Media Type',
-          description: 'Type of media',
+          displayName: 'Type',
           required: true,
           options: {
             options: [
@@ -56,18 +78,17 @@ export const createProductFromProductInfo = createAction({
           },
         }),
         name: Property.ShortText({
-          displayName: 'Media Name',
-          description: 'Name/filename of the media',
+          displayName: 'Name',
+          description: 'File name of the image or video.',
           required: true,
         }),
         url: Property.ShortText({
-          displayName: 'Media URL',
-          description: 'URL of the media file',
+          displayName: 'URL',
+          placeholder: 'https://example.com/mug.jpg',
           required: true,
         }),
         description: Property.LongText({
-          displayName: 'Media Description',
-          description: 'Description of the media',
+          displayName: 'Description',
           required: false,
         }),
       },
@@ -88,7 +109,7 @@ export const createProductFromProductInfo = createAction({
 
     if (!hasUrl && !hasProductInfo) {
       throw new Error(
-        'You must provide either a URL or product information (name, description, etc.)'
+        'Fill in a product URL or at least one product detail.'
       );
     }
 

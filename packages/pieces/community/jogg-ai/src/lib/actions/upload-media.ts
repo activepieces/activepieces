@@ -12,7 +12,7 @@ export const uploadMedia = createAction({
   classification: 'WRITE',
   displayName: 'Upload Media',
   description:
-    'Generate a signed URL for file upload. Use the returned sign_url to upload your file with a PUT request.',
+    'Gets a signed link; PUT your file to it to upload, then use the asset ID.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -22,9 +22,9 @@ export const uploadMedia = createAction({
   auth: joggAiAuth,
   props: {
     filename: Property.ShortText({
-      displayName: 'Filename',
-      description:
-        'Name of the file to upload with extension (e.g., "image.jpg", "video.mp4")',
+      displayName: 'File Name',
+      description: 'Include the extension. Avoid special characters.',
+      placeholder: 'product-photo.jpg',
       required: true,
     }),
   },
