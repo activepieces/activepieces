@@ -459,6 +459,19 @@ describe('request shape of new and changed actions', () => {
   });
 });
 
+describe('fields seen on a live store', () => {
+  it('declares every order, blog post and customer field BigCommerce returned', async () => {
+    const schemas = await import('../src/lib/common/schemas');
+    const keys = (fields: { key: string }[] | undefined) => (fields ?? []).map((field) => field.key);
+    expect(keys(schemas.orderOutputSchema.fields)).toEqual(expect.arrayContaining(['consignments', 'fees', 'credit_card_type']));
+    expect(keys(schemas.blogPostOutputSchema.fields)).toEqual(expect.arrayContaining(['preview_code', 'tags_as_string']));
+    const [customers, meta] = schemas.customerListOutputSchema.fields;
+    expect(keys(customers.listItems)).toContain('store_credit_amounts');
+    expect(keys(meta.children)).toEqual(['pagination', 'cursor_pagination']);
+    expect(keys(meta.children?.[0].children)).toContain('too_many');
+  });
+});
+
 describe('customer address trigger schema', () => {
   it('exposes data.address.customer_id and labels data.id as the address id', async () => {
     const { customerAddressEventOutputSchema } = await import('../src/lib/common/schemas');

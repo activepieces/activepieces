@@ -14,6 +14,7 @@ const paginationField: OutputSchemaField = {
         { key: 'current_page', label: 'Current Page', format: 'number' },
         { key: 'total_pages', label: 'Total Pages', format: 'number' },
         { key: 'links', label: 'Page Links' },
+        { key: 'too_many', label: 'Too Many Results to Count', format: 'boolean' },
       ],
     },
   ],
@@ -39,6 +40,7 @@ const customerFields: OutputSchemaField[] = [
   { key: 'channel_ids', label: 'Channel IDs' },
   { key: 'origin_channel_id', label: 'Origin Channel ID' },
   { key: 'registration_ip_address', label: 'Registration IP Address' },
+  { key: 'store_credit_amounts', label: 'Store Credit Amounts', listItems: [{ key: 'amount', label: 'Amount', format: 'number' }] },
   { key: 'tax_exempt_category', label: 'Tax Exempt Category' },
 ];
 
@@ -154,6 +156,9 @@ const orderFields: OutputSchemaField[] = [
   { key: 'custom_status', label: 'Custom Status' },
   { key: 'payment_status', label: 'Payment Status' },
   { key: 'payment_method', label: 'Payment Method' },
+  { key: 'credit_card_type', label: 'Credit Card Type' },
+  { key: 'consignments', label: 'Consignments Link' },
+  { key: 'fees', label: 'Fees Link' },
   { key: 'subtotal_inc_tax', label: 'Subtotal (inc. Tax)' },
   { key: 'total_ex_tax', label: 'Total (ex. Tax)' },
   { key: 'total_inc_tax', label: 'Total (inc. Tax)' },
@@ -270,6 +275,8 @@ const blogPostFields: OutputSchemaField[] = [
   { key: 'body', label: 'Body', format: 'html' },
   { key: 'author', label: 'Author' },
   { key: 'tags', label: 'Tags' },
+  { key: 'tags_as_string', label: 'Tags as Text' },
+  { key: 'preview_code', label: 'Preview Code' },
   { key: 'is_published', label: 'Published', format: 'boolean' },
   { key: 'published_date_iso8601', label: 'Published Date (ISO 8601)', format: 'datetime' },
   {
@@ -360,7 +367,12 @@ function findOrCreateSchema({
   };
 }
 
-const customerListOutputSchema = v3ListSchema({ key: 'customers', label: 'Customers', fields: customerFields, labelKey: 'email' });
+const customerListOutputSchema: OutputSchema = {
+  fields: [
+    { key: 'customers', label: 'Customers', value: 'data', labelKey: 'email', listItems: customerFields },
+    { ...paginationField, children: [...(paginationField.children ?? []), { key: 'cursor_pagination', label: 'Cursor Pagination' }] },
+  ],
+};
 const createdCustomerListOutputSchema = v3CreatedListSchema({ key: 'customers', label: 'Customers', fields: customerFields, labelKey: 'email' });
 const createdAddressListOutputSchema: OutputSchema = {
   fields: [
