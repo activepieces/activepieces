@@ -9,7 +9,7 @@ export const aiCreateProduct = createAction({
   name: 'ai_create_product',
   displayName: 'Create Product',
   description:
-    'Creates a JoggAI product from a URL or from a name and description.',
+    'Creates a JoggAI product from a page URL, or from a name and at least 3 media files.',
   audience: 'ai',
   classification: 'WRITE',
   outputSchema: joggAiOutputSchemas.aiProduct,

@@ -14,7 +14,7 @@ export const aiCreateTemplateVideo = createAction({
   outputSchema: joggAiOutputSchemas.aiCreateVideo,
   aiMetadata: {
     description:
-      'Starts rendering a video from a custom JoggAI template and returns its video_id. Get the template_id from List Templates and the variable names and types from Get Template, then pass variables as a list of {type, name, content or url}: text and script variables take content, image and video variables take a public url (images up to 10 MB). Pass [] when the template has no variables. Avatar type custom also takes ids from List Photo Avatars. Avatar and voice are optional overrides. Rendering is async and spends credits: poll Get Template Video. Not idempotent: every call queues and bills a new video.',
+      'Starts rendering a video from a custom JoggAI template and returns its video_id. Get the template_id from List Templates and the variable names and types from Get Template, then pass variables as a list of {type, name, content or url}: text and script variables take content, image and video variables take a public https url (images up to 10 MB). Pass [] when the template has no variables. Avatar type custom also takes ids from List Photo Avatars. Avatar and voice are optional overrides. Rendering is async and spends credits: poll Get Template Video. Not idempotent: every call queues and bills a new video.',
     idempotent: false,
   },
   props: {

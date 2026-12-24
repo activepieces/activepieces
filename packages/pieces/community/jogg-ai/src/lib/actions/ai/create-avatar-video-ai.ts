@@ -75,7 +75,7 @@ export const aiCreateAvatarVideo = createAction({
     }),
     caption: Property.StaticDropdown({
       displayName: 'Captions',
-      description: 'Burn subtitles into the video. Defaults to the JoggAI setting.',
+      description: 'Burn subtitles into the video. Off when left empty.',
       required: false,
       options: { options: [{ label: 'Yes', value: 'yes' }, { label: 'No', value: 'no' }] },
     }),
