@@ -51,7 +51,7 @@ export const updateAnInvoice = createAction({
     customerRef: Property.ShortText({
       displayName: 'Customer ID',
       placeholder: 'e.g. 3fa85f64-5717-4562-b3fc-2c963f66afa6',
-      description: 'Customer UUID from Find Customer. A new one resets contact, address and buyer reference.',
+      description: 'Customer UUID from Find Customer. Another one resets contact, address, buyer and contract reference.',
       required: false,
     }),
     invoiceDate: Property.ShortText({
@@ -83,7 +83,7 @@ export const updateAnInvoice = createAction({
     lineItemsJson: Property.LongText({
       displayName: 'Line Items (JSON)',
       description:
-        'Replaces ALL line items. Leave empty to keep the current lines.',
+        'Replaces ALL lines. A line with its own text and VAT is saved as written.',
       placeholder:
         '[{"itemType":"salesItem","description":"Consulting","productType":"services","unitType":"hour","quantity":2,"unitPrice":1000,"taxRate":25}]',
       required: false,

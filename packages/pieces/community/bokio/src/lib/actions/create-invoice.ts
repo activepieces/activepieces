@@ -60,7 +60,7 @@ export const createInvoice = createAction({
     }),
     currencyRate: Property.Number({
       displayName: 'Currency Rate',
-      description: 'Value of 1 unit of the currency. Required when it is not SEK.',
+      description: 'Value of 1 unit in SEK, e.g. 11.2. Required when it is not SEK.',
       required: false,
     }),
     invoiceType: Property.StaticDropdown({

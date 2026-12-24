@@ -12,7 +12,7 @@ export const aiUpdateInvoice = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Changes header fields of an existing DRAFT invoice (invoiceId from List Invoices) and returns the updated invoice. Only the fields you pass change; all other fields and the values of every line are kept (a line loses only its itemRef link to a saved item), and an empty value never clears a field. A new customerId also resets the contact, delivery address and buyer reference, and is refused on a draft with a tax reduction; a new currency needs currencyRate. It reads and then saves the whole invoice, so never run it at the same time as Add Invoice Line Item on the same invoice. Dates are YYYY-MM-DD. Does not edit line items (use Add Invoice Line Item). Fails on published invoices. Idempotent: repeating the same change gives the same invoice.',
+      'Changes header fields of an existing DRAFT invoice (invoiceId from List Invoices) and returns the updated invoice. Only the fields you pass change; all other fields and the values of every line are kept (a line loses only its itemRef link to a saved item), and an empty value never clears a field. Replacing the customer also resets the contact, delivery address, buyer and contract reference, and is refused on a draft with a tax reduction; a new currency needs currencyRate. It reads and then saves the whole invoice, so never run it at the same time as Add Invoice Line Item on the same invoice. Dates are YYYY-MM-DD. Does not edit line items (use Add Invoice Line Item). Fails on published invoices. Idempotent: repeating the same change gives the same invoice.',
     idempotent: true,
   },
   outputSchema: bokioSchemas.invoice,

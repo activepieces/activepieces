@@ -15,7 +15,10 @@ function requireDate({ value, field }: { value: unknown; field: string }): strin
 }
 
 function swedishDay({ value, field }: { value: string; field: string }): string {
-  const moment = new Date(value);
+  if (DAY_BOUNDARY_PATTERN.test(value)) {
+    return value.slice(0, 10);
+  }
+  const moment = new Date(value.replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
   if (Number.isNaN(moment.getTime())) {
     throw new Error(`${field} is not a valid date and time: "${value}".`);
   }
@@ -92,13 +95,14 @@ function normalizeItemType(value: unknown): ItemType {
 }
 
 function normalizeProductType(value: unknown): ProductType | undefined {
-  if (optionalText(value) === undefined) {
+  const text = optionalText(value);
+  if (text === undefined) {
     return undefined;
   }
-  if (value === 'goods') {
+  if (text === 'goods') {
     return 'goods';
   }
-  if (value === 'services' || value === 'service') {
+  if (text === 'services' || text === 'service') {
     return 'services';
   }
   throw new Error(`Product type must be "goods" or "services" (got "${String(value)}").`);
@@ -376,7 +380,11 @@ function customerIdOf(invoice: Record<string, unknown>): unknown {
 }
 
 function keepLineAsWritten(line: unknown): unknown {
-  if (!bokioClient.isRecord(line) || LINE_VALUES_FROM_SAVED_ITEM.some((key) => line[key] === undefined || line[key] === null)) {
+  if (!bokioClient.isRecord(line)) {
+    return line;
+  }
+  const needed = line['itemType'] === 'descriptionOnlyItem' ? ['description'] : SALES_LINE_VALUES;
+  if (needed.some((key) => line[key] === undefined || line[key] === null)) {
     return line;
   }
   return omitKeys({ record: line, keys: ['itemRef'] });
@@ -412,7 +420,8 @@ function mergeInvoiceForUpdate({
   if (currency && currency !== existing['currency'] && currencyRate === undefined) {
     throw new Error(missingRateMessage(currency));
   }
-  const customerChanged = customerId !== undefined && customerId !== customerIdOf(existing);
+  const savedCustomerId = customerIdOf(existing);
+  const customerChanged = customerId !== undefined && savedCustomerId !== undefined && customerId !== savedCustomerId;
   if (customerChanged && bokioClient.isRecord(existing['taxReduction'])) {
     throw new Error(
       'This draft has a tax reduction for its current customer. Change the customer in Bokio, or create a new invoice.'
@@ -450,7 +459,7 @@ function parseLineItemsJson(raw: unknown): unknown[] | undefined {
   if (!Array.isArray(parsed) || parsed.length === 0) {
     throw new Error('Line items must be a non-empty JSON array.');
   }
-  return parsed.map(correctOldLineValues);
+  return parsed.map((line) => keepLineAsWritten(correctOldLineValues(line)));
 }
 
 function correctOldLineValues(line: unknown): unknown {
@@ -475,11 +484,13 @@ const ID_HINTS: Record<IdKind, { label: string; hint: string }> = {
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-const DATE_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/;
+const DATE_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
 
-const CUSTOMER_BOUND_FIELDS = ['contactDetailRef', 'deliveryAddress', 'buyerReference'];
+const DAY_BOUNDARY_PATTERN = /T(?:00:00(?::00(?:\.0+)?)?|23:59:59(?:\.\d+)?)(?:Z|[+-]\d{2}:?\d{2})$/;
 
-const LINE_VALUES_FROM_SAVED_ITEM = ['description', 'productType', 'taxRate'];
+const CUSTOMER_BOUND_FIELDS = ['contactDetailRef', 'deliveryAddress', 'buyerReference', 'contractReference'];
+
+const SALES_LINE_VALUES = ['description', 'productType', 'unitPrice', 'taxRate'];
 
 const LINES_SHAPE_MESSAGE =
   'Lines must be a JSON array, for example [{"account":1930,"debit":100},{"account":3001,"credit":100}].';

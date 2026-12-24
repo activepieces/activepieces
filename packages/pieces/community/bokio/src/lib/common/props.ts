@@ -3,10 +3,10 @@ import { HttpMethod } from '@activepieces/pieces-common';
 import { bokioAuth } from './auth';
 import { bokioClient } from './client';
 
-function unitTypeDropdown({ required }: { required: boolean }) {
+function unitTypeDropdown({ required, description }: { required: boolean; description?: string }) {
   return Property.StaticDropdown({
     displayName: 'Unit Type',
-    description: 'Unit type for the item',
+    description: description ?? 'Unit type for the item',
     required,
     options: { options: UNIT_TYPE_OPTIONS },
   });
@@ -55,7 +55,7 @@ function aiLineItemProps() {
       displayName: 'Saved Item ID',
       placeholder: 'e.g. 3fa85f64-5717-4562-b3fc-2c963f66afa6',
       description:
-        'Saved item UUID from List Items. Bokio takes its text, product type, unit and tax rate.',
+        'UUID from List Items. Its text, type, unit and VAT replace yours.',
       required: false,
     }),
     productType: productTypeDropdown({ required: false, description: SALES_LINE_RULE }),
@@ -73,7 +73,7 @@ function aiLineItemProps() {
     }),
     taxRate: Property.Number({
       displayName: 'Tax Rate',
-      description: 'VAT percent, for example 25. Required without a Saved Item ID.',
+      description: 'VAT percent. Required for a salesItem without a Saved Item ID.',
       required: false,
     }),
   };
@@ -138,12 +138,14 @@ export const invoiceIdDropdown = Property.Dropdown({
       const options: { label: string; value: string }[] = [];
       let page = 1;
       let totalPages = 1;
+      const stopAt = Date.now() + DROPDOWN_BUDGET_MS;
       do {
         const body = await bokioClient.request<unknown>({
           auth: auth.props,
           method: HttpMethod.GET,
           path: '/invoices',
           operation: 'list invoices',
+          timeoutMs: Math.max(1_000, stopAt - Date.now()),
           queryParams: bokioClient.listParams({
             page,
             pageSize: 100,
@@ -164,7 +166,7 @@ export const invoiceIdDropdown = Property.Dropdown({
         }
         totalPages = result.totalPages;
         page += 1;
-      } while (page <= totalPages && page <= MAX_DROPDOWN_PAGES);
+      } while (page <= totalPages && page <= MAX_DROPDOWN_PAGES && Date.now() < stopAt - DROPDOWN_PAGE_RESERVE_MS);
       return {
         disabled: false,
         options,
@@ -200,7 +202,7 @@ export const lineItemsProps = Property.DynamicProperties({
       properties['itemRefId'] = Property.ShortText({
         displayName: 'Saved Item ID',
         placeholder: 'e.g. 3fa85f64-5717-4562-b3fc-2c963f66afa6',
-        description: 'Saved item UUID from List Items. Bokio takes its text, product type, unit and tax rate.',
+        description: 'UUID from List Items. Its text, type, unit and VAT replace yours.',
         required: false,
       });
       properties['productType'] = productTypeDropdown({ required: false, description: SALES_LINE_RULE });
@@ -219,7 +221,7 @@ export const lineItemsProps = Property.DynamicProperties({
       });
       properties['taxRate'] = Property.Number({
         displayName: 'Tax Rate',
-        description: 'VAT percent, for example 25. Required without a Saved Item ID.',
+        description: 'VAT percent. Required without a Saved Item ID.',
         required: false,
       });
     }
@@ -263,9 +265,13 @@ export const itemDetailsProps = Property.DynamicProperties({
 
 const MAX_DROPDOWN_PAGES = 20;
 
-const SALES_LINE_RULE = 'Goods or services. Required without a Saved Item ID.';
+const DROPDOWN_BUDGET_MS = 45_000;
 
-const UNIT_PRICE_RULE = 'Price per unit excluding VAT. Required without a Saved Item ID.';
+const DROPDOWN_PAGE_RESERVE_MS = 20_000;
+
+const SALES_LINE_RULE = 'Goods or services. Required for a salesItem without a Saved Item ID.';
+
+const UNIT_PRICE_RULE = 'Excl. VAT. For a salesItem; empty with a Saved Item ID uses its price.';
 
 const PRODUCT_TYPE_OPTIONS = [
   { label: 'Goods', value: 'goods' },

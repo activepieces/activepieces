@@ -28,8 +28,8 @@ export const aiCreateItem = createAction({
       description: 'Item name/description, 1 to 500 characters',
       required: true,
     }),
-    productType: bokioProps.productTypeDropdown({ required: false }),
-    unitType: bokioProps.unitTypeDropdown({ required: false }),
+    productType: bokioProps.productTypeDropdown({ required: false, description: 'Goods or services. Required for a salesItem.' }),
+    unitType: bokioProps.unitTypeDropdown({ required: false, description: 'Required for a salesItem. Use piece or unspecified when unsure.' }),
     customUnitType: bokioProps.customUnitText(),
     unitPrice: Property.Number({
       displayName: 'Unit Price',

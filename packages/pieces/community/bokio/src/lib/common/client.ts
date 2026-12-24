@@ -1,5 +1,7 @@
 import { HttpError, HttpMethod, httpClient } from '@activepieces/pieces-common';
 
+let verifiedTlsAgent: Promise<unknown> | undefined;
+
 async function bokioRequest<T>({
   auth,
   method,
@@ -7,6 +9,7 @@ async function bokioRequest<T>({
   body,
   queryParams,
   operation,
+  timeoutMs = REQUEST_TIMEOUT_MS,
 }: BokioRequestParams): Promise<T> {
   const companyId = auth.companyId.trim();
   if (companyId.length === 0) {
@@ -19,6 +22,7 @@ async function bokioRequest<T>({
     }
   }
   try {
+    const dispatcher = await verifiedTlsDispatcher();
     const response = await httpClient.sendRequest<T>({
       method,
       url: `${BASE_URL}/companies/${encodeURIComponent(companyId)}${path}`,
@@ -29,12 +33,12 @@ async function bokioRequest<T>({
       },
       queryParams: cleanQuery,
       body,
-      timeout: REQUEST_TIMEOUT_MS,
+      timeout: timeoutMs,
       redactBodyInErrors: true,
-    });
+    }, { dispatcher });
     return response.body;
   } catch (error) {
-    throw toBokioError({ error, operation, method });
+    throw toBokioError({ error, operation, method, timeoutMs });
   }
 }
 
@@ -42,10 +46,12 @@ function toBokioError({
   error,
   operation,
   method,
+  timeoutMs,
 }: {
   error: unknown;
   operation: string;
   method: HttpMethod;
+  timeoutMs: number;
 }): BokioError {
   if (error instanceof HttpError) {
     const status = error.response.status;
@@ -60,7 +66,7 @@ function toBokioError({
       ...(apiError.innerCode ? [`reason: ${apiError.innerCode}`] : []),
       ...(status >= 500 && apiError.supportId ? [`Bokio error ID: ${apiError.supportId}`] : []),
     ];
-    const detail = asSentence(parts.length > 0 ? parts.join('; ') : describeStatus(status));
+    const detail = asSentence(parts.length > 0 ? parts.map(withoutFullStop).join('; ') : describeStatus(status));
     return new BokioError({
       message: `Bokio ${operation} failed (HTTP ${status}${
         apiError.code ? `, ${apiError.code}` : ''
@@ -70,14 +76,23 @@ function toBokioError({
     });
   }
   return new BokioError({
-    message: `Bokio ${operation} did not complete (network error: ${describeNetworkError(error)}).${unknownOutcomeHint(method)}`,
+    message: `Bokio ${operation} did not complete (network error: ${describeNetworkError({ error, timeoutMs })}).${unknownOutcomeHint(method)}`,
     status: 0,
     responseBody: null,
   });
 }
 
+function withoutFullStop(text: string): string {
+  return text.trim().replace(/\.$/, '');
+}
+
 function asSentence(text: string): string {
-  return /[.!?]$/.test(text) ? text : `${text}.`;
+  return /([.!?]|https?:\/\/\S+)$/.test(text) ? text : `${text}.`;
+}
+
+function verifiedTlsDispatcher(): Promise<unknown> {
+  verifiedTlsAgent ??= import('undici').then(({ Agent }) => new Agent({ connect: { rejectUnauthorized: true } }));
+  return verifiedTlsAgent;
 }
 
 function unknownOutcomeHint(method: HttpMethod): string {
@@ -86,12 +101,12 @@ function unknownOutcomeHint(method: HttpMethod): string {
     : ' The request may still have been applied in Bokio; check before retrying.';
 }
 
-function describeNetworkError(error: unknown): string {
+function describeNetworkError({ error, timeoutMs }: { error: unknown; timeoutMs: number }): string {
   if (!(error instanceof Error)) {
     return String(error);
   }
   if (error.name === 'AbortError') {
-    return `no answer within ${REQUEST_TIMEOUT_MS / 1000} seconds`;
+    return `no answer within ${Math.round(timeoutMs / 1000)} seconds`;
   }
   const cause = error.cause;
   if (!(cause instanceof Error)) {
@@ -320,6 +335,7 @@ export type BokioRequestParams = {
   operation: string;
   body?: unknown;
   queryParams?: Record<string, string | undefined>;
+  timeoutMs?: number;
 };
 
 export type FilterCondition = {

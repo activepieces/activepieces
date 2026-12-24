@@ -21,7 +21,7 @@ import { publishInvoice } from '../src/lib/actions/publish-invoice';
 import { updateAnInvoice } from '../src/lib/actions/update-an-invoice';
 import { bokioBuilders } from '../src/lib/common/builders';
 import { bokioClient } from '../src/lib/common/client';
-import { itemDetailsProps, lineItemsProps } from '../src/lib/common/props';
+import { invoiceIdDropdown, itemDetailsProps, lineItemsProps } from '../src/lib/common/props';
 
 const sendRequest = vi.fn();
 
@@ -154,6 +154,31 @@ describe('invoice updates', () => {
     expect(body['lineItems']).toEqual([edited, incomplete]);
   });
 
+  it('sends an edited text-only line without its saved text item', () => {
+    const line = { id: 3, itemType: 'descriptionOnlyItem', description: 'Edited note' };
+    const body = bokioBuilders.mergeInvoiceForUpdate({
+      existing: { ...EXISTING, lineItems: [{ ...line, itemRef: { id: ITEM_ID, description: 'Saved note' } }] },
+      changes: { dueDate: '2026-12-31' },
+    });
+    expect(body['lineItems']).toEqual([line]);
+  });
+
+  it('keeps the values of edited JSON lines and the link of short ones', () => {
+    const edited = { ...LINE, taxRate: 12 };
+    const short = { itemType: 'salesItem', quantity: 2, itemRef: { id: ITEM_ID } };
+    const json = JSON.stringify([{ ...edited, itemRef: { id: ITEM_ID } }, short]);
+    expect(bokioBuilders.parseLineItemsJson(json)).toEqual([edited, short]);
+  });
+
+  it('keeps the reference, address and tax reduction when a draft gets its first customer', () => {
+    const existing = { ...EXISTING, customerRef: null, buyerReference: 'Eva', taxReduction: { type: 'rot' } };
+    expect(bokioBuilders.mergeInvoiceForUpdate({ existing, changes: { customerId: CUSTOMER_ID } })).toEqual({
+      ...existing,
+      lineItems: [LINE],
+      customerRef: { id: CUSTOMER_ID },
+    });
+  });
+
   it('knows the same customer in capitals', () => {
     const existing = { ...EXISTING, customerRef: { id: 'abcdefab-4444-4444-8444-444444444444' }, buyerReference: 'Eva' };
     const body = bokioBuilders.mergeInvoiceForUpdate({
@@ -168,6 +193,9 @@ describe('invoice updates', () => {
     expect(
       bokioBuilders.mergeInvoiceForUpdate({ existing: { ...EXISTING, buyerReference: 'Eva' }, changes })
     ).not.toHaveProperty('buyerReference');
+    expect(
+      bokioBuilders.mergeInvoiceForUpdate({ existing: { ...EXISTING, contractReference: 'C-1' }, changes })
+    ).not.toHaveProperty('contractReference');
     const taxReduction = { type: 'rot', deductionPeople: [{ deductionAmount: 10 }] };
     expect(() => bokioBuilders.mergeInvoiceForUpdate({ existing: { ...EXISTING, taxReduction }, changes })).toThrow(/tax reduction/);
     expect(
@@ -213,6 +241,9 @@ describe('dates and journal amounts', () => {
     expect(bokioBuilders.requireDate({ value: '2026-07-31T22:30:00Z', field })).toBe('2026-08-01');
     expect(bokioBuilders.requireDate({ value: '2026-08-01T00:15:00+02:00', field })).toBe('2026-08-01');
     expect(bokioBuilders.requireDate({ value: '2026-08-01T23:30:00', field })).toBe('2026-08-01');
+    expect(bokioBuilders.requireDate({ value: '2026-07-31T22:30:00.000+0000', field })).toBe('2026-08-01');
+    expect(bokioBuilders.requireDate({ value: '2026-12-31T23:59:59.999Z', field })).toBe('2026-12-31');
+    expect(bokioBuilders.requireDate({ value: '2026-08-04T00:00:00+03:00', field })).toBe('2026-08-04');
   });
 
   it('refuses text that only starts like a date-time', () => {
@@ -281,6 +312,7 @@ describe('invoice lines and items', () => {
 
   it('infers the custom unit type and limits its text to 25 characters', () => {
     const line = { itemType: 'salesItem', itemId: ITEM_ID, quantity: 1, productType: '  ' };
+    expect(bokioBuilders.buildSalesLineItem({ ...line, productType: 'goods ' })).toMatchObject({ productType: 'goods' });
     expect(bokioBuilders.buildSalesLineItem({ ...line, customUnitType: 'box' })).toEqual({
       itemType: 'salesItem',
       quantity: 1,
@@ -451,6 +483,12 @@ describe('error text', () => {
     );
   });
 
+  it('leaves a link at the end of a message untouched', async () => {
+    const message = 'Limit reached, see https://docs.bokio.se/reference/rate-limits';
+    failWith({ status: 429, responseBody: { message } });
+    await expect(runAction(publish)).rejects.toThrow(/rate-limits$/);
+  });
+
   it('says a repeated message once', async () => {
     failWith({ status: 400, responseBody: { message: 'Bad filter', errors: [{ field: 'query', message: 'Bad filter' }] } });
     await expect(runAction(publish)).rejects.toThrow(/: query: Bad filter\.$/);
@@ -465,7 +503,7 @@ describe('error text', () => {
   });
 
   it('gives the Bokio error ID of a server error', async () => {
-    failWith({ status: 500, responseBody: { code: 'internal-server-error', message: 'An unexpected error occurred', bokioErrorId: 'err-1' } });
+    failWith({ status: 500, responseBody: { code: 'internal-server-error', message: 'An unexpected error occurred.', bokioErrorId: 'err-1' } });
     await expect(runAction(publish)).rejects.toThrow(/An unexpected error occurred; Bokio error ID: err-1\. The request may still/);
   });
 
@@ -481,6 +519,22 @@ describe('error text', () => {
     failWith({ status: 401, responseBody: {} });
     await expect(runAction(publish)).rejects.toMatchObject({ status: 401 });
     expect(sendRequest.mock.calls[0][0]).toMatchObject({ timeout: 45000, redactBodyInErrors: true });
+    expect(sendRequest.mock.calls[0][1]).toEqual({ dispatcher: expect.anything() });
+  });
+});
+
+describe('invoice dropdown', () => {
+  it('shows the drafts already read when Bokio is slow', async () => {
+    vi.useFakeTimers();
+    sendRequest.mockImplementation(async () => {
+      vi.advanceTimersByTime(26_000);
+      return ok({ items: [{ id: INVOICE_ID, invoiceDate: '2026-11-01' }], totalPages: 5 });
+    });
+    const state = await invoiceIdDropdown.options({ auth: { type: 'CUSTOM_AUTH', props: AUTH } }, propertyContext());
+    vi.useRealTimers();
+    expect(sendRequest).toHaveBeenCalledTimes(1);
+    expect(state.options).toHaveLength(1);
+    expect(state.placeholder).toMatch(/map its invoice ID/);
   });
 });
 
