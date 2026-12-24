@@ -241,7 +241,7 @@ const orderFields: OutputSchemaField[] = [
   { key: 'shipping_cost_tax_class_id', label: 'Shipping Cost Tax Class ID' },
   { key: 'store_credit_amount', label: 'Store Credit Amount' },
   { key: 'store_default_currency_code', label: 'Store Default Currency Code' },
-  { key: 'store_default_to_transactional_exchange_rate', label: 'Uses Transactional Exchange Rate', format: 'boolean' },
+  { key: 'store_default_to_transactional_exchange_rate', label: 'Exchange Rate to Store Default Currency' },
   { key: 'subtotal_ex_tax', label: 'Subtotal (ex. Tax)' },
   { key: 'subtotal_tax', label: 'Subtotal Tax' },
   { key: 'tax_provider_id', label: 'Tax Provider ID' },
