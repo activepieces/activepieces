@@ -542,7 +542,11 @@ function toActiveFilters({
 }
 
 function isCheckedFilter({ value }: { value: unknown }): boolean {
-  return value === true || value === 'checked';
+  return (
+    value === true ||
+    (typeof value === 'string' &&
+      ['checked', 'true'].includes(value.trim().toLowerCase()))
+  );
 }
 
 function startCheckpoint({
@@ -556,7 +560,11 @@ function startCheckpoint({
   const since = Math.max(...items.map((item) => item.time));
   return {
     since,
-    seen: items.filter((item) => item.time === since).map((item) => item.key),
+    seen: [
+      ...new Set(
+        items.filter((item) => item.time === since).map((item) => item.key)
+      ),
+    ],
   };
 }
 

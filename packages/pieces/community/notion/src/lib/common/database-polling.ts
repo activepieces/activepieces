@@ -31,18 +31,34 @@ async function onEnable({
   if (isRepublish && !isNil(await loadCheckpoint({ store }))) {
     return;
   }
-  const items = await notionApi.listNewestDatabaseItems({
-    client: notionClient.create({ auth }),
+  const client = notionClient.create({ auth });
+  const newest = (
+    await notionApi.listNewestDatabaseItems({ client, databaseId, timestamp })
+  ).map((item) => toItem({ item, timestamp }));
+  if (newest.length === 0) {
+    await store.put(CHECKPOINT_KEY, {
+      since: startOfPreviousMinute(),
+      seen: [],
+    });
+    return;
+  }
+  const sameMinute = await notionApi.readDatabaseItems({
+    client,
     databaseId,
     timestamp,
+    since: Math.max(...newest.map((item) => item.time)),
+    cursor: undefined,
+    maxPages: MAX_PAGES_PER_CHECK,
   });
-  const checkpoint =
-    items.length === 0
-      ? { since: startOfPreviousMinute(), seen: [] }
-      : notionUtils.startCheckpoint({
-          items: items.map((item) => toItem({ item, timestamp })),
-        });
-  await store.put(CHECKPOINT_KEY, checkpoint);
+  await store.put(
+    CHECKPOINT_KEY,
+    notionUtils.startCheckpoint({
+      items: [
+        ...newest,
+        ...sameMinute.items.map((item) => toItem({ item, timestamp })),
+      ],
+    })
+  );
 }
 
 async function run({
@@ -145,7 +161,7 @@ function toItem({
 
 function fingerprint({ item }: { item: NotionRecord }): string {
   const editable = Object.entries(item.properties ?? {})
-    .filter(([, property]) => !COMPUTED_TYPES.includes(property.type ?? ''))
+    .filter(([, property]) => !UNCOMPARED_TYPES.includes(property.type ?? ''))
     .sort(([a], [b]) => a.localeCompare(b));
   return createHash('sha1')
     .update(JSON.stringify(editable))
@@ -164,7 +180,8 @@ const CHECKPOINT_KEY = 'checkpoint';
 const LEGACY_KEY = 'lastItem';
 const SAMPLE_SIZE = 5;
 const MAX_PAGES_PER_CHECK = 10;
-const COMPUTED_TYPES = [
+const UNCOMPARED_TYPES = [
+  'files',
   'formula',
   'rollup',
   'created_time',

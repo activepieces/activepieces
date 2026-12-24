@@ -9,6 +9,7 @@ import {
   collectPaginatedAPI,
   isFullBlock,
   isFullComment,
+  iteratePaginatedAPI,
 } from '@notionhq/client';
 import type { CommentObjectResponse } from '@notionhq/client/build/src/api-endpoints';
 import { notionAuth } from '../auth';
@@ -24,10 +25,10 @@ export const newCommentTrigger = createTrigger({
   classification: 'READ',
   displayName: 'New Comment',
   description:
-    'Triggers when a comment is added to a page or to text inside it (the first 500 blocks of the page are checked).',
+    'Triggers when a comment is added to a page or to text inside it (the first 90 blocks of the page are checked).',
   aiMetadata: {
     description:
-      'Fires when a new comment is posted on the selected Notion page or on text inside it (first 500 blocks), emitting the comment. Use to react to feedback or discussion activity on a specific page; requires read-comments capability on the integration.',
+      'Fires when a new comment is posted on the selected Notion page or on text inside it (first 90 blocks), emitting the comment. Use to react to feedback or discussion activity on a specific page; requires read-comments capability on the integration.',
   },
   props: {
     page_id: notionProps.pageId({ required: true }),
@@ -130,8 +131,7 @@ async function loadCheckpoint({
   if (typeof legacy !== 'string' || !legacy.includes('|')) {
     return null;
   }
-  const [id, time] = legacy.split('|');
-  return { since: Number(time), seen: [id] };
+  return { since: Number(legacy.split('|')[1]) + 1, seen: [] };
 }
 
 async function listComments({
@@ -177,15 +177,17 @@ async function listBlockIds({
   const parents = [pageId];
   while (parents.length > 0 && found.length < MAX_BLOCKS) {
     const parentId = parents.shift() ?? '';
-    const children = await collectPaginatedAPI(client.blocks.children.list, {
+    for await (const block of iteratePaginatedAPI(client.blocks.children.list, {
       block_id: parentId,
-    });
-    for (const block of children.filter(isFullBlock)) {
+    })) {
       if (found.length >= MAX_BLOCKS) {
         break;
       }
+      if (!isFullBlock(block) || SEPARATE_PAGE_TYPES.includes(block.type)) {
+        continue;
+      }
       found.push(block.id);
-      if (block.has_children && !SEPARATE_PAGE_TYPES.includes(block.type)) {
+      if (block.has_children) {
         parents.push(block.id);
       }
     }
@@ -196,7 +198,7 @@ async function listBlockIds({
 const CHECKPOINT_KEY = 'checkpoint';
 const LEGACY_KEY = 'lastItem';
 const SAMPLE_SIZE = 5;
-const MAX_BLOCKS = 500;
+const MAX_BLOCKS = 90;
 const SEPARATE_PAGE_TYPES = ['child_page', 'child_database'];
 
 type CommentItem = { key: string; time: number; data: CommentObjectResponse };
