@@ -20,7 +20,8 @@ export const deleteShortLinkAction = createAction({
   props: {
     linkId: Property.ShortText({
       displayName: 'Link ID',
-      description: 'The ID of the short link you want to delete (e.g., lnk_61Mb_0dnRUg3vvtmAPZh3dhQh6)',
+      description: "The link's idString.",
+      placeholder: 'lnk_61Mb_0dnRUg3vvtmAPZh3dhQh6',
       required: true,
     }),
   },

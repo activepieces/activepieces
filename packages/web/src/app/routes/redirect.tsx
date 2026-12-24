@@ -7,6 +7,8 @@ import { toast } from 'sonner';
 import { authenticationApi } from '@/api/authentication-api';
 import { LoadingScreen } from '@/components/custom/loading-screen';
 import { internalErrorToast } from '@/components/ui/sonner';
+import { signInRefusal } from '@/features/authentication/utils/sign-in-refusal';
+import { OAUTH2_BROADCAST_CHANNEL } from '@/features/connections/utils/oauth2-utils';
 import { acquisitionUtils } from '@/lib/acquisition-utils';
 import { api } from '@/lib/api';
 import { authenticationSession } from '@/lib/authentication-session';
@@ -29,7 +31,8 @@ const RedirectPage: React.FC = React.memo(() => {
     hasCheckedParams.current = true;
     const params = new URLSearchParams(location.search);
     const code = params.get('code');
-    const state = tryParseState(params.get(STATE_QUERY_PARAM));
+    const rawState = params.get(STATE_QUERY_PARAM);
+    const state = tryParseState(rawState);
     if (state && state[LOGIN_QUERY_PARAM] && code) {
       const providerName = state[PROVIDER_NAME_QUERY_PARAM];
       const from = state[FROM_QUERY_PARAM];
@@ -47,6 +50,15 @@ const RedirectPage: React.FC = React.memo(() => {
           }
           navigate(from);
         } catch (e) {
+          const refusal = signInRefusal.fromError({
+            error: e,
+            attempted: 'GOOGLE',
+            email: null,
+          });
+          if (!isNil(refusal)) {
+            navigate('/sign-in', { replace: true, state: { refusal } });
+            return;
+          }
           const errorCode = api.isError(e)
             ? (e.response?.data as { code: ErrorCode })?.code
             : undefined;
@@ -56,8 +68,6 @@ const RedirectPage: React.FC = React.memo(() => {
                 'Please ask your administrator to add you to the organization.',
               ),
             });
-          } else if (errorCode === ErrorCode.SIGN_IN_METHOD_NOT_ALLOWED) {
-            toast(t("Your organization doesn't allow this sign-in method"));
           } else if (errorCode === ErrorCode.INVALID_CREDENTIALS) {
             toast(t('Sign-in failed'));
           } else {
@@ -78,6 +88,16 @@ const RedirectPage: React.FC = React.memo(() => {
         },
         '*',
       );
+    } else if (
+      code &&
+      rawState &&
+      !state?.[LOGIN_QUERY_PARAM] &&
+      typeof BroadcastChannel !== 'undefined'
+    ) {
+      const channel = new BroadcastChannel(OAUTH2_BROADCAST_CHANNEL);
+      channel.postMessage({ code, state: rawState });
+      channel.close();
+      window.close();
     }
     if (!window.opener && !code) {
       navigate('/');

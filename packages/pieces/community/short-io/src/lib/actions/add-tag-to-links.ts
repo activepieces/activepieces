@@ -23,12 +23,13 @@ export const addTagToLinksAction = createAction({
   props: {
     tag: Property.ShortText({
       displayName: 'Tag',
-      description: 'The tag to add.',
+      description: 'Added to each link; existing tags stay.',
+      placeholder: 'spring-sale',
       required: true,
     }),
     linkIds: Property.Array({
       displayName: 'Link IDs',
-      description: 'Link IDs to tag (the idString of each link, e.g. link_8yXK_034ebx7JWAtAAK3vFcl6ye).',
+      description: 'The idString of each link, shown by List Links.',
       required: true,
     }),
   },

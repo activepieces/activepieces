@@ -39,7 +39,7 @@ export const updatedPageTrigger = createTrigger({
 	outputSchema: updatedPageOutputSchema,
 	classification: 'READ',
 	displayName: 'Updated Page',
-	description: 'Triggers when an existing page is updated (version > 1).',
+	description: 'Triggers when a page in the selected space is edited.',
 	aiMetadata: {
 		description: 'Fires when an existing page in the selected Confluence space is updated (i.e. its version advances beyond the first). Each event represents one edited page with its latest version metadata; brand-new pages (version 1) do not fire this.',
 	},

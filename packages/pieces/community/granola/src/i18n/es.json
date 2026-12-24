@@ -1,5 +1,6 @@
 {
   "AI-powered meeting notes — automatically captures and summarizes your meetings.": "Notas de reuniones impulsadas por AI: captura y resume automáticamente sus reuniones.",
+  "API Key": "Clave API",
   "To get your API key:\n1. Open the **Granola desktop app**.\n2. Go to **Settings > API**.\n3. Click **Create API Key**.\n4. Copy the key and paste it here.\n\n**Note:** You need a Business or Enterprise plan to use API keys.": "To get your API key:\n1. Open the **Granola desktop app**.\n2. Go to **Settings > API**.\n3. Click **Create API Key**.\n4. Copy the key and paste it here.\n\n**Note:** You need a Business or Enterprise plan to use API keys.",
   "List Notes": "Lista de notas",
   "Get Note": "Obtener nota",
@@ -19,8 +20,8 @@
   "Body Type": "Tipo de cuerpo",
   "Body": "Cuerpo",
   "Response is Binary": "¿Respuesta es binaria?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Devolver error como salida",
+  "Timeout": "Tiempo agotado",
   "Follow redirects": "Seguir redirecciones",
   "Only return notes created after this date. Leave empty to return all notes.": "Devuelve sólo notas creadas después de esta fecha. Deje en blanco para devolver todas las notas.",
   "Only return notes created before this date. Leave empty for no upper limit.": "Devuelve sólo notas creadas antes de esta fecha. Deje en blanco para ningún límite superior.",

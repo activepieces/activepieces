@@ -9,14 +9,14 @@ import {
   AppConnectionValueForAuthProperty,
 } from '@activepieces/pieces-framework';
 import dayjs from 'dayjs';
-import { getNotionToken, NotionAuthValue, notionCommon } from '../common';
-import { Client } from '@notionhq/client';
 import { notionAuth } from '../auth';
-import { isNil } from '@activepieces/pieces-framework';
+import { notionApi } from '../common/api';
+import { notionClient } from '../common/client';
+import { notionProps } from '../common/props';
+import { notionUtils } from '../common/utils';
 import { newDatabaseItemTriggerOutputSchema } from '../output-schemas';
-import { enrichPage } from '../common/enrich-page';
 
-export const newDatabaseItem = createTrigger({
+export const newDatabaseItemTrigger = createTrigger({
   auth: notionAuth,
   name: 'new_database_item',
   classification: 'READ',
@@ -27,7 +27,7 @@ export const newDatabaseItem = createTrigger({
       'Fires when a new item (row) is created in the selected Notion database, emitting the new page. Use to start a workflow whenever a record is added to a specific database.',
   },
   props: {
-    database_id: notionCommon.database_id,
+    database_id: notionProps.databaseId({ required: true }),
   },
   outputSchema: newDatabaseItemTriggerOutputSchema,
   sampleData: {
@@ -147,60 +147,17 @@ const polling: Polling<
       lastCreatedDate = lastItem;
     }
 
-    const items = await getResponse(
-      auth,
-      propsValue.database_id!,
-      lastCreatedDate
-    );
-    return items.map((item: any) => {
-      const object = item as { created_time: string; id: string };
+    const items = await notionApi.listDatabaseItemsSince({
+      client: notionClient.create({ auth }),
+      databaseId: propsValue.database_id!,
+      timestamp: 'created_time',
+      since: lastCreatedDate,
+    });
+    return items.map((item) => {
       return {
-        id: object.id + '|' + dayjs(object.created_time).valueOf(),
-        data: enrichPage(item),
+        id: item.id + '|' + dayjs(item.created_time).valueOf(),
+        data: notionUtils.enrichPage(item),
       };
     });
   },
-};
-
-const getResponse = async (
-  authentication: NotionAuthValue,
-  database_id: string,
-  startDate: string | null
-) => {
-  const notion = new Client({
-    auth: getNotionToken(authentication),
-    notionVersion: '2022-02-22',
-  });
-  let cursor;
-  let hasMore = true;
-  const results = [];
-
-  do {
-    const response = await notion.databases.query({
-      start_cursor: cursor,
-      database_id,
-      filter:
-        startDate == null
-          ? undefined
-          : {
-              timestamp: 'created_time',
-              created_time: {
-                on_or_after: startDate,
-              },
-            },
-      sorts: [
-        {
-          timestamp: 'created_time',
-          direction: 'descending',
-        },
-      ],
-    });
-
-    hasMore = response.has_more;
-    cursor = response.next_cursor ?? undefined;
-
-    results.push(...response.results);
-  } while (hasMore && !isNil(startDate));
-
-  return results;
 };

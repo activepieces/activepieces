@@ -16,23 +16,12 @@ import {
 import { piecesHooks } from '@/features/pieces';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 
-type ReconnectButtonDialogProps = {
-  connection: AppConnectionWithoutSensitiveData;
-  onConnectionCreated: () => void;
-  hasPermission: boolean;
-};
-
 const ReconnectButtonDialog = ({
   connection,
   onConnectionCreated,
   hasPermission,
 }: ReconnectButtonDialogProps) => {
   const [open, setOpen] = useState(false);
-  const { pieceModel, isLoading } = piecesHooks.usePiece({
-    name: connection.pieceName,
-    version: connection.pieceVersion,
-    enabled: open,
-  });
 
   return (
     <>
@@ -59,23 +48,60 @@ const ReconnectButtonDialog = ({
           )}
         </TooltipContent>
       </Tooltip>
-      {open && !isLoading && pieceModel && (
-        <CreateOrEditConnectionDialog
-          reconnectConnection={connection}
-          isGlobalConnection={connection.scope === AppConnectionScope.PLATFORM}
-          piece={pieceModel}
-          open={open}
-          key={`CreateOrEditConnectionDialog-open-${open}`}
-          setOpen={(open, connection) => {
-            setOpen(open);
-            if (connection) {
-              onConnectionCreated();
-            }
-          }}
-        />
-      )}
+      <ReconnectConnectionDialog
+        connection={connection}
+        open={open}
+        onOpenChange={setOpen}
+        onReconnected={onConnectionCreated}
+      />
     </>
   );
 };
 
-export { ReconnectButtonDialog };
+const ReconnectConnectionDialog = ({
+  connection,
+  open,
+  onOpenChange,
+  onReconnected,
+}: ReconnectConnectionDialogProps) => {
+  const { pieceModel, isLoading } = piecesHooks.usePiece({
+    name: connection.pieceName,
+    version: connection.pieceVersion,
+    enabled: open,
+  });
+  if (!open || isLoading || !pieceModel) {
+    return null;
+  }
+  const isGlobalConnection = connection.scope === AppConnectionScope.PLATFORM;
+  return (
+    <CreateOrEditConnectionDialog
+      key={connection.id}
+      reconnectConnection={connection}
+      isGlobalConnection={isGlobalConnection}
+      projectId={isGlobalConnection ? undefined : connection.projectIds[0]}
+      piece={pieceModel}
+      open={open}
+      setOpen={(nextOpen, reconnected) => {
+        onOpenChange(nextOpen);
+        if (reconnected) {
+          onReconnected();
+        }
+      }}
+    />
+  );
+};
+
+export { ReconnectButtonDialog, ReconnectConnectionDialog };
+
+type ReconnectButtonDialogProps = {
+  connection: AppConnectionWithoutSensitiveData;
+  onConnectionCreated: () => void;
+  hasPermission: boolean;
+};
+
+type ReconnectConnectionDialogProps = {
+  connection: AppConnectionWithoutSensitiveData;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onReconnected: () => void;
+};

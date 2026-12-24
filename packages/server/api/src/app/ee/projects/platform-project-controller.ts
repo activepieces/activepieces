@@ -6,6 +6,7 @@ import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
 import { ProjectResourceType } from '../../core/security/authorization/common'
 import { securityAccess } from '../../core/security/authorization/fastify-security'
+import { platformAdminApi } from '../../mcp/platform-admin/platform-admin-api'
 import { platformService } from '../../platform/platform.service'
 import { projectService } from '../../project/project-service'
 import { userService } from '../../user/user-service'
@@ -15,6 +16,7 @@ import { platformProjectService } from './platform-project-service'
 const DEFAULT_LIMIT_SIZE = 50
 
 export const platformProjectController: FastifyPluginAsyncZod = async (app) => {
+    app.addHook('onRoute', platformAdminApi.page('admin-guide/guides/structure-projects'))
 
     app.get('/:id', GetProjectRequest, async (request) => {
         return platformProjectService(request.log).getWithPlanAndUsageOrThrow(request.projectId)
@@ -25,15 +27,33 @@ export const platformProjectController: FastifyPluginAsyncZod = async (app) => {
         const platformId = request.principal.platform.id
         assertNotNullOrUndefined(platformId, 'platformId')
         await assertMaximumNumberOfProjectsReachedByEdition(platformId, request.log)
+        const requestedGlobalConnectionExternalIds = request.body.globalConnectionExternalIds
+        const canAttachGlobalConnections = !isNil(requestedGlobalConnectionExternalIds) && await isPlatformAdmin({
+            platformId,
+            type: request.principal.type,
+            id: request.principal.id,
+        }, platformId, request.log)
+        const canChoosePieceSet = isNil(request.body.pieceSetId) || await isPlatformAdmin({
+            platformId,
+            type: request.principal.type,
+            id: request.principal.id,
+        }, platformId, request.log)
+        if (!canChoosePieceSet) {
+            throw new ActivepiecesError({
+                code: ErrorCode.AUTHORIZATION,
+                params: { message: 'Only a platform admin can choose the piece set of a project' },
+            })
+        }
         const projectWithUsage = await platformProjectService(request.log).create({
             platformId,
             displayName: request.body.displayName,
             externalId: request.body.externalId ?? undefined,
             metadata: request.body.metadata ?? undefined,
             maxConcurrentJobs: request.body.maxConcurrentJobs ?? undefined,
-            globalConnectionExternalIds: request.body.globalConnectionExternalIds ?? undefined,
+            globalConnectionExternalIds: canAttachGlobalConnections ? requestedGlobalConnectionExternalIds : undefined,
             alertReceiverEmail: request.body.alertReceiverEmail ?? undefined,
             sensitive: request.body.sensitive ?? undefined,
+            pieceSetId: request.body.pieceSetId,
         })
         await reply.status(StatusCodes.CREATED).send(projectWithUsage)
     })
@@ -85,6 +105,9 @@ export const platformProjectController: FastifyPluginAsyncZod = async (app) => {
                 ...request.body,
                 externalId: ownThePlatform ? request.body.externalId : undefined,
                 executionDataRetentionDays: ownThePlatform ? request.body.executionDataRetentionDays : undefined,
+                globalConnectionExternalIds: ownThePlatform ? request.body.globalConnectionExternalIds : undefined,
+                maxConcurrentJobs: ownThePlatform ? request.body.maxConcurrentJobs : undefined,
+                plan: ownThePlatform ? request.body.plan : undefined,
                 isDefault,
             },
         })
@@ -148,7 +171,7 @@ async function isProjectRolesEnabled({ platformId, log }: IsProjectRolesEnabledP
     return platformPlan.projectRolesEnabled
 }
 
-async function assertMaximumNumberOfProjectsReachedByEdition(platformId: string, log: FastifyBaseLogger): Promise<void> {
+export async function assertMaximumNumberOfProjectsReachedByEdition(platformId: string, log: FastifyBaseLogger): Promise<void> {
     const platform = await platformService(log).getOneWithPlanOrThrow(platformId)
     const billedTeamProjectsLimit = platform.plan.billedTeamProjectsLimit
 
@@ -191,6 +214,7 @@ const UpdateProjectRequest = {
             type: ProjectResourceType.PARAM,
             paramKey: 'id',
         }),
+        mcp: { writableFields: ['displayName', 'icon', 'releasesEnabled', 'notifyFlowOwnerOnFailure', 'plan', 'maxConcurrentJobs'] },
     },
     schema: {
         tags: ['projects'],
@@ -208,6 +232,7 @@ const UpdateProjectRequest = {
 const CreateProjectRequest = {
     config: {
         security: securityAccess.publicPlatform([PrincipalType.USER, PrincipalType.SERVICE]),
+        mcp: { writableFields: ['displayName', 'maxConcurrentJobs'] },
     },
     schema: {
         tags: ['projects'],
@@ -235,6 +260,7 @@ const ListProjectRequestForPlatform = {
 
 const DeleteProjectRequest = {
     config: {
+        mcp: { writableFields: [] },
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
     },
     schema: {

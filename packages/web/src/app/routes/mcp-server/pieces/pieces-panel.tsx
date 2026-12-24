@@ -1,4 +1,8 @@
-import { isNil, SuggestionType } from '@activepieces/shared';
+import {
+  isNil,
+  PieceAudienceFilter,
+  SuggestionType,
+} from '@activepieces/shared';
 import { t } from 'i18next';
 import { ExternalLink, Info, Puzzle, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -54,6 +58,7 @@ export function PiecesPanel({
     projectId: projectId ?? undefined,
     searchQuery: isSearching ? debouncedSearchQuery : undefined,
     suggestionType: SuggestionType.ACTION,
+    audience: PieceAudienceFilter.AI,
     enabled: !isNil(projectId),
     keepPreviousResults: true,
   });

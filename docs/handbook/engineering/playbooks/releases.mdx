@@ -7,10 +7,10 @@ All changes flow through a staging environment before reaching production. There
 
 ## How It Works
 
-1. **Merge to `main`** — `continuous-delivery-stg.yml` builds a `version.sha.beta` image, and deploys it to **staging** (`stg.activepieces.com`).
-2. **By hand** — `continuous-delivery-cloud.yml` (the Cloud gate) picks the newest `main` commit that staging deployed, runs the E2E matrix and the upgrade test on the image staging built from it, and waits for one approval.
-3. **On approval** — the gate deploys that same image to the canary, then to the whole production fleet.
-4. **Self-hosted** — `release-self-hosted.yml`, by hand. The weekly `continuous-delivery-release.yml` is disabled.
+1. **Merge to `main`** — `continuous-delivery-stg.yml` builds a `version.sha.beta` image, and deploys it to **staging** (`stg.activepieces.com`) and to **stg-cloud** (`stg-cloud.activepieces.com`). Only the staging deploy decides which commit the Cloud gate can pick.
+2. **Sunday to Wednesday at 8 AM UTC, or by hand** — `continuous-delivery-cloud.yml` (the Cloud gate) picks a candidate. A scheduled run takes the newest `main` commit that staging deployed; a manual run takes the tip of `main` (the run stops if staging has not deployed it). The gate runs the E2E matrix and the upgrade test on the image staging built from the candidate, and waits for one approval. A scheduled run skips the approval when its candidate contains the commit Cloud runs and adds no migration that cannot roll back.
+3. **On approval, or at once for a scheduled run that needs none** — the gate deploys that same image to the canary, then to the whole production fleet.
+4. **Every other Tuesday at 6 AM UTC, or by hand** — `release-self-hosted.yml` publishes the newest image the Cloud gate deployed 7 or more days ago as the self-hosted release, with the same digest, after the smoke test, the E2E matrix and one approval. The weekly `continuous-delivery-release.yml` is disabled.
 
 ## Environments
 
@@ -18,6 +18,7 @@ All changes flow through a staging environment before reaching production. There
 |---|---|---|
 | Preview | `branch-name.activepieces.com` | Per-PR ephemeral environment for review. *Requires the `preview` label on the PR.* |
 | Staging | `stg.activepieces.com` | Internal testing |
+| stg-cloud | `stg-cloud.activepieces.com` | Internal testing of the Cloud edition (`AP_EDITION=cloud`) |
 | Canary | `canary.activepieces.com` | Gets each Cloud deploy a few minutes before the rest of production |
 | Production | `cloud.activepieces.com` | Live customers |
 
@@ -25,13 +26,31 @@ All changes flow through a staging environment before reaching production. There
 
   1. Merge the fix into `main`.
   2. Run `continuous-delivery-cloud.yml` by hand with `hotfix_prs` set to the PR numbers, for example `17001,17005`. The gate cherry-picks only those PRs, oldest first, onto the commit Cloud runs (branch `hotfix/cloud/<run id>-<attempt>`), builds a `version.sha.pick` image, and runs the E2E matrix and the upgrade test on it. The rest of `main` waits for the next full gate run.
-  3. The run summary names what Cloud runs and what this run adds. The approval and the deploy are the same as any other Cloud deploy.
+  3. The run summary names what Cloud runs, what this run adds, and the migrations it applies. The approval and the deploy are the same as any other Cloud deploy.
 
-  The run stops when a PR is not merged into `main`, is already on Cloud, does not apply cleanly, or changes a migration (set `allow_migrations` only when the migration needs nothing Cloud lacks). A hotfix deploy records no Linear release; the next full gate run does. No step checks that its candidate contains every picked PR, so check it before you approve that run.
+  The run stops when a PR is not merged into `main`, is already on Cloud, or does not apply cleanly. A picked PR that adds a migration goes through: read it in the migration list before you approve. A hotfix deploy records no Linear release; the next full gate run does. No step checks that its candidate contains every picked PR, so check it before you approve that run.
 
-  To ship all of `main` at once instead, leave `hotfix_prs` empty: the gate takes the newest commit that staging deployed, or the commit named in `sha`.
+  To ship all of `main` at once instead, leave `hotfix_prs` empty: the gate takes the tip of `main`, or the commit named in `sha`. Staging must have deployed that commit, so start the gate after its staging deploy is green.
 
-If Cloud is down and the gate is too slow, use `emergency-cloud-deploy.yml`. To go back to an earlier image, use `continuous-delivery-rollback.yml`.
+In an emergency, run the gate with `skip_tests`: it skips the E2E matrix, the upgrade test and the benchmark, and keeps the approval. If Cloud is down and that is still too slow, use `emergency-cloud-deploy.yml`. To go back to an earlier image, use `continuous-delivery-rollback.yml`.
+
+## Pause the Scheduled Releases
+
+For a freeze or an incident, run `pause-releases.yml` from the **Actions** tab and pick `pause`. Pick `resume` to end the pause. The workflow sets the `RELEASES_PAUSED` repository variable to `true` or `false`, and needs only write access to the repository. From a terminal:
+
+```bash
+gh workflow run pause-releases.yml -f action=pause    # pause
+gh workflow run pause-releases.yml -f action=resume   # resume
+```
+
+If the workflow cannot run, for example when it fails with a 403 because the release GitHub App lacks the Variables permission, a repository admin can set the variable directly:
+
+```bash
+gh variable set RELEASES_PAUSED --body true    # pause
+gh variable set RELEASES_PAUSED --body false   # resume
+```
+
+A scheduled gate run then stops in `cut` and says so in its summary. Manual runs, `hotfix_prs` runs and `emergency-cloud-deploy.yml` still run. The flag is read only in `cut`, so it does not stop a run that has passed `cut`: cancel that run before its `deploy` job starts. A scheduled `release-self-hosted.yml` run reads the same flag in `cut`, before the smoke test, and again in its `release` job after the approval.
 
 ## Self-Hosted Release
 
@@ -45,40 +64,52 @@ To run any workflow manually, go to the repo's **Actions** tab, select the workf
 
 | Trigger | What happens |
 |---|---|
-| **Push to `main`** | Builds a `version.sha.beta` image and deploys to staging. |
+| **Push to `main`** | Builds a `version.sha.beta` image and deploys to staging and stg-cloud. |
 | **Manual dispatch** | Presents a dropdown with one choice (see below). |
 
 #### Manual dispatch choices
 
-- **`deploy-staging`** — Re-deploy the latest `main` to staging. Use this after an infra change.
+- **`deploy-staging`** — Re-deploy the latest `main` to staging and stg-cloud. Use this after an infra change.
 
 ### `continuous-delivery-cloud.yml` — Cloud Gate
 
 | Trigger | What happens |
 |---|---|
-| **Manual dispatch** | Picks the newest `main` commit whose `deploy-staging-app` and `deploy-staging-workers` checks passed, or the `main` commit named in `sha`, which staging must also have deployed. `skip_migration_check` lets a breaking migration through. |
-
-The gate has no schedule yet. A daily run (Sunday to Thursday, 8 AM UTC) comes back when the E2E suite covers more of the product; the `cut` job already stops a scheduled run when every Cloud host runs the candidate.
+| **Schedule** (Sunday to Wednesday, 8 AM UTC) | Picks the newest of the last 30 `main` commits whose `deploy-staging-app` and `deploy-staging-workers` checks passed, not the tip. The run stops with no approval when every Cloud host, canary included, already runs that commit, or when `RELEASES_PAUSED` is `true`. |
+| **Manual dispatch** | Picks the tip of `main`, or the `main` commit named in `sha`. The run stops unless that commit's `deploy-staging-app` and `deploy-staging-workers` checks passed. `skip_tests` (emergency only) skips the E2E matrix, the upgrade test and the benchmark. |
 
 Then, for the candidate:
 
-1. `e2e-matrix.yml` and `upgrade-test.yml` run on the candidate's `version.sha.beta` image. Nothing is built again.
+1. `e2e-matrix.yml`, `upgrade-test.yml` and `benchmark-compare.yml` run on the candidate's `version.sha.beta` image. Nothing is built again. The benchmark runs the image Cloud runs and the candidate in turns on one runner, on a light and a heavy flow, and its job summary shows the median change of each metric. It is report only.
 2. The `report` job posts the `e2e-matrix` and `upgrade-test` commit statuses on the candidate SHA. A red upgrade test says whether the candidate broke or the setup failed before the upgrade.
-3. The run summary lists the tickets between the commit Cloud runs and the candidate.
-4. The `approve` job waits for approval in the `production` GitHub Environment. It starts only when every check passed. The gate does not fall back to an older commit: when the matrix is red, fix `main`, or name an older commit in `sha`. A newer candidate cancels an older one that still waits.
-5. Under the `promote-production` lock, the `deploy` job reads the Cloud version again and refuses to deploy when the canary and the fleet run different images, or when Cloud changed after the cut. It does not check that the candidate contains every hotfix Cloud runs. Then the breaking-migration check, the canary, the fleet, and the Linear "Cloud" release.
+3. The run summary lists the tickets between the commit Cloud runs and the candidate, and every migration the candidate adds: its track (blocking at boot, or background after boot), whether it rolls back, and its PR.
+4. The `approve` job waits for approval in the `production` GitHub Environment. A scheduled run uses `production-scheduled` instead, which has no reviewers, when its candidate contains the commit Cloud runs and adds no `breaking = true` migration; the run summary says which one applies. It starts when the benchmark has finished and every other check passed; the benchmark result does not block it. The gate does not fall back to an older commit: when the matrix is red, fix `main`, or name an older commit in `sha`. A newer candidate cancels an older one that still waits.
+5. Under the `promote-production` lock, the `deploy` job reads the Cloud version again and refuses to deploy when the canary and the fleet run different images, or when Cloud changed after the cut. It does not check that the candidate contains every hotfix Cloud runs. Then the canary, whose app applies every pending migration at boot, the fleet, and the Linear "Cloud" release. No step stops on a breaking migration: the approval is the consent.
 
 If the gate refuses because the canary and the fleet differ (for example after `emergency-cloud-deploy.yml`, which deploys only the fleet), deploy the fleet's tag to the canary from `mrsk/prod`: `kamal deploy --version <tag> --config-file=config/app-canary.yml --skip-push`, then the same with `config/worker-canary.yml`.
 
-The canary has no workflow of its own since ENG-1021: the gate's `deploy` job runs the breaking-migration check, deploys the canary, then the fleet, under the `promote-production` lock that `continuous-delivery-rollback.yml` also uses. See the [Canary Deployment playbook](/handbook/engineering/playbooks/canary-deployment).
+The canary has no workflow of its own since ENG-1021: the gate's `deploy` job deploys the canary, then the fleet, under the `promote-production` lock that `continuous-delivery-rollback.yml` also uses. See the [Canary Deployment playbook](/handbook/engineering/playbooks/canary-deployment).
 
 ### `release-self-hosted.yml`
 
-Manual dispatch only. Prompts for a **release tag** (e.g., `0.79.2` or `0.79.2-hotfix.1`). Builds multi-platform images (amd64 + arm64), pushes to Docker Hub and GHCR, and creates a git tag. Can be run from any branch — useful for patching older versions.
+| Trigger | What happens |
+|---|---|
+| **Schedule** (every other Tuesday, 6 AM UTC) | Takes the newest image the Cloud gate deployed 7 or more days ago. The run stops when `RELEASES_PAUSED` is `true`, and on the Tuesdays in between. |
+| **Manual dispatch** | The same, or the Cloud image named in `cloud_image_tag` (for example `0.95.0.<sha>.beta`). For a self-hosted hotfix, name a newer Cloud image. `RELEASES_PAUSED` does not apply. |
+| **Manual dispatch with `tag`** (build mode) | Builds the dispatched branch, for an old-line hotfix (`0.94.1-hotfix.1`) or an RC (`0.95.0-rc.1`). |
 
-This is the **only** release path that takes a free-text version — the scheduled `continuous-delivery-release.yml` and the Cloud images both derive the version from `package.json` (`node --print "require('./package.json').version"`) and never ask a human. The free-text input exists precisely because off-cycle patches carry deploy-only suffixes (`-hotfix.N`, `-rc.N`) that don't live in `package.json`. Because `package.json` is the single runtime source of truth (`apVersionUtil.getCurrentRelease` reads it, and it's baked into the image from source), a mistyped tag would publish an image whose real version disagrees with its tag — invisible until it's mixed with a correctly-built peer and the worker↔app version gate silently withholds jobs. The **`Verify tag matches package.json`** step fails the release when the tag's base `X.Y.Z` (suffix stripped) doesn't equal `package.json`, so bump `package.json` (or fix the tag) before releasing.
+Then, for the release:
 
-Because the bump commit for an off-cycle release lives on its release branch, `main`'s `package.json` would otherwise stay stale, and the next weekly release then reads the old version at the `release-candidate` ref and refuses to overwrite the already-existing tag (this is how 0.85.4/0.85.5 came to report 0.85.2). To close that loop, a **`sync-version-to-main`** job runs after every successful release: if `main`'s version is behind the released base version, it opens an automated PR (branch `automated/sync-main-<tag>`, one per tag so a hotfix never overwrites a pending base-release PR, pushed and created with the automated-PR token so CI runs on it) setting `package.json` to the base version and the `docker-compose.yml` image pins to the full released tag. **Merge that PR before the next release.** The same job runs `tools/scripts/breaking-changes-rollover.ts`: every entry on the hidden `docs/install/reference/breaking-changes-unreleased.mdx` page that already existed at the released tag is moved under `## <tag>` on the public Breaking Changes page, so the PR opens whenever the version or the breaking-changes pages need syncing, not only when the version is behind. If neither needs a change, the job no-ops. The weekly `continuous-delivery-release.yml` runs the same rollover in its `sync-main` job, so both release paths file entries under the tag that shipped them. The job lives in the workflow definition at the dispatched ref, so releases run from branches cut before it existed won't open a sync PR. Check `main`'s version manually in that case.
+1. `cut` finds the Cloud image. It reads the deploy history from two logs and one run list: `Approved <image tag> <digest>` in the Cloud gate's `approve` job, dated when its `deploy` job finished, `Rolling back prod from <tag> to <tag>` in `continuous-delivery-rollback.yml`, and the `emergency-cloud-deploy.yml` runs whose deploy steps ran. The shared `pick-cloud-image` action does the reading. It never picks an image that a prod rollback, a `.pick` hotfix or an emergency deploy replaced, or that a rollback went past. It ships the digest that the approval recorded, not the digest that the tag names on release day. A failed lookup fails `cut`. The release version is the `X.Y.Z` of the image tag, which is the `package.json` version inside the image. `cut` fails when that version is already released.
+2. `smoke-test.yml` and `e2e-matrix.yml` (CE and EE, on docker compose) run on the Cloud image, pulled by digest. In build mode, both build the branch. The smoke test cannot be skipped.
+3. The run summary lists the tickets between the previous release and this one.
+4. The `release` job waits for the release captain's approval in the `release` environment (reviewers: ship-guardians). A scheduled run fails here when `RELEASES_PAUSED` became `true` while it waited. A run that picked its image reads the history again and fails when Cloud dropped the image while the run waited; run the release again to pick another one.
+5. The job adds one commit on top of the Cloud commit that pins `docker-compose.yml` and the Helm chart to the release, and pushes the tag on it. Then `docker buildx imagetools create` copies the Cloud image to `activepieces/activepieces:<tag>` and `ghcr.io/activepieces/activepieces:<tag>`. The copy keeps the digest, and the job fails if a published digest differs. When the release is the newest non-RC release, the job also moves the `latest` image tag to it, which the Docker install guide and the AWS template run. Then release-drafter, the SBOM and the on-call message.
+6. `linear-release` creates the release in the Linear "Self-hosted" pipeline, and `sync-version-to-main` opens the sync PR.
+
+In build mode `tag` is free text. Because `package.json` is the single runtime source of truth (`apVersionUtil.getCurrentRelease` reads it, and it's baked into the image from source), a mistyped tag would publish an image whose real version disagrees with its tag — invisible until it's mixed with a correctly-built peer and the worker↔app version gate silently withholds jobs. The **`Verify tag matches package.json`** step fails the release when the tag's base `X.Y.Z` (suffix stripped) doesn't equal `package.json` or the Helm chart's `appVersion`, so bump both on the branch before releasing. A Cloud image needs no such check: its tag is built from the same `package.json`.
+
+A Cloud image carries the version of `main` when staging built it, so `main` must move past every release before the next one. The **`sync-version-to-main`** job runs after every successful release and opens an automated PR (branch `automated/sync-main-<tag>`, pushed and created with the automated-PR token so CI runs on it). It pins the `docker-compose.yml` image and the Helm chart `appVersion` on `main` to the release when the release is newer than the current pin, and moves `package.json` on `main` to the next minor when `main` is not past the release. An RC changes neither. **Merge that PR soon:** until it merges, Cloud images keep the released version, and the next scheduled run fails in `cut` because the tag exists. The same job runs `tools/scripts/breaking-changes-rollover.ts`: every entry on the hidden `docs/install/reference/breaking-changes-unreleased.mdx` page that already existed at the released tag is moved under `## <tag>` on the public Breaking Changes page. If nothing needs a change, the job no-ops. The weekly `continuous-delivery-release.yml` runs the same rollover in its `sync-main` job.
 
 ### `publish-embed-sdk.yml`
 

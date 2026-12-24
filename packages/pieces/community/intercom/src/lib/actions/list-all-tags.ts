@@ -8,7 +8,7 @@ export const listAllTagsAction = createAction({
     name:'list-all-tags',
     classification: 'SEARCH',
     displayName:'List Tags',
-    description:'List all tags.',
+    description:'Lists every tag in your workspace.',
     audience: 'both',
     aiMetadata: { description: 'List all tags defined in the Intercom workspace. Takes no input; read-only and repeatable. Use to discover tag IDs before tagging or untagging a conversation, contact, or company.', idempotent: true },
     props:{},

@@ -10,17 +10,34 @@ export const startTimerAction = createAction({
 	outputSchema: timeEntryOutputSchema,
 	classification: 'WRITE',
 	displayName: 'Start Timer',
-	description: 'Starts a new time entry.',
+	description: 'Starts a timer that runs until you stop it.',
 	audience: 'human',
 	aiMetadata: {
 		description:
 			'Starts a live, currently-running timer on a Clockify workspace from the current moment, optionally tied to a project, task, tags, and billable flag. Use to begin tracking ongoing work; use Stop Timer to end it and Create Time Entry to log a finished interval. Not idempotent: each call starts a new running entry.',
 		idempotent: false,
 	},
+	propertyGroups: [
+		{
+			key: 'where',
+			label: 'Where',
+			display: 'section',
+			icon: 'location',
+			props: ['workspaceId', 'projectId', 'taskId'],
+		},
+		{
+			key: 'details',
+			label: 'Details',
+			display: 'section',
+			icon: 'text',
+			props: ['description', 'billable'],
+		},
+	],
 	props: {
 		workspaceId: clockifyProps.workspaceId({ required: true }),
 		description: Property.LongText({
-			displayName: 'Entry Description',
+			displayName: 'Description',
+			placeholder: 'What are you working on?',
 			required: false,
 		}),
 		projectId: clockifyProps.projectId({ required: false }),
@@ -29,7 +46,7 @@ export const startTimerAction = createAction({
 			displayName: 'Billable',
 			required: false,
 		}),
-		tagIds: clockifyProps.tagIds({ required: false }),
+		tagIds: clockifyProps.tagIds({ required: false, advanced: true }),
 	},
 	async run(context) {
 		const { workspaceId, projectId, description, billable, taskId } = context.propsValue;

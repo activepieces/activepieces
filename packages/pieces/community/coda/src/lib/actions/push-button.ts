@@ -10,7 +10,7 @@ export const pushButtonAction = createAction({
 	name: 'push_button',
 	classification: 'WRITE',
 	displayName: 'Push Button',
-	description: 'Presses a button in a table row, running whatever action the button is set up to do. If the button is disabled for that row, Coda accepts the press but nothing happens.',
+	description: 'Presses a button in a table row. A disabled button does nothing.',
 	audience: 'both',
 	aiMetadata: {
 		description: 'Presses the button in one row\'s button column, which runs the action the doc owner configured (it can edit rows, send notifications or call Packs). Use only when the user asks to press that button. A button disabled for that row is accepted but does nothing; check the row afterwards if the outcome matters. Not idempotent: each press runs the action again.',
@@ -22,7 +22,8 @@ export const pushButtonAction = createAction({
 		rowIdOrName: codaProps.rowIdOrName(),
 		columnIdOrName: Property.ShortText({
 			displayName: 'Button Column ID or Name',
-			description: 'The button column (List Columns shows it with type "button").',
+			description: 'Button column ID or name. List Columns shows it as type "button".',
+			placeholder: 'c-AbC123 or Approve',
 			required: true,
 		}),
 		waitForCompletion: codaProps.waitForCompletion(),

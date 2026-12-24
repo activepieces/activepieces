@@ -7,8 +7,8 @@ import { conversationEnvelopeSample, recentConversationEnvelopes } from '../comm
 export const conversationSnoozed = createTrigger({
 	name: 'conversationSnoozed',
 	classification: 'READ',
-	displayName: 'Conversation snoozed',
-	description: 'Triggers when a conversation is snoozed',
+	displayName: 'Conversation Snoozed',
+	description: 'Triggers when a conversation is snoozed.',
 	aiMetadata: {
 		description: 'Fires when a conversation is snoozed in Intercom, meaning an admin temporarily pauses it until a chosen time. Outputs the whole webhook notification (id, topic, created_at); the conversation, with the new parts, is under data.item.',
 	},

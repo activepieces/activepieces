@@ -20,7 +20,7 @@ export const microsoftOnenote = createPiece({
   auth: microsoftOneNoteAuth,
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/microsoft-onenote.png',
-  authors: ['fortunamide', 'onyedikachi-david'],
+  authors: ['fortunamide', 'onyedikachi-david', 'Talaljaber'],
   actions: [
     createNotebookAction,
     createSectionAction,
@@ -31,6 +31,12 @@ export const microsoftOnenote = createPiece({
     ...microsoftOneNoteAiActions,
     createCustomApiCallAction({
       auth: microsoftOneNoteAuth,
+      props: {
+        url: {
+          description: 'Full URL, or a path relative to /v1.0 on Microsoft Graph.',
+          placeholder: '/me/onenote/notebooks',
+        },
+      },
       baseUrl: (auth) =>
         auth ? `${microsoftOneNoteClient.baseUrl({ auth })}/v1.0/` : '',
       authMapping: async (auth) => ({

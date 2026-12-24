@@ -1,6 +1,6 @@
 import { createAction, DynamicPropsValue, MarkdownVariant, PieceAuth, Property } from '@activepieces/pieces-framework';
-import { AuthenticationType, httpClient, HttpMethod, propsValidation } from '@activepieces/pieces-common';
-import { CreateRecordsRequest } from '@activepieces/pieces-framework';
+import { AuthenticationType, httpClient, HttpMethod } from '@activepieces/pieces-common';
+import { CreateRecordsRequest, Field } from '@activepieces/pieces-framework';
 import { tablesCommon } from '../common';
 import { createRecordsActionOutputSchema } from '../output-schemas';
 
@@ -10,7 +10,7 @@ export const createRecords = createAction({
   classification: 'WRITE',
   displayName: 'Create Record(s)',
   description: 'Insert one or more new records into a table.',
-  aiMetadata: { description: 'Inserts one or more new rows into an Activepieces Table via either a per-field form built from the columns of the selected table, or a raw JSON array of objects keyed by column name that overrides the form, for when the table is chosen dynamically at runtime. Use Update Record instead to change a row that already exists. Requires a table ID, and any value whose key does not match a real column is silently dropped; not idempotent, since every call appends new records with new IDs.', idempotent: false },
+  aiMetadata: { description: 'Inserts one or more new rows into an Activepieces Table via either a per-field form built from the columns of the selected table, or a raw JSON array of objects keyed by column name that overrides the form, for when the table is chosen dynamically at runtime. Use Update Record instead to change a row that already exists. Requires a table ID; a key that does not match a column name fails the call, and every value is validated against its column type (numbers, dates, Single Select options) before anything is written; not idempotent, since every call appends new records with new IDs.', idempotent: false },
   auth: PieceAuth.None(),
   propertyGroups: [
     {
@@ -38,39 +38,28 @@ export const createRecords = createAction({
       refreshers: ['table_id'],
       props: async ({ table_id }, context): Promise<DynamicPropsValue> => {
         const tableExternalId = table_id as unknown as string;
-        if ((tableExternalId ?? '').toString().length === 0) {
+        if ((tableExternalId ?? '').toString().trim().length === 0) {
+          throw new Error('Select a table to load its fields.');
+        }
+        const tableId = await tablesCommon.convertTableExternalIdToId(tableExternalId, context);
+        const tableFields = await tablesCommon.getTableFields({ tableId, context });
+        if (!Array.isArray(tableFields) || tableFields.length === 0) {
           return {
             markdown: Property.MarkDown({
-              value: 'Select a table to load its fields.',
+              value: 'This table has no fields yet. Add fields to the table first.',
               variant: MarkdownVariant.INFO,
             }),
           };
         }
-        try {
-          const tableId = await tablesCommon.convertTableExternalIdToId(tableExternalId, context);
 
-          const fields = await tablesCommon.createFieldProperties({ tableId, context });
-          if ('markdown' in fields) {
-            return fields;
-          }
-
-          return {
-            values: Property.Array({
-              displayName: 'Records',
-              description: 'Add one or more records to insert.',
-              required: true,
-              properties: fields,
-            }),
-          };
-        } catch {
-          return {
-            markdown: Property.MarkDown({
-              value:
-                "Couldn't load the fields for this table. If the table is chosen dynamically (e.g. from a previous step), open Advanced and fill in Records as JSON.",
-              variant: MarkdownVariant.INFO,
-            }),
-          };
-        }
+        return {
+          values: Property.Array({
+            displayName: 'Records',
+            description: 'Add one or more records to insert.',
+            required: true,
+            properties: tablesCommon.buildFieldProperties(tableFields),
+          }),
+        };
       },
     }),
     records: Property.Json({
@@ -86,32 +75,39 @@ export const createRecords = createAction({
     const tableId = await tablesCommon.convertTableExternalIdToId(tableExternalId, context);
     const tableFields = await tablesCommon.getTableFields({ tableId, context });
 
-    // Property.Json defaults to `{}` in the builder whenever the field is left
-    // untouched, so `!= null` alone can't tell "raw JSON provided" from
-    // "advanced field never touched" — a row with no keys means the latter.
-    const rawArray: Record<string, unknown>[] = Array.isArray(rawRecords)
+    const rawArray: unknown[] = Array.isArray(rawRecords)
       ? rawRecords
       : rawRecords != null
-      ? [rawRecords as Record<string, unknown>]
+      ? [rawRecords]
       : [];
-    const hasRawRecords = rawArray.some((row) => Object.keys(row ?? {}).length > 0);
+    const hasRawRecords = rawArray.some((row) => isRow(row) && Object.keys(row).length > 0);
 
     let records: CreateRecordsRequest['records'];
     if (hasRawRecords) {
-      records = toCells({ rows: rawArray, fieldIdByKey: (name) => tableFields.find((field) => field.name === name)?.id });
+      const unknownKeys = new Set<string>();
+      rawArray.forEach((row, index) => {
+        if (row !== null && row !== undefined && !isRow(row)) {
+          throw new Error(`Record at index ${index} must be an object keyed by column name.`);
+        }
+        if (isRow(row)) {
+          Object.keys(row).filter((key) => !tableFields.some((field) => field.name === key)).forEach((key) => unknownKeys.add(key));
+        }
+      });
+      if (unknownKeys.size > 0) {
+        throw new Error(`Unknown column(s) ${[...unknownKeys].map((key) => JSON.stringify(key)).join(', ')}. Use the column names: ${tableFields.map((field) => JSON.stringify(field.name)).join(', ')}.`);
+      }
+      records = toCells({ rows: rawArray.filter((row): row is Record<string, unknown> => isRow(row) && Object.keys(row).length > 0), fields: tableFields, fieldForKey: (field, name) => field.name === name });
     } else {
-      const formRecords = values['values'];
+      const formRecords: unknown = values['values'];
       if (!Array.isArray(formRecords) || formRecords.length === 0) {
         throw new Error(
-          'No records provided. Select a table and fill in the records form, or use the "Records (Raw)" field to provide records as JSON.'
+          'No records provided. Select a table and fill in the records form, or use the "Records as JSON" field to provide records as JSON.'
         );
       }
-      records = toCells({ rows: formRecords, fieldIdByKey: (externalId) => tableFields.find((field) => field.externalId === externalId)?.id });
-      const fieldValidations = tablesCommon.createFieldValidations(tableFields);
-      for (const record of formRecords) {
-        const cleanedRecord = Object.fromEntries(Object.entries(record).filter(([_, value]) => value != null && value !== ''));
-        await propsValidation.validateZod(cleanedRecord, fieldValidations);
-      }
+      records = toCells({ rows: formRecords.filter(isRow), fields: tableFields, fieldForKey: (field, externalId) => field.externalId === externalId });
+    }
+    if (records.length === 0 || records.some((cells) => cells.length === 0)) {
+      throw new Error('Every record needs at least one non-empty value.');
     }
 
     const response = await httpClient.sendRequest({
@@ -131,14 +127,30 @@ export const createRecords = createAction({
   },
 });
 
-function toCells({ rows, fieldIdByKey }: {
+function toCells({ rows, fields, fieldForKey }: {
   rows: Record<string, unknown>[];
-  fieldIdByKey: (key: string) => string | undefined;
+  fields: Field[];
+  fieldForKey: (field: Field, key: string) => boolean;
 }): CreateRecordsRequest['records'] {
-  return rows.map((row) =>
-    Object.entries(row)
-      .filter(([_, value]) => value != null && value !== '')
-      .map(([key, value]) => ({ fieldId: fieldIdByKey(key), value: String(value) }))
-      .filter((cell): cell is { fieldId: string; value: string } => cell.fieldId !== undefined)
-  );
+  return rows.map((row) => {
+    const cells: { fieldId: string; value: string }[] = [];
+    for (const [key, value] of Object.entries(row)) {
+      const field = fields.find((candidate) => fieldForKey(candidate, key));
+      if (!field) {
+        if (value === null || value === undefined || value === '') {
+          continue;
+        }
+        throw new Error(`Unknown column ${JSON.stringify(key)}. Use one of: ${fields.map((candidate) => JSON.stringify(candidate.name)).join(', ')}.`);
+      }
+      const parsed = tablesCommon.parseCellValue({ field, value });
+      if (parsed !== undefined) {
+        cells.push({ fieldId: field.id, value: parsed });
+      }
+    }
+    return cells;
+  });
+}
+
+function isRow(row: unknown): row is Record<string, unknown> {
+  return typeof row === 'object' && row !== null && !Array.isArray(row);
 }

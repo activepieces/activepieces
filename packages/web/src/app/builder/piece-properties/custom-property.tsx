@@ -1,6 +1,7 @@
 import { CustomProperty as CustomPropertyType } from '@activepieces/pieces-framework';
 import { useEffect, useId } from 'react';
 
+import { useOptionalBuilderStateContext } from '@/app/builder/builder-hooks';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { projectCollectionUtils } from '@/features/projects';
 const CUSTOM_PROPERTY_CONTAINER_ID = 'custom-property-container';
@@ -30,6 +31,9 @@ const CustomProperty = ({
 }: CustomPropertyParams) => {
   const { project } = projectCollectionUtils.useCurrentProject();
   const { embedState } = useEmbedding();
+  const setInsertMentionHandler = useOptionalBuilderStateContext(
+    (state) => state.setInsertMentionHandler,
+  );
   const id = useId();
   const containerId = CUSTOM_PROPERTY_CONTAINER_ID + '-' + id;
   useEffect(() => {
@@ -42,6 +46,7 @@ const CustomProperty = ({
         projectId: project.id,
         disabled,
         property,
+        setInsertMentionHandler,
       };
       // Create function that takes a params object
       const fn = parseFunctionString(code);

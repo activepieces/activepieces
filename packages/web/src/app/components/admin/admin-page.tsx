@@ -20,6 +20,7 @@ export function AdminPage({
   width = 'full',
   fill = false,
   footer,
+  lockedNotice,
   className,
   children,
 }: AdminPageProps) {
@@ -54,6 +55,7 @@ export function AdminPage({
                 data-slot="admin-page-lock-header"
                 className="contents"
               />
+              {lockedNotice}
               {lock.callout}
               <AdminPageLockContext.Provider value={null}>
                 <div
@@ -82,6 +84,7 @@ export function AdminPageHeader({
   back,
   badge,
   resources,
+  media,
   children,
 }: AdminPageHeaderProps) {
   const { embedState } = useEmbedding();
@@ -95,6 +98,7 @@ export function AdminPageHeader({
     back,
     badge,
     resources,
+    media,
     actions,
     hidden: embedState.hidePageHeader,
     embedded: embedState.isEmbedded,
@@ -111,6 +115,7 @@ function headerContent({
   back,
   badge,
   resources,
+  media,
   actions,
   hidden,
   embedded,
@@ -140,32 +145,47 @@ function headerContent({
   const hasResources =
     !embedded && resources !== undefined && resources.length > 0;
 
+  const titleBlock = (
+    <>
+      {(title || badge || hasResources || actions) && (
+        <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            {typeof title === 'string' ? (
+              <h1 className="min-w-0 break-words text-2xl font-semibold tracking-tight text-gray-12">
+                {title}
+              </h1>
+            ) : (
+              title
+            )}
+            {badge}
+          </div>
+          {(hasResources || actions) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {hasResources && <AdminResources resources={resources} />}
+              {actions}
+            </div>
+          )}
+        </div>
+      )}
+      {description && (
+        <div className="max-w-3xl text-sm text-gray-11">{description}</div>
+      )}
+    </>
+  );
+
   return (
     <header
       data-slot="admin-page-header"
       className="flex shrink-0 flex-col gap-2"
     >
       {back && <AdminBackLink back={back} />}
-      <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          {typeof title === 'string' ? (
-            <h1 className="min-w-0 break-words text-2xl font-semibold tracking-tight text-gray-12">
-              {title}
-            </h1>
-          ) : (
-            title
-          )}
-          {badge}
+      {media ? (
+        <div className="flex items-start gap-4">
+          <div className="shrink-0">{media}</div>
+          <div className="flex min-w-0 flex-1 flex-col gap-1">{titleBlock}</div>
         </div>
-        {(hasResources || actions) && (
-          <div className="flex flex-wrap items-center gap-2">
-            {hasResources && <AdminResources resources={resources} />}
-            {actions}
-          </div>
-        )}
-      </div>
-      {description && (
-        <div className="max-w-3xl text-sm text-gray-11">{description}</div>
+      ) : (
+        titleBlock
       )}
     </header>
   );
@@ -174,6 +194,7 @@ function headerContent({
 export function AdminSection({
   title,
   description,
+  aside,
   action,
   className,
   children,
@@ -182,9 +203,14 @@ export function AdminSection({
     <section className={cn('flex flex-col gap-4', className)}>
       {(title || action) && (
         <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-          <div className="flex min-w-0 flex-col gap-1">
+          <div className={cn('flex min-w-0 flex-col gap-1', aside && 'flex-1')}>
             {title && (
-              <h2 className="text-base font-semibold text-gray-12">{title}</h2>
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                <h2 className="text-base font-semibold text-gray-12">
+                  {title}
+                </h2>
+                {aside}
+              </div>
             )}
             {description && (
               <p className="text-sm text-gray-11">{description}</p>
@@ -213,7 +239,7 @@ function AdminBackLink({ back }: { back: AdminPageBack }) {
 const WIDTH_CLASS: Record<AdminPageWidth, string> = {
   full: '',
   content: adminLayout.contentWidth,
-  wide: 'mx-auto max-w-5xl',
+  wide: adminLayout.wideWidth,
 };
 
 export function useAdminPageLock() {
@@ -233,6 +259,7 @@ type AdminPageProps = {
   width?: AdminPageWidth;
   fill?: boolean;
   footer?: ReactNode;
+  lockedNotice?: ReactNode;
   className?: string;
   children: ReactNode;
 };
@@ -243,12 +270,14 @@ type AdminPageHeaderProps = {
   back?: AdminPageBack;
   badge?: ReactNode;
   resources?: AdminResource[];
+  media?: ReactNode;
   children?: ReactNode;
 };
 
 type AdminSectionProps = {
   title?: ReactNode;
   description?: ReactNode;
+  aside?: ReactNode;
   action?: ReactNode;
   className?: string;
   children: ReactNode;

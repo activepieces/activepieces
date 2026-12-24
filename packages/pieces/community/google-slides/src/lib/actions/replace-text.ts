@@ -19,16 +19,35 @@ export const replaceText = createAction({
     idempotent: true,
   },
   outputSchema: replaceTextOutputSchema,
+  propertyGroups: [
+    {
+      key: 'find',
+      display: 'section',
+      label: 'Find and Replace',
+      icon: 'text',
+      props: ['presentation_id', 'token_info', 'find', 'replace_with'],
+    },
+    {
+      key: 'options',
+      display: 'section',
+      label: 'Options',
+      icon: 'sliders',
+      props: ['match_case', 'slide_object_ids'],
+    },
+  ],
   props: {
-    presentation_id: slidesProps.presentationIdProp(),
+    presentation_id: slidesProps.presentationProp(),
+    token_info: slidesProps.textTokenInfo(),
     find: Property.ShortText({
       displayName: 'Find',
-      description: 'Text to search for, e.g. [[customer_name]]. Activepieces reads {{...}} typed into a field as a reference to earlier step data, so search for [[name]]-style tokens or map the text from a previous step.',
+      description: 'Text to search for.',
+      placeholder: '[[customer_name]]',
       required: true,
     }),
     replace_with: Property.LongText({
       displayName: 'Replace With',
-      description: 'Replacement text. Leave empty to delete every match.',
+      description: 'Leave empty to delete every match.',
+      placeholder: 'Acme Inc.',
       required: false,
     }),
     match_case: slidesProps.matchCaseProp(),

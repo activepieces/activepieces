@@ -83,7 +83,7 @@ export const createContactActionOutputSchema: OutputSchema = {
       description: 'One entry per tag the action tried to attach.',
       listItems: [
         { key: 'tagId', label: 'Tag ID' },
-        { key: 'tagName', label: 'Tag Name', description: 'Only set when a new tag was created.' },
+        { key: 'tagName', label: 'Tag Name', description: 'Set in New mode: the tag that was created or reused.' },
         { key: 'success', label: 'Attached', format: 'boolean' },
         { key: 'error', label: 'Error', description: 'Only present when this tag failed to attach.' },
       ],
@@ -196,7 +196,7 @@ export const addTagToContactActionOutputSchema: OutputSchema = {
     {
       key: 'tagName',
       label: 'Tag Name',
-      description: 'Only set when a new tag was created; attaching an existing tag leaves it empty.',
+      description: 'Set in New mode: the tag that was created or reused.',
     },
     { key: 'message', label: 'Message' },
   ],

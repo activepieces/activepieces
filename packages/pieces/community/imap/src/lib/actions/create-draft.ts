@@ -66,7 +66,7 @@ export const createDraft = createAction({
   outputSchema: createDraftOutputSchema,
   async run({ auth, propsValue }) {
     const fromInput = propsValue.from?.trim();
-    const username = auth.props.username;
+    const username = auth.props.username.trim();
     const from = fromInput ? fromInput : username.includes('@') ? username : '';
     if (!from) {
       throw new ImapError('Provide a From address; the connection username is not an email address.');

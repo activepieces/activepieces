@@ -1,5 +1,5 @@
 import { intercomAuth } from '../auth';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { intercomClient } from '../common';
 import dayjs from 'dayjs';
 import { companyOutputSchema } from '../output-schemas';
@@ -9,7 +9,7 @@ export const createOrUpdateCompanyAction = createAction({
 	name: 'create-or-update-company',
 	classification: 'WRITE',
 	displayName: 'Create or Update Company',
-	description: 'Creates a new company or updates an existing one (matched by Company ID).',
+	description: 'Creates a company, or updates the one with this Company ID.',
 	audience: 'both',
 	aiMetadata: {
 		description:
@@ -17,9 +17,14 @@ export const createOrUpdateCompanyAction = createAction({
 		idempotent: false,
 	},
 	props: {
+		info: Property.MarkDown({
+			value: 'Empty fields keep their current value.',
+			variant: MarkdownVariant.INFO,
+		}),
 		companyId: Property.ShortText({
 			displayName: 'Company ID',
-			description: 'The company ID you have defined for the company. Cannot be updated later.',
+			description:
+				'Your own ID. Enter it, a name, or both. Cannot be changed later.',
 			required: false,
 		}),
 		name: Property.ShortText({
@@ -29,28 +34,33 @@ export const createOrUpdateCompanyAction = createAction({
 		plan: Property.ShortText({
 			displayName: 'Plan',
 			required: false,
-		}),
-		size: Property.Number({
-			displayName: 'Size',
-			description: 'The number of employees in this company.',
-			required: false,
-		}),
-		website: Property.ShortText({
-			displayName: 'Website',
-			required: false,
+			width: 'half',
 		}),
 		industry: Property.ShortText({
 			displayName: 'Industry',
 			required: false,
+			width: 'half',
+		}),
+		size: Property.Number({
+			displayName: 'Size',
+			description: 'Number of employees.',
+			required: false,
+			width: 'half',
 		}),
 		monthlySpend: Property.Number({
 			displayName: 'Monthly Spend',
-			description: 'How much revenue the company generates for your business (whole integers only).',
+			description: 'Whole numbers only.',
+			required: false,
+			width: 'half',
+		}),
+		website: Property.ShortText({
+			displayName: 'Website',
+			placeholder: 'https://example.com',
 			required: false,
 		}),
 		remoteCreatedAt: Property.DateTime({
 			displayName: 'Created At',
-			description: 'The time the company was created by you.',
+			description: 'When the company was created in your system.',
 			required: false,
 		}),
 		customAttributes: Property.Object({
@@ -58,6 +68,22 @@ export const createOrUpdateCompanyAction = createAction({
 			required: false,
 		}),
 	},
+	propertyGroups: [
+		{
+			key: 'company',
+			display: 'section',
+			label: 'Company',
+			icon: 'users',
+			props: ['info', 'companyId', 'name'],
+		},
+		{
+			key: 'profile',
+			display: 'section',
+			label: 'Profile',
+			icon: 'sliders',
+			props: ['plan', 'industry', 'size', 'monthlySpend', 'website', 'remoteCreatedAt', 'customAttributes'],
+		},
+	],
 	outputSchema: companyOutputSchema,
 	async run(context) {
 		const {
