@@ -1,10 +1,10 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
-import { talkableAuth } from '../../..';
-import { TALKABLE_API_URL } from '../../common/constants';
+import { HttpMethod } from '@activepieces/pieces-common';
+import { talkableAuth } from '../../common/auth';
+import { talkableClient } from '../../common/client';
 
 export const anonymizePerson = createAction({
-  name: 'anonymize_person', // Must be a unique across the piece, this shouldn't be changed.
+  name: 'anonymize_person',
   classification: 'DESTRUCTIVE',
   auth: talkableAuth,
   displayName: 'Anonymize person',
@@ -20,18 +20,11 @@ export const anonymizePerson = createAction({
   },
   async run(context) {
     const { site, api_key } = context.auth.props;
-    const personAnonymizeResponse = await httpClient
-      .sendRequest<string[]>({
-        method: HttpMethod.POST,
-        url: `${TALKABLE_API_URL}/people/${context.propsValue['email']}/anonymize`,
-        headers: {
-          Authorization: `Bearer ${api_key}`,
-          'Content-Type': 'application/json',
-        },
-        body: {
-          site_slug: site,
-        },
-      });
-    return personAnonymizeResponse.body;
+    return talkableClient.request({
+      auth: { api_key },
+      method: HttpMethod.POST,
+      path: ['people', context.propsValue.email, 'anonymize'],
+      body: { site_slug: site },
+    });
   },
 });

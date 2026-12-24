@@ -27,6 +27,17 @@ Existing steps keep their version and do not change until you upgrade them. Afte
 - Triggers on Time Entry: Workday's REST API gives no change date for them, so they cannot be watched for changes.
 - Steps that update workers: use **Call Operation** with SOAP.
 
+#### Talkable 0.4.0: batch actions need a JSON array, path values are encoded, and unusable inputs fail the step
+
+- **Create batch of purchases** and **Create batch of events** now fail when the list is not a JSON array. Before, an empty `{}` was accepted and created nothing.
+- Emails, coupon codes, and order or event numbers used in a request path are now encoded by the piece, and an empty one fails the step.
+- **Update referral status** now works, and fails unless the status is `approved` or `voided`. **Find person** fails for a scope that is not in its list.
+
+#### What you need to do
+
+- Nothing for existing flows: their steps keep the version they're on.
+- After changing a Talkable step to 0.4.0: return `[]` when a batch has no rows, replace path values you encoded yourself (`a%2Bb@example.com`) with the plain value, and use Custom API Call for other Find person scopes.
+
 #### ServiceNow 0.4.0: Custom API Call only calls your own instance, and email, search and trigger behavior changes
 
 After you upgrade a ServiceNow step to 0.4.0:
