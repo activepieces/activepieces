@@ -543,11 +543,13 @@ async function dedupeWebhookEvent({
   storeKey,
   body,
   now = Date.now(),
+  settleMs = DEDUPE_SETTLE_MS,
 }: {
   store: WebhookStore;
   storeKey: string;
   body: unknown;
   now?: number;
+  settleMs?: number;
 }): Promise<unknown[]> {
   const eventKey = eventKeyOf(body);
   if (eventKey === undefined || typeof body !== 'object' || body === null) return [body];
@@ -558,6 +560,7 @@ async function dedupeWebhookEvent({
   if (entries.some((entry) => entry.key === eventKey)) return [];
   for (let attempt = 0; attempt < DEDUPE_WRITE_ATTEMPTS && !entries.some((entry) => entry.key === eventKey); attempt++) {
     await store.put(slotKey, [...entries, { key: eventKey, seenAt: now }].slice(-DEDUPE_MAX_PER_SLOT));
+    await new Promise((resolve) => setTimeout(resolve, settleMs));
     entries = await readFresh();
   }
   return [{ ...body, [DEDUPE_KEY_PROPERTY]: `bigcommerce:${eventKey}` }];
@@ -568,6 +571,7 @@ const WEBHOOK_RENEW_CRON = '17 3 * * *';
 const DEDUPE_WINDOW_MS = 49 * 60 * 60 * 1000;
 const DEDUPE_SLOTS = 1024;
 const DEDUPE_WRITE_ATTEMPTS = 3;
+const DEDUPE_SETTLE_MS = 100;
 const DEDUPE_MAX_PER_SLOT = 200;
 
 export {

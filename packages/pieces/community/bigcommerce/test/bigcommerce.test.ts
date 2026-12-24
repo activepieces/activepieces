@@ -531,7 +531,7 @@ describe('dedupeWebhookEvent', () => {
     const { dedupeWebhookEvent } = await import('../src/lib/common/shared-runs');
     const { store } = seenStore();
     for (let id = 1; id <= 3000; id++) {
-      await dedupeWebhookEvent({ store, storeKey: 'k', body: event({ id }), now: t0 });
+      await dedupeWebhookEvent({ store, storeKey: 'k', body: event({ id }), now: t0, settleMs: 0 });
     }
     expect(await dedupeWebhookEvent({ store, storeKey: 'k', body: event({ id: 1 }), now: t0 + 60_000 })).toEqual([]);
   });
@@ -657,7 +657,15 @@ describe('dedupeWebhookEvent', () => {
   it('remembers both of two events written to one slot at once', async () => {
     const { dedupeWebhookEvent } = await import('../src/lib/common/shared-runs');
     const { data, store } = seenStore();
-    const oneSlot = { ...store, get: () => store.get('slot'), put: (_key: string, value: unknown) => store.put('slot', value) };
+    const oneSlot = {
+      ...store,
+      get: async () => {
+        const value = await store.get('slot');
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return value;
+      },
+      put: (_key: string, value: unknown) => store.put('slot', value),
+    };
     await Promise.all([1, 2].map((id) => dedupeWebhookEvent({ store: oneSlot, storeKey: 'k', body: event({ id }), now: t0 })));
     expect(data.get('slot')).toHaveLength(2);
   });
