@@ -50,7 +50,7 @@ export const findDatabaseItemAction = createAction({
   outputSchema: notionFindDatabaseItemActionOutputSchema,
   async run(context) {
     const databaseId = context.propsValue.database_id;
-    const filterFields = context.propsValue.filterDatabaseFields;
+    const filterFields = context.propsValue.filterDatabaseFields ?? {};
 
     const client = notionClient.create({ auth: context.auth });
 

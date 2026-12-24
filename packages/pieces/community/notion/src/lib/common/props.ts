@@ -332,7 +332,7 @@ const CHECKBOX_UPDATE_CHOICES = [
 ];
 
 const CHECKBOX_FILTER_CHOICES = [
-  { label: 'Checked', value: 'checked' },
+  { label: 'Checked', value: true },
   { label: 'Unchecked', value: 'unchecked' },
 ];
 
