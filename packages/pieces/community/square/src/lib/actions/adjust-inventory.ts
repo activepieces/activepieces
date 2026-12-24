@@ -18,12 +18,16 @@ export const adjustInventoryAction = createAction({
     description: 'Adds or removes stock for a variation picked from lists; agents use Adjust Inventory (by ID). A retried step returns the same change instead of repeating the write, and identical calls within one run (for example a loop with the same input) count as one; set Idempotency Key (for example to the loop item) to keep them separate. A new run writes again.',
     idempotent: false,
   },
+  propertyGroups: [
+    { key: 'item', display: 'section', label: 'Item', icon: 'tag', props: ['item', 'variation_id', 'location_id'] },
+    { key: 'change', display: 'section', label: 'Change', icon: 'sliders', props: ['reason', 'quantity'] },
+  ],
   props: {
     item: squareProps.catalogItem({ required: true }),
     variation_id: squareProps.variation({ required: true }),
     location_id: squareProps.location({ required: true }),
     reason: reasonProp(),
-    quantity: Property.ShortText({ displayName: 'Quantity', description: 'How many units to add or remove, for example 5 or 1.5.', required: true }),
+    quantity: Property.ShortText({ displayName: 'Quantity', description: 'Units to add or remove; decimals allowed.', placeholder: '5', required: true }),
     idempotency_key: squareProps.idempotencyKey(),
   },
   outputSchema: squareOutputSchemas.inventoryCounts,
@@ -43,12 +47,13 @@ function reasonProp() {
   return Property.StaticDropdown({
     displayName: 'Reason',
     required: true,
+    display: 'cards',
     defaultValue: 'RECEIVED',
     options: {
       options: [
-        { label: 'Stock received (adds)', value: 'RECEIVED' },
-        { label: 'Sold (removes)', value: 'SOLD' },
-        { label: 'Damaged / waste (removes)', value: 'WASTE' },
+        { label: 'Received', value: 'RECEIVED', description: 'Adds stock', icon: 'inbox' },
+        { label: 'Sold', value: 'SOLD', description: 'Removes stock', icon: 'tag' },
+        { label: 'Waste', value: 'WASTE', description: 'Thrown away', icon: 'trash' },
       ],
     },
   });

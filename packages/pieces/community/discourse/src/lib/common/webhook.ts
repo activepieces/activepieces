@@ -196,9 +196,7 @@ function parseStored(value: unknown): { id: number; secret: string } | undefined
 
 export const discourseWebhook = { enable, disable, receive, verifySignature };
 
-export const WEBHOOK_INSTRUCTIONS = `This trigger creates a webhook in your Discourse forum automatically when the flow is published and removes it when the flow is turned off.
-
-It needs a **global API key created by an admin** (Admin → Advanced → API Keys). Every delivery is checked against the HMAC signature Discourse sends in X-Discourse-Event-Signature.`;
+export const WEBHOOK_INSTRUCTIONS = `Publishing the flow creates a webhook in your forum, and turning the flow off removes it. It needs a global API key with an admin as the API Username (**Admin → Advanced → API Keys**).`;
 
 export type WebhookStore = {
   get: <T>(key: string) => Promise<T | null>;

@@ -8,8 +8,9 @@ vi.mock('@notionhq/client', () => ({
   }),
 }));
 
-import { updatedPage } from '../src/lib/triggers/updated-page';
-import { getPages } from '../src/lib/common';
+import { updatedPageTrigger } from '../src/lib/triggers/updated-page';
+import { notionApi } from '../src/lib/common/api';
+import { notionClient } from '../src/lib/common/client';
 import { AppConnectionType } from '@activepieces/pieces-framework';
 
 const customAuth = {
@@ -71,13 +72,13 @@ describe('Notion Updated Page once the flow is on', () => {
   it('runs for a page edited after turn-on', async () => {
     const ctx = makeContext();
     notionSearch([page('pt_page_a', '2026-12-09T09:00:00.000Z')]);
-    await Reflect.apply(updatedPage.onEnable, undefined, [ctx]);
+    await Reflect.apply(updatedPageTrigger.onEnable, undefined, [ctx]);
 
     notionSearch([
       page('pt_page_b', '2026-12-09T09:10:00.000Z'),
       page('pt_page_a', '2026-12-09T09:00:00.000Z'),
     ]);
-    const items = await Reflect.apply(updatedPage.run, undefined, [ctx]);
+    const items = await Reflect.apply(updatedPageTrigger.run, undefined, [ctx]);
 
     expect(items.map((p: { id: string }) => p.id)).toEqual(['pt_page_b']);
   });
@@ -85,8 +86,8 @@ describe('Notion Updated Page once the flow is on', () => {
   it('sends only the object filter to search', async () => {
     const ctx = makeContext();
     notionSearch([page('pt_page_a', '2026-12-09T09:00:00.000Z')]);
-    await Reflect.apply(updatedPage.onEnable, undefined, [ctx]);
-    await Reflect.apply(updatedPage.run, undefined, [ctx]).catch(
+    await Reflect.apply(updatedPageTrigger.onEnable, undefined, [ctx]);
+    await Reflect.apply(updatedPageTrigger.run, undefined, [ctx]).catch(
       () => undefined
     );
 
@@ -113,7 +114,8 @@ describe('Notion Updated Page once the flow is on', () => {
         : { results: edited.slice(0, 100), has_more: true, next_cursor: 'c2' }
     );
 
-    const pages = await getPages(customAuth, {
+    const pages = await notionApi.listPages({
+      client: notionClient.create({ auth: customAuth }),
       editedAfter: new Date('2026-12-09T09:30:00.000Z'),
     });
 
@@ -129,7 +131,9 @@ describe('Notion Updated Page once the flow is on', () => {
       next_cursor: 'c2',
     });
 
-    const pages = await getPages(customAuth);
+    const pages = await notionApi.listPages({
+      client: notionClient.create({ auth: customAuth }),
+    });
 
     expect(pages).toHaveLength(1);
     expect(search).toHaveBeenCalledTimes(1);

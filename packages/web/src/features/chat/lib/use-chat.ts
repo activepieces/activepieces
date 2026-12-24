@@ -4,6 +4,7 @@ import {
   ActionReceiptEvent,
   BuildPlanEvent,
   AgentAllowedMimeType,
+  agentApprovalRules,
   FileProducedEvent,
   ImageGeneratedEvent,
   AgentConversationStatus,
@@ -97,20 +98,14 @@ function restoreReceiptsIntoStore({
   });
 }
 
-const TOOL_GATES_WITHOUT_A_PIECE = new Set([
-  'ap_send_email',
-  'ap_test_flow',
-  'ap_delete_records',
-  'ap_delete_table',
-  'ap_delete_flow',
-  'ap_manage_fields',
-  'ap_remember',
-  'ap_create_agent',
-  'ap_update_agent',
-  'ap_add_agent_tool',
-  'ap_remove_agent_tool',
-  PLATFORM_TOOLS.write,
-]);
+const TOOL_GATES_WITHOUT_A_PIECE = new Set(
+  agentApprovalRules
+    .toolsThatMayAsk()
+    .filter(
+      (toolName) =>
+        agentApprovalRules.ruleFor(toolName) !== 'byActionClassification',
+    ),
+);
 
 function canAsk(preview: ActionPreviewEvent): boolean {
   return (

@@ -1,9 +1,9 @@
 import { ActivepiecesError, apId, Cursor, ErrorCode, FlowId, isNil, Metadata, PlatformId, ProjectId, SeekPage, spreadIfDefined, tryCatch, tryCatchSync, unique, UserId } from '@activepieces/core-utils'
 import { PieceMetadata } from '@activepieces/pieces-framework'
-import { ApEdition, ApEnvironment, AppConnection, AppConnectionId, AppConnectionOwners, AppConnectionScope, AppConnectionStatus, AppConnectionType, AppConnectionValue, AppConnectionWithoutSensitiveData, ConnectionState, EngineResponse, EngineResponseStatus, ExecuteResolveConnectionIdentifierResponse, ExecuteValidateAuthResponse, MAX_PLATFORM_APP_CONNECTION_OWNERS, OAuth2GrantType, PlatformAppConnectionOwner, PlatformAppConnectionOwnersResponse, PlatformAppConnectionProjectInfo, PlatformAppConnectionsListItem, PlatformRole, UpsertAppConnectionRequestBody, WorkerJobType } from '@activepieces/shared'
+import { ApEdition, ApEnvironment, AppConnection, AppConnectionId, AppConnectionOwners, AppConnectionScope, AppConnectionStatus, AppConnectionType, AppConnectionValue, AppConnectionWithoutSensitiveData, ConnectionState, EngineResponse, EngineResponseStatus, ExecuteResolveConnectionIdentifierResponse, ExecuteValidateAuthResponse, ListPieceConnectionCountsResponse, MAX_PLATFORM_APP_CONNECTION_OWNERS, OAuth2GrantType, PieceConnectionCount, PlatformAppConnectionOwner, PlatformAppConnectionOwnersResponse, PlatformAppConnectionProjectInfo, PlatformAppConnectionsListItem, PlatformRole, UpsertAppConnectionRequestBody, WorkerJobType } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import semver from 'semver'
-import { ArrayContains, FindOperator, FindOptionsWhere, ILike, In } from 'typeorm'
+import { ArrayContains, Brackets, FindOperator, FindOptionsWhere, ILike, In } from 'typeorm'
 import { repoFactory } from '../../core/db/repo-factory'
 import { projectMemberService } from '../../ee/projects/project-members/project-member.service'
 import { containsSecretManagerReference, secretManagersService } from '../../ee/secret-managers/secret-managers.service'
@@ -342,6 +342,7 @@ export const appConnectionService = (log: FastifyBaseLogger) => ({
         pieceNames,
         cursorRequest,
         displayName,
+        nameOrPieceName,
         status,
         limit,
         scope,
@@ -386,6 +387,13 @@ export const appConnectionService = (log: FastifyBaseLogger) => ({
             .where(querySelector)
         if (!isNil(projectIds) && projectIds.length > 0) {
             queryBuilder.andWhere('app_connection."projectIds" && :projectIds::varchar[]', { projectIds })
+        }
+        if (!isNil(nameOrPieceName)) {
+            const search = `%${escapeLikePattern(nameOrPieceName)}%`
+            queryBuilder.andWhere(new Brackets((where) => {
+                where.where('app_connection."displayName" ILIKE :search', { search })
+                    .orWhere('app_connection."pieceName" ILIKE :search', { search })
+            }))
         }
         const { data, cursor } = await paginator.paginate(queryBuilder)
 
@@ -471,7 +479,8 @@ export const appConnectionService = (log: FastifyBaseLogger) => ({
         const service = appConnectionService(log)
         const page = await service.list({
             pieceNames: params.pieceNames,
-            displayName: params.displayName,
+            displayName: undefined,
+            nameOrPieceName: params.displayName,
             status: params.status,
             scope: params.scope,
             platformId: params.platformId,
@@ -517,7 +526,29 @@ export const appConnectionService = (log: FastifyBaseLogger) => ({
         return { data, truncated }
     },
 
+    async countByPieceForPlatform({ platformId }: { platformId: PlatformId }): Promise<ListPieceConnectionCountsResponse> {
+        const rows = await appConnectionsRepo()
+            .createQueryBuilder('app_connection')
+            .where('app_connection.platformId = :platformId', { platformId })
+            .select('app_connection.pieceName', 'pieceName')
+            .addSelect('COUNT(*)', 'total')
+            .addSelect('SUM(CASE WHEN app_connection.status = :errorStatus THEN 1 ELSE 0 END)', 'errorCount')
+            .setParameter('errorStatus', AppConnectionStatus.ERROR)
+            .groupBy('app_connection.pieceName')
+            .getRawMany<{ pieceName: string, total: string | number, errorCount: string | number | null }>()
+        const data: PieceConnectionCount[] = rows.map((row) => ({
+            pieceName: row.pieceName,
+            total: Number(row.total),
+            errorCount: Number(row.errorCount ?? 0),
+        }))
+        return { data }
+    },
+
 })
+
+function escapeLikePattern(value: string): string {
+    return value.replace(/[\\%_]/g, (match) => `\\${match}`)
+}
 
 const fetchProjectsForPlatform = async (projectIds: string[], platformId: string): Promise<Map<string, PlatformAppConnectionProjectInfo>> => {
     if (projectIds.length === 0) {
@@ -938,6 +969,7 @@ type ListParams = {
     cursorRequest: Cursor | null
     scope: AppConnectionScope | undefined
     displayName: string | undefined
+    nameOrPieceName?: string
     status: AppConnectionStatus[] | undefined
     limit: number
     externalIds: string[] | undefined

@@ -79,6 +79,18 @@ describe('Resume links on an embed subdomain', () => {
         const { resumeUrl, publicResumeUrl } = created.json()
         expect(publicResumeUrl).toBe(resumeUrl)
     })
+
+    it('keeps the instance url when the plan no longer includes embedding', async () => {
+        await saveEmbedSubdomain({ status: EmbedSubdomainStatus.ACTIVE })
+        await databaseConnection().getRepository('platform_plan').update({ platformId: ctx.platform.id }, { embeddingEnabled: false })
+        const flowRunId = await saveFlowRun()
+
+        const created = await createWaitpoint({ flowRunId, type: PauseType.WEBHOOK })
+
+        expect(created.statusCode).toBe(StatusCodes.CREATED)
+        const { resumeUrl, publicResumeUrl } = created.json()
+        expect(publicResumeUrl).toBe(resumeUrl)
+    })
 })
 
 async function saveEmbedSubdomain({ status }: { status: EmbedSubdomainStatus }): Promise<string> {

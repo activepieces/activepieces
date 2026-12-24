@@ -74,7 +74,7 @@ function modelDropdown({ displayName = 'Model', description }: { displayName?: s
     displayName,
     description:
       description ??
-      'The kind of record. Type to search, for example "contact" or "sale". Admin users see every model; other users see the common ones.',
+      'The kind of record. Type to search, for example "contact" or "sale".',
     required: true,
     refreshers: [],
     refreshOnSearch: true,
@@ -89,7 +89,7 @@ function recordDropdown({ displayName = 'Record', description }: { displayName?:
   return Property.Dropdown({
     auth: odooAuth,
     displayName,
-    description: description ?? 'The record to use. Type to search by name.',
+    description: description ?? 'Type to search by name.',
     required: true,
     refreshers: ['model'],
     refreshOnSearch: true,

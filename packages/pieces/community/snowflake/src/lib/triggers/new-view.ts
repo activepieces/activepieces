@@ -66,8 +66,7 @@ export const newViewTrigger = createTrigger({
   auth: snowflakeAuth,
   name: 'new_view',
   displayName: 'New View',
-  description:
-    'Triggers when a new view is created in the selected schema. Checked by polling every few minutes.',
+  description: 'Fires when a view is created in the selected schema.',
   classification: 'READ',
   outputSchema: newViewOutputSchema,
   aiMetadata: {

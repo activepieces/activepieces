@@ -69,6 +69,10 @@ export const cloudflareService = (log: FastifyBaseLogger) => ({
     async deleteCustomHostname({ cloudflareId }: { cloudflareId: string }): Promise<void> {
         const { zoneId } = getConfig()
         const deleted = await tryCatch(() => getClient().customHostnames.delete(cloudflareId, { zone_id: zoneId }))
+        if (deleted.error instanceof Cloudflare.NotFoundError) {
+            log.info({ cloudflareId }, 'Cloudflare custom hostname already deleted')
+            return
+        }
         if (deleted.error) {
             log.warn({ cloudflareId, error: deleted.error }, 'Cloudflare deleteCustomHostname failed')
             throw toActivepiecesError(deleted.error, 'delete hostname from Cloudflare')

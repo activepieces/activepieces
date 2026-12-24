@@ -21,8 +21,8 @@ export const deleteTable = createAction({
 		databaseId: databaseIdDropdown,
 		tableId: tableIdDropdown,
 		force: Property.Checkbox({
-			displayName: 'Force Delete (deletes all records)',
-			description: 'Without this, Softr only deletes an empty table.',
+			displayName: 'Force Delete',
+			description: 'Also deletes all its records; otherwise the table must be empty.',
 			required: false,
 			defaultValue: false,
 		}),

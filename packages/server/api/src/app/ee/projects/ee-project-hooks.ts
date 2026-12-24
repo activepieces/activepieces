@@ -48,6 +48,9 @@ const addAlertReceiver = async ({ log, projectId, email }: AddAlertReceiverParam
 }
 
 async function assignDefaultPieceSet({ log, project }: AssignDefaultPieceSetParams): Promise<void> {
+    if (!isNil(project.pieceSetId)) {
+        return
+    }
     const platformPlan = await platformPlanService(log).getOrCreateForPlatform(project.platformId)
     if (!platformPlan.managePiecesEnabled) {
         return
@@ -67,5 +70,5 @@ type AddAlertReceiverParams = {
 
 type AssignDefaultPieceSetParams = {
     log: FastifyBaseLogger
-    project: { id: string, platformId: string }
+    project: { id: string, platformId: string, pieceSetId?: string | null }
 }

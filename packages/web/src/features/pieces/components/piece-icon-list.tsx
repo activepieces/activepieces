@@ -41,12 +41,14 @@ export function PieceIconList({
   size,
   className,
   excludeCore = false,
+  skipProjectFilter = false,
 }: {
   trigger: FlowTrigger;
   maxNumberOfIconsToShow: number;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'xxl';
   className?: string;
   excludeCore?: boolean;
+  skipProjectFilter?: boolean;
 }) {
   const steps = flowStructureUtil.getAllSteps(trigger);
 
@@ -57,6 +59,7 @@ export function PieceIconList({
 
   const { summaries } = piecesHooks.usePieceSummariesByNames({
     names: pieceNames,
+    skipProjectFilter,
   });
 
   const stepsMetadata: StepMetadata[] = useMemo(() => {

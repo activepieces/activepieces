@@ -7,18 +7,19 @@ export const crawlCrawlApi = createAction({
   name: 'crawl_crawl',
   classification: 'SEARCH',
   displayName: 'Crawl Data from All Pages',
-  description: 'Crawls a website and its linked pages to extract comprehensive data.',
+  description: 'Crawl a website from one URL and get the content of each page.',
   audience: 'both',
   aiMetadata: { description: 'Crawls a website starting from the given URL, following linked subpages up to a configurable page limit, and returns the extracted content from all visited pages. Choose this when you need data across multiple pages of a site rather than a single page (use the scrape action for one page). Requires a starting URL and a subpage limit; read-only and idempotent with no side effects.', idempotent: true },
   props: {
     url: Property.ShortText({
-      displayName: 'URL to Crawl',
-      description: 'The URL of the webpage to crawl.',
+      displayName: 'Start URL',
+      description: "The crawl starts here and follows the page's links.",
+      placeholder: 'https://example.com',
       required: true,
     }),
     limit: Property.Number({
-      displayName: 'Limit',
-      description: 'Number Of Subpages',
+      displayName: 'Page Limit',
+      description: 'Maximum number of pages to crawl.',
       required: true,
       defaultValue: 5,
     })

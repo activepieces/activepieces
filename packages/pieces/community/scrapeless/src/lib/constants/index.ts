@@ -1,33 +1,33 @@
 export const googleTrendsDataTypeOptions = [
   {
-    label: 'Auto complete',
+    label: 'Autocomplete',
     value: 'autocomplete',
   },
   {
-    label: 'Interest over time',
+    label: 'Interest Over Time',
     value: 'interest_over_time',
   },
   {
-    label: 'Compared breakdown by region',
+    label: 'Compared Breakdown by Region',
     value: 'compared_breakdown_by_region',
   },
   {
-    label: 'Interest by region',
+    label: 'Interest by Region',
     value: 'interest_by_subregion',
   },
   {
-    label: 'Related queries',
+    label: 'Related Queries',
     value: 'related_queries',
   },
   {
-    label: 'Related topics',
+    label: 'Related Topics',
     value: 'related_topics',
   },
 ];
 
 export const proxyCountryOptions = [
   {
-    label: 'World Wide',
+    label: 'Anywhere',
     value: 'ANY',
   },
   {
@@ -39,6 +39,54 @@ export const proxyCountryOptions = [
     value: 'DZ',
   },
   {
+    label: 'Angola',
+    value: 'AO',
+  },
+  {
+    label: 'Argentina',
+    value: 'AR',
+  },
+  {
+    label: 'Armenia',
+    value: 'AM',
+  },
+  {
+    label: 'Aruba',
+    value: 'AW',
+  },
+  {
+    label: 'Australia',
+    value: 'AU',
+  },
+  {
+    label: 'Austria',
+    value: 'AT',
+  },
+  {
+    label: 'Azerbaijan',
+    value: 'AZ',
+  },
+  {
+    label: 'Bahamas',
+    value: 'BS',
+  },
+  {
+    label: 'Bahrain',
+    value: 'BH',
+  },
+  {
+    label: 'Bangladesh',
+    value: 'BD',
+  },
+  {
+    label: 'Belarus',
+    value: 'BY',
+  },
+  {
+    label: 'Belgium',
+    value: 'BE',
+  },
+  {
     label: 'Bhutan',
     value: 'BT',
   },
@@ -47,203 +95,111 @@ export const proxyCountryOptions = [
     value: 'BO',
   },
   {
-    label: 'Austria',
-    value: 'AT',
+    label: 'Bosnia and Herzegovina',
+    value: 'BA',
   },
   {
-    label: 'Bahrain',
-    value: 'BH',
-  },
-  {
-    label: 'Argentina',
-    value: 'AR',
-  },
-  {
-    label: 'Azerbaijan',
-    value: 'AZ',
-  },
-  {
-    label: 'Cyprus',
-    value: 'CY',
-  },
-  {
-    label: 'Burundi',
-    value: 'BI',
-  },
-  {
-    label: 'Cameroon',
-    value: 'CM',
-  },
-  {
-    label: 'Croatia',
-    value: 'HR',
-  },
-  {
-    label: 'Dominican Republic',
-    value: 'DO',
-  },
-  {
-    label: 'Australia',
-    value: 'AU',
-  },
-  {
-    label: 'Belarus',
-    value: 'BY',
-  },
-  {
-    label: 'Angola',
-    value: 'AO',
+    label: 'Brazil',
+    value: 'BR',
   },
   {
     label: 'Bulgaria',
     value: 'BG',
   },
   {
-    label: 'Democratic Republic of the Congo',
-    value: 'CD',
+    label: 'Burkina Faso',
+    value: 'BF',
   },
   {
-    label: 'Aruba',
-    value: 'AW',
-  },
-  {
-    label: 'Armenia',
-    value: 'AM',
-  },
-  {
-    label: 'Bangladesh',
-    value: 'BD',
-  },
-  {
-    label: 'Belgium',
-    value: 'BE',
+    label: 'Burundi',
+    value: 'BI',
   },
   {
     label: 'Cambodia',
     value: 'KH',
   },
   {
-    label: 'Czech Republic',
-    value: 'CZ',
-  },
-  {
-    label: 'Denmark',
-    value: 'DK',
-  },
-  {
-    label: 'Burkina Faso',
-    value: 'BF',
+    label: 'Cameroon',
+    value: 'CM',
   },
   {
     label: 'Canada',
     value: 'CA',
   },
   {
-    label: 'Cuba',
-    value: 'CU',
+    label: 'Chile',
+    value: 'CL',
   },
   {
     label: 'China',
     value: 'CN',
   },
   {
-    label: 'Gambia The',
-    value: 'GM',
-  },
-  {
-    label: 'Georgia',
-    value: 'GE',
-  },
-  {
-    label: 'Chile',
-    value: 'CL',
+    label: 'Colombia',
+    value: 'CO',
   },
   {
     label: 'Congo',
     value: 'CG',
   },
   {
-    label: "Cote D'Ivoire (Ivory Coast)",
-    value: 'CI',
-  },
-  {
-    label: 'Gabon',
-    value: 'GA',
-  },
-  {
-    label: 'Colombia',
-    value: 'CO',
-  },
-  {
     label: 'Costa Rica',
     value: 'CR',
   },
   {
-    label: 'Indonesia',
-    value: 'ID',
+    label: "Côte d'Ivoire",
+    value: 'CI',
   },
   {
-    label: 'French Polynesia',
-    value: 'PF',
+    label: 'Croatia',
+    value: 'HR',
   },
   {
-    label: 'Luxembourg',
-    value: 'LU',
+    label: 'Cuba',
+    value: 'CU',
   },
   {
-    label: 'Malta',
-    value: 'MT',
+    label: 'Cyprus',
+    value: 'CY',
   },
   {
-    label: 'Mali',
-    value: 'ML',
+    label: 'Czech Republic',
+    value: 'CZ',
   },
   {
-    label: 'Mexico',
-    value: 'MX',
+    label: 'Democratic Republic of the Congo',
+    value: 'CD',
   },
   {
-    label: 'Mauritius',
-    value: 'MU',
+    label: 'Denmark',
+    value: 'DK',
   },
   {
-    label: 'Madagascar',
-    value: 'MG',
+    label: 'Dominican Republic',
+    value: 'DO',
   },
   {
-    label: 'Malawi',
-    value: 'MW',
+    label: 'Ecuador',
+    value: 'EC',
   },
   {
-    label: 'Montenegro',
-    value: 'ME',
+    label: 'Egypt',
+    value: 'EG',
   },
   {
-    label: 'Netherlands',
-    value: 'NL',
+    label: 'El Salvador',
+    value: 'SV',
   },
   {
-    label: 'Macau S.A.R.',
-    value: 'MO',
+    label: 'Estonia',
+    value: 'EE',
   },
   {
-    label: 'Moldova',
-    value: 'MD',
+    label: 'Ethiopia',
+    value: 'ET',
   },
   {
-    label: 'Malaysia',
-    value: 'MY',
-  },
-  {
-    label: 'Mongolia',
-    value: 'MN',
-  },
-  {
-    label: 'Man (Isle of)',
-    value: 'IM',
-  },
-  {
-    label: 'Fiji Islands',
+    label: 'Fiji',
     value: 'FJ',
   },
   {
@@ -255,140 +211,20 @@ export const proxyCountryOptions = [
     value: 'FR',
   },
   {
-    label: 'India',
-    value: 'IN',
+    label: 'French Polynesia',
+    value: 'PF',
   },
   {
-    label: 'Iceland',
-    value: 'IS',
+    label: 'Gabon',
+    value: 'GA',
   },
   {
-    label: 'North Macedonia',
-    value: 'MK',
+    label: 'Gambia',
+    value: 'GM',
   },
   {
-    label: 'New Zealand',
-    value: 'NZ',
-  },
-  {
-    label: 'Nicaragua',
-    value: 'NI',
-  },
-  {
-    label: 'Norway',
-    value: 'NO',
-  },
-  {
-    label: 'Haiti',
-    value: 'HT',
-  },
-  {
-    label: 'Honduras',
-    value: 'HN',
-  },
-  {
-    label: 'Hungary',
-    value: 'HU',
-  },
-  {
-    label: 'Guyana',
-    value: 'GY',
-  },
-  {
-    label: 'Hong Kong S.A.R.',
-    value: 'HK',
-  },
-  {
-    label: 'Nigeria',
-    value: 'NG',
-  },
-  {
-    label: 'Oman',
-    value: 'OM',
-  },
-  {
-    label: 'Peru',
-    value: 'PE',
-  },
-  {
-    label: 'Pakistan',
-    value: 'PK',
-  },
-  {
-    label: 'Palestinian Territory Occupied',
-    value: 'PS',
-  },
-  {
-    label: 'Papua new Guinea',
-    value: 'PG',
-  },
-  {
-    label: 'Poland',
-    value: 'PL',
-  },
-  {
-    label: 'Paraguay',
-    value: 'PY',
-  },
-  {
-    label: 'Panama',
-    value: 'PA',
-  },
-  {
-    label: 'Philippines',
-    value: 'PH',
-  },
-  {
-    label: 'Ethiopia',
-    value: 'ET',
-  },
-  {
-    label: 'Guatemala',
-    value: 'GT',
-  },
-  {
-    label: 'Greece',
-    value: 'GR',
-  },
-  {
-    label: 'Guinea-Bissau',
-    value: 'GW',
-  },
-  {
-    label: 'Estonia',
-    value: 'EE',
-  },
-  {
-    label: 'Guinea',
-    value: 'GN',
-  },
-  {
-    label: 'Saudi Arabia',
-    value: 'SA',
-  },
-  {
-    label: 'Serbia',
-    value: 'RS',
-  },
-  {
-    label: 'The Bahamas',
-    value: 'BS',
-  },
-  {
-    label: 'Ecuador',
-    value: 'EC',
-  },
-  {
-    label: 'Grenada',
-    value: 'GD',
-  },
-  {
-    label: 'Bosnia and Herzegovina',
-    value: 'BA',
-  },
-  {
-    label: 'Brazil',
-    value: 'BR',
+    label: 'Georgia',
+    value: 'GE',
   },
   {
     label: 'Germany',
@@ -399,40 +235,304 @@ export const proxyCountryOptions = [
     value: 'GH',
   },
   {
+    label: 'Gibraltar',
+    value: 'GI',
+  },
+  {
+    label: 'Greece',
+    value: 'GR',
+  },
+  {
+    label: 'Grenada',
+    value: 'GD',
+  },
+  {
+    label: 'Guatemala',
+    value: 'GT',
+  },
+  {
+    label: 'Guinea',
+    value: 'GN',
+  },
+  {
+    label: 'Guinea-Bissau',
+    value: 'GW',
+  },
+  {
+    label: 'Guyana',
+    value: 'GY',
+  },
+  {
+    label: 'Haiti',
+    value: 'HT',
+  },
+  {
+    label: 'Honduras',
+    value: 'HN',
+  },
+  {
+    label: 'Hong Kong',
+    value: 'HK',
+  },
+  {
+    label: 'Hungary',
+    value: 'HU',
+  },
+  {
+    label: 'Iceland',
+    value: 'IS',
+  },
+  {
+    label: 'India',
+    value: 'IN',
+  },
+  {
+    label: 'Indonesia',
+    value: 'ID',
+  },
+  {
+    label: 'Ireland',
+    value: 'IE',
+  },
+  {
+    label: 'Isle of Man',
+    value: 'IM',
+  },
+  {
+    label: 'Israel',
+    value: 'IL',
+  },
+  {
+    label: 'Italy',
+    value: 'IT',
+  },
+  {
+    label: 'Jamaica',
+    value: 'JM',
+  },
+  {
+    label: 'Japan',
+    value: 'JP',
+  },
+  {
+    label: 'Jersey',
+    value: 'JE',
+  },
+  {
+    label: 'Jordan',
+    value: 'JO',
+  },
+  {
+    label: 'Kazakhstan',
+    value: 'KZ',
+  },
+  {
+    label: 'Kenya',
+    value: 'KE',
+  },
+  {
+    label: 'Kuwait',
+    value: 'KW',
+  },
+  {
+    label: 'Kyrgyzstan',
+    value: 'KG',
+  },
+  {
+    label: 'Latvia',
+    value: 'LV',
+  },
+  {
+    label: 'Lebanon',
+    value: 'LB',
+  },
+  {
+    label: 'Lesotho',
+    value: 'LS',
+  },
+  {
+    label: 'Libya',
+    value: 'LY',
+  },
+  {
+    label: 'Lithuania',
+    value: 'LT',
+  },
+  {
+    label: 'Luxembourg',
+    value: 'LU',
+  },
+  {
+    label: 'Macau',
+    value: 'MO',
+  },
+  {
+    label: 'Madagascar',
+    value: 'MG',
+  },
+  {
+    label: 'Malawi',
+    value: 'MW',
+  },
+  {
+    label: 'Malaysia',
+    value: 'MY',
+  },
+  {
+    label: 'Mali',
+    value: 'ML',
+  },
+  {
+    label: 'Malta',
+    value: 'MT',
+  },
+  {
+    label: 'Mauritius',
+    value: 'MU',
+  },
+  {
+    label: 'Mexico',
+    value: 'MX',
+  },
+  {
+    label: 'Moldova',
+    value: 'MD',
+  },
+  {
+    label: 'Mongolia',
+    value: 'MN',
+  },
+  {
+    label: 'Montenegro',
+    value: 'ME',
+  },
+  {
+    label: 'Morocco',
+    value: 'MA',
+  },
+  {
+    label: 'Mozambique',
+    value: 'MZ',
+  },
+  {
+    label: 'Myanmar',
+    value: 'MM',
+  },
+  {
+    label: 'Namibia',
+    value: 'NA',
+  },
+  {
+    label: 'Nepal',
+    value: 'NP',
+  },
+  {
+    label: 'Netherlands',
+    value: 'NL',
+  },
+  {
+    label: 'New Zealand',
+    value: 'NZ',
+  },
+  {
+    label: 'Nicaragua',
+    value: 'NI',
+  },
+  {
+    label: 'Nigeria',
+    value: 'NG',
+  },
+  {
+    label: 'North Macedonia',
+    value: 'MK',
+  },
+  {
+    label: 'Norway',
+    value: 'NO',
+  },
+  {
+    label: 'Oman',
+    value: 'OM',
+  },
+  {
+    label: 'Pakistan',
+    value: 'PK',
+  },
+  {
+    label: 'Palestine',
+    value: 'PS',
+  },
+  {
+    label: 'Panama',
+    value: 'PA',
+  },
+  {
+    label: 'Papua New Guinea',
+    value: 'PG',
+  },
+  {
+    label: 'Paraguay',
+    value: 'PY',
+  },
+  {
+    label: 'Peru',
+    value: 'PE',
+  },
+  {
+    label: 'Philippines',
+    value: 'PH',
+  },
+  {
+    label: 'Poland',
+    value: 'PL',
+  },
+  {
+    label: 'Portugal',
+    value: 'PT',
+  },
+  {
+    label: 'Puerto Rico',
+    value: 'PR',
+  },
+  {
+    label: 'Qatar',
+    value: 'QA',
+  },
+  {
+    label: 'Reunion',
+    value: 'RE',
+  },
+  {
+    label: 'Romania',
+    value: 'RO',
+  },
+  {
+    label: 'Russia',
+    value: 'RU',
+  },
+  {
     label: 'Rwanda',
     value: 'RW',
+  },
+  {
+    label: 'Saint Vincent and the Grenadines',
+    value: 'VC',
+  },
+  {
+    label: 'Saudi Arabia',
+    value: 'SA',
   },
   {
     label: 'Senegal',
     value: 'SN',
   },
   {
-    label: 'Thailand',
-    value: 'TH',
+    label: 'Serbia',
+    value: 'RS',
   },
   {
-    label: 'Tajikistan',
-    value: 'TJ',
-  },
-  {
-    label: 'Tanzania',
-    value: 'TZ',
-  },
-  {
-    label: 'Egypt',
-    value: 'EG',
-  },
-  {
-    label: 'El Salvador',
-    value: 'SV',
-  },
-  {
-    label: 'Gibraltar',
-    value: 'GI',
-  },
-  {
-    label: 'Saint Vincent And The Grenadines',
-    value: 'VC',
+    label: 'Singapore',
+    value: 'SG',
   },
   {
     label: 'Slovakia',
@@ -443,7 +543,63 @@ export const proxyCountryOptions = [
     value: 'SI',
   },
   {
-    label: 'Trinidad And Tobago',
+    label: 'Somalia',
+    value: 'SO',
+  },
+  {
+    label: 'South Africa',
+    value: 'ZA',
+  },
+  {
+    label: 'South Korea',
+    value: 'KR',
+  },
+  {
+    label: 'Spain',
+    value: 'ES',
+  },
+  {
+    label: 'Sri Lanka',
+    value: 'LK',
+  },
+  {
+    label: 'Sudan',
+    value: 'SD',
+  },
+  {
+    label: 'Suriname',
+    value: 'SR',
+  },
+  {
+    label: 'Sweden',
+    value: 'SE',
+  },
+  {
+    label: 'Switzerland',
+    value: 'CH',
+  },
+  {
+    label: 'Taiwan',
+    value: 'TW',
+  },
+  {
+    label: 'Tajikistan',
+    value: 'TJ',
+  },
+  {
+    label: 'Tanzania',
+    value: 'TZ',
+  },
+  {
+    label: 'Thailand',
+    value: 'TH',
+  },
+  {
+    label: 'Togo',
+    value: 'TG',
+  },
+  {
+    label: 'Trinidad and Tobago',
     value: 'TT',
   },
   {
@@ -455,32 +611,20 @@ export const proxyCountryOptions = [
     value: 'TR',
   },
   {
+    label: 'Turks and Caicos Islands',
+    value: 'TC',
+  },
+  {
+    label: 'U.S. Virgin Islands',
+    value: 'VI',
+  },
+  {
     label: 'Uganda',
     value: 'UG',
   },
   {
-    label: 'Turks And Caicos Islands',
-    value: 'TC',
-  },
-  {
     label: 'Ukraine',
     value: 'UA',
-  },
-  {
-    label: 'Togo',
-    value: 'TG',
-  },
-  {
-    label: 'United States',
-    value: 'US',
-  },
-  {
-    label: 'Portugal',
-    value: 'PT',
-  },
-  {
-    label: 'Puerto Rico',
-    value: 'PR',
   },
   {
     label: 'United Arab Emirates',
@@ -491,179 +635,35 @@ export const proxyCountryOptions = [
     value: 'GB',
   },
   {
-    label: 'Vietnam',
-    value: 'VN',
-  },
-  {
-    label: 'Kazakhstan',
-    value: 'KZ',
-  },
-  {
-    label: 'Israel',
-    value: 'IL',
-  },
-  {
-    label: 'Jamaica',
-    value: 'JM',
-  },
-  {
-    label: 'Virgin Islands (US)',
-    value: 'VI',
-  },
-  {
-    label: 'Kyrgyzstan',
-    value: 'KG',
-  },
-  {
-    label: 'Latvia',
-    value: 'LV',
-  },
-  {
-    label: 'Nepal',
-    value: 'NP',
-  },
-  {
-    label: 'Zambia',
-    value: 'ZM',
-  },
-  {
-    label: 'Libya',
-    value: 'LY',
-  },
-  {
-    label: 'Namibia',
-    value: 'NA',
-  },
-  {
-    label: 'Reunion',
-    value: 'RE',
-  },
-  {
-    label: 'Qatar',
-    value: 'QA',
-  },
-  {
-    label: 'Russia',
-    value: 'RU',
-  },
-  {
-    label: 'Jersey',
-    value: 'JE',
-  },
-  {
-    label: 'Kuwait',
-    value: 'KW',
-  },
-  {
-    label: 'Lithuania',
-    value: 'LT',
-  },
-  {
-    label: 'Morocco',
-    value: 'MA',
-  },
-  {
-    label: 'Ireland',
-    value: 'IE',
-  },
-  {
-    label: 'Italy',
-    value: 'IT',
-  },
-  {
-    label: 'Myanmar',
-    value: 'MM',
-  },
-  {
-    label: 'Zimbabwe',
-    value: 'ZW',
-  },
-  {
-    label: 'Lesotho',
-    value: 'LS',
-  },
-  {
-    label: 'Yemen',
-    value: 'YE',
-  },
-  {
-    label: 'Romania',
-    value: 'RO',
-  },
-  {
-    label: 'Mozambique',
-    value: 'MZ',
-  },
-  {
-    label: 'Japan',
-    value: 'JP',
-  },
-  {
-    label: 'Jordan',
-    value: 'JO',
-  },
-  {
-    label: 'Kenya',
-    value: 'KE',
-  },
-  {
-    label: 'Venezuela',
-    value: 'VE',
-  },
-  {
-    label: 'Uzbekistan',
-    value: 'UZ',
+    label: 'United States',
+    value: 'US',
   },
   {
     label: 'Uruguay',
     value: 'UY',
   },
   {
-    label: 'Sri Lanka',
-    value: 'LK',
+    label: 'Uzbekistan',
+    value: 'UZ',
   },
   {
-    label: 'Sudan',
-    value: 'SD',
+    label: 'Venezuela',
+    value: 'VE',
   },
   {
-    label: 'Switzerland',
-    value: 'CH',
+    label: 'Vietnam',
+    value: 'VN',
   },
   {
-    label: 'South Korea',
-    value: 'KR',
+    label: 'Yemen',
+    value: 'YE',
   },
   {
-    label: 'Suriname',
-    value: 'SR',
+    label: 'Zambia',
+    value: 'ZM',
   },
   {
-    label: 'South Africa',
-    value: 'ZA',
-  },
-  {
-    label: 'Spain',
-    value: 'ES',
-  },
-  {
-    label: 'Taiwan',
-    value: 'TW',
-  },
-  {
-    label: 'Sweden',
-    value: 'SE',
-  },
-  {
-    label: 'Somalia',
-    value: 'SO',
-  },
-  {
-    label: 'Lebanon',
-    value: 'LB',
-  },
-  {
-    label: 'Singapore',
-    value: 'SG',
+    label: 'Zimbabwe',
+    value: 'ZW',
   },
 ];
