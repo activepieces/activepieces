@@ -36,12 +36,15 @@ export const updateDatabaseItemAction = createAction({
     columns_to_clear: Property.Array({
       displayName: 'Columns to Clear',
       description:
-        'Names of columns to empty, e.g. Due, Estimate. A status column goes back to its default option and a checkbox is unchecked. Overrides any value given for the same column in Properties.',
+        'Names of columns to empty, e.g. Due, Estimate. A status column goes back to its default option, a checkbox is unchecked and a verification goes back to unverified. Overrides any value given for the same column in Properties.',
       required: false,
     }),
   },
   async run(context) {
-    const { item_id, properties } = context.propsValue;
+    const { item_id } = context.propsValue;
+    const properties = notionUtils.isEmptyObject(context.propsValue.properties)
+      ? undefined
+      : context.propsValue.properties;
     const columnsToClear = notionUtils.toNameList({
       value: context.propsValue.columns_to_clear,
     });
@@ -63,7 +66,7 @@ export const updateDatabaseItemAction = createAction({
       columnsToClear.length === 0
     ) {
       throw new Error(
-        'Provide Properties to set or Columns to Clear — nothing to update.'
+        'Nothing to update: give non-empty Properties to set, or column names in Columns to Clear. A value set to null in Properties arrives empty, so list columns to empty in Columns to Clear.'
       );
     }
 
@@ -86,6 +89,9 @@ export const updateDatabaseItemAction = createAction({
         item: response,
       };
     } catch (error) {
+      if (notionClient.isExpiredAuth({ error })) {
+        throw new Error(notionClient.expiredAuthMessage);
+      }
       const { message, code, status } = notionClient.parseError({ error });
       if (
         code === 'validation_error' ||
@@ -96,11 +102,7 @@ export const updateDatabaseItemAction = createAction({
           `Notion rejected the update (validation error): ${message}. Check that property names and value shapes match the database schema — run notion_get_database to confirm.`
         );
       }
-      if (
-        message?.includes('permissions') ||
-        message?.includes('unauthorized') ||
-        code === 'unauthorized'
-      ) {
+      if (notionClient.isForbidden({ error })) {
         throw new Error(
           'Unable to update item: the integration may lack "update content" capability, or the page is not shared with the integration.'
         );
@@ -127,17 +129,18 @@ async function buildClears({
   const page = await client.pages.retrieve({ page_id: itemId });
   const columns = 'properties' in page ? page.properties : {};
   return Object.fromEntries(
-    columnsToClear.map((name) => {
-      const type = columns[name]?.type;
-      if (!type) {
-        throw new Error(
-          `The column "${name}" is not on this item. Run notion_get_database to see column names.`
-        );
-      }
+    columnsToClear.map((requested) => {
+      const name = notionUtils.resolveColumnName({
+        name: requested,
+        columns: Object.keys(columns),
+      });
+      const type = columns[name].type;
       const empty = emptyValueFor({ type });
       if (empty === undefined) {
         throw new Error(
-          `The column "${name}" (${type}) can't be cleared: Notion computes its value.`
+          READ_ONLY_TYPES.includes(type)
+            ? `The column "${name}" (${type}) is read-only in Notion and can't be cleared.`
+            : `The column "${name}" (${type}) can't be cleared by this step.`
         );
       }
       return [name, { [type]: empty }];
@@ -154,7 +157,10 @@ function emptyValueFor({ type }: { type: string }): unknown {
     case 'url':
     case 'email':
     case 'phone_number':
+    case 'place':
       return null;
+    case 'verification':
+      return { state: 'unverified' };
     case 'title':
     case 'rich_text':
     case 'people':
@@ -168,3 +174,14 @@ function emptyValueFor({ type }: { type: string }): unknown {
       return undefined;
   }
 }
+
+const READ_ONLY_TYPES = [
+  'formula',
+  'rollup',
+  'created_time',
+  'created_by',
+  'last_edited_time',
+  'last_edited_by',
+  'unique_id',
+  'button',
+];

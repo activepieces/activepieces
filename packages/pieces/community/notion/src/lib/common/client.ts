@@ -65,12 +65,30 @@ function parseError({ error }: { error: unknown }): NotionError {
   };
 }
 
+function isExpiredAuth({ error }: { error: unknown }): boolean {
+  const { status, code } = parseError({ error });
+  return status === 401 || code === 'unauthorized';
+}
+
+function isForbidden({ error }: { error: unknown }): boolean {
+  const { status, code, message } = parseError({ error });
+  return (
+    status === 403 ||
+    code === 'restricted_resource' ||
+    (message?.includes('permissions') ?? false)
+  );
+}
+
 export const notionClient = {
   baseUrl,
   getToken,
   create,
   getBotUser,
   parseError,
+  isExpiredAuth,
+  isForbidden,
+  expiredAuthMessage:
+    'Notion rejected the connection (401). Reconnect Notion in Connections and try again.',
 };
 
 const NOTION_VERSION = '2022-02-22';

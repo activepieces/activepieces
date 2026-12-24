@@ -530,9 +530,41 @@ function toNotionDate(value: unknown): unknown {
 function toNameList({ value }: { value: unknown }): string[] {
   return Array.isArray(value)
     ? value.flatMap((name) =>
-        typeof name === 'string' && name.trim() !== '' ? [name.trim()] : []
+        typeof name === 'string' && name.trim() !== '' ? [name] : []
       )
     : [];
+}
+
+function resolveColumnName({
+  name,
+  columns,
+}: {
+  name: string;
+  columns: string[];
+}): string {
+  if (columns.includes(name)) {
+    return name;
+  }
+  const trimmedMatches = columns.filter(
+    (column) => column.trim() === name.trim()
+  );
+  if (trimmedMatches.length === 1) {
+    return trimmedMatches[0];
+  }
+  throw new Error(
+    `The column "${name}" is not in this database. Its columns are: ${columns
+      .map((column) => `"${column}"`)
+      .join(', ')}.`
+  );
+}
+
+function isEmptyObject(value: unknown): boolean {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.keys(value).length === 0
+  );
 }
 
 function withBlockText({
@@ -563,6 +595,8 @@ function getBlockText(block: NotionBlockWithChildren): string {
 
 export const notionUtils = {
   toNameList,
+  resolveColumnName,
+  isEmptyObject,
   toNotionProperties,
   withBlockText,
   richTextToPlain,
