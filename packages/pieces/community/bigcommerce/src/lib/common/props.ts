@@ -5,8 +5,8 @@ import { bigcommerceAuth } from './auth';
 
 const MAX_DROPDOWN_PAGES = 20;
 const PARALLEL_PAGES = 5;
-const PAGE_TIMEOUT_MS = 7_000;
-const RETRY_TIMEOUT_MS = 4_000;
+const PAGE_TIMEOUT_MS = 10_000;
+const LIST_BUDGET_MS = 50_000;
 const RETRY_DELAY_MS = 1_000;
 
 async function loadCustomerOptions({
@@ -14,23 +14,24 @@ async function loadCustomerOptions({
 }: {
   auth: { storeHash: string; accessToken: string };
 }) {
-  const loadPage = ({ page, timeoutMs }: { page: number; timeoutMs: number }) =>
+  const deadline = Date.now() + LIST_BUDGET_MS;
+  const loadPage = (page: number) =>
     bigCommerceApiService.fetchCustomers({
       auth,
       query: { limit: MAX_PAGE_SIZE, page, sort: 'last_name:asc' },
-      timeoutMs,
+      timeoutMs: Math.min(PAGE_TIMEOUT_MS, Math.max(1, Math.ceil((deadline - Date.now()) / 1_000)) * 1_000),
     });
   const loadPageWithRetry = async (page: number) => {
     try {
-      return await loadPage({ page, timeoutMs: PAGE_TIMEOUT_MS });
+      return await loadPage(page);
     } catch (err) {
       const isWorthRetrying = err instanceof BigCommerceError && (err.status === 0 || err.status === 429 || err.status >= 500);
       if (!isWorthRetrying) throw err;
       await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
-      return await loadPage({ page, timeoutMs: RETRY_TIMEOUT_MS });
+      return await loadPage(page);
     }
   };
-  const first = await loadPage({ page: 1, timeoutMs: PAGE_TIMEOUT_MS });
+  const first = await loadPageWithRetry(1);
   const totalPages = first.meta?.pagination?.total_pages ?? 1;
   const customers = [...first.data];
   const lastPage = Math.min(totalPages, MAX_DROPDOWN_PAGES);
@@ -40,7 +41,8 @@ async function loadCustomerOptions({
     customers.push(...results.flatMap((result) => result.data));
   }
   const options = customers.map(toCustomerOption).filter((option) => option !== null);
-  return { options, truncated: totalPages > MAX_DROPDOWN_PAGES };
+  const uniqueOptions = [...new Map(options.map((option) => [option.value, option])).values()];
+  return { options: uniqueOptions, truncated: totalPages > MAX_DROPDOWN_PAGES };
 }
 
 function toCustomerOption(user: BigCommerceRecord): { label: string; value: number } | null {

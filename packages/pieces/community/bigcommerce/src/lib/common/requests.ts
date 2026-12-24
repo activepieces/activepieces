@@ -99,7 +99,7 @@ function toBigCommerceError({
     });
   }
   const detail = networkErrorText({ err, timeoutMs });
-  const mayHaveApplied = method !== HttpMethod.GET && !NEVER_SENT_CODES.includes(networkCauseCode(err));
+  const mayHaveApplied = method !== HttpMethod.GET && !wasNeverSent(err);
   return new BigCommerceError({
     message: `BigCommerce ${operation} could not be completed: ${withoutFinalStop(detail)}${mayHaveApplied ? MAY_HAVE_APPLIED : ''}`,
     status: 0,
@@ -109,7 +109,7 @@ function toBigCommerceError({
 
 function markupErrorText(status: number): string {
   if (status === 404) return 'no BigCommerce store answered for this Store Hash. Check the Store Hash in the connection';
-  if (status === 401 || status === 403) return 'BigCommerce refused the access. Check the Access Token and its scopes';
+  if (status === 401 || status === 403) return 'BigCommerce refused the Access Token, or the token misses a scope';
   if (status === 429 || status >= 500) return 'BigCommerce answered with a web page instead of data. Try again later';
   return 'BigCommerce refused the request and gave no reason. Check the values sent';
 }
@@ -117,6 +117,14 @@ function markupErrorText(status: number): string {
 function networkCauseCode(err: unknown): string {
   const cause = err instanceof Error ? err.cause : undefined;
   return isRecord(cause) && typeof cause['code'] === 'string' ? cause['code'] : '';
+}
+
+function wasNeverSent(err: unknown): boolean {
+  if (NEVER_SENT_CODES.includes(networkCauseCode(err))) return true;
+  const cause = err instanceof Error ? err.cause : undefined;
+  if (!isRecord(cause)) return false;
+  const attempts = Array.isArray(cause['errors']) && cause['errors'].length > 0 ? cause['errors'] : [cause];
+  return attempts.every((attempt) => isRecord(attempt) && attempt['syscall'] === 'connect');
 }
 
 function networkErrorText({ err, timeoutMs }: { err: unknown; timeoutMs: number }): string {
@@ -621,8 +629,6 @@ const NEVER_SENT_CODES = [
   'ENOTFOUND',
   'EAI_AGAIN',
   'ECONNREFUSED',
-  'ENETUNREACH',
-  'EHOSTUNREACH',
   'UND_ERR_CONNECT_TIMEOUT',
 ];
 const MAY_HAVE_APPLIED = '. The change may still have been applied, check the store before retrying.';

@@ -280,18 +280,20 @@ async function findDuplicateAddress({
   customerId: number;
   address: AddressInput;
 }): Promise<BigCommerceRecord> {
-  const { matches, complete } = await scanAddresses({
-    auth,
-    customerId,
-    isMatch: (stored) =>
-      isSameAddress({ stored, input: address }) && phoneDigits(stored['phone']) === phoneDigits(address.phone),
-  });
+  const phone = phoneDigits(address.phone);
   const differences = (stored: BigCommerceRecord) =>
+    (phone !== '' || sameText({ stored: stored['phone'], input: address.phone }) ? 0 : 8) +
     (normalText(stored['company']) === '' ? 0 : 4) +
     (sameText({ stored: stored['state_or_province'], input: address.state_or_province }) ? 0 : 2) +
     (normalText(stored['address_type']) === 'commercial' ? 1 : 0);
+  const { matches, complete } = await scanAddresses({
+    auth,
+    customerId,
+    isMatch: (stored) => isSameAddress({ stored, input: address }) && phoneDigits(stored['phone']) === phone,
+    isEnough: (stored) => differences(stored) === 0,
+  });
   const [closest] = [...matches].sort((left, right) => differences(left) - differences(right));
-  if (closest !== undefined) return closest;
+  if (closest !== undefined && (complete || differences(closest) === 0)) return closest;
   throw new Error(
     complete
       ? `BigCommerce reports that customer ${customerId} already has this address, but it was not found in the customer's address list. No address was created.`
@@ -303,12 +305,12 @@ async function scanAddresses({
   auth,
   customerId,
   isMatch,
-  stopAtFirst = false,
+  isEnough,
 }: {
   auth: bigCommerceAuth;
   customerId: number;
   isMatch: (stored: BigCommerceRecord) => boolean;
-  stopAtFirst?: boolean;
+  isEnough: (stored: BigCommerceRecord) => boolean;
 }): Promise<{ matches: BigCommerceRecord[]; complete: boolean }> {
   const matches: BigCommerceRecord[] = [];
   let page = 1;
@@ -319,7 +321,7 @@ async function scanAddresses({
       query: { 'customer_id:in': customerId, limit: MAX_PAGE_SIZE, page },
     });
     matches.push(...response.data.filter(isMatch));
-    if (stopAtFirst && matches.length > 0) break;
+    if (matches.some(isEnough)) break;
     totalPages = response.meta?.pagination?.total_pages ?? 1;
     page += 1;
   } while (page <= totalPages && page <= MAX_ADDRESS_SCAN_PAGES);
@@ -342,7 +344,7 @@ async function runFindOrCreateCustomerAddress({
     auth,
     customerId,
     isMatch: (stored) => isSameAddress({ stored, input: address }),
-    stopAtFirst: true,
+    isEnough: () => true,
   });
   if (existing) {
     return { found: true, data: existing };
@@ -596,16 +598,36 @@ async function dedupeWebhookEvent({
   const eventKey = eventKeyOf(body);
   if (eventKey === undefined || typeof body !== 'object' || body === null) return [body];
   const slotKey = seenSlotKey({ storeKey, eventKey });
+  const isRepeat = await rememberEvent({ store, slotKey, eventKey, now, settleMs }).catch((err: unknown) => {
+    console.warn('[bigcommerce] could not check a webhook delivery for repeats', err instanceof Error ? err.message : err);
+    return false;
+  });
+  return isRepeat ? [] : [{ ...body, [DEDUPE_KEY_PROPERTY]: `bigcommerce:${eventKey}` }];
+}
+
+async function rememberEvent({
+  store,
+  slotKey,
+  eventKey,
+  now,
+  settleMs,
+}: {
+  store: WebhookStore;
+  slotKey: string;
+  eventKey: string;
+  now: number;
+  settleMs: number;
+}): Promise<boolean> {
   const readFresh = async () =>
     readSeenEntries(await store.get(slotKey)).filter((entry) => now - entry.seenAt < DEDUPE_WINDOW_MS);
   let entries = await readFresh();
-  if (entries.some((entry) => entry.key === eventKey)) return [];
+  if (entries.some((entry) => entry.key === eventKey)) return true;
   for (let attempt = 0; attempt < DEDUPE_WRITE_ATTEMPTS && !entries.some((entry) => entry.key === eventKey); attempt++) {
     await store.put(slotKey, [...entries, { key: eventKey, seenAt: now }].slice(-DEDUPE_MAX_PER_SLOT));
     await new Promise((resolve) => setTimeout(resolve, settleMs));
-    entries = await readFresh().catch(() => [{ key: eventKey, seenAt: now }]);
+    entries = await readFresh();
   }
-  return [{ ...body, [DEDUPE_KEY_PROPERTY]: `bigcommerce:${eventKey}` }];
+  return false;
 }
 
 const SECRET_HEADER = 'x-activepieces-secret';

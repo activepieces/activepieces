@@ -629,6 +629,7 @@ describe('dedupeWebhookEvent', () => {
     expect(spy.mock.calls.map(([request]) => [request.method, request.body])).toEqual([
       [HttpMethod.PUT, { is_active: true, destination: 'https://moved', headers: { 'x-activepieces-secret': secret } }],
     ]);
+    expect(spy.mock.calls[0][0].timeout).toBe(20_000);
     await disableWebhook(args);
     await enableWebhook(args);
     expect(data.get('k-secret')).toBe(secret);
@@ -675,6 +676,8 @@ describe('dedupeWebhookEvent', () => {
     } };
     expect(await dedupeWebhookEvent({ store: flaky, storeKey: 'k', body: event({ id: 1 }), now: t0, settleMs: 0 })).toHaveLength(1);
     expect(reads).toBe(2);
+    const refusing = { ...store, put: async () => { throw new Error('store down'); } };
+    expect(await dedupeWebhookEvent({ store: refusing, storeKey: 'k', body: event({ id: 2 }), now: t0, settleMs: 0 })).toHaveLength(1);
   });
 
   it('remembers both of two events written to one slot at once', async () => {
@@ -724,7 +727,7 @@ describe('inputs that must not widen a request', () => {
     first_name: 'Ann', last_name: 'Lee', address1: '1 Main St', address2: 'Apt 2', city: 'São Paulo',
     state_or_province: 'SP', postal_code: '01', country_code: 'BR',
   };
-  const list = ({ data }: { data: unknown[] }) => ({ status: 200, headers: {}, body: { data, meta: {} } });
+  const list = ({ data, totalPages = 1 }: { data: unknown[]; totalPages?: number }) => ({ status: 200, headers: {}, body: { data, meta: { pagination: { total_pages: totalPages } } } });
 
   it('find or create refuses a blank email or product name before any request', async () => {
     const { findOrCreateCustomer } = await import('../src/lib/actions/find-or-create-customer');
@@ -794,7 +797,12 @@ describe('inputs that must not widen a request', () => {
     await expect(create('333')).rejects.toThrow('already has this address');
     stored.unshift({ ...address, id: 5, phone: '222', company: 'Acme' }, { ...address, id: 6, phone: '222', state_or_province: 'Other' });
     expect(await create('222')).toMatchObject({ data: [{ id: 2 }] });
-    stored.length = 0;
+    stored.unshift({ ...address, id: 7, phone: '' }, { ...address, id: 8, phone: 'N/A' });
+    expect(await create('N/A')).toMatchObject({ data: [{ id: 8 }] });
+    spy.mockImplementation(async ({ method }) =>
+      method === HttpMethod.POST ? { status: 200, headers: {}, body: {} } : list({ data: [{ ...address, id: 5, phone: '222', company: 'Acme' }], totalPages: 21 }));
+    await expect(create('222')).rejects.toThrow('not among the first 5000');
+    spy.mockImplementation(async ({ method }) => (method === HttpMethod.POST ? { status: 200, headers: {}, body: {} } : list({ data: [] })));
     await expect(create('222')).rejects.toThrow('already has this address');
     expect(spy).toHaveBeenCalled();
   });
@@ -907,9 +915,13 @@ describe('errors a user can act on', () => {
     expect(vi.mocked(httpClient.sendRequest).mock.calls[0][0]).toMatchObject({ timeout: 60_000 });
     const refused = await failWith(http({ status: 413, responseBody: '<html><title>Too Large</title></html>' }));
     expect(refused).toContain('refused the request');
-    expect(await failWith(http({ status: 401, responseBody: '<html></html>' }))).toContain('Check the Access Token');
-    const noRoute = Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENETUNREACH', message: 'connect ENETUNREACH' } });
+    expect(await failWith(http({ status: 401, responseBody: '<html></html>' }))).toContain('refused the Access Token');
+    const noRoute = Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENETUNREACH', syscall: 'connect', message: 'connect ENETUNREACH' } });
     expect(await failWith(noRoute)).not.toContain('may still');
+    const lost = Object.assign(new TypeError('fetch failed'), { cause: { code: 'EHOSTUNREACH', syscall: 'read', message: 'read EHOSTUNREACH' } });
+    expect(await failWith(lost)).toContain('may still');
+    const allFailed = Object.assign(new TypeError('fetch failed'), { cause: { code: 'ETIMEDOUT', errors: [{ syscall: 'connect' }, { syscall: 'connect' }] } });
+    expect(await failWith(allFailed)).not.toContain('may still');
     expect(refused).not.toContain('Try again');
   });
 
@@ -986,7 +998,7 @@ describe('customer dropdown', () => {
     expect(all.options.map((option: { value: number }) => option.value)).toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(all.options[0].label).toBe('A 1 (1@b.co)');
     expect(all.placeholder).toBeUndefined();
-    expect(spy.mock.calls.map(([request]) => request.timeout)).toEqual(Array(7).fill(7_000));
+    expect(spy.mock.calls.map(([request]) => request.timeout)).toEqual(Array(7).fill(10_000));
     spy.mockImplementation(async ({ queryParams }) => page({ id: Number(queryParams?.['page']), total: 25 }));
     expect((await load()).placeholder).toContain('Showing 20 customers');
   });
@@ -999,12 +1011,16 @@ describe('customer dropdown', () => {
       return pending;
     };
     let failures = 0;
+    let failingPage = '1';
     vi.spyOn(httpClient, 'sendRequest').mockImplementation(async ({ queryParams }) => {
-      if (queryParams?.['page'] === '2' && failures-- > 0) throw http429();
+      if (queryParams?.['page'] === failingPage && failures-- > 0) throw http429();
       return page({ id: Number(queryParams?.['page']), total: 3 });
     });
     failures = 1;
     expect((await loadWithTimers()).options.map((option: { value: number }) => option.value)).toEqual([1, 2, 3]);
+    failures = 1;
+    failingPage = '2';
+    expect((await loadWithTimers()).options).toHaveLength(3);
     failures = 2;
     expect(await loadWithTimers()).toMatchObject({ disabled: true, options: [], placeholder: expect.stringContaining('slow down') });
     vi.useRealTimers();

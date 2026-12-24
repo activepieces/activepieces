@@ -64,7 +64,7 @@ export const createAProduct = createAction({
     }),
     category_ids: Property.ShortText({
       displayName: 'Category IDs',
-      description: 'IDs from List Categories. Required on the V2 product experience.',
+      description: 'Comma-separated IDs from List Categories. Required on the V2 experience.',
       placeholder: '12, 15',
       required: false,
     }),

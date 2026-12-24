@@ -10,7 +10,7 @@ export const searchCustomer = createAction({
   name: 'searchCustomer',
   classification: 'SEARCH',
   displayName: 'Search Customer',
-  description: 'Searches customers by email, phone or name. With every filter empty it lists all customers.',
+  description: 'Searches customers by email, phone or name. Empty filters return the first page of all customers.',
   audience: 'both',
   aiMetadata: {
     description:
