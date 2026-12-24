@@ -14,14 +14,14 @@ export const listBrands = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Lists product brands in a BigCommerce catalog, optionally filtered by exact brand name. Use to find a brand_id for creating, updating or searching products. Returns { data, meta.pagination }; limit (1-250, default 50) and page (from 1) control paging. Read-only.',
+      'Lists product brands in a BigCommerce catalog, optionally filtered by brand name. Use to find a brand_id for creating, updating or searching products. Returns { data, meta.pagination }; limit (1-250, default 50) and page (from 1) control paging. Read-only.',
     idempotent: true,
   },
   outputSchema: brandListOutputSchema,
   props: {
     name: Property.ShortText({
       displayName: 'Brand Name',
-      description: 'Filter by exact brand name',
+      description: 'Filter by brand name',
       required: false,
     }),
     ...pagingProps,

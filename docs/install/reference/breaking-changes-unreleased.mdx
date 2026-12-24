@@ -8,12 +8,13 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
-#### BigCommerce 0.3.0: four actions are no longer available to AI agents, and two searches match differently
+#### BigCommerce 0.3.0: four actions are no longer available to AI agents, and three steps match differently
 Create Blog Post, Create Customer Address, Search Customer Address and Find or Create Customer's Address are now shown only in the flow builder. AI agents and MCP clients get new AI versions instead: Create Blog Post (AI), Create Customer Address (AI), Search Customer Address (AI) and Find or Create Customer Address (AI). They take customer IDs as text (comma-separated for several), dates as ISO 8601, tags as a comma-separated string, and Is Published as `yes`/`no`. Point agents and MCP tool configurations at the new actions.
 
-Two steps can also give a different result in flows you move to 0.3.0:
+Three steps can also give a different result in flows you move to 0.3.0:
 - **Search Customer** now finds every customer whose first or last name contains the text in **Name**. It used to match the full name only.
 - **Find or Create Customer's Address** now also compares the name, address line 2 and country, so another apartment in the same building is a new address. It used to compare only address line 1, city and postal code.
+- **Find or Create Product** now looks up the SKU first, variant SKUs included, and then the name. It used to match the name only.
 
 **Custom API Call** now sends your access token only to `https` addresses on `bigcommerce.com`. A call to `http://api.bigcommerce.com` or to your own proxy no longer gets it, so change the address to `https://api.bigcommerce.com` or add the header yourself.
 

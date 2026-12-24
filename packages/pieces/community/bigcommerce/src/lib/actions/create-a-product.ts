@@ -43,7 +43,7 @@ export const createAProduct = createAction({
     }),
     price: Property.Number({
       displayName: 'Price',
-      description: 'Product price in the store default currency',
+      description: 'Product price as a number, without a currency sign',
       placeholder: '19.99',
       required: true,
     }),
