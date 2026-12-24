@@ -182,8 +182,9 @@ function grantTtlSeconds(): number {
 
 const GRANT_REISSUE_WINDOW_MS = 5 * 60 * 1000
 
-// TODO(SRE-306..SRE-313): these pieces sign requests locally or speak a non-HTTP protocol, so a placeholder
-// cannot be substituted on the wire. They receive the real credentials until each one is handled.
+// TODO(SRE-306..SRE-313): these pieces sign requests or verify webhooks locally with the connection secret, or
+// speak a non-HTTP protocol, so a placeholder cannot be substituted on the wire. They receive the real
+// credentials until each one is handled.
 const PIECES_DELIVERED_REAL_CREDENTIALS = new Set([
     '@activepieces/piece-amazon-bedrock',
     '@activepieces/piece-amazon-lambda',
@@ -196,19 +197,36 @@ const PIECES_DELIVERED_REAL_CREDENTIALS = new Set([
     '@activepieces/piece-amazon-textract',
     '@activepieces/piece-apache-kafka',
     '@activepieces/piece-aws-bedrock',
+    '@activepieces/piece-azure-blob-storage',
+    '@activepieces/piece-azure-communication-services',
     '@activepieces/piece-backblaze',
+    '@activepieces/piece-cloudinary',
     '@activepieces/piece-couchbase',
+    '@activepieces/piece-docusign',
     '@activepieces/piece-duckdb',
+    '@activepieces/piece-ghostcms',
+    '@activepieces/piece-github',
+    '@activepieces/piece-google-document-ai',
+    '@activepieces/piece-google-workspace',
     '@activepieces/piece-imap',
+    '@activepieces/piece-mailgun',
+    '@activepieces/piece-metabase',
     '@activepieces/piece-microsoft-sql-server',
     '@activepieces/piece-mongodb',
     '@activepieces/piece-mysql',
+    '@activepieces/piece-netsuite',
     '@activepieces/piece-oracle-database',
     '@activepieces/piece-postgres',
     '@activepieces/piece-rabbitmq',
+    '@activepieces/piece-retell-ai',
+    '@activepieces/piece-robolly',
     '@activepieces/piece-sftp',
     '@activepieces/piece-smtp',
     '@activepieces/piece-snowflake',
+    '@activepieces/piece-twitter',
+    '@activepieces/piece-vtiger',
+    '@activepieces/piece-whatsapp',
+    '@activepieces/piece-workable',
 ])
 
 type IssueForConnectionParams = {
