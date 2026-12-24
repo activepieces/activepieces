@@ -58,7 +58,7 @@ function aiLineItemProps() {
         'UUID from List Items. Its text, type, unit and VAT replace yours.',
       required: false,
     }),
-    productType: productTypeDropdown({ required: false, description: SALES_LINE_RULE }),
+    productType: productTypeDropdown({ required: false, description: AGENT_SALES_LINE_RULE }),
     unitType: unitTypeDropdown({ required: false }),
     customUnitType: customUnitText(),
     quantity: Property.Number({
@@ -68,7 +68,7 @@ function aiLineItemProps() {
     }),
     unitPrice: Property.Number({
       displayName: 'Unit Price',
-      description: UNIT_PRICE_RULE,
+      description: AGENT_UNIT_PRICE_RULE,
       required: false,
     }),
     taxRate: Property.Number({
@@ -120,6 +120,10 @@ function isTextOnly(itemType: unknown): boolean {
   return itemType === undefined || itemType === null || itemType === 'descriptionOnlyItem' || itemType === 'text';
 }
 
+function draftsCutPlaceholder(shown: number): string {
+  return `First ${shown} drafts shown; for another one, map its invoice ID`;
+}
+
 export const invoiceIdDropdown = Property.Dropdown({
   auth: bokioAuth,
   displayName: 'Invoice',
@@ -134,8 +138,8 @@ export const invoiceIdDropdown = Property.Dropdown({
         placeholder: 'Connect your Bokio account first',
       };
     }
+    const options: { label: string; value: string }[] = [];
     try {
-      const options: { label: string; value: string }[] = [];
       let page = 1;
       let totalPages = 1;
       const stopAt = Date.now() + DROPDOWN_BUDGET_MS;
@@ -171,10 +175,13 @@ export const invoiceIdDropdown = Property.Dropdown({
         disabled: false,
         options,
         ...(page <= totalPages
-          ? { placeholder: `First ${options.length} drafts shown; for another one, map its invoice ID` }
+          ? { placeholder: draftsCutPlaceholder(options.length) }
           : {}),
       };
     } catch (error) {
+      if (options.length > 0) {
+        return { disabled: false, options, placeholder: draftsCutPlaceholder(options.length) };
+      }
       return {
         disabled: true,
         options: [],
@@ -269,9 +276,13 @@ const DROPDOWN_BUDGET_MS = 45_000;
 
 const DROPDOWN_PAGE_RESERVE_MS = 20_000;
 
-const SALES_LINE_RULE = 'Goods or services. Required for a salesItem without a Saved Item ID.';
+const SALES_LINE_RULE = 'Goods or services. Required without a Saved Item ID.';
 
-const UNIT_PRICE_RULE = 'Excl. VAT. For a salesItem; empty with a Saved Item ID uses its price.';
+const AGENT_SALES_LINE_RULE = 'Goods or services. Required for a salesItem without a Saved Item ID.';
+
+const UNIT_PRICE_RULE = 'Excl. VAT. Required, or empty to use the price of the saved item.';
+
+const AGENT_UNIT_PRICE_RULE = 'Excl. VAT. Required for a salesItem; empty uses the saved item price.';
 
 const PRODUCT_TYPE_OPTIONS = [
   { label: 'Goods', value: 'goods' },

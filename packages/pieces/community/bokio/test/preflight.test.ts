@@ -20,10 +20,19 @@ import { listJournalEntries } from '../src/lib/actions/list-journal-entries';
 import { publishInvoice } from '../src/lib/actions/publish-invoice';
 import { updateAnInvoice } from '../src/lib/actions/update-an-invoice';
 import { bokioBuilders } from '../src/lib/common/builders';
-import { bokioClient } from '../src/lib/common/client';
+import { bokioClient, mayReceiveToken } from '../src/lib/common/client';
 import { invoiceIdDropdown, itemDetailsProps, lineItemsProps } from '../src/lib/common/props';
 
 const sendRequest = vi.fn();
+const agentOptions = vi.hoisted((): unknown[] => []);
+
+vi.mock('undici', () => ({
+  Agent: class {
+    constructor(options: unknown) {
+      agentOptions.push(options);
+    }
+  },
+}));
 
 vi.mock('@activepieces/pieces-common', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@activepieces/pieces-common')>();
@@ -166,8 +175,10 @@ describe('invoice updates', () => {
   it('keeps the values of edited JSON lines and the link of short ones', () => {
     const edited = { ...LINE, taxRate: 12 };
     const short = { itemType: 'salesItem', quantity: 2, itemRef: { id: ITEM_ID } };
-    const json = JSON.stringify([{ ...edited, itemRef: { id: ITEM_ID } }, short]);
-    expect(bokioBuilders.parseLineItemsJson(json)).toEqual([edited, short]);
+    const fresh = { ...edited, id: undefined, itemRef: { id: ITEM_ID } };
+    const blank = { ...edited, description: '', itemRef: { id: ITEM_ID } };
+    const json = JSON.stringify([{ ...edited, itemRef: { id: ITEM_ID } }, short, fresh, blank]);
+    expect(bokioBuilders.parseLineItemsJson(json)).toEqual([edited, short, fresh, blank]);
   });
 
   it('keeps the reference, address and tax reduction when a draft gets its first customer', () => {
@@ -244,6 +255,7 @@ describe('dates and journal amounts', () => {
     expect(bokioBuilders.requireDate({ value: '2026-07-31T22:30:00.000+0000', field })).toBe('2026-08-01');
     expect(bokioBuilders.requireDate({ value: '2026-12-31T23:59:59.999Z', field })).toBe('2026-12-31');
     expect(bokioBuilders.requireDate({ value: '2026-08-04T00:00:00+03:00', field })).toBe('2026-08-04');
+    expect(bokioBuilders.requireDate({ value: '2026-12-31T23:59Z', field })).toBe('2026-12-31');
   });
 
   it('refuses text that only starts like a date-time', () => {
@@ -327,6 +339,14 @@ describe('invoice lines and items', () => {
     const propsValue = { invoiceDate: '2026-11-22', itemType: 'descriptionOnlyItem', dynamicProps: { description: 'Note' }, currency: 'EUR' };
     await expect(runAction({ action: createInvoice, propsValue })).rejects.toThrow(/currency rate/);
     expect(sendRequest).not.toHaveBeenCalled();
+  });
+
+  it('refuses a rate without a currency and accepts a padded item type', () => {
+    const lineItem = bokioBuilders.buildSalesLineItem({ itemType: 'descriptionOnlyItem ', description: 'Note' });
+    const invoice = { invoiceDate: '2026-11-22', lineItems: [lineItem] };
+    expect(lineItem.itemType).toBe('descriptionOnlyItem');
+    expect(() => bokioBuilders.buildInvoiceBody({ ...invoice, currencyRate: 11.2 })).toThrow(/also needs a currency/);
+    expect(bokioBuilders.buildInvoiceBody({ ...invoice, currencyRate: 1 })).toMatchObject({ currencyRate: 1 });
   });
 
   it('names an amount it cannot read', () => {
@@ -507,6 +527,21 @@ describe('error text', () => {
     await expect(runAction(publish)).rejects.toThrow(/An unexpected error occurred; Bokio error ID: err-1\. The request may still/);
   });
 
+  it('does not ask to check Bokio when the request never left', async () => {
+    const cause = Object.assign(new Error('self-signed certificate in certificate chain'), { code: 'SELF_SIGNED_CERT_IN_CHAIN' });
+    sendRequest.mockRejectedValueOnce(new TypeError('fetch failed', { cause }));
+    await expect(runAction(publish)).rejects.toThrow(/SELF_SIGNED_CERT_IN_CHAIN self-signed certificate in certificate chain\)\.$/);
+    sendRequest.mockRejectedValueOnce(new TypeError('fetch failed', { cause: Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }) }));
+    await expect(runAction(publish)).rejects.toThrow(/may still have been applied/);
+  });
+
+  it('gives the token only to api.bokio.se', () => {
+    ['/customers', undefined, 'https://api.bokio.se/v1/x'].forEach((url) => expect(mayReceiveToken(url)).toBe(true));
+    ['https://evil.test/x', 'http://api.bokio.se/v1', 'https://api.bokio.se.evil.test/', 'https://api.bokio.se@evil.test/', 'HTTPS://evil.test/'].forEach(
+      (url) => expect(mayReceiveToken(url)).toBe(false)
+    );
+  });
+
   it('names the network cause and the time limit', async () => {
     const cause = Object.assign(new Error('getaddrinfo ENOTFOUND api.bokio.se'), { code: 'ENOTFOUND' });
     sendRequest.mockRejectedValueOnce(new TypeError('fetch failed', { cause }));
@@ -520,10 +555,18 @@ describe('error text', () => {
     await expect(runAction(publish)).rejects.toMatchObject({ status: 401 });
     expect(sendRequest.mock.calls[0][0]).toMatchObject({ timeout: 45000, redactBodyInErrors: true });
     expect(sendRequest.mock.calls[0][1]).toEqual({ dispatcher: expect.anything() });
+    expect(agentOptions).toEqual([{ connect: { rejectUnauthorized: true } }]);
   });
 });
 
 describe('invoice dropdown', () => {
+  it('keeps the drafts already read when a later page fails', async () => {
+    sendRequest.mockResolvedValueOnce(ok({ items: [{ id: INVOICE_ID, invoiceDate: '2026-11-01' }], totalPages: 2 }));
+    sendRequest.mockRejectedValueOnce(new Error('down'));
+    const state = await invoiceIdDropdown.options({ auth: { type: 'CUSTOM_AUTH', props: AUTH } }, propertyContext());
+    expect(state).toMatchObject({ disabled: false, options: [{ value: INVOICE_ID }] });
+  });
+
   it('shows the drafts already read when Bokio is slow', async () => {
     vi.useFakeTimers();
     sendRequest.mockImplementation(async () => {

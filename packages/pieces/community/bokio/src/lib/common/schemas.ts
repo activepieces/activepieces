@@ -116,6 +116,15 @@ const invoiceFields: OutputSchemaField[] = [
       { key: 'description', label: 'Work Description' },
       { key: 'deductionAmount', label: 'Deduction Amount', format: 'number' },
       { key: 'status', label: 'Deduction Status' },
+      {
+        key: 'deductionPeople',
+        label: 'Deduction People',
+        labelKey: 'personalNumber',
+        listItems: [
+          { key: 'personalNumber', label: 'Personal Number' },
+          { key: 'deductionAmount', label: 'Deduction per Person', format: 'number' },
+        ],
+      },
       { key: 'propertyType', label: 'Property Type' },
       { key: 'realEstateNumber', label: 'Real Estate Number' },
       { key: 'tenantOrgNumber', label: 'Housing Association Number' },

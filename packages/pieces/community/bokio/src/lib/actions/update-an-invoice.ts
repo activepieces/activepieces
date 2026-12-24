@@ -77,13 +77,13 @@ export const updateAnInvoice = createAction({
     }),
     currencyRate: Property.Number({
       displayName: 'Currency Rate',
-      description: 'Value of 1 unit of the currency in the company currency',
+      description: 'Value of 1 unit in SEK, e.g. 11.2',
       required: false,
     }),
     lineItemsJson: Property.LongText({
       displayName: 'Line Items (JSON)',
       description:
-        'Replaces ALL lines. A line with its own text and VAT is saved as written.',
+        'Replaces ALL lines; empty keeps them. itemRef brings the saved values.',
       placeholder:
         '[{"itemType":"salesItem","description":"Consulting","productType":"services","unitType":"hour","quantity":2,"unitPrice":1000,"taxRate":25}]',
       required: false,

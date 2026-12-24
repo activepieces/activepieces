@@ -46,7 +46,7 @@ export const aiUpdateInvoice = createAction({
     }),
     currencyRate: Property.Number({
       displayName: 'Currency Rate',
-      description: 'Value of 1 unit of the currency. Required with a new currency.',
+      description: 'Value of 1 unit in SEK, e.g. 11.2. Required with a new currency.',
       required: false,
     }),
     orderNumberReference: Property.ShortText({

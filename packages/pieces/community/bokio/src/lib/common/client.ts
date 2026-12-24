@@ -59,7 +59,7 @@ function toBokioError({
     const fieldParts = apiError.errors.map((fieldError) =>
       fieldError.field ? `${fieldError.field}: ${fieldError.message}` : fieldError.message
     );
-    const repeated = apiError.errors.some((fieldError) => fieldError.message === apiError.message);
+    const repeated = apiError.errors.some((fieldError) => withoutFullStop(fieldError.message) === withoutFullStop(apiError.message ?? ''));
     const parts = [
       ...(apiError.message && !repeated ? [apiError.message] : []),
       ...fieldParts,
@@ -76,14 +76,16 @@ function toBokioError({
     });
   }
   return new BokioError({
-    message: `Bokio ${operation} did not complete (network error: ${describeNetworkError({ error, timeoutMs })}).${unknownOutcomeHint(method)}`,
+    message: `Bokio ${operation} did not complete (network error: ${describeNetworkError({ error, timeoutMs })}).${
+      wasNeverSent(error) ? '' : unknownOutcomeHint(method)
+    }`,
     status: 0,
     responseBody: null,
   });
 }
 
 function withoutFullStop(text: string): string {
-  return text.trim().replace(/\.$/, '');
+  return text.trim().replace(/([^.])\.$/, '$1');
 }
 
 function asSentence(text: string): string {
@@ -112,9 +114,18 @@ function describeNetworkError({ error, timeoutMs }: { error: unknown; timeoutMs:
   if (!(cause instanceof Error)) {
     return error.message;
   }
-  const code = 'code' in cause && typeof cause.code === 'string' ? cause.code : undefined;
+  const code = causeCode(error);
   const detail = code && !cause.message.includes(code) ? `${code} ${cause.message}`.trim() : cause.message;
   return detail.length > 0 ? `${error.message}: ${detail}` : error.message;
+}
+
+function causeCode(error: unknown): string | undefined {
+  const cause = error instanceof Error ? error.cause : undefined;
+  return cause instanceof Error && 'code' in cause && typeof cause.code === 'string' ? cause.code : undefined;
+}
+
+function wasNeverSent(error: unknown): boolean {
+  return /^(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|UND_ERR_CONNECT_TIMEOUT)$|CERT|SIGNATURE/.test(causeCode(error) ?? '');
 }
 
 function unwrapApiError(body: unknown): unknown {
@@ -320,6 +331,17 @@ export const bokioClient = {
   toOptionalNumber,
   isRecord,
 };
+
+export function mayReceiveToken(url: unknown): boolean {
+  if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) {
+    return true;
+  }
+  if (!URL.canParse(url)) {
+    return false;
+  }
+  const { protocol, hostname } = new URL(url);
+  return protocol === 'https:' && hostname === 'api.bokio.se';
+}
 
 export { BokioError };
 

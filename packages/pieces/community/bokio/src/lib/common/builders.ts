@@ -85,10 +85,11 @@ function optionalInteger({ value, field }: { value: unknown; field: string }): n
 }
 
 function normalizeItemType(value: unknown): ItemType {
-  if (value === 'salesItem') {
+  const text = optionalText(value);
+  if (text === 'salesItem') {
     return 'salesItem';
   }
-  if (value === 'descriptionOnlyItem' || value === 'text') {
+  if (text === 'descriptionOnlyItem' || text === 'text') {
     return 'descriptionOnlyItem';
   }
   throw new Error(`Item type must be "salesItem" or "descriptionOnlyItem" (got "${String(value ?? '')}").`);
@@ -178,6 +179,9 @@ function buildInvoiceBody(input: InvoiceInput): Record<string, unknown> {
   const orderNumberReference = optionalText(input.orderNumberReference);
   if (currency && currency.toUpperCase() !== 'SEK' && currencyRate === undefined) {
     throw new Error(missingRateMessage(currency.toUpperCase()));
+  }
+  if (!currency && currencyRate !== undefined && currencyRate !== 1) {
+    throw new Error('A currency rate also needs a currency, for example EUR.');
   }
   return {
     type: 'invoice',
@@ -384,7 +388,7 @@ function keepLineAsWritten(line: unknown): unknown {
     return line;
   }
   const needed = line['itemType'] === 'descriptionOnlyItem' ? ['description'] : SALES_LINE_VALUES;
-  if (needed.some((key) => line[key] === undefined || line[key] === null)) {
+  if (needed.some((key) => optionalText(line[key]) === undefined)) {
     return line;
   }
   return omitKeys({ record: line, keys: ['itemRef'] });
@@ -459,7 +463,10 @@ function parseLineItemsJson(raw: unknown): unknown[] | undefined {
   if (!Array.isArray(parsed) || parsed.length === 0) {
     throw new Error('Line items must be a non-empty JSON array.');
   }
-  return parsed.map((line) => keepLineAsWritten(correctOldLineValues(line)));
+  return parsed.map((entry) => {
+    const line = correctOldLineValues(entry);
+    return bokioClient.isRecord(line) && optionalText(line['id']) !== undefined ? keepLineAsWritten(line) : line;
+  });
 }
 
 function correctOldLineValues(line: unknown): unknown {
@@ -486,7 +493,7 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 const DATE_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
 
-const DAY_BOUNDARY_PATTERN = /T(?:00:00(?::00(?:\.0+)?)?|23:59:59(?:\.\d+)?)(?:Z|[+-]\d{2}:?\d{2})$/;
+const DAY_BOUNDARY_PATTERN = /T(?:00:00(?::00(?:\.0+)?)?|23:59(?::\d{2}(?:\.\d+)?)?)(?:Z|[+-]\d{2}:?\d{2})$/;
 
 const CUSTOMER_BOUND_FIELDS = ['contactDetailRef', 'deliveryAddress', 'buyerReference', 'contractReference'];
 

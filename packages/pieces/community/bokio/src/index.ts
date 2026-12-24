@@ -1,6 +1,6 @@
 import { createPiece } from '@activepieces/pieces-framework';
 import { bokioAuth } from './lib/common/auth';
-import { BASE_URL } from './lib/common/client';
+import { BASE_URL, mayReceiveToken } from './lib/common/client';
 import { createCustomer } from './lib/actions/create-customer';
 import { createInvoice } from './lib/actions/create-invoice';
 import { addLineItemToInvoice } from './lib/actions/add-line-item-to-invoice';
@@ -61,11 +61,13 @@ export const bokio = createPiece({
       baseUrl: (auth) => {
         return `${BASE_URL}/companies/${encodeURIComponent((auth?.props.companyId ?? '').trim())}`;
       },
-      authMapping: async (auth) => {
-        return {
-          Authorization: `Bearer ${(auth?.props.api_key ?? '').trim()}`,
-        };
+      props: {
+        headers: { description: 'Your token is added only to https addresses on api.bokio.se.' },
       },
+      authMapping: async (auth, propsValue): Promise<Record<string, string>> =>
+        mayReceiveToken(propsValue['url']?.['url'])
+          ? { Authorization: `Bearer ${(auth?.props.api_key ?? '').trim()}` }
+          : {},
     }),
   ],
   triggers: [],
