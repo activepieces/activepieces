@@ -43,6 +43,7 @@ export const addLineItemToInvoice = createAction({
       itemId: line['itemRefId'],
       productType: line['productType'],
       unitType: line['unitType'],
+      customUnitType: line['customUnitType'],
       quantity: line['quantity'],
       unitPrice: line['unitPrice'],
       taxRate: line['taxRate'],

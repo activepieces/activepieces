@@ -12,7 +12,7 @@ export const createCustomer = createAction({
   displayName: 'Create Customer',
   description: 'Creates a new customer in Bokio',
   audience: 'both',
-  aiMetadata: { description: 'Creates a new customer in a Bokio company and returns it with its id. Name and type (private or company) are required. Email/phone become the default contact. If any address field is given, address line 1, zip code, city and two-letter country code are all required. Language is sv or en. Not idempotent: each call creates another customer, so search with Find Customer first.', idempotent: false },
+  aiMetadata: { description: 'Creates a new customer in a Bokio company and returns it with its id. Name and type (private or company) are required. Contact name, email and phone become the default contact. If any address field is given, address line 1, zip code, city and two-letter country code are all required, and a GB address also needs countrySubdivision (ENG, SCT, WLS or NIR). Language is sv or en. Not idempotent: each call creates another customer, so search with Find Customer first.', idempotent: false },
   outputSchema: bokioSchemas.customer,
   props: {
     customerName: Property.ShortText({
@@ -44,7 +44,7 @@ export const createCustomer = createAction({
     paymentTerms: Property.ShortText({
       displayName: 'Payment Terms',
       description:
-        'Payment terms for the customer. Payment terms for the invoices. Payment terms can both take free text or days, in digits, until the payment is due.',
+        'Days until payment is due, in digits, or free text',
       required: false,
     }),
     customerNumber: Property.ShortText({
@@ -65,7 +65,7 @@ export const createCustomer = createAction({
     }),
     contactName: Property.ShortText({
       displayName: 'Contact Name',
-      description: 'Name of the contact person. Defaults to the customer name when email or phone is set.',
+      description: 'Contact person. Empty uses the customer name.',
       required: false,
     }),
     email: Property.ShortText({
@@ -80,7 +80,7 @@ export const createCustomer = createAction({
     }),
     lin1: Property.ShortText({
       displayName: 'Address line 1',
-      description: 'Customer address line 1. If any address field is set, line 1, zip code, city and country are all required.',
+      description: 'An address needs line 1, zip code, city and country.',
       required: false,
     }),
     line2: Property.ShortText({
@@ -103,6 +103,12 @@ export const createCustomer = createAction({
       description: 'Customer country (ISO 3166-1 alpha-2 country code)',
       required: false,
     }),
+    countrySubdivision: Property.ShortText({
+      displayName: 'Country Subdivision',
+      placeholder: 'e.g. ENG',
+      description: 'Required for GB: ENG, SCT, WLS or NIR',
+      required: false,
+    }),
   },
   async run(context) {
     const p = context.propsValue;
@@ -122,6 +128,7 @@ export const createCustomer = createAction({
       postalCode: p.zipCode,
       city: p.city,
       country: p.country,
+      countrySubdivision: p.countrySubdivision,
     });
     return bokioClient.request<unknown>({
       auth: context.auth.props,

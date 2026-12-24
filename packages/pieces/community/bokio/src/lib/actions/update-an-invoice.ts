@@ -38,7 +38,7 @@ export const updateAnInvoice = createAction({
   classification: 'WRITE',
   displayName: 'Update an invoice',
   description:
-    'Updates a draft invoice in Bokio. Only the fields you fill in change; everything else, including line items, is kept.',
+    'Updates a draft invoice in Bokio. Fields you leave empty keep their value. Do not run it together with Add line item on the same invoice.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -51,7 +51,7 @@ export const updateAnInvoice = createAction({
     customerRef: Property.ShortText({
       displayName: 'Customer ID',
       placeholder: 'e.g. 3fa85f64-5717-4562-b3fc-2c963f66afa6',
-      description: 'Customer UUID. Get it from Find Customer, Get Draft Invoice by Customer Name, or the output of Create Customer. Leave empty to keep the current customer.',
+      description: 'Customer UUID from Find Customer. A new customer resets contact and delivery address.',
       required: false,
     }),
     invoiceDate: Property.ShortText({
@@ -66,23 +66,26 @@ export const updateAnInvoice = createAction({
     }),
     orderNumberReference: Property.ShortText({
       displayName: 'Order Number Reference',
-      description: 'The order number associated with the invoice',
+      description: 'Order number. Leave empty to keep it; it cannot be cleared here.',
       required: false,
     }),
     currency: Property.ShortText({
       displayName: 'Currency',
-      description: 'ISO 4217 currency code (e.g., SEK, EUR, USD)',
+      placeholder: 'e.g. EUR',
+      description: 'ISO 4217 code. A new currency also needs a Currency Rate.',
       required: false,
     }),
     currencyRate: Property.Number({
       displayName: 'Currency Rate',
-      description: 'Currency rate',
+      description: 'Value of 1 unit of the currency in the company currency',
       required: false,
     }),
     lineItemsJson: Property.LongText({
       displayName: 'Line Items (JSON)',
       description:
-        'Optional. Replaces ALL line items. JSON array of Bokio line items, e.g. [{"itemType":"salesItem","description":"Consulting","productType":"services","unitType":"hour","quantity":2,"unitPrice":1000,"taxRate":25}]. Leave empty to keep the current lines.',
+        'Replaces ALL line items. Leave empty to keep the current lines.',
+      placeholder:
+        '[{"itemType":"salesItem","description":"Consulting","productType":"services","unitType":"hour","quantity":2,"unitPrice":1000,"taxRate":25}]',
       required: false,
     }),
     invoiceType: Property.StaticDropdown({

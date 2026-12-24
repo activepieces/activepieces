@@ -12,10 +12,19 @@ function unitTypeDropdown({ required }: { required: boolean }) {
   });
 }
 
-function productTypeDropdown({ required }: { required: boolean }) {
+function customUnitText() {
+  return Property.ShortText({
+    displayName: 'Custom Unit',
+    placeholder: 'e.g. box',
+    description: 'Unit text, up to 25 characters. Only with Unit Type Custom.',
+    required: false,
+  });
+}
+
+function productTypeDropdown({ required, description }: { required: boolean; description?: string }) {
   return Property.StaticDropdown({
     displayName: 'Product Type',
-    description: 'Goods or services',
+    description: description ?? 'Goods or services',
     required,
     options: { options: PRODUCT_TYPE_OPTIONS },
   });
@@ -46,11 +55,12 @@ function aiLineItemProps() {
       displayName: 'Item ID',
       placeholder: 'e.g. 3fa85f64-5717-4562-b3fc-2c963f66afa6',
       description:
-        'Optional saved item UUID from List Items. Its description, product type, unit type and tax rate are used.',
+        'Saved item UUID from List Items. Bokio takes its text, product type, unit and tax rate.',
       required: false,
     }),
-    productType: productTypeDropdown({ required: false }),
+    productType: productTypeDropdown({ required: false, description: SALES_LINE_RULE }),
     unitType: unitTypeDropdown({ required: false }),
+    customUnitType: customUnitText(),
     quantity: Property.Number({
       displayName: 'Quantity',
       description: 'Required for a salesItem.',
@@ -58,7 +68,7 @@ function aiLineItemProps() {
     }),
     unitPrice: Property.Number({
       displayName: 'Unit Price',
-      description: 'Price per unit excluding VAT. Required for a salesItem.',
+      description: 'Price per unit excluding VAT. Empty with an Item ID uses the saved price.',
       required: false,
     }),
     taxRate: Property.Number({
@@ -82,6 +92,32 @@ function pageProps() {
       required: false,
     }),
   };
+}
+
+function draftLabel({
+  invoice,
+  id,
+  customer,
+}: {
+  invoice: Record<string, unknown>;
+  id: string;
+  customer: unknown;
+}): string {
+  const total = invoice['totalAmount'];
+  const reference = invoice['orderNumberReference'];
+  return [
+    typeof customer === 'string' ? customer : 'No customer',
+    typeof invoice['invoiceDate'] === 'string' ? invoice['invoiceDate'] : undefined,
+    typeof total === 'number' ? `${total} ${String(invoice['currency'] ?? '')}`.trim() : undefined,
+    typeof reference === 'string' && reference.length > 0 ? `order ${reference}` : undefined,
+    `ID ${id.slice(0, 8)}`,
+  ]
+    .filter((part) => part !== undefined)
+    .join(' · ');
+}
+
+function isTextOnly(itemType: unknown): boolean {
+  return itemType === undefined || itemType === null || itemType === 'descriptionOnlyItem' || itemType === 'text';
 }
 
 export const invoiceIdDropdown = Property.Dropdown({
@@ -120,11 +156,8 @@ export const invoiceIdDropdown = Property.Dropdown({
             const customer = bokioClient.isRecord(invoice['customerRef'])
               ? invoice['customerRef']['name']
               : undefined;
-            const number = invoice['invoiceNumber'] ?? 'draft';
             options.push({
-              label: `#${String(number)}${
-                typeof customer === 'string' ? ` - ${customer}` : ''
-              } (${String(invoice['invoiceDate'] ?? '')})`,
+              label: draftLabel({ invoice, id: invoice['id'], customer }),
               value: invoice['id'],
             });
           }
@@ -132,7 +165,13 @@ export const invoiceIdDropdown = Property.Dropdown({
         totalPages = result.totalPages;
         page += 1;
       } while (page <= totalPages && page <= MAX_DROPDOWN_PAGES);
-      return { disabled: false, options };
+      return {
+        disabled: false,
+        options,
+        ...(page <= totalPages
+          ? { placeholder: `First ${options.length} drafts shown; for another one, map its invoice ID` }
+          : {}),
+      };
     } catch (error) {
       return {
         disabled: true,
@@ -153,29 +192,30 @@ export const lineItemsProps = Property.DynamicProperties({
     const properties: DynamicPropsValue = {
       description: Property.ShortText({
         displayName: 'Description',
-        description: 'Description of the line item (optional for a sales item that uses an Item Reference ID)',
-        required: false,
+        description: 'Line text. Optional only with an Item Reference ID.',
+        required: isTextOnly(itemType),
       }),
     };
-    if (itemType === 'salesItem') {
+    if (!isTextOnly(itemType)) {
       properties['itemRefId'] = Property.ShortText({
         displayName: 'Item Reference ID',
         placeholder: 'e.g. 3fa85f64-5717-4562-b3fc-2c963f66afa6',
-        description: 'UUID of a saved item from List Items. Its description, product type, unit type and tax rate are used.',
+        description: 'Saved item UUID from List Items. Bokio takes its text, product type, unit and tax rate.',
         required: false,
       });
-      properties['productType'] = productTypeDropdown({ required: false });
+      properties['productType'] = productTypeDropdown({ required: false, description: SALES_LINE_RULE });
       properties['unitType'] = unitTypeDropdown({ required: false });
+      properties['customUnitType'] = customUnitText();
       properties['quantity'] = Property.Number({
         displayName: 'Quantity',
         description: 'Quantity of the item',
-        required: true,
+        required: itemType === 'salesItem',
         defaultValue: 1,
       });
       properties['unitPrice'] = Property.Number({
         displayName: 'Unit Price',
-        description: 'Price per unit excluding VAT',
-        required: true,
+        description: 'Price per unit excluding VAT. Empty with an Item Reference ID uses the saved price.',
+        required: false,
       });
       properties['taxRate'] = Property.Number({
         displayName: 'Tax Rate',
@@ -201,18 +241,20 @@ export const itemDetailsProps = Property.DynamicProperties({
         required: true,
       }),
     };
-    if (itemType === 'salesItem') {
-      properties['productType'] = productTypeDropdown({ required: true });
-      properties['unitType'] = unitTypeDropdown({ required: true });
+    if (!isTextOnly(itemType)) {
+      const required = itemType === 'salesItem';
+      properties['productType'] = productTypeDropdown({ required });
+      properties['unitType'] = unitTypeDropdown({ required });
+      properties['customUnitType'] = customUnitText();
       properties['unitPrice'] = Property.Number({
         displayName: 'Unit Price',
         description: 'Price per unit excluding VAT',
-        required: true,
+        required,
       });
       properties['taxRate'] = Property.Number({
         displayName: 'Tax Rate',
         description: 'VAT percent, for example 25',
-        required: true,
+        required,
       });
     }
     return properties;
@@ -220,6 +262,8 @@ export const itemDetailsProps = Property.DynamicProperties({
 });
 
 const MAX_DROPDOWN_PAGES = 20;
+
+const SALES_LINE_RULE = 'Goods or services. Required without an Item ID.';
 
 const PRODUCT_TYPE_OPTIONS = [
   { label: 'Goods', value: 'goods' },
@@ -255,10 +299,12 @@ const UNIT_TYPE_OPTIONS = [
   { label: 'Minute', value: 'minute' },
   { label: 'Megabyte', value: 'megabyte' },
   { label: 'Ton', value: 'ton' },
+  { label: 'Custom', value: 'custom' },
 ];
 
 export const bokioProps = {
   unitTypeDropdown,
+  customUnitText,
   productTypeDropdown,
   itemTypeDropdown,
   aiLineItemProps,

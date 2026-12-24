@@ -15,14 +15,14 @@ export const listItems = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Lists saved items in the Bokio item catalog one page at a time, optionally only those whose description contains the given text. Returns items plus totalItems, totalPages and currentPage; pageSize is 1 to 100 (default 25). Use it to find an itemId for invoice lines. Read-only.',
+      'Lists saved items in the Bokio item catalog one page at a time, optionally only those whose description contains the given text (case-insensitive). Returns items plus totalItems, totalPages and currentPage; pageSize is 1 to 100 (default 25). Use it to find an itemId for invoice lines. Read-only.',
     idempotent: true,
   },
   outputSchema: bokioSchemas.itemPage,
   props: {
     descriptionContains: Property.ShortText({
       displayName: 'Description Contains',
-      description: 'Text the item description must contain',
+      description: 'Text the item description must contain (ignores case)',
       required: false,
     }),
     ...bokioProps.pageProps(),

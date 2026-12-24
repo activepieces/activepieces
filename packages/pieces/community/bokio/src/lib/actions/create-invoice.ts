@@ -40,12 +40,12 @@ export const createInvoice = createAction({
     customerRef: Property.ShortText({
       displayName: 'Customer ID',
       placeholder: 'e.g. 3fa85f64-5717-4562-b3fc-2c963f66afa6',
-      description: 'Customer UUID. Get it from Find Customer, Get Draft Invoice by Customer Name, or the output of Create Customer.',
+      description: 'Customer UUID from Find Customer or Create Customer',
       required: false,
     }),
     dueDate: Property.ShortText({
       displayName: 'Due Date',
-      description: 'Due date (YYYY-MM-DD). Leave empty to use the customer payment terms.',
+      description: 'Due date (YYYY-MM-DD). Empty uses the customer or company payment terms.',
       required: false,
     }),
     orderNumberReference: Property.ShortText({
@@ -55,12 +55,12 @@ export const createInvoice = createAction({
     }),
     currency: Property.ShortText({
       displayName: 'Currency',
-      description: 'ISO 4217 currency code (e.g., SEK, EUR, USD). Defaults to SEK.',
+      description: 'ISO 4217 code. Defaults to SEK; for another one set the Currency Rate.',
       required: false,
     }),
     currencyRate: Property.Number({
       displayName: 'Currency Rate',
-      description: 'Currency rate (defaults to 1)',
+      description: 'Value of 1 unit of the currency. Bokio uses 1 when empty.',
       required: false,
     }),
     invoiceType: Property.StaticDropdown({
@@ -81,6 +81,7 @@ export const createInvoice = createAction({
       itemId: line['itemRefId'],
       productType: line['productType'],
       unitType: line['unitType'],
+      customUnitType: line['customUnitType'],
       quantity: line['quantity'],
       unitPrice: line['unitPrice'],
       taxRate: line['taxRate'],

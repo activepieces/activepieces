@@ -61,11 +61,16 @@ export const listAccounts = createAction({
       description: 'Case-insensitive text the account name must contain',
       required: false,
     }),
-    accountType: Property.ShortText({
+    accountType: Property.StaticDropdown({
       displayName: 'Account Type',
-      placeholder: 'e.g. asset',
-      description: 'Exact account type as returned by Bokio (case-insensitive)',
+      description: 'Standard base plan accounts, or accounts the company added',
       required: false,
+      options: {
+        options: [
+          { label: 'Base Plan Account', value: 'basePlanAccount' },
+          { label: 'Custom Account', value: 'customAccount' },
+        ],
+      },
     }),
     limit: Property.Number({
       displayName: 'Limit',

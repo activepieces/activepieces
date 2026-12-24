@@ -32,7 +32,7 @@ export const createAJournalEntry = createAction({
     items: Property.Array({
       displayName: 'Lines',
       description:
-        'At least two lines. Each line has an account number and either a debit or a credit amount. Total debits must equal total credits.',
+        'At least two lines, each with a debit or a credit. Debits must equal credits.',
       required: true,
       properties: {
         account: Property.Number({

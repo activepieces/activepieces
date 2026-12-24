@@ -40,7 +40,7 @@ export const listInvoices = createAction({
     customerId: Property.ShortText({
       displayName: 'Customer ID',
       placeholder: 'e.g. 3fa85f64-5717-4562-b3fc-2c963f66afa6',
-      description: 'Only invoices for this customer. Customer UUID. Get it from Find Customer, Get Draft Invoice by Customer Name, or the output of Create Customer.',
+      description: 'Only invoices for this customer. Customer UUID from Find Customer.',
       required: false,
     }),
     invoiceDateFrom: Property.ShortText({

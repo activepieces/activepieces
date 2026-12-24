@@ -105,7 +105,7 @@ describe('requests', () => {
     sendRequest.mockResolvedValueOnce(ok({ items: [{ id: 'c-x', name: 'Acme AB' }] }));
     const result = await runAction({ action: getDraftInvoiceByCustomerName, propsValue: { customerName: 'Acme' } });
     expect(sendRequest).toHaveBeenCalledTimes(1);
-    expect(result).toMatchObject({ found: false, items: [], totalItems: 0 });
+    expect(result).toMatchObject({ found: false, message: 'No customer found with name: Acme', items: [], totalItems: 0 });
   });
 
   it('human create invoice puts description on the line and fixes legacy service', async () => {
@@ -247,7 +247,15 @@ function loadInvoiceOptions(): Promise<unknown> {
 function invoicePage({ page, totalPages }: { page: number; totalPages: number }) {
   return ok({
     items: [
-      { id: `inv-${page}`, invoiceNumber: page, invoiceDate: '2026-11-01', customerRef: { name: 'Acme' } },
+      {
+        id: `inv-${page}`,
+        invoiceNumber: null,
+        invoiceDate: '2026-11-01',
+        customerRef: { name: 'Acme' },
+        totalAmount: 125,
+        currency: 'SEK',
+        orderNumberReference: `PO-${page}`,
+      },
       { id: `nocustomer-${page}`, invoiceDate: '2026-11-02', customerRef: null },
     ],
     totalItems: totalPages * 2,
@@ -268,20 +276,21 @@ describe('invoice dropdown', () => {
     expect(result).toEqual({
       disabled: false,
       options: [
-        { label: '#1 - Acme (2026-11-01)', value: 'inv-1' },
-        { label: '#draft (2026-11-02)', value: 'nocustomer-1' },
-        { label: '#2 - Acme (2026-11-01)', value: 'inv-2' },
-        { label: '#draft (2026-11-02)', value: 'nocustomer-2' },
+        { label: 'Acme · 2026-11-01 · 125 SEK · order PO-1 · ID inv-1', value: 'inv-1' },
+        { label: 'No customer · 2026-11-02 · ID nocustom', value: 'nocustomer-1' },
+        { label: 'Acme · 2026-11-01 · 125 SEK · order PO-2 · ID inv-2', value: 'inv-2' },
+        { label: 'No customer · 2026-11-02 · ID nocustom', value: 'nocustomer-2' },
       ],
     });
   });
 
-  it('stops at the 20-page cap', async () => {
+  it('stops at the 20-page cap and says that more drafts exist', async () => {
     sendRequest.mockImplementation(async (req: { queryParams: { page: string } }) =>
       invoicePage({ page: Number(req.queryParams.page), totalPages: 50 })
     );
-    await loadInvoiceOptions();
+    const result = await loadInvoiceOptions();
     expect(sendRequest).toHaveBeenCalledTimes(20);
+    expect(result).toMatchObject({ disabled: false, placeholder: 'First 40 drafts shown; for another one, map its invoice ID' });
   });
 
   it('shows a disabled placeholder on error', async () => {
@@ -299,9 +308,9 @@ describe('create an item dynamic props', () => {
 
   it('requires every field the API needs for a sales item and nothing run() ignores', async () => {
     const props = await itemDetailsProps.props({ itemType: 'salesItem' }, propertyContext());
-    expect(Object.keys(props).sort()).toEqual(['description', 'productType', 'taxRate', 'unitPrice', 'unitType']);
-    for (const prop of Object.values(props)) {
-      expect(prop.required).toBe(true);
+    expect(Object.keys(props).sort()).toEqual(['customUnitType', 'description', 'productType', 'taxRate', 'unitPrice', 'unitType']);
+    for (const [key, prop] of Object.entries(props)) {
+      expect(prop.required).toBe(key !== 'customUnitType');
     }
   });
 

@@ -15,7 +15,7 @@ export const aiAddInvoiceLineItem = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Appends one line item to an existing DRAFT invoice (invoiceId from List Invoices or Create Draft Invoice) and returns the new line. For itemType salesItem give quantity and unitPrice (excluding VAT), plus description, productType (goods or services) and taxRate unless itemId (from List Items) is given. For descriptionOnlyItem only description is used. Fails on published invoices. Not idempotent: a repeat call adds a duplicate line.',
+      'Appends one line item to an existing DRAFT invoice (invoiceId from List Invoices or Create Draft Invoice) and returns the new line. For itemType salesItem give quantity and unitPrice (excluding VAT), plus description, productType (goods or services) and taxRate; with an itemId (from List Items) only quantity is needed. For descriptionOnlyItem only description is used. Fails on published invoices. Not idempotent: a repeat call adds a duplicate line.',
     idempotent: false,
   },
   outputSchema: bokioSchemas.lineItem,
@@ -23,7 +23,7 @@ export const aiAddInvoiceLineItem = createAction({
     invoiceId: Property.ShortText({
       displayName: 'Invoice ID',
       placeholder: 'e.g. 3fa85f64-5717-4562-b3fc-2c963f66afa6',
-      description: 'Draft invoice UUID. Get it from List Invoices (status draft) or the output of Create Invoice.',
+      description: 'Draft invoice UUID from List Invoices or Create Draft Invoice.',
       required: true,
     }),
     ...bokioProps.aiLineItemProps(),
@@ -36,6 +36,7 @@ export const aiAddInvoiceLineItem = createAction({
       itemId: p.itemId,
       productType: p.productType,
       unitType: p.unitType,
+      customUnitType: p.customUnitType,
       quantity: p.quantity,
       unitPrice: p.unitPrice,
       taxRate: p.taxRate,

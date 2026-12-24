@@ -41,6 +41,7 @@ export const createAnItem = createAction({
       description: details['description'],
       productType: details['productType'],
       unitType: details['unitType'],
+      customUnitType: details['customUnitType'],
       unitPrice: details['unitPrice'],
       taxRate: details['taxRate'],
     });

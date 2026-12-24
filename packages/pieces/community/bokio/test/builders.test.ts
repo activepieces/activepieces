@@ -177,7 +177,7 @@ describe('buildJournalBody', () => {
         date: '2026-11-22',
         lines: [{ account: 1930, debit: 100 }, { account: 3001, credit: 90 }],
       })
-    ).toThrow(/Debits \(100.00\) must equal credits \(90.00\)/);
+    ).toThrow(/Debits \(100\) must equal credits \(90\)/);
   });
 
   it('names the bad line', () => {

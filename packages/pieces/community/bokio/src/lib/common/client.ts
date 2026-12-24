@@ -29,6 +29,8 @@ async function bokioRequest<T>({
       },
       queryParams: cleanQuery,
       body,
+      timeout: REQUEST_TIMEOUT_MS,
+      redactBodyInErrors: true,
     });
     return response.body;
   } catch (error) {
@@ -48,44 +50,80 @@ function toBokioError({
   if (error instanceof HttpError) {
     const status = error.response.status;
     const apiError = extractApiError(error.response.body);
-    const parts: string[] = [];
-    if (apiError.message) {
-      parts.push(apiError.message);
-    }
-    for (const fieldError of apiError.errors) {
-      parts.push(
-        fieldError.field
-          ? `${fieldError.field}: ${fieldError.message}`
-          : fieldError.message
-      );
-    }
+    const fieldParts = apiError.errors.map((fieldError) =>
+      fieldError.field ? `${fieldError.field}: ${fieldError.message}` : fieldError.message
+    );
+    const repeated = apiError.errors.some((fieldError) => fieldError.message === apiError.message);
+    const parts = [
+      ...(apiError.message && !repeated ? [apiError.message] : []),
+      ...fieldParts,
+      ...(apiError.innerCode ? [`reason: ${apiError.innerCode}`] : []),
+    ];
     const detail = parts.length > 0 ? parts.join('; ') : describeStatus(status);
     return new BokioError({
       message: `Bokio ${operation} failed (HTTP ${status}${
         apiError.code ? `, ${apiError.code}` : ''
-      }): ${detail}`,
-      httpStatus: status,
+      }): ${detail}${status >= 500 ? unknownOutcomeHint(method) : ''}`,
+      status,
       responseBody: error.response.body,
     });
   }
-  const reason = error instanceof Error ? error.message : String(error);
-  const mayHaveApplied =
-    method === HttpMethod.GET
-      ? ''
-      : ' The request may still have been applied in Bokio; check before retrying.';
   return new BokioError({
-    message: `Bokio ${operation} did not complete (network error: ${reason}).${mayHaveApplied}`,
-    httpStatus: 0,
+    message: `Bokio ${operation} did not complete (network error: ${describeNetworkError(error)}).${unknownOutcomeHint(method)}`,
+    status: 0,
     responseBody: null,
   });
 }
 
+function unknownOutcomeHint(method: HttpMethod): string {
+  return method === HttpMethod.GET
+    ? ''
+    : ' The request may still have been applied in Bokio; check before retrying.';
+}
+
+function describeNetworkError(error: unknown): string {
+  if (!(error instanceof Error)) {
+    return String(error);
+  }
+  if (error.name === 'AbortError') {
+    return `no answer within ${REQUEST_TIMEOUT_MS / 1000} seconds`;
+  }
+  const cause = error.cause;
+  if (!(cause instanceof Error)) {
+    return error.message;
+  }
+  const code = 'code' in cause && typeof cause.code === 'string' ? cause.code : undefined;
+  const detail = [code, cause.message]
+    .filter((part) => part !== undefined && part.length > 0)
+    .join(' ');
+  return detail.length > 0 ? `${error.message}: ${detail}` : error.message;
+}
+
+function unwrapApiError(body: unknown): unknown {
+  if (!isRecord(body)) {
+    return body;
+  }
+  if (isRecord(body['apiError'])) {
+    return body['apiError'];
+  }
+  return isRecord(body['error']) ? body['error'] : body;
+}
+
+function plainText(body: unknown): string | undefined {
+  if (typeof body !== 'string') {
+    return undefined;
+  }
+  const text = body.trim();
+  return text.length > 0 && !text.startsWith('<') ? text : undefined;
+}
+
 function extractApiError(body: unknown): ParsedApiError {
-  const source = isRecord(body) && isRecord(body['apiError']) ? body['apiError'] : body;
+  const source = unwrapApiError(body);
   if (!isRecord(source)) {
     return {
       code: undefined,
-      message: typeof body === 'string' && body.length > 0 ? body : undefined,
+      innerCode: undefined,
+      message: plainText(body),
       errors: [],
     };
   }
@@ -103,7 +141,13 @@ function extractApiError(body: unknown): ParsedApiError {
   }
   return {
     code: typeof source['code'] === 'string' ? source['code'] : undefined,
-    message: typeof source['message'] === 'string' ? source['message'] : undefined,
+    innerCode: typeof source['innerCode'] === 'string' ? source['innerCode'] : undefined,
+    message:
+      typeof source['message'] === 'string'
+        ? source['message']
+        : typeof source['error'] === 'string'
+        ? source['error']
+        : undefined,
     errors,
   };
 }
@@ -171,10 +215,10 @@ function listParams({
 function buildFilter(conditions: FilterCondition[]): string {
   const parts: string[] = [];
   for (const condition of conditions) {
-    if (condition.value === undefined || condition.value === '') {
+    const value = condition.value?.trim();
+    if (!value) {
       continue;
     }
-    const value = condition.value.trim();
     if (value.includes('&&') || value.includes('||')) {
       throw new Error(
         `Bokio filter value for "${condition.field}" cannot contain "&&" or "||".`
@@ -206,38 +250,44 @@ function normalizePage<T>(body: unknown): BokioPage<T> {
 }
 
 function toOptionalNumber(value: unknown): number | undefined {
-  if (value === undefined || value === null || value === '') {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : undefined;
+  }
+  if (typeof value !== 'string' || value.trim().length === 0) {
     return undefined;
   }
-  const parsed = typeof value === 'number' ? value : Number(value);
+  const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
 class BokioError extends Error {
-  readonly httpStatus: number;
+  readonly status: number;
   readonly responseBody: unknown;
 
   constructor({
     message,
-    httpStatus,
+    status,
     responseBody,
   }: {
     message: string;
-    httpStatus: number;
+    status: number;
     responseBody: unknown;
   }) {
     super(message);
     this.name = 'BokioError';
-    this.httpStatus = httpStatus;
+    this.status = status;
     this.responseBody = responseBody;
   }
 }
 
 type ParsedApiError = {
   code: string | undefined;
+  innerCode: string | undefined;
   message: string | undefined;
   errors: { field: string | undefined; message: string }[];
 };
+
+const REQUEST_TIMEOUT_MS = 60_000;
 
 export const BASE_URL = 'https://api.bokio.se/v1';
 

@@ -22,7 +22,7 @@ export const getCustomer = createAction({
     customerId: Property.ShortText({
       displayName: 'Customer ID',
       placeholder: 'e.g. 3fa85f64-5717-4562-b3fc-2c963f66afa6',
-      description: 'Customer UUID. Get it from Find Customer, Get Draft Invoice by Customer Name, or the output of Create Customer.',
+      description: 'Customer UUID from Find Customer or Create Customer',
       required: true,
     }),
   },

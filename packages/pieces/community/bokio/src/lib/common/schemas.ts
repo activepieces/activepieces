@@ -1,19 +1,48 @@
 import { OutputSchema, OutputSchemaField } from '@activepieces/pieces-framework';
 
+const tagFields: OutputSchemaField[] = [
+  { key: 'tagId', label: 'Tag ID' },
+  { key: 'tagName', label: 'Tag Name' },
+  { key: 'tagGroupId', label: 'Tag Group ID' },
+  { key: 'tagGroupName', label: 'Tag Group Name' },
+];
+
 const lineItemFields: OutputSchemaField[] = [
   { key: 'id', label: 'Line Item ID' },
   { key: 'itemType', label: 'Item Type' },
   { key: 'description', label: 'Description' },
   { key: 'productType', label: 'Product Type' },
   { key: 'unitType', label: 'Unit Type' },
+  { key: 'customUnitType', label: 'Custom Unit' },
   { key: 'quantity', label: 'Quantity', format: 'number' },
   { key: 'unitPrice', label: 'Unit Price', format: 'number' },
   { key: 'taxRate', label: 'Tax Rate (%)', format: 'number' },
+  { key: 'bookkeepingAccountNumber', label: 'Bookkeeping Account Number', format: 'number' },
+  {
+    key: 'discount',
+    label: 'Discount',
+    children: [
+      { key: 'type', label: 'Discount Type' },
+      { key: 'value', label: 'Discount Value', format: 'number' },
+    ],
+  },
   {
     key: 'itemRef',
     label: 'Item Reference',
-    children: [{ key: 'id', label: 'Item ID' }],
+    children: [
+      { key: 'id', label: 'Item ID' },
+      { key: 'description', label: 'Saved Item Description' },
+    ],
   },
+];
+
+const addressFields: OutputSchemaField[] = [
+  { key: 'line1', label: 'Line 1' },
+  { key: 'line2', label: 'Line 2' },
+  { key: 'postalCode', label: 'Postal Code' },
+  { key: 'city', label: 'City' },
+  { key: 'country', label: 'Country' },
+  { key: 'countrySubdivision', label: 'Country Subdivision' },
 ];
 
 const invoiceFields: OutputSchemaField[] = [
@@ -27,6 +56,16 @@ const invoiceFields: OutputSchemaField[] = [
     children: [
       { key: 'id', label: 'Customer ID' },
       { key: 'name', label: 'Customer Name' },
+      { key: 'customerNumber', label: 'Customer Number' },
+    ],
+  },
+  {
+    key: 'contactDetailRef',
+    label: 'Contact',
+    children: [
+      { key: 'id', label: 'Contact ID' },
+      { key: 'email', label: 'Contact Email', format: 'email' },
+      { key: 'phone', label: 'Contact Phone' },
     ],
   },
   { key: 'invoiceDate', label: 'Invoice Date', format: 'date' },
@@ -34,14 +73,44 @@ const invoiceFields: OutputSchemaField[] = [
   { key: 'currency', label: 'Currency' },
   { key: 'currencyRate', label: 'Currency Rate', format: 'number' },
   { key: 'orderNumberReference', label: 'Order Number Reference' },
+  { key: 'projectReference', label: 'Project Reference' },
+  { key: 'buyerReference', label: 'Buyer Reference' },
+  { key: 'contractReference', label: 'Contract Reference' },
+  { key: 'paymentReference', label: 'Payment Reference (OCR)' },
+  { key: 'publishedDateTime', label: 'Published At', format: 'datetime' },
   { key: 'totalAmount', label: 'Total Amount', format: 'number' },
   { key: 'totalTax', label: 'Total Tax', format: 'number' },
+  { key: 'paidAmount', label: 'Paid Amount', format: 'number' },
+  { key: 'totalRoundingEnabled', label: 'Total Rounding', format: 'boolean' },
   {
     key: 'lineItems',
     label: 'Line Items',
     labelKey: 'description',
     listItems: lineItemFields,
   },
+  { key: 'billingAddress', label: 'Billing Address', children: addressFields },
+  { key: 'deliveryAddress', label: 'Delivery Address', children: addressFields },
+  {
+    key: 'attachmentRefs',
+    label: 'Attachments',
+    labelKey: 'name',
+    listItems: [
+      { key: 'id', label: 'Attachment ID' },
+      { key: 'name', label: 'Attachment Name' },
+    ],
+  },
+  {
+    key: 'journalEntryRef',
+    label: 'Journal Entry',
+    children: [{ key: 'id', label: 'Journal Entry ID' }],
+  },
+  {
+    key: 'creditNoteRefs',
+    label: 'Credit Notes',
+    labelKey: 'id',
+    listItems: [{ key: 'id', label: 'Credit Note ID' }],
+  },
+  { key: 'metadata', label: 'Metadata' },
 ];
 
 const customerFields: OutputSchemaField[] = [
@@ -58,6 +127,7 @@ const customerFields: OutputSchemaField[] = [
     label: 'Contacts',
     labelKey: 'name',
     listItems: [
+      { key: 'id', label: 'Contact ID' },
       { key: 'name', label: 'Name' },
       { key: 'email', label: 'Email', format: 'email' },
       { key: 'phone', label: 'Phone' },
@@ -67,14 +137,10 @@ const customerFields: OutputSchemaField[] = [
   {
     key: 'address',
     label: 'Address',
-    children: [
-      { key: 'line1', label: 'Line 1' },
-      { key: 'line2', label: 'Line 2' },
-      { key: 'postalCode', label: 'Postal Code' },
-      { key: 'city', label: 'City' },
-      { key: 'country', label: 'Country' },
-    ],
+    children: addressFields,
   },
+  { key: 'constructionReverseChargeEnabled', label: 'Construction Reverse Charge', format: 'boolean' },
+  { key: 'modifiedDateTime', label: 'Last Modified', format: 'datetime' },
 ];
 
 const itemFields: OutputSchemaField[] = [
@@ -83,8 +149,10 @@ const itemFields: OutputSchemaField[] = [
   { key: 'description', label: 'Description' },
   { key: 'productType', label: 'Product Type' },
   { key: 'unitType', label: 'Unit Type' },
+  { key: 'customUnitType', label: 'Custom Unit' },
   { key: 'unitPrice', label: 'Unit Price', format: 'number' },
   { key: 'taxRate', label: 'Tax Rate (%)', format: 'number' },
+  { key: 'bookkeepingAccountNumber', label: 'Bookkeeping Account Number', format: 'number' },
 ];
 
 const journalEntryFields: OutputSchemaField[] = [
@@ -93,6 +161,13 @@ const journalEntryFields: OutputSchemaField[] = [
   { key: 'title', label: 'Title' },
   { key: 'date', label: 'Date', format: 'date' },
   { key: 'reversingJournalEntryId', label: 'Reversing Journal Entry ID' },
+  { key: 'reversedByJournalEntryId', label: 'Reversed By Journal Entry ID' },
+  {
+    key: 'uploadRef',
+    label: 'Upload',
+    children: [{ key: 'id', label: 'Upload ID' }],
+  },
+  { key: 'tags', label: 'Tags', labelKey: 'tagName', listItems: tagFields },
   {
     key: 'items',
     label: 'Lines',
@@ -102,6 +177,7 @@ const journalEntryFields: OutputSchemaField[] = [
       { key: 'account', label: 'Account', format: 'number' },
       { key: 'debit', label: 'Debit', format: 'number' },
       { key: 'credit', label: 'Credit', format: 'number' },
+      { key: 'tags', label: 'Tags', labelKey: 'tagName', listItems: tagFields },
     ],
   },
 ];
@@ -150,9 +226,10 @@ export const bokioSchemas = {
   draftInvoicesByCustomer: {
     fields: [
       { key: 'found', label: 'Customer Found', format: 'boolean' },
+      { key: 'message', label: 'Message' },
       { key: 'customerId', label: 'Customer ID' },
       { key: 'customerName', label: 'Customer Name' },
-      { key: 'items', label: 'Draft Invoices', labelKey: 'invoiceNumber', listItems: invoiceFields },
+      { key: 'items', label: 'Draft Invoices', labelKey: 'invoiceDate', listItems: invoiceFields },
       { key: 'totalItems', label: 'Total Items', format: 'number' },
       { key: 'totalPages', label: 'Total Pages', format: 'number' },
       { key: 'currentPage', label: 'Current Page', format: 'number' },

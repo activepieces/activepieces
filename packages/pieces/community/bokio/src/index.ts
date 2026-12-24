@@ -30,7 +30,7 @@ export const bokio = createPiece({
   auth: bokioAuth,
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/bokio.png',
-  authors: ['sanket-a11y'],
+  authors: ['sanket-a11y', 'OdaiAhmed99'],
   categories: [PieceCategory.ACCOUNTING],
   description:
     'Bokio is an accounting software platform which offers digital bookkeeping, invoicing, and financial management tools to help simplify accounting processes.',

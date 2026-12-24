@@ -3,6 +3,7 @@ import { bokioAuth } from '../common/auth';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { bokioClient } from '../common/client';
 import { bokioSchemas } from '../common/schemas';
+import { bokioProps } from '../common/props';
 
 export const getDraftInvoiceByCustomerName = createAction({
   auth: bokioAuth,
@@ -19,20 +20,14 @@ export const getDraftInvoiceByCustomerName = createAction({
       description: 'Exact customer name (case-sensitive)',
       required: true,
     }),
-    page: Property.Number({
-      displayName: 'Page',
-      description: 'Page number (defaults to 1)',
-      required: false,
-    }),
-    pageSize: Property.Number({
-      displayName: 'Page Size',
-      description: 'Results per page, 1 to 100 (defaults to 25)',
-      required: false,
-    }),
+    ...bokioProps.pageProps(),
   },
   async run(context) {
     const { customerName, page, pageSize } = context.propsValue;
     const name = customerName.trim();
+    if (name.length === 0) {
+      throw new Error('Customer Name is empty.');
+    }
     const auth = context.auth.props;
     const customerBody = await bokioClient.request<unknown>({
       auth,
@@ -51,11 +46,13 @@ export const getDraftInvoiceByCustomerName = createAction({
         (customer): customer is Record<string, unknown> =>
           bokioClient.isRecord(customer) &&
           typeof customer['id'] === 'string' &&
-          customer['name'] === name
+          typeof customer['name'] === 'string' &&
+          customer['name'].trim() === name
       );
     if (matches.length === 0) {
       return {
         found: false,
+        message: `No customer found with name: ${name}`,
         customerId: null,
         customerName: name,
         items: [],

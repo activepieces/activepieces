@@ -23,13 +23,13 @@ async function validateBokioAuth({
     return { valid: true };
   } catch (error) {
     if (error instanceof BokioError) {
-      if (error.httpStatus === 401) {
+      if (error.status === 401) {
         return {
           valid: false,
           error: 'Invalid or expired API Key. Create a new private integration token in Bokio.',
         };
       }
-      if (error.httpStatus === 404) {
+      if (error.status === 404) {
         return {
           valid: false,
           error: 'Company not found, or this token has no access to it. Check the Company ID (UUID from the Bokio app URL) and that the token was created in that company.',

@@ -15,7 +15,7 @@ export const aiCreateItem = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Creates a reusable item in the Bokio item catalog and returns it with its id, which can be used as itemId on invoice lines. itemType salesItem needs description, productType (goods or services), unitType, unitPrice (excluding VAT) and taxRate (VAT percent). itemType descriptionOnlyItem needs only description. bookkeepingAccountNumber is an optional whole account number. Not idempotent: check List Items first to avoid duplicates.',
+      'Creates a reusable item in the Bokio item catalog and returns it with its id, which can be used as itemId on invoice lines. itemType salesItem needs description, productType (goods or services), unitType, unitPrice (excluding VAT) and taxRate (VAT percent). itemType descriptionOnlyItem uses only description and ignores the other fields. bookkeepingAccountNumber is an optional whole account number. Not idempotent: check List Items first to avoid duplicates.',
     idempotent: false,
   },
   outputSchema: bokioSchemas.item,
@@ -30,6 +30,7 @@ export const aiCreateItem = createAction({
     }),
     productType: bokioProps.productTypeDropdown({ required: false }),
     unitType: bokioProps.unitTypeDropdown({ required: false }),
+    customUnitType: bokioProps.customUnitText(),
     unitPrice: Property.Number({
       displayName: 'Unit Price',
       description: 'Price per unit excluding VAT. Required for a salesItem.',
@@ -53,6 +54,7 @@ export const aiCreateItem = createAction({
       description: p.description,
       productType: p.productType,
       unitType: p.unitType,
+      customUnitType: p.customUnitType,
       unitPrice: p.unitPrice,
       taxRate: p.taxRate,
       bookkeepingAccountNumber: p.bookkeepingAccountNumber,

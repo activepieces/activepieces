@@ -12,7 +12,7 @@ export const aiUpdateInvoice = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Changes header fields of an existing DRAFT invoice (invoiceId from List Invoices) and returns the updated invoice. Only the fields you pass change; line items and all other fields are kept. Dates are YYYY-MM-DD. Does not edit line items (use Add Invoice Line Item). Fails on published invoices. Idempotent: repeating the same change gives the same invoice.',
+      'Changes header fields of an existing DRAFT invoice (invoiceId from List Invoices) and returns the updated invoice. Only the fields you pass change; line items and all other fields are kept, and an empty value never clears a field. A new customerId also resets the contact and delivery address; a new currency needs currencyRate. It reads and then saves the whole invoice, so never run it at the same time as Add Invoice Line Item on the same invoice. Dates are YYYY-MM-DD. Does not edit line items (use Add Invoice Line Item). Fails on published invoices. Idempotent: repeating the same change gives the same invoice.',
     idempotent: true,
   },
   outputSchema: bokioSchemas.invoice,
@@ -20,13 +20,13 @@ export const aiUpdateInvoice = createAction({
     invoiceId: Property.ShortText({
       displayName: 'Invoice ID',
       placeholder: 'e.g. 3fa85f64-5717-4562-b3fc-2c963f66afa6',
-      description: 'Draft invoice UUID. Get it from List Invoices (status draft) or the output of Create Invoice.',
+      description: 'Draft invoice UUID from List Invoices or Create Draft Invoice.',
       required: true,
     }),
     customerId: Property.ShortText({
       displayName: 'Customer ID',
       placeholder: 'e.g. 3fa85f64-5717-4562-b3fc-2c963f66afa6',
-      description: 'Customer UUID. Get it from Find Customer, Get Draft Invoice by Customer Name, or the output of Create Customer. Leave empty to keep the current customer.',
+      description: 'Customer UUID from Find Customer. Omit to keep.',
       required: false,
     }),
     invoiceDate: Property.ShortText({
@@ -42,6 +42,11 @@ export const aiUpdateInvoice = createAction({
     currency: Property.ShortText({
       displayName: 'Currency',
       description: 'ISO 4217 code. Omit to keep.',
+      required: false,
+    }),
+    currencyRate: Property.Number({
+      displayName: 'Currency Rate',
+      description: 'Value of 1 unit of the currency. Required with a new currency.',
       required: false,
     }),
     orderNumberReference: Property.ShortText({
@@ -60,6 +65,7 @@ export const aiUpdateInvoice = createAction({
         invoiceDate: p.invoiceDate,
         dueDate: p.dueDate,
         currency: p.currency,
+        currencyRate: p.currencyRate,
         orderNumberReference: p.orderNumberReference,
       },
     });
