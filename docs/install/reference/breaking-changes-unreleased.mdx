@@ -11,6 +11,21 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 #### Bokio 0.2.0: five actions are no longer available to AI agents, and invalid enum values are corrected
 Create Invoice, Add Line Item to Invoice, Create an Item, Create a Journal Entry and Update an Invoice are now human-only steps. AI agents use the new tools instead: Create Draft Invoice, Add Invoice Line Item, Create Item, Create Journal Entry and Update Draft Invoice. Product type `service` is now sent as `services`, and item type `text` as `descriptionOnlyItem` (Bokio rejected the old values, so steps that used them were already failing). Update an Invoice now keeps any field you leave blank, including line items, instead of overwriting the whole invoice; it fails when no field is filled in, a currency other than the saved one now also needs a Currency Rate, a draft with a tax reduction can no longer move to another customer, and lines keep their values but no longer point to their saved item. Create Invoice in a currency other than SEK now needs a Currency Rate (it was saved with rate 1). The Invoice Type field on Create Invoice and Update an Invoice now only offers Invoice, because Bokio rejects Cash Invoice on create; an old Cash Invoice value is ignored. Create a Journal Entry now requires a title and balanced lines (Bokio already rejected entries without them). Find Customer now fails when only one of Filter Type and Filter Value is set, instead of listing every customer. Get Draft Invoice by Customer Name now fails when several customers share the name, instead of using the first one. Bokio steps, except Custom API Call, now check the server certificate: if your self-hosted instance reaches Bokio through a proxy that inspects TLS traffic, add the proxy's CA certificate to `NODE_EXTRA_CA_CERTS`, or these steps fail with a certificate error. Custom API Call adds the token only to https addresses on `api.bokio.se`.
 
+#### JoggAI 0.2.0: seven actions are no longer AI agent tools
+
+**Create Avatar Video**, **Create AI Avatar Photo**, **Create Product from URL**, **Create Product from Product Info**, **Update Product Info**, **Get Generated Video** and **Create Video from Template** are now shown only in the flow builder. AI agents and MCP clients get a separate set of agent actions instead, including list actions for avatars, voices and templates, status lookups, and remaining-quota.
+
+After you upgrade:
+
+- Existing flows that use these actions keep working unchanged.
+- The two video triggers now register their webhook through JoggAI's v2 endpoint, so they can be enabled again.
+- The triggers now check JoggAI's webhook signature and ignore unsigned or forged deliveries. A video starts a flow only once, even when JoggAI sends more than one event for it.
+
+#### What you need to do
+
+- Agents that used any of the seven actions as tools: switch to the new JoggAI agent actions. Agents can no longer replace a product's media, use a JoggAI library template or set background music; use a flow step for those.
+- Flows with a JoggAI trigger that failed to enable: update the trigger step to version 0.2.0, then publish the flow again. Turning the flow off and on alone keeps the old version.
+
 #### Google Tasks 0.9.0: Find Tasks returns every matching task, not only the first 20
 
 When **Max Results** is left empty, **Find Tasks** now returns up to 1000 tasks instead of the first 20. It also returns tasks assigned from Google Docs or Chat, and, while **Show Completed** is on, tasks completed in Google's own apps. Tasks hidden by **Clear Completed Tasks** (or completed in Google's own apps) are now returned by **Find Tasks** while **Show Completed** is on. Results are paged: the step returns `truncated` and `next_page_token`; on the last page `next_page_token` is `#END`.

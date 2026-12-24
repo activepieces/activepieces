@@ -520,6 +520,96 @@ function isEmptyFieldValue(value: unknown): boolean {
   );
 }
 
+function toActiveFilters({
+  filterFields,
+  properties,
+}: {
+  filterFields: DynamicPropsValue;
+  properties: Record<string, { type: string }>;
+}): ActiveFilter[] {
+  return Object.entries(filterFields).flatMap(([key, value]) => {
+    if (
+      isEmptyFieldValue(value) ||
+      value === false ||
+      (typeof value === 'string' && value.trim() === '')
+    ) {
+      return [];
+    }
+    const type = properties[key]?.type;
+    if (!type) {
+      throw new Error(
+        `The column "${key}" is no longer in this database. Reopen the step and pick the filters again.`
+      );
+    }
+    return [{ key, value, type }];
+  });
+}
+
+function isCheckedFilter({
+  key,
+  value,
+}: {
+  key: string;
+  value: unknown;
+}): boolean {
+  const word =
+    typeof value === 'string' ? value.trim().toLowerCase() : String(value);
+  if (CHECKED_WORDS.includes(word)) {
+    return true;
+  }
+  if (UNCHECKED_WORDS.includes(word)) {
+    return false;
+  }
+  throw new Error(
+    `Checkbox filter "${key}" got ${JSON.stringify(value)}. Use one of: ${[
+      ...CHECKED_WORDS,
+      ...UNCHECKED_WORDS,
+    ].join(', ')}.`
+  );
+}
+
+function startCheckpoint({
+  items,
+}: {
+  items: CheckpointItem[];
+}): NotionCheckpoint {
+  if (items.length === 0) {
+    return { since: 0, seen: [] };
+  }
+  const since = Math.max(...items.map((item) => item.time));
+  return {
+    since,
+    seen: [
+      ...new Set(
+        items.filter((item) => item.time === since).map((item) => item.key)
+      ),
+    ],
+  };
+}
+
+function advanceCheckpoint<T extends CheckpointItem>({
+  checkpoint,
+  items,
+}: {
+  checkpoint: NotionCheckpoint;
+  items: T[];
+}): { fresh: T[]; next: NotionCheckpoint } {
+  const fresh = items.filter(
+    (item) =>
+      item.time > checkpoint.since ||
+      (item.time === checkpoint.since && !checkpoint.seen.includes(item.key))
+  );
+  const since = Math.max(checkpoint.since, ...items.map((item) => item.time));
+  const carried = since === checkpoint.since ? checkpoint.seen : [];
+  const seenNow = items
+    .filter((item) => item.time === since)
+    .map((item) => item.key);
+  return {
+    fresh,
+    next: { since, seen: [...new Set([...carried, ...seenNow])] },
+  };
+}
+
 function toNotionDate(value: unknown): unknown {
   return typeof value === 'string' &&
     /^\d{4}-\d{2}-\d{2}T00:00:00(\.000)?Z$/.test(value)
@@ -594,6 +684,10 @@ function getBlockText(block: NotionBlockWithChildren): string {
 }
 
 export const notionUtils = {
+  startCheckpoint,
+  advanceCheckpoint,
+  toActiveFilters,
+  isCheckedFilter,
   toNameList,
   resolveColumnName,
   isEmptyObject,
@@ -614,3 +708,16 @@ export const notionUtils = {
   toMarkdownBlocks,
   describeDatabase,
 };
+
+type ActiveFilter = {
+  key: string;
+  value: DynamicPropsValue[string];
+  type: string;
+};
+
+const CHECKED_WORDS = ['true', 'checked', 'yes', 'y', '1', 'on'];
+const UNCHECKED_WORDS = ['false', 'unchecked', 'no', 'n', '0', 'off'];
+
+type CheckpointItem = { key: string; time: number };
+
+export type NotionCheckpoint = { since: number; seen: string[] };
