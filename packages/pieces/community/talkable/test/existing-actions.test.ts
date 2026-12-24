@@ -75,7 +75,7 @@ describe('requests', () => {
   });
 });
 
-function existingActions() {
+function existingActions(): { name: string; props: InputPropertyMap }[] {
   return Object.values(talkable.actions()).filter((action) => action.name !== 'custom_api_call');
 }
 
