@@ -18,7 +18,7 @@ export const getAnInvoice = createAction({
     invoiceId: Property.ShortText({
       displayName: 'Invoice ID',
       placeholder: 'e.g. 3fa85f64-5717-4562-b3fc-2c963f66afa6',
-      description: 'Invoice UUID. Get it from List Invoices or the output of Create Invoice.',
+      description: 'Invoice UUID from List Invoices or a create invoice step',
       required: true,
     }),
   },

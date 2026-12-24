@@ -55,10 +55,6 @@ export const aiCreateInvoice = createAction({
   },
   async run(context) {
     const p = context.propsValue;
-    const currency = bokioBuilders.optionalText(p.currency)?.toUpperCase();
-    if (currency && currency !== 'SEK' && p.currencyRate === undefined) {
-      throw new Error(`Currency ${currency} also needs a currency rate (use 1 for the company's own currency).`);
-    }
     const lineItem = bokioBuilders.buildSalesLineItem({
       itemType: p.itemType,
       description: p.description,

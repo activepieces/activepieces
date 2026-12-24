@@ -2,7 +2,8 @@ import { bokioClient } from './client';
 
 function requireDate({ value, field }: { value: unknown; field: string }): string {
   const raw = typeof value === 'string' ? value.trim() : '';
-  const text = DATE_TIME_PATTERN.test(raw) ? raw.slice(0, 10) : raw;
+  const dateTime = DATE_TIME_PATTERN.exec(raw);
+  const text = dateTime ? raw.slice(0, 10) : raw;
   if (!DATE_PATTERN.test(text)) {
     throw new Error(`${field} must be a date in YYYY-MM-DD format (got "${String(value ?? '')}").`);
   }
@@ -10,7 +11,15 @@ function requireDate({ value, field }: { value: unknown; field: string }): strin
   if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== text) {
     throw new Error(`${field} is not a valid calendar date: "${text}".`);
   }
-  return text;
+  return dateTime?.[1] ? swedishDay({ value: raw, field }) : text;
+}
+
+function swedishDay({ value, field }: { value: string; field: string }): string {
+  const moment = new Date(value);
+  if (Number.isNaN(moment.getTime())) {
+    throw new Error(`${field} is not a valid date and time: "${value}".`);
+  }
+  return moment.toLocaleDateString('sv-SE', { timeZone: 'Europe/Stockholm' });
 }
 
 function optionalDate({ value, field }: { value: unknown; field: string }): string | undefined {
@@ -25,7 +34,7 @@ function requireUuid({ value, kind }: { value: unknown; kind: IdKind }): string 
   if (!UUID_PATTERN.test(text)) {
     throw new Error(`${ID_HINTS[kind].label} must be a Bokio UUID (got "${text}"). ${ID_HINTS[kind].hint}`);
   }
-  return text;
+  return text.toLowerCase();
 }
 
 function optionalUuid({ value, kind }: { value: unknown; kind: IdKind }): string | undefined {
@@ -83,7 +92,7 @@ function normalizeItemType(value: unknown): ItemType {
 }
 
 function normalizeProductType(value: unknown): ProductType | undefined {
-  if (value === undefined || value === null || value === '') {
+  if (optionalText(value) === undefined) {
     return undefined;
   }
   if (value === 'goods') {
@@ -140,7 +149,7 @@ function buildSalesLineItem(input: LineItemInput): BokioLineItem {
     ].filter((entry): entry is string => entry !== undefined);
     if (missing.length > 0) {
       throw new Error(
-        `A sales line without an item ID needs: ${missing.join(', ')}.`
+        `A sales line without a saved item ID needs: ${missing.join(', ')}.`
       );
     }
   }
@@ -163,6 +172,9 @@ function buildInvoiceBody(input: InvoiceInput): Record<string, unknown> {
   const currency = optionalText(input.currency);
   const currencyRate = optionalNumber({ value: input.currencyRate, field: 'Currency rate' });
   const orderNumberReference = optionalText(input.orderNumberReference);
+  if (currency && currency.toUpperCase() !== 'SEK' && currencyRate === undefined) {
+    throw new Error(missingRateMessage(currency.toUpperCase()));
+  }
   return {
     type: 'invoice',
     invoiceDate: requireDate({ value: input.invoiceDate, field: 'Invoice date' }),
@@ -173,6 +185,10 @@ function buildInvoiceBody(input: InvoiceInput): Record<string, unknown> {
     ...(orderNumberReference ? { orderNumberReference } : {}),
     lineItems: input.lineItems,
   };
+}
+
+function missingRateMessage(currency: string): string {
+  return `Currency ${currency} also needs a currency rate (use 1 for the company's own currency).`;
 }
 
 function buildItemBody(input: ItemInput): Record<string, unknown> {
@@ -297,10 +313,13 @@ function parseJournalLines(raw: unknown): JournalLine[] {
     try {
       parsed = JSON.parse(raw);
     } catch {
-      throw new Error('Lines must be a JSON array, for example [{"account":1930,"debit":100},{"account":3001,"credit":100}].');
+      throw new Error(LINES_SHAPE_MESSAGE);
     }
   }
-  if (!Array.isArray(parsed) || parsed.length < 2) {
+  if (!Array.isArray(parsed)) {
+    throw new Error(LINES_SHAPE_MESSAGE);
+  }
+  if (parsed.length < 2) {
     throw new Error('A journal entry needs at least two lines.');
   }
   return parsed.map((entry, index) => {
@@ -337,6 +356,9 @@ function buildJournalBody(input: JournalInput): Record<string, unknown> {
   if (debits !== credits) {
     throw new Error(`Debits (${debits}) must equal credits (${credits}).`);
   }
+  if (debits === 0) {
+    throw new Error('A journal entry needs an amount above 0.');
+  }
   return {
     title,
     date: requireDate({ value: input.date, field: 'Date' }),
@@ -350,15 +372,11 @@ function roundTotal(total: number): number {
 
 function customerIdOf(invoice: Record<string, unknown>): unknown {
   const customer = invoice['customerRef'];
-  return bokioClient.isRecord(customer) ? customer['id'] : undefined;
+  return bokioClient.isRecord(customer) ? optionalText(customer['id'])?.toLowerCase() : undefined;
 }
 
 function keepLineAsWritten(line: unknown): unknown {
-  if (!bokioClient.isRecord(line) || !bokioClient.isRecord(line['itemRef'])) {
-    return line;
-  }
-  const savedText = line['itemRef']['description'];
-  if (typeof savedText !== 'string' || savedText === line['description']) {
+  if (!bokioClient.isRecord(line) || LINE_VALUES_FROM_SAVED_ITEM.some((key) => line[key] === undefined || line[key] === null)) {
     return line;
   }
   return omitKeys({ record: line, keys: ['itemRef'] });
@@ -392,11 +410,14 @@ function mergeInvoiceForUpdate({
     throw new Error('Nothing to update: fill in at least one field to change.');
   }
   if (currency && currency !== existing['currency'] && currencyRate === undefined) {
-    throw new Error(
-      `Changing the currency to ${currency} also needs a currency rate (use 1 for the company's own currency).`
-    );
+    throw new Error(missingRateMessage(currency));
   }
   const customerChanged = customerId !== undefined && customerId !== customerIdOf(existing);
+  if (customerChanged && bokioClient.isRecord(existing['taxReduction'])) {
+    throw new Error(
+      'This draft has a tax reduction for its current customer. Change the customer in Bokio, or create a new invoice.'
+    );
+  }
   const kept = omitKeys({
     record: existing,
     keys: customerChanged ? CUSTOMER_BOUND_FIELDS : [],
@@ -454,9 +475,14 @@ const ID_HINTS: Record<IdKind, { label: string; hint: string }> = {
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-const DATE_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+const DATE_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/;
 
-const CUSTOMER_BOUND_FIELDS = ['contactDetailRef', 'deliveryAddress'];
+const CUSTOMER_BOUND_FIELDS = ['contactDetailRef', 'deliveryAddress', 'buyerReference'];
+
+const LINE_VALUES_FROM_SAVED_ITEM = ['description', 'productType', 'taxRate'];
+
+const LINES_SHAPE_MESSAGE =
+  'Lines must be a JSON array, for example [{"account":1930,"debit":100},{"account":3001,"credit":100}].';
 
 export const bokioBuilders = {
   requireDate,

@@ -58,8 +58,9 @@ function toBokioError({
       ...(apiError.message && !repeated ? [apiError.message] : []),
       ...fieldParts,
       ...(apiError.innerCode ? [`reason: ${apiError.innerCode}`] : []),
+      ...(status >= 500 && apiError.supportId ? [`Bokio error ID: ${apiError.supportId}`] : []),
     ];
-    const detail = parts.length > 0 ? parts.join('; ') : describeStatus(status);
+    const detail = asSentence(parts.length > 0 ? parts.join('; ') : describeStatus(status));
     return new BokioError({
       message: `Bokio ${operation} failed (HTTP ${status}${
         apiError.code ? `, ${apiError.code}` : ''
@@ -73,6 +74,10 @@ function toBokioError({
     status: 0,
     responseBody: null,
   });
+}
+
+function asSentence(text: string): string {
+  return /[.!?]$/.test(text) ? text : `${text}.`;
 }
 
 function unknownOutcomeHint(method: HttpMethod): string {
@@ -93,9 +98,7 @@ function describeNetworkError(error: unknown): string {
     return error.message;
   }
   const code = 'code' in cause && typeof cause.code === 'string' ? cause.code : undefined;
-  const detail = [code, cause.message]
-    .filter((part) => part !== undefined && part.length > 0)
-    .join(' ');
+  const detail = code && !cause.message.includes(code) ? `${code} ${cause.message}`.trim() : cause.message;
   return detail.length > 0 ? `${error.message}: ${detail}` : error.message;
 }
 
@@ -123,6 +126,7 @@ function extractApiError(body: unknown): ParsedApiError {
     return {
       code: undefined,
       innerCode: undefined,
+      supportId: undefined,
       message: plainText(body),
       errors: [],
     };
@@ -142,6 +146,7 @@ function extractApiError(body: unknown): ParsedApiError {
   return {
     code: typeof source['code'] === 'string' ? source['code'] : undefined,
     innerCode: typeof source['innerCode'] === 'string' ? source['innerCode'] : undefined,
+    supportId: typeof source['bokioErrorId'] === 'string' ? source['bokioErrorId'] : undefined,
     message:
       typeof source['message'] === 'string'
         ? source['message']
@@ -283,11 +288,12 @@ class BokioError extends Error {
 type ParsedApiError = {
   code: string | undefined;
   innerCode: string | undefined;
+  supportId: string | undefined;
   message: string | undefined;
   errors: { field: string | undefined; message: string }[];
 };
 
-const REQUEST_TIMEOUT_MS = 60_000;
+const REQUEST_TIMEOUT_MS = 45_000;
 
 export const BASE_URL = 'https://api.bokio.se/v1';
 

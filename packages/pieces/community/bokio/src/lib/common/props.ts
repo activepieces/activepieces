@@ -48,11 +48,11 @@ function aiLineItemProps() {
     description: Property.ShortText({
       displayName: 'Description',
       description:
-        'Line text. Required unless Item ID is set for a salesItem (then the item description is used).',
+        'Line text. Optional only for a salesItem with a Saved Item ID.',
       required: false,
     }),
     itemId: Property.ShortText({
-      displayName: 'Item ID',
+      displayName: 'Saved Item ID',
       placeholder: 'e.g. 3fa85f64-5717-4562-b3fc-2c963f66afa6',
       description:
         'Saved item UUID from List Items. Bokio takes its text, product type, unit and tax rate.',
@@ -68,12 +68,12 @@ function aiLineItemProps() {
     }),
     unitPrice: Property.Number({
       displayName: 'Unit Price',
-      description: 'Price per unit excluding VAT. Empty with an Item ID uses the saved price.',
+      description: UNIT_PRICE_RULE,
       required: false,
     }),
     taxRate: Property.Number({
       displayName: 'Tax Rate',
-      description: 'VAT percent, for example 25. Required for a salesItem without Item ID.',
+      description: 'VAT percent, for example 25. Required without a Saved Item ID.',
       required: false,
     }),
   };
@@ -192,13 +192,13 @@ export const lineItemsProps = Property.DynamicProperties({
     const properties: DynamicPropsValue = {
       description: Property.ShortText({
         displayName: 'Description',
-        description: 'Line text. Optional only with an Item Reference ID.',
+        description: itemType === 'salesItem' ? 'Line text. Optional only with a Saved Item ID.' : 'Line text',
         required: isTextOnly(itemType),
       }),
     };
     if (!isTextOnly(itemType)) {
       properties['itemRefId'] = Property.ShortText({
-        displayName: 'Item Reference ID',
+        displayName: 'Saved Item ID',
         placeholder: 'e.g. 3fa85f64-5717-4562-b3fc-2c963f66afa6',
         description: 'Saved item UUID from List Items. Bokio takes its text, product type, unit and tax rate.',
         required: false,
@@ -214,12 +214,12 @@ export const lineItemsProps = Property.DynamicProperties({
       });
       properties['unitPrice'] = Property.Number({
         displayName: 'Unit Price',
-        description: 'Price per unit excluding VAT. Empty with an Item Reference ID uses the saved price.',
+        description: UNIT_PRICE_RULE,
         required: false,
       });
       properties['taxRate'] = Property.Number({
         displayName: 'Tax Rate',
-        description: 'VAT percent (e.g. 25). Required unless an Item Reference ID is set.',
+        description: 'VAT percent, for example 25. Required without a Saved Item ID.',
         required: false,
       });
     }
@@ -263,7 +263,9 @@ export const itemDetailsProps = Property.DynamicProperties({
 
 const MAX_DROPDOWN_PAGES = 20;
 
-const SALES_LINE_RULE = 'Goods or services. Required without an Item ID.';
+const SALES_LINE_RULE = 'Goods or services. Required without a Saved Item ID.';
+
+const UNIT_PRICE_RULE = 'Price per unit excluding VAT. Required without a Saved Item ID.';
 
 const PRODUCT_TYPE_OPTIONS = [
   { label: 'Goods', value: 'goods' },

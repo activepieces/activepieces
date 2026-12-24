@@ -38,7 +38,7 @@ export const updateAnInvoice = createAction({
   classification: 'WRITE',
   displayName: 'Update an invoice',
   description:
-    'Updates a draft invoice in Bokio. Fields you leave empty keep their value. Do not run it together with Add line item on the same invoice.',
+    'Updates a draft invoice in Bokio. Fields you leave empty keep their value; lines keep their values but lose the link to a saved item. Do not run it together with Add line item on the same invoice.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -51,7 +51,7 @@ export const updateAnInvoice = createAction({
     customerRef: Property.ShortText({
       displayName: 'Customer ID',
       placeholder: 'e.g. 3fa85f64-5717-4562-b3fc-2c963f66afa6',
-      description: 'Customer UUID from Find Customer. A new customer resets contact and delivery address.',
+      description: 'Customer UUID from Find Customer. A new one resets contact, address and buyer reference.',
       required: false,
     }),
     invoiceDate: Property.ShortText({

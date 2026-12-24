@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HttpError, HttpMethod } from '@activepieces/pieces-common';
 import { createMockActionContext, InputPropertyMap } from '@activepieces/pieces-framework';
 import { addLineItemToInvoice } from '../src/lib/actions/add-line-item-to-invoice';
+import { createAnItem } from '../src/lib/actions/create-an-item';
+import { createInvoice } from '../src/lib/actions/create-invoice';
 import { aiAddInvoiceLineItem } from '../src/lib/actions/ai-add-invoice-line-item';
 import { aiCreateInvoice } from '../src/lib/actions/ai-create-invoice';
 import { aiCreateItem } from '../src/lib/actions/ai-create-item';
@@ -33,6 +35,7 @@ const BASE = 'https://api.bokio.se/v1/companies/comp-1';
 const INVOICE_ID = '11111111-1111-4111-8111-111111111111';
 const CUSTOMER_ID = '22222222-2222-4222-8222-222222222222';
 const ITEM_ID = '33333333-3333-4333-8333-333333333333';
+const LINE = { id: 1, itemType: 'salesItem', description: 'Hours', productType: 'services', quantity: 1, unitPrice: 100, taxRate: 25 };
 const EXISTING = {
   id: INVOICE_ID,
   status: 'draft',
@@ -48,7 +51,7 @@ const EXISTING = {
   currencyRate: 11.2,
   orderNumberReference: 'PO-1',
   taxReduction: null,
-  lineItems: [{ id: 1, itemType: 'salesItem', description: 'Hours', itemRef: { id: ITEM_ID, description: 'Hours' } }],
+  lineItems: [{ ...LINE, itemRef: { id: ITEM_ID, description: 'Hours' } }],
 };
 
 function runAction({ action, propsValue }: RunActionParams): Promise<unknown> {
@@ -119,6 +122,7 @@ describe('invoice updates', () => {
     const changes = { customerId: EXISTING.customerRef.id, dueDate: '2026-12-31' };
     expect(bokioBuilders.mergeInvoiceForUpdate({ existing: EXISTING, changes })).toEqual({
       ...EXISTING,
+      lineItems: [LINE],
       customerRef: { id: EXISTING.customerRef.id },
       dueDate: '2026-12-31',
     });
@@ -140,13 +144,35 @@ describe('invoice updates', () => {
     expect(sendRequest.mock.calls[2][0].body).toMatchObject({ currency: 'SEK', currencyRate: 1 });
   });
 
-  it('keeps a line whose text differs from its saved item as written', () => {
-    const line = { ...EXISTING.lineItems[0], description: 'Hours in May' };
+  it('sends lines as written, so a saved item cannot overwrite their text or VAT', () => {
+    const edited = { ...LINE, taxRate: 12 };
+    const incomplete = { id: 2, itemType: 'salesItem', quantity: 1, itemRef: { id: ITEM_ID } };
     const body = bokioBuilders.mergeInvoiceForUpdate({
-      existing: { ...EXISTING, lineItems: [line] },
+      existing: { ...EXISTING, lineItems: [{ ...edited, itemRef: { id: ITEM_ID, description: 'Hours' } }, incomplete] },
       changes: { dueDate: '2026-12-31' },
     });
-    expect(body['lineItems']).toEqual([{ id: 1, itemType: 'salesItem', description: 'Hours in May' }]);
+    expect(body['lineItems']).toEqual([edited, incomplete]);
+  });
+
+  it('knows the same customer in capitals', () => {
+    const existing = { ...EXISTING, customerRef: { id: 'abcdefab-4444-4444-8444-444444444444' }, buyerReference: 'Eva' };
+    const body = bokioBuilders.mergeInvoiceForUpdate({
+      existing,
+      changes: { customerId: 'ABCDEFAB-4444-4444-8444-444444444444' },
+    });
+    expect(body).toEqual({ ...existing, lineItems: [LINE] });
+  });
+
+  it('does not carry personal data of the old customer to a new one', () => {
+    const changes = { customerId: CUSTOMER_ID };
+    expect(
+      bokioBuilders.mergeInvoiceForUpdate({ existing: { ...EXISTING, buyerReference: 'Eva' }, changes })
+    ).not.toHaveProperty('buyerReference');
+    const taxReduction = { type: 'rot', deductionPeople: [{ deductionAmount: 10 }] };
+    expect(() => bokioBuilders.mergeInvoiceForUpdate({ existing: { ...EXISTING, taxReduction }, changes })).toThrow(/tax reduction/);
+    expect(
+      bokioBuilders.mergeInvoiceForUpdate({ existing: { ...EXISTING, taxReduction }, changes: { dueDate: '2026-12-31' } })
+    ).toMatchObject({ taxReduction });
   });
 
   it('fails when no field is given', () => {
@@ -178,6 +204,32 @@ describe('invoice updates', () => {
   });
 });
 
+describe('dates and journal amounts', () => {
+  const field = 'Date';
+
+  it('reads a date-time with a zone as the day in Sweden', () => {
+    expect(bokioBuilders.requireDate({ value: '2026-12-31T23:30:00.000Z', field })).toBe('2027-01-01');
+    expect(bokioBuilders.requireDate({ value: '2026-07-31T21:59:00Z', field })).toBe('2026-07-31');
+    expect(bokioBuilders.requireDate({ value: '2026-07-31T22:30:00Z', field })).toBe('2026-08-01');
+    expect(bokioBuilders.requireDate({ value: '2026-08-01T00:15:00+02:00', field })).toBe('2026-08-01');
+    expect(bokioBuilders.requireDate({ value: '2026-08-01T23:30:00', field })).toBe('2026-08-01');
+  });
+
+  it('refuses text that only starts like a date-time', () => {
+    expect(() => bokioBuilders.requireDate({ value: '2026-08-04T09:00/2026-08-04T10:00', field })).toThrow(/YYYY-MM-DD/);
+    expect(() => bokioBuilders.requireDate({ value: '2026-08-04T99:00:00Z', field })).toThrow(/not a valid date and time/);
+    expect(() => bokioBuilders.requireDate({ value: '2026-02-31T10:00:00Z', field })).toThrow(/valid calendar date/);
+  });
+
+  it('refuses an entry without any amount and names a wrong JSON shape', () => {
+    const entry = { title: 'Sale', date: '2026-11-22' };
+    const zero = [{ account: 1930, debit: 0 }, { account: 3001, credit: 0 }];
+    expect(() => bokioBuilders.buildJournalBody({ ...entry, lines: zero })).toThrow(/above 0/);
+    expect(() => bokioBuilders.buildJournalBody({ ...entry, lines: '{"lines":[]}' })).toThrow(/JSON array/);
+    expect(() => bokioBuilders.buildJournalBody({ ...entry, lines: '[]' })).toThrow(/at least two lines/);
+  });
+});
+
 describe('invoice lines and items', () => {
   it('needs only a quantity with a saved item', async () => {
     sendRequest.mockResolvedValue(ok({ id: 2 }));
@@ -206,6 +258,43 @@ describe('invoice lines and items', () => {
     expect(sendRequest.mock.calls[0][0].body).toEqual({ ...line, unitType: 'custom', customUnitType: 'box' });
     expect(() => bokioBuilders.buildSalesLineItem({ ...line, unitType: 'custom' })).toThrow(/Custom unit is required/);
     expect(() => bokioBuilders.buildSalesLineItem({ ...line, unitType: 'hour', customUnitType: 'box' })).toThrow(/only be used/);
+  });
+
+  it('passes the custom unit from every form and agent step', async () => {
+    const unit = { unitType: 'custom', customUnitType: 'box' };
+    const line = { description: 'Box', productType: 'goods', unitPrice: 5, taxRate: 25, ...unit };
+    const header = { invoiceDate: '2026-11-22', itemType: 'salesItem' };
+    sendRequest.mockResolvedValue(ok({ id: 2 }));
+    await runAction({ action: createInvoice, propsValue: { ...header, dynamicProps: { ...line, quantity: 1 } } });
+    await runAction({ action: aiCreateInvoice, propsValue: { ...header, ...line, quantity: 1 } });
+    await runAction({
+      action: addLineItemToInvoice,
+      propsValue: { invoiceId: INVOICE_ID, itemType: 'salesItem', dynamicProps: { ...line, quantity: 1 } },
+    });
+    await runAction({ action: createAnItem, propsValue: { itemType: 'salesItem', dynamicProps: line } });
+    await runAction({ action: aiCreateItem, propsValue: { itemType: 'salesItem', ...line } });
+    const bodies = sendRequest.mock.calls.map(([request]) => request.body);
+    expect(bodies).toHaveLength(5);
+    expect(bodies.slice(0, 2).map((body) => body.lineItems[0])).toEqual([expect.objectContaining(unit), expect.objectContaining(unit)]);
+    bodies.slice(2).forEach((body) => expect(body).toMatchObject(unit));
+  });
+
+  it('infers the custom unit type and limits its text to 25 characters', () => {
+    const line = { itemType: 'salesItem', itemId: ITEM_ID, quantity: 1, productType: '  ' };
+    expect(bokioBuilders.buildSalesLineItem({ ...line, customUnitType: 'box' })).toEqual({
+      itemType: 'salesItem',
+      quantity: 1,
+      unitType: 'custom',
+      customUnitType: 'box',
+      itemRef: { id: ITEM_ID },
+    });
+    expect(() => bokioBuilders.buildSalesLineItem({ ...line, customUnitType: 'x'.repeat(26) })).toThrow(/25 characters/);
+  });
+
+  it('requires a currency rate on a foreign invoice from the form', async () => {
+    const propsValue = { invoiceDate: '2026-11-22', itemType: 'descriptionOnlyItem', dynamicProps: { description: 'Note' }, currency: 'EUR' };
+    await expect(runAction({ action: createInvoice, propsValue })).rejects.toThrow(/currency rate/);
+    expect(sendRequest).not.toHaveBeenCalled();
   });
 
   it('names an amount it cannot read', () => {
@@ -364,7 +453,7 @@ describe('error text', () => {
 
   it('says a repeated message once', async () => {
     failWith({ status: 400, responseBody: { message: 'Bad filter', errors: [{ field: 'query', message: 'Bad filter' }] } });
-    await expect(runAction(publish)).rejects.toThrow(/: query: Bad filter$/);
+    await expect(runAction(publish)).rejects.toThrow(/: query: Bad filter\.$/);
   });
 
   it('leaves web pages out and warns that a failed write may have been applied', async () => {
@@ -375,18 +464,23 @@ describe('error text', () => {
     await expect(runAction({ action: getAnInvoice, propsValue: { invoiceId: INVOICE_ID } })).rejects.toThrow(/unexpected response\.$/);
   });
 
+  it('gives the Bokio error ID of a server error', async () => {
+    failWith({ status: 500, responseBody: { code: 'internal-server-error', message: 'An unexpected error occurred', bokioErrorId: 'err-1' } });
+    await expect(runAction(publish)).rejects.toThrow(/An unexpected error occurred; Bokio error ID: err-1\. The request may still/);
+  });
+
   it('names the network cause and the time limit', async () => {
     const cause = Object.assign(new Error('getaddrinfo ENOTFOUND api.bokio.se'), { code: 'ENOTFOUND' });
     sendRequest.mockRejectedValueOnce(new TypeError('fetch failed', { cause }));
-    await expect(runAction(publish)).rejects.toThrow(/fetch failed: ENOTFOUND/);
+    await expect(runAction(publish)).rejects.toThrow(/fetch failed: getaddrinfo ENOTFOUND api\.bokio\.se\)/);
     sendRequest.mockRejectedValueOnce(Object.assign(new Error('aborted'), { name: 'AbortError' }));
-    await expect(runAction(publish)).rejects.toThrow(/no answer within 60 seconds/);
+    await expect(runAction(publish)).rejects.toThrow(/no answer within 45 seconds/);
   });
 
   it('exposes the status, limits the wait and keeps the body out of the log', async () => {
     failWith({ status: 401, responseBody: {} });
     await expect(runAction(publish)).rejects.toMatchObject({ status: 401 });
-    expect(sendRequest.mock.calls[0][0]).toMatchObject({ timeout: 60000, redactBodyInErrors: true });
+    expect(sendRequest.mock.calls[0][0]).toMatchObject({ timeout: 45000, redactBodyInErrors: true });
   });
 });
 

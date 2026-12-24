@@ -5,6 +5,7 @@ const tagFields: OutputSchemaField[] = [
   { key: 'tagName', label: 'Tag Name' },
   { key: 'tagGroupId', label: 'Tag Group ID' },
   { key: 'tagGroupName', label: 'Tag Group Name' },
+  { key: 'weight', label: 'Tag Weight', format: 'number' },
 ];
 
 const lineItemFields: OutputSchemaField[] = [
@@ -17,7 +18,33 @@ const lineItemFields: OutputSchemaField[] = [
   { key: 'quantity', label: 'Quantity', format: 'number' },
   { key: 'unitPrice', label: 'Unit Price', format: 'number' },
   { key: 'taxRate', label: 'Tax Rate (%)', format: 'number' },
-  { key: 'bookkeepingAccountNumber', label: 'Bookkeeping Account Number', format: 'number' },
+  { key: 'bookkeepingAccountNumber', label: 'Bookkeeping Account Number' },
+  { key: 'reverseChargeType', label: 'Reverse Charge Type' },
+  {
+    key: 'taxReduction',
+    label: 'Tax Reduction',
+    children: [
+      { key: 'taxReductionType', label: 'Tax Reduction Type' },
+      { key: 'jobType', label: 'Job Type' },
+    ],
+  },
+  {
+    key: 'projectRef',
+    label: 'Project',
+    children: [
+      { key: 'id', label: 'Project ID' },
+      { key: 'projectName', label: 'Project Name' },
+      { key: 'projectNumber', label: 'Project Number' },
+    ],
+  },
+  {
+    key: 'costCenterRef',
+    label: 'Cost Center',
+    children: [
+      { key: 'tagId', label: 'Cost Center Tag ID' },
+      { key: 'tagName', label: 'Cost Center Name' },
+    ],
+  },
   {
     key: 'discount',
     label: 'Discount',
@@ -81,6 +108,16 @@ const invoiceFields: OutputSchemaField[] = [
   { key: 'totalAmount', label: 'Total Amount', format: 'number' },
   { key: 'totalTax', label: 'Total Tax', format: 'number' },
   { key: 'paidAmount', label: 'Paid Amount', format: 'number' },
+  {
+    key: 'taxReduction',
+    label: 'Tax Reduction',
+    children: [
+      { key: 'type', label: 'Tax Reduction Type' },
+      { key: 'description', label: 'Work Description' },
+      { key: 'deductionAmount', label: 'Deduction Amount', format: 'number' },
+      { key: 'status', label: 'Deduction Status' },
+    ],
+  },
   { key: 'totalRoundingEnabled', label: 'Total Rounding', format: 'boolean' },
   {
     key: 'lineItems',
@@ -152,7 +189,7 @@ const itemFields: OutputSchemaField[] = [
   { key: 'customUnitType', label: 'Custom Unit' },
   { key: 'unitPrice', label: 'Unit Price', format: 'number' },
   { key: 'taxRate', label: 'Tax Rate (%)', format: 'number' },
-  { key: 'bookkeepingAccountNumber', label: 'Bookkeeping Account Number', format: 'number' },
+  { key: 'bookkeepingAccountNumber', label: 'Bookkeeping Account Number' },
 ];
 
 const journalEntryFields: OutputSchemaField[] = [
@@ -174,7 +211,7 @@ const journalEntryFields: OutputSchemaField[] = [
     labelKey: 'account',
     listItems: [
       { key: 'id', label: 'Line ID' },
-      { key: 'account', label: 'Account', format: 'number' },
+      { key: 'account', label: 'Account' },
       { key: 'debit', label: 'Debit', format: 'number' },
       { key: 'credit', label: 'Credit', format: 'number' },
       { key: 'tags', label: 'Tags', labelKey: 'tagName', listItems: tagFields },
@@ -183,7 +220,7 @@ const journalEntryFields: OutputSchemaField[] = [
 ];
 
 const accountFields: OutputSchemaField[] = [
-  { key: 'account', label: 'Account Number', format: 'number' },
+  { key: 'account', label: 'Account Number' },
   { key: 'name', label: 'Name' },
   { key: 'accountType', label: 'Account Type' },
 ];
@@ -211,7 +248,7 @@ export const bokioSchemas = {
   customer: { fields: customerFields },
   item: { fields: itemFields },
   journalEntry: { fields: journalEntryFields },
-  invoicePage: pageSchema({ itemFieldList: invoiceFields, labelKey: 'invoiceNumber' }),
+  invoicePage: pageSchema({ itemFieldList: invoiceFields, labelKey: 'invoiceDate' }),
   customerPage: pageSchema({ itemFieldList: customerFields, labelKey: 'name' }),
   itemPage: pageSchema({ itemFieldList: itemFields, labelKey: 'description' }),
   journalEntryPage: pageSchema({ itemFieldList: journalEntryFields, labelKey: 'title' }),
