@@ -1,7 +1,6 @@
 import { isNil } from '@activepieces/core-utils'
 import { PieceMetadataModel, PropertyType } from '@activepieces/pieces-framework'
 import { AppConnectionType, AppConnectionValue, CredentialGrantField, credentialPlaceholder } from '@activepieces/shared'
-import { allowedHostsResolver } from './allowed-hosts-resolver'
 
 export const credentialFieldExtractor = {
     extract({ value, pieceAuth }: ExtractParams): CredentialGrantField[] {
@@ -97,22 +96,12 @@ function nestedKeyPaths({ value, key, prefix }: { value: unknown, key: string, p
 function secretPropPaths({ props, pieceAuth }: { props: Record<string, unknown>, pieceAuth: PieceMetadataModel['auth'] }): string[][] {
     const declared = declaredPropTypes(pieceAuth)
     return Object.entries(props)
-        .filter(([key, propValue]) => isSecretProp({ key, propValue, declaredType: declared.get(key) }))
+        .filter(([key, propValue]) => isSecretProp({ propValue, declaredType: declared.get(key) }))
         .map(([key]) => ['props', key])
 }
 
-function isSecretProp({ key, propValue, declaredType }: { key: string, propValue: unknown, declaredType: PropertyType | undefined }): boolean {
-    if (typeof propValue !== 'string' || propValue.length === 0) {
-        return false
-    }
-    if (declaredType === PropertyType.SECRET_TEXT) {
-        return true
-    }
-    const mayHoldFreeText = isNil(declaredType) || FREE_TEXT_TYPES.includes(declaredType)
-    return mayHoldFreeText
-        && SECRET_NAME_PATTERN.test(key)
-        && !NON_SECRET_NAME_PATTERN.test(key)
-        && allowedHostsResolver.hostnameOf(propValue) === null
+function isSecretProp({ propValue, declaredType }: { propValue: unknown, declaredType: PropertyType | undefined }): boolean {
+    return typeof propValue === 'string' && propValue.length > 0 && declaredType === PropertyType.SECRET_TEXT
 }
 
 function declaredPropTypes(pieceAuth: PieceMetadataModel['auth']): Map<string, PropertyType> {
@@ -177,9 +166,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
     return isContainer(value) && !Array.isArray(value)
 }
 
-const SECRET_NAME_PATTERN = /(key|secret|token|password|passwd|pwd)/i
-const NON_SECRET_NAME_PATTERN = /(^public|(header|type|name|id|url|uri)$)/i
-const FREE_TEXT_TYPES: PropertyType[] = [PropertyType.SHORT_TEXT, PropertyType.LONG_TEXT]
 const REDACTED = '(REDACTED)'
 const OAUTH2_ACCESS_TOKEN_COPY = ['data', 'access_token']
 const OAUTH2_TYPES: string[] = [AppConnectionType.OAUTH2, AppConnectionType.CLOUD_OAUTH2, AppConnectionType.PLATFORM_OAUTH2]

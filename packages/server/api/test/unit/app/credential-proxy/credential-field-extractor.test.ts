@@ -48,7 +48,7 @@ describe('credentialFieldExtractor', () => {
         })
     })
 
-    it('placeholders props declared secret or named like a secret, and leaves identifiers and host-like values alone', () => {
+    it('placeholders only the props the piece declares secret, whatever their name or value', () => {
         const pieceAuth = PieceAuth.CustomAuth({
             required: true,
             props: {
@@ -77,20 +77,20 @@ describe('credentialFieldExtractor', () => {
 
         expect(fields).toEqual([
             { index: 0, path: ['props', 'signing_secret'] },
-            { index: 1, path: ['props', 'apiKey'] },
-            { index: 2, path: ['props', 'webhook_id'] },
-            { index: 3, path: ['props', 'legacy_token'] },
-            { index: 4, path: ['access_token'] },
+            { index: 1, path: ['props', 'webhook_id'] },
+            { index: 2, path: ['access_token'] },
         ])
         const placeholdered = credentialFieldExtractor.applyPlaceholders({ value, grantId: GRANT_ID, fields })
         expect(placeholdered.props.base_url).toBe('https://acme.example.com')
         expect(placeholdered.props.account).toBe('acme')
+        expect(placeholdered.props.apiKey).toBe('declared-as-short-text')
+        expect(placeholdered.props.legacy_token).toBe('undeclared-but-secret-looking')
         expect(placeholdered.props.legacy_endpoint_token).toBe('api.vendor.com')
         expect(placeholdered.props.signing_secret).toBe(credentialPlaceholder.build({ grantId: GRANT_ID, fieldIndex: 0 }))
-        expect(placeholdered.access_token).toBe(credentialPlaceholder.build({ grantId: GRANT_ID, fieldIndex: 4 }))
+        expect(placeholdered.access_token).toBe(credentialPlaceholder.build({ grantId: GRANT_ID, fieldIndex: 2 }))
     })
 
-    it('keeps declared non-text props and secret-looking identifiers real', () => {
+    it('keeps props declared as any non-secret type real, even when their name looks like a secret', () => {
         const pieceAuth = PieceAuth.CustomAuth({
             required: true,
             props: {
@@ -110,7 +110,7 @@ describe('credentialFieldExtractor', () => {
             pieceAuth,
         })
 
-        expect(fields).toEqual([{ index: 0, path: ['props', 'apiKey'] }])
+        expect(fields).toEqual([])
     })
 
     it('finds access tokens inside arrays under data', () => {
@@ -135,13 +135,13 @@ describe('credentialFieldExtractor', () => {
         expect(credentialFieldExtractor.readAtPath({ value: withArray, path: ['data', 'accounts', '0', 'access_token'] })).toBe('array-at')
     })
 
-    it('falls back to the name heuristic for every prop when the piece definition is unknown', () => {
+    it('placeholders no prop when the piece definition is unknown', () => {
         const fields = credentialFieldExtractor.extract({
             value: { type: AppConnectionType.CUSTOM_AUTH, props: { api_key: 'k', base_url: 'https://x.example.com', region: 'eu' } },
             pieceAuth: undefined,
         })
 
-        expect(fields).toEqual([{ index: 0, path: ['props', 'api_key'] }])
+        expect(fields).toEqual([])
     })
 
     it('reads a value back at a recorded path', () => {

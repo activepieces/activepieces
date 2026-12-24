@@ -106,7 +106,7 @@ describe('Credential proxy', () => {
             expect(resolved.json().fields).toEqual([{ index: 0, value: 'hunter2' }])
         })
 
-        it('placeholders custom-auth props declared secret or named like a secret, and derives allowed hosts from URL props', async () => {
+        it('placeholders only the custom-auth props declared secret, and derives allowed hosts from URL props', async () => {
             const ctx = await createTestContext(app)
             const piece = createMockPieceMetadata({
                 packageType: PackageType.REGISTRY,
@@ -143,9 +143,9 @@ describe('Credential proxy', () => {
             const props = response.json().value.props
             expect(props.base_url).toBe('https://acme.example.com/api')
             expect(props.workspace).toBe('acme')
-            expect(credentialPlaceholder.containsAny(props.api_key)).toBe(true)
+            expect(props.api_key).toBe('k-1')
+            expect(props.legacy_token).toBe('old')
             expect(credentialPlaceholder.containsAny(props.signing_secret)).toBe(true)
-            expect(credentialPlaceholder.containsAny(props.legacy_token)).toBe(true)
             const [ref] = credentialPlaceholder.parse(props.signing_secret)
             const resolved = await resolveAsProxy({ grantId: ref.grantId })
             expect(resolved.json()).toMatchObject({
@@ -153,11 +153,7 @@ describe('Credential proxy', () => {
                 allowedHosts: ['acme.example.com'],
                 allowAnyHost: false,
             })
-            expect(resolved.json().fields).toEqual(expect.arrayContaining([
-                { index: 0, value: 'shh' },
-                { index: 1, value: 'k-1' },
-                { index: 2, value: 'old' },
-            ]))
+            expect(resolved.json().fields).toEqual([{ index: 0, value: 'shh' }])
         })
         it('placeholders every OAuth2 token copy and redacts the refresh token copies', async () => {
             const ctx = await createTestContext(app)
