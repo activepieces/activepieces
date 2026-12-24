@@ -1,6 +1,8 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { bigcommerceAuth } from '../common/auth';
 import { bigCommerceApiService } from '../common/requests';
+import { productOutputSchema } from '../common/schemas';
+import { parseOptionalIdList } from '../common/shared-runs';
 
 export const createAProduct = createAction({
   auth: bigcommerceAuth,
@@ -11,13 +13,15 @@ export const createAProduct = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Creates a new catalog product in a BigCommerce store. Use to add an item to the store. Requires name, type (physical or digital), weight, and price; SKU, description, and brand_id are optional. Not idempotent: each call adds a new product, so search the catalog first if it may already exist.',
+      'Creates a new catalog product in a BigCommerce store. Use to add an item to the store. Requires name, type (physical or digital), weight, and price; SKU, description, brand_id and category_ids (from List Categories) are optional, but stores on the V2 product experience also need category_ids. partial_failure is set when the product was saved without one of its values. Not idempotent: each call adds a new product, so search the catalog first if it may already exist.',
     idempotent: false,
   },
+  outputSchema: productOutputSchema,
   props: {
     name: Property.ShortText({
       displayName: 'Product Name',
-      description: 'Name of the product',
+      description: 'Name of the product as shown in the store',
+      placeholder: 'Blue T-Shirt',
       required: true,
     }),
     type: Property.StaticDropdown({
@@ -31,6 +35,18 @@ export const createAProduct = createAction({
         ],
       },
     }),
+    weight: Property.Number({
+      displayName: 'Weight',
+      description: 'Product weight in the weight unit set in your store settings (for example lb or kg)',
+      placeholder: '1.5',
+      required: true,
+    }),
+    price: Property.Number({
+      displayName: 'Price',
+      description: 'Product price as a number, without a currency sign',
+      placeholder: '19.99',
+      required: true,
+    }),
     sku: Property.ShortText({
       displayName: 'SKU',
       description: 'Product SKU',
@@ -41,23 +57,20 @@ export const createAProduct = createAction({
       description: 'Product description',
       required: false,
     }),
-    weight: Property.Number({
-      displayName: 'Weight',
-      description: 'Product weight',
-      required: true,
-    }),
-    price: Property.Number({
-      displayName: 'Price',
-      description: 'Product price',
-      required: true,
-    }),
     brand_id: Property.Number({
       displayName: 'Brand ID',
       description: 'Brand ID',
       required: false,
     }),
+    category_ids: Property.ShortText({
+      displayName: 'Category IDs',
+      description: 'Comma-separated IDs from List Categories. Required on the V2 experience.',
+      placeholder: '12, 15',
+      required: false,
+    }),
   },
   async run(context) {
+    const categories = parseOptionalIdList({ value: context.propsValue.category_ids, field: 'Category IDs' });
     return await bigCommerceApiService.createProduct({
       auth: context.auth.props,
       payload: {
@@ -68,6 +81,7 @@ export const createAProduct = createAction({
         weight: context.propsValue.weight,
         price: context.propsValue.price,
         brand_id: context.propsValue.brand_id,
+        categories,
       },
     });
   },

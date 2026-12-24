@@ -1,6 +1,8 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { bigcommerceAuth } from '../common/auth';
 import { bigCommerceApiService } from '../common/requests';
+import { productOutputSchema } from '../common/schemas';
+import { parsePositiveIntId } from '../common/shared-runs';
 
 export const updateAProduct = createAction({
   auth: bigcommerceAuth,
@@ -11,9 +13,10 @@ export const updateAProduct = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Updates an existing catalog product in a BigCommerce store, identified by its productId. Only the fields you supply are sent (null/undefined values are dropped so existing data is preserved), so use it for partial edits to name, type, SKU, description, weight, price, or brand. Idempotent: re-applying the same field values leaves the product in the same state.',
+      'Updates an existing catalog product in a BigCommerce store, identified by its productId. Only the fields you supply are sent (null/undefined values are dropped so existing data is preserved), so use it for partial edits to name, type, SKU, description, weight, price, or brand. Idempotent: re-applying the same field values leaves the product in the same state. partial_failure is set when BigCommerce saved the record without one of its values.',
     idempotent: true,
   },
+  outputSchema: productOutputSchema,
   props: {
     productId: Property.ShortText({
       displayName: 'Product ID',
@@ -53,7 +56,7 @@ export const updateAProduct = createAction({
     }),
     price: Property.Number({
       displayName: 'Price',
-      description: 'Product price',
+      description: 'Regular price. A sale price set in BigCommerce still wins over it.',
       required: false,
     }),
     brand_id: Property.Number({
@@ -65,14 +68,13 @@ export const updateAProduct = createAction({
   async run(context) {
     const { productId, ...payload } = context.propsValue;
 
-    // Filter out null/undefined values to prevent overwriting existing data with nulls
     const filteredPayload = Object.fromEntries(
-      Object.entries(payload).filter(([_, v]) => v !== null && v !== undefined)
+      Object.entries(payload).filter(([, v]) => v !== null && v !== undefined && v !== '')
     );
 
     return await bigCommerceApiService.updateProduct({
       auth: context.auth.props,
-      productId,
+      productId: parsePositiveIntId({ value: productId, field: 'Product ID' }),
       payload: filteredPayload,
     });
   },
