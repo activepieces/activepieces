@@ -16,7 +16,7 @@ async function avatars({ apiKey, isCustom }: { apiKey: string; isCustom: boolean
     ...(loaded.items.length === 0 ? { placeholder: isCustom ? 'No avatars in your JoggAI account yet' : 'No avatars found' } : {}),
     options: loaded.items.flatMap((avatar) => {
       const value = avatar['avatar_id'];
-      const status = typeof avatar['status'] === 'number' ? ` (${AVATAR_STATUS[avatar['status']] ?? 'Processing'})` : '';
+      const status = isCustom && typeof avatar['status'] === 'number' ? ` (${AVATAR_STATUS[avatar['status']] ?? 'Processing'})` : '';
       return typeof value === 'number' ? [{ label: `${String(avatar['name'] ?? value)}${status}`, value }] : [];
     }),
   };
@@ -86,18 +86,17 @@ async function loadLibraryVoices({ apiKey }: { apiKey: string }): Promise<Loaded
       queryParams: { page: String(page), page_size: String(VOICE_PAGE_SIZE) },
     });
   const first = await loadPage(1);
-  if (first.error !== undefined || first.items.length === 0 || first.total <= first.items.length) {
+  if (first.error !== undefined || !first.hasMore) {
     return { ...first, isPartial: false };
   }
-  const pageCount = Math.ceil(first.total / Math.min(first.items.length, VOICE_PAGE_SIZE));
   const rest = await Promise.all(
-    Array.from({ length: Math.min(pageCount, MAX_VOICE_PAGES) - 1 }, (_, index) => loadPage(index + 2))
+    Array.from({ length: MAX_VOICE_PAGES - 1 }, (_, index) => loadPage(index + 2))
   );
   return {
     items: [first, ...rest].flatMap((page) => page.items),
-    total: first.total,
+    hasMore: first.hasMore,
     error: rest.find((page) => page.error !== undefined)?.error,
-    isPartial: pageCount > MAX_VOICE_PAGES,
+    isPartial: rest.every((page) => page.hasMore),
   };
 }
 
@@ -118,11 +117,11 @@ async function loadList({
     const data = await joggAiClient.request({ apiKey, method: HttpMethod.GET, path, op, queryParams });
     return {
       items: joggAiClient.listOf({ value: data, key }),
-      total: typeof data['total'] === 'number' ? data['total'] : 0,
+      hasMore: data['has_more'] === true,
       error: undefined,
     };
   } catch (error) {
-    return { items: [], total: 0, error: error instanceof Error ? error.message : `JoggAI ${op} failed` };
+    return { items: [], hasMore: false, error: error instanceof Error ? error.message : `JoggAI ${op} failed` };
   }
 }
 
@@ -134,7 +133,7 @@ export const joggAiDropdowns = { avatars, templates, voices };
 
 type LoadedList = {
   items: Record<string, unknown>[];
-  total: number;
+  hasMore: boolean;
   error: string | undefined;
 };
 

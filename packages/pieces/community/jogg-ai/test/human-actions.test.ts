@@ -94,7 +94,7 @@ describe('dropdowns', () => {
     mockVendor(({ path, page }) =>
       path.endsWith('/custom')
         ? ok({ voices: [{ voice_id: 'c1', name: 'Mine' }] })
-        : ok({ total: 5, voices: [[1, 2], [3, 4], [5]][page - 1].map((id) => ({ voice_id: `p${id}`, name: `P${id}`, language: 'English' })) })
+        : ok({ has_more: page < 3, voices: ([[1, 2], [3, 4], [4, 5]][page - 1] ?? []).map((id) => ({ voice_id: `p${id}`, name: `P${id}`, language: 'English' })) })
     );
     const out = await joggAiDropdowns.voices({ apiKey: 'k' });
     expect(out.options.map((option) => option.value)).toEqual(['c1', 'p1', 'p2', 'p3', 'p4', 'p5']);
@@ -102,8 +102,25 @@ describe('dropdowns', () => {
     expect(out.placeholder).toBeUndefined();
   });
 
+  it('says so when the voice list is cut, and loads one page when that is all', async () => {
+    const endless = mockVendor(({ path, page }) =>
+      path.endsWith('/custom') ? ok({ voices: [] }) : ok({ has_more: true, voices: [{ voice_id: `p${page}` }] })
+    );
+    expect(await joggAiDropdowns.voices({ apiKey: 'k' })).toMatchObject({ disabled: false, placeholder: 'Showing the first 10 library voices' });
+    expect(endless).toHaveBeenCalledTimes(11);
+    endless.mockRestore();
+    const single = mockVendor(() => ok({ has_more: false, voices: [{ voice_id: 'p1' }] }));
+    expect((await joggAiDropdowns.voices({ apiKey: 'k' })).placeholder).toBeUndefined();
+    expect(single).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not show a status on library avatars', async () => {
+    mockVendor(() => ok({ avatars: [{ avatar_id: 1, name: 'Zoe', status: 0 }] }));
+    expect((await joggAiDropdowns.avatars({ apiKey: 'k', isCustom: false })).options).toEqual([{ label: 'Zoe', value: 1 }]);
+  });
+
   it('keeps the voices that loaded and says why the others did not', async () => {
-    mockVendor(({ path }) => (path.endsWith('/custom') ? { code: 50000, msg: 'System error' } : ok({ total: 1, voices: [{ voice_id: 'p1' }] })));
+    mockVendor(({ path }) => (path.endsWith('/custom') ? { code: 50000, msg: 'System error' } : ok({ voices: [{ voice_id: 'p1' }] })));
     const partial = await joggAiDropdowns.voices({ apiKey: 'k' });
     expect(partial).toMatchObject({ disabled: false, options: [{ value: 'p1' }] });
     expect(partial.placeholder).toContain('list custom voices failed');

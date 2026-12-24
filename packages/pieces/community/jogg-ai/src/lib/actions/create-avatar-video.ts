@@ -67,7 +67,7 @@ export const createAvatarVideo = createAction({
     voice_id: Property.Dropdown({
       auth: joggAiAuth,
       displayName: 'Voice',
-      description: 'Select a voice to use',
+      description: 'Not listed? Use a dynamic value with the voice ID.',
       required: true,
       refreshers: [],
       async options({ auth }) {
