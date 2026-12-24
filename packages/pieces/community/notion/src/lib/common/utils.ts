@@ -520,6 +520,31 @@ function isEmptyFieldValue(value: unknown): boolean {
   );
 }
 
+function toActiveFilters({
+  filterFields,
+  properties,
+}: {
+  filterFields: DynamicPropsValue;
+  properties: Record<string, { type: string }>;
+}): ActiveFilter[] {
+  return Object.entries(filterFields).flatMap(([key, value]) => {
+    if (isEmptyFieldValue(value) || value === false) {
+      return [];
+    }
+    const type = properties[key]?.type;
+    if (!type) {
+      throw new Error(
+        `The column "${key}" is no longer in this database. Reopen the step and pick the filters again.`
+      );
+    }
+    return [{ key, value, type }];
+  });
+}
+
+function isCheckedFilter({ value }: { value: unknown }): boolean {
+  return value === true || value === 'checked';
+}
+
 function toNotionDate(value: unknown): unknown {
   return typeof value === 'string' &&
     /^\d{4}-\d{2}-\d{2}T00:00:00(\.000)?Z$/.test(value)
@@ -594,6 +619,8 @@ function getBlockText(block: NotionBlockWithChildren): string {
 }
 
 export const notionUtils = {
+  toActiveFilters,
+  isCheckedFilter,
   toNameList,
   resolveColumnName,
   isEmptyObject,
@@ -613,4 +640,10 @@ export const notionUtils = {
   toParagraphBlocks,
   toMarkdownBlocks,
   describeDatabase,
+};
+
+type ActiveFilter = {
+  key: string;
+  value: DynamicPropsValue[string];
+  type: string;
 };
