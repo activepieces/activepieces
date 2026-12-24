@@ -9,7 +9,7 @@ export const searchCustomerAddress = createAction({
   name: 'searchCustomerAddress',
   classification: 'SEARCH',
   displayName: 'Search Customer Address',
-  description: 'Searches for customer addresses. With all filters empty it lists every address.',
+  description: 'Searches for customer addresses. Empty filters return the first page of all addresses.',
   audience: 'human',
   aiMetadata: {
     description:

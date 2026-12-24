@@ -15,6 +15,10 @@ Two steps can also give a different result in flows you move to 0.3.0:
 - **Search Customer** now finds every customer whose first or last name contains the text in **Name**. It used to match the full name only.
 - **Find or Create Customer's Address** now also compares the name, address line 2 and country, so another apartment in the same building is a new address. It used to compare only address line 1, city and postal code.
 
+**Custom API Call** now sends your access token only to `https` addresses on `bigcommerce.com`. A call to `http://api.bigcommerce.com` or to your own proxy no longer gets it, so change the address to `https://api.bigcommerce.com` or add the header yourself.
+
+To move a live flow back from 0.3.0 to 0.2.7, turn it off first, then publish. BigCommerce allows one webhook per address, and 0.2.7 always asks for a new one.
+
 #### Google Tasks 0.9.0: Find Tasks returns every matching task, not only the first 20
 
 When **Max Results** is left empty, **Find Tasks** now returns up to 1000 tasks instead of the first 20. It also returns tasks assigned from Google Docs or Chat, and, while **Show Completed** is on, tasks completed in Google's own apps. Tasks hidden by **Clear Completed Tasks** (or completed in Google's own apps) are now returned by **Find Tasks** while **Show Completed** is on. Results are paged: the step returns `truncated` and `next_page_token`; on the last page `next_page_token` is `#END`.

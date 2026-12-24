@@ -1,30 +1,30 @@
 import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import { DEDUPE_KEY_PROPERTY } from '@activepieces/pieces-framework';
-import { bigCommerceAuth, MAX_PAGE_SIZE } from './constants';
+import { bigCommerceAuth, MAX_PAGE_SIZE, normalizeStoreHash } from './constants';
 import { BigCommerceError, bigCommerceApiService, BigCommerceRecord } from './requests';
 
 const MAX_ADDRESS_SCAN_PAGES = 20;
 
-function parseCommaList(value: string | undefined | null): string[] {
+function parseCommaList({ value, field }: { value: string | undefined | null; field: string }): string[] {
   if (value === undefined || value === null) return [];
-  const parts = readJsonList(value) ?? value.split(',');
+  const parts = readJsonList({ value, field }) ?? value.split(',');
   return parts.map((part) => part.trim()).filter((part) => part !== '');
 }
 
-function readJsonList(value: string): string[] | undefined {
+function readJsonList({ value, field }: { value: string; field: string }): string[] | undefined {
   if (!/^\s*\[[\s\S]*\]\s*$/.test(value)) return undefined;
   try {
     const parsed: unknown = JSON.parse(value);
-    return Array.isArray(parsed) ? parsed.filter((item) => item !== null).map(plainItemText) : undefined;
+    return Array.isArray(parsed) ? parsed.filter((item) => item !== null).map((item) => plainItemText({ item, field })) : undefined;
   } catch (err) {
     if (err instanceof SyntaxError) return undefined;
     throw err;
   }
 }
 
-function plainItemText(item: unknown): string {
+function plainItemText({ item, field }: { item: unknown; field: string }): string {
   if (typeof item !== 'string' && typeof item !== 'number') {
-    throw new Error('The list must hold only texts or numbers. Map the names or IDs instead of whole objects.');
+    throw new Error(`${field} must hold only texts or numbers. Map the names or IDs instead of whole objects.`);
   }
   return String(item);
 }
@@ -46,7 +46,7 @@ function parseNonNegativeIntId({ value, field }: { value: unknown; field: string
 }
 
 function parseIdList({ value, field }: { value: string | undefined | null; field: string }): number[] {
-  const parts = parseCommaList(value);
+  const parts = parseCommaList({ value, field });
   if (parts.length === 0 && typeof value === 'string' && value.trim() !== '') {
     throw new Error(`${field} holds no ID, got "${value}".`);
   }
@@ -54,7 +54,7 @@ function parseIdList({ value, field }: { value: string | undefined | null; field
 }
 
 function parseOptionalIdList({ value, field }: { value: string | undefined | null; field: string }): number[] | undefined {
-  const isEmptyList = typeof value === 'string' && readJsonList(value)?.length === 0;
+  const isEmptyList = typeof value === 'string' && readJsonList({ value, field })?.length === 0;
   const ids = isEmptyList ? [] : parseIdList({ value, field });
   return ids.length > 0 ? ids : undefined;
 }
@@ -280,31 +280,37 @@ async function findDuplicateAddress({
   customerId: number;
   address: AddressInput;
 }): Promise<BigCommerceRecord> {
-  const isSameWithPhone = (stored: BigCommerceRecord) =>
-    isSameAddress({ stored, input: address }) && phoneDigits(stored['phone']) === phoneDigits(address.phone);
-  const exact = await findAddress({
+  const { matches, complete } = await scanAddresses({
     auth,
     customerId,
     isMatch: (stored) =>
-      isSameWithPhone(stored) && sameText({ stored: stored['state_or_province'], input: address.state_or_province }),
+      isSameAddress({ stored, input: address }) && phoneDigits(stored['phone']) === phoneDigits(address.phone),
   });
-  if (exact.existing) return exact.existing;
-  const otherStateSpelling = await findAddress({ auth, customerId, isMatch: isSameWithPhone });
-  if (otherStateSpelling.existing) return otherStateSpelling.existing;
+  const differences = (stored: BigCommerceRecord) =>
+    (normalText(stored['company']) === '' ? 0 : 4) +
+    (sameText({ stored: stored['state_or_province'], input: address.state_or_province }) ? 0 : 2) +
+    (normalText(stored['address_type']) === 'commercial' ? 1 : 0);
+  const [closest] = [...matches].sort((left, right) => differences(left) - differences(right));
+  if (closest !== undefined) return closest;
   throw new Error(
-    `BigCommerce reports that customer ${customerId} already has this address, but it was not found in the customer's address list. No address was created.`
+    complete
+      ? `BigCommerce reports that customer ${customerId} already has this address, but it was not found in the customer's address list. No address was created.`
+      : `BigCommerce reports that customer ${customerId} already has this address, but it is not among the first ${MAX_ADDRESS_SCAN_PAGES * MAX_PAGE_SIZE} addresses. No address was created.`
   );
 }
 
-async function findAddress({
+async function scanAddresses({
   auth,
   customerId,
   isMatch,
+  stopAtFirst = false,
 }: {
   auth: bigCommerceAuth;
   customerId: number;
   isMatch: (stored: BigCommerceRecord) => boolean;
-}): Promise<{ existing: BigCommerceRecord | undefined; complete: boolean }> {
+  stopAtFirst?: boolean;
+}): Promise<{ matches: BigCommerceRecord[]; complete: boolean }> {
+  const matches: BigCommerceRecord[] = [];
   let page = 1;
   let totalPages = 1;
   do {
@@ -312,14 +318,12 @@ async function findAddress({
       auth,
       query: { 'customer_id:in': customerId, limit: MAX_PAGE_SIZE, page },
     });
-    const existing = response.data.find(isMatch);
-    if (existing) {
-      return { existing, complete: true };
-    }
+    matches.push(...response.data.filter(isMatch));
+    if (stopAtFirst && matches.length > 0) break;
     totalPages = response.meta?.pagination?.total_pages ?? 1;
     page += 1;
   } while (page <= totalPages && page <= MAX_ADDRESS_SCAN_PAGES);
-  return { existing: undefined, complete: totalPages <= MAX_ADDRESS_SCAN_PAGES };
+  return { matches, complete: totalPages <= MAX_ADDRESS_SCAN_PAGES };
 }
 
 async function runFindOrCreateCustomerAddress({
@@ -331,10 +335,14 @@ async function runFindOrCreateCustomerAddress({
   customerId: number;
   address: AddressInput;
 }): Promise<{ found: boolean; data: BigCommerceRecord | BigCommerceRecord[] }> {
-  const { existing, complete } = await findAddress({
+  const {
+    matches: [existing],
+    complete,
+  } = await scanAddresses({
     auth,
     customerId,
     isMatch: (stored) => isSameAddress({ stored, input: address }),
+    stopAtFirst: true,
   });
   if (existing) {
     return { found: true, data: existing };
@@ -395,7 +403,7 @@ async function enableWebhook({
   if (isWebhookId(leftoverId)) {
     const isKept =
       isRepublish === true &&
-      (await bigCommerceApiService.updateWebhook({ auth, webhookId: leftoverId, payload: { is_active: true } }));
+      (await activateWebhook({ auth, webhookId: leftoverId, webhookUrl, store, cacheKey }));
     if (isKept) return;
     await bigCommerceApiService.deleteWebhook({ auth, webhookId: leftoverId });
   }
@@ -441,11 +449,33 @@ async function registerWebhook({
     const isTakenOver =
       webhookId !== undefined &&
       (await bigCommerceApiService
-        .updateWebhook({ auth, webhookId, payload: { is_active: true, headers } })
+        .updateWebhook({ auth, webhookId, payload: { is_active: true, destination: webhookUrl, headers } })
         .catch(() => false));
     if (webhookId === undefined || !isTakenOver) throw err;
     return webhookId;
   }
+}
+
+async function activateWebhook({
+  auth,
+  webhookId,
+  webhookUrl,
+  store,
+  cacheKey,
+}: {
+  auth: bigCommerceAuth;
+  webhookId: string | number;
+  webhookUrl: string;
+  store: WebhookStore;
+  cacheKey: string;
+}): Promise<boolean> {
+  const secret = await store.get(secretKeyOf(cacheKey));
+  const headers = typeof secret === 'string' && secret !== '' ? { [SECRET_HEADER]: secret } : undefined;
+  return await bigCommerceApiService.updateWebhook({
+    auth,
+    webhookId,
+    payload: { is_active: true, destination: webhookUrl, ...(headers ? { headers } : {}) },
+  });
 }
 
 async function renewWebhook({
@@ -463,7 +493,7 @@ async function renewWebhook({
 }): Promise<void> {
   const webhookId = await store.get(cacheKey);
   if (!isWebhookId(webhookId)) return;
-  const isActive = await bigCommerceApiService.updateWebhook({ auth, webhookId, payload: { is_active: true } });
+  const isActive = await activateWebhook({ auth, webhookId, webhookUrl, store, cacheKey });
   if (!isActive) {
     await enableWebhook({ auth, scope, webhookUrl, store, cacheKey });
   }
@@ -495,12 +525,20 @@ function hasValidSecret({ secret, headers }: { secret: unknown; headers: Record<
   return timingSafeEqual(digest(given), digest(secret));
 }
 
+function isFromAnotherStore({ body, storeHash }: { body: unknown; storeHash: string }): boolean {
+  if (typeof body !== 'object' || body === null || !('producer' in body) || typeof body.producer !== 'string') return false;
+  const producerHash = /^stores\/([a-z0-9]+)$/i.exec(body.producer)?.[1];
+  return producerHash !== undefined && producerHash.toLowerCase() !== normalizeStoreHash(storeHash).toLowerCase();
+}
+
 async function receiveWebhookEvent({
+  auth,
   store,
   cacheKey,
   storeKey,
   payload,
 }: {
+  auth: bigCommerceAuth;
   store: WebhookStore;
   cacheKey: string;
   storeKey: string;
@@ -508,6 +546,10 @@ async function receiveWebhookEvent({
 }): Promise<unknown[]> {
   if (!hasValidSecret({ secret: await store.get(secretKeyOf(cacheKey)), headers: payload.headers })) {
     console.warn('[bigcommerce] ignored a webhook delivery without the secret header of this flow');
+    return [];
+  }
+  if (isFromAnotherStore({ body: payload.body, storeHash: auth.storeHash })) {
+    console.warn('[bigcommerce] ignored a webhook delivery of a store this flow is not connected to');
     return [];
   }
   return await dedupeWebhookEvent({ store, storeKey, body: payload.body });
@@ -561,7 +603,7 @@ async function dedupeWebhookEvent({
   for (let attempt = 0; attempt < DEDUPE_WRITE_ATTEMPTS && !entries.some((entry) => entry.key === eventKey); attempt++) {
     await store.put(slotKey, [...entries, { key: eventKey, seenAt: now }].slice(-DEDUPE_MAX_PER_SLOT));
     await new Promise((resolve) => setTimeout(resolve, settleMs));
-    entries = await readFresh();
+    entries = await readFresh().catch(() => [{ key: eventKey, seenAt: now }]);
   }
   return [{ ...body, [DEDUPE_KEY_PROPERTY]: `bigcommerce:${eventKey}` }];
 }

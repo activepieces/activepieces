@@ -76,6 +76,11 @@ export const bigcommerce = createPiece({
     createCustomApiCallAction({
       auth: bigcommerceAuth,
       baseUrl: (auth) => (auth ? GET_BASE_URL(auth.props.storeHash) : ''),
+      props: {
+        headers: {
+          description: 'Your access token is added only to https addresses on bigcommerce.com.',
+        },
+      },
       authMapping: async (auth, propsValue) => ({
         ...(mayReceiveToken(propsValue['url']?.['url']) ? { 'X-Auth-Token': auth.props.accessToken.trim() } : {}),
         'Content-Type': 'application/json',

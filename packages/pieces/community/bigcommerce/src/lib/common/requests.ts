@@ -2,6 +2,7 @@ import { HttpError, HttpMethod, httpClient } from '@activepieces/pieces-common';
 import { bigCommerceAuth, GET_BASE_URL } from './constants';
 
 const REQUEST_TIMEOUT_MS = 60_000;
+const WEBHOOK_CHECK_TIMEOUT_MS = 20_000;
 
 async function fireHttpRequest<T>({
   method,
@@ -108,6 +109,7 @@ function toBigCommerceError({
 
 function markupErrorText(status: number): string {
   if (status === 404) return 'no BigCommerce store answered for this Store Hash. Check the Store Hash in the connection';
+  if (status === 401 || status === 403) return 'BigCommerce refused the access. Check the Access Token and its scopes';
   if (status === 429 || status >= 500) return 'BigCommerce answered with a web page instead of data. Try again later';
   return 'BigCommerce refused the request and gave no reason. Check the values sent';
 }
@@ -241,7 +243,7 @@ export const bigCommerceApiService = {
   }: {
     auth: bigCommerceAuth;
     webhookId: string | number;
-    payload: { is_active: boolean; headers?: Record<string, string> };
+    payload: { is_active: boolean; destination: string; headers?: Record<string, string> };
   }): Promise<boolean> {
     try {
       await fireHttpRequest<unknown>({
@@ -249,6 +251,7 @@ export const bigCommerceApiService = {
         path: `/v3/hooks/${encodeURIComponent(String(webhookId))}`,
         method: HttpMethod.PUT,
         body: payload,
+        timeoutMs: WEBHOOK_CHECK_TIMEOUT_MS,
       });
       return true;
     } catch (err) {
@@ -272,6 +275,7 @@ export const bigCommerceApiService = {
       path: '/v3/hooks',
       method: HttpMethod.GET,
       queryParams: buildQuery({ scope, destination }),
+      timeoutMs: WEBHOOK_CHECK_TIMEOUT_MS,
     });
     const id = res?.data?.find((hook) => hook['scope'] === scope && hook['destination'] === destination)?.['id'];
     return typeof id === 'number' || typeof id === 'string' ? id : undefined;
@@ -613,7 +617,14 @@ export class BigCommerceError extends Error {
   }
 }
 
-const NEVER_SENT_CODES = ['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'UND_ERR_CONNECT_TIMEOUT'];
+const NEVER_SENT_CODES = [
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'ECONNREFUSED',
+  'ENETUNREACH',
+  'EHOSTUNREACH',
+  'UND_ERR_CONNECT_TIMEOUT',
+];
 const MAY_HAVE_APPLIED = '. The change may still have been applied, check the store before retrying.';
 
 export { buildQuery, extractVendorMessage };

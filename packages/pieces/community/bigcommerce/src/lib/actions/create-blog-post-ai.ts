@@ -72,7 +72,7 @@ export const createBlogPostAi = createAction({
   async run(context) {
     const isPublished = parseYesNo({ value: context.propsValue.is_published, field: 'is_published' });
     const publishedDate = parseIsoDate({ value: context.propsValue.published_date, field: 'published_date' });
-    const tags = parseCommaList(context.propsValue.tags);
+    const tags = parseCommaList({ value: context.propsValue.tags, field: 'tags' });
     return await runCreateBlogPost({
       auth: context.auth.props,
       input: {

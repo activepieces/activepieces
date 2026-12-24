@@ -54,10 +54,10 @@ describe('buildQuery', () => {
 
 describe('parsers', () => {
   it('parses comma lists', () => {
-    expect(parseCommaList(' 1, 2,,3 ')).toEqual(['1', '2', '3']);
-    expect(parseCommaList(undefined)).toEqual([]);
-    expect(parseCommaList('["news", "sale", 7]')).toEqual(['news', 'sale', '7']);
-    expect(parseCommaList('[draft], b')).toEqual(['[draft]', 'b']);
+    expect(parseCommaList({ value: ' 1, 2,,3 ', field: 'tags' })).toEqual(['1', '2', '3']);
+    expect(parseCommaList({ value: undefined, field: 'tags' })).toEqual([]);
+    expect(parseCommaList({ value: '["news", "sale", 7]', field: 'tags' })).toEqual(['news', 'sale', '7']);
+    expect(parseCommaList({ value: '[draft], b', field: 'tags' })).toEqual(['[draft]', 'b']);
   });
   it('parses id lists and rejects non-numeric ids', () => {
     expect(parseIdList({ value: '12, 15', field: 'ids' })).toEqual([12, 15]);
@@ -568,7 +568,7 @@ describe('dedupeWebhookEvent', () => {
       expect(spy.mock.calls.at(-1)?.[0], trigger.name).toMatchObject({
         method: HttpMethod.PUT,
         url: expect.stringContaining('/v3/hooks/77'),
-        body: { is_active: true },
+        body: { is_active: true, destination: 'https://hook.test/1', headers: sent.headers },
       });
       await Reflect.apply(trigger.onDisable, trigger, [context]);
       expect(spy.mock.calls.at(-1)?.[0], trigger.name).toMatchObject({ method: HttpMethod.DELETE });
@@ -582,7 +582,7 @@ describe('dedupeWebhookEvent', () => {
     const { store, data } = seenStore();
     data.set('c', 77);
     const payload = { body: event({ id: 1 }), headers: {} };
-    expect(await receiveWebhookEvent({ store, cacheKey: 'c', storeKey: 'k', payload })).toHaveLength(1);
+    expect(await receiveWebhookEvent({ auth, store, cacheKey: 'c', storeKey: 'k', payload })).toHaveLength(1);
   });
 
   it('renewal registers a new webhook when BigCommerce no longer has the old one', async () => {
@@ -625,8 +625,10 @@ describe('dedupeWebhookEvent', () => {
     const secret = data.get('k-secret');
     spy.mockClear();
     await disableWebhook({ ...args, isRepublish: true });
-    await enableWebhook({ ...args, isRepublish: true });
-    expect(spy.mock.calls.map(([request]) => request.method)).toEqual([HttpMethod.PUT]);
+    await enableWebhook({ ...args, webhookUrl: 'https://moved', isRepublish: true });
+    expect(spy.mock.calls.map(([request]) => [request.method, request.body])).toEqual([
+      [HttpMethod.PUT, { is_active: true, destination: 'https://moved', headers: { 'x-activepieces-secret': secret } }],
+    ]);
     await disableWebhook(args);
     await enableWebhook(args);
     expect(data.get('k-secret')).toBe(secret);
@@ -646,12 +648,33 @@ describe('dedupeWebhookEvent', () => {
     expect(spy.mock.calls.at(-1)?.[0]).toMatchObject({
       method: HttpMethod.PUT,
       url: expect.stringContaining('/v3/hooks/80'),
-      body: { is_active: true, headers: { 'x-activepieces-secret': data.get('k-secret') } },
+      body: { is_active: true, destination: 'https://x', headers: { 'x-activepieces-secret': data.get('k-secret') } },
     });
     hooks.pop();
     await expect(
       enableWebhook({ auth, scope: 's', webhookUrl: 'https://x', store: seenStore().store, cacheKey: 'k' })
     ).rejects.toThrow('exists');
+  });
+
+  it('ignores events of a store the connection no longer points to', async () => {
+    const { receiveWebhookEvent } = await import('../src/lib/common/shared-runs');
+    const { store } = seenStore();
+    const deliver = (producer: string) =>
+      receiveWebhookEvent({ auth, store, cacheKey: 'c', storeKey: 'k', payload: { body: { ...event({ id: 1 }), producer } } });
+    expect(await deliver('stores/other9')).toEqual([]);
+    expect(await deliver('stores/ABC123')).toHaveLength(1);
+  });
+
+  it('still starts the flow when the check after marking an event fails', async () => {
+    const { dedupeWebhookEvent } = await import('../src/lib/common/shared-runs');
+    const { store } = seenStore();
+    let reads = 0;
+    const flaky = { ...store, get: async (key: string) => {
+      if (++reads === 2) throw new Error('store down');
+      return store.get(key);
+    } };
+    expect(await dedupeWebhookEvent({ store: flaky, storeKey: 'k', body: event({ id: 1 }), now: t0, settleMs: 0 })).toHaveLength(1);
+    expect(reads).toBe(2);
   });
 
   it('remembers both of two events written to one slot at once', async () => {
@@ -769,6 +792,8 @@ describe('inputs that must not widen a request', () => {
     expect(await create('222')).toMatchObject({ already_existed: true, data: [{ id: 2 }] });
     expect(await create('(1) 11')).toMatchObject({ already_existed: true, data: [{ id: 1 }] });
     await expect(create('333')).rejects.toThrow('already has this address');
+    stored.unshift({ ...address, id: 5, phone: '222', company: 'Acme' }, { ...address, id: 6, phone: '222', state_or_province: 'Other' });
+    expect(await create('222')).toMatchObject({ data: [{ id: 2 }] });
     stored.length = 0;
     await expect(create('222')).rejects.toThrow('already has this address');
     expect(spy).toHaveBeenCalled();
@@ -797,7 +822,7 @@ describe('inputs that must not widen a request', () => {
     await expect(runAction({ action: findOrCreateCustomer, propsValue: { email: 'a@b.co,c@d.co' } })).rejects.toThrow('one address');
     await expect(runAction({ action: findOrCreateCustomer, propsValue: {} })).rejects.toThrow('Email is empty');
     const post = { title: 't', body: 'b', is_published: 'no' };
-    await expect(runAction({ action: createBlogPostAi, propsValue: { ...post, tags: '[{"name":"news","id":1}]' } })).rejects.toThrow('only texts or numbers');
+    await expect(runAction({ action: createBlogPostAi, propsValue: { ...post, tags: '[{"name":"news","id":1}]' } })).rejects.toThrow('tags must hold only texts or numbers');
     expect(spy).not.toHaveBeenCalled();
     await runAction({ action: createBlogPostAi, propsValue: { ...post, tags: '["news", null]' } });
     expect(spy.mock.calls[0][0].body).toMatchObject({ tags: ['news'] });
@@ -882,6 +907,9 @@ describe('errors a user can act on', () => {
     expect(vi.mocked(httpClient.sendRequest).mock.calls[0][0]).toMatchObject({ timeout: 60_000 });
     const refused = await failWith(http({ status: 413, responseBody: '<html><title>Too Large</title></html>' }));
     expect(refused).toContain('refused the request');
+    expect(await failWith(http({ status: 401, responseBody: '<html></html>' }))).toContain('Check the Access Token');
+    const noRoute = Object.assign(new TypeError('fetch failed'), { cause: { code: 'ENETUNREACH', message: 'connect ENETUNREACH' } });
+    expect(await failWith(noRoute)).not.toContain('may still');
     expect(refused).not.toContain('Try again');
   });
 
@@ -920,6 +948,7 @@ describe('errors a user can act on', () => {
     mockHttpError({ status: 403, body: { title: 'platform limit exceeded' } });
     const result = await Reflect.apply(bigcommerceAuth.validate ?? (() => undefined), bigcommerceAuth, [{ auth }]);
     expect(result).toMatchObject({ valid: false, error: expect.stringContaining('platform limit exceeded') });
+    expect(vi.mocked(httpClient.sendRequest).mock.calls[0][0]).toMatchObject({ timeout: 30_000 });
   });
 
   it('deleting a product that is already gone succeeds, a missing store does not', async () => {
@@ -957,20 +986,28 @@ describe('customer dropdown', () => {
     expect(all.options.map((option: { value: number }) => option.value)).toEqual([1, 2, 3, 4, 5, 6, 7]);
     expect(all.options[0].label).toBe('A 1 (1@b.co)');
     expect(all.placeholder).toBeUndefined();
+    expect(spy.mock.calls.map(([request]) => request.timeout)).toEqual(Array(7).fill(7_000));
     spy.mockImplementation(async ({ queryParams }) => page({ id: Number(queryParams?.['page']), total: 25 }));
     expect((await load()).placeholder).toContain('Showing 20 customers');
   });
 
-  it('retries a failed page once and never offers a list with a hole', async () => {
+  it('retries a failed page once after a pause and never offers a list with a hole', async () => {
+    vi.useFakeTimers();
+    const loadWithTimers = async () => {
+      const pending = load();
+      await vi.advanceTimersByTimeAsync(5_000);
+      return pending;
+    };
     let failures = 0;
     vi.spyOn(httpClient, 'sendRequest').mockImplementation(async ({ queryParams }) => {
       if (queryParams?.['page'] === '2' && failures-- > 0) throw http429();
       return page({ id: Number(queryParams?.['page']), total: 3 });
     });
     failures = 1;
-    expect((await load()).options.map((option: { value: number }) => option.value)).toEqual([1, 2, 3]);
+    expect((await loadWithTimers()).options.map((option: { value: number }) => option.value)).toEqual([1, 2, 3]);
     failures = 2;
-    expect(await load()).toMatchObject({ disabled: true, options: [], placeholder: expect.stringContaining('slow down') });
+    expect(await loadWithTimers()).toMatchObject({ disabled: true, options: [], placeholder: expect.stringContaining('slow down') });
+    vi.useRealTimers();
   });
 
   function http429() {

@@ -1,30 +1,42 @@
 import { Property } from '@activepieces/pieces-framework';
 import { handleDropdownError, MAX_PAGE_SIZE } from './constants';
-import { bigCommerceApiService, BigCommerceRecord } from './requests';
+import { BigCommerceError, bigCommerceApiService, BigCommerceRecord } from './requests';
 import { bigcommerceAuth } from './auth';
 
 const MAX_DROPDOWN_PAGES = 20;
 const PARALLEL_PAGES = 5;
-const PAGE_TIMEOUT_MS = 10_000;
+const PAGE_TIMEOUT_MS = 7_000;
+const RETRY_TIMEOUT_MS = 4_000;
+const RETRY_DELAY_MS = 1_000;
 
 async function loadCustomerOptions({
   auth,
 }: {
   auth: { storeHash: string; accessToken: string };
 }) {
-  const loadPage = (page: number) =>
+  const loadPage = ({ page, timeoutMs }: { page: number; timeoutMs: number }) =>
     bigCommerceApiService.fetchCustomers({
       auth,
       query: { limit: MAX_PAGE_SIZE, page, sort: 'last_name:asc' },
-      timeoutMs: PAGE_TIMEOUT_MS,
+      timeoutMs,
     });
-  const first = await loadPage(1);
+  const loadPageWithRetry = async (page: number) => {
+    try {
+      return await loadPage({ page, timeoutMs: PAGE_TIMEOUT_MS });
+    } catch (err) {
+      const isWorthRetrying = err instanceof BigCommerceError && (err.status === 0 || err.status === 429 || err.status >= 500);
+      if (!isWorthRetrying) throw err;
+      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
+      return await loadPage({ page, timeoutMs: RETRY_TIMEOUT_MS });
+    }
+  };
+  const first = await loadPage({ page: 1, timeoutMs: PAGE_TIMEOUT_MS });
   const totalPages = first.meta?.pagination?.total_pages ?? 1;
   const customers = [...first.data];
   const lastPage = Math.min(totalPages, MAX_DROPDOWN_PAGES);
   for (let start = 2; start <= lastPage; start += PARALLEL_PAGES) {
     const pages = Array.from({ length: Math.min(PARALLEL_PAGES, lastPage - start + 1) }, (_, index) => start + index);
-    const results = await Promise.all(pages.map((page) => loadPage(page).catch(() => loadPage(page))));
+    const results = await Promise.all(pages.map(loadPageWithRetry));
     customers.push(...results.flatMap((result) => result.data));
   }
   const options = customers.map(toCustomerOption).filter((option) => option !== null);

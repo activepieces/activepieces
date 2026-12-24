@@ -65,6 +65,7 @@ export const orderUpdated = createTrigger({
   },
   async run(context) {
     return await receiveWebhookEvent({
+      auth: context.auth.props,
       store: context.store,
       cacheKey: CACHE_KEY,
       storeKey: SEEN_KEY,
