@@ -1,5 +1,9 @@
 import { OutputSchema, OutputSchemaField } from '@activepieces/pieces-framework';
 
+const VIDEO_STATUS_TEXT = 'pending, processing, success (or completed) or failed.';
+
+const hasMoreField: OutputSchemaField = { key: 'has_more', label: 'More Pages', format: 'boolean' };
+
 function envelope({ data }: { data: OutputSchemaField[] }): OutputSchema {
   return {
     fields: [
@@ -10,6 +14,22 @@ function envelope({ data }: { data: OutputSchemaField[] }): OutputSchema {
   };
 }
 
+const renderErrorField: OutputSchemaField = {
+  key: 'error',
+  label: 'Error',
+  description: 'Only set when the video failed.',
+  children: [
+    { key: 'code', label: 'Error Code' },
+    { key: 'message', label: 'Error Message' },
+  ],
+};
+
+const projectIdField: OutputSchemaField = {
+  key: 'project_id',
+  label: 'Project ID',
+  description: 'Use this in Get Generated Video. Webhook events carry the same ID.',
+};
+
 const videoIdField: OutputSchemaField = {
   key: 'video_id',
   label: 'Video ID',
@@ -17,7 +37,7 @@ const videoIdField: OutputSchemaField = {
 };
 
 const publicAvatarFields: OutputSchemaField[] = [
-  { key: 'id', label: 'Avatar ID', description: 'Use as avatar_id with avatar type 0 (public).' },
+  { key: 'id', label: 'Avatar ID', description: 'Use as avatar_id with avatar type public.' },
   { key: 'name', label: 'Name' },
   { key: 'gender', label: 'Gender' },
   { key: 'age', label: 'Age' },
@@ -28,16 +48,18 @@ const publicAvatarFields: OutputSchemaField[] = [
 ];
 
 const customAvatarFields: OutputSchemaField[] = [
-  { key: 'id', label: 'Avatar ID', description: 'Use as avatar_id with avatar type 1 (custom).' },
+  { key: 'id', label: 'Avatar ID', description: 'Use as avatar_id with avatar type custom.' },
   { key: 'name', label: 'Name' },
   { key: 'avatar_status', label: 'Status', description: 'processing, completed or failed.' },
   { key: 'fail_msg', label: 'Failure Message' },
   { key: 'cover_url', label: 'Cover Image', format: 'image' },
   { key: 'video_url', label: 'Preview Video', format: 'url' },
+  { key: 'avatar_url', label: 'Avatar URL', format: 'url' },
+  { key: 'api_only', label: 'API Only', format: 'boolean' },
 ];
 
 const photoAvatarFields: OutputSchemaField[] = [
-  { key: 'id', label: 'Avatar ID' },
+  { key: 'id', label: 'Avatar ID', description: 'Use as avatar_id with avatar type custom.' },
   { key: 'name', label: 'Name' },
   { key: 'status', label: 'Status', format: 'number', description: '0 processing, 1 completed, 2 failed.' },
   { key: 'fail_msg', label: 'Failure Message' },
@@ -59,55 +81,70 @@ const voiceFields: OutputSchemaField[] = [
 const templateVariableFields: OutputSchemaField[] = [
   { key: 'type', label: 'Type', description: 'text, image, video or script.' },
   { key: 'name', label: 'Name' },
+  { key: 'required', label: 'Required', format: 'boolean', description: 'Whether the variable must be filled, when JoggAI reports it.' },
+];
+
+const templateSummaryFields: OutputSchemaField[] = [
+  { key: 'template_id', label: 'Template ID' },
+  { key: 'name', label: 'Name' },
+  { key: 'aspect_ratio', label: 'Aspect Ratio', format: 'number', description: '0 portrait, 1 landscape, 2 square.' },
+  { key: 'cover_url', label: 'Cover Image', format: 'image' },
+  { key: 'preview_url', label: 'Preview', format: 'url' },
 ];
 
 const templateFields: OutputSchemaField[] = [
-  { key: 'template_id', label: 'Template ID' },
-  { key: 'name', label: 'Name' },
-  { key: 'aspect_ratio', label: 'Aspect Ratio', format: 'number' },
-  { key: 'cover_url', label: 'Cover Image', format: 'image' },
-  { key: 'preview_url', label: 'Preview', format: 'url' },
+  ...templateSummaryFields,
   { key: 'variables', label: 'Variables', labelKey: 'name', listItems: templateVariableFields },
 ];
 
-const webhookEventFields: OutputSchemaField[] = [
-  { key: 'event_id', label: 'Event ID' },
-  { key: 'event', label: 'Event' },
-  { key: 'timestamp', label: 'Timestamp', format: 'number', description: 'Unix time in seconds.' },
-  {
-    key: 'data',
-    label: 'Data',
-    children: [
-      { key: 'video_id', label: 'Video ID' },
-      { key: 'project_id', label: 'Project ID', description: 'Same value as Video ID.' },
-      { key: 'video_url', label: 'Video URL', format: 'url' },
-      { key: 'duration', label: 'Duration (seconds)', format: 'number', description: 'Decimal seconds, e.g. 2.93.' },
-      { key: 'status', label: 'Status', description: 'Only set on failed events.' },
+function webhookEvent({ data }: { data: OutputSchemaField[] }): OutputSchema {
+  return {
+    fields: [
+      { key: 'event_id', label: 'Event ID' },
+      { key: 'event', label: 'Event', description: 'The general event name or the one for the video type.' },
+      { key: 'timestamp', label: 'Timestamp', format: 'number', description: 'Unix time in seconds.' },
       {
-        key: 'error',
-        label: 'Error',
-        description: 'Only set on failed events.',
+        key: 'data',
+        label: 'Data',
         children: [
-          { key: 'code', label: 'Error Code', format: 'number' },
-          { key: 'message', label: 'Error Message' },
+          { key: 'video_id', label: 'Video ID' },
+          { key: 'project_id', label: 'Project ID', description: 'Same value as Video ID. Not on every event.' },
+          ...data,
         ],
       },
     ],
-  },
-];
+  };
+}
 
 export const joggAiOutputSchemas = {
   createAvatarVideo: envelope({
-    data: [videoIdField, { key: 'project_id', label: 'Project ID' }],
+    data: [projectIdField],
   }),
   createVideoFromTemplate: envelope({
-    data: [videoIdField, { key: 'project_id', label: 'Project ID' }],
+    data: [projectIdField],
   }),
   createAiAvatarPhoto: envelope({
-    data: [{ key: 'photo_id', label: 'Photo ID', description: 'Use this to check the photo generation status.' }],
+    data: [{ key: 'photo_id', label: 'Photo ID', description: 'ID of this batch of generated photos.' }],
   }),
   productEnvelope: envelope({
-    data: [{ key: 'product_id', label: 'Product ID' }],
+    data: [
+      { key: 'product_id', label: 'Product ID' },
+      { key: 'name', label: 'Name' },
+      { key: 'description', label: 'Description' },
+      { key: 'target_audience', label: 'Target Audience' },
+      { key: 'url', label: 'Product URL', format: 'url' },
+      {
+        key: 'media',
+        label: 'Media',
+        labelKey: 'name',
+        listItems: [
+          { key: 'type', label: 'Type', format: 'number', description: '1 image, 2 video.' },
+          { key: 'name', label: 'Name' },
+          { key: 'url', label: 'URL', format: 'url' },
+          { key: 'description', label: 'Description' },
+        ],
+      },
+    ],
   }),
   updateProductEnvelope: {
     fields: [
@@ -117,13 +154,18 @@ export const joggAiOutputSchemas = {
   },
   getGeneratedVideo: envelope({
     data: [
-      { key: 'project_id', label: 'Project ID' },
-      { key: 'id', label: 'ID' },
-      { key: 'status', label: 'Status' },
+      { key: 'id', label: 'Project ID' },
+      {
+        key: 'status_code',
+        label: 'Status Code',
+        format: 'number',
+        description: '1 started, 2 waiting, 3 processing, 4 success, 5 failed, 99 deleted.',
+      },
+      { key: 'status_desc', label: 'Status' },
       { key: 'title', label: 'Title' },
       { key: 'video_url', label: 'Video URL', format: 'url' },
       { key: 'cover_url', label: 'Cover Image', format: 'image' },
-      { key: 'duration', label: 'Duration (seconds)', format: 'number' },
+      { key: 'video_duration', label: 'Duration (seconds)', format: 'number' },
       { key: 'created_at', label: 'Created At', format: 'number' },
     ],
   }),
@@ -147,16 +189,17 @@ export const joggAiOutputSchemas = {
   aiGetAvatarVideo: {
     fields: [
       { key: 'video_id', label: 'Video ID' },
-      { key: 'status', label: 'Status', description: 'pending, processing, completed or failed.' },
+      { key: 'status', label: 'Status', description: VIDEO_STATUS_TEXT },
       { key: 'video_url', label: 'Video URL', format: 'url' },
       { key: 'cover_url', label: 'Cover Image', format: 'image' },
       { key: 'created_at', label: 'Created At', format: 'number' },
+      renderErrorField,
     ],
   },
   aiGetTemplateVideo: {
     fields: [
       { key: 'video_id', label: 'Video ID' },
-      { key: 'status', label: 'Status', description: 'pending, processing, completed or failed.' },
+      { key: 'status', label: 'Status', description: VIDEO_STATUS_TEXT },
       { key: 'video_name', label: 'Video Name', value: 'data.video_name' },
       { key: 'video_url', label: 'Video URL', format: 'url', value: 'data.url' },
       { key: 'cover_url', label: 'Cover Image', format: 'image', value: 'data.cover_url' },
@@ -164,6 +207,7 @@ export const joggAiOutputSchemas = {
       { key: 'deducted_credit', label: 'Credits Used', format: 'number', value: 'data.deducted_credit' },
       { key: 'created_at', label: 'Created At', format: 'number' },
       { key: 'completed_at', label: 'Completed At', format: 'number' },
+      renderErrorField,
     ],
   },
   aiCreatePhotoAvatar: {
@@ -184,13 +228,13 @@ export const joggAiOutputSchemas = {
   },
   aiProduct: { fields: [{ key: 'product_id', label: 'Product ID' }] },
   aiListPublicAvatars: {
-    fields: [{ key: 'avatars', label: 'Avatars', labelKey: 'name', listItems: publicAvatarFields }],
+    fields: [{ key: 'avatars', label: 'Avatars', labelKey: 'name', listItems: publicAvatarFields }, hasMoreField],
   },
   aiListCustomAvatars: {
-    fields: [{ key: 'avatars', label: 'Avatars', labelKey: 'name', listItems: customAvatarFields }],
+    fields: [{ key: 'avatars', label: 'Avatars', labelKey: 'name', listItems: customAvatarFields }, hasMoreField],
   },
   aiListPhotoAvatars: {
-    fields: [{ key: 'avatars', label: 'Photo Avatars', labelKey: 'name', listItems: photoAvatarFields }],
+    fields: [{ key: 'avatars', label: 'Photo Avatars', labelKey: 'name', listItems: photoAvatarFields }, hasMoreField],
   },
   aiListVoices: {
     fields: [
@@ -199,11 +243,21 @@ export const joggAiOutputSchemas = {
     ],
   },
   aiListTemplates: {
-    fields: [{ key: 'templates', label: 'Templates', labelKey: 'name', listItems: templateFields }],
+    fields: [{ key: 'templates', label: 'Templates', labelKey: 'name', listItems: templateSummaryFields }],
   },
   aiGetTemplate: { fields: templateFields },
   aiRemainingQuota: {
     fields: [{ key: 'remaining_quota', label: 'Remaining Quota', format: 'number' }],
   },
-  webhookEvent: { fields: webhookEventFields },
+  videoSucceededEvent: webhookEvent({
+    data: [
+      { key: 'video_url', label: 'Video URL', format: 'url' },
+      { key: 'cover_url', label: 'Cover Image', format: 'image', description: 'Not on every event.' },
+      { key: 'duration', label: 'Duration (seconds)', format: 'number', description: 'Decimal seconds, e.g. 2.93.' },
+      { key: 'status', label: 'Status', description: 'Not on every event.' },
+    ],
+  }),
+  videoFailedEvent: webhookEvent({
+    data: [{ key: 'status', label: 'Status' }, renderErrorField],
+  }),
 } satisfies Record<string, OutputSchema>;

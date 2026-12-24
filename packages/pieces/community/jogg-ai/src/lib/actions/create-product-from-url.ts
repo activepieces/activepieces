@@ -41,6 +41,7 @@ export const createProductFromUrl = createAction({
       method: HttpMethod.POST,
       path: '/v1/product',
       op: 'create product',
+      timeoutMs: 180000,
       body: {
         url,
       },

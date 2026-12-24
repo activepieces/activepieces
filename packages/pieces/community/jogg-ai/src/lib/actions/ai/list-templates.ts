@@ -37,7 +37,9 @@ export const aiListTemplates = createAction({
       method: HttpMethod.GET,
       path: '/v2/templates/custom',
       op: 'list templates',
-      queryParams: joggAiClient.compact({ aspect_ratio: context.propsValue.aspect_ratio }),
+      queryParams: joggAiClient.compact({
+        aspect_ratio: joggAiClient.toWord({ value: context.propsValue.aspect_ratio, words: joggAiClient.aspectRatios }),
+      }),
     });
     return {
       templates: joggAiClient

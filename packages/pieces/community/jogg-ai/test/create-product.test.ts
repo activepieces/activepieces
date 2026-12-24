@@ -81,21 +81,45 @@ describe('ai_create_product media', () => {
     ).rejects.toThrow('Upload the files with Upload Media first');
   });
 
-  it('accepts media URLs given as a JSON string or a comma/newline-separated string', async () => {
+  it('takes media given as objects or as one nested list', async () => {
     const spy = mockOk();
-    await run({ props: { name: 'Mug', media_urls: '["https://h/a.jpg","https://h/b.jpg","https://h/c.mp4"]' } });
-    await run({ props: { name: 'Mug', media_urls: 'https://h/a.jpg, https://h/b.jpg\nhttps://h/c.mp4' } });
-    for (const call of spy.mock.calls) {
-      expect(call[0].body).toMatchObject({
-        media: [{ name: 'a.jpg', type: 1 }, { name: 'b.jpg', type: 1 }, { name: 'c.mp4', type: 2 }],
-      });
-    }
+    await run({
+      props: {
+        url: 'https://shop.example/p',
+        media_urls: [{ url: 'https://h/a.jpg' }, { asset_id: 'https://h/b.mp4', sign_url: 'https://h/put' }, null, ' '],
+      },
+    });
+    await run({ props: { name: 'Mug', media_urls: [['https://h/a.jpg', 'https://h/b.jpg', 'https://h/c.jpg']] } });
+    expect(spy.mock.calls[0][0].body).toMatchObject({
+      media: [{ url: 'https://h/a.jpg', type: 1 }, { url: 'https://h/b.mp4', type: 2 }],
+    });
+    expect(spy.mock.calls[1][0].body).toHaveProperty('media.length', 3);
   });
 
-  it('rejects invalid media input with a clear message', async () => {
+  it('refuses a media item without a URL instead of dropping it', async () => {
     const spy = mockOk();
-    await expect(run({ props: { name: 'Mug', media_urls: '[not json' } })).rejects.toThrow('Media URLs must be a JSON list of URLs');
-    await expect(run({ props: { name: 'Mug', media_urls: 5 } })).rejects.toThrow('Media URLs must be a list of URLs.');
+    for (const item of [{ name: 'x' }, 5, true]) {
+      await expect(run({ props: { url: 'https://shop.example/p', media_urls: ['https://h/a.jpg', item] } })).rejects.toThrow(
+        'Media URL 2 must be a URL text.'
+      );
+    }
     expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('decodes the media name and keeps a name that cannot be decoded', async () => {
+    const spy = mockOk();
+    await run({ props: { url: 'https://s/p', media_urls: ['https://h/my%20mug.jpg', 'https://h/50%.jpg'] } });
+    expect(spy.mock.calls[0][0].body).toMatchObject({ media: [{ name: 'my mug.jpg' }, { name: '50%.jpg' }] });
+  });
+
+  it('gives JoggAI longer to crawl a product page', async () => {
+    const spy = mockOk();
+    await run({ props: { url: 'https://s/p' } });
+    expect(spy.mock.calls[0][0].timeout).toBe(180000);
+  });
+
+  it('fails when JoggAI returns no product_id', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: { code: 0, msg: 'Success', data: null } });
+    await expect(run({ props: { url: 'https://s/p' } })).rejects.toThrow('returned no product_id');
   });
 });

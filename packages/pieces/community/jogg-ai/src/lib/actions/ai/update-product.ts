@@ -14,7 +14,7 @@ export const aiUpdateProduct = createAction({
   outputSchema: joggAiOutputSchemas.aiProduct,
   aiMetadata: {
     description:
-      'Updates a JoggAI product by product_id (from Create Product). Only the fields you give are sent; empty fields are left unchanged. Idempotent: repeating the same update leaves the product in the same state.',
+      'Updates a JoggAI product by product_id (from Create Product). Only the fields you give are sent; empty fields are not sent. Media cannot be changed here. Idempotent: repeating the same update leaves the product in the same state.',
     idempotent: true,
   },
   props: {
@@ -38,10 +38,7 @@ export const aiUpdateProduct = createAction({
   },
   async run(context) {
     const { product_id, name, description, target_audience } = context.propsValue;
-    const productId = product_id.trim();
-    if (!productId) {
-      throw new Error('Product ID is required.');
-    }
+    const productId = joggAiClient.requiredText({ value: product_id, label: 'Product ID' });
     const fields = joggAiClient.compact({ name, description, target_audience });
     if (Object.keys(fields).length === 0) {
       throw new Error('Provide at least one field to update.');

@@ -14,7 +14,7 @@ export const aiGetTemplateVideo = createAction({
   outputSchema: joggAiOutputSchemas.aiGetTemplateVideo,
   aiMetadata: {
     description:
-      'Gets the render status of a video started with Create Template Video, by its video_id. Status is pending, processing, completed or failed; data.url, cover, duration and credits used are set once it is completed. Read-only.',
+      'Gets the render status of a video started with Create Template Video, by its video_id. Status is pending or processing while it renders, success (some answers say completed) when done, or failed with an error object; data.url, cover, duration and credits used are set once it is done. Read-only.',
     idempotent: true,
   },
   props: {
@@ -25,10 +25,7 @@ export const aiGetTemplateVideo = createAction({
     }),
   },
   async run(context) {
-    const videoId = context.propsValue.video_id.trim();
-    if (!videoId) {
-      throw new Error('Video ID is required.');
-    }
+    const videoId = joggAiClient.requiredText({ value: context.propsValue.video_id, label: 'Video ID' });
     return joggAiClient.request({
       apiKey: context.auth.secret_text,
       method: HttpMethod.GET,

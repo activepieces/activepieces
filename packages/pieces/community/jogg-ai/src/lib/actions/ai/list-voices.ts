@@ -14,7 +14,7 @@ export const aiListVoices = createAction({
   outputSchema: joggAiOutputSchemas.aiListVoices,
   aiMetadata: {
     description:
-      'Lists text-to-speech voices for avatar and template videos, one page at a time, filtered by language, gender, age or use case. On page 1 the account custom voices (matching the language filter) are listed first with is_custom true. Use it to find a voice_id for Create Avatar Video or Create Template Video. has_more tells whether more public voices exist. Read-only.',
+      'Lists text-to-speech voices for avatar and template videos, one page at a time, filtered by language, gender, age or use case. On page 1 the account custom voices that match the filters are listed first with is_custom true. Use it to find a voice_id for Create Avatar Video or Create Template Video. has_more tells whether more public voices exist. Read-only.',
     idempotent: true,
   },
   props: {
@@ -51,7 +51,7 @@ export const aiListVoices = createAction({
     }),
     use_case: Property.ShortText({
       displayName: 'Use Case',
-      description: 'Only voices for this use case, e.g. narration.',
+      description: 'Only voices for this use case, e.g. narrative_story.',
       required: false,
     }),
     include_custom: Property.StaticDropdown({
@@ -86,6 +86,12 @@ export const aiListVoices = createAction({
     ]);
     const customVoices = joggAiClient
       .listOf({ value: customData, key: 'voices' })
+      .filter((voice) =>
+        Object.entries(joggAiClient.compact({ gender, age, use_case })).every(([key, wanted]) => {
+          const actual = voice[key];
+          return typeof actual !== 'string' || !actual || actual.toLowerCase() === wanted.toLowerCase();
+        })
+      )
       .map((voice) => ({ ...voice, is_custom: true }));
     const publicVoices = joggAiClient
       .listOf({ value: publicData, key: 'voices' })

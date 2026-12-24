@@ -17,7 +17,7 @@ export const createAiAvatarPhoto = createAction({
   outputSchema: joggAiOutputSchemas.createAiAvatarPhoto,
   aiMetadata: {
     description:
-      'Generates a brand-new AI avatar photo on JoggAI from specified traits (age, gender, style, ethnicity, aspect ratio, model) plus optional appearance/background text or a reference image URL. Use to produce an avatar still image for downstream avatar-video creation. Not idempotent: each call generates and is billed for a new photo.',
+      'Generates a brand-new AI avatar photo on JoggAI from specified traits (age, gender, style, ethnicity, aspect ratio, model) plus optional appearance/background text or a reference image URL. Use to produce an avatar still image for downstream avatar-video creation. Not idempotent: each call generates and is billed for a new batch of four photos.',
     idempotent: false,
   },
   auth: joggAiAuth,

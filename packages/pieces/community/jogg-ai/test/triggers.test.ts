@@ -1,5 +1,6 @@
 import { createHmac } from 'crypto';
-import { HttpMethod, httpClient } from '@activepieces/pieces-common';
+import { HttpError, HttpMethod, httpClient } from '@activepieces/pieces-common';
+import { DEDUPE_KEY_PROPERTY } from '@activepieces/pieces-framework';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { joggAi } from '../src/index';
 import { videoGeneratedSuccessfully } from '../src/lib/triggers/video-generation-events';
@@ -103,6 +104,78 @@ describe('video generated successfully trigger', () => {
     expect(spy.mock.calls[0][0].url).toBe('https://api.jogg.ai/v2/endpoint/wh_1');
     expect(spy.mock.calls[0][0].method).toBe(HttpMethod.DELETE);
     expect(store.data.has('_video_generation_success_webhook')).toBe(false);
+  });
+
+  it.each([
+    ['code 10104', { code: 10104, msg: 'Record not found' }, 200],
+    ['a plain 404', '404 page not found', 404],
+    ['a plain 410', 'gone', 410],
+  ])('treats an endpoint that is already gone (%s) as removed', async (_name, body, status) => {
+    const spy = vi.spyOn(httpClient, 'sendRequest');
+    if (status === 200) spy.mockResolvedValue({ status, headers: {}, body });
+    else spy.mockRejectedValue(new HttpError({}, { status, responseBody: body }));
+    const store = makeStore();
+    store.data.set('_video_generation_success_webhook', { endpoint_id: 'wh_1' });
+    await call({ fn: trigger.onDisable, target: trigger, context: runCtx({ store, body: {} }) });
+    expect(store.data.has('_video_generation_success_webhook')).toBe(false);
+  });
+
+  it('keeps the endpoint id when the delete fails, and removes it on the next enable', async () => {
+    const store = makeStore();
+    store.data.set('_video_generation_success_webhook', { endpoint_id: 'wh_old' });
+    const spy = vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new HttpError({}, { status: 500, responseBody: 'down' }));
+    await expect(call({ fn: trigger.onDisable, target: trigger, context: runCtx({ store, body: {} }) })).rejects.toThrow('HTTP 500');
+    expect(store.data.get('_video_generation_success_webhook')).toEqual({ endpoint_id: 'wh_old' });
+    spy.mockClear();
+    spy.mockResolvedValue({ status: 200, headers: {}, body: { code: 0, msg: 'Success', data: { endpoint_id: 'wh_new', secret: 's' } } });
+    await call({ fn: trigger.onEnable, target: trigger, context: { ...runCtx({ store, body: {} }), webhookUrl: 'https://h/w' } });
+    expect(spy.mock.calls.map(([request]) => [request.method, new URL(request.url).pathname])).toEqual([
+      [HttpMethod.DELETE, '/v2/endpoint/wh_old'],
+      [HttpMethod.POST, '/v2/endpoint'],
+    ]);
+    expect(store.data.get('_video_generation_success_webhook')).toEqual({ endpoint_id: 'wh_new', secret: 's' });
+  });
+
+  it('names the endpoint when neither saving nor removing it works', async () => {
+    const store = makeStore();
+    vi.spyOn(httpClient, 'sendRequest')
+      .mockResolvedValueOnce({ status: 200, headers: {}, body: { code: 0, msg: 'Success', data: { endpoint_id: 'wh_3' } } })
+      .mockRejectedValue(new HttpError({}, { status: 500, responseBody: 'down' }));
+    const failing = { ...store, put: async () => { throw new Error('store down'); } };
+    await expect(
+      call({ fn: trigger.onEnable, target: trigger, context: { ...runCtx({ store, body: {} }), store: failing, webhookUrl: 'https://h/w' } })
+    ).rejects.toThrow(/store down.*wh_3 could not be removed/);
+  });
+
+  it('gives deliveries for one video that arrive together the same dedupe key', async () => {
+    const store = makeStore();
+    const slowStore = { ...store, get: async () => null };
+    const outputs = await Promise.all(
+      ['generated_video_success', 'generated_avatar_video_success'].map((name) =>
+        call({ fn: trigger.run, target: trigger, context: { ...runCtx({ store, body: event({ id: name, name }) }), store: slowStore } })
+      )
+    );
+    const keys = outputs.flatMap((items) =>
+      Array.isArray(items) ? items.map((item: Record<string, unknown>) => item[DEDUPE_KEY_PROPERTY]) : []
+    );
+    expect(keys).toEqual(['v1:success', 'v1:success']);
+  });
+
+  it('falls back to project_id when video_id is empty, and skips an event with neither', async () => {
+    const store = makeStore();
+    const send = (id: string, data: unknown) =>
+      call({ fn: trigger.run, target: trigger, context: runCtx({ store, body: event({ id, name: 'generated_video_success', data }) }) });
+    expect(await send('a', { video_id: '', project_id: 'p1' })).toHaveLength(1);
+    expect(await send('b', { video_id: null, project_id: 'p2' })).toHaveLength(1);
+    expect(await send('c', { video_id: null, project_id: null })).toEqual([]);
+  });
+
+  it('still knows a delivery after 300 newer videos', async () => {
+    const store = makeStore();
+    const send = (id: string) =>
+      call({ fn: trigger.run, target: trigger, context: runCtx({ store, body: event({ id, name: 'generated_video_success', data: { video_id: id } }) }) });
+    for (let i = 0; i <= 300; i++) await send(`v${i}`);
+    expect(await send('v0')).toEqual([]);
   });
 
   it('accepts video_id payloads for each success event and ignores failures', async () => {

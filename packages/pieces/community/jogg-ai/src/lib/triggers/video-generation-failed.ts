@@ -17,12 +17,12 @@ export const videoGenerationFailed = createTrigger({
   description: 'Fires when an avatar, template or product video fails to generate',
   aiMetadata: {
     description:
-      'Fires when a JoggAI avatar, template or product video render fails, delivering the video_id and the error code and message. Use to detect and handle failed renders. Duplicate deliveries of the same event_id are dropped.',
+      'Fires when a JoggAI avatar, template or product video render fails, delivering the video_id and the error code and message. Use to detect and handle failed renders. Fires once per video: JoggAI can send a general event and one for the video type, and the first to arrive is used, so do not branch on the event name.',
   },
   auth: joggAiAuth,
   type: TriggerStrategy.WEBHOOK,
   props: {},
-  outputSchema: joggAiOutputSchemas.webhookEvent,
+  outputSchema: joggAiOutputSchemas.videoFailedEvent,
   sampleData: {
     event_id: 'evt_123456789',
     event: 'generated_video_failed',

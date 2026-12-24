@@ -65,6 +65,47 @@ describe('joggAiClient.request', () => {
     expect(error instanceof Error ? error.message : '').not.toContain('may still have been applied');
   });
 
+  it.each([
+    ['does not repeat the known text', { code: 40000, msg: 'Parameter error: avatar_id is required' }, 'JoggAI op failed (40000): Parameter error: avatar_id is required'],
+    ['names the wait on a rate limit', { code: 429, msg: 'Rate limit exceeded. Please try again later.', retryAfter: 37 }, 'Retry after 37 seconds.'],
+    ['reads message when msg is absent', { code: 1, message: 'Maintenance' }, 'Maintenance'],
+  ])('%s', async (_name, body, message) => {
+    mockBody({ body });
+    await expect(joggAiClient.request({ apiKey: 'k', method: HttpMethod.GET, path: '/x', op: 'op' })).rejects.toThrow(message);
+  });
+
+  it('strips an HTML error page and warns on a gateway error after a write', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(
+      new HttpError({}, { status: 504, responseBody: '<html><head><style>b{}</style></head><body><h1>Gateway</h1> timeout</body></html>' })
+    );
+    await expect(
+      joggAiClient.request({ apiKey: 'k', method: HttpMethod.POST, path: '/x', op: 'create video', body: {} })
+    ).rejects.toThrow('JoggAI create video failed (HTTP 504): Gateway timeout The request may still have been applied');
+  });
+
+  it('names a timeout and the cause of a network failure', async () => {
+    const spy = vi.spyOn(httpClient, 'sendRequest');
+    const read = () => joggAiClient.request({ apiKey: 'k', method: HttpMethod.GET, path: '/x', op: 'get' });
+    spy.mockRejectedValue(new DOMException('This operation was aborted', 'AbortError'));
+    await expect(read()).rejects.toThrow('JoggAI did not answer within 30 seconds.');
+    spy.mockRejectedValue(new Error('fetch failed', { cause: { code: 'ENOTFOUND' } }));
+    await expect(read()).rejects.toThrow('could not reach the JoggAI API (fetch failed: ENOTFOUND)');
+  });
+
+  it('never shows the API key when it has a character a header cannot carry', async () => {
+    const spy = vi.spyOn(httpClient, 'sendRequest');
+    const error = await joggAiClient
+      .request({ apiKey: 'secret\nkey', method: HttpMethod.GET, path: '/x', op: 'validate API key' })
+      .catch((e: unknown) => e);
+    expect(error instanceof Error ? error.message : '').toContain('Copy it again from the JoggAI dashboard');
+    expect(error instanceof Error ? error.message : '').not.toContain('secret');
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('refuses an id that JavaScript would round', () => {
+    expect(() => joggAiClient.toIntegerId({ value: '90071992547409931', label: 'Avatar ID' })).toThrow('too long');
+  });
+
   it('rejects non-numeric ids', () => {
     expect(() => joggAiClient.toIntegerId({ value: 'abc', label: 'Avatar ID' })).toThrow('Avatar ID must be a numeric');
     expect(joggAiClient.toIntegerId({ value: ' 12 ', label: 'Avatar ID' })).toBe(12);

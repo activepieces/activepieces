@@ -1,4 +1,3 @@
-import { HttpMethod } from '@activepieces/pieces-common';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { joggAiAuth } from '../../..';
 import { joggAiClient } from '../../common/client';
@@ -14,7 +13,7 @@ export const aiListPhotoAvatars = createAction({
   outputSchema: joggAiOutputSchemas.aiListPhotoAvatars,
   aiMetadata: {
     description:
-      'Lists the account photo avatars (avatars made from photos), one page at a time, optionally filtered by name or status. Use it to check which photo avatars exist and whether they finished processing. Read-only.',
+      'Lists the account photo avatars (avatars made from photos), one page at a time, optionally filtered by name or status. Use it to check which photo avatars exist and whether they finished processing, and to get an avatar id for Create Avatar Video or Create Template Video with avatar type custom. has_more tells whether another page exists. Read-only.',
     idempotent: true,
   },
   props: {
@@ -47,16 +46,15 @@ export const aiListPhotoAvatars = createAction({
   },
   async run(context) {
     const { page, page_size, name, status } = context.propsValue;
-    const data = await joggAiClient.request({
+    const { items, hasMore } = await joggAiClient.requestPage({
       apiKey: context.auth.secret_text,
-      method: HttpMethod.GET,
       path: '/v2/avatars/photo_avatars',
       op: 'list photo avatars',
-      queryParams: {
-        ...joggAiClient.pageParams({ page, pageSize: page_size }),
-        ...joggAiClient.compact({ name, status }),
-      },
+      key: 'avatars',
+      page,
+      pageSize: page_size,
+      filters: joggAiClient.compact({ name, status: joggAiClient.toWord({ value: status, words: ['processing', 'completed', 'failed'] }) }),
     });
-    return { avatars: joggAiClient.listOf({ value: data, key: 'avatars' }) };
+    return { avatars: items, has_more: hasMore };
   },
 });

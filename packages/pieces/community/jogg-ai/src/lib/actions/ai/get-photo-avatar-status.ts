@@ -25,10 +25,7 @@ export const aiGetPhotoAvatarStatus = createAction({
     }),
   },
   async run(context) {
-    const photoId = context.propsValue.photo_id.trim();
-    if (!photoId) {
-      throw new Error('Photo ID is required.');
-    }
+    const photoId = joggAiClient.requiredText({ value: context.propsValue.photo_id, label: 'Photo ID' });
     return joggAiClient.request({
       apiKey: context.auth.secret_text,
       method: HttpMethod.GET,

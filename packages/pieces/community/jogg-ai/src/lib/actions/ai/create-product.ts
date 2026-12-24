@@ -15,7 +15,7 @@ export const aiCreateProduct = createAction({
   outputSchema: joggAiOutputSchemas.aiProduct,
   aiMetadata: {
     description:
-      'Creates a product on JoggAI, the first step of a product video. Either give a product page url (JoggAI analyses it; analysis can fail for some sites) or a name plus at least 3 image or video URLs in media_urls, with optional description and target audience. media_urls must be hosted by JoggAI: use the asset URL returned by Upload Media, or a URL from JoggAI results such as an avatar cover_url. External URLs are rejected with error 10400. Files ending in .mp4, .mov, .webm, .m4v or .avi are sent as videos, everything else as images. Returns the product_id for Update Product. JoggAI has no API to delete products. Not idempotent: every call creates a new product.',
+      'Creates a product on JoggAI. This piece has no step that renders a product video, so finish that in JoggAI. Either give a product page url (JoggAI analyses it; analysis can fail for some sites) or a name plus at least 3 image or video URLs in media_urls, with optional description and target audience. media_urls must be hosted by JoggAI: use the asset URL returned by Upload Media, or a URL from JoggAI results such as an avatar cover_url. External URLs are rejected with error 10400. Files ending in .mp4, .mov, .webm, .m4v or .avi are sent as videos, everything else as images. Returns the product_id for Update Product. JoggAI has no API to delete products. Not idempotent: every call creates a new product.',
     idempotent: false,
   },
   props: {
@@ -39,7 +39,7 @@ export const aiCreateProduct = createAction({
     media_urls: Property.Array({
       displayName: 'Media URLs',
       description:
-        'Image or video URLs hosted by JoggAI (the asset URL from Upload Media). External URLs are rejected. At least 3 are required when no Product URL is given.',
+        'JoggAI-hosted URLs from Upload Media. Min. 3 without a Product URL.',
       required: false,
     }),
   },
@@ -59,12 +59,14 @@ export const aiCreateProduct = createAction({
         );
       }
     }
-    const data = await joggAiClient
-      .request({
+    const product_id = await joggAiClient
+      .requestId({
+        key: 'product_id',
         apiKey: context.auth.secret_text,
         method: HttpMethod.POST,
         path: '/v2/product',
         op: 'create product',
+        ...(url?.trim() ? { timeoutMs: CRAWL_TIMEOUT_MS } : {}),
         body: {
           ...joggAiClient.compact({ url, name, description, target_audience }),
           ...(media.length > 0 ? { media } : {}),
@@ -85,14 +87,17 @@ export const aiCreateProduct = createAction({
         }
         throw error;
       });
-    return { product_id: data['product_id'] ?? null };
+    return { product_id };
   },
 });
 
 function toMedia({ value }: { value: unknown }): ProductMedia[] {
-  const items = toList({ value });
+  const items: unknown[] = Array.isArray(value) ? value.flat(Infinity) : [];
   return items.flatMap((item, index) => {
-    const text = typeof item === 'string' ? item.trim() : '';
+    const text = mediaUrlOf(item);
+    if (text === undefined) {
+      throw new Error(`Media URL ${index + 1} must be a URL text.`);
+    }
     if (!text) {
       return [];
     }
@@ -107,8 +112,9 @@ function toMedia({ value }: { value: unknown }): ProductMedia[] {
         `Media URL ${index + 1} must start with http:// or https://.`
       );
     }
-    const fileName =
-      parsed.pathname.split('/').filter(Boolean).pop() ?? `media-${index + 1}`;
+    const fileName = decodeName(
+      parsed.pathname.split('/').filter(Boolean).pop() ?? `media-${index + 1}`
+    );
     const isVideo = VIDEO_EXTENSIONS.some((extension) =>
       fileName.toLowerCase().endsWith(extension)
     );
@@ -116,35 +122,23 @@ function toMedia({ value }: { value: unknown }): ProductMedia[] {
   });
 }
 
-function toList({ value }: { value: unknown }): unknown[] {
-  if (value === undefined || value === null) {
-    return [];
+function mediaUrlOf(item: unknown): string | undefined {
+  if (item === null || item === undefined) {
+    return '';
   }
-  if (Array.isArray(value)) {
-    return value;
-  }
-  if (typeof value !== 'string') {
-    throw new Error('Media URLs must be a list of URLs.');
-  }
-  const text = value.trim();
-  if (!text) {
-    return [];
-  }
-  if (text.startsWith('[')) {
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      throw new Error('Media URLs must be a JSON list of URLs, or URLs separated by commas or new lines.');
-    }
-    if (!Array.isArray(parsed)) {
-      throw new Error('Media URLs must be a list of URLs.');
-    }
-    return parsed;
-  }
-  return text.split(/[\n,]/);
+  const url = joggAiClient.isRecord(item) ? item['url'] ?? item['asset_id'] : item;
+  return typeof url === 'string' ? url.trim() : undefined;
 }
 
+function decodeName(name: string): string {
+  try {
+    return decodeURIComponent(name);
+  } catch {
+    return name;
+  }
+}
+
+const CRAWL_TIMEOUT_MS = 180000;
 const MIN_MEDIA = 3;
 const VIDEO_EXTENSIONS = ['.mp4', '.mov', '.webm', '.m4v', '.avi'];
 

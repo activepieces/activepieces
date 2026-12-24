@@ -1,0 +1,123 @@
+import { HttpError, HttpMethod, HttpRequest, httpClient } from '@activepieces/pieces-common';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { joggAi, joggAiAuth } from '../src/index';
+import { joggAiDropdowns } from '../src/lib/common/dropdowns';
+
+function run({ name, props }: { name: string; props: Record<string, unknown> }): Promise<unknown> {
+  const action = joggAi.actions()[name];
+  const fn: unknown = action.run;
+  if (typeof fn !== 'function') throw new Error('not a function');
+  return Promise.resolve(Reflect.apply(fn, action, [{ auth: { secret_text: 'k' }, propsValue: props }]));
+}
+
+function mockVendor(answer: (request: { path: string; page: number }) => unknown) {
+  return vi.spyOn(httpClient, 'sendRequest').mockImplementation(async (request: HttpRequest) => ({
+    status: 200,
+    headers: {},
+    body: answer({ path: new URL(request.url).pathname, page: Number(request.queryParams?.['page'] ?? 1) }),
+  }));
+}
+
+const ok = (data: unknown) => ({ code: 0, msg: 'Success', data });
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('flow builder actions', () => {
+  it.each([
+    [
+      'createAvatarVideo',
+      { screen_style: 1, avatar_id: 81, avatar_type: 0, voice_id: 'v', script: 'Hi', aspect_ratio: 0, caption: true },
+      HttpMethod.POST,
+      '/v1/create_video_from_talking_avatar',
+      { screen_style: 1, avatar_id: 81, avatar_type: 0, voice_id: 'v', script: 'Hi', aspect_ratio: 0, caption: true },
+    ],
+    [
+      'createVideoFromTemplate',
+      { template_type: 'user', template_id: 5, lang: 'english', variables: [{ type: 'text', name: 't', content: 'Hi' }], caption: true },
+      HttpMethod.POST,
+      '/v1/create_video_with_template',
+      { template_type: 'user', template_id: 5, lang: 'english', variables: [{ type: 'text', name: 't', properties: { content: 'Hi' } }], caption: true },
+    ],
+    ['createProductFromUrl', { url: 'https://s/p' }, HttpMethod.POST, '/v1/product', { url: 'https://s/p' }],
+    [
+      'createProductFromProductInfo',
+      { name: 'Mug', media: [{ type: 1, name: 'a', url: 'https://h/a.jpg' }] },
+      HttpMethod.POST,
+      '/v1/product',
+      { name: 'Mug', media: [{ type: 1, name: 'a', url: 'https://h/a.jpg' }] },
+    ],
+    ['updateProductInfo', { product_id: 'p', name: 'Cup' }, HttpMethod.PUT, '/v1/product', { product_id: 'p', name: 'Cup' }],
+    [
+      'createAiAvatarPhoto',
+      { age: 'Adult', aspect_ratio: 0, avatar_style: 'Social', gender: 'Female', model: 'modern' },
+      HttpMethod.POST,
+      '/v1/photo_avatar/photo/generate',
+      { age: 'Adult', aspect_ratio: 0, avatar_style: 'Social', gender: 'Female', model: 'modern' },
+    ],
+    ['getGeneratedVideo', { project_id: 'vd_1' }, HttpMethod.GET, '/v1/project', undefined],
+  ])('%s sends the v1 request and returns the whole answer', async (name, props, method, path, body) => {
+    const spy = mockVendor(() => ok({ id: 'x' }));
+    expect(await run({ name, props })).toEqual(ok({ id: 'x' }));
+    const request = spy.mock.calls[0][0];
+    expect([request.method, new URL(request.url).pathname]).toEqual([method, path]);
+    expect(request.body).toEqual(body);
+  });
+});
+
+it('leaves an empty optional avatar out of a template video', async () => {
+  const spy = mockVendor(() => ok({}));
+  await run({ name: 'createVideoFromTemplate', props: { template_type: 'user', template_id: 5, lang: 'english', avatar_id: '' } });
+  expect(spy.mock.calls[0][0].body).not.toHaveProperty('avatar_id');
+});
+
+describe('connection check', () => {
+  const validate = async () => {
+    const fn: unknown = joggAiAuth.validate;
+    if (typeof fn !== 'function') throw new Error('not a function');
+    return Reflect.apply(fn, joggAiAuth, [{ auth: 'k' }]);
+  };
+
+  it('accepts a working key, refuses a wrong one and reports other failures', async () => {
+    mockVendor(() => ok({ remaining_quota: 0 }));
+    expect(await validate()).toEqual({ valid: true });
+    mockVendor(() => ({ code: 10105, msg: 'Invalid API key' }));
+    expect(await validate()).toEqual({ valid: false, error: 'Invalid JoggAI API key.' });
+    mockVendor(() => ({ code: 50000, msg: 'System error' }));
+    expect(await validate()).toMatchObject({ valid: false, error: expect.stringContaining('System error') });
+  });
+});
+
+describe('dropdowns', () => {
+  it('lists every library voice after the custom ones, without repeats', async () => {
+    mockVendor(({ path, page }) =>
+      path.endsWith('/custom')
+        ? ok({ voices: [{ voice_id: 'c1', name: 'Mine' }] })
+        : ok({ total: 5, voices: [[1, 2], [3, 4], [5]][page - 1].map((id) => ({ voice_id: `p${id}`, name: `P${id}`, language: 'English' })) })
+    );
+    const out = await joggAiDropdowns.voices({ apiKey: 'k' });
+    expect(out.options.map((option) => option.value)).toEqual(['c1', 'p1', 'p2', 'p3', 'p4', 'p5']);
+    expect(out.options[1].label).toBe('P1 (English)');
+    expect(out.placeholder).toBeUndefined();
+  });
+
+  it('keeps the voices that loaded and says why the others did not', async () => {
+    mockVendor(({ path }) => (path.endsWith('/custom') ? { code: 50000, msg: 'System error' } : ok({ total: 1, voices: [{ voice_id: 'p1' }] })));
+    const partial = await joggAiDropdowns.voices({ apiKey: 'k' });
+    expect(partial).toMatchObject({ disabled: false, options: [{ value: 'p1' }] });
+    expect(partial.placeholder).toContain('list custom voices failed');
+    vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new HttpError({}, { status: 503, responseBody: { message: 'Maintenance' } }));
+    expect(await joggAiDropdowns.voices({ apiKey: 'k' })).toMatchObject({ disabled: true, placeholder: expect.stringContaining('Maintenance') });
+  });
+
+  it('labels a failed avatar and explains an empty or failed list', async () => {
+    mockVendor(() => ok({ avatars: [{ avatar_id: 1, name: 'A', status: 1 }, { avatar_id: 2, name: 'B', status: 2 }, { avatar_id: 3, name: 'C' }] }));
+    expect((await joggAiDropdowns.avatars({ apiKey: 'k', isCustom: true })).options.map((option) => option.label)).toEqual(['A (Ready)', 'B (Failed)', 'C']);
+    mockVendor(() => ok({ templates: [] }));
+    expect((await joggAiDropdowns.templates({ apiKey: 'k', isCustom: true })).placeholder).toContain('Create one in JoggAI first');
+    expect((await joggAiDropdowns.templates({ apiKey: 'k', isCustom: false })).placeholder).toBe('No templates found in the JoggAI library');
+    mockVendor(() => ({ code: 18025, msg: 'No permission' }));
+    expect(await joggAiDropdowns.templates({ apiKey: 'k', isCustom: true })).toMatchObject({ disabled: true, placeholder: expect.stringContaining('No permission') });
+  });
+});

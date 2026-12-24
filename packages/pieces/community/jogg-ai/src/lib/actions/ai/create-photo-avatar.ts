@@ -84,14 +84,15 @@ export const aiCreatePhotoAvatar = createAction({
     }),
     image_url: Property.ShortText({
       displayName: 'Reference Image URL',
-      description: 'Optional public URL of a reference photo.',
+      description: 'Public JPG, PNG or WebP photo, min. 512x512, max. 10 MB.',
       required: false,
     }),
   },
   async run(context) {
     const { age, gender, avatar_style, model, aspect_ratio, ethnicity, appearance, background, image_url } =
       context.propsValue;
-    const data = await joggAiClient.request({
+    const photo_id = await joggAiClient.requestId({
+      key: 'photo_id',
       apiKey: context.auth.secret_text,
       method: HttpMethod.POST,
       path: '/v2/photo_avatar/photo/generate',
@@ -101,10 +102,10 @@ export const aiCreatePhotoAvatar = createAction({
         gender,
         avatar_style,
         model,
-        aspect_ratio: aspect_ratio ?? 'portrait',
+        aspect_ratio: joggAiClient.toWord({ value: aspect_ratio, words: joggAiClient.aspectRatios }) ?? 'portrait',
         ...joggAiClient.compact({ ethnicity, appearance, background, image_url }),
       },
     });
-    return { photo_id: data['photo_id'] ?? null };
+    return { photo_id };
   },
 });

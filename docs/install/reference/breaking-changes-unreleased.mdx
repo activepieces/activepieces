@@ -16,12 +16,12 @@ After you upgrade:
 
 - Existing flows that use these actions keep working unchanged.
 - The two video triggers now register their webhook through JoggAI's v2 endpoint, so they can be enabled again.
-- The triggers now check JoggAI's webhook signature and ignore unsigned or forged deliveries, and a video fires a trigger only once even when JoggAI sends more than one event for it.
+- The triggers now check JoggAI's webhook signature and ignore unsigned or forged deliveries. A video starts a flow only once, even when JoggAI sends more than one event for it.
 
 #### What you need to do
 
-- Agents that used any of the seven actions as tools: switch to the new JoggAI agent actions.
-- Flows with a JoggAI trigger that failed to enable: turn the flow off and on again.
+- Agents that used any of the seven actions as tools: switch to the new JoggAI agent actions. Agents can no longer replace a product's media, use a JoggAI library template or set background music; use a flow step for those.
+- Flows with a JoggAI trigger that failed to enable: update the trigger step to version 0.2.0, then publish the flow again. Turning the flow off and on alone keeps the old version.
 
 #### Google Tasks 0.9.0: Find Tasks returns every matching task, not only the first 20
 

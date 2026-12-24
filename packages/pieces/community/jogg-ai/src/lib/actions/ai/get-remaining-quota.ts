@@ -14,7 +14,7 @@ export const aiGetRemainingQuota = createAction({
   outputSchema: joggAiOutputSchemas.aiRemainingQuota,
   aiMetadata: {
     description:
-      'Returns how much JoggAI API quota (credits) the account has left. Use it before starting a video or photo generation to check there is enough credit, or to report usage. Read-only and free.',
+      'Returns how much JoggAI API quota (credits) the account has left. Use it to report usage. It may not reflect video render credits, so it cannot confirm that a render will be accepted. Read-only and free.',
     idempotent: true,
   },
   props: {},

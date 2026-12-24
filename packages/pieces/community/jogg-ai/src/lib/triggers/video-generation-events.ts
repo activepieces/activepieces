@@ -17,12 +17,12 @@ export const videoGeneratedSuccessfully = createTrigger({
   description: 'Fires when an avatar, template or product video is generated successfully',
   aiMetadata: {
     description:
-      'Fires when a JoggAI avatar, template or product video finishes rendering, delivering the video_id (project_id is the same value), video URL and duration in decimal seconds. Use to react to a finished video without polling. Duplicate deliveries of the same event_id are dropped.',
+      'Fires when a JoggAI avatar, template or product video finishes rendering, delivering the video_id (project_id is the same value), video URL and duration in decimal seconds. Use to react to a finished video without polling. Fires once per video: JoggAI can send a general event and one for the video type, and the first to arrive is used, so do not branch on the event name.',
   },
   auth: joggAiAuth,
   type: TriggerStrategy.WEBHOOK,
   props: {},
-  outputSchema: joggAiOutputSchemas.webhookEvent,
+  outputSchema: joggAiOutputSchemas.videoSucceededEvent,
   sampleData: {
     event_id: '02b29a4d98e74235830d5ebfc275b7d2',
     event: 'generated_video_success',

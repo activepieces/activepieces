@@ -73,7 +73,7 @@ describe('ai actions', () => {
   });
 
   it('create avatar video uses audio and custom avatar', async () => {
-    const spy = mockByPath({ responses: {} });
+    const spy = mockByPath({ responses: { '/v2/create_video_from_avatar': { video_id: 'v1' } } });
     await run({ action: aiCreateAvatarVideo, props: { avatar_id: '5', avatar_type: 'custom', voice_id: 'v', audio_url: 'https://a/b.mp3' } });
     expect(sent({ spy }).body).toMatchObject({
       avatar: { avatar_type: 1, avatar_id: 5 },
@@ -133,19 +133,38 @@ describe('ai actions', () => {
 
   it('list public avatars sends paging and filters', async () => {
     const spy = mockByPath({ responses: { '/v2/avatars/public': { avatars: [{ id: 1784, name: 'Zoe' }] } } });
-    const out = await run({ action: aiListPublicAvatars, props: { page: 2, page_size: 500, gender: 'female', age: undefined } });
-    expect(out).toEqual({ avatars: [{ id: 1784, name: 'Zoe' }] });
+    const out = await run({ action: aiListPublicAvatars, props: { page: 1, page_size: 500, gender: 'female', age: undefined } });
+    expect(out).toEqual({ avatars: [{ id: 1784, name: 'Zoe' }], has_more: false });
     expect(sent({ spy })).toEqual({
       method: HttpMethod.GET,
       path: '/v2/avatars/public',
       body: undefined,
-      query: { page: '2', page_size: '100', gender: 'female' },
+      query: { page: '1', page_size: '100', gender: 'female' },
     });
+  });
+
+  it('pages the avatars itself when JoggAI ignores page and page_size', async () => {
+    const avatars = [1, 2, 3, 4, 5].map((id) => ({ id }));
+    mockByPath({ responses: { '/v2/avatars/public': { avatars } } });
+    const page = (props: Record<string, unknown>) => run({ action: aiListPublicAvatars, props });
+    expect(await page({ page: 1, page_size: 2 })).toEqual({ avatars: [{ id: 1 }, { id: 2 }], has_more: true });
+    expect(await page({ page: 3, page_size: 2 })).toEqual({ avatars: [{ id: 5 }], has_more: false });
+    expect(await page({ page: 4, page_size: 2 })).toEqual({ avatars: [], has_more: false });
+    expect(await page({ page: 2, page_size: 5 })).toEqual({ avatars: [], has_more: false });
+  });
+
+  it('keeps a page that JoggAI paged itself', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockImplementation(async (request: HttpRequest) => ({
+      status: 200,
+      headers: {},
+      body: { code: 0, msg: 'Success', data: { avatars: [{ id: Number(request.queryParams?.['page']) }] } },
+    }));
+    expect(await run({ action: aiListCustomAvatars, props: { page: 2, page_size: 1 } })).toEqual({ avatars: [{ id: 2 }], has_more: true });
   });
 
   it('list custom and photo avatars hit their own paths', async () => {
     const spy = mockByPath({ responses: {} });
-    expect(await run({ action: aiListCustomAvatars, props: { status: 'completed' } })).toEqual({ avatars: [] });
+    expect(await run({ action: aiListCustomAvatars, props: { status: 'completed' } })).toEqual({ avatars: [], has_more: false });
     await run({ action: aiListPhotoAvatars, props: { name: 'me' } });
     expect(sent({ spy })).toMatchObject({ path: '/v2/avatars/custom', query: { page: '1', page_size: '20', status: 'completed' } });
     expect(sent({ spy, index: 1 })).toMatchObject({ path: '/v2/avatars/photo_avatars', query: { name: 'me' } });
@@ -168,6 +187,56 @@ describe('ai actions', () => {
     });
     const paths = spy.mock.calls.map((call) => new URL(call[0].url).pathname).sort();
     expect(paths).toEqual(['/v2/voices', '/v2/voices/custom']);
+  });
+
+  it('turns the numbers JoggAI returns back into filter words', async () => {
+    const spy = mockByPath({ responses: { '/v2/create_video_from_avatar': { video_id: 'v1' } } });
+    await run({ action: aiListTemplates, props: { aspect_ratio: 1 } });
+    await run({ action: aiListPublicAvatars, props: { aspect_ratio: 0 } });
+    await run({ action: aiListPhotoAvatars, props: { status: 1 } });
+    await run({ action: aiCreateAvatarVideo, props: { avatar_id: '1', voice_id: 'v', script: 'Hi', aspect_ratio: '' } });
+    expect(sent({ spy }).query).toEqual({ aspect_ratio: 'landscape' });
+    expect(sent({ spy, index: 1 }).query).toMatchObject({ aspect_ratio: 'portrait' });
+    expect(sent({ spy, index: 2 }).query).toMatchObject({ status: 'completed' });
+    expect(sent({ spy, index: 3 }).body).toMatchObject({ aspect_ratio: 'portrait' });
+  });
+
+  it('names a required field that is missing from the step', async () => {
+    await expect(run({ action: aiCreateAvatarVideo, props: { avatar_id: '1', script: 'Hi' } })).rejects.toThrow('Voice ID is required.');
+    await expect(run({ action: aiGetAvatarVideo, props: {} })).rejects.toThrow('Video ID is required.');
+  });
+
+  it('list voices applies the filters to custom voices too', async () => {
+    mockByPath({
+      responses: {
+        '/v2/voices': { voices: [] },
+        '/v2/voices/custom': { voices: [{ voice_id: 'm', gender: 'Male' }, { voice_id: 'f', gender: 'female' }, { voice_id: 'unknown' }] },
+      },
+    });
+    expect(await run({ action: aiListVoices, props: { gender: 'male' } })).toEqual({
+      voices: [{ voice_id: 'm', gender: 'Male', is_custom: true }, { voice_id: 'unknown', is_custom: true }],
+      has_more: false,
+    });
+  });
+
+  it('create actions fail when JoggAI returns no id', async () => {
+    mockByPath({ responses: {} });
+    await expect(run({ action: aiCreateAvatarVideo, props: { avatar_id: '1', voice_id: 'v', script: 'Hi' } })).rejects.toThrow('returned no video_id');
+    await expect(run({ action: aiCreatePhotoAvatar, props: { age: 'Adult' } })).rejects.toThrow('returned no photo_id');
+  });
+
+  it('refuses unknown avatar type, screen style and captions values', async () => {
+    const spy = mockByPath({ responses: { '/v2/create_video_from_avatar': { video_id: 'v1' } } });
+    const video = (props: Record<string, unknown>) =>
+      run({ action: aiCreateAvatarVideo, props: { avatar_id: '1', voice_id: 'v', script: 'Hi', ...props } });
+    await expect(video({ avatar_type: 'mine' })).rejects.toThrow('Avatar Type must be public or custom.');
+    await expect(video({ screen_style: 'round' })).rejects.toThrow('Screen Style must be one of');
+    await expect(video({ caption: 'maybe' })).rejects.toThrow('Captions must be yes or no.');
+    expect(spy).not.toHaveBeenCalled();
+    await video({ avatar_type: 'Custom', caption: false });
+    await video({ avatar_type: 1 });
+    expect(sent({ spy }).body).toMatchObject({ avatar: { avatar_type: 1 }, caption: false });
+    expect(sent({ spy, index: 1 }).body).toMatchObject({ avatar: { avatar_type: 1 } });
   });
 
   it('list voices skips custom voices after page 1 or when disabled', async () => {
@@ -193,8 +262,8 @@ describe('ai actions', () => {
   });
 
   it('get template uses the numeric id path', async () => {
-    const spy = mockByPath({ responses: {} });
-    await run({ action: aiGetTemplate, props: { template_id: ' 42 ' } });
+    const spy = mockByPath({ responses: { '/v2/template/custom/42': { id: 42, name: 'A' } } });
+    expect(await run({ action: aiGetTemplate, props: { template_id: ' 42 ' } })).toEqual({ id: 42, name: 'A', template_id: 42 });
     expect(sent({ spy })).toMatchObject({ method: HttpMethod.GET, path: '/v2/template/custom/42' });
     await expect(run({ action: aiGetTemplate, props: { template_id: 'x' } })).rejects.toThrow('Template ID must be a numeric');
   });
@@ -226,7 +295,7 @@ describe('create template video variables', () => {
         template_id: 12,
         voice_language: 'english',
         variables: [
-          { type: 'text', name: 'title', properties: { content: 'Hello' } },
+          { type: 'text', name: ' title ', properties: { content: 'Hello' } },
           { type: 'image', name: 'logo', properties: { url: 'https://h/l.png' } },
         ],
         avatar_id: 3,
@@ -237,18 +306,45 @@ describe('create template video variables', () => {
   });
 
   it('accepts a JSON string and a single object', async () => {
-    const spy = mockByPath({ responses: {} });
+    const spy = mockByPath({ responses: { '/v2/create_video_with_template': { video_id: 'tv_1' } } });
     await run({ action: aiCreateTemplateVideo, props: { ...base, variables: '[{"type":"script","name":"s","content":"Hi"}]' } });
     await run({ action: aiCreateTemplateVideo, props: { ...base, variables: { type: 'video', name: 'v', url: 'https://h/v.mp4' } } });
     expect(sent({ spy }).body).toMatchObject({ variables: [{ type: 'script', name: 's', properties: { content: 'Hi' } }] });
     expect(sent({ spy, index: 1 }).body).toMatchObject({ variables: [{ type: 'video', name: 'v', properties: { url: 'https://h/v.mp4' } }] });
   });
 
+  it('accepts numbers, the documented properties shape and an empty list', async () => {
+    const spy = mockByPath({ responses: { '/v2/create_video_with_template': { video_id: 'tv_1' } } });
+    await run({
+      action: aiCreateTemplateVideo,
+      props: {
+        ...base,
+        variables: [
+          { type: 'text', name: 'price', content: 29 },
+          { type: 'text', name: 'zero', content: 0 },
+          { type: 'text', name: 'title', properties: { content: 'Hello' } },
+          { type: 'image', name: 'logo', url: ' https://h/l.png\n' },
+        ],
+      },
+    });
+    await run({ action: aiCreateTemplateVideo, props: { ...base, variables: [] } });
+    expect(sent({ spy }).body).toMatchObject({
+      variables: [
+        { properties: { content: '29' } },
+        { properties: { content: '0' } },
+        { properties: { content: 'Hello' } },
+        { properties: { url: 'https://h/l.png' } },
+      ],
+    });
+    expect(sent({ spy, index: 1 }).body).toMatchObject({ variables: [] });
+  });
+
   it('rejects invalid variables before calling JoggAI', async () => {
     const spy = mockByPath({ responses: {} });
     const cases: [unknown, string][] = [
       ['not json', 'Variables must be valid JSON.'],
-      [[], 'non-empty list'],
+      [5, 'Variables must be a list'],
+      [[{ type: 'text', name: 't', content: '   ' }], 'Variable "t" needs content.'],
       [['x'], 'Variable 1 must be an object'],
       [[{ type: 'audio', name: 'a' }], 'Variable 1 type must be one of'],
       [[{ type: 'text', name: ' ' }], 'Variable 1 needs a name.'],

@@ -14,13 +14,13 @@ export const aiCreateAvatarVideo = createAction({
   outputSchema: joggAiOutputSchemas.aiCreateVideo,
   aiMetadata: {
     description:
-      'Starts rendering a talking-avatar video on JoggAI and returns its video_id. Give an avatar_id (from List Public Avatars with avatar type public, or List Custom Avatars with type custom), a voice_id from List Voices, and exactly one of script or audio_url. Rendering is async and spends credits: poll Get Avatar Video with the video_id or use the video triggers. Renders need video render credits on the JoggAI plan, and Get Remaining Quota may not reflect them, so code 18020 Insufficient credit can occur even when quota looks available. Not idempotent: every call queues and bills a new video.',
+      'Starts rendering a talking-avatar video on JoggAI and returns its video_id. Give an avatar_id (from List Public Avatars with avatar type public, or List Custom Avatars or List Photo Avatars with type custom), a voice_id from List Voices, and exactly one of script or audio_url. Screen style split renders on a green screen and picture_in_picture renders a WebM with a transparent background. Rendering is async and spends credits: poll Get Avatar Video with the video_id or use the video triggers. Renders need video render credits on the JoggAI plan, and Get Remaining Quota may not reflect them, so code 18020 Insufficient credit can occur even when quota looks available. Not idempotent: every call queues and bills a new video.',
     idempotent: false,
   },
   props: {
     avatar_id: Property.ShortText({
       displayName: 'Avatar ID',
-      description: 'Numeric avatar id from List Public Avatars or List Custom Avatars.',
+      description: 'Numeric avatar id from one of the List Avatars actions.',
       required: true,
     }),
     avatar_type: Property.StaticDropdown({
@@ -46,7 +46,7 @@ export const aiCreateAvatarVideo = createAction({
     }),
     audio_url: Property.ShortText({
       displayName: 'Audio URL',
-      description: 'Public URL of an audio file to lip-sync. Leave empty when using Script.',
+      description: 'Public audio file URL. Leave empty when using Script.',
       required: false,
     }),
     aspect_ratio: Property.StaticDropdown({
@@ -68,8 +68,8 @@ export const aiCreateAvatarVideo = createAction({
       options: {
         options: [
           { label: 'Full', value: 'full' },
-          { label: 'Split', value: 'split' },
-          { label: 'Picture in picture', value: 'picture_in_picture' },
+          { label: 'Split (green screen)', value: 'split' },
+          { label: 'Picture in picture (transparent WebM)', value: 'picture_in_picture' },
         ],
       },
     }),
@@ -92,33 +92,37 @@ export const aiCreateAvatarVideo = createAction({
     if ((scriptText && audioUrl) || (!scriptText && !audioUrl)) {
       throw new Error('Provide exactly one of Script or Audio URL.');
     }
-    if (!voice_id.trim()) {
-      throw new Error('Voice ID is required.');
+    const voiceId = joggAiClient.requiredText({ value: voice_id, label: 'Voice ID' });
+    const screenStyle = SCREEN_STYLES[screen_style || 'full'];
+    if (screenStyle === undefined) {
+      throw new Error(`Screen Style must be one of ${Object.keys(SCREEN_STYLES).join(', ')}.`);
     }
-    const data = await joggAiClient.request({
+    const captionEnabled = joggAiClient.toYesNo({ value: caption, label: 'Captions' });
+    const video_id = await joggAiClient.requestId({
+      key: 'video_id',
       apiKey: context.auth.secret_text,
       method: HttpMethod.POST,
       path: '/v2/create_video_from_avatar',
       op: 'create avatar video',
       body: {
         avatar: {
-          avatar_type: avatar_type === 'custom' ? 1 : 0,
+          avatar_type: joggAiClient.toAvatarType(avatar_type),
           avatar_id: joggAiClient.toIntegerId({ value: avatar_id, label: 'Avatar ID' }),
         },
         voice: scriptText
-          ? { type: 'script', script: scriptText, voice_id: voice_id.trim() }
-          : { type: 'audio', audio_url: audioUrl, voice_id: voice_id.trim() },
-        aspect_ratio: aspect_ratio ?? 'portrait',
-        screen_style: SCREEN_STYLES[screen_style ?? 'full'] ?? 1,
-        ...(caption === 'yes' || caption === 'no' ? { caption: caption === 'yes' } : {}),
+          ? { type: 'script', script: scriptText, voice_id: voiceId }
+          : { type: 'audio', audio_url: audioUrl, voice_id: voiceId },
+        aspect_ratio: joggAiClient.toWord({ value: aspect_ratio, words: joggAiClient.aspectRatios }) ?? 'portrait',
+        screen_style: screenStyle,
+        ...(captionEnabled === undefined ? {} : { caption: captionEnabled }),
         ...(video_name?.trim() ? { video_name: video_name.trim() } : {}),
       },
     });
-    return { video_id: data['video_id'] ?? null };
+    return { video_id };
   },
 });
 
-const SCREEN_STYLES: Record<string, number> = {
+const SCREEN_STYLES: Partial<Record<string, number>> = {
   full: 1,
   split: 2,
   picture_in_picture: 3,

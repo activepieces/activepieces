@@ -61,7 +61,7 @@ export const joggAi = createPiece({
   minimumSupportedRelease: '0.86.4',
   logoUrl: 'https://cdn.activepieces.com/pieces/jogg-ai.png',
   categories: [PieceCategory.ARTIFICIAL_INTELLIGENCE, PieceCategory.MARKETING],
-  authors: ['fortunamide', 'onyedikachi-david'],
+  authors: ['fortunamide', 'onyedikachi-david', 'OdaiAhmed99'],
   actions: [
     createAiAvatarPhoto,
     createAvatarVideo,

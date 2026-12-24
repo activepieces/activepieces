@@ -14,7 +14,7 @@ export const aiGetTemplate = createAction({
   outputSchema: joggAiOutputSchemas.aiGetTemplate,
   aiMetadata: {
     description:
-      'Gets one of the account custom video templates by template_id, including the variables (name and type) it expects. Call it before Create Template Video to learn which variable names to fill. Read-only.',
+      'Gets one of the account custom video templates by template_id, including the variables (name, type and, when JoggAI reports it, whether each is required) it expects. Call it before Create Template Video to learn which variable names to fill. Read-only.',
     idempotent: true,
   },
   props: {
@@ -26,11 +26,12 @@ export const aiGetTemplate = createAction({
   },
   async run(context) {
     const templateId = joggAiClient.toIntegerId({ value: context.propsValue.template_id, label: 'Template ID' });
-    return joggAiClient.request({
+    const template = await joggAiClient.request({
       apiKey: context.auth.secret_text,
       method: HttpMethod.GET,
       path: `/v2/template/custom/${templateId}`,
       op: 'get template',
     });
+    return { ...template, template_id: template['template_id'] ?? template['id'] ?? templateId };
   },
 });

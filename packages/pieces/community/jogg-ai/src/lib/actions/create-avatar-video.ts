@@ -1,5 +1,4 @@
 import {
-  httpClient,
   HttpMethod,
   propsValidation,
 } from '@activepieces/pieces-common';
@@ -7,6 +6,7 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import * as z from 'zod/mini'
 import { joggAiAuth } from '../..';
 import { joggAiClient } from '../common/client';
+import { joggAiDropdowns } from '../common/dropdowns';
 import { joggAiOutputSchemas } from '../common/output-schemas';
 
 export const createAvatarVideo = createAction({
@@ -50,50 +50,7 @@ export const createAvatarVideo = createAction({
           };
         }
 
-        try {
-          let url = 'https://api.jogg.ai/v1/avatars';
-          if (avatar_type === 1) {
-            url = 'https://api.jogg.ai/v1/avatars/custom';
-          }
-
-          const response = await httpClient.sendRequest({
-            method: HttpMethod.GET,
-            url,
-            headers: {
-              'x-api-key': auth.secret_text,
-            },
-          });
-
-          if (response.body.code !== 0) {
-            return {
-              options: [],
-              placeholder: `Error loading avatars: ${response.body.msg}`,
-            };
-          }
-
-          const avatars = response.body.data?.avatars || [];
-          return {
-            options: avatars.map(
-              (avatar: {
-                avatar_id: number;
-                name: string;
-                status?: number;
-              }) => ({
-                label: `${avatar.name}${
-                  avatar.status !== undefined
-                    ? ` (${avatar.status === 1 ? 'Ready' : 'Processing'})`
-                    : ''
-                }`,
-                value: avatar.avatar_id,
-              })
-            ),
-          };
-        } catch {
-          return {
-            options: [],
-            placeholder: 'Unable to load avatars',
-          };
-        }
+        return joggAiDropdowns.avatars({ apiKey: auth.secret_text, isCustom: avatar_type === 1 });
       },
     }),
     avatar_type: Property.StaticDropdown({
@@ -122,54 +79,7 @@ export const createAvatarVideo = createAction({
           };
         }
 
-        const [customResult, publicResult] = await Promise.allSettled([
-          joggAiClient.request({
-            apiKey: auth.secret_text,
-            method: HttpMethod.GET,
-            path: '/v1/voices/custom',
-            op: 'list custom voices',
-          }),
-          joggAiClient.request({
-            apiKey: auth.secret_text,
-            method: HttpMethod.GET,
-            path: '/v1/voices',
-            op: 'list voices',
-          }),
-        ]);
-        const voices = [customResult, publicResult].flatMap((result) =>
-          result.status === 'fulfilled'
-            ? joggAiClient.listOf({ value: result.value, key: 'voices' })
-            : []
-        );
-        if (voices.length === 0) {
-          return {
-            options: [],
-            placeholder:
-              publicResult.status === 'rejected'
-                ? 'Unable to load voices. Check your API key.'
-                : 'No voices found',
-          };
-        }
-        const seen = new Set<string>();
-        return {
-          options: voices.flatMap((voice) => {
-            const value = voice['voice_id'];
-            if (typeof value !== 'string' || seen.has(value)) {
-              return [];
-            }
-            seen.add(value);
-            const name = typeof voice['name'] === 'string' ? voice['name'] : value;
-            const details = [voice['language'], voice['gender'], voice['age']].filter(
-              (part): part is string => typeof part === 'string' && part.length > 0
-            );
-            return [
-              {
-                label: details.length > 0 ? `${name} (${details.join(', ')})` : name,
-                value,
-              },
-            ];
-          }),
-        };
+        return joggAiDropdowns.voices({ apiKey: auth.secret_text });
       },
     }),
     script: Property.LongText({

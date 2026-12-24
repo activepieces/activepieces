@@ -1,4 +1,3 @@
-import { HttpMethod } from '@activepieces/pieces-common';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { joggAiAuth } from '../../..';
 import { joggAiClient } from '../../common/client';
@@ -14,7 +13,7 @@ export const aiListPublicAvatars = createAction({
   outputSchema: joggAiOutputSchemas.aiListPublicAvatars,
   aiMetadata: {
     description:
-      'Lists the public JoggAI avatar library, one page at a time, filtered by gender, age, style, scene, ethnicity or aspect ratio. Use it to pick an avatar id for Create Avatar Video with avatar type public. An empty list means no more pages or no match. Read-only.',
+      'Lists the public JoggAI avatar library, one page at a time, filtered by gender, age, style, scene, ethnicity or aspect ratio. Use it to pick an avatar id for Create Avatar Video with avatar type public. has_more tells whether another page exists. Read-only.',
     idempotent: true,
   },
   props: {
@@ -93,16 +92,15 @@ export const aiListPublicAvatars = createAction({
   },
   async run(context) {
     const { page, page_size, gender, age, style, scene, ethnicity, aspect_ratio } = context.propsValue;
-    const data = await joggAiClient.request({
+    const { items, hasMore } = await joggAiClient.requestPage({
       apiKey: context.auth.secret_text,
-      method: HttpMethod.GET,
       path: '/v2/avatars/public',
       op: 'list public avatars',
-      queryParams: {
-        ...joggAiClient.pageParams({ page, pageSize: page_size }),
-        ...joggAiClient.compact({ gender, age, style, scene, ethnicity, aspect_ratio }),
-      },
+      key: 'avatars',
+      page,
+      pageSize: page_size,
+      filters: joggAiClient.compact({ gender, age, style, scene, ethnicity, aspect_ratio: joggAiClient.toWord({ value: aspect_ratio, words: joggAiClient.aspectRatios }) }),
     });
-    return { avatars: joggAiClient.listOf({ value: data, key: 'avatars' }) };
+    return { avatars: items, has_more: hasMore };
   },
 });

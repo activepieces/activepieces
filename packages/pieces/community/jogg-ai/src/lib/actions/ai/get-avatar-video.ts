@@ -14,7 +14,7 @@ export const aiGetAvatarVideo = createAction({
   outputSchema: joggAiOutputSchemas.aiGetAvatarVideo,
   aiMetadata: {
     description:
-      'Gets the render status of a talking-avatar video started with Create Avatar Video, by its video_id. Status is pending, processing, completed or failed; video_url and cover_url are set once it is completed. Rendering usually takes a few minutes, so poll sparingly. Read-only.',
+      'Gets the render status of a talking-avatar video started with Create Avatar Video, by its video_id. Status is pending or processing while it renders, success (some answers say completed) when done, or failed with an error object; video_url and cover_url are set once it is done. Rendering usually takes a few minutes, so poll sparingly. Read-only.',
     idempotent: true,
   },
   props: {
@@ -25,10 +25,7 @@ export const aiGetAvatarVideo = createAction({
     }),
   },
   async run(context) {
-    const videoId = context.propsValue.video_id.trim();
-    if (!videoId) {
-      throw new Error('Video ID is required.');
-    }
+    const videoId = joggAiClient.requiredText({ value: context.propsValue.video_id, label: 'Video ID' });
     return joggAiClient.request({
       apiKey: context.auth.secret_text,
       method: HttpMethod.GET,

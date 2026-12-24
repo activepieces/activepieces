@@ -1,5 +1,4 @@
 import {
-  httpClient,
   HttpMethod,
   propsValidation,
 } from '@activepieces/pieces-common';
@@ -7,6 +6,7 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import * as z from 'zod/mini'
 import { joggAiAuth } from '../..';
 import { joggAiClient } from '../common/client';
+import { joggAiDropdowns } from '../common/dropdowns';
 import { joggAiOutputSchemas } from '../common/output-schemas';
 
 export const createVideoFromTemplate = createAction({
@@ -49,43 +49,7 @@ export const createVideoFromTemplate = createAction({
           };
         }
 
-        try {
-          let url = 'https://api.jogg.ai/v1/templates';
-          if (template_type === 'user') {
-            url = 'https://api.jogg.ai/v1/templates/custom';
-          }
-
-          const response = await httpClient.sendRequest({
-            method: HttpMethod.GET,
-            url,
-            headers: {
-              'x-api-key': auth.secret_text,
-            },
-          });
-
-          if (response.body.code !== 0) {
-            return {
-              options: [],
-              placeholder: `Error loading templates: ${response.body.msg}`,
-            };
-          }
-
-          const templates = response.body.data?.templates || [];
-          return {
-            placeholder: templates.length === 0 ? 'No templates in your JoggAI account yet. Create one in JoggAI first.' : undefined,
-            options: templates.map(
-              (template: { id: number; name: string }) => ({
-                label: template.name,
-                value: template.id,
-              })
-            ),
-          };
-        } catch {
-          return {
-            options: [],
-            placeholder: 'Unable to load templates',
-          };
-        }
+        return joggAiDropdowns.templates({ apiKey: auth.secret_text, isCustom: template_type === 'user' });
       },
     }),
     lang: Property.ShortText({
@@ -156,42 +120,7 @@ export const createVideoFromTemplate = createAction({
           };
         }
 
-        try {
-          let url = 'https://api.jogg.ai/v1/avatars';
-          if (avatar_type === 1) {
-            url = 'https://api.jogg.ai/v1/avatars/custom';
-          }
-
-          const response = await httpClient.sendRequest({
-            method: HttpMethod.GET,
-            url,
-            headers: {
-              'x-api-key': auth.secret_text,
-            },
-          });
-
-          if (response.body.code !== 0) {
-            return {
-              options: [],
-              placeholder: `Error loading avatars: ${response.body.msg}`,
-            };
-          }
-
-          const avatars = response.body.data?.avatars || [];
-          return {
-            options: avatars.map(
-              (avatar: { avatar_id: number; name: string }) => ({
-                label: avatar.name,
-                value: avatar.avatar_id,
-              })
-            ),
-          };
-        } catch {
-          return {
-            options: [],
-            placeholder: 'Unable to load avatars',
-          };
-        }
+        return joggAiDropdowns.avatars({ apiKey: auth.secret_text, isCustom: avatar_type === 1 });
       },
     }),
     voice_id: Property.ShortText({
@@ -299,7 +228,7 @@ export const createVideoFromTemplate = createAction({
       variables: processedVariables,
     };
 
-    if (avatar_id !== undefined) {
+    if (avatar_id) {
       requestBody.avatar_id = avatar_id;
     }
     if (avatar_type !== undefined) {
