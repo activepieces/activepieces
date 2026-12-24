@@ -119,6 +119,7 @@ describe('signupNames', () => {
             ['ahmad@activepieces.co.uk', 'Activepieces'],
             ['ahmad@eu.activepieces.co.uk', 'Activepieces'],
             ['ahmad@activepieces.io', 'Activepieces'],
+            ['ahmad@att.com', 'Att'],
         ])('reads the company out of %s -> %s', (email, expected) => {
             expect(signupNames.companyNameFromWorkEmail(email)).toBe(expected)
         })
@@ -133,6 +134,7 @@ describe('signupNames', () => {
             ['ahmad@icloud.com'],
             ['ahmad@proton.me'],
             ['ahmad@qq.com'],
+            ['ahmad@libero.it'],
         ])('refuses the consumer provider %s', (email) => {
             expect(signupNames.companyNameFromWorkEmail(email)).toBeNull()
         })

@@ -11310,6 +11310,7 @@
         "fastify-socket": "5.1.2",
         "fastify-type-provider-zod": "6.1.0",
         "firebase-scrypt": "2.2.0",
+        "free-email-domains": "1.16.41",
         "fuse.js": "7.0.0",
         "google-auth-library": "10.6.1",
         "http-status-codes": "2.2.0",
@@ -16404,6 +16405,8 @@
     "fractional-indexing": ["fractional-indexing@3.2.0", "", {}, "sha512-PcOxmqwYCW7O2ovKRU8OoQQj2yqTfEB/yeTYk4gPid6dN5ODRfU1hXd9tTVZzax/0NkO7AxpHykvZnT1aYp/BQ=="],
 
     "framer-motion": ["framer-motion@12.38.0", "", { "dependencies": { "motion-dom": "^12.38.0", "motion-utils": "^12.36.0", "tslib": "^2.4.0" }, "peerDependencies": { "@emotion/is-prop-valid": "*", "react": "^18.0.0 || ^19.0.0", "react-dom": "^18.0.0 || ^19.0.0" }, "optionalPeers": ["@emotion/is-prop-valid", "react", "react-dom"] }, "sha512-rFYkY/pigbcswl1XQSb7q424kSTQ8q6eAC+YUsSKooHQYuLdzdHjrt6uxUC+PRAO++q5IS7+TamgIw1AphxR+g=="],
+
+    "free-email-domains": ["free-email-domains@1.16.41", "", {}, "sha512-mgB2MN4phBWR42i3teEuUwicpjDnCa4AnjYdzZppN4TmhO5JSLY7p9MHjm52eNKlPa2HfLN6v3fo0+8PDwcIJQ=="],
 
     "fresh": ["fresh@2.0.0", "", {}, "sha512-Rx/WycZ60HOaqLKAi6cHRKKI7zxWbJ31MhntmtwMoaTeF7XFH9hhBp8vITaMidfljRQ6eYWCKkaTK+ykVJHP2A=="],
 
