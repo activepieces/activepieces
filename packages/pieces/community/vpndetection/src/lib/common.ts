@@ -4,7 +4,7 @@ export const VPNDETECTION_API_URL = 'https://api.vpndetection.io';
 
 // The piece's own version, held to package.json's by a test. The User-Agent names the brand first, as every
 // VPNDetection client does.
-export const PIECE_VERSION = '0.0.5';
+export const PIECE_VERSION = '0.0.6';
 export const USER_AGENT = `vpndetection-activepieces/${PIECE_VERSION}`;
 
 // The most addresses POST /batch takes in one call.
@@ -53,7 +53,15 @@ function pathPart(value: string | undefined, what: string): string {
   return encodeURIComponent(trimmed);
 }
 
+// The API answers /myip for whoever asks, which is Activepieces' server. A flow that checks a visitor's address must not
+// take that for theirs. What passes this and is no address, the API refuses.
+const ADDRESS = /^(?:\d{1,3}(?:\.\d{1,3}){3}|[\da-f.]*:[\da-f.:]*(?:%\S+)?)$/i;
+
 export async function lookupIp(apiKey: string, ip: string): Promise<LookupResult> {
+  const text = (ip ?? '').trim();
+  if (text !== '' && !ADDRESS.test(text)) {
+    throw new Error(`"${text}" is not an IP address`);
+  }
   return call<LookupResult>({ method: HttpMethod.GET, path: `/${pathPart(ip, 'The IP address')}`, apiKey });
 }
 
@@ -64,6 +72,22 @@ export type BatchAnswer = {
 
 export async function lookupIps(apiKey: string, ips: string[]): Promise<BatchAnswer> {
   return call<BatchAnswer>({ method: HttpMethod.POST, path: '/batch', apiKey, body: { ips } });
+}
+
+// Each address's answer, in the order asked. Read as maps, since `constructor` is "in" every object.
+export function inOrder(ips: string[], answer: BatchAnswer) {
+  const results = new Map(Object.entries(answer.results));
+  const errors = new Map(Object.entries(answer.errors));
+  return {
+    results: ips.flatMap((ip) => {
+      const result = results.get(ip);
+      return result === undefined ? [] : [{ input: ip, ...withPartial(result) }];
+    }),
+    errors: ips.flatMap((ip) => {
+      const error = errors.get(ip);
+      return error === undefined ? [] : [{ input: ip, ...error }];
+    }),
+  };
 }
 
 export function parseIps(input: unknown): string[] {

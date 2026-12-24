@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { lookupIp, lookupIps, parseIps, USER_AGENT, withPartial } from '../src/lib/common';
+import { inOrder, lookupIp, lookupIps, parseIps, USER_AGENT, withPartial } from '../src/lib/common';
 import { API_KEY, stubFetch } from './helpers';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -41,7 +41,15 @@ describe('lookup ip', () => {
 
   test("an error carries the API's message", async () => {
     stubFetch(() => ({ status: 400, body: { error: 'not a valid IP address' } }));
-    await expect(lookupIp(API_KEY, 'nope')).rejects.toThrow('VPNDetection answered 400: not a valid IP address');
+    await expect(lookupIp(API_KEY, '999.1.1.1')).rejects.toThrow('VPNDetection answered 400: not a valid IP address');
+  });
+
+  test('a domain, or myip, is no address and is never sent as one', async () => {
+    const seen = stubFetch(() => ({ body: FULL }));
+    for (const text of ['abc.de', 'myip', '1.2.3', '8.8.8.8/24']) {
+      await expect(lookupIp(API_KEY, text)).rejects.toThrow(`"${text}" is not an IP address`);
+    }
+    expect(seen).toEqual([]);
   });
 
   test('an empty value fails the step before any request, naming what is missing', async () => {
@@ -60,6 +68,14 @@ describe('lookup ips', () => {
     expect(seen[0].body).toEqual({ ips: ['1.1.1.1', 'nope'] });
     expect(seen[0].headers.get('user-agent')).toBe(USER_AGENT);
     expect(answer.errors['nope'].status).toBe(400);
+  });
+
+  test('answers come in the order asked, and a name every object has is no answer', () => {
+    const refused = { status: 400, error: 'not a valid IP address' };
+    const answer = { results: { '1.1.1.1': FULL, '8.8.8.8': KEYLESS }, errors: { constructor: refused } };
+    const sorted = inOrder(['constructor', '8.8.8.8', '1.1.1.1'], answer);
+    expect(sorted.results.map((result) => [result.input, result.partial])).toEqual([['8.8.8.8', true], ['1.1.1.1', false]]);
+    expect(sorted.errors).toEqual([{ input: 'constructor', ...refused }]);
   });
 
   test('takes a comma or newline separated string too, and refuses none or too many', () => {

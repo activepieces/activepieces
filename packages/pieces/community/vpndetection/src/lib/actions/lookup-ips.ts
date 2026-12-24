@@ -1,6 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { vpndetectionAuth } from '../auth';
-import { lookupIps, MAX_BATCH, parseIps, readKey, withPartial } from '../common';
+import { inOrder, lookupIps, MAX_BATCH, parseIps, readKey } from '../common';
 import { lookupIpsOutput } from '../output';
 
 export const lookupIpsAction = createAction({
@@ -27,10 +27,6 @@ export const lookupIpsAction = createAction({
   outputSchema: lookupIpsOutput,
   async run(context) {
     const ips = parseIps(context.propsValue.ips);
-    const answer = await lookupIps(readKey(context.auth), ips);
-    return {
-      results: ips.filter((ip) => ip in answer.results).map((ip) => ({ input: ip, ...withPartial(answer.results[ip]) })),
-      errors: ips.filter((ip) => ip in answer.errors).map((ip) => ({ input: ip, ...answer.errors[ip] })),
-    };
+    return inOrder(ips, await lookupIps(readKey(context.auth), ips));
   },
 });
