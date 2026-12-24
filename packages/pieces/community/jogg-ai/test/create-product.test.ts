@@ -120,6 +120,13 @@ describe('ai_create_product media', () => {
     expect(spy.mock.calls[0][0].body).toMatchObject({ media: [{ type: 2, description: 'Demo', url: 'https://h/raw' }] });
   });
 
+  it('reads a MIME type and a given file name, and refuses an unknown type', async () => {
+    const spy = mockOk();
+    await run({ props: { url: 'https://s/p', media_urls: [{ type: 'video/mp4', url: 'https://h/raw' }, { name: 'clip.mp4', url: 'https://h/raw' }] } });
+    expect(spy.mock.calls[0][0].body).toMatchObject({ media: [{ type: 2 }, { type: 2, name: 'clip.mp4' }] });
+    await expect(run({ props: { url: 'https://s/p', media_urls: [{ type: 'audio', url: 'https://h/raw' }] } })).rejects.toThrow('type other than image or video');
+  });
+
   it('decodes the media name and keeps a name that cannot be decoded', async () => {
     const spy = mockOk();
     await run({ props: { url: 'https://s/p', media_urls: ['https://h/my%20mug.jpg', 'https://h/50%.jpg'] } });

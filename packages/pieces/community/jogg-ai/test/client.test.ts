@@ -74,6 +74,7 @@ describe('joggAiClient.request', () => {
     ['reads a nested error message', { code: 1, error: { message: 'Under repair' } }, 'JoggAI op failed (1): Under repair'],
     ['keeps comparison signs in plain text', 'size must be < 101 and > 0', 'JoggAI op failed: size must be < 101 and > 0'],
     ['keeps an unspaced comparison', 'need width<height and height>0', 'need width<height and height>0'],
+    ['decodes numeric entities', '<p>key &#34;abc&#34; can&#x27;t</p>', 'key "abc" can\'t'],
     ['decodes an HTML page', '<p>You don&#39;t have access &amp; must log in</p>', "You don't have access & must log in"],
     ['reads message when msg is absent', { code: 1, message: 'Maintenance' }, 'Maintenance'],
   ])('%s', async (_name, body, message) => {
@@ -98,6 +99,13 @@ describe('joggAiClient.request', () => {
     const send = (method: HttpMethod) => joggAiClient.request({ apiKey: 'k', method, path: '/x', op: 'create video' });
     await expect(send(HttpMethod.POST)).rejects.toThrow(/failed[^-]*\. The request may still have been applied/);
     await expect(send(HttpMethod.GET)).rejects.not.toThrow('may still have been applied');
+  });
+
+  it('warns after a system error sent with a 4xx status', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new HttpError({}, { status: 400, responseBody: { code: 50000, msg: 'System error' } }));
+    await expect(
+      joggAiClient.request({ apiKey: 'k', method: HttpMethod.POST, path: '/x', op: 'create video', body: {} })
+    ).rejects.toThrow('System error. The request may still have been applied');
   });
 
   it('names a timeout and the cause of a network failure', async () => {

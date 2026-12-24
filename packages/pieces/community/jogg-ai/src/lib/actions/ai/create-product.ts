@@ -79,7 +79,7 @@ export const aiCreateProduct = createAction({
           error.message.includes('media.url')
         ) {
           throw new JoggAiError({
-            message: `${error.message} JoggAI only accepts media it hosts: upload the files with Upload Media first and pass the returned asset URLs.`,
+            message: `${error.message.replace(/\.$/, '')}. JoggAI only accepts media it hosts: upload the files with Upload Media first and pass the returned asset URLs.`,
             code: error.code,
             status: error.status,
             responseBody: error.responseBody,
@@ -115,16 +115,21 @@ function toMedia({ value }: { value: unknown }): ProductMedia[] {
     const fileName = decodeName(
       parsed.pathname.split('/').filter(Boolean).pop() ?? `media-${index + 1}`
     );
-    const isVideo = VIDEO_EXTENSIONS.some((extension) =>
-      fileName.toLowerCase().endsWith(extension)
-    );
     const given = joggAiClient.isRecord(item) ? item : {};
-    const type = MEDIA_TYPES.get(String(given['type'] ?? '').trim().toLowerCase()) ?? (isVideo ? 2 : 1);
+    const givenName = joggAiClient.firstFilledText([given['name']]);
+    const isVideo = VIDEO_EXTENSIONS.some((extension) =>
+      [fileName, givenName ?? ''].some((name) => name.toLowerCase().endsWith(extension))
+    );
+    const givenType = String(given['type'] ?? '').trim().toLowerCase().split('/')[0];
+    const type = givenType ? MEDIA_TYPES.get(givenType) : isVideo ? 2 : 1;
+    if (type === undefined) {
+      throw new Error(`Media URL ${index + 1} has a type other than image or video.`);
+    }
     const description = joggAiClient.firstFilledText([given['description']]);
     return [
       {
         type,
-        name: joggAiClient.firstFilledText([given['name']]) ?? fileName,
+        name: givenName ?? fileName,
         url: text,
         ...(description === undefined ? {} : { description }),
       },

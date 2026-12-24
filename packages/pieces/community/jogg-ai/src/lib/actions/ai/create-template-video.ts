@@ -120,7 +120,11 @@ function parseVariables({ value }: { value: unknown }): TemplateVariable[] {
     const isText = type === 'text' || type === 'script';
     const key = isText ? 'content' : 'url';
     const nested = joggAiClient.isRecord(item['properties']) ? item['properties'] : {};
-    const text = [item[key], nested[key]].map((given) => variableText({ given, isText, name })).find((given) => given.trim()) ?? '';
+    const assetId = [item['asset_id'], nested['asset_id']].find((given) => /^\d+$/.test(String(given ?? '').trim()));
+    const text = variableText({ given: item[key], isText, name }) || variableText({ given: nested[key], isText, name });
+    if (!isText && !text && assetId !== undefined) {
+      return { type, name, properties: { asset_id: joggAiClient.toIntegerId({ value: String(assetId), label: `Variable "${name}" asset_id` }) } };
+    }
     if (!text) {
       throw new Error(`Variable "${name}" needs ${isText ? 'content' : 'a url'}.`);
     }
@@ -130,10 +134,10 @@ function parseVariables({ value }: { value: unknown }): TemplateVariable[] {
 
 function variableText({ given, isText, name }: { given: unknown; isText: boolean; name: string }): string {
   if (typeof given === 'string') {
-    return given;
+    return given.trim() ? given : '';
   }
-  if (isText && typeof given === 'number' && !Number.isSafeInteger(given)) {
-    throw new Error(`Variable "${name}" is a number that may lose digits. Put it in quotes, e.g. "19.90".`);
+  if (isText && typeof given === 'number' && Number.isInteger(given) && !Number.isSafeInteger(given)) {
+    throw new Error(`Variable "${name}" is a number too long to keep exactly. Send it as text.`);
   }
   return isText && (typeof given === 'number' || typeof given === 'boolean') ? String(given) : '';
 }
@@ -151,5 +155,5 @@ const VARIABLE_TYPES = ['text', 'image', 'video', 'script'];
 type TemplateVariable = {
   type: string;
   name: string;
-  properties: { content?: string; url?: string };
+  properties: { content?: string; url?: string; asset_id?: number };
 };

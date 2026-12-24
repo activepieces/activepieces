@@ -178,6 +178,20 @@ describe('ai actions', () => {
     expect(await first()).toEqual({ avatars: [{ id: 1 }, { id: 2 }], has_more: true });
   });
 
+  it('keeps a short last page', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockImplementation(async (request: HttpRequest) => ({
+      status: 200,
+      headers: {},
+      body: { code: 0, msg: 'Success', data: { avatars: request.queryParams?.['page'] === '1' ? [{ id: 1 }, { id: 2 }] : [{ id: 3 }] } },
+    }));
+    expect(await run({ action: aiListCustomAvatars, props: { page: 2, page_size: 2 } })).toEqual({ avatars: [{ id: 3 }], has_more: false });
+  });
+
+  it('says when JoggAI holds more custom voices than it returned', async () => {
+    mockByPath({ responses: { '/v2/voices': { voices: [] }, '/v2/voices/custom': { total: 3, voices: [{ voice_id: 'c1' }] } } });
+    expect(await run({ action: aiListVoices, props: {} })).toMatchObject({ custom_voices_cut: true });
+  });
+
   it('keeps a full last page when JoggAI repeats it for pages past the end', async () => {
     vi.spyOn(httpClient, 'sendRequest').mockImplementation(async (request: HttpRequest) => {
       const page = Math.min(Number(request.queryParams?.['page']), 2);
@@ -214,7 +228,7 @@ describe('ai actions', () => {
         { voice_id: 'c1', is_custom: true },
         { voice_id: 'p1', is_custom: false },
       ],
-      has_more: true,
+      has_more: true, custom_voices_cut: false,
     });
     const paths = spy.mock.calls.map((call) => new URL(call[0].url).pathname).sort();
     expect(paths).toEqual(['/v2/voices', '/v2/voices/custom']);
@@ -246,7 +260,7 @@ describe('ai actions', () => {
     });
     expect(await run({ action: aiListVoices, props: { gender: 'male' } })).toEqual({
       voices: [{ voice_id: 'm', gender: 'Male', is_custom: true }],
-      has_more: false,
+      has_more: false, custom_voices_cut: false,
     });
   });
 
@@ -275,7 +289,7 @@ describe('ai actions', () => {
     const spy = mockByPath({ responses: { '/v2/voices': { voices: [{ voice_id: 'p2' }] } } });
     const page2 = await run({ action: aiListVoices, props: { page: 2 } });
     await run({ action: aiListVoices, props: { include_custom: 'no' } });
-    expect(page2).toEqual({ voices: [{ voice_id: 'p2', is_custom: false }], has_more: false });
+    expect(page2).toEqual({ voices: [{ voice_id: 'p2', is_custom: false }], has_more: false, custom_voices_cut: false });
     expect(spy.mock.calls.every((call) => new URL(call[0].url).pathname === '/v2/voices')).toBe(true);
   });
 
@@ -379,8 +393,11 @@ describe('create template video variables', () => {
     expect(sent({ spy }).body).toMatchObject({ variables: [] });
     expect(sent({ spy, index: 1 }).body).toMatchObject({ variables: [{ properties: { content: 'Hello' } }] });
     await expect(send([{ type: 'image', name: 'logo', url: true }])).rejects.toThrow('Variable "logo" needs a url.');
-    await expect(send('[{"type":"text","name":"code","content":12345678901234567890}]')).rejects.toThrow('may lose digits');
-    await expect(send('[{"type":"text","name":"price","content":19.90}]')).rejects.toThrow('Put it in quotes');
+    await expect(send('[{"type":"text","name":"code","content":12345678901234567890}]')).rejects.toThrow('too long to keep exactly');
+    await send([{ type: 'text', name: 'price', content: 19.9, properties: { content: 12345678901234567890 } }]);
+    await send([{ type: 'image', name: 'logo', properties: { asset_id: 77 } }]);
+    expect(sent({ spy, index: 2 }).body).toMatchObject({ variables: [{ properties: { content: '19.9' } }] });
+    expect(sent({ spy, index: 3 }).body).toMatchObject({ variables: [{ properties: { asset_id: 77 } }] });
   });
 
   it('rejects invalid variables before calling JoggAI', async () => {

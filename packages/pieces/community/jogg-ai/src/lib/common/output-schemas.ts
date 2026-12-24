@@ -114,7 +114,7 @@ function webhookEvent({ data }: { data: OutputSchemaField[] }): OutputSchema {
         label: 'Data',
         children: [
           { key: 'video_id', label: 'Video ID' },
-          { key: 'project_id', label: 'Project ID', description: 'Same value as Video ID. Not on every event.' },
+          { key: 'project_id', label: 'Project ID', description: 'Same value as Video ID.' },
           ...data,
         ],
       },
@@ -247,6 +247,12 @@ export const joggAiOutputSchemas = {
     fields: [
       { key: 'voices', label: 'Voices', labelKey: 'name', listItems: voiceFields },
       { key: 'has_more', label: 'More Public Voices', format: 'boolean' },
+      {
+        key: 'custom_voices_cut',
+        label: 'Custom Voices Cut',
+        format: 'boolean',
+        description: 'True when JoggAI holds more custom voices than it returned.',
+      },
     ],
   },
   aiListTemplates: {

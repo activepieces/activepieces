@@ -13,7 +13,7 @@ async function avatars({ apiKey, isCustom }: { apiKey: string; isCustom: boolean
   }
   return {
     disabled: false,
-    ...(loaded.items.length === 0 ? { placeholder: isCustom ? 'No avatars in your JoggAI account yet' : 'No avatars found' } : {}),
+    ...listNote({ loaded, noun: 'avatars', emptyText: isCustom ? 'No avatars in your JoggAI account yet' : 'No avatars found' }),
     options: loaded.items.flatMap((avatar) => {
       const value = avatar['avatar_id'];
       const status = isCustom && typeof avatar['status'] === 'number' ? ` (${AVATAR_STATUS[avatar['status']] ?? 'Processing'})` : '';
@@ -37,7 +37,7 @@ async function templates({ apiKey, isCustom }: { apiKey: string; isCustom: boole
     : 'No templates found in the JoggAI library';
   return {
     disabled: false,
-    ...(loaded.items.length === 0 ? { placeholder: emptyText } : {}),
+    ...listNote({ loaded, noun: 'templates', emptyText }),
     options: loaded.items.flatMap((template) => {
       const value = template['id'];
       return typeof value === 'number' ? [{ label: joggAiClient.firstFilledText([template['name']]) ?? String(value), value }] : [];
@@ -60,7 +60,7 @@ async function voices({ apiKey }: { apiKey: string }): Promise<DropdownOptions<s
   const notes = [
     custom.error,
     library.error,
-    library.isPartial || custom.hasMore ? `Showing ${byId.size} voices, JoggAI has more` : undefined,
+    library.isPartial || hasMoreItems(custom) ? `Showing ${byId.size} ${byId.size === 1 ? 'voice' : 'voices'}, JoggAI has more` : undefined,
   ].filter((text) => text !== undefined);
   const placeholder = notes.length > 0 ? notes.map((note) => note.replace(/\.$/, '')).join('. ') : byId.size === 0 ? 'No voices found' : undefined;
   return {
@@ -77,7 +77,7 @@ async function voices({ apiKey }: { apiKey: string }): Promise<DropdownOptions<s
 }
 
 async function loadLibraryVoices({ apiKey }: { apiKey: string }): Promise<LoadedList & { isPartial: boolean }> {
-  const loadPage = (page: number) =>
+  const loadOnce = (page: number) =>
     loadList({
       apiKey,
       path: '/v1/voices',
@@ -85,21 +85,38 @@ async function loadLibraryVoices({ apiKey }: { apiKey: string }): Promise<Loaded
       key: 'voices',
       queryParams: { page: String(page), page_size: String(VOICE_PAGE_SIZE) },
       timeoutMs: VOICE_TIMEOUT_MS,
-      itemsBefore: (page - 1) * VOICE_PAGE_SIZE,
     });
+  const loadPage = async (page: number) => {
+    const loaded = await loadOnce(page);
+    return loaded.error === undefined ? loaded : loadOnce(page);
+  };
   const first = await loadPage(1);
-  if (first.error !== undefined || !first.hasMore) {
+  if (first.error !== undefined || !hasMoreItems(first)) {
     return { ...first, isPartial: false };
   }
+  const pageCount = first.total === undefined ? MAX_VOICE_PAGES : Math.ceil(first.total / Math.max(first.items.length, 1));
   const rest = await Promise.all(
-    Array.from({ length: Math.min(first.pageCount ?? MAX_VOICE_PAGES, MAX_VOICE_PAGES) - 1 }, (_, index) => loadPage(index + 2))
+    Array.from({ length: Math.max(Math.min(pageCount, MAX_VOICE_PAGES), 2) - 1 }, (_, index) => loadPage(index + 2))
   );
+  const items = [first, ...rest].flatMap((page) => page.items);
+  const loadedPages = rest.filter((page) => page.error === undefined);
   return {
-    items: [first, ...rest].flatMap((page) => page.items),
-    hasMore: first.hasMore,
+    ...first,
+    items,
     error: rest.find((page) => page.error !== undefined)?.error,
-    isPartial: rest.every((page) => page.hasMore),
+    isPartial: loadedPages.every((page) => hasMoreItems({ ...page, total: first.total, items })),
   };
+}
+
+function listNote({ loaded, noun, emptyText }: { loaded: LoadedList; noun: string; emptyText: string }): { placeholder?: string } {
+  if (loaded.items.length === 0) {
+    return { placeholder: emptyText };
+  }
+  return hasMoreItems(loaded) ? { placeholder: `Showing ${loaded.items.length} ${noun}, JoggAI has more` } : {};
+}
+
+function hasMoreItems({ items, total, saysMore }: LoadedList): boolean {
+  return saysMore ?? (total ?? 0) > items.length;
 }
 
 async function loadList({
@@ -109,7 +126,6 @@ async function loadList({
   key,
   queryParams,
   timeoutMs,
-  itemsBefore = 0,
 }: {
   apiKey: string;
   path: string;
@@ -117,34 +133,31 @@ async function loadList({
   key: string;
   queryParams?: Record<string, string>;
   timeoutMs?: number;
-  itemsBefore?: number;
 }): Promise<LoadedList> {
   try {
     const data = await joggAiClient.request({ apiKey, method: HttpMethod.GET, path, op, queryParams, timeoutMs });
-    const items = joggAiClient.listOf({ value: data, key });
-    const total = Number(data['total'] ?? 0);
     return {
-      items,
-      ...(total > 0 && items.length > 0 ? { pageCount: Math.ceil(total / items.length) } : {}),
-      hasMore: typeof data['has_more'] === 'boolean' ? data['has_more'] : total > itemsBefore + items.length,
+      items: joggAiClient.listOf({ value: data, key }),
+      total: typeof data['total'] === 'number' && data['total'] > 0 ? data['total'] : undefined,
+      saysMore: typeof data['has_more'] === 'boolean' ? data['has_more'] : undefined,
       error: undefined,
     };
   } catch (error) {
-    return { items: [], hasMore: false, error: error instanceof Error ? error.message : `JoggAI ${op} failed` };
+    return { items: [], total: undefined, saysMore: undefined, error: error instanceof Error ? error.message : `JoggAI ${op} failed` };
   }
 }
 
 const AVATAR_STATUS: Partial<Record<number, string>> = { 0: 'Processing', 1: 'Ready', 2: 'Failed' };
 const VOICE_PAGE_SIZE = 100;
 const MAX_VOICE_PAGES = 10;
-const VOICE_TIMEOUT_MS = 14000;
+const VOICE_TIMEOUT_MS = 12000;
 
 export const joggAiDropdowns = { avatars, templates, voices };
 
 type LoadedList = {
   items: Record<string, unknown>[];
-  hasMore: boolean;
-  pageCount?: number;
+  total: number | undefined;
+  saysMore: boolean | undefined;
   error: string | undefined;
 };
 

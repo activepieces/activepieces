@@ -14,7 +14,7 @@ export const aiListVoices = createAction({
   outputSchema: joggAiOutputSchemas.aiListVoices,
   aiMetadata: {
     description:
-      'Lists text-to-speech voices for avatar and template videos, one page at a time, filtered by language, gender, age or use case. On page 1 the account custom voices that match the filters are listed first with is_custom true. A custom voice with no gender, age or use case on record is left out when that filter is set, so list without filters to see them all. Use it to find a voice_id for Create Avatar Video or Create Template Video. has_more tells whether more public voices exist. Read-only.',
+      'Lists text-to-speech voices for avatar and template videos, one page at a time, filtered by language, gender, age or use case. On page 1 the account custom voices that match the filters are listed first with is_custom true. A custom voice with no gender, age or use case on record is left out when that filter is set, so list without filters to see them all. Use it to find a voice_id for Create Avatar Video or Create Template Video. has_more tells whether more public voices exist; custom_voices_cut is true when JoggAI holds more custom voices than it returned. Read-only.',
     idempotent: true,
   },
   props: {
@@ -82,7 +82,7 @@ export const aiListVoices = createAction({
             op: 'list custom voices',
             queryParams: joggAiClient.compact({ language }),
           })
-        : Promise.resolve({}),
+        : Promise.resolve<Record<string, unknown>>({}),
     ]);
     const customVoices = joggAiClient
       .listOf({ value: customData, key: 'voices' })
@@ -99,6 +99,7 @@ export const aiListVoices = createAction({
     return {
       voices: [...customVoices, ...publicVoices],
       has_more: publicData['has_more'] === true,
+      custom_voices_cut: Number(customData['total'] ?? 0) > joggAiClient.listOf({ value: customData, key: 'voices' }).length,
     };
   },
 });

@@ -168,9 +168,37 @@ describe('dropdowns', () => {
     expect(out.options.map((option) => option.value)).toContain('p3');
   });
 
+  it('says so when short pages end before the total', async () => {
+    mockVendor(({ path, page }) =>
+      path.endsWith('/custom')
+        ? ok({ voices: [] })
+        : ok({ total: 600, voices: Array.from({ length: 50 }, (_, index) => ({ voice_id: `p${page}_${index}` })) })
+    );
+    expect((await joggAiDropdowns.voices({ apiKey: 'k' })).placeholder).toBe('Showing 500 voices, JoggAI has more');
+  });
+
+  it('tries a failed voice page once more', async () => {
+    const failed: number[] = [];
+    mockVendor(({ path, page }) => {
+      if (path.endsWith('/custom')) return ok({ voices: [] });
+      if (page === 2 && failed.length === 0) {
+        failed.push(page);
+        return { code: 50000, msg: 'System error' };
+      }
+      return ok({ has_more: page < 3, voices: [{ voice_id: `p${page}` }] });
+    });
+    const out = await joggAiDropdowns.voices({ apiKey: 'k' });
+    expect([out.options.length, out.placeholder]).toEqual([10, undefined]);
+  });
+
+  it('says so when an avatar list is cut', async () => {
+    mockVendor(() => ok({ total: 9, avatars: [{ avatar_id: 1, name: 'A' }] }));
+    expect((await joggAiDropdowns.avatars({ apiKey: 'k', isCustom: true })).placeholder).toBe('Showing 1 avatars, JoggAI has more');
+  });
+
   it('says so when JoggAI holds more custom voices than it returned', async () => {
     mockVendor(({ path }) => (path.endsWith('/custom') ? ok({ total: 30, voices: [{ voice_id: 'c1' }] }) : ok({ voices: [] })));
-    expect((await joggAiDropdowns.voices({ apiKey: 'k' })).placeholder).toBe('Showing 1 voices, JoggAI has more');
+    expect((await joggAiDropdowns.voices({ apiKey: 'k' })).placeholder).toBe('Showing 1 voice, JoggAI has more');
   });
 
   it('shows the id of an avatar or template without a name', async () => {

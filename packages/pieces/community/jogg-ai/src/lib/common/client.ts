@@ -11,6 +11,8 @@ const BASE_URL = 'https://api.jogg.ai';
 const READ_TIMEOUT_MS = 30000;
 const WRITE_TIMEOUT_MS = 60000;
 const CRAWL_TIMEOUT_MS = 180000;
+const MAX_LOST_ENDPOINTS = 10;
+const PREVIOUS_SECRET_MS = 15 * 60 * 1000;
 const NO_CODE = -1;
 const SYSTEM_ERROR = 50000;
 
@@ -20,7 +22,6 @@ const HTML_ENTITIES: Record<string, string> = {
   '&gt;': '>',
   '&quot;': '"',
   '&nbsp;': ' ',
-  '&#39;': "'",
 };
 
 const KNOWN_CODES: Record<number, string> = {
@@ -62,7 +63,10 @@ function plainText(text: string): string {
     .replace(/<!--[^]*?-->/g, ' ')
     .replace(/<(style|script)[^>]*>[^]*?<\/\1>/gi, ' ')
     .replace(/<[/!]?[a-z][^>]*>/gi, ' ')
-    .replace(/&(?:amp|lt|gt|quot|nbsp|#39);/g, (entity) => HTML_ENTITIES[entity] ?? entity)
+    .replace(/&#(x?)([0-9a-f]{1,5});/gi, (_entity, hex: string, digits: string) =>
+      String.fromCodePoint(Number.parseInt(digits, hex ? 16 : 10) || 32)
+    )
+    .replace(/&(?:amp|lt|gt|quot|nbsp);/g, (entity) => HTML_ENTITIES[entity] ?? entity)
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -154,7 +158,7 @@ async function requestEnvelope({
       throw new JoggAiError({
         message: `JoggAI ${op} failed (HTTP ${details.response.status}${
           envelope.code === NO_CODE ? '' : `, code ${envelope.code}`
-        }): ${details.response.status >= 500 && retryWarning ? `${endSentence(describeCode(envelope))}${retryWarning}` : describeCode(envelope)}`,
+        }): ${(details.response.status >= 500 || envelope.code === SYSTEM_ERROR) && retryWarning ? `${endSentence(describeCode(envelope))}${retryWarning}` : describeCode(envelope)}`,
         code: envelope.code,
         status: details.response.status,
         responseBody: details.response.body,
@@ -338,9 +342,10 @@ async function registerWebhook({
   storeKey: string;
 }): Promise<void> {
   const saved = readSavedWebhook(await store.get<unknown>(storeKey));
-  const account = createHash('sha256').update(apiKey.trim()).digest('hex').slice(0, 16);
-  const olderSecrets = saved.account === account ? saved.secrets : [];
-  const { failedIds } = await deleteEndpoints({ apiKey, endpointIds: saved.endpointIds });
+  const account = accountMark(apiKey);
+  const { failedIds, missingIds } = await deleteEndpoints({ apiKey, endpointIds: saved.endpointIds });
+  const lostIds = await retryLostEndpoints({ apiKey, lostIds: saved.lostIds });
+  const newLostIds = saved.account === undefined || saved.account === account ? [] : missingIds;
   const data = await request({
     apiKey,
     method: HttpMethod.POST,
@@ -358,8 +363,12 @@ async function registerWebhook({
   try {
     await store.put(storeKey, {
       endpoint_ids: [String(endpointId), ...failedIds],
-      secrets: isFilledText(secret) ? [secret, ...olderSecrets].slice(0, 2) : [],
       account,
+      ...lostEntry([...newLostIds, ...lostIds]),
+      ...(isFilledText(secret) ? { secret } : {}),
+      ...(isFilledText(secret) && saved.secret !== undefined && newLostIds.length === 0
+        ? { previous_secret: saved.secret, previous_until: Date.now() + PREVIOUS_SECRET_MS }
+        : {}),
     });
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
@@ -374,15 +383,15 @@ async function registerWebhook({
 }
 
 function readSavedWebhook(saved: unknown): SavedWebhook {
-  if (!isRecord(saved)) {
-    return { endpointIds: [], secrets: [], account: undefined };
-  }
-  const endpointIds = Array.isArray(saved['endpoint_ids']) ? saved['endpoint_ids'] : [saved['endpoint_id']];
-  const secrets = Array.isArray(saved['secrets']) ? saved['secrets'] : [saved['secret']];
+  const record = isRecord(saved) ? saved : {};
+  const endpointIds = Array.isArray(record['endpoint_ids']) ? record['endpoint_ids'] : [record['endpoint_id']];
+  const isPreviousValid = typeof record['previous_until'] === 'number' && Date.now() < record['previous_until'];
   return {
     endpointIds: endpointIds.filter(isFilledText),
-    secrets: secrets.filter(isFilledText),
-    account: firstFilledText([saved['account']]),
+    lostIds: Array.isArray(record['lost_endpoint_ids']) ? record['lost_endpoint_ids'].filter(isFilledText) : [],
+    account: firstFilledText([record['account']]),
+    secret: firstFilledText([record['secret']]),
+    previousSecret: isPreviousValid ? firstFilledText([record['previous_secret']]) : undefined,
   };
 }
 
@@ -392,23 +401,46 @@ async function deleteEndpoints({
 }: {
   apiKey: string;
   endpointIds: string[];
-}): Promise<{ failedIds: string[]; error: unknown }> {
+}): Promise<{ failedIds: string[]; missingIds: string[]; error: unknown }> {
   const results = await Promise.all(
     endpointIds.map((endpointId) =>
       deleteEndpoint({ apiKey, endpointId }).then(
-        () => [],
+        (outcome) => ({ endpointId, outcome, error: undefined }),
         (error: unknown) => {
           console.warn(`[jogg-ai] could not remove webhook endpoint ${endpointId}`, error);
-          return [{ endpointId, error }];
+          return { endpointId, outcome: 'failed', error };
         }
       )
     )
   );
-  const failures = results.flat();
-  return { failedIds: failures.map(({ endpointId }) => endpointId), error: failures[0]?.error };
+  const idsWith = (outcome: string) => results.filter((result) => result.outcome === outcome).map(({ endpointId }) => endpointId);
+  return {
+    failedIds: idsWith('failed'),
+    missingIds: idsWith('missing'),
+    error: results.find((result) => result.outcome === 'failed')?.error,
+  };
 }
 
-async function deleteEndpoint({ apiKey, endpointId }: { apiKey: string; endpointId: string }): Promise<void> {
+async function retryLostEndpoints({ apiKey, lostIds }: { apiKey: string; lostIds: string[] }): Promise<string[]> {
+  const { failedIds, missingIds } = await deleteEndpoints({ apiKey, endpointIds: lostIds });
+  return [...failedIds, ...missingIds];
+}
+
+function lostEntry(lostIds: string[]): { lost_endpoint_ids?: string[] } {
+  return lostIds.length > 0 ? { lost_endpoint_ids: lostIds.slice(0, MAX_LOST_ENDPOINTS) } : {};
+}
+
+function accountMark(apiKey: string): string {
+  return createHash('sha256').update(apiKey.trim()).digest('hex').slice(0, 16);
+}
+
+async function deleteEndpoint({
+  apiKey,
+  endpointId,
+}: {
+  apiKey: string;
+  endpointId: string;
+}): Promise<'removed' | 'missing'> {
   try {
     await request({
       apiKey,
@@ -416,12 +448,14 @@ async function deleteEndpoint({ apiKey, endpointId }: { apiKey: string; endpoint
       path: `/v2/endpoint/${encodeURIComponent(endpointId)}`,
       op: 'delete webhook',
     });
+    return 'removed';
   } catch (error) {
     const isGone =
       error instanceof JoggAiError && (error.code === 10104 || error.status === 404 || error.status === 410);
     if (!isGone) {
       throw error;
     }
+    return 'missing';
   }
 }
 
@@ -435,15 +469,18 @@ async function unregisterWebhook({
   storeKey: string;
 }): Promise<void> {
   const saved = readSavedWebhook(await store.get<unknown>(storeKey));
-  const { failedIds, error } = await deleteEndpoints({ apiKey, endpointIds: saved.endpointIds });
-  if (failedIds.length === 0 && saved.secrets.length === 0) {
+  const { failedIds, missingIds, error } = await deleteEndpoints({ apiKey, endpointIds: saved.endpointIds });
+  const newLostIds = saved.account === undefined || saved.account === accountMark(apiKey) ? [] : missingIds;
+  const lostIds = [...newLostIds, ...(await retryLostEndpoints({ apiKey, lostIds: saved.lostIds }))];
+  if (failedIds.length === 0 && lostIds.length === 0 && saved.secret === undefined) {
     await store.delete(storeKey);
     return;
   }
   await store.put(storeKey, {
     endpoint_ids: failedIds,
-    secrets: saved.secrets,
     ...(saved.account === undefined ? {} : { account: saved.account }),
+    ...lostEntry(lostIds),
+    ...(saved.secret === undefined || newLostIds.length > 0 ? {} : { secret: saved.secret }),
   });
   if (failedIds.length > 0) {
     throw error;
@@ -473,7 +510,8 @@ async function acceptEvent({
     console.warn('[jogg-ai] ignored a webhook delivery without a video_id');
     return [];
   }
-  const { secrets } = readSavedWebhook(await store.get<unknown>(storeKey));
+  const { secret: currentSecret, previousSecret } = readSavedWebhook(await store.get<unknown>(storeKey));
+  const secrets = [currentSecret, previousSecret].filter(isFilledText);
   if (secrets.length > 0) {
     const signature = headerValue({ headers: payload.headers, name: 'x-webhook-signature' });
     if (!signature || !secrets.some((secret) => isValidSignature({ secret, signature, rawBody: payload.rawBody }))) {
@@ -531,7 +569,13 @@ class JoggAiError extends Error {
   }
 }
 
-type SavedWebhook = { endpointIds: string[]; secrets: string[]; account: string | undefined };
+type SavedWebhook = {
+  endpointIds: string[];
+  lostIds: string[];
+  account: string | undefined;
+  secret: string | undefined;
+  previousSecret: string | undefined;
+};
 
 type JoggAiRequest = {
   apiKey: string;
