@@ -545,7 +545,13 @@ function toActiveFilters({
   });
 }
 
-function isCheckedFilter({ value }: { value: unknown }): boolean {
+function isCheckedFilter({
+  key,
+  value,
+}: {
+  key: string;
+  value: unknown;
+}): boolean {
   const word =
     typeof value === 'string' ? value.trim().toLowerCase() : String(value);
   if (CHECKED_WORDS.includes(word)) {
@@ -555,9 +561,10 @@ function isCheckedFilter({ value }: { value: unknown }): boolean {
     return false;
   }
   throw new Error(
-    `Checkbox filter value ${JSON.stringify(
-      value
-    )} is not Checked or Unchecked.`
+    `Checkbox filter "${key}" got ${JSON.stringify(value)}. Use one of: ${[
+      ...CHECKED_WORDS,
+      ...UNCHECKED_WORDS,
+    ].join(', ')}.`
   );
 }
 

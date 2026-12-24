@@ -115,7 +115,10 @@ export const findDatabaseItemAction = createAction({
           filterArray.push({
             property: fieldKey,
             checkbox: {
-              equals: notionUtils.isCheckedFilter({ value: fieldValue }),
+              equals: notionUtils.isCheckedFilter({
+                key: fieldKey,
+                value: fieldValue,
+              }),
             },
           });
           break;
@@ -146,7 +149,7 @@ export const findDatabaseItemAction = createAction({
 
     if (filterArray.length === 0) {
       throw new Error(
-        'None of the filters has a value for this run. A mapped value that comes out empty is skipped, so fill in at least one filter.'
+        'None of the filters has a value for this run. Empty mapped values and unticked checkboxes (false) are skipped, so fill in at least one filter.'
       );
     }
 

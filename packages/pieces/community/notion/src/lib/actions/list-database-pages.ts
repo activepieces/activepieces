@@ -137,7 +137,7 @@ export const listDatabasePagesAction = createAction({
           filters.push({
             property: fieldKey,
             checkbox: {
-              equals: notionUtils.isCheckedFilter({ value }),
+              equals: notionUtils.isCheckedFilter({ key: fieldKey, value }),
             },
           });
           break;
