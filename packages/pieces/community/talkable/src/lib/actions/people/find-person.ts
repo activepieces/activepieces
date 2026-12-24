@@ -53,11 +53,26 @@ export const findPerson = createAction({
   },
   async run(context) {
     const { site, api_key } = context.auth.props;
+    const { email, scope } = context.propsValue;
+    const scopePath = SCOPE_PATHS.get(scope);
+    if (!scopePath) {
+      throw new Error('Scope must be one of the listed options. For another Talkable endpoint, use Custom API Call.');
+    }
     return talkableClient.request({
       auth: { api_key },
       method: HttpMethod.GET,
-      path: ['people', context.propsValue.email, ...context.propsValue.scope.split('/').filter(Boolean)],
+      path: ['people', email, ...scopePath],
       query: { site_slug: site },
     });
   },
 });
+
+const SCOPE_PATHS = new Map<string, string[]>([
+  ['', []],
+  ['/', []],
+  ['/referrals_as_advocate', ['referrals_as_advocate']],
+  ['/referrals_as_friend', ['referrals_as_friend']],
+  ['/rewards', ['rewards']],
+  ['/shares_by', ['shares_by']],
+  ['/personal_data', ['personal_data']],
+]);

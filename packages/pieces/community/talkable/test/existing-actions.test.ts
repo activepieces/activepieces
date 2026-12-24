@@ -87,6 +87,24 @@ describe('connection', () => {
   });
 });
 
+describe('items of a purchase or an event', () => {
+  it.each(['create_purchase', 'create_event'])('%s leaves out only an empty object', async (action) => {
+    sendRequest.mockResolvedValue({ status: 201, headers: {}, body: { ok: true } });
+    const untouched = { email: EMAIL, subtotal: 0, custom_properties: {}, sharing_channels: [], coupon_codes: [] };
+    const items = [{ price: 0, quantity: 1, product_id: 'SKU1', custom: {} }];
+
+    await runAction({ action, propsValue: { ...untouched, items: {} } });
+    await runAction({ action, propsValue: { ...untouched, items } });
+    await runAction({ action, propsValue: { ...untouched, custom_properties: { auth: 'x', items: {} }, items: [] } });
+
+    expect(sendRequest.mock.calls.map(([request]) => request.body.data)).toStrictEqual([
+      untouched,
+      { ...untouched, items },
+      { ...untouched, custom_properties: { auth: 'x', items: {} }, items: [] },
+    ]);
+  });
+});
+
 describe('input that must not reach Talkable', () => {
   it.each([
     ['update-referral-status', { origin_slug: '42' }, 'Status must be'],
@@ -96,6 +114,10 @@ describe('input that must not reach Talkable', () => {
     ['create_purchases_batch', { purchases: {} }, 'Purchases must be a JSON array'],
     ['create_events_batch', {}, 'Events must be a JSON array'],
     ['create_events_batch', { events: {} }, 'Events must be a JSON array'],
+    ['find_person', { email: EMAIL }, 'Scope must be'],
+    ['find_person', { email: EMAIL, scope: null }, 'Scope must be'],
+    ['find_person', { email: EMAIL, scope: '/store_credit_transactions' }, 'Scope must be'],
+    ['find_person', { email: EMAIL, scope: 'rewards' }, 'Scope must be'],
     ['update_person', { first_name: 'Ann' }, 'is not a valid email'],
     ['unsubscribe_person', { email: null }, 'is not a valid email'],
   ])('%s with %j', async (action, propsValue, message) => {
@@ -140,6 +162,7 @@ function requestCases(): RequestCase[] {
   return [
     ...[
       ['/', ''],
+      ['', ''],
       ['/referrals_as_advocate', '/referrals_as_advocate'],
       ['/referrals_as_friend', '/referrals_as_friend'],
       ['/rewards', '/rewards'],

@@ -13,8 +13,9 @@ async function request({ auth, method, path, query, body }: TalkableRequestParam
   return response.body;
 }
 
-function withoutConnection(propsValue: Record<string, unknown>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(propsValue).filter(([name]) => name !== 'auth'));
+function toOriginData(propsValue: Record<string, unknown>): Record<string, unknown> {
+  const isUntouchedItems = JSON.stringify(propsValue['items']) === '{}';
+  return Object.fromEntries(Object.entries(propsValue).filter(([name]) => name !== 'auth' && !(name === 'items' && isUntouchedItems)));
 }
 
 function encodePathSegment(segment: string): string {
@@ -30,7 +31,7 @@ function toQueryParams(query: TalkableRequestParams['query'] = {}): Record<strin
   return Object.fromEntries(filled.map(([key, value]) => [key, String(value)]));
 }
 
-export const talkableClient = { request, withoutConnection };
+export const talkableClient = { request, toOriginData };
 
 type TalkableRequestParams = {
   auth: { api_key: string };

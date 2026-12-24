@@ -128,7 +128,7 @@ export const createPurchase = createAction({
       auth: { api_key },
       method: HttpMethod.POST,
       path: ['origins', 'purchase'],
-      body: { site_slug: site, data: talkableClient.withoutConnection(context.propsValue) },
+      body: { site_slug: site, data: talkableClient.toOriginData(context.propsValue) },
     });
   },
 });
