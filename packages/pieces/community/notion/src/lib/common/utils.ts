@@ -528,7 +528,11 @@ function toActiveFilters({
   properties: Record<string, { type: string }>;
 }): ActiveFilter[] {
   return Object.entries(filterFields).flatMap(([key, value]) => {
-    if (isEmptyFieldValue(value) || value === false) {
+    if (
+      isEmptyFieldValue(value) ||
+      value === false ||
+      (typeof value === 'string' && value.trim() === '')
+    ) {
       return [];
     }
     const type = properties[key]?.type;
@@ -542,12 +546,19 @@ function toActiveFilters({
 }
 
 function isCheckedFilter({ value }: { value: unknown }): boolean {
-  if (typeof value === 'string') {
-    return !['unchecked', 'false', 'no', '0', 'off'].includes(
-      value.trim().toLowerCase()
-    );
+  const word =
+    typeof value === 'string' ? value.trim().toLowerCase() : String(value);
+  if (CHECKED_WORDS.includes(word)) {
+    return true;
   }
-  return value !== 0;
+  if (UNCHECKED_WORDS.includes(word)) {
+    return false;
+  }
+  throw new Error(
+    `Checkbox filter value ${JSON.stringify(
+      value
+    )} is not Checked or Unchecked.`
+  );
 }
 
 function startCheckpoint({
@@ -696,6 +707,9 @@ type ActiveFilter = {
   value: DynamicPropsValue[string];
   type: string;
 };
+
+const CHECKED_WORDS = ['true', 'checked', 'yes', 'y', '1', 'on'];
+const UNCHECKED_WORDS = ['false', 'unchecked', 'no', 'n', '0', 'off'];
 
 type CheckpointItem = { key: string; time: number };
 

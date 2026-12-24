@@ -145,7 +145,9 @@ export const findDatabaseItemAction = createAction({
     }
 
     if (filterArray.length === 0) {
-      throw new Error('Pick at least one filter to find items.');
+      throw new Error(
+        'None of the filters has a value for this run. A mapped value that comes out empty is skipped, so fill in at least one filter.'
+      );
     }
 
     const results: QueryDatabaseResponse['results'] = [];

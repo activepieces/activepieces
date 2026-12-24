@@ -170,7 +170,13 @@ function fingerprint({ item }: { item: NotionRecord }): string {
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([name, property]) =>
       property.type === 'files'
-        ? [name, (property.files ?? []).map((file) => file.name)]
+        ? [
+            name,
+            (property.files ?? []).map((file) => [
+              file.name,
+              file.external?.url,
+            ]),
+          ]
         : [name, property]
     );
   return createHash('sha1')
