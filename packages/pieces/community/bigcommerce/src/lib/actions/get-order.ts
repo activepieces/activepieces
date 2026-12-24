@@ -2,6 +2,7 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import { bigcommerceAuth } from '../common/auth';
 import { bigCommerceApiService } from '../common/requests';
 import { orderOutputSchema } from '../common/schemas';
+import { parsePositiveIntId } from '../common/shared-runs';
 
 export const getOrder = createAction({
   auth: bigcommerceAuth,
@@ -26,7 +27,7 @@ export const getOrder = createAction({
   async run(context) {
     return await bigCommerceApiService.fetchOrder({
       auth: context.auth.props,
-      orderId: context.propsValue.orderId,
+      orderId: parsePositiveIntId({ value: context.propsValue.orderId, field: 'Order ID' }),
     });
   },
 });

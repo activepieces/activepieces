@@ -2,6 +2,7 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import { bigcommerceAuth } from '../common/auth';
 import { bigCommerceApiService } from '../common/requests';
 import { productOutputSchema } from '../common/schemas';
+import { parsePositiveIntId } from '../common/shared-runs';
 
 export const updateAProduct = createAction({
   auth: bigcommerceAuth,
@@ -55,7 +56,7 @@ export const updateAProduct = createAction({
     }),
     price: Property.Number({
       displayName: 'Price',
-      description: 'Product price',
+      description: 'Regular price. A sale price set in BigCommerce still wins over it.',
       required: false,
     }),
     brand_id: Property.Number({
@@ -73,7 +74,7 @@ export const updateAProduct = createAction({
 
     return await bigCommerceApiService.updateProduct({
       auth: context.auth.props,
-      productId,
+      productId: parsePositiveIntId({ value: productId, field: 'Product ID' }),
       payload: filteredPayload,
     });
   },

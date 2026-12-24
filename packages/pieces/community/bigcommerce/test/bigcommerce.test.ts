@@ -1,5 +1,5 @@
 import { HttpError, HttpMethod, httpClient } from '@activepieces/pieces-common';
-import { createMockActionContext, InputPropertyMap } from '@activepieces/pieces-framework';
+import { createMockActionContext, DEDUPE_KEY_PROPERTY, InputPropertyMap } from '@activepieces/pieces-framework';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { normalizeStoreHash } from '../src/lib/common/constants';
 import {
@@ -56,6 +56,8 @@ describe('parsers', () => {
   it('parses comma lists', () => {
     expect(parseCommaList(' 1, 2,,3 ')).toEqual(['1', '2', '3']);
     expect(parseCommaList(undefined)).toEqual([]);
+    expect(parseCommaList('["news", "sale", 7]')).toEqual(['news', 'sale', '7']);
+    expect(parseCommaList('[draft], b')).toEqual(['[draft]', 'b']);
   });
   it('parses id lists and rejects non-numeric ids', () => {
     expect(parseIdList({ value: '12, 15', field: 'ids' })).toEqual([12, 15]);
@@ -157,12 +159,13 @@ describe('extractVendorMessage', () => {
 
 describe('qa: action and webhook behaviour', () => {
   function memoryStore({ failPut }: { failPut: boolean }) {
+    const failingKey = 'k';
     const data = new Map<string, unknown>();
     return {
       data,
       store: {
         put: async (key: string, value: unknown) => {
-          if (failPut) throw new Error('store down');
+          if (failPut && key === failingKey) throw new Error('store down');
           data.set(key, value);
           return value;
         },
@@ -235,10 +238,10 @@ describe('qa: action and webhook behaviour', () => {
     const spy = vi
       .spyOn(httpClient, 'sendRequest')
       .mockResolvedValueOnce({ status: 200, headers: {}, body: { data: [{ id: 1, address1: 'other', city: 'x', postal_code: '1' }], meta: { pagination: { total_pages: 2 } } } })
-      .mockResolvedValueOnce({ status: 200, headers: {}, body: { data: [{ id: 2, address1: '1 st', city: 'x', postal_code: '1' }], meta: { pagination: { total_pages: 2 } } } });
+      .mockResolvedValueOnce({ status: 200, headers: {}, body: { data: [{ id: 2, first_name: 'A', last_name: 'B', address1: '1 st', address2: '', city: 'x', postal_code: '1', country_code: 'us' }], meta: { pagination: { total_pages: 2 } } } });
     const address = { first_name: 'a', last_name: 'b', address1: '1 St', city: 'X', state_or_province: 'Y', postal_code: '1', country_code: 'US' };
     const result = await runFindOrCreateCustomerAddress({ auth, customerId: 3, address });
-    expect(result).toEqual({ found: true, data: { id: 2, address1: '1 st', city: 'x', postal_code: '1' } });
+    expect(result).toMatchObject({ found: true, data: { id: 2 } });
     expect(spy.mock.calls[1][0].queryParams).toMatchObject({ 'customer_id:in': '3', page: '2', limit: '250' });
   });
 
@@ -487,28 +490,50 @@ describe('dedupeWebhookEvent', () => {
   }
   const t0 = 1_800_000_000_000;
 
-  it('drops a second delivery of the same hash', async () => {
+  const event = ({ id, createdAt = 1 }: { id: number; createdAt?: number }) => ({
+    hash: 'h1',
+    scope: 'store/order/updated',
+    created_at: createdAt,
+    data: { type: 'order', id },
+  });
+  const publicPart = (events: unknown[]) =>
+    events.map((item) => Object.fromEntries(Object.entries(Object(item)).filter(([key]) => key !== DEDUPE_KEY_PROPERTY)));
+
+  it('drops a repeated delivery up to the last BigCommerce retry after 48 hours', async () => {
     const { dedupeWebhookEvent } = await import('../src/lib/common/shared-runs');
     const { store } = seenStore();
-    const body = { hash: 'h1', data: { id: 1 } };
-    expect(await dedupeWebhookEvent({ store, storeKey: 'k', body, now: t0 })).toEqual([body]);
-    expect(await dedupeWebhookEvent({ store, storeKey: 'k', body, now: t0 + 1000 })).toEqual([]);
+    const body = event({ id: 1 });
+    expect(publicPart(await dedupeWebhookEvent({ store, storeKey: 'k', body, now: t0 }))).toEqual([body]);
+    expect(await dedupeWebhookEvent({ store, storeKey: 'k', body, now: t0 + 60_000 })).toEqual([]);
+    expect(await dedupeWebhookEvent({ store, storeKey: 'k', body, now: t0 + 48 * 60 * 60 * 1000 })).toEqual([]);
+    expect(await dedupeWebhookEvent({ store, storeKey: 'k', body, now: t0 + 50 * 60 * 60 * 1000 })).toHaveLength(1);
   });
 
-  it('emits different hashes', async () => {
+  it('keeps two changes that share a hash but differ in record or time', async () => {
     const { dedupeWebhookEvent } = await import('../src/lib/common/shared-runs');
     const { store } = seenStore();
-    expect(await dedupeWebhookEvent({ store, storeKey: 'k', body: { hash: 'a' }, now: t0 })).toHaveLength(1);
-    expect(await dedupeWebhookEvent({ store, storeKey: 'k', body: { hash: 'b' }, now: t0 })).toHaveLength(1);
+    for (const body of [event({ id: 1 }), event({ id: 2 }), event({ id: 1, createdAt: 2 })]) {
+      expect(await dedupeWebhookEvent({ store, storeKey: 'k', body, now: t0 })).toHaveLength(1);
+    }
   });
 
-  it('emits the same hash again after 16 minutes', async () => {
+  it('gives simultaneous copies one platform dedupe key', async () => {
     const { dedupeWebhookEvent } = await import('../src/lib/common/shared-runs');
     const { store } = seenStore();
-    await dedupeWebhookEvent({ store, storeKey: 'k', body: { hash: 'a' }, now: t0 });
-    expect(
-      await dedupeWebhookEvent({ store, storeKey: 'k', body: { hash: 'a' }, now: t0 + 16 * 60 * 1000 })
-    ).toHaveLength(1);
+    const body = event({ id: 1 });
+    const copies = await Promise.all([1, 2].map(() => dedupeWebhookEvent({ store, storeKey: 'k', body, now: t0 })));
+    const keys = copies.flat().map((item) => Object(item)[DEDUPE_KEY_PROPERTY]);
+    expect(new Set(keys).size).toBe(1);
+    expect(keys[0]).toMatch(/^bigcommerce:/);
+  });
+
+  it('remembers the first of 3000 events of one burst', async () => {
+    const { dedupeWebhookEvent } = await import('../src/lib/common/shared-runs');
+    const { store } = seenStore();
+    for (let id = 1; id <= 3000; id++) {
+      await dedupeWebhookEvent({ store, storeKey: 'k', body: event({ id }), now: t0 });
+    }
+    expect(await dedupeWebhookEvent({ store, storeKey: 'k', body: event({ id: 1 }), now: t0 + 60_000 })).toEqual([]);
   });
 
   it('emits and stores nothing when hash is missing', async () => {
@@ -517,30 +542,287 @@ describe('dedupeWebhookEvent', () => {
     const body = { data: { id: 1 } };
     expect(await dedupeWebhookEvent({ store, storeKey: 'k', body, now: t0 })).toEqual([body]);
     expect(await dedupeWebhookEvent({ store, storeKey: 'k', body, now: t0 })).toEqual([body]);
-    expect(data.has('k')).toBe(false);
+    expect(data.size).toBe(0);
   });
 
-  it('prunes expired entries and caps the list', async () => {
-    const { dedupeWebhookEvent, DEDUPE_MAX_ENTRIES } = await import('../src/lib/common/shared-runs');
-    const { store, data } = seenStore();
-    data.set('k', [{ hash: 'old', seenAt: t0 - 20 * 60 * 1000 }, { hash: 'junk' }]);
-    await dedupeWebhookEvent({ store, storeKey: 'k', body: { hash: 'new' }, now: t0 });
-    expect(data.get('k')).toEqual([{ hash: 'new', seenAt: t0 }]);
-    for (let i = 0; i < DEDUPE_MAX_ENTRIES + 5; i++) {
-      await dedupeWebhookEvent({ store, storeKey: 'k', body: { hash: `h${i}` }, now: t0 + i });
+  it('every trigger drops a duplicate, refuses a wrong secret and renews daily', async () => {
+    const { bigcommerce } = await import('../src/index');
+    const triggers = Object.values(bigcommerce.triggers());
+    expect(triggers).toHaveLength(11);
+    for (const trigger of triggers) {
+      const { store, data } = seenStore();
+      const spy = mockResponse({ status: 200, body: { data: { id: 77 } } });
+      const context = { store, webhookUrl: 'https://hook.test/1', auth: { props: auth } };
+      await Reflect.apply(trigger.onEnable, trigger, [context]);
+      const sent = Object(spy.mock.calls[0][0].body);
+      expect(sent, trigger.name).toMatchObject({ destination: 'https://hook.test/1', is_active: true });
+      const body = { ...event({ id: 5 }), scope: sent.scope };
+      const deliver = (headers: Record<string, string>) =>
+        Reflect.apply(trigger.run, trigger, [{ ...context, payload: { body, headers } }]);
+      expect(await deliver({}), trigger.name).toEqual([]);
+      expect(await deliver({ 'x-activepieces-secret': 'wrong' }), trigger.name).toEqual([]);
+      expect(await deliver(sent.headers), trigger.name).toHaveLength(1);
+      expect(await deliver(sent.headers), trigger.name).toEqual([]);
+      expect(trigger.renewConfiguration, trigger.name).toMatchObject({ strategy: 'CRON' });
+      await Reflect.apply(trigger.onRenew, trigger, [context]);
+      expect(spy.mock.calls.at(-1)?.[0], trigger.name).toMatchObject({
+        method: HttpMethod.PUT,
+        url: expect.stringContaining('/v3/hooks/77'),
+        body: { is_active: true },
+      });
+      await Reflect.apply(trigger.onDisable, trigger, [context]);
+      expect(spy.mock.calls.at(-1)?.[0], trigger.name).toMatchObject({ method: HttpMethod.DELETE });
+      expect([...data.keys()].filter((key) => !key.includes('seen')), trigger.name).toEqual([]);
+      vi.restoreAllMocks();
     }
-    const stored = data.get('k');
-    expect(Array.isArray(stored) && stored.length).toBe(DEDUPE_MAX_ENTRIES);
   });
 
-  it('order updated trigger run() drops a duplicate delivery', async () => {
-    const { orderUpdated } = await import('../src/lib/triggers/order-updated');
-    const { store } = seenStore();
-    const body = { hash: 'dup', scope: 'store/order/updated', data: { type: 'order', id: 5 } };
-    const runFn = orderUpdated.run;
-    const first = await Reflect.apply(runFn, orderUpdated, [{ store, payload: { body } }]);
-    const second = await Reflect.apply(runFn, orderUpdated, [{ store, payload: { body } }]);
-    expect(first).toEqual([body]);
-    expect(second).toEqual([]);
+  it('accepts deliveries of a flow enabled before the secret existed', async () => {
+    const { receiveWebhookEvent } = await import('../src/lib/common/shared-runs');
+    const { store, data } = seenStore();
+    data.set('c', 77);
+    const payload = { body: event({ id: 1 }), headers: {} };
+    expect(await receiveWebhookEvent({ store, cacheKey: 'c', storeKey: 'k', payload })).toHaveLength(1);
   });
+
+  it('renewal registers a new webhook when BigCommerce no longer has the old one', async () => {
+    const { renewWebhook } = await import('../src/lib/common/shared-runs');
+    const { store, data } = seenStore();
+    data.set('k', 77);
+    const spy = vi.spyOn(httpClient, 'sendRequest').mockImplementation(async ({ method }) => {
+      if (method === HttpMethod.POST) return { status: 200, headers: {}, body: { data: { id: 78 } } };
+      throw new HttpError(undefined, { status: 404, responseBody: { title: 'Not found' } });
+    });
+    await renewWebhook({ auth, scope: 's', webhookUrl: 'https://x', store, cacheKey: 'k' });
+    expect(data.get('k')).toBe(78);
+    expect(spy.mock.calls.map(([request]) => request.method)).toEqual([HttpMethod.PUT, HttpMethod.DELETE, HttpMethod.POST]);
+  });
+
+  it('enabling removes the webhook a failed turn-off left behind', async () => {
+    const { enableWebhook } = await import('../src/lib/common/shared-runs');
+    const { store, data } = seenStore();
+    data.set('k', 70);
+    const spy = mockResponse({ status: 200, body: { data: { id: 71 } } });
+    await enableWebhook({ auth, scope: 's', webhookUrl: 'https://x', store, cacheKey: 'k' });
+    expect(spy.mock.calls[0][0]).toMatchObject({ method: HttpMethod.DELETE, url: expect.stringContaining('/v3/hooks/70') });
+    expect(data.get('k')).toBe(71);
+  });
+
+  it('keeps the store error and names the webhook when the cleanup fails too', async () => {
+    const { enableWebhook } = await import('../src/lib/common/shared-runs');
+    const { store } = seenStore();
+    const failing = { ...store, put: async (key: string, value: unknown) => {
+      if (key === 'k') throw new Error('store down');
+      return store.put(key, value);
+    } };
+    vi.spyOn(httpClient, 'sendRequest')
+      .mockResolvedValueOnce({ status: 200, headers: {}, body: { data: { id: 77 } } })
+      .mockRejectedValueOnce(new HttpError(undefined, { status: 500, responseBody: 'boom' }));
+    await expect(
+      enableWebhook({ auth, scope: 's', webhookUrl: 'https://x', store: failing, cacheKey: 'k' })
+    ).rejects.toThrow(/store down.*webhook 77/);
+  });
+});
+
+describe('inputs that must not widen a request', () => {
+  const address = {
+    first_name: 'Ann', last_name: 'Lee', address1: '1 Main St', address2: 'Apt 2', city: 'São Paulo',
+    state_or_province: 'SP', postal_code: '01', country_code: 'BR',
+  };
+  const list = ({ data }: { data: unknown[] }) => ({ status: 200, headers: {}, body: { data, meta: {} } });
+
+  it('find or create refuses a blank email or product name before any request', async () => {
+    const { findOrCreateCustomer } = await import('../src/lib/actions/find-or-create-customer');
+    const { findOrCreateProduct } = await import('../src/lib/actions/find-or-create-product');
+    const spy = mockResponse({ status: 200, body: { data: [{ id: 1 }] } });
+    for (const blank of ['', '  ']) {
+      await expect(runAction({ action: findOrCreateCustomer, propsValue: { email: blank, first_name: 'a', last_name: 'b' } })).rejects.toThrow('Email is empty');
+      await expect(runAction({ action: findOrCreateProduct, propsValue: { name: blank, type: 'physical', weight: 1, price: 1 } })).rejects.toThrow('Product Name is empty');
+    }
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('single-record steps refuse a blank id and trim a padded one', async () => {
+    const { getOrder } = await import('../src/lib/actions/get-order');
+    const { updateAProduct } = await import('../src/lib/actions/update-a-product');
+    const { deleteAProduct } = await import('../src/lib/actions/delete-a-product');
+    const spy = mockResponse({ status: 200, body: { id: 42 } });
+    const steps = [
+      { action: getOrder, prop: 'orderId', url: '/v2/orders/42' },
+      { action: updateAProduct, prop: 'productId', url: '/v3/catalog/products/42' },
+      { action: deleteAProduct, prop: 'productId', url: '/v3/catalog/products/42' },
+    ];
+    for (const { action, prop } of steps) {
+      await expect(runAction({ action, propsValue: { [prop]: ' ' } })).rejects.toThrow('positive whole number');
+    }
+    expect(spy).not.toHaveBeenCalled();
+    for (const { action, prop, url } of steps) {
+      await runAction({ action, propsValue: { [prop]: ' 42\n' } });
+      expect(spy.mock.calls.at(-1)?.[0].url.endsWith(url)).toBe(true);
+    }
+  });
+
+  it('a customer list of separators only is refused', () => {
+    expect(() => parseIdList({ value: ',', field: 'customer_ids' })).toThrow('customer_ids holds no ID');
+    expect(parseIdList({ value: '', field: 'customer_ids' })).toEqual([]);
+  });
+
+  it('a different unit is a different address, whatever the Unicode form', async () => {
+    const { runFindOrCreateCustomerAddress } = await import('../src/lib/common/shared-runs');
+    const spy = vi.spyOn(httpClient, 'sendRequest')
+      .mockResolvedValueOnce(list({ data: [{ ...address, id: 1, address2: 'Apt 1' }] }))
+      .mockResolvedValueOnce(list({ data: [{ ...address, id: 2 }] }))
+      .mockResolvedValueOnce(list({ data: [{ ...address, id: 2, city: address.city.normalize('NFD') }] }));
+    expect(await runFindOrCreateCustomerAddress({ auth, customerId: 3, address })).toMatchObject({ found: false, data: [{ id: 2 }] });
+    expect(await runFindOrCreateCustomerAddress({ auth, customerId: 3, address })).toMatchObject({ found: true, data: { id: 2 } });
+    expect(spy).toHaveBeenCalledTimes(3);
+  });
+
+  it('an address BigCommerce leaves out as a duplicate is looked up and returned', async () => {
+    const { runCreateCustomerAddress, runFindOrCreateCustomerAddress } = await import('../src/lib/common/shared-runs');
+    const spy = vi.spyOn(httpClient, 'sendRequest')
+      .mockResolvedValueOnce(list({ data: [] }))
+      .mockResolvedValueOnce(list({ data: [{ ...address, id: 9 }] }));
+    expect(await runCreateCustomerAddress({ auth, customerId: 3, address })).toMatchObject({ already_existed: true, data: [{ id: 9 }] });
+    spy.mockResolvedValueOnce(list({ data: [] })).mockResolvedValueOnce(list({ data: [] })).mockResolvedValueOnce(list({ data: [{ ...address, id: 9 }] }));
+    expect(await runFindOrCreateCustomerAddress({ auth, customerId: 3, address })).toMatchObject({ found: true, data: { id: 9 } });
+  });
+
+  it('a customer another run created in between is returned, other errors stay', async () => {
+    const { findOrCreateCustomer } = await import('../src/lib/actions/find-or-create-customer');
+    const propsValue = { email: 'a@b.co', first_name: 'a', last_name: 'b' };
+    const refused = new HttpError(undefined, { status: 422, responseBody: { title: 'email already in use' } });
+    const spy = vi.spyOn(httpClient, 'sendRequest')
+      .mockResolvedValueOnce(list({ data: [] })).mockRejectedValueOnce(refused).mockResolvedValueOnce(list({ data: [{ id: 5 }] }));
+    expect(await runAction({ action: findOrCreateCustomer, propsValue })).toEqual({ found: true, data: [{ id: 5 }] });
+    spy.mockResolvedValueOnce(list({ data: [] })).mockRejectedValueOnce(refused).mockResolvedValueOnce(list({ data: [] }));
+    await expect(runAction({ action: findOrCreateCustomer, propsValue })).rejects.toThrow('email already in use');
+  });
+
+  it('find or create product looks at the SKU, then variant SKUs, then the name', async () => {
+    const { findOrCreateProduct } = await import('../src/lib/actions/find-or-create-product');
+    const propsValue = { name: ' Shirt ', sku: ' S-1 ', type: 'physical', weight: 1, price: 2, category_ids: '12, 15' };
+    const spy = vi.spyOn(httpClient, 'sendRequest')
+      .mockResolvedValueOnce(list({ data: [] })).mockResolvedValueOnce(list({ data: [{ id: 1, product_id: 8 }] })).mockResolvedValueOnce(list({ data: [{ id: 8 }] }));
+    expect(await runAction({ action: findOrCreateProduct, propsValue })).toEqual({ found: true, data: [{ id: 8 }] });
+    expect(spy.mock.calls.map(([request]) => [request.url.split('/v3')[1], request.queryParams])).toEqual([
+      ['/catalog/products', { sku: 'S-1' }], ['/catalog/variants', { sku: 'S-1' }], ['/catalog/products', { 'id:in': '8' }],
+    ]);
+    spy.mockClear();
+    spy.mockResolvedValueOnce(list({ data: [] })).mockResolvedValueOnce(list({ data: [] })).mockResolvedValueOnce(list({ data: [] }))
+      .mockResolvedValueOnce({ status: 207, headers: {}, body: { data: { id: 9 }, errors: { custom_url: 'taken' } } });
+    expect(await runAction({ action: findOrCreateProduct, propsValue })).toMatchObject({ found: false, data: { id: 9 }, partial_failure: expect.stringContaining('custom_url: taken') });
+    expect(spy.mock.calls[3][0]).toMatchObject({ method: HttpMethod.POST, body: { name: 'Shirt', sku: 'S-1', categories: [12, 15] } });
+  });
+});
+
+describe('dates and tags', () => {
+  it('rejects days that do not exist and reads a time without a zone as UTC', () => {
+    for (const value of ['2026-02-30', '2026-04-31T10:00:00Z', '2026-13-01', '2026-01-31Z']) {
+      expect(() => parseIsoDate({ value, field: 'd' })).toThrow('ISO 8601');
+    }
+    expect(toRfc2822({ value: '2026-01-31T15:00:00', field: 'd' })).toBe('Sat, 31 Jan 2026 15:00:00 +0000');
+    expect(() => toRfc2822({ value: '2026-02-30T10:00:00Z', field: 'd' })).toThrow();
+  });
+
+  it('list orders includes the whole last day and accepts RFC 2822', async () => {
+    const { listOrders } = await import('../src/lib/actions/list-orders');
+    const spy = mockResponse({ status: 200, body: [] });
+    await runAction({ action: listOrders, propsValue: { min_date_created: 'Thu, 20 Apr 2017 11:32:00 -0400', max_date_created: '2026-02-28' } });
+    expect(spy.mock.calls[0][0].queryParams).toEqual({ min_date_created: '2017-04-20T15:32:00.000Z', max_date_created: '2026-02-28T23:59:59Z' });
+    await expect(runAction({ action: listOrders, propsValue: { max_date_created: '31 Feb 2026 10:00:00 GMT' } })).rejects.toThrow('not a valid date');
+  });
+
+  it('blog post tags drop blanks and refuse objects', async () => {
+    const { createBlogPost } = await import('../src/lib/actions/create-blog-post');
+    const spy = mockResponse({ status: 200, body: { id: 1 } });
+    await runAction({ action: createBlogPost, propsValue: { title: 't', body: 'b', tags: [' news ', null, '', 7] } });
+    expect(spy.mock.calls[0][0].body).toMatchObject({ tags: ['news', '7'] });
+    await expect(runAction({ action: createBlogPost, propsValue: { title: 't', body: 'b', tags: [{ name: 'x' }] } })).rejects.toThrow('list of objects');
+  });
+});
+
+describe('errors a user can act on', () => {
+  const failWith = async (error: unknown) => {
+    vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(error);
+    return bigCommerceApiService.updateOrder({ auth, orderId: 1, payload: {} }).then(() => '', (err: Error) => err.message);
+  };
+  const http = ({ status, responseBody }: { status: number; responseBody: unknown }) => new HttpError(undefined, { status, responseBody });
+
+  it('shows the v2 reason, the network cause and a missing store', async () => {
+    expect(await failWith(http({ status: 400, responseBody: [{ message: 'The field is invalid.', details: { invalid_reason: 'unknown status' } }] }))).toContain('unknown status');
+    const refused = Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('getaddrinfo ENOTFOUND api'), { code: 'ENOTFOUND' }) });
+    expect(await failWith(refused)).toContain('fetch failed (getaddrinfo ENOTFOUND api). The change may still');
+    const missing = await failWith(http({ status: 404, responseBody: '<!DOCTYPE html><html><body>404</body></html>' }));
+    expect(missing).toContain('Check the Store Hash');
+    expect(missing).not.toContain('<');
+    expect(await failWith(http({ status: 500, responseBody: { title: 'Oops.' } }))).toContain('Oops. The change may still');
+  });
+
+  it('never repeats a broken access token in the error', async () => {
+    const broken = { storeHash: 'abc', accessToken: 'tok\nen-secret' };
+    const error = await bigCommerceApiService.fetchOrderStatuses({ auth: broken }).then(() => '', (err: Error) => err.message);
+    expect(error).toContain('Access Token');
+    expect(error).not.toContain('secret');
+  });
+
+  it('keeps the reason of a refused connection', async () => {
+    const { bigcommerceAuth } = await import('../src/lib/common/auth');
+    mockHttpError({ status: 403, body: { title: 'platform limit exceeded' } });
+    const result = await Reflect.apply(bigcommerceAuth.validate ?? (() => undefined), bigcommerceAuth, [{ auth }]);
+    expect(result).toMatchObject({ valid: false, error: expect.stringContaining('platform limit exceeded') });
+  });
+
+  it('deleting a product that is already gone succeeds, a missing store does not', async () => {
+    mockHttpError({ status: 404, body: { title: 'Not found' } });
+    await expect(bigCommerceApiService.deleteProduct({ auth, productId: 4 })).resolves.toBeUndefined();
+    mockHttpError({ status: 404, body: '<html>404</html>' });
+    await expect(bigCommerceApiService.deleteProduct({ auth, productId: 4 })).rejects.toThrow('Store Hash');
+  });
+
+  it('update a product sends only the filled fields', async () => {
+    const { updateAProduct } = await import('../src/lib/actions/update-a-product');
+    const spy = mockResponse({ status: 200, body: { data: { id: 4 } } });
+    await runAction({ action: updateAProduct, propsValue: { productId: '4', name: '', sku: undefined, price: 0, brand_id: null } });
+    expect(spy.mock.calls[0][0]).toMatchObject({ method: HttpMethod.PUT });
+    expect(spy.mock.calls[0][0].body).toEqual({ price: 0 });
+  });
+
+  it('accepts the permanent URL of a second storefront', () => {
+    expect(normalizeStoreHash('https://store-abcd1234-2.mybigcommerce.com')).toBe('abcd1234');
+  });
+});
+
+describe('customer dropdown', () => {
+  const load = async () => {
+    const { customerDropdown } = await import('../src/lib/common/props');
+    return Reflect.apply(customerDropdown({ required: true }).options, undefined, [{ auth: { props: auth } }]);
+  };
+  const page = ({ id, total }: { id: number; total: number }) => ({
+    status: 200, headers: {}, body: { data: [{ id, first_name: 'A', last_name: String(id), email: `${id}@b.co` }], meta: { pagination: { total_pages: total } } },
+  });
+
+  it('loads every page in order and says when customers are missing', async () => {
+    const spy = vi.spyOn(httpClient, 'sendRequest').mockImplementation(async ({ queryParams }) => page({ id: Number(queryParams?.['page']), total: 7 }));
+    const all = await load();
+    expect(all.options.map((option: { value: number }) => option.value)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(all.options[0].label).toBe('A 1 (1@b.co)');
+    expect(all.placeholder).toBeUndefined();
+    spy.mockImplementation(async ({ queryParams }) => page({ id: Number(queryParams?.['page']), total: 25 }));
+    expect((await load()).placeholder).toContain('Showing 20 customers');
+  });
+
+  it('keeps the loaded pages when one fails', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockImplementation(async ({ queryParams }) => {
+      if (queryParams?.['page'] === '2') throw http429();
+      return page({ id: Number(queryParams?.['page']), total: 3 });
+    });
+    const result = await load();
+    expect(result.options.map((option: { value: number }) => option.value)).toEqual([1, 3]);
+    expect(result.placeholder).toContain('not all of them');
+  });
+
+  function http429() {
+    return new HttpError(undefined, { status: 429, responseBody: { title: 'slow down' } });
+  }
 });

@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { bigcommerceAuth } from '../common/auth';
 import { blogPostOutputSchema } from '../common/schemas';
-import { runCreateBlogPost } from '../common/shared-runs';
+import { parseTags, runCreateBlogPost } from '../common/shared-runs';
 
 export const createBlogPost = createAction({
   auth: bigcommerceAuth,
@@ -67,7 +67,6 @@ export const createBlogPost = createAction({
     }),
   },
   async run(context) {
-    const { tags } = context.propsValue;
     return await runCreateBlogPost({
       auth: context.auth.props,
       input: {
@@ -78,9 +77,7 @@ export const createBlogPost = createAction({
         published_date: context.propsValue.published_date,
         meta_description: context.propsValue.meta_description,
         meta_keywords: context.propsValue.meta_keywords,
-        tags: Array.isArray(tags)
-          ? tags.map((tag) => String(tag).trim()).filter((tag) => tag !== '')
-          : undefined,
+        tags: parseTags(context.propsValue.tags),
         is_published: context.propsValue.is_published,
       },
     });

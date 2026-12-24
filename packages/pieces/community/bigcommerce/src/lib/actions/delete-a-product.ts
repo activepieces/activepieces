@@ -2,6 +2,7 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import { bigcommerceAuth } from '../common/auth';
 import { bigCommerceApiService } from '../common/requests';
 import { deleteProductOutputSchema } from '../common/schemas';
+import { parsePositiveIntId } from '../common/shared-runs';
 
 export const deleteAProduct = createAction({
   auth: bigcommerceAuth,
@@ -12,7 +13,7 @@ export const deleteAProduct = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Permanently deletes a catalog product from a BigCommerce store by its productId. Use to remove an item from the store. This is destructive and cannot be undone. Returns { deleted: true, id } on success. Idempotent: deleting an id that no longer exists also succeeds (BigCommerce returns 204).',
+      'Permanently deletes a catalog product from a BigCommerce store by its productId. Use to remove an item from the store. This is destructive and cannot be undone. Returns { deleted: true, id } on success. Idempotent: deleting an id that no longer exists also succeeds.',
     idempotent: true,
   },
   outputSchema: deleteProductOutputSchema,
@@ -24,11 +25,11 @@ export const deleteAProduct = createAction({
     }),
   },
   async run(context) {
-    const productId = context.propsValue.productId.trim();
+    const productId = parsePositiveIntId({ value: context.propsValue.productId, field: 'Product ID' });
     await bigCommerceApiService.deleteProduct({
       auth: context.auth.props,
       productId,
     });
-    return { deleted: true, id: productId };
+    return { deleted: true, id: String(productId) };
   },
 });

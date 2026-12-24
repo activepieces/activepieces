@@ -12,7 +12,7 @@ export const createBlogPostAi = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      "Creates a blog post in a BigCommerce store's blog and returns the created post. Requires title, body (HTML allowed) and is_published ('yes' publishes now, 'no' saves a draft). Optional: author, url (path such as /blog/my-post/), published_date as ISO 8601, meta_description, meta_keywords, and tags as a comma-separated list. Not idempotent: each call creates a new post.",
+      "Creates a blog post in a BigCommerce store's blog and returns the created post. Requires title, body (HTML allowed) and is_published ('yes' publishes now, 'no' saves a draft). Optional: author, url (path such as /blog/my-post/), published_date as ISO 8601 (UTC when it has no offset), meta_description, meta_keywords, and tags as a comma-separated list. Not idempotent: each call creates a new post.",
     idempotent: false,
   },
   outputSchema: blogPostOutputSchema,

@@ -1,7 +1,7 @@
 export function normalizeStoreHash(storeHash: string): string {
   const trimmed = storeHash.trim();
   const fromApiPath = /\/stores\/([^/?#]+)/i.exec(trimmed);
-  const fromStoreUrl = /^(?:https?:\/\/)?store-([^./]+)\.mybigcommerce\.com/i.exec(trimmed);
+  const fromStoreUrl = /^(?:https?:\/\/)?store-([^./-]+)(?:-\d+)?\.mybigcommerce\.com/i.exec(trimmed);
   const candidate = (fromApiPath?.[1] ?? fromStoreUrl?.[1] ?? trimmed).replace(/\/+$/, '');
   if (!/^[a-z0-9]+$/i.test(candidate)) {
     throw new Error(

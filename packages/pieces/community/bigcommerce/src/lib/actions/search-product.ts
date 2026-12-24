@@ -26,7 +26,7 @@ export const searchProduct = createAction({
     }),
     sku: Property.ShortText({
       displayName: 'SKU',
-      description: 'Product SKU to search for',
+      description: 'Main product SKU. Variant SKUs are not searched.',
       required: false,
     }),
     type: Property.StaticDropdown({

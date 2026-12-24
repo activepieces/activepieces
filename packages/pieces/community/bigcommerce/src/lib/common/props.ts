@@ -4,28 +4,30 @@ import { bigCommerceApiService, BigCommerceRecord } from './requests';
 import { bigcommerceAuth } from './auth';
 
 const MAX_DROPDOWN_PAGES = 20;
+const PARALLEL_PAGES = 5;
 
 async function loadCustomerOptions({
   auth,
 }: {
   auth: { storeHash: string; accessToken: string };
 }) {
-  const options: { label: string; value: number }[] = [];
-  let page = 1;
-  let totalPages = 1;
-  do {
-    const response = await bigCommerceApiService.fetchCustomers({
-      auth,
-      query: { limit: MAX_PAGE_SIZE, page, sort: 'last_name:asc' },
-    });
-    for (const user of response.data) {
-      const option = toCustomerOption(user);
-      if (option) options.push(option);
+  const loadPage = (page: number) =>
+    bigCommerceApiService.fetchCustomers({ auth, query: { limit: MAX_PAGE_SIZE, page, sort: 'last_name:asc' } });
+  const first = await loadPage(1);
+  const totalPages = first.meta?.pagination?.total_pages ?? 1;
+  const customers = [...first.data];
+  let isComplete = totalPages <= MAX_DROPDOWN_PAGES;
+  const lastPage = Math.min(totalPages, MAX_DROPDOWN_PAGES);
+  for (let start = 2; start <= lastPage; start += PARALLEL_PAGES) {
+    const pages = Array.from({ length: Math.min(PARALLEL_PAGES, lastPage - start + 1) }, (_, index) => start + index);
+    const results = await Promise.allSettled(pages.map(loadPage));
+    for (const result of results) {
+      if (result.status === 'fulfilled') customers.push(...result.value.data);
+      else isComplete = false;
     }
-    totalPages = response.meta?.pagination?.total_pages ?? 1;
-    page += 1;
-  } while (page <= totalPages && page <= MAX_DROPDOWN_PAGES);
-  return { options, truncated: totalPages > MAX_DROPDOWN_PAGES };
+  }
+  const options = customers.map(toCustomerOption).filter((option) => option !== null);
+  return { options, truncated: !isComplete };
 }
 
 function toCustomerOption(user: BigCommerceRecord): { label: string; value: number } | null {
@@ -54,7 +56,7 @@ async function customerOptions({
       disabled: false,
       options,
       placeholder: truncated
-        ? `Showing the first ${options.length} customers. Use Search Customer to find others by email.`
+        ? `Showing ${options.length} customers, not all of them. Use Search Customer to find others by email.`
         : undefined,
     };
   } catch (error) {

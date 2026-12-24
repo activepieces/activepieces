@@ -1,6 +1,8 @@
 import { HttpError, HttpMethod, httpClient } from '@activepieces/pieces-common';
 import { bigCommerceAuth, GET_BASE_URL } from './constants';
 
+const REQUEST_TIMEOUT_MS = 60_000;
+
 async function fireHttpRequest<T>({
   method,
   path,
@@ -17,6 +19,10 @@ async function fireHttpRequest<T>({
   filter?: boolean;
 }): Promise<T | undefined> {
   const baseUrl = GET_BASE_URL(auth.storeHash);
+  const accessToken = auth.accessToken.trim();
+  if (accessToken === '' || /[^\x21-\x7e]/.test(accessToken)) {
+    throw new Error('The BigCommerce Access Token is empty or holds a space, line break or special character. Copy it again and reconnect.');
+  }
 
   const cleanBody =
     filter && body
@@ -30,20 +36,29 @@ async function fireHttpRequest<T>({
       method,
       url: `${baseUrl}${path}`,
       headers: {
-        'X-Auth-Token': auth.accessToken.trim(),
+        'X-Auth-Token': accessToken,
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
       queryParams: queryParams && Object.keys(queryParams).length > 0 ? queryParams : undefined,
       body: cleanBody,
+      timeout: REQUEST_TIMEOUT_MS,
     });
     if (res.status === 204 || isEmptyBody(res.body)) {
       return undefined;
+    }
+    if (res.status === 207 && isRecord(res.body)) {
+      return { ...res.body, partial_failure: partialFailureText(res.body) };
     }
     return res.body;
   } catch (err) {
     throw toBigCommerceError({ err, method, path });
   }
+}
+
+function partialFailureText(body: Record<string, unknown>): string {
+  const reasons = [extractVendorMessage(body), extractVendorMessage(body['meta'])].filter((text) => text !== '');
+  return `BigCommerce saved the record but not all of its values${reasons.length > 0 ? `: ${reasons.join('; ')}` : '.'}`;
 }
 
 function isEmptyBody(body: unknown): boolean {
@@ -63,22 +78,46 @@ function toBigCommerceError({
   if (err instanceof HttpError) {
     const status = err.response.status;
     const responseBody = err.response.body;
-    const vendorMessage = extractVendorMessage(responseBody);
+    const vendorMessage = isMarkup(responseBody)
+      ? status === 404
+        ? 'no BigCommerce store answered for this Store Hash. Check the Store Hash in the connection'
+        : 'BigCommerce answered with a web page instead of data. Try again later'
+      : extractVendorMessage(responseBody);
+    const hint = method !== HttpMethod.GET && status >= 500 ? MAY_HAVE_APPLIED : '';
     return new BigCommerceError({
-      message: `BigCommerce ${operation} failed with status ${status}${vendorMessage ? `: ${vendorMessage}` : ''}`,
+      message: `BigCommerce ${operation} failed with status ${status}${vendorMessage ? `: ${withoutFinalStop(vendorMessage)}` : ''}${hint}`,
       status,
       responseBody,
     });
   }
-  const detail = err instanceof Error ? err.message : String(err);
+  const detail = networkErrorText(err);
   const mayHaveApplied = method !== HttpMethod.GET;
   return new BigCommerceError({
-    message: `BigCommerce ${operation} could not be completed: ${detail}${
-      mayHaveApplied ? '. The change may still have been applied, check the store before retrying.' : ''
-    }`,
+    message: `BigCommerce ${operation} could not be completed: ${withoutFinalStop(detail)}${mayHaveApplied ? MAY_HAVE_APPLIED : ''}`,
     status: 0,
     responseBody: undefined,
   });
+}
+
+function networkErrorText(err: unknown): string {
+  if (!(err instanceof Error)) return String(err);
+  if (err.name === 'AbortError' || err.name === 'TimeoutError') {
+    return `no answer within ${REQUEST_TIMEOUT_MS / 1000} seconds`;
+  }
+  const cause = err.cause;
+  if (!isRecord(cause)) return err.message;
+  const code = typeof cause['code'] === 'string' ? cause['code'] : '';
+  const causeMessage = typeof cause['message'] === 'string' ? cause['message'] : '';
+  const reason = causeMessage.includes(code) ? causeMessage : [code, causeMessage].filter((text) => text !== '').join(' ');
+  return reason === '' ? err.message : `${err.message} (${reason})`;
+}
+
+function withoutFinalStop(text: string): string {
+  return text.trim().replace(/\.+$/, '');
+}
+
+function isMarkup(body: unknown): boolean {
+  return typeof body === 'string' && /^\s*<(?:!doctype|html|head|body|\?xml)/i.test(body);
 }
 
 function extractVendorMessage(body: unknown): string {
@@ -96,6 +135,14 @@ function extractVendorMessage(body: unknown): string {
     const parts: string[] = [];
     if (typeof parsed['title'] === 'string') parts.push(parsed['title']);
     if (typeof parsed['message'] === 'string') parts.push(parsed['message']);
+    const details = parsed['details'];
+    if (typeof details === 'string') parts.push(details);
+    if (isRecord(details)) {
+      for (const [field, value] of Object.entries(details)) {
+        const text = typeof value === 'string' ? value : JSON.stringify(value);
+        parts.push(field === 'invalid_reason' ? text : `${field}: ${text}`);
+      }
+    }
     const errors = parsed['errors'];
     if (isRecord(errors)) {
       for (const [field, value] of Object.entries(errors)) {
@@ -147,6 +194,7 @@ export const bigCommerceApiService = {
       scope: string;
       destination: string;
       is_active: boolean;
+      headers?: Record<string, string>;
     };
   }) {
     const res = await fireHttpRequest<{ data: { id: number } }>({
@@ -160,6 +208,30 @@ export const bigCommerceApiService = {
     }
     return res.data;
   },
+  async updateWebhook({
+    auth,
+    webhookId,
+    payload,
+  }: {
+    auth: bigCommerceAuth;
+    webhookId: string | number;
+    payload: { is_active: boolean };
+  }): Promise<boolean> {
+    try {
+      await fireHttpRequest<unknown>({
+        auth,
+        path: `/v3/hooks/${encodeURIComponent(String(webhookId))}`,
+        method: HttpMethod.PUT,
+        body: payload,
+      });
+      return true;
+    } catch (err) {
+      if (err instanceof BigCommerceError && err.status === 404 && !isMarkup(err.responseBody)) {
+        return false;
+      }
+      throw err;
+    }
+  },
   async deleteWebhook({
     auth,
     webhookId,
@@ -167,12 +239,9 @@ export const bigCommerceApiService = {
     auth: bigCommerceAuth;
     webhookId: string | number;
   }): Promise<void> {
+    const path = `/v3/hooks/${encodeURIComponent(String(webhookId))}`;
     try {
-      await fireHttpRequest<unknown>({
-        auth,
-        path: `/v3/hooks/${encodeURIComponent(String(webhookId))}`,
-        method: HttpMethod.DELETE,
-      });
+      await deleteIfPresent({ auth, path });
     } catch (err) {
       if (err instanceof BigCommerceError && err.status === 404) {
         return;
@@ -261,6 +330,16 @@ export const bigCommerceApiService = {
       })) ?? emptyV3List<BigCommerceRecord>()
     );
   },
+  async fetchVariants({ auth, query }: { auth: bigCommerceAuth; query?: QueryInput }) {
+    return (
+      (await fireHttpRequest<V3List<BigCommerceRecord>>({
+        auth,
+        path: '/v3/catalog/variants',
+        method: HttpMethod.GET,
+        queryParams: buildQuery(query ?? {}),
+      })) ?? emptyV3List<BigCommerceRecord>()
+    );
+  },
   async fetchProduct({
     auth,
     productId,
@@ -281,7 +360,7 @@ export const bigCommerceApiService = {
     auth: bigCommerceAuth;
     payload: unknown;
   }) {
-    return await fireHttpRequest<{ data: BigCommerceRecord; meta?: unknown }>({
+    return await fireHttpRequest<{ data: BigCommerceRecord; meta?: unknown; partial_failure?: string }>({
       auth,
       path: '/v3/catalog/products',
       method: HttpMethod.POST,
@@ -313,11 +392,7 @@ export const bigCommerceApiService = {
     auth: bigCommerceAuth;
     productId: string | number;
   }): Promise<void> {
-    await fireHttpRequest<unknown>({
-      auth,
-      path: `/v3/catalog/products/${encodeURIComponent(String(productId))}`,
-      method: HttpMethod.DELETE,
-    });
+    await deleteIfPresent({ auth, path: `/v3/catalog/products/${encodeURIComponent(String(productId))}` });
   },
   async fetchBrands({
     auth,
@@ -440,6 +515,17 @@ export const bigCommerceApiService = {
   },
 };
 
+async function deleteIfPresent({ auth, path }: { auth: bigCommerceAuth; path: string }): Promise<void> {
+  try {
+    await fireHttpRequest<unknown>({ auth, path, method: HttpMethod.DELETE });
+  } catch (err) {
+    if (err instanceof BigCommerceError && err.status === 404 && !isMarkup(err.responseBody)) {
+      return;
+    }
+    throw err;
+  }
+}
+
 function filterNulls(obj: unknown): unknown {
   if (obj === null || obj === undefined) return undefined;
   if (typeof obj !== 'object') return obj;
@@ -472,7 +558,9 @@ export class BigCommerceError extends Error {
   }
 }
 
-export { buildQuery, extractVendorMessage, fireHttpRequest };
+const MAY_HAVE_APPLIED = '. The change may still have been applied, check the store before retrying.';
+
+export { buildQuery, extractVendorMessage };
 
 export type BigCommerceRecord = Record<string, unknown>;
 

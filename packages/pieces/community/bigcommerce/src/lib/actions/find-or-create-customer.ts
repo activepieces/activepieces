@@ -2,6 +2,7 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import { bigcommerceAuth } from '../common/auth';
 import { bigCommerceApiService } from '../common/requests';
 import { findOrCreateCustomerOutputSchema } from '../common/schemas';
+import { createOrFind, requiredText } from '../common/shared-runs';
 
 export const findOrCreateCustomer = createAction({
   auth: bigcommerceAuth,
@@ -49,30 +50,37 @@ export const findOrCreateCustomer = createAction({
     }),
   },
   async run(context) {
-    const email = context.propsValue.email.trim();
-    const response = await bigCommerceApiService.fetchCustomers({
-      auth: context.auth.props,
-      query: { 'email:in': email },
-    });
+    const email = requiredText({ value: context.propsValue.email, field: 'Email' });
+    const findByEmail = async () => {
+      const { data } = await bigCommerceApiService.fetchCustomers({
+        auth: context.auth.props,
+        query: { 'email:in': email },
+      });
+      return data;
+    };
 
-    if (response.data.length > 0) {
-      return { found: true, data: response.data };
+    const existing = await findByEmail();
+    if (existing.length > 0) {
+      return { found: true, data: existing };
     }
 
-    const newCustomer = await bigCommerceApiService.createCustomer({
-      auth: context.auth.props,
-      payload: [
-        {
-          email,
-          first_name: context.propsValue.first_name,
-          last_name: context.propsValue.last_name,
-          company: context.propsValue.company,
-          phone: context.propsValue.phone,
-          notes: context.propsValue.notes,
-        },
-      ],
-    });
+    const create = async () => {
+      const newCustomer = await bigCommerceApiService.createCustomer({
+        auth: context.auth.props,
+        payload: [
+          {
+            email,
+            first_name: context.propsValue.first_name,
+            last_name: context.propsValue.last_name,
+            company: context.propsValue.company,
+            phone: context.propsValue.phone,
+            notes: context.propsValue.notes,
+          },
+        ],
+      });
+      return { found: false as const, data: newCustomer.data };
+    };
 
-    return { found: false, data: newCustomer.data };
+    return await createOrFind({ create, find: findByEmail });
   },
 });

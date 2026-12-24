@@ -1,7 +1,7 @@
-import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
+import { createTrigger, TriggerStrategy, WebhookRenewStrategy } from '@activepieces/pieces-framework';
 import { bigcommerceAuth } from '../common/auth';
-import { dedupeWebhookEvent, disableWebhook, enableWebhook } from '../common/shared-runs';
-import { webhookEventOutputSchema } from '../common/schemas';
+import { disableWebhook, enableWebhook, receiveWebhookEvent, renewWebhook, WEBHOOK_RENEW_CRON } from '../common/shared-runs';
+import { orderStatusEventOutputSchema } from '../common/schemas';
 
 const TRIGGER_NAME = 'order status updated';
 const CACHE_KEY = `${TRIGGER_NAME}-trigger-store-key`;
@@ -13,10 +13,10 @@ export const orderStatusUpdated = createTrigger({
   name: 'orderStatusUpdated',
   classification: 'READ',
   displayName: 'Order Status Updated',
-  description: 'Triggers when an order status has changed. Repeated deliveries of the same event within 15 minutes are ignored. BigCommerce may deactivate the webhook after repeated failed deliveries; turn the flow off and on again to re-register it.',
+  description: 'Triggers when an order status has changed. It can take a minute to start after the flow is turned on.',
   aiMetadata: {
     description:
-      'Fires specifically when an order’s status changes in the BigCommerce store (e.g. moves to shipped or completed). Use this instead of Order Updated when you only care about status transitions. The event identifies the affected order. BigCommerce sends only the resource type and ID, not the full record. Repeated deliveries of the same event (same hash) within 15 minutes are ignored.',
+      'Fires specifically when an order’s status changes in the BigCommerce store (e.g. moves to shipped or completed). Use this instead of Order Updated when you only care about status transitions. The event identifies the affected order. BigCommerce sends the order ID and the previous and new status IDs, not the full record. Repeated deliveries of the same event are ignored.',
   },
   props: {},
   sampleData: {
@@ -28,12 +28,29 @@ export const orderStatusUpdated = createTrigger({
     data: {
       type: 'order',
       id: 2,
+      status: {
+        previous_status_id: 0,
+        new_status_id: 11,
+      },
     },
   },
-  outputSchema: webhookEventOutputSchema,
+  outputSchema: orderStatusEventOutputSchema,
   type: TriggerStrategy.WEBHOOK,
   async onEnable(context) {
     await enableWebhook({
+      auth: context.auth.props,
+      scope: TRIGGER_SCOPE,
+      webhookUrl: context.webhookUrl,
+      store: context.store,
+      cacheKey: CACHE_KEY,
+    });
+  },
+  renewConfiguration: {
+    strategy: WebhookRenewStrategy.CRON,
+    cronExpression: WEBHOOK_RENEW_CRON,
+  },
+  async onRenew(context) {
+    await renewWebhook({
       auth: context.auth.props,
       scope: TRIGGER_SCOPE,
       webhookUrl: context.webhookUrl,
@@ -49,10 +66,11 @@ export const orderStatusUpdated = createTrigger({
     });
   },
   async run(context) {
-    return await dedupeWebhookEvent({
+    return await receiveWebhookEvent({
       store: context.store,
+      cacheKey: CACHE_KEY,
       storeKey: SEEN_KEY,
-      body: context.payload.body,
+      payload: context.payload,
     });
   },
 });

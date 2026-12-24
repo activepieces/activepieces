@@ -1,7 +1,7 @@
-import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
+import { createTrigger, TriggerStrategy, WebhookRenewStrategy } from '@activepieces/pieces-framework';
 import { bigcommerceAuth } from '../common/auth';
-import { dedupeWebhookEvent, disableWebhook, enableWebhook } from '../common/shared-runs';
-import { webhookEventOutputSchema } from '../common/schemas';
+import { disableWebhook, enableWebhook, receiveWebhookEvent, renewWebhook, WEBHOOK_RENEW_CRON } from '../common/shared-runs';
+import { customerEventOutputSchema } from '../common/schemas';
 
 const TRIGGER_NAME = 'customer created';
 const CACHE_KEY = `${TRIGGER_NAME}-trigger-store-key`;
@@ -13,10 +13,10 @@ export const customerCreated = createTrigger({
   name: 'customerCreated',
   classification: 'READ',
   displayName: 'Customer Created',
-  description: 'Triggers when a new customer is created. Repeated deliveries of the same event within 15 minutes are ignored. BigCommerce may deactivate the webhook after repeated failed deliveries; turn the flow off and on again to re-register it.',
+  description: 'Triggers when a new customer is created. It can take a minute to start after the flow is turned on.',
   aiMetadata: {
     description:
-      'Fires when a new customer is created in the BigCommerce store. The event identifies the new customer. BigCommerce sends only the resource type and ID, not the full record. Repeated deliveries of the same event (same hash) within 15 minutes are ignored.',
+      'Fires when a new customer is created in the BigCommerce store. The event identifies the new customer. BigCommerce sends the customer ID and, when known, the channel IDs, not the full record. Repeated deliveries of the same event are ignored.',
   },
   props: {},
   sampleData: {
@@ -32,10 +32,23 @@ export const customerCreated = createTrigger({
       channel_ids: [1],
     },
   },
-  outputSchema: webhookEventOutputSchema,
+  outputSchema: customerEventOutputSchema,
   type: TriggerStrategy.WEBHOOK,
   async onEnable(context) {
     await enableWebhook({
+      auth: context.auth.props,
+      scope: TRIGGER_SCOPE,
+      webhookUrl: context.webhookUrl,
+      store: context.store,
+      cacheKey: CACHE_KEY,
+    });
+  },
+  renewConfiguration: {
+    strategy: WebhookRenewStrategy.CRON,
+    cronExpression: WEBHOOK_RENEW_CRON,
+  },
+  async onRenew(context) {
+    await renewWebhook({
       auth: context.auth.props,
       scope: TRIGGER_SCOPE,
       webhookUrl: context.webhookUrl,
@@ -51,10 +64,11 @@ export const customerCreated = createTrigger({
     });
   },
   async run(context) {
-    return await dedupeWebhookEvent({
+    return await receiveWebhookEvent({
       store: context.store,
+      cacheKey: CACHE_KEY,
       storeKey: SEEN_KEY,
-      body: context.payload.body,
+      payload: context.payload,
     });
   },
 });

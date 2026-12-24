@@ -10,11 +10,11 @@ export const searchCustomer = createAction({
   name: 'searchCustomer',
   classification: 'SEARCH',
   displayName: 'Search Customer',
-  description: 'Searches for registered customers by email, phone or name',
+  description: 'Searches customers by email, phone or name. With every filter empty it lists all customers.',
   audience: 'both',
   aiMetadata: {
     description:
-      'Searches registered customers in a BigCommerce store. email and phone match exactly; name matches any customer whose first or last name contains the text. With no filters it returns all customers. Returns { data, meta.pagination }; limit (1-250, default 50) and page (from 1) control paging. Use to find a customer id or check whether a customer exists before creating one. Read-only.',
+      'Searches registered customers in a BigCommerce store. email and phone match exactly; name matches any customer whose first or last name contains the text (a comma separates several names). With no filters it returns all customers. Returns { data, meta.pagination }; limit (1-250, default 50) and page (from 1) control paging. Use to find a customer id or check whether a customer exists before creating one. Read-only.',
     idempotent: true,
   },
   outputSchema: customerListOutputSchema,
@@ -31,7 +31,7 @@ export const searchCustomer = createAction({
     }),
     name: Property.ShortText({
       displayName: 'Name',
-      description: 'Partial search: matches customers whose first or last name contains this text',
+      description: 'Text in the first or last name. A comma separates several names.',
       required: false,
     }),
     ...pagingProps,

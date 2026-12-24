@@ -18,6 +18,8 @@ const paginationField: OutputSchemaField = {
   ],
 };
 
+const partialFailureField: OutputSchemaField = { key: 'partial_failure', label: 'Values Not Saved' };
+
 const customerFields: OutputSchemaField[] = [
   { key: 'id', label: 'Customer ID' },
   { key: 'email', label: 'Email', format: 'email' },
@@ -89,9 +91,9 @@ const orderFields: OutputSchemaField[] = [
   { key: 'custom_status', label: 'Custom Status' },
   { key: 'payment_status', label: 'Payment Status' },
   { key: 'payment_method', label: 'Payment Method' },
-  { key: 'subtotal_inc_tax', label: 'Subtotal (inc. Tax)', format: 'number' },
-  { key: 'total_ex_tax', label: 'Total (ex. Tax)', format: 'number' },
-  { key: 'total_inc_tax', label: 'Total (inc. Tax)', format: 'number' },
+  { key: 'subtotal_inc_tax', label: 'Subtotal (inc. Tax)' },
+  { key: 'total_ex_tax', label: 'Total (ex. Tax)' },
+  { key: 'total_inc_tax', label: 'Total (inc. Tax)' },
   { key: 'currency_code', label: 'Currency Code' },
   { key: 'items_total', label: 'Items Total', format: 'number' },
   { key: 'date_created', label: 'Date Created' },
@@ -127,9 +129,9 @@ const orderProductFields: OutputSchemaField[] = [
   { key: 'name', label: 'Name' },
   { key: 'sku', label: 'SKU' },
   { key: 'quantity', label: 'Quantity', format: 'number' },
-  { key: 'base_price', label: 'Base Price', format: 'number' },
-  { key: 'price_inc_tax', label: 'Price (inc. Tax)', format: 'number' },
-  { key: 'total_inc_tax', label: 'Total (inc. Tax)', format: 'number' },
+  { key: 'base_price', label: 'Base Price' },
+  { key: 'price_inc_tax', label: 'Price (inc. Tax)' },
+  { key: 'total_inc_tax', label: 'Total (inc. Tax)' },
   { key: 'quantity_shipped', label: 'Quantity Shipped', format: 'number' },
 ];
 
@@ -151,7 +153,15 @@ const blogPostFields: OutputSchemaField[] = [
   { key: 'author', label: 'Author' },
   { key: 'tags', label: 'Tags' },
   { key: 'is_published', label: 'Published', format: 'boolean' },
-  { key: 'published_date', label: 'Published Date' },
+  { key: 'published_date_iso8601', label: 'Published Date (ISO 8601)', format: 'datetime' },
+  {
+    key: 'published_date',
+    label: 'Published Date',
+    children: [
+      { key: 'date', label: 'Date' },
+      { key: 'timezone', label: 'Time Zone' },
+    ],
+  },
   { key: 'meta_description', label: 'Meta Description' },
   { key: 'meta_keywords', label: 'Meta Keywords' },
 ];
@@ -188,12 +198,6 @@ function v3CreatedListSchema({
   };
 }
 
-function v3SingleSchema({ key, label, fields }: { key: string; label: string; fields: OutputSchemaField[] }): OutputSchema {
-  return {
-    fields: [{ key, label, value: 'data', children: fields }],
-  };
-}
-
 function arraySchema({
   key,
   label,
@@ -216,11 +220,13 @@ function findOrCreateSchema({
   fields,
   dataIsList,
   description,
+  extra = [],
 }: {
   label: string;
   fields: OutputSchemaField[];
   dataIsList: boolean;
   description?: string;
+  extra?: OutputSchemaField[];
 }): OutputSchema {
   return {
     fields: [
@@ -228,25 +234,33 @@ function findOrCreateSchema({
       dataIsList
         ? { key: 'data', label, description, listItems: fields }
         : { key: 'data', label, description },
+      ...extra,
     ],
   };
 }
 
 const customerListOutputSchema = v3ListSchema({ key: 'customers', label: 'Customers', fields: customerFields, labelKey: 'email' });
 const createdCustomerListOutputSchema = v3CreatedListSchema({ key: 'customers', label: 'Customers', fields: customerFields, labelKey: 'email' });
-const createdAddressListOutputSchema = v3CreatedListSchema({ key: 'addresses', label: 'Addresses', fields: addressFields, labelKey: 'address1' });
+const createdAddressListOutputSchema: OutputSchema = {
+  fields: [
+    { key: 'addresses', label: 'Addresses', value: 'data', labelKey: 'address1', listItems: addressFields },
+    { key: 'already_existed', label: 'Already Existed', format: 'boolean' },
+  ],
+};
 const addressListOutputSchema = v3ListSchema({ key: 'addresses', label: 'Addresses', fields: addressFields, labelKey: 'address1' });
 const productListOutputSchema = v3ListSchema({ key: 'products', label: 'Products', fields: productFields, labelKey: 'name' });
 const categoryListOutputSchema = v3ListSchema({ key: 'categories', label: 'Categories', fields: categoryFields, labelKey: 'name' });
 const brandListOutputSchema = v3ListSchema({ key: 'brands', label: 'Brands', fields: brandFields, labelKey: 'name' });
-const productOutputSchema = v3SingleSchema({ key: 'product', label: 'Product', fields: productFields });
+const productOutputSchema: OutputSchema = {
+  fields: [{ key: 'product', label: 'Product', value: 'data', children: productFields }, partialFailureField],
+};
 const getProductOutputSchema: OutputSchema = { fields: productFields };
 const getCustomerOutputSchema: OutputSchema = { fields: customerFields };
 const orderOutputSchema: OutputSchema = { fields: orderFields };
 const orderListOutputSchema = arraySchema({ key: 'orders', label: 'Orders', fields: orderFields, itemLabel: 'Order {id}' });
 const orderProductListOutputSchema = arraySchema({ key: 'line_items', label: 'Line Items', fields: orderProductFields, itemLabel: '{name}' });
 const orderStatusListOutputSchema = arraySchema({ key: 'statuses', label: 'Order Statuses', fields: orderStatusFields, itemLabel: '{id} {name}' });
-const blogPostOutputSchema: OutputSchema = { fields: blogPostFields };
+const blogPostOutputSchema: OutputSchema = { fields: [...blogPostFields, partialFailureField] };
 const deleteProductOutputSchema: OutputSchema = {
   fields: [
     { key: 'deleted', label: 'Deleted', format: 'boolean' },
@@ -255,6 +269,7 @@ const deleteProductOutputSchema: OutputSchema = {
 };
 const findOrCreateCustomerOutputSchema = findOrCreateSchema({ label: 'Customers', fields: customerFields, dataIsList: true });
 const findOrCreateProductOutputSchema = findOrCreateSchema({
+  extra: [partialFailureField],
   label: 'Product',
   fields: productFields,
   dataIsList: false,
@@ -267,45 +282,63 @@ const findOrCreateAddressOutputSchema = findOrCreateSchema({
   description: 'The matching existing address. When a new address was created, this is a list holding the created address (an object or a list, so the inner fields are shown as-is).',
 });
 
-const webhookEventOutputSchema: OutputSchema = {
-  fields: [
-    { key: 'scope', label: 'Event Scope' },
-    { key: 'store_id', label: 'Store ID' },
-    { key: 'producer', label: 'Producer' },
-    { key: 'hash', label: 'Event Hash' },
-    { key: 'created_at', label: 'Created At (Unix Seconds)', format: 'number' },
-    {
-      key: 'data',
-      label: 'Data',
-      children: [
-        { key: 'type', label: 'Resource Type' },
-        { key: 'id', label: 'Resource ID' },
-      ],
-    },
-  ],
-};
+function webhookEventSchema({ idLabel, extra = [] }: { idLabel: string; extra?: OutputSchemaField[] }): OutputSchema {
+  return {
+    fields: [
+      { key: 'scope', label: 'Event Scope' },
+      { key: 'store_id', label: 'Store ID' },
+      { key: 'producer', label: 'Producer' },
+      { key: 'hash', label: 'Event Hash' },
+      { key: 'created_at', label: 'Created At (Unix Seconds)', format: 'number' },
+      {
+        key: 'data',
+        label: 'Data',
+        children: [{ key: 'type', label: 'Resource Type' }, { key: 'id', label: idLabel }, ...extra],
+      },
+    ],
+  };
+}
 
-const customerAddressEventOutputSchema: OutputSchema = {
-  fields: [
-    { key: 'scope', label: 'Event Scope' },
-    { key: 'store_id', label: 'Store ID' },
-    { key: 'producer', label: 'Producer' },
-    { key: 'hash', label: 'Event Hash' },
-    { key: 'created_at', label: 'Created At (Unix Seconds)', format: 'number' },
+const webhookEventOutputSchema = webhookEventSchema({ idLabel: 'Resource ID' });
+const customerEventOutputSchema = webhookEventSchema({
+  idLabel: 'Customer ID',
+  extra: [
+    { key: 'origin_channel_id', label: 'Origin Channel ID' },
+    { key: 'channel_ids', label: 'Channel IDs' },
+  ],
+});
+const orderStatusEventOutputSchema = webhookEventSchema({
+  idLabel: 'Order ID',
+  extra: [
     {
-      key: 'data',
-      label: 'Data',
+      key: 'status',
+      label: 'Status',
       children: [
-        { key: 'type', label: 'Resource Type' },
-        { key: 'id', label: 'Address ID' },
-        { key: 'address', label: 'Address', children: [{ key: 'customer_id', label: 'Customer ID' }] },
+        { key: 'previous_status_id', label: 'Previous Status ID' },
+        { key: 'new_status_id', label: 'New Status ID' },
       ],
     },
   ],
-};
+});
+const shipmentEventOutputSchema = webhookEventSchema({
+  idLabel: 'Shipment ID',
+  extra: [{ key: 'orderId', label: 'Order ID' }],
+});
+const abandonedCartEventOutputSchema = webhookEventSchema({
+  idLabel: 'Cart ID',
+  extra: [{ key: 'token', label: 'Abandoned Cart Token' }],
+});
+const customerAddressEventOutputSchema = webhookEventSchema({
+  idLabel: 'Address ID',
+  extra: [{ key: 'address', label: 'Address', children: [{ key: 'customer_id', label: 'Customer ID' }] }],
+});
 
 export {
+  abandonedCartEventOutputSchema,
   customerAddressEventOutputSchema,
+  customerEventOutputSchema,
+  orderStatusEventOutputSchema,
+  shipmentEventOutputSchema,
   customerListOutputSchema,
   createdCustomerListOutputSchema,
   createdAddressListOutputSchema,

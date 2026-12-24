@@ -15,7 +15,7 @@ export const listCategories = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Lists product categories from a BigCommerce store, optionally filtered by exact name. Returns { data, meta.pagination }; limit (1-250, default 50) and page (from 1) control paging, and meta.pagination.total_pages tells you whether more pages exist. Use to find category ids before assigning products. Read-only.',
+      'Lists product categories from a BigCommerce store, optionally filtered by exact name. Returns { data, meta.pagination }; limit (1-250, default 50) and page (from 1) control paging, and meta.pagination.total_pages tells you whether more pages exist. Use to find the category_ids that Create a Product takes. Read-only.',
     idempotent: true,
   },
   outputSchema: categoryListOutputSchema,

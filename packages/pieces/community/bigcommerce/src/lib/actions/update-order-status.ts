@@ -9,7 +9,7 @@ export const updateOrderStatus = createAction({
   name: 'updateOrderStatus',
   classification: 'WRITE',
   displayName: 'Update Order Status',
-  description: 'Changes the status of an order',
+  description: 'Changes the status of an order. BigCommerce may email the customer about it.',
   audience: 'both',
   aiMetadata: {
     description:

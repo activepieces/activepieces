@@ -1,18 +1,20 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { bigcommerceAuth } from '../common/auth';
-import { bigCommerceApiService } from '../common/requests';
+import { bigCommerceAuth } from '../common/constants';
+import { bigCommerceApiService, BigCommerceRecord } from '../common/requests';
 import { findOrCreateProductOutputSchema } from '../common/schemas';
+import { createOrFind, parseIdList, requiredText } from '../common/shared-runs';
 
 export const findOrCreateProduct = createAction({
   auth: bigcommerceAuth,
   name: 'findOrCreateProduct',
   classification: 'WRITE',
   displayName: 'Find or Create Product',
-  description: 'Finds or creates a product',
+  description: 'Finds a product by SKU, then by exact name, or creates it',
   audience: 'both',
   aiMetadata: {
     description:
-      'Looks up a catalog product by SKU (when given), then by exact name, and returns the match if found, otherwise creates a new product from the supplied details (type, weight, and price required). Use instead of Create a Product when the item may already exist, to avoid duplicates. Idempotent: repeated calls match the same existing product by name rather than creating duplicates. When found, data is a list of matching products; when created, data is the new product object.',
+      'Looks up a catalog product by SKU (when given, variant SKUs included), then by exact name even if that product has another SKU, and returns the match if found, otherwise creates a new product from the supplied details (type, weight, and price required). Use instead of Create a Product when the item may already exist, to avoid duplicates. Idempotent: repeated calls match the same existing product by name rather than creating duplicates. When found, data is a list of matching products; when created, data is the new product object.',
     idempotent: true,
   },
   outputSchema: findOrCreateProductOutputSchema,
@@ -48,7 +50,7 @@ export const findOrCreateProduct = createAction({
     }),
     sku: Property.ShortText({
       displayName: 'SKU',
-      description: 'Product SKU. When given, an existing product with this SKU is found first.',
+      description: 'Matched first, variants included. If no SKU matches, the name is matched.',
       required: false,
     }),
     description: Property.LongText({
@@ -60,41 +62,61 @@ export const findOrCreateProduct = createAction({
       description: 'Brand ID',
       required: false,
     }),
+    category_ids: Property.ShortText({
+      displayName: 'Category IDs',
+      description: 'Comma-separated IDs. Required by stores on the new (V2) product experience.',
+      placeholder: '12, 15',
+      required: false,
+    }),
   },
   async run(context) {
+    const auth = context.auth.props;
+    const name = requiredText({ value: context.propsValue.name, field: 'Product Name' });
     const sku = context.propsValue.sku?.trim();
-    if (sku) {
-      const bySku = await bigCommerceApiService.fetchProducts({
-        auth: context.auth.props,
-        query: { sku },
+    const categories = parseIdList({ value: context.propsValue.category_ids, field: 'Category IDs' });
+    const find = async () => {
+      const bySku = sku ? await findProductsBySku({ auth, sku }) : [];
+      if (bySku.length > 0) return bySku;
+      const { data } = await bigCommerceApiService.fetchProducts({ auth, query: { name } });
+      return data;
+    };
+
+    const existing = await find();
+    if (existing.length > 0) {
+      return { found: true, data: existing };
+    }
+
+    const create = async () => {
+      const newProduct = await bigCommerceApiService.createProduct({
+        auth,
+        payload: {
+          name,
+          type: context.propsValue.type,
+          sku: sku || undefined,
+          description: context.propsValue.description,
+          weight: context.propsValue.weight,
+          price: context.propsValue.price,
+          brand_id: context.propsValue.brand_id,
+          categories: categories.length > 0 ? categories : undefined,
+        },
       });
-      if (bySku.data.length > 0) {
-        return { found: true, data: bySku.data };
-      }
-    }
+      return {
+        found: false as const,
+        data: newProduct?.data,
+        ...(newProduct?.partial_failure ? { partial_failure: newProduct.partial_failure } : {}),
+      };
+    };
 
-    const response = await bigCommerceApiService.fetchProducts({
-      auth: context.auth.props,
-      query: { name: context.propsValue.name },
-    });
-
-    if (response.data.length > 0) {
-      return { found: true, data: response.data };
-    }
-
-    const newProduct = await bigCommerceApiService.createProduct({
-      auth: context.auth.props,
-      payload: {
-        name: context.propsValue.name,
-        type: context.propsValue.type,
-        sku: context.propsValue.sku,
-        description: context.propsValue.description,
-        weight: context.propsValue.weight,
-        price: context.propsValue.price,
-        brand_id: context.propsValue.brand_id,
-      },
-    });
-
-    return { found: false, data: newProduct?.data };
+    return await createOrFind({ create, find });
   },
 });
+
+async function findProductsBySku({ auth, sku }: { auth: bigCommerceAuth; sku: string }): Promise<BigCommerceRecord[]> {
+  const products = await bigCommerceApiService.fetchProducts({ auth, query: { sku } });
+  if (products.data.length > 0) return products.data;
+  const variants = await bigCommerceApiService.fetchVariants({ auth, query: { sku } });
+  const productIds = variants.data.map((variant) => variant['product_id']).filter((id) => typeof id === 'number');
+  if (productIds.length === 0) return [];
+  const owners = await bigCommerceApiService.fetchProducts({ auth, query: { 'id:in': productIds.join(',') } });
+  return owners.data;
+}

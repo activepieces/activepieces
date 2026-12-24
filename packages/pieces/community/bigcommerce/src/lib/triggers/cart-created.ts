@@ -1,6 +1,6 @@
-import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
+import { createTrigger, TriggerStrategy, WebhookRenewStrategy } from '@activepieces/pieces-framework';
 import { bigcommerceAuth } from '../common/auth';
-import { dedupeWebhookEvent, disableWebhook, enableWebhook } from '../common/shared-runs';
+import { disableWebhook, enableWebhook, receiveWebhookEvent, renewWebhook, WEBHOOK_RENEW_CRON } from '../common/shared-runs';
 import { webhookEventOutputSchema } from '../common/schemas';
 
 const TRIGGER_NAME = 'cart created';
@@ -13,10 +13,10 @@ export const cartCreated = createTrigger({
   name: 'cartCreated',
   classification: 'READ',
   displayName: 'Cart Created',
-  description: 'Triggers when a new cart is created. Repeated deliveries of the same event within 15 minutes are ignored. BigCommerce may deactivate the webhook after repeated failed deliveries; turn the flow off and on again to re-register it.',
+  description: 'Triggers when a new cart is created. It can take a minute to start after the flow is turned on.',
   aiMetadata: {
     description:
-      'Fires when a new shopping cart is created in the BigCommerce store (a shopper adds the first item to a fresh cart). The event identifies the new cart. BigCommerce sends only the resource type and ID, not the full record. Repeated deliveries of the same event (same hash) within 15 minutes are ignored.',
+      'Fires when a new shopping cart is created in the BigCommerce store (a shopper adds the first item to a fresh cart). The event identifies the new cart. BigCommerce sends only the resource type and ID, not the full record. Repeated deliveries of the same event are ignored.',
   },
   props: {},
   sampleData: {
@@ -41,6 +41,19 @@ export const cartCreated = createTrigger({
       cacheKey: CACHE_KEY,
     });
   },
+  renewConfiguration: {
+    strategy: WebhookRenewStrategy.CRON,
+    cronExpression: WEBHOOK_RENEW_CRON,
+  },
+  async onRenew(context) {
+    await renewWebhook({
+      auth: context.auth.props,
+      scope: TRIGGER_SCOPE,
+      webhookUrl: context.webhookUrl,
+      store: context.store,
+      cacheKey: CACHE_KEY,
+    });
+  },
   async onDisable(context) {
     await disableWebhook({
       auth: context.auth.props,
@@ -49,10 +62,11 @@ export const cartCreated = createTrigger({
     });
   },
   async run(context) {
-    return await dedupeWebhookEvent({
+    return await receiveWebhookEvent({
       store: context.store,
+      cacheKey: CACHE_KEY,
       storeKey: SEEN_KEY,
-      body: context.payload.body,
+      payload: context.payload,
     });
   },
 });

@@ -25,7 +25,7 @@ export const searchCustomerAddressAi = createAction({
     }),
     name: Property.ShortText({
       displayName: 'Name',
-      description: 'Name on the address to search for (exact match)',
+      description: 'Full name on the address, exact match. A comma separates several names.',
       required: false,
     }),
     ...pagingProps,

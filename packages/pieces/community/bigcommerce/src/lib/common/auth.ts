@@ -23,7 +23,7 @@ export const bigcommerceAuth = PieceAuth.CustomAuth({
       description: 'Your BigCommerce store hash (e.g., abcd1234). You can also paste the full API Path.',
       required: true,
     }),
-    accessToken: Property.ShortText({
+    accessToken: PieceAuth.SecretText({
       displayName: 'Access Token',
       description: 'Your BigCommerce API access token',
       required: true,
@@ -41,8 +41,7 @@ export const bigcommerceAuth = PieceAuth.CustomAuth({
       if (error instanceof BigCommerceError && (error.status === 401 || error.status === 403)) {
         return {
           valid: false,
-          error:
-            'Invalid credentials: BigCommerce rejected the Access Token for this Store Hash, or the token is missing the Products read scope.',
+          error: `BigCommerce refused the connection (${error.message}). Check the Access Token, the Store Hash and the Products read scope.`,
         };
       }
       return {

@@ -46,7 +46,7 @@ export const bigcommerce = createPiece({
   auth: bigcommerceAuth,
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/bigcommerce.png',
-  authors: ['gs03-dev', 'sanket-a11y', 'Angelebeats'],
+  authors: ['gs03-dev', 'sanket-a11y', 'Angelebeats', 'OdaiAhmed99'],
   actions: [
     createCustomer,
     createAProduct,

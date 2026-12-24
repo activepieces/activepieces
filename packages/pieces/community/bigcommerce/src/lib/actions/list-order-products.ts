@@ -8,7 +8,7 @@ import { parsePositiveIntId, validatePaging } from '../common/shared-runs';
 export const listOrderProducts = createAction({
   auth: bigcommerceAuth,
   name: 'listOrderProducts',
-  classification: 'READ',
+  classification: 'SEARCH',
   displayName: 'List Order Products',
   description: 'Lists the line items (products) of an order',
   audience: 'both',

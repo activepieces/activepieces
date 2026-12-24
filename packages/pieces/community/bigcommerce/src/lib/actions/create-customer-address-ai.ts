@@ -13,8 +13,8 @@ export const createCustomerAddressAi = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Adds a new address to an existing BigCommerce customer. customer_id is the numeric customer id (find it with Search Customer). Requires first_name, last_name, address1, city, state_or_province, postal_code and an ISO 3166-1 alpha-2 country_code; address2 and phone are optional. Returns { data: [address] }. Not idempotent: each call appends a new address even if an identical one exists, so use Find or Create Customer Address (AI) to avoid duplicates.',
-    idempotent: false,
+      'Adds a new address to an existing BigCommerce customer. customer_id is the numeric customer id (find it with Search Customer). Requires first_name, last_name, address1, city, state_or_province, postal_code and an ISO 3166-1 alpha-2 country_code; address2 and phone are optional. Returns { data: [address], already_existed }. Idempotent: BigCommerce does not store an identical address twice, so a repeat adds nothing and returns the stored address with already_existed true.',
+    idempotent: true,
   },
   outputSchema: createdAddressListOutputSchema,
   props: {
