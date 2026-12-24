@@ -2,12 +2,12 @@ import {
   createAction,
   Property,
 } from '@activepieces/pieces-framework';
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
-import { talkableAuth } from '../../..';
-import { TALKABLE_API_URL } from '../../common/constants';
+import { HttpMethod } from '@activepieces/pieces-common';
+import { talkableAuth } from '../../common/auth';
+import { talkableClient } from '../../common/client';
 
 export const createPurchase = createAction({
-  name: 'create_purchase', // Must be a unique across the piece, this shouldn't be changed.
+  name: 'create_purchase',
   classification: 'WRITE',
   auth: talkableAuth,
   displayName: 'Create purchase',
@@ -118,28 +118,20 @@ export const createPurchase = createAction({
     }),
     items: Property.Json({
       displayName: 'Items',
-      description: "You can pass items with purchase",
+      description: 'Items of the purchase. Example: [{"price": 10, "quantity": 1, "product_id": "SKU1"}]',
       required: false,
-      defaultValue: [
-        { price: 10, quantity: 1, product_id: 'SKU1' },
-      ],
     }),
   },
   async run(context) {
     const { site, api_key } = context.auth.props;
-    const createPurchaseResponse = await httpClient
-      .sendRequest<string[]>({
-        method: HttpMethod.POST,
-        url: `${TALKABLE_API_URL}/origins/purchase`,
-        headers: {
-          Authorization: `Bearer ${api_key}`,
-          'Content-Type': 'application/json',
-        },
-        body: {
-          site_slug: site,
-          data: context.propsValue,
-        },
-      });
-    return createPurchaseResponse.body;
+    return talkableClient.request({
+      auth: { api_key },
+      method: HttpMethod.POST,
+      path: ['origins', 'purchase'],
+      body: {
+        site_slug: site,
+        data: context.propsValue,
+      },
+    });
   },
 });

@@ -2,12 +2,12 @@ import {
   createAction,
   Property,
 } from '@activepieces/pieces-framework';
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
-import { talkableAuth } from '../../..';
-import { TALKABLE_API_URL } from '../../common/constants';
+import { HttpMethod } from '@activepieces/pieces-common';
+import { talkableAuth } from '../../common/auth';
+import { talkableClient } from '../../common/client';
 
 export const createEvent = createAction({
-  name: 'create_event', // Must be a unique across the piece, this shouldn't be changed.
+  name: 'create_event',
   classification: 'WRITE',
   auth: talkableAuth,
   displayName: 'Create event',
@@ -123,28 +123,20 @@ export const createEvent = createAction({
     }),
     items: Property.Json({
       displayName: 'Items',
-      description: "You can pass items with event",
+      description: 'Items of the event. Example: [{"price": 10, "quantity": 1, "product_id": "SKU1"}]',
       required: false,
-      defaultValue: [
-        { price: 10, quantity: 1, product_id: 'SKU1' },
-      ],
     }),
   },
   async run(context) {
     const { site, api_key } = context.auth.props;
-    const createEventResponse = await httpClient
-      .sendRequest<string[]>({
-        method: HttpMethod.POST,
-        url: `${TALKABLE_API_URL}/origins/event`,
-        headers: {
-          Authorization: `Bearer ${api_key}`,
-          'Content-Type': 'application/json',
-        },
-        body: {
-          site_slug: site,
-          data: context.propsValue,
-        },
-      });
-    return createEventResponse.body;
+    return talkableClient.request({
+      auth: { api_key },
+      method: HttpMethod.POST,
+      path: ['origins', 'event'],
+      body: {
+        site_slug: site,
+        data: context.propsValue,
+      },
+    });
   },
 });

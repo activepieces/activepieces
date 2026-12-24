@@ -1,10 +1,10 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { httpClient, HttpMethod } from '@activepieces/pieces-common';
-import { talkableAuth } from '../../..';
+import { talkableAuth } from '../../common/auth';
 import { TALKABLE_API_URL } from '../../common/constants';
 
 export const claimOffer = createAction({
-  name: 'claim-offer', // Must be a unique across the piece, this shouldn't be changed.
+  name: 'claim-offer',
   classification: 'WRITE',
   auth: talkableAuth,
   displayName: 'Share and claim offer',

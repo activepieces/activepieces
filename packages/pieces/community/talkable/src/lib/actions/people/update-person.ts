@@ -1,10 +1,10 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
-import { talkableAuth } from '../../..';
-import { TALKABLE_API_URL } from '../../common/constants';
+import { HttpMethod } from '@activepieces/pieces-common';
+import { talkableAuth } from '../../common/auth';
+import { talkableClient } from '../../common/client';
 
 export const updatePerson = createAction({
-  name: 'update_person', // Must be a unique across the piece, this shouldn't be changed.
+  name: 'update_person',
   classification: 'WRITE',
   auth: talkableAuth,
   displayName: 'Update person',
@@ -101,29 +101,24 @@ export const updatePerson = createAction({
       unsubscribed,
       unsubscribed_at,
     } = context.propsValue;
-    const personUpdateResponse = await httpClient
-      .sendRequest<string[]>({
-        method: HttpMethod.PUT,
-        url: `${TALKABLE_API_URL}/people/${email}`,
-        headers: {
-          Authorization: `Bearer ${api_key}`,
-          'Content-Type': 'application/json',
+    return talkableClient.request({
+      auth: { api_key },
+      method: HttpMethod.PUT,
+      path: ['people', email],
+      body: {
+        site_slug: site,
+        data: {
+          first_name,
+          last_name,
+          phone_number,
+          username,
+          customer_id,
+          custom_properties,
+          gated_param_subscribed,
+          unsubscribed,
+          unsubscribed_at,
         },
-        body: {
-          site_slug: site,
-          data: {
-            first_name,
-            last_name,
-            phone_number,
-            username,
-            customer_id,
-            custom_properties,
-            gated_param_subscribed,
-            unsubscribed,
-            unsubscribed_at,
-          },
-        },
-      });
-    return personUpdateResponse.body;
+      },
+    });
   },
 });

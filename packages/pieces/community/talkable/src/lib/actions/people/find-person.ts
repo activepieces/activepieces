@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
-import { talkableAuth } from '../../..';
-import { TALKABLE_API_URL } from '../../common/constants';
+import { HttpMethod } from '@activepieces/pieces-common';
+import { talkableAuth } from '../../common/auth';
+import { talkableClient } from '../../common/client';
 
 export const findPerson = createAction({
   name: 'find_person',
@@ -53,18 +53,11 @@ export const findPerson = createAction({
   },
   async run(context) {
     const { site, api_key } = context.auth.props;
-    const personInfoResponse = await httpClient
-      .sendRequest<string[]>({
-        method: HttpMethod.GET,
-        url: `${TALKABLE_API_URL}/people/${context.propsValue['email']}${context.propsValue['scope']}`,
-        headers: {
-          Authorization: `Bearer ${api_key}`,
-          'Content-Type': 'application/json',
-        },
-        queryParams: {
-          site_slug: site,
-        },
-      });
-    return personInfoResponse.body;
+    return talkableClient.request({
+      auth: { api_key },
+      method: HttpMethod.GET,
+      path: ['people', context.propsValue.email, ...context.propsValue.scope.split('/').filter(Boolean)],
+      query: { site_slug: site },
+    });
   },
 });
