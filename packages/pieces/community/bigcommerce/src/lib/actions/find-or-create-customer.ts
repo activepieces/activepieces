@@ -51,6 +51,9 @@ export const findOrCreateCustomer = createAction({
   },
   async run(context) {
     const email = requiredText({ value: context.propsValue.email, field: 'Email' });
+    if (/[,;\s]/.test(email)) {
+      throw new Error(`Email must be one address, got "${email}".`);
+    }
     const findByEmail = async () => {
       const { data } = await bigCommerceApiService.fetchCustomers({
         auth: context.auth.props,

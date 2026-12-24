@@ -42,6 +42,7 @@ export const customerAddressUpdated = createTrigger({
       webhookUrl: context.webhookUrl,
       store: context.store,
       cacheKey: CACHE_KEY,
+      isRepublish: context.isRepublish,
     });
   },
   renewConfiguration: {
@@ -62,6 +63,7 @@ export const customerAddressUpdated = createTrigger({
       auth: context.auth.props,
       store: context.store,
       cacheKey: CACHE_KEY,
+      isRepublish: context.isRepublish,
     });
   },
   async run(context) {

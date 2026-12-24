@@ -2,7 +2,7 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import { bigcommerceAuth } from '../common/auth';
 import { bigCommerceApiService } from '../common/requests';
 import { productOutputSchema } from '../common/schemas';
-import { parseIdList } from '../common/shared-runs';
+import { parseOptionalIdList } from '../common/shared-runs';
 
 export const createAProduct = createAction({
   auth: bigcommerceAuth,
@@ -64,13 +64,13 @@ export const createAProduct = createAction({
     }),
     category_ids: Property.ShortText({
       displayName: 'Category IDs',
-      description: 'Comma-separated IDs. Required by stores on the new (V2) product experience.',
+      description: 'Comma-separated. Required by stores on the V2 product experience.',
       placeholder: '12, 15',
       required: false,
     }),
   },
   async run(context) {
-    const categories = parseIdList({ value: context.propsValue.category_ids, field: 'Category IDs' });
+    const categories = parseOptionalIdList({ value: context.propsValue.category_ids, field: 'Category IDs' });
     return await bigCommerceApiService.createProduct({
       auth: context.auth.props,
       payload: {
@@ -81,7 +81,7 @@ export const createAProduct = createAction({
         weight: context.propsValue.weight,
         price: context.propsValue.price,
         brand_id: context.propsValue.brand_id,
-        categories: categories.length > 0 ? categories : undefined,
+        categories,
       },
     });
   },

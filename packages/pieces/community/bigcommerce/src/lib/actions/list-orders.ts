@@ -36,7 +36,7 @@ export const listOrders = createAction({
     }),
     max_date_created: Property.ShortText({
       displayName: 'Created On or Before',
-      description: 'ISO 8601 date or date-time in UTC. A date alone includes that whole day.',
+      description: 'ISO 8601 in UTC. A date alone includes that whole day.',
       required: false,
     }),
     ...pagingProps,

@@ -1,6 +1,8 @@
 import { PieceAuth, Property } from '@activepieces/pieces-framework';
 import { BigCommerceError, bigCommerceApiService } from './requests';
 
+const VALIDATE_TIMEOUT_MS = 30_000;
+
 export const bigcommerceAuth = PieceAuth.CustomAuth({
   description: 'Enter your BigCommerce API credentials.',
 
@@ -35,6 +37,7 @@ export const bigcommerceAuth = PieceAuth.CustomAuth({
       await bigCommerceApiService.fetchProducts({
         auth: context.auth,
         query: { limit: 1 },
+        timeoutMs: VALIDATE_TIMEOUT_MS,
       });
       return { valid: true };
     } catch (error) {

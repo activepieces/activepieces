@@ -13,7 +13,7 @@ export const updateAProduct = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Updates an existing catalog product in a BigCommerce store, identified by its productId. Only the fields you supply are sent (null/undefined values are dropped so existing data is preserved), so use it for partial edits to name, type, SKU, description, weight, price, or brand. Idempotent: re-applying the same field values leaves the product in the same state.',
+      'Updates an existing catalog product in a BigCommerce store, identified by its productId. Only the fields you supply are sent (null/undefined values are dropped so existing data is preserved), so use it for partial edits to name, type, SKU, description, weight, price, or brand. Idempotent: re-applying the same field values leaves the product in the same state. partial_failure is set when BigCommerce saved the record without one of its values.',
     idempotent: true,
   },
   outputSchema: productOutputSchema,

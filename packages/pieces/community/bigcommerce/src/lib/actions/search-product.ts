@@ -10,7 +10,7 @@ export const searchProduct = createAction({
   name: 'searchProduct',
   classification: 'SEARCH',
   displayName: 'Search Product',
-  description: 'Searches for a product in the catalog',
+  description: 'Searches for a product in the catalog. With all filters empty it lists every product.',
   audience: 'both',
   aiMetadata: {
     description:

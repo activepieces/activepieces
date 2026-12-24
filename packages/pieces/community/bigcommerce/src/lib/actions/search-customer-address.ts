@@ -9,7 +9,7 @@ export const searchCustomerAddress = createAction({
   name: 'searchCustomerAddress',
   classification: 'SEARCH',
   displayName: 'Search Customer Address',
-  description: 'Searches for customer addresses',
+  description: 'Searches for customer addresses. With all filters empty it lists every address.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -23,7 +23,7 @@ export const searchCustomerAddress = createAction({
     }),
     name: Property.ShortText({
       displayName: 'Name',
-      description: 'Full name on the address, exact match. A comma separates several names.',
+      description: 'Exact full name on the address. Separate several with commas.',
       required: false,
     }),
     ...pagingProps,

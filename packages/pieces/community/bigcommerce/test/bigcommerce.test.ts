@@ -572,7 +572,7 @@ describe('dedupeWebhookEvent', () => {
       });
       await Reflect.apply(trigger.onDisable, trigger, [context]);
       expect(spy.mock.calls.at(-1)?.[0], trigger.name).toMatchObject({ method: HttpMethod.DELETE });
-      expect([...data.keys()].filter((key) => !key.includes('seen')), trigger.name).toEqual([]);
+      expect([...data.keys()].filter((key) => !key.includes('seen')), trigger.name).toEqual([expect.stringMatching(/-secret$/)]);
       vi.restoreAllMocks();
     }
   });
@@ -596,6 +596,70 @@ describe('dedupeWebhookEvent', () => {
     await renewWebhook({ auth, scope: 's', webhookUrl: 'https://x', store, cacheKey: 'k' });
     expect(data.get('k')).toBe(78);
     expect(spy.mock.calls.map(([request]) => request.method)).toEqual([HttpMethod.PUT, HttpMethod.DELETE, HttpMethod.POST]);
+  });
+
+  it('a failed renewal keeps the stored webhook and an unregistered flow stays unregistered', async () => {
+    const { renewWebhook } = await import('../src/lib/common/shared-runs');
+    const { store, data } = seenStore();
+    const args = { auth, scope: 's', webhookUrl: 'https://x', store, cacheKey: 'k' };
+    const spy = mockHttpError({ status: 500, body: { title: 'down' } });
+    await renewWebhook(args);
+    expect(spy).not.toHaveBeenCalled();
+    data.set('k', 77);
+    await expect(renewWebhook(args)).rejects.toThrow('down');
+    mockHttpError({ status: 404, body: '<html>404</html>' });
+    await expect(renewWebhook(args)).rejects.toThrow('Store Hash');
+    vi.spyOn(httpClient, 'sendRequest').mockImplementation(async ({ method }) => {
+      throw new HttpError(undefined, { status: method === HttpMethod.POST ? 500 : 404, responseBody: { title: 'gone' } });
+    });
+    await expect(renewWebhook(args)).rejects.toThrow('gone');
+    expect(data.get('k')).toBe(77);
+  });
+
+  it('a republish keeps the webhook, and off and on keeps the secret', async () => {
+    const { disableWebhook, enableWebhook } = await import('../src/lib/common/shared-runs');
+    const { store, data } = seenStore();
+    const args = { auth, scope: 's', webhookUrl: 'https://x', store, cacheKey: 'k' };
+    const spy = mockResponse({ status: 200, body: { data: { id: 77 } } });
+    await enableWebhook(args);
+    const secret = data.get('k-secret');
+    spy.mockClear();
+    await disableWebhook({ ...args, isRepublish: true });
+    await enableWebhook({ ...args, isRepublish: true });
+    expect(spy.mock.calls.map(([request]) => request.method)).toEqual([HttpMethod.PUT]);
+    await disableWebhook(args);
+    await enableWebhook(args);
+    expect(data.get('k-secret')).toBe(secret);
+    expect(spy.mock.calls.at(-1)?.[0]).toMatchObject({ method: HttpMethod.POST, redactBodyInErrors: true });
+  });
+
+  it('takes over a webhook whose creation answer was lost', async () => {
+    const { enableWebhook } = await import('../src/lib/common/shared-runs');
+    const { store, data } = seenStore();
+    const hooks = [{ id: 1, scope: 'other', destination: 'https://x' }, { id: 80, scope: 's', destination: 'https://x' }];
+    const spy = vi.spyOn(httpClient, 'sendRequest').mockImplementation(async ({ method }) => {
+      if (method === HttpMethod.POST) throw new HttpError(undefined, { status: 422, responseBody: { title: 'exists' } });
+      return { status: 200, headers: {}, body: { data: method === HttpMethod.GET ? hooks : hooks[1] } };
+    });
+    await enableWebhook({ auth, scope: 's', webhookUrl: 'https://x', store, cacheKey: 'k' });
+    expect(data.get('k')).toBe(80);
+    expect(spy.mock.calls.at(-1)?.[0]).toMatchObject({
+      method: HttpMethod.PUT,
+      url: expect.stringContaining('/v3/hooks/80'),
+      body: { is_active: true, headers: { 'x-activepieces-secret': data.get('k-secret') } },
+    });
+    hooks.pop();
+    await expect(
+      enableWebhook({ auth, scope: 's', webhookUrl: 'https://x', store: seenStore().store, cacheKey: 'k' })
+    ).rejects.toThrow('exists');
+  });
+
+  it('remembers both of two events written to one slot at once', async () => {
+    const { dedupeWebhookEvent } = await import('../src/lib/common/shared-runs');
+    const { data, store } = seenStore();
+    const oneSlot = { ...store, get: () => store.get('slot'), put: (_key: string, value: unknown) => store.put('slot', value) };
+    await Promise.all([1, 2].map((id) => dedupeWebhookEvent({ store: oneSlot, storeKey: 'k', body: event({ id }), now: t0 })));
+    expect(data.get('slot')).toHaveLength(2);
   });
 
   it('enabling removes the webhook a failed turn-off left behind', async () => {
@@ -688,6 +752,49 @@ describe('inputs that must not widen a request', () => {
     expect(await runFindOrCreateCustomerAddress({ auth, customerId: 3, address })).toMatchObject({ found: true, data: { id: 9 } });
   });
 
+  it('a documented empty duplicate answer returns the exact stored address or a clear error', async () => {
+    const { runCreateCustomerAddress } = await import('../src/lib/common/shared-runs');
+    const stored = [{ ...address, id: 1, phone: '111' }, { ...address, id: 2, phone: '222' }];
+    const spy = vi.spyOn(httpClient, 'sendRequest')
+      .mockImplementation(async ({ method }) => (method === HttpMethod.POST ? { status: 200, headers: {}, body: {} } : list({ data: stored })));
+    const create = (phone: string) => runCreateCustomerAddress({ auth, customerId: 3, address: { ...address, phone } });
+    expect(await create('222')).toMatchObject({ already_existed: true, data: [{ id: 2 }] });
+    expect(await create('(1) 11')).toMatchObject({ already_existed: true, data: [{ id: 1 }] });
+    await expect(create('333')).rejects.toThrow('already has this address');
+    stored.length = 0;
+    await expect(create('222')).rejects.toThrow('already has this address');
+    expect(spy).toHaveBeenCalled();
+  });
+
+  it('create a product sends category ids, ignores an empty list and unwraps a partly saved product', async () => {
+    const { createAProduct } = await import('../src/lib/actions/create-a-product');
+    const propsValue = { name: 'Shirt', type: 'physical', weight: 1, price: 2 };
+    const errors = { status: 422, title: 'URL not saved', type: '/docs', errors: { custom_url: 'taken' } };
+    const spy = mockResponse({ status: 207, body: { data: [{ id: 9 }], errors, meta: {} } });
+    expect(await runAction({ action: createAProduct, propsValue: { ...propsValue, category_ids: '[12, 15]' } })).toMatchObject({
+      data: { id: 9 },
+      partial_failure: 'BigCommerce saved the record but not all of its values: URL not saved - custom_url: taken',
+    });
+    expect(spy.mock.calls[0][0].body).toMatchObject({ categories: [12, 15] });
+    await runAction({ action: createAProduct, propsValue: { ...propsValue, category_ids: '[]' } });
+    expect(spy.mock.calls[1][0].body).toEqual(propsValue);
+    await expect(runAction({ action: createAProduct, propsValue: { ...propsValue, category_ids: ',' } })).rejects.toThrow('Category IDs');
+  });
+
+  it('refuses rounded ids, several emails and lists of objects', async () => {
+    const { findOrCreateCustomer } = await import('../src/lib/actions/find-or-create-customer');
+    const { createBlogPostAi } = await import('../src/lib/actions/create-blog-post-ai');
+    const spy = mockResponse({ status: 200, body: { id: 1 } });
+    expect(() => parseIdList({ value: '9007199254740993', field: 'ids' })).toThrow('ids');
+    await expect(runAction({ action: findOrCreateCustomer, propsValue: { email: 'a@b.co,c@d.co' } })).rejects.toThrow('one address');
+    await expect(runAction({ action: findOrCreateCustomer, propsValue: {} })).rejects.toThrow('Email is empty');
+    const post = { title: 't', body: 'b', is_published: 'no' };
+    await expect(runAction({ action: createBlogPostAi, propsValue: { ...post, tags: '[{"name":"news","id":1}]' } })).rejects.toThrow('only texts or numbers');
+    expect(spy).not.toHaveBeenCalled();
+    await runAction({ action: createBlogPostAi, propsValue: { ...post, tags: '["news", null]' } });
+    expect(spy.mock.calls[0][0].body).toMatchObject({ tags: ['news'] });
+  });
+
   it('a customer another run created in between is returned, other errors stay', async () => {
     const { findOrCreateCustomer } = await import('../src/lib/actions/find-or-create-customer');
     const propsValue = { email: 'a@b.co', first_name: 'a', last_name: 'b' };
@@ -730,6 +837,8 @@ describe('dates and tags', () => {
     const spy = mockResponse({ status: 200, body: [] });
     await runAction({ action: listOrders, propsValue: { min_date_created: 'Thu, 20 Apr 2017 11:32:00 -0400', max_date_created: '2026-02-28' } });
     expect(spy.mock.calls[0][0].queryParams).toEqual({ min_date_created: '2017-04-20T15:32:00.000Z', max_date_created: '2026-02-28T23:59:59Z' });
+    await runAction({ action: listOrders, propsValue: { min_date_created: '2026-02-01' } });
+    expect(spy.mock.calls[1][0].queryParams).toEqual({ min_date_created: '2026-02-01T00:00:00Z' });
     await expect(runAction({ action: listOrders, propsValue: { max_date_created: '31 Feb 2026 10:00:00 GMT' } })).rejects.toThrow('not a valid date');
   });
 
@@ -752,11 +861,27 @@ describe('errors a user can act on', () => {
   it('shows the v2 reason, the network cause and a missing store', async () => {
     expect(await failWith(http({ status: 400, responseBody: [{ message: 'The field is invalid.', details: { invalid_reason: 'unknown status' } }] }))).toContain('unknown status');
     const refused = Object.assign(new TypeError('fetch failed'), { cause: Object.assign(new Error('getaddrinfo ENOTFOUND api'), { code: 'ENOTFOUND' }) });
-    expect(await failWith(refused)).toContain('fetch failed (getaddrinfo ENOTFOUND api). The change may still');
+    expect(await failWith(refused)).toMatch(/fetch failed \(getaddrinfo ENOTFOUND api\)$/);
     const missing = await failWith(http({ status: 404, responseBody: '<!DOCTYPE html><html><body>404</body></html>' }));
     expect(missing).toContain('Check the Store Hash');
     expect(missing).not.toContain('<');
     expect(await failWith(http({ status: 500, responseBody: { title: 'Oops.' } }))).toContain('Oops. The change may still');
+  });
+
+  it('gives up after 60 seconds and says so, and does not advise a retry of a refused request', async () => {
+    const aborted = Object.assign(new Error('aborted'), { name: 'AbortError' });
+    expect(await failWith(aborted)).toContain('no answer within 60 seconds. The change may still');
+    expect(vi.mocked(httpClient.sendRequest).mock.calls[0][0]).toMatchObject({ timeout: 60_000 });
+    const refused = await failWith(http({ status: 413, responseBody: '<html><title>Too Large</title></html>' }));
+    expect(refused).toContain('refused the request');
+    expect(refused).not.toContain('Try again');
+  });
+
+  it('a partly saved blog post does not give its own title as the reason', async () => {
+    mockResponse({ status: 207, body: { id: 4, title: 'Summer sale' } });
+    expect(await bigCommerceApiService.createBlogPost({ auth, payload: {} })).toEqual({
+      id: 4, title: 'Summer sale', partial_failure: 'BigCommerce saved the record but not all of its values.',
+    });
   });
 
   it('never repeats a broken access token in the error', async () => {
@@ -812,14 +937,16 @@ describe('customer dropdown', () => {
     expect((await load()).placeholder).toContain('Showing 20 customers');
   });
 
-  it('keeps the loaded pages when one fails', async () => {
+  it('retries a failed page once and never offers a list with a hole', async () => {
+    let failures = 0;
     vi.spyOn(httpClient, 'sendRequest').mockImplementation(async ({ queryParams }) => {
-      if (queryParams?.['page'] === '2') throw http429();
+      if (queryParams?.['page'] === '2' && failures-- > 0) throw http429();
       return page({ id: Number(queryParams?.['page']), total: 3 });
     });
-    const result = await load();
-    expect(result.options.map((option: { value: number }) => option.value)).toEqual([1, 3]);
-    expect(result.placeholder).toContain('not all of them');
+    failures = 1;
+    expect((await load()).options.map((option: { value: number }) => option.value)).toEqual([1, 2, 3]);
+    failures = 2;
+    expect(await load()).toMatchObject({ disabled: true, options: [], placeholder: expect.stringContaining('slow down') });
   });
 
   function http429() {

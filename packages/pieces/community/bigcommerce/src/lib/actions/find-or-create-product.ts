@@ -3,7 +3,7 @@ import { bigcommerceAuth } from '../common/auth';
 import { bigCommerceAuth } from '../common/constants';
 import { bigCommerceApiService, BigCommerceRecord } from '../common/requests';
 import { findOrCreateProductOutputSchema } from '../common/schemas';
-import { createOrFind, parseIdList, requiredText } from '../common/shared-runs';
+import { createOrFind, parseOptionalIdList, requiredText } from '../common/shared-runs';
 
 export const findOrCreateProduct = createAction({
   auth: bigcommerceAuth,
@@ -14,7 +14,7 @@ export const findOrCreateProduct = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Looks up a catalog product by SKU (when given, variant SKUs included), then by exact name even if that product has another SKU, and returns the match if found, otherwise creates a new product from the supplied details (type, weight, and price required). Use instead of Create a Product when the item may already exist, to avoid duplicates. Idempotent: repeated calls match the same existing product by name rather than creating duplicates. When found, data is a list of matching products; when created, data is the new product object.',
+      'Looks up a catalog product by SKU (when given, variant SKUs included), then by exact name even if that product has another SKU, and returns the match if found, otherwise creates a new product from the supplied details (type, weight, and price required). Use instead of Create a Product when the item may already exist, to avoid duplicates. Idempotent: repeated calls match the same existing product by name rather than creating duplicates. When found, data is a list of matching products; when created, data is the new product object. partial_failure is set when BigCommerce saved the record without one of its values.',
     idempotent: true,
   },
   outputSchema: findOrCreateProductOutputSchema,
@@ -50,7 +50,7 @@ export const findOrCreateProduct = createAction({
     }),
     sku: Property.ShortText({
       displayName: 'SKU',
-      description: 'Matched first, variants included. If no SKU matches, the name is matched.',
+      description: 'Matched first, variants included. Then the name is matched.',
       required: false,
     }),
     description: Property.LongText({
@@ -64,7 +64,7 @@ export const findOrCreateProduct = createAction({
     }),
     category_ids: Property.ShortText({
       displayName: 'Category IDs',
-      description: 'Comma-separated IDs. Required by stores on the new (V2) product experience.',
+      description: 'Comma-separated. Required by stores on the V2 product experience.',
       placeholder: '12, 15',
       required: false,
     }),
@@ -73,7 +73,7 @@ export const findOrCreateProduct = createAction({
     const auth = context.auth.props;
     const name = requiredText({ value: context.propsValue.name, field: 'Product Name' });
     const sku = context.propsValue.sku?.trim();
-    const categories = parseIdList({ value: context.propsValue.category_ids, field: 'Category IDs' });
+    const categories = parseOptionalIdList({ value: context.propsValue.category_ids, field: 'Category IDs' });
     const find = async () => {
       const bySku = sku ? await findProductsBySku({ auth, sku }) : [];
       if (bySku.length > 0) return bySku;
@@ -97,7 +97,7 @@ export const findOrCreateProduct = createAction({
           weight: context.propsValue.weight,
           price: context.propsValue.price,
           brand_id: context.propsValue.brand_id,
-          categories: categories.length > 0 ? categories : undefined,
+          categories,
         },
       });
       return {

@@ -10,6 +10,7 @@ async function fireHttpRequest<T>({
   auth,
   queryParams,
   filter = false,
+  timeoutMs = REQUEST_TIMEOUT_MS,
 }: {
   method: HttpMethod;
   path: string;
@@ -17,6 +18,7 @@ async function fireHttpRequest<T>({
   body?: unknown;
   queryParams?: Record<string, string>;
   filter?: boolean;
+  timeoutMs?: number;
 }): Promise<T | undefined> {
   const baseUrl = GET_BASE_URL(auth.storeHash);
   const accessToken = auth.accessToken.trim();
@@ -42,7 +44,8 @@ async function fireHttpRequest<T>({
       },
       queryParams: queryParams && Object.keys(queryParams).length > 0 ? queryParams : undefined,
       body: cleanBody,
-      timeout: REQUEST_TIMEOUT_MS,
+      timeout: timeoutMs,
+      redactBodyInErrors: true,
     });
     if (res.status === 204 || isEmptyBody(res.body)) {
       return undefined;
@@ -52,12 +55,16 @@ async function fireHttpRequest<T>({
     }
     return res.body;
   } catch (err) {
-    throw toBigCommerceError({ err, method, path });
+    throw toBigCommerceError({ err, method, path, timeoutMs });
   }
 }
 
 function partialFailureText(body: Record<string, unknown>): string {
-  const reasons = [extractVendorMessage(body), extractVendorMessage(body['meta'])].filter((text) => text !== '');
+  const errors = body['errors'];
+  const isErrorObject = isRecord(errors) && typeof errors['title'] === 'string';
+  const reasons = [extractVendorMessage(isErrorObject ? errors : { errors }), extractVendorMessage(body['meta'])].filter(
+    (text) => text !== ''
+  );
   return `BigCommerce saved the record but not all of its values${reasons.length > 0 ? `: ${reasons.join('; ')}` : '.'}`;
 }
 
@@ -69,19 +76,19 @@ function toBigCommerceError({
   err,
   method,
   path,
+  timeoutMs,
 }: {
   err: unknown;
   method: HttpMethod;
   path: string;
+  timeoutMs: number;
 }): BigCommerceError {
   const operation = `${method} ${path.split('?')[0]}`;
   if (err instanceof HttpError) {
     const status = err.response.status;
     const responseBody = err.response.body;
     const vendorMessage = isMarkup(responseBody)
-      ? status === 404
-        ? 'no BigCommerce store answered for this Store Hash. Check the Store Hash in the connection'
-        : 'BigCommerce answered with a web page instead of data. Try again later'
+      ? markupErrorText(status)
       : extractVendorMessage(responseBody);
     const hint = method !== HttpMethod.GET && status >= 500 ? MAY_HAVE_APPLIED : '';
     return new BigCommerceError({
@@ -90,8 +97,8 @@ function toBigCommerceError({
       responseBody,
     });
   }
-  const detail = networkErrorText(err);
-  const mayHaveApplied = method !== HttpMethod.GET;
+  const detail = networkErrorText({ err, timeoutMs });
+  const mayHaveApplied = method !== HttpMethod.GET && !NEVER_SENT_CODES.includes(networkCauseCode(err));
   return new BigCommerceError({
     message: `BigCommerce ${operation} could not be completed: ${withoutFinalStop(detail)}${mayHaveApplied ? MAY_HAVE_APPLIED : ''}`,
     status: 0,
@@ -99,14 +106,25 @@ function toBigCommerceError({
   });
 }
 
-function networkErrorText(err: unknown): string {
+function markupErrorText(status: number): string {
+  if (status === 404) return 'no BigCommerce store answered for this Store Hash. Check the Store Hash in the connection';
+  if (status === 429 || status >= 500) return 'BigCommerce answered with a web page instead of data. Try again later';
+  return 'BigCommerce refused the request and gave no reason. Check the values sent';
+}
+
+function networkCauseCode(err: unknown): string {
+  const cause = err instanceof Error ? err.cause : undefined;
+  return isRecord(cause) && typeof cause['code'] === 'string' ? cause['code'] : '';
+}
+
+function networkErrorText({ err, timeoutMs }: { err: unknown; timeoutMs: number }): string {
   if (!(err instanceof Error)) return String(err);
   if (err.name === 'AbortError' || err.name === 'TimeoutError') {
-    return `no answer within ${REQUEST_TIMEOUT_MS / 1000} seconds`;
+    return `no answer within ${timeoutMs / 1000} seconds`;
   }
   const cause = err.cause;
   if (!isRecord(cause)) return err.message;
-  const code = typeof cause['code'] === 'string' ? cause['code'] : '';
+  const code = networkCauseCode(err);
   const causeMessage = typeof cause['message'] === 'string' ? cause['message'] : '';
   const reason = causeMessage.includes(code) ? causeMessage : [code, causeMessage].filter((text) => text !== '').join(' ');
   return reason === '' ? err.message : `${err.message} (${reason})`;
@@ -184,6 +202,14 @@ function emptyV3List<T>(): V3List<T> {
   return { data: [], meta: {} };
 }
 
+function savedProduct<T extends { data: BigCommerceRecord | BigCommerceRecord[] }>(
+  response: T | undefined
+): (Omit<T, 'data'> & { data: BigCommerceRecord }) | undefined {
+  if (response === undefined) return undefined;
+  const { data, ...rest } = response;
+  return { ...rest, data: Array.isArray(data) ? data[0] ?? {} : data };
+}
+
 export const bigCommerceApiService = {
   async createWebhook({
     auth,
@@ -215,7 +241,7 @@ export const bigCommerceApiService = {
   }: {
     auth: bigCommerceAuth;
     webhookId: string | number;
-    payload: { is_active: boolean };
+    payload: { is_active: boolean; headers?: Record<string, string> };
   }): Promise<boolean> {
     try {
       await fireHttpRequest<unknown>({
@@ -231,6 +257,24 @@ export const bigCommerceApiService = {
       }
       throw err;
     }
+  },
+  async findWebhook({
+    auth,
+    scope,
+    destination,
+  }: {
+    auth: bigCommerceAuth;
+    scope: string;
+    destination: string;
+  }): Promise<string | number | undefined> {
+    const res = await fireHttpRequest<V3List<BigCommerceRecord>>({
+      auth,
+      path: '/v3/hooks',
+      method: HttpMethod.GET,
+      queryParams: buildQuery({ scope, destination }),
+    });
+    const id = res?.data?.find((hook) => hook['scope'] === scope && hook['destination'] === destination)?.['id'];
+    return typeof id === 'number' || typeof id === 'string' ? id : undefined;
   },
   async deleteWebhook({
     auth,
@@ -268,13 +312,16 @@ export const bigCommerceApiService = {
   async fetchCustomers({
     auth,
     query,
+    timeoutMs,
   }: {
     auth: bigCommerceAuth;
     query?: QueryInput;
+    timeoutMs?: number;
   }) {
     return (
       (await fireHttpRequest<V3List<BigCommerceRecord>>({
         auth,
+        timeoutMs,
         path: '/v3/customers',
         method: HttpMethod.GET,
         queryParams: buildQuery(query ?? {}),
@@ -304,26 +351,28 @@ export const bigCommerceApiService = {
     auth: bigCommerceAuth;
     payload: unknown;
   }) {
-    return (
-      (await fireHttpRequest<V3List<BigCommerceRecord>>({
-        auth,
-        path: '/v3/customers/addresses',
-        method: HttpMethod.POST,
-        body: payload,
-        filter: true,
-      })) ?? emptyV3List<BigCommerceRecord>()
-    );
+    const created = await fireHttpRequest<Partial<V3List<BigCommerceRecord>>>({
+      auth,
+      path: '/v3/customers/addresses',
+      method: HttpMethod.POST,
+      body: payload,
+      filter: true,
+    });
+    return { ...created, data: created?.data ?? [] };
   },
   async fetchProducts({
     auth,
     query,
+    timeoutMs,
   }: {
     auth: bigCommerceAuth;
     query?: QueryInput;
+    timeoutMs?: number;
   }) {
     return (
       (await fireHttpRequest<V3List<BigCommerceRecord>>({
         auth,
+        timeoutMs,
         path: '/v3/catalog/products',
         method: HttpMethod.GET,
         queryParams: buildQuery(query ?? {}),
@@ -360,13 +409,19 @@ export const bigCommerceApiService = {
     auth: bigCommerceAuth;
     payload: unknown;
   }) {
-    return await fireHttpRequest<{ data: BigCommerceRecord; meta?: unknown; partial_failure?: string }>({
-      auth,
-      path: '/v3/catalog/products',
-      method: HttpMethod.POST,
-      body: payload,
-      filter: true,
-    });
+    return savedProduct(
+      await fireHttpRequest<{
+        data: BigCommerceRecord | BigCommerceRecord[];
+        meta?: unknown;
+        partial_failure?: string;
+      }>({
+        auth,
+        path: '/v3/catalog/products',
+        method: HttpMethod.POST,
+        body: payload,
+        filter: true,
+      })
+    );
   },
   async updateProduct({
     auth,
@@ -558,6 +613,7 @@ export class BigCommerceError extends Error {
   }
 }
 
+const NEVER_SENT_CODES = ['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'UND_ERR_CONNECT_TIMEOUT'];
 const MAY_HAVE_APPLIED = '. The change may still have been applied, check the store before retrying.';
 
 export { buildQuery, extractVendorMessage };

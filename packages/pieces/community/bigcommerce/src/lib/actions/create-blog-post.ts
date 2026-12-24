@@ -12,7 +12,7 @@ export const createBlogPost = createAction({
   audience: 'human',
   aiMetadata: {
     description:
-      "Creates a blog post in a BigCommerce store's blog. Requires a title and body (HTML supported); author, URL, published date, meta description/keywords, tags, and a published flag are optional. Use to publish store blog content. Agents should use Create Blog Post (AI). Not idempotent: each call creates a new post.",
+      "Creates a blog post in a BigCommerce store's blog. Requires a title and body (HTML supported); author, URL, published date, meta description/keywords, tags, and a published flag are optional. Use to publish store blog content. Agents should use Create Blog Post (AI). Not idempotent: each call creates a new post. partial_failure is set when BigCommerce saved the record without one of its values.",
     idempotent: false,
   },
   outputSchema: blogPostOutputSchema,

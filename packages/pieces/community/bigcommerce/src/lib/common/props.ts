@@ -5,6 +5,7 @@ import { bigcommerceAuth } from './auth';
 
 const MAX_DROPDOWN_PAGES = 20;
 const PARALLEL_PAGES = 5;
+const PAGE_TIMEOUT_MS = 10_000;
 
 async function loadCustomerOptions({
   auth,
@@ -12,22 +13,22 @@ async function loadCustomerOptions({
   auth: { storeHash: string; accessToken: string };
 }) {
   const loadPage = (page: number) =>
-    bigCommerceApiService.fetchCustomers({ auth, query: { limit: MAX_PAGE_SIZE, page, sort: 'last_name:asc' } });
+    bigCommerceApiService.fetchCustomers({
+      auth,
+      query: { limit: MAX_PAGE_SIZE, page, sort: 'last_name:asc' },
+      timeoutMs: PAGE_TIMEOUT_MS,
+    });
   const first = await loadPage(1);
   const totalPages = first.meta?.pagination?.total_pages ?? 1;
   const customers = [...first.data];
-  let isComplete = totalPages <= MAX_DROPDOWN_PAGES;
   const lastPage = Math.min(totalPages, MAX_DROPDOWN_PAGES);
   for (let start = 2; start <= lastPage; start += PARALLEL_PAGES) {
     const pages = Array.from({ length: Math.min(PARALLEL_PAGES, lastPage - start + 1) }, (_, index) => start + index);
-    const results = await Promise.allSettled(pages.map(loadPage));
-    for (const result of results) {
-      if (result.status === 'fulfilled') customers.push(...result.value.data);
-      else isComplete = false;
-    }
+    const results = await Promise.all(pages.map((page) => loadPage(page).catch(() => loadPage(page))));
+    customers.push(...results.flatMap((result) => result.data));
   }
   const options = customers.map(toCustomerOption).filter((option) => option !== null);
-  return { options, truncated: !isComplete };
+  return { options, truncated: totalPages > MAX_DROPDOWN_PAGES };
 }
 
 function toCustomerOption(user: BigCommerceRecord): { label: string; value: number } | null {
