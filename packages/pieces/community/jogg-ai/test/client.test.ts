@@ -67,9 +67,13 @@ describe('joggAiClient.request', () => {
 
   it.each([
     ['does not repeat the known text', { code: 40000, msg: 'Parameter error: avatar_id is required' }, 'JoggAI op failed (40000): Parameter error: avatar_id is required'],
-    ['names the wait on a rate limit', { code: 429, msg: 'Rate limit exceeded. Please try again later.', retryAfter: 37 }, 'JoggAI op failed (429): Rate limit exceeded (JoggAI allows 20 create requests a minute). Retry after 37 seconds.'],
+    ['names the wait on a rate limit', { code: 429, msg: 'Rate limit exceeded. Please try again later.', retryAfter: 37 }, 'JoggAI op failed (429): Rate limit exceeded (JoggAI allows 20 create requests a minute). Please try again later. Retry after 37 seconds.'],
+    ['uses the singular for one second', { code: 1, msg: 'Wait', retryAfter: 1 }, 'Wait. Retry after 1 second.'],
+    ['keeps the detail after a known first sentence', { code: 40000, msg: 'Parameter error. avatar_id is required' }, 'JoggAI op failed (40000): Parameter error. avatar_id is required'],
+    ['drops HTML comments', '<h1>502</h1><!-- padding -->', 'JoggAI op failed: 502'],
     ['reads a nested error message', { code: 1, error: { message: 'Under repair' } }, 'JoggAI op failed (1): Under repair'],
     ['keeps comparison signs in plain text', 'size must be < 101 and > 0', 'JoggAI op failed: size must be < 101 and > 0'],
+    ['keeps an unspaced comparison', 'need width<height and height>0', 'need width<height and height>0'],
     ['decodes an HTML page', '<p>You don&#39;t have access &amp; must log in</p>', "You don't have access & must log in"],
     ['reads message when msg is absent', { code: 1, message: 'Maintenance' }, 'Maintenance'],
   ])('%s', async (_name, body, message) => {

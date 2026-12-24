@@ -230,7 +230,7 @@ export const createVideoFromTemplate = createAction({
     };
 
     if (avatar_id) {
-      requestBody.avatar_id = avatar_id;
+      requestBody.avatar_id = joggAiClient.toIntegerId({ value: avatar_id, label: 'Avatar' });
     }
     if (String(avatar_type ?? '') !== '') {
       requestBody.avatar_type = avatar_type;

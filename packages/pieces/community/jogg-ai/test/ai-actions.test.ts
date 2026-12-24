@@ -178,6 +178,14 @@ describe('ai actions', () => {
     expect(await first()).toEqual({ avatars: [{ id: 1 }, { id: 2 }], has_more: true });
   });
 
+  it('keeps a full last page when JoggAI repeats it for pages past the end', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockImplementation(async (request: HttpRequest) => {
+      const page = Math.min(Number(request.queryParams?.['page']), 2);
+      return { status: 200, headers: {}, body: { code: 0, msg: 'Success', data: { avatars: [{ id: page * 2 - 1 }, { id: page * 2 }] } } };
+    });
+    expect(await run({ action: aiListCustomAvatars, props: { page: 2, page_size: 2 } })).toEqual({ avatars: [{ id: 3 }, { id: 4 }], has_more: false });
+  });
+
   it('list voices reads false and No as no custom voices', async () => {
     const spy = mockByPath({ responses: {} });
     await run({ action: aiListVoices, props: { include_custom: 'No' } });
@@ -371,7 +379,8 @@ describe('create template video variables', () => {
     expect(sent({ spy }).body).toMatchObject({ variables: [] });
     expect(sent({ spy, index: 1 }).body).toMatchObject({ variables: [{ properties: { content: 'Hello' } }] });
     await expect(send([{ type: 'image', name: 'logo', url: true }])).rejects.toThrow('Variable "logo" needs a url.');
-    await expect(send('[{"type":"text","name":"code","content":12345678901234567890}]')).rejects.toThrow('too long to keep exactly');
+    await expect(send('[{"type":"text","name":"code","content":12345678901234567890}]')).rejects.toThrow('may lose digits');
+    await expect(send('[{"type":"text","name":"price","content":19.90}]')).rejects.toThrow('Put it in quotes');
   });
 
   it('rejects invalid variables before calling JoggAI', async () => {

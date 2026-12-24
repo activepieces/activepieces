@@ -9,6 +9,7 @@ function envelope({ data }: { data: OutputSchemaField[] }): OutputSchema {
     fields: [
       { key: 'code', label: 'Response Code', format: 'number', description: '0 means success.' },
       { key: 'msg', label: 'Message' },
+      { key: 'rid', label: 'Request ID', description: 'Quote it when you ask JoggAI support about this call.' },
       { key: 'data', label: 'Data', children: data },
     ],
   };

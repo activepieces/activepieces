@@ -67,7 +67,7 @@ describe('video generated successfully trigger', () => {
     });
     const store = makeStore();
     await call({ fn: trigger.onEnable, target: trigger, context: { ...runCtx({ store, body: {} }), webhookUrl: 'https://h/w' } });
-    expect(store.data.get('_video_generation_success_webhook')).toEqual({ endpoint_ids: ['wh_1'], secrets: ['whsec'] });
+    expect(store.data.get('_video_generation_success_webhook')).toMatchObject({ endpoint_ids: ['wh_1'], secrets: ['whsec'] });
     const sent = spy.mock.calls[0][0];
     expect(sent.url).toBe('https://api.jogg.ai/v2/endpoint');
     expect(sent.method).toBe(HttpMethod.POST);
@@ -133,7 +133,7 @@ describe('video generated successfully trigger', () => {
       [HttpMethod.DELETE, '/v2/endpoint/wh_old'],
       [HttpMethod.POST, '/v2/endpoint'],
     ]);
-    expect(store.data.get('_video_generation_success_webhook')).toEqual({ endpoint_ids: ['wh_new'], secrets: ['s'] });
+    expect(store.data.get('_video_generation_success_webhook')).toMatchObject({ endpoint_ids: ['wh_new'], secrets: ['s'] });
   });
 
   it('keeps an endpoint that still cannot be removed, so the next disable tries it again', async () => {
@@ -144,7 +144,7 @@ describe('video generated successfully trigger', () => {
       return { status: 200, headers: {}, body: { code: 0, msg: 'Success', data: { endpoint_id: 'wh_new', secret: 's' } } };
     });
     await call({ fn: trigger.onEnable, target: trigger, context: { ...runCtx({ store, body: {} }), webhookUrl: 'https://h/w' } });
-    expect(store.data.get('_video_generation_success_webhook')).toEqual({ endpoint_ids: ['wh_new', 'wh_old'], secrets: ['s'] });
+    expect(store.data.get('_video_generation_success_webhook')).toMatchObject({ endpoint_ids: ['wh_new', 'wh_old'], secrets: ['s'] });
     spy.mockReset().mockResolvedValue({ status: 200, headers: {}, body: { code: 0, msg: 'Success' } });
     await call({ fn: trigger.onDisable, target: trigger, context: runCtx({ store, body: {} }) });
     expect(spy.mock.calls.map(([request]) => new URL(request.url).pathname)).toEqual(['/v2/endpoint/wh_new', '/v2/endpoint/wh_old']);
@@ -166,6 +166,25 @@ describe('video generated successfully trigger', () => {
     expect(await deliver({ id: 'a', secret: 'three' })).toHaveLength(1);
     expect(await deliver({ id: 'b', secret: 'two' })).toHaveLength(1);
     expect(await deliver({ id: 'c', secret: 'one' })).toEqual([]);
+  });
+
+  it('forgets the earlier secret when the connection moves to another JoggAI account', async () => {
+    const store = makeStore();
+    for (const key of ['first', 'second']) {
+      vi.spyOn(httpClient, 'sendRequest').mockResolvedValue({ status: 200, headers: {}, body: { code: 0, msg: 'Success', data: { endpoint_id: `wh_${key}`, secret: key } } });
+      const context = { ...runCtx({ store, body: {} }), auth: { secret_text: key }, webhookUrl: 'https://h/w' };
+      await call({ fn: trigger.onDisable, target: trigger, context });
+      await call({ fn: trigger.onEnable, target: trigger, context });
+    }
+    expect(store.data.get('_video_generation_success_webhook')).toMatchObject({ secrets: ['second'] });
+    expect(JSON.stringify([...store.data])).not.toContain('"account":"second"');
+  });
+
+  it('gives the flow both ids whichever one JoggAI sent', async () => {
+    const send = (data: unknown) =>
+      call({ fn: trigger.run, target: trigger, context: runCtx({ store: makeStore(), body: event({ id: 'e', name: 'generated_video_success', data }) }) });
+    expect(await send({ video_id: 'v1' })).toMatchObject([{ data: { video_id: 'v1', project_id: 'v1' } }]);
+    expect(await send({ project_id: 'p1' })).toMatchObject([{ data: { video_id: 'p1', project_id: 'p1' } }]);
   });
 
   it('remembers two videos whose deliveries run at the same time', async () => {

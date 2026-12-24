@@ -79,6 +79,14 @@ it('takes a template id given as text and leaves out a blank avatar type', async
   expect(spy.mock.calls[0][0].body).not.toHaveProperty('avatar_type');
 });
 
+it('sends avatar ids given as text as numbers and leaves out a blank aspect ratio', async () => {
+  const spy = mockVendor(() => ok({}));
+  await run({ name: 'createAvatarVideo', props: { screen_style: 1, avatar_id: '81', avatar_type: 0, voice_id: 'v', script: 'Hi', aspect_ratio: '' } });
+  await run({ name: 'createVideoFromTemplate', props: { template_type: 'user', template_id: 5, lang: 'english', avatar_id: '81' } });
+  expect(spy.mock.calls.map(([request]) => request.body)).toMatchObject([{ avatar_id: 81 }, { avatar_id: 81 }]);
+  expect(spy.mock.calls[0][0].body).not.toHaveProperty('aspect_ratio');
+});
+
 it.each(['createProductFromUrl', 'createProductFromProductInfo'])('%s gives JoggAI longer to crawl a page', async (name) => {
   const spy = mockVendor(() => ok({}));
   await run({ name, props: { url: 'https://s/p' } });
@@ -137,7 +145,32 @@ describe('dropdowns', () => {
 
   it('loads later voice pages from the total when has_more is missing', async () => {
     mockVendor(({ path, page }) => (path.endsWith('/custom') ? ok({ voices: [] }) : ok({ total: 2, voices: page < 3 ? [{ voice_id: `p${page}` }] : [] })));
-    expect((await joggAiDropdowns.voices({ apiKey: 'k' })).options.map((option) => option.value)).toEqual(['p1', 'p2']);
+    const out = await joggAiDropdowns.voices({ apiKey: 'k' });
+    expect(out.options.map((option) => option.value)).toEqual(['p1', 'p2']);
+    expect(out.placeholder).toBeUndefined();
+  });
+
+  it('asks only for the voice pages the total calls for', async () => {
+    const page = (size: number) => Array.from({ length: size }, () => ({ voice_id: Math.random().toString() }));
+    const spy = mockVendor(({ path, page: number }) => (path.endsWith('/custom') ? ok({ voices: [] }) : ok({ total: 150, voices: page(number === 1 ? 100 : 50) })));
+    const out = await joggAiDropdowns.voices({ apiKey: 'k' });
+    expect([out.options.length, out.placeholder]).toEqual([150, undefined]);
+    expect(spy).toHaveBeenCalledTimes(3);
+  });
+
+  it('names a later voice page that failed and keeps the others', async () => {
+    mockVendor(({ path, page }) => {
+      if (path.endsWith('/custom')) return ok({ voices: [] });
+      return page === 2 ? { code: 50000, msg: 'System error' } : ok({ has_more: page < 3, voices: [{ voice_id: `p${page}` }] });
+    });
+    const out = await joggAiDropdowns.voices({ apiKey: 'k' });
+    expect(out.placeholder).toContain('list voices failed (50000)');
+    expect(out.options.map((option) => option.value)).toContain('p3');
+  });
+
+  it('says so when JoggAI holds more custom voices than it returned', async () => {
+    mockVendor(({ path }) => (path.endsWith('/custom') ? ok({ total: 30, voices: [{ voice_id: 'c1' }] }) : ok({ voices: [] })));
+    expect((await joggAiDropdowns.voices({ apiKey: 'k' })).placeholder).toBe('Showing 1 voices, JoggAI has more');
   });
 
   it('shows the id of an avatar or template without a name', async () => {

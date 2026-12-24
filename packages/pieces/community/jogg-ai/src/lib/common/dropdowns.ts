@@ -60,9 +60,9 @@ async function voices({ apiKey }: { apiKey: string }): Promise<DropdownOptions<s
   const notes = [
     custom.error,
     library.error,
-    library.isPartial ? `Showing ${byId.size} voices, JoggAI has more` : undefined,
+    library.isPartial || custom.hasMore ? `Showing ${byId.size} voices, JoggAI has more` : undefined,
   ].filter((text) => text !== undefined);
-  const placeholder = notes.length > 0 ? notes.join('. ') : byId.size === 0 ? 'No voices found' : undefined;
+  const placeholder = notes.length > 0 ? notes.map((note) => note.replace(/\.$/, '')).join('. ') : byId.size === 0 ? 'No voices found' : undefined;
   return {
     disabled: byId.size === 0 && notes.length > 0,
     ...(placeholder === undefined ? {} : { placeholder }),
@@ -85,13 +85,14 @@ async function loadLibraryVoices({ apiKey }: { apiKey: string }): Promise<Loaded
       key: 'voices',
       queryParams: { page: String(page), page_size: String(VOICE_PAGE_SIZE) },
       timeoutMs: VOICE_TIMEOUT_MS,
+      itemsBefore: (page - 1) * VOICE_PAGE_SIZE,
     });
   const first = await loadPage(1);
   if (first.error !== undefined || !first.hasMore) {
     return { ...first, isPartial: false };
   }
   const rest = await Promise.all(
-    Array.from({ length: MAX_VOICE_PAGES - 1 }, (_, index) => loadPage(index + 2))
+    Array.from({ length: Math.min(first.pageCount ?? MAX_VOICE_PAGES, MAX_VOICE_PAGES) - 1 }, (_, index) => loadPage(index + 2))
   );
   return {
     items: [first, ...rest].flatMap((page) => page.items),
@@ -108,6 +109,7 @@ async function loadList({
   key,
   queryParams,
   timeoutMs,
+  itemsBefore = 0,
 }: {
   apiKey: string;
   path: string;
@@ -115,13 +117,16 @@ async function loadList({
   key: string;
   queryParams?: Record<string, string>;
   timeoutMs?: number;
+  itemsBefore?: number;
 }): Promise<LoadedList> {
   try {
     const data = await joggAiClient.request({ apiKey, method: HttpMethod.GET, path, op, queryParams, timeoutMs });
     const items = joggAiClient.listOf({ value: data, key });
+    const total = Number(data['total'] ?? 0);
     return {
       items,
-      hasMore: data['has_more'] === true || Number(data['total'] ?? 0) > items.length,
+      ...(total > 0 && items.length > 0 ? { pageCount: Math.ceil(total / items.length) } : {}),
+      hasMore: typeof data['has_more'] === 'boolean' ? data['has_more'] : total > itemsBefore + items.length,
       error: undefined,
     };
   } catch (error) {
@@ -139,6 +144,7 @@ export const joggAiDropdowns = { avatars, templates, voices };
 type LoadedList = {
   items: Record<string, unknown>[];
   hasMore: boolean;
+  pageCount?: number;
   error: string | undefined;
 };
 

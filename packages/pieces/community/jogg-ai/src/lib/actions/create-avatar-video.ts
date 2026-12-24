@@ -159,7 +159,7 @@ export const createAvatarVideo = createAction({
       video_name?: string;
     } = {
       screen_style,
-      avatar_id,
+      avatar_id: joggAiClient.toIntegerId({ value: avatar_id, label: 'Avatar' }),
       avatar_type,
       voice_id,
     };
@@ -171,7 +171,7 @@ export const createAvatarVideo = createAction({
       requestBody.audio_url = audio_url;
     }
 
-    if (aspect_ratio !== undefined) {
+    if (String(aspect_ratio ?? '') !== '') {
       requestBody.aspect_ratio = aspect_ratio;
     }
     if (caption !== undefined) {

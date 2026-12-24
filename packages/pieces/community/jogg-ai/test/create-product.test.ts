@@ -78,7 +78,7 @@ describe('ai_create_product media', () => {
     });
     await expect(
       run({ props: { name: 'Mug', media_urls: ['https://upload.wikimedia.org/a.jpg', 'https://h/b.jpg', 'https://h/c.jpg'] } })
-    ).rejects.toThrow('Upload the files with Upload Media first');
+    ).rejects.toThrow('upload the files with Upload Media first');
   });
 
   it('takes media given as objects or as one nested list', async () => {
@@ -112,6 +112,12 @@ describe('ai_create_product media', () => {
     expect(spy.mock.calls[0][0].body).toMatchObject({
       media: [{ type: 2, name: 'Demo', url: 'https://h/raw' }, { type: 1, name: 'b.jpg', url: 'https://h/b.jpg' }],
     });
+  });
+
+  it('reads the media type as a word and keeps the description', async () => {
+    const spy = mockOk();
+    await run({ props: { url: 'https://s/p', media_urls: [{ type: 'Video', description: 'Demo', url: 'https://h/raw' }] } });
+    expect(spy.mock.calls[0][0].body).toMatchObject({ media: [{ type: 2, description: 'Demo', url: 'https://h/raw' }] });
   });
 
   it('decodes the media name and keeps a name that cannot be decoded', async () => {

@@ -79,8 +79,7 @@ export const aiCreateProduct = createAction({
           error.message.includes('media.url')
         ) {
           throw new JoggAiError({
-            message:
-              'JoggAI create product failed (10400): JoggAI only accepts media it hosts. Upload the files with Upload Media first and pass the returned asset URLs.',
+            message: `${error.message} JoggAI only accepts media it hosts: upload the files with Upload Media first and pass the returned asset URLs.`,
             code: error.code,
             status: error.status,
             responseBody: error.responseBody,
@@ -120,8 +119,16 @@ function toMedia({ value }: { value: unknown }): ProductMedia[] {
       fileName.toLowerCase().endsWith(extension)
     );
     const given = joggAiClient.isRecord(item) ? item : {};
-    const type = [1, 2].find((known) => known === Number(given['type'])) ?? (isVideo ? 2 : 1);
-    return [{ type, name: joggAiClient.firstFilledText([given['name']]) ?? fileName, url: text }];
+    const type = MEDIA_TYPES.get(String(given['type'] ?? '').trim().toLowerCase()) ?? (isVideo ? 2 : 1);
+    const description = joggAiClient.firstFilledText([given['description']]);
+    return [
+      {
+        type,
+        name: joggAiClient.firstFilledText([given['name']]) ?? fileName,
+        url: text,
+        ...(description === undefined ? {} : { description }),
+      },
+    ];
   });
 }
 
@@ -144,6 +151,12 @@ function decodeName(name: string): string {
 }
 
 const MIN_MEDIA = 3;
+const MEDIA_TYPES = new Map([
+  ['1', 1],
+  ['image', 1],
+  ['2', 2],
+  ['video', 2],
+]);
 const VIDEO_EXTENSIONS = ['.mp4', '.mov', '.webm', '.m4v', '.avi'];
 
-type ProductMedia = { type: number; name: string; url: string };
+type ProductMedia = { type: number; name: string; url: string; description?: string };

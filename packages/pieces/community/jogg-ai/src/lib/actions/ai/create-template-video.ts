@@ -132,8 +132,8 @@ function variableText({ given, isText, name }: { given: unknown; isText: boolean
   if (typeof given === 'string') {
     return given;
   }
-  if (isText && typeof given === 'number' && Number.isInteger(given) && !Number.isSafeInteger(given)) {
-    throw new Error(`Variable "${name}" is a number too long to keep exactly. Put it in quotes.`);
+  if (isText && typeof given === 'number' && !Number.isSafeInteger(given)) {
+    throw new Error(`Variable "${name}" is a number that may lose digits. Put it in quotes, e.g. "19.90".`);
   }
   return isText && (typeof given === 'number' || typeof given === 'boolean') ? String(given) : '';
 }
