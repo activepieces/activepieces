@@ -8,6 +8,16 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### OAuth2 connections no longer expose `client_secret` to pieces, and engine tokens expire with the job
+
+Flow steps receive their connection through the engine. For an OAuth2 connection with an authorization-code grant, the engine used to receive the real `client_secret` alongside the access token; it now receives `(REDACTED)`, as client-credentials connections already did. No official piece reads `client_secret`; a private piece that did will now send the literal `(REDACTED)` to its provider.
+
+The token the engine uses to call the app used to live for `AP_EXECUTION_DATA_RETENTION_DAYS` (30 days by default). It now lives for the longest job timeout plus one hour, about 70 minutes with default settings.
+
+#### What you need to do
+
+Nothing for official pieces. If you maintain a private piece whose actions read `auth.client_secret`, move that logic out of the piece: the secret is only used by the app during token exchange and refresh.
+
 #### Bokio 0.2.0: five actions are no longer available to AI agents, and invalid enum values are corrected
 Create Invoice, Add Line Item to Invoice, Create an Item, Create a Journal Entry and Update an Invoice are now human-only steps. AI agents use the new tools instead: Create Draft Invoice, Add Invoice Line Item, Create Item, Create Journal Entry and Update Draft Invoice. Product type `service` is now sent as `services`, and item type `text` as `descriptionOnlyItem` (Bokio rejected the old values, so steps that used them were already failing). Update an Invoice now keeps any field you leave blank, including line items, instead of overwriting the whole invoice; it fails when no field is filled in, a currency other than the saved one now also needs a Currency Rate, a draft with a tax reduction can no longer move to another customer, and lines keep their values but no longer point to their saved item. Create Invoice in a currency other than SEK now needs a Currency Rate (it was saved with rate 1). The Invoice Type field on Create Invoice and Update an Invoice now only offers Invoice, because Bokio rejects Cash Invoice on create; an old Cash Invoice value is ignored. Create a Journal Entry now requires a title and balanced lines (Bokio already rejected entries without them). Find Customer now fails when only one of Filter Type and Filter Value is set, instead of listing every customer. Get Draft Invoice by Customer Name now fails when several customers share the name, instead of using the first one. Bokio steps, except Custom API Call, now check the server certificate: if your self-hosted instance reaches Bokio through a proxy that inspects TLS traffic, add the proxy's CA certificate to `NODE_EXTRA_CA_CERTS`, or these steps fail with a certificate error. Custom API Call adds the token only to https addresses on `api.bokio.se`.
 
