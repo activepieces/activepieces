@@ -46,40 +46,61 @@ async function listPages({
   return notionUtils.toRecords({ results });
 }
 
-async function listDatabaseItemsSince({
+async function readDatabaseItems({
   client,
   databaseId,
   timestamp,
   since,
+  cursor,
+  maxPages,
 }: {
   client: Client;
   databaseId: string;
   timestamp: 'created_time' | 'last_edited_time';
-  since: string | null;
-}): Promise<NotionRecord[]> {
+  since: number;
+  cursor: string | undefined;
+  maxPages: number;
+}): Promise<{ items: NotionRecord[]; cursor: string | undefined }> {
   const results: QueryDatabaseResponse['results'] = [];
-  let cursor: string | undefined;
-  let hasMore = true;
-
-  do {
+  let nextCursor = cursor;
+  for (let page = 0; page < maxPages; page++) {
+    const onOrAfter = new Date(since).toISOString();
     const response: QueryDatabaseResponse = await client.databases.query({
-      start_cursor: cursor,
       database_id: databaseId,
-      filter: isNil(since)
-        ? undefined
-        : timestamp === 'created_time'
-        ? { timestamp, created_time: { on_or_after: since } }
-        : { timestamp, last_edited_time: { on_or_after: since } },
-      sorts: [{ timestamp, direction: 'descending' }],
+      start_cursor: nextCursor,
+      page_size: 100,
+      filter:
+        timestamp === 'created_time'
+          ? { timestamp, created_time: { on_or_after: onOrAfter } }
+          : { timestamp, last_edited_time: { on_or_after: onOrAfter } },
+      sorts: [{ timestamp, direction: 'ascending' }],
     });
-
-    hasMore = response.has_more;
-    cursor = response.next_cursor ?? undefined;
-
     results.push(...response.results);
-  } while (hasMore && !isNil(since));
+    nextCursor = response.has_more
+      ? response.next_cursor ?? undefined
+      : undefined;
+    if (isNil(nextCursor)) {
+      break;
+    }
+  }
+  return { items: notionUtils.toRecords({ results }), cursor: nextCursor };
+}
 
-  return notionUtils.toRecords({ results });
+async function listNewestDatabaseItems({
+  client,
+  databaseId,
+  timestamp,
+}: {
+  client: Client;
+  databaseId: string;
+  timestamp: 'created_time' | 'last_edited_time';
+}): Promise<NotionRecord[]> {
+  const response = await client.databases.query({
+    database_id: databaseId,
+    page_size: 100,
+    sorts: [{ timestamp, direction: 'descending' }],
+  });
+  return notionUtils.toRecords({ results: response.results });
 }
 
 async function listPageComments({
@@ -212,7 +233,8 @@ async function searchByTitle({
 
 export const notionApi = {
   listPages,
-  listDatabaseItemsSince,
+  readDatabaseItems,
+  listNewestDatabaseItems,
   listPageComments,
   listBlockChildren,
   getPageMarkdown,
