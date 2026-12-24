@@ -145,7 +145,7 @@ async function listComments({
   const blockIds = await listBlockIds({ client, pageId });
   try {
     const comments: CommentObjectResponse[] = [];
-    for (const blockId of [pageId, ...blockIds]) {
+    for (const blockId of new Set([pageId, ...blockIds])) {
       const page = await collectPaginatedAPI(client.comments.list, {
         block_id: blockId,
       });

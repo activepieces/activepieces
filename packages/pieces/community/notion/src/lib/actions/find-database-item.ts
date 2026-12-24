@@ -42,7 +42,7 @@ export const findDatabaseItemAction = createAction({
     database_id: notionProps.databaseId({ required: true }),
     filter_hint: Property.MarkDown({
       value:
-        'Pick a database, then fill one or more of its fields. Items must match every value exactly.',
+        'Pick a database, then fill one or more of its fields. Items must match every filled value exactly; an unticked checkbox (false) adds no filter.',
       variant: MarkdownVariant.INFO,
     }),
     filterDatabaseFields: notionProps.filterDatabaseFields({ required: true }),

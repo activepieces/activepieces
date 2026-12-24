@@ -54,7 +54,7 @@ export type NotionProperty = {
   url?: string | null;
   email?: string | null;
   phone_number?: string | null;
-  files?: { name?: string; external?: { url?: string } }[];
+  files?: { name?: string }[];
   formula?: {
     type?: string;
     string?: string | null;

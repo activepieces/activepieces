@@ -172,7 +172,7 @@ function fingerprint({ item }: { item: NotionRecord }): string {
       property.type === 'files'
         ? [
             name,
-            (property.files ?? []).map((file) => [
+            (property.files ?? []).map((file: NotionFile) => [
               file.name,
               file.external?.url,
             ]),
@@ -208,6 +208,8 @@ const UNCOMPARED_TYPES = [
 ];
 
 type Timestamp = 'created_time' | 'last_edited_time';
+
+type NotionFile = { name?: string; external?: { url?: string } };
 
 type PollParams = {
   auth: NotionAuthValue;
