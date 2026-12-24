@@ -8,6 +8,21 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### JoggAI 0.2.0: seven actions are no longer AI agent tools
+
+**Create Avatar Video**, **Create AI Avatar Photo**, **Create Product from URL**, **Create Product from Product Info**, **Update Product Info**, **Get Generated Video** and **Create Video from Template** are now shown only in the flow builder. AI agents and MCP clients get a separate set of agent actions instead, including list actions for avatars, voices and templates, status lookups, and remaining-quota.
+
+After you upgrade:
+
+- Existing flows that use these actions keep working unchanged.
+- The two video triggers now register their webhook through JoggAI's v2 endpoint, so they can be enabled again.
+- The triggers now check JoggAI's webhook signature and ignore unsigned or forged deliveries. A video starts a flow only once, even when JoggAI sends more than one event for it.
+
+#### What you need to do
+
+- Agents that used any of the seven actions as tools: switch to the new JoggAI agent actions. Agents can no longer replace a product's media, use a JoggAI library template or set background music; use a flow step for those.
+- Flows with a JoggAI trigger that failed to enable: update the trigger step to version 0.2.0, then publish the flow again. Turning the flow off and on alone keeps the old version.
+
 #### Google Tasks 0.9.0: Find Tasks returns every matching task, not only the first 20
 
 When **Max Results** is left empty, **Find Tasks** now returns up to 1000 tasks instead of the first 20. It also returns tasks assigned from Google Docs or Chat, and, while **Show Completed** is on, tasks completed in Google's own apps. Tasks hidden by **Clear Completed Tasks** (or completed in Google's own apps) are now returned by **Find Tasks** while **Show Completed** is on. Results are paged: the step returns `truncated` and `next_page_token`; on the last page `next_page_token` is `#END`.
