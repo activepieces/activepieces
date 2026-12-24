@@ -4,12 +4,18 @@ const VIDEO_STATUS_TEXT = 'pending, processing, success (or completed) or failed
 
 const hasMoreField: OutputSchemaField = { key: 'has_more', label: 'More Pages', format: 'boolean' };
 
+const requestIdField: OutputSchemaField = {
+  key: 'rid',
+  label: 'Request ID',
+  description: 'Quote it when you ask JoggAI support about this call.',
+};
+
 function envelope({ data }: { data: OutputSchemaField[] }): OutputSchema {
   return {
     fields: [
       { key: 'code', label: 'Response Code', format: 'number', description: '0 means success.' },
       { key: 'msg', label: 'Message' },
-      { key: 'rid', label: 'Request ID', description: 'Quote it when you ask JoggAI support about this call.' },
+      requestIdField,
       { key: 'data', label: 'Data', children: data },
     ],
   };
@@ -150,6 +156,7 @@ export const joggAiOutputSchemas = {
     fields: [
       { key: 'code', label: 'Response Code', format: 'number', description: '0 means success.' },
       { key: 'msg', label: 'Message' },
+      requestIdField,
     ],
   },
   getGeneratedVideo: envelope({
