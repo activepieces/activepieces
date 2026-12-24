@@ -83,12 +83,12 @@ function build({ mcp, caseReplay, auth, mode, user, resultStore, onNote = ignore
     }
     const project = projectOf({ mcp, mode })
     const buildPlanTools = agentWorkerTools.createBuildPlanTools({ eventEmitter, getProjectId: () => project.id })
-    const mcpTools = agentMcpClient.withToolTimeouts({
+    const mcpTools = buildPlanTools.withPlanStepIds(agentMcpClient.withToolTimeouts({
         mcpToolSet: replayed({ tools: mcp.toolSet, caseReplay, mode, declaredReadOnly }),
         brokenConnectors: new Set(),
         taintState,
         onToolResult: buildPlanTools.onFlowToolResult,
-    })
+    }))
     return agentToolPolicy.selectToolsForSource({
         source: AgentRunSource.CHAT,
         groups: {
@@ -107,7 +107,7 @@ function build({ mcp, caseReplay, auth, mode, user, resultStore, onNote = ignore
             thinking: agentWorkerTools.createThinkingTools(),
             buildPlan: buildPlanTools.tools,
             email: {},
-            agentSurface: agentWorkerTools.createAgentSurfaceTools({ executeTool, taintState, eventEmitter, waitForApproval: approve, onGateOpened: noop }),
+            agentSurface: agentWorkerTools.createAgentSurfaceTools({ executeTool, source: AgentRunSource.CHAT, taintState, eventEmitter, waitForApproval: approve, onGateOpened: noop }),
             mcp: onlyTools(mcpTools),
             configuredPiece: {},
             configuredFlow: {},

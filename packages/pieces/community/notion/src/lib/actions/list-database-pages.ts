@@ -3,14 +3,15 @@ import {
   MarkdownVariant,
   Property,
 } from '@activepieces/pieces-framework';
-import { Client } from '@notionhq/client';
 import { notionAuth } from '../auth';
-import { getNotionToken, notionCommon } from '../common';
+import { notionClient } from '../common/client';
+import { notionUtils } from '../common/utils';
+import { notionProps } from '../common/props';
 
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 100;
 
-export const listDatabasePages = createAction({
+export const listDatabasePagesAction = createAction({
   auth: notionAuth,
   name: 'list_database_pages',
   classification: 'SEARCH',
@@ -46,7 +47,7 @@ export const listDatabasePages = createAction({
     },
   ],
   props: {
-    database_id: notionCommon.database_id,
+    database_id: notionProps.databaseId({ required: true }),
     limit: Property.Number({
       displayName: 'Limit',
       required: false,
@@ -68,13 +69,10 @@ export const listDatabasePages = createAction({
         'Pick a database, then fill any of its fields below to filter. Empty fields are ignored.',
       variant: MarkdownVariant.INFO,
     }),
-    filterDatabaseFields: notionCommon.filterDatabaseFields,
+    filterDatabaseFields: notionProps.filterDatabaseFields({ required: true }),
   },
   async run(context) {
-    const notion = new Client({
-      auth: getNotionToken(context.auth),
-      notionVersion: '2022-02-22',
-    });
+    const client = notionClient.create({ auth: context.auth });
 
     const databaseId = context.propsValue.database_id;
     const filterFields = context.propsValue.filterDatabaseFields ?? {};
@@ -84,31 +82,17 @@ export const listDatabasePages = createAction({
       MAX_LIMIT
     );
 
-    const { properties } = await notion.databases.retrieve({
-      database_id: databaseId as string,
+    const { properties } = await client.databases.retrieve({
+      database_id: databaseId,
     });
 
-    const filters: any[] = [];
+    const filters = [];
 
-    for (const fieldKey in filterFields) {
-      const value = filterFields[fieldKey];
-
-      if (
-        value === undefined ||
-        value === null ||
-        value === '' ||
-        (Array.isArray(value) && value.length === 0)
-      ) {
-        continue;
-      }
-
-      const property = properties[fieldKey];
-
-      if (!property) {
-        continue;
-      }
-
-      switch (property.type) {
+    for (const { key: fieldKey, value, type } of notionUtils.toActiveFilters({
+      filterFields,
+      properties,
+    })) {
+      switch (type) {
         case 'title':
           filters.push({
             property: fieldKey,
@@ -153,7 +137,7 @@ export const listDatabasePages = createAction({
           filters.push({
             property: fieldKey,
             checkbox: {
-              equals: Boolean(value),
+              equals: notionUtils.isCheckedFilter({ key: fieldKey, value }),
             },
           });
           break;
@@ -210,8 +194,8 @@ export const listDatabasePages = createAction({
       }
     }
 
-    const response = await notion.databases.query({
-      database_id: databaseId as string,
+    const response = await client.databases.query({
+      database_id: databaseId,
       page_size: limit,
       start_cursor: context.propsValue.cursor || undefined,
       ...(filters.length > 0
@@ -225,14 +209,16 @@ export const listDatabasePages = createAction({
 
     return {
       success: true,
-      data: response.results.map((page: any) => ({
-        id: page.id,
-        url: page.url,
-        createdTime: page.created_time,
-        lastEditedTime: page.last_edited_time,
-        archived: page.archived,
-        properties: page.properties,
-      })),
+      data: notionUtils
+        .toRecords({ results: response.results })
+        .map((page) => ({
+          id: page.id,
+          url: page.url,
+          createdTime: page.created_time,
+          lastEditedTime: page.last_edited_time,
+          archived: page.archived,
+          properties: page.properties,
+        })),
       pagination: {
         count: response.results.length,
         hasMore: response.has_more,

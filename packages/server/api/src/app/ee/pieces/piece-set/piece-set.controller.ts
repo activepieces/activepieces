@@ -34,6 +34,10 @@ export const pieceSetController: FastifyPluginAsyncZod = async (app) => {
         return service.getForProject({ projectId: req.projectId, platformId: req.principal.platform.id })
     })
 
+    app.get('/default', GetDefaultPieceSet, async (req) => {
+        return service.getOrCreateDefaultPieceSet(req.principal.platform.id)
+    })
+
     app.get('/:id', GetPieceSet, async (req) => {
         return service.getOne({ id: req.params.id, platformId: req.principal.platform.id })
     })
@@ -109,6 +113,15 @@ const GetPieceSet = {
         security: [SERVICE_KEY_SECURITY_OPENAPI],
         summary: 'Get a piece set by id',
         params: idParam,
+    },
+}
+
+const GetDefaultPieceSet = {
+    config: { security: platformAdminSecurity },
+    schema: {
+        tags: ['piece-sets'],
+        security: [SERVICE_KEY_SECURITY_OPENAPI],
+        summary: 'Get the default piece set of the platform',
     },
 }
 

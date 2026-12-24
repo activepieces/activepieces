@@ -5,6 +5,7 @@ import { MarkdownVariant } from '@activepieces/pieces-framework';
 import { getHubspotAccessToken, hubspotAuth } from '../auth';
 import { customObjectDropdown, customObjectPropertiesDropdown } from '../common/props';
 import { crmObjectOutputSchema } from '../output-schemas';
+import { propertyList } from '../common/property-list';
 
 export const getCustomObjectAction = createAction({
 	auth: hubspotAuth,
@@ -49,17 +50,7 @@ Pick more under **Advanced**.`,
 		const additionalPropertiesToRetrieve =
 			context.propsValue.additionalPropertiesToRetrieve?.['values'];
 
-		let propertiesToRetrieve;
-		try {
-			if (Array.isArray(additionalPropertiesToRetrieve)) {
-				propertiesToRetrieve = additionalPropertiesToRetrieve;
-			}
-			if (typeof additionalPropertiesToRetrieve === 'string') {
-				propertiesToRetrieve = JSON.parse(additionalPropertiesToRetrieve as string);
-			}
-		} catch (error) {
-			propertiesToRetrieve = [];
-		}
+		const propertiesToRetrieve = propertyList.parse(additionalPropertiesToRetrieve);
 
 		const client = new Client({ accessToken: getHubspotAccessToken(context.auth) });
 

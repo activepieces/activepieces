@@ -1,12 +1,9 @@
 import {
-  AuthenticationType,
-  httpClient,
-  HttpMethod,
-} from '@activepieces/pieces-common';
-import {
   OAuth2AuthorizationMethod,
   PieceAuth,
 } from '@activepieces/pieces-framework';
+import { notionClient } from './common/client';
+import type { NotionGrant } from './common/types';
 
 export const notionOAuth2Auth = PieceAuth.OAuth2({
   authUrl: 'https://api.notion.com/v1/oauth/authorize',
@@ -35,20 +32,13 @@ const notionCustomAuth = PieceAuth.CustomAuth({
   },
   validate: async ({ auth }) => {
     try {
-      await httpClient.sendRequest({
-        method: HttpMethod.GET,
-        url: 'https://api.notion.com/v1/users/me',
-        headers: {
-          'Notion-Version': '2022-02-22',
-        },
-        authentication: {
-          type: AuthenticationType.BEARER_TOKEN,
-          token: auth.accessToken,
-        },
-      });
+      await notionClient.getBotUser({ accessToken: auth.accessToken });
       return { valid: true };
     } catch (e) {
-      return { valid: false, error: (e as Error).message };
+      return {
+        valid: false,
+        error: e instanceof Error ? e.message : String(e),
+      };
     }
   },
   getConnectionIdentifier: async ({ auth }) => fetchBotLabel(auth.accessToken),
@@ -67,22 +57,12 @@ function labelOf(grant: NotionGrant | undefined): string | undefined {
 
 async function fetchBotLabel(token: string): Promise<string | undefined> {
   try {
-    const response = await httpClient.sendRequest<{ bot?: NotionGrant }>({
-      method: HttpMethod.GET,
-      url: 'https://api.notion.com/v1/users/me',
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Notion-Version': '2022-02-22',
-      },
+    const { bot } = await notionClient.getBotUser({
+      accessToken: token,
       timeout: 5000,
     });
-    return labelOf(response.body.bot);
+    return labelOf(bot);
   } catch {
     return undefined;
   }
 }
-
-type NotionGrant = {
-  workspace_name?: string | null;
-  owner?: { user?: { name?: string | null; person?: { email?: string } } };
-};

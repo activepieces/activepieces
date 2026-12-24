@@ -1,11 +1,12 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { Client } from '@notionhq/client';
 
 import { notionAuth } from '../auth';
-import { getNotionToken, notionCommon } from '../common';
+import { notionClient } from '../common/client';
+import { notionUtils } from '../common/utils';
+import { notionProps } from '../common/props';
 import { createPageActionOutputSchema } from '../output-schemas';
 
-export const createPage = createAction({
+export const createPageAction = createAction({
   auth: notionAuth,
   name: 'createPage',
   classification: 'WRITE',
@@ -35,11 +36,11 @@ export const createPage = createAction({
     },
   ],
   props: {
-    pageId: {
-      ...notionCommon.page,
+    pageId: notionProps.pageId({
+      required: true,
       displayName: 'Parent Page',
       description: 'The new page is created inside this page.',
-    },
+    }),
     title: Property.ShortText({
       displayName: 'Title',
       placeholder: 'e.g. Meeting notes',
@@ -56,12 +57,9 @@ export const createPage = createAction({
   async run(context) {
     const { pageId, title, content } = context.propsValue;
 
-    const notion = new Client({
-      auth: getNotionToken(context.auth),
-      notionVersion: '2022-02-22',
-    });
+    const client = notionClient.create({ auth: context.auth });
 
-    const pageProperties: any = {
+    const pageProperties = {
       title: {
         title: [
           {
@@ -73,31 +71,14 @@ export const createPage = createAction({
       },
     };
 
-    const children: any[] = [];
-    // Add content to page
-    if (content)
-      children.push({
-        object: 'block',
-        type: 'paragraph',
-        paragraph: {
-          rich_text: [
-            {
-              type: 'text',
-              text: {
-                content: content,
-              },
-            },
-          ],
-        },
-      });
+    const children = notionUtils.toParagraphBlocks({ content });
 
-    const page = await notion.pages.create({
+    return await client.pages.create({
       parent: {
-        page_id: pageId as string,
+        page_id: pageId,
       },
       properties: pageProperties,
-      children: children,
+      children,
     });
-    return page;
   },
 });

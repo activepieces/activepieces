@@ -1,5 +1,5 @@
 {
-  "Pause your flow for a set duration or until a specific time": "Pause your flow for a set duration or until a specific time",
+  "Pause your flow for a set duration or until a specific time": "將您的流程暫停一段設定的時間，或直到特定時間為止",
   "Delay For": "Delay For",
   "Delay Until": "Delay Until",
   "Delays the execution of the next action for a given duration": "Delays the execution of the next action for a given duration",
@@ -9,7 +9,7 @@
   "Markdown": "Markdown",
   "Date and Time": "Date and Time",
   "\n**Note:** The maximum duration per step is {{pausedFlowTimeoutDays}} days.\n": "\n**Note:** The maximum duration per step is {{pausedFlowTimeoutDays}} days.\n",
-  "A time without a timezone is read as UTC.": "A time without a timezone is read as UTC.",
+  "A time without a timezone is read as UTC.": "沒有時區的時間會被視為 UTC。",
   "Seconds": "Seconds",
   "Minutes": "Minutes",
   "Hours": "Hours",

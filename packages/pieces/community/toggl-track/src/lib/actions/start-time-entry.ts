@@ -10,7 +10,7 @@ export const startTimeEntry = createAction({
   name: 'start_time_entry',
   classification: 'WRITE',
   displayName: 'Start Time Entry',
-  description: 'Start a new time entry (live timer).',
+  description: 'Start a running timer for a new time entry.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -19,20 +19,38 @@ export const startTimeEntry = createAction({
   },
   props: {
     workspace_id: togglCommon.workspace_id,
+    project_id: togglCommon.optional_project_id,
+    task_id: togglCommon.optional_task_id,
     description: Property.LongText({
       displayName: 'Description',
+      description: 'What you are working on.',
+      placeholder: 'Weekly team meeting',
       required: false,
     }),
-    project_id: togglCommon.optional_project_id,
     tags: togglCommon.tags,
     billable: Property.Checkbox({
       displayName: 'Billable',
-      description: 'Whether the time entry is marked as billable.',
+      description: 'Mark the entry as billable.',
       required: false,
       defaultValue: false,
     }),
-    task_id: togglCommon.optional_task_id,
   },
+  propertyGroups: [
+    {
+      key: 'entry',
+      display: 'section',
+      label: 'Entry',
+      icon: 'text',
+      props: ['workspace_id', 'project_id', 'task_id', 'description'],
+    },
+    {
+      key: 'details',
+      display: 'section',
+      label: 'Details',
+      icon: 'tag',
+      props: ['tags', 'billable'],
+    },
+  ],
   outputSchema: togglOutputSchemas.timeEntry,
   async run(context) {
     const { description, tags, billable } = context.propsValue;

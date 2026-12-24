@@ -1,6 +1,6 @@
 {
   "Video hosting and analytics for business. Manage your projects and media library.": "视频托管和业务分析。管理您的项目和媒体库。",
-  "To get your Wistia API access token:\n1. Log in to your Wistia account.\n2. Go to **Account Settings > API Access** (or visit https://my.wistia.com/account/api).\n3. Click **Create Token** and give it a name.\n4. Grant it the permissions you need (read/update/delete) and copy the token — it is only shown once.\n5. Paste the token below.": "To get your Wistia API access token:\n1. Log in to your Wistia account.\n2. Go to **Account Settings > API Access** (or visit https://my.wistia.com/account/api).\n3. Click **Create Token** and give it a name.\n4. Grant it the permissions you need (read/update/delete) and copy the token — it is only shown once.\n5. Paste the token below.",
+  "To get your Wistia API access token:\n1. Log in to your Wistia account.\n2. Go to **Account Settings > API Access** (or visit https://my.wistia.com/account/api).\n3. Click **Create Token** and give it a name.\n4. Grant it the permissions you need (read/update/delete) and copy the token — it is only shown once.\n5. Paste the token below.": "要获取你的 Wistia API 访问令牌：\n1. 登录你的 Wistia 账户。\n2. 前往 **账户设置 > API 访问**（或访问 https://my.wistia.com/account/api）。\n3. 点击 **创建令牌** 并为其命名。\n4. 授予所需的权限（read/update/delete），然后复制令牌 — 它只会显示一次。\n5. 将令牌粘贴到下方。",
   "Create Project": "创建项目",
   "Update Project": "更新项目",
   "Get Media": "获取媒体",
@@ -35,8 +35,8 @@
   "Body Type": "正文类型",
   "Body": "正文内容",
   "Response is Binary": "响应是二进制的？",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "将错误作为输出返回",
+  "Timeout": "超时",
   "Follow redirects": "跟随重定向",
   "The name of the new project.": "新项目的名称。",
   "The email of the user who will own the project. Defaults to the owner of the API token if left empty.": "拥有此项目的用户的电子邮件。如果留空则默认为API令牌的所有者。",

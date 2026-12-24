@@ -1,5 +1,6 @@
 {
   "Sell products beautifully": "精美销售产品",
+  "Connection": "连接",
   "Cartloom Domain": "Cartloom 域",
   "API Key": "API 密钥",
   "Your cartloom domain will be the subdomain part of your Cartloom URL. Example: https://<strong>mycompany</strong>.cartloom.com": "您的购物车域将是您的 Cartloom URL的子域部分。例如：https:///<strong>mycompany</strong>.cartloom.com",
@@ -48,8 +49,8 @@
   "Body Type": "正文类型",
   "Body": "正文内容",
   "Response is Binary": "响应是二进制的？",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "将错误作为输出返回",
+  "Timeout": "超时",
   "Follow redirects": "跟随重定向",
   "The invoice ID for the order you want to retrieve": "您想要检索的订单的发票 ID",
   "Enter the title of the discount": "输入折扣标题",

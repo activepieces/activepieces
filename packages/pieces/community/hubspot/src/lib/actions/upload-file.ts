@@ -14,7 +14,7 @@ export const uploadFileAction = createAction({
 	displayName: 'Upload File',
 	description: 'Uploads a file to HubSpot File Manager.',
 	audience: 'both',
-	aiMetadata: { description: 'Upload a file into a chosen folder in the HubSpot File Manager with a given name and access level. Each call uploads a new file rather than replacing an existing one, so it is not idempotent.', idempotent: false },
+	aiMetadata: { description: 'Upload a file to the HubSpot File Manager with a given name and access level, into the chosen folder or, when Folder is left empty, to the top level. Each call uploads a new file rather than replacing an existing one, so it is not idempotent.', idempotent: false },
 	outputSchema: uploadFileOutputSchema,
 	propertyGroups: [
 		{
@@ -36,8 +36,9 @@ export const uploadFileAction = createAction({
 		folderId: Property.Dropdown({
 			auth: hubspotAuth,
 			displayName: 'Folder',
+			description: 'Leave empty to upload to the top level of the File Manager.',
 			refreshers: [],
-			required: true,
+			required: false,
 			options: async ({ auth }) => {
 				if (!auth) {
 					return {
@@ -115,8 +116,8 @@ export const uploadFileAction = createAction({
 				name: fileName,
 				data: file.data,
 			},
-			folderId,
-			undefined,
+			folderId ? folderId : undefined,
+			folderId ? undefined : '/',
 			fileName,
 			undefined,
 			JSON.stringify({

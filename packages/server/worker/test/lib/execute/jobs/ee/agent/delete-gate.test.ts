@@ -1,4 +1,4 @@
-import { isObject } from '@activepieces/core-utils'
+import { AdminChangeSummary, isObject } from '@activepieces/core-utils'
 import { SendAgentEventRequest } from '@activepieces/shared'
 import { describe, expect, it, vi } from 'vitest'
 import { agentWorkerTools, GateDecision } from '../../../../../../src/lib/execute/jobs/ee/agent/agent-worker-tools'
@@ -51,7 +51,7 @@ describe('neutralizeDiscoveryWrites', () => {
         const platformWrite = vi.fn(async () => TOOL_RESULT)
         const listFlows = vi.fn(async () => TOOL_RESULT)
         const tools = agentWorkerTools.neutralizeDiscoveryWrites({ mcpTools: { ap_platform_write: { execute: platformWrite }, ap_list_flows: { execute: listFlows } }, discoveryOnly: true })
-        const gated = agentWorkerTools.wrapDeleteGate({ mcpTools: tools, waitForApproval: async () => ({ outcome: 'approved' }), storePendingGate: async () => undefined, eventEmitter: agentWorkerTools.createEventEmitter({ sendEvent: async () => undefined, userId: 'user-1', conversationId: 'conv-1' }) })
+        const gated = agentWorkerTools.wrapDeleteGate({ mcpTools: tools, waitForApproval: async () => ({ outcome: 'approved' }), storePendingGate: async () => undefined, eventEmitter: agentWorkerTools.createEventEmitter({ sendEvent: async () => undefined, userId: 'user-1', conversationId: 'conv-1' }), describePlatformWrite: async () => ({ summary: PLATFORM_SUMMARY }) })
 
         const write = gated['ap_platform_write']
         const read = gated['ap_list_flows']
@@ -104,3 +104,15 @@ function toolsOf(wrapped: Record<string, unknown>): Record<string, { execute: (a
 }
 
 const TOOL_RESULT = { content: [{ type: 'text', text: 'done' }] }
+
+const PLATFORM_SUMMARY: AdminChangeSummary = {
+    v: 1,
+    risk: 'access',
+    headline: { key: 'Rename the platform' },
+    done: { key: 'Renamed the platform' },
+    verb: { key: 'Rename' },
+    consequences: [],
+    warning: false,
+    groups: [],
+    page: '/platform/setup/branding',
+}

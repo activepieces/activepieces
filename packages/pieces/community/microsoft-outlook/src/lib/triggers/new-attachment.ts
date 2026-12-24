@@ -1,6 +1,5 @@
 import { Client, PageCollection, ResponseType } from '@microsoft/microsoft-graph-client';
 import { Message, FileAttachment } from '@microsoft/microsoft-graph-types';
-import dayjs from 'dayjs';
 
 import {
 	FilesService,
@@ -8,21 +7,20 @@ import {
 	createTrigger,
 	isNil,
 	Property,
-	Store,
 	tryCatch,
 } from '@activepieces/pieces-framework';
 
 import { outlookAtomicCommon } from '../common/atomic-common';
 import { microsoftOutlookAuth } from '../common/auth';
 import { outlookCommon } from '../common/client';
+import { mailPoll } from '../common/mail-poll';
 import { mailFolderIdDropdown } from '../common/props';
 import { newAttachmentTriggerOutputSchema } from '../output-schemas';
 
 const MESSAGE_FIELDS = 'id,subject,from,sender,receivedDateTime,parentFolderId';
 const TEST_SAMPLE_SIZE = 5;
 const TEST_MAX_MESSAGES = 100;
-const POLL_CURSOR_KEY = 'pollCursor';
-const LEGACY_LAST_POLL_KEY = 'lastPoll';
+const MAX_MESSAGES_PER_POLL = 25;
 const FILE_SIZE_ERROR_NAME = 'FileSizeError';
 
 export const newAttachmentTrigger = createTrigger({
@@ -83,16 +81,10 @@ export const newAttachmentTrigger = createTrigger({
 	sampleData: {},
 	type: TriggerStrategy.POLLING,
 	async onEnable(context) {
-		if (context.isRepublish && (await hasPollCursor(context.store))) {
-			return;
-		}
-		await context.store.put<PollCursor>(POLL_CURSOR_KEY, {
-			epochMilliSeconds: Date.now(),
-			seenMessageIds: [],
-		});
+		await mailPoll.startCursor({ store: context.store, isRepublish: context.isRepublish });
 	},
-	async onDisable(context) {
-		// return
+	async onDisable() {
+		return;
 	},
 	async test(context) {
 		const { folderId, ...filters } = context.propsValue;
@@ -120,7 +112,7 @@ export const newAttachmentTrigger = createTrigger({
 		return attachments;
 	},
 	async run(context) {
-		const cursor = await readPollCursor(context.store);
+		const cursor = await mailPoll.readCursor(context.store);
 		const { folderId, ...filters } = context.propsValue;
 		const client = outlookCommon.createClient(context.auth);
 		const mailboxPrefix = outlookCommon.mailboxPrefix(context.auth);
@@ -128,21 +120,25 @@ export const newAttachmentTrigger = createTrigger({
 			? `${mailboxPrefix}/mailFolders/${folderId}/messages`
 			: `${mailboxPrefix}/messages`;
 
-		const since = dayjs(cursor.epochMilliSeconds).toISOString();
-		const messages = await listMessages({
+		const result = await mailPoll.fetchNewMessages({
 			client,
-			url: `${baseUrl}?$filter=receivedDateTime ge ${since} and hasAttachments eq true`,
+			url: baseUrl,
+			timeField: 'receivedDateTime',
+			extraFilter: 'hasAttachments eq true',
+			select: MESSAGE_FIELDS,
+			cursor,
+			maxMessages: MAX_MESSAGES_PER_POLL,
 		});
 
 		const attachments = await enrichAttachments({
 			client,
 			mailboxPrefix,
-			messages: messages.filter((message) => isUnseenMessage({ message, cursor })),
+			messages: result.messages,
 			files: context.files,
 			filters,
 		});
 
-		await context.store.put<PollCursor>(POLL_CURSOR_KEY, advanceCursor({ cursor, messages }));
+		await mailPoll.saveCursor({ store: context.store, cursor: result.cursor });
 		return attachments;
 	},
 });
@@ -190,75 +186,6 @@ function parseExtensions(fileExtension?: string): string[] {
 		.split(',')
 		.map((extension) => extension.trim().toLowerCase().replace(/^\./, ''))
 		.filter((extension) => extension.length > 0);
-}
-
-function isUnseenMessage({ message, cursor }: { message: Message; cursor: PollCursor }): boolean {
-	const messageTime = dayjs(message.receivedDateTime).valueOf();
-	if (messageTime !== cursor.epochMilliSeconds) {
-		return messageTime > cursor.epochMilliSeconds;
-	}
-	return !isNil(cursor.seenMessageIds) && !cursor.seenMessageIds.includes(message.id!);
-}
-
-function advanceCursor({
-	cursor,
-	messages,
-}: {
-	cursor: PollCursor;
-	messages: Message[];
-}): PollCursor {
-	const epochMilliSeconds = messages.reduce(
-		(latest, message) => Math.max(latest, dayjs(message.receivedDateTime).valueOf()),
-		cursor.epochMilliSeconds,
-	);
-	const seenAtLatest = messages
-		.filter((message) => dayjs(message.receivedDateTime).valueOf() === epochMilliSeconds)
-		.map((message) => message.id!);
-	const carriedOver =
-		epochMilliSeconds === cursor.epochMilliSeconds ? cursor.seenMessageIds ?? [] : [];
-	return {
-		epochMilliSeconds,
-		seenMessageIds: [...new Set([...seenAtLatest, ...carriedOver])],
-	};
-}
-
-async function hasPollCursor(store: Store): Promise<boolean> {
-	const [cursor, legacyLastPoll] = await Promise.all([
-		store.get<PollCursor>(POLL_CURSOR_KEY),
-		store.get<number>(LEGACY_LAST_POLL_KEY),
-	]);
-	return !isNil(cursor) || !isNil(legacyLastPoll);
-}
-
-async function readPollCursor(store: Store): Promise<PollCursor> {
-	const cursor = await store.get<PollCursor>(POLL_CURSOR_KEY);
-	if (!isNil(cursor)) {
-		return cursor;
-	}
-	const legacyLastPoll = await store.get<number>(LEGACY_LAST_POLL_KEY);
-	if (isNil(legacyLastPoll)) {
-		throw new Error("lastPoll doesn't exist in the store.");
-	}
-	return { epochMilliSeconds: legacyLastPoll, seenMessageIds: null };
-}
-
-async function listMessages({ client, url }: { client: Client; url: string }): Promise<Message[]> {
-	let response: PageCollection = await client
-		.api(url)
-		.select(MESSAGE_FIELDS)
-		.orderby('receivedDateTime desc')
-		.get();
-
-	const messages: Message[] = [];
-
-	while (response.value.length > 0) {
-		messages.push(...(response.value as Message[]));
-		if (!response['@odata.nextLink']) {
-			break;
-		}
-		response = await client.api(response['@odata.nextLink']).get();
-	}
-	return messages;
 }
 
 async function downloadAttachment({
@@ -354,11 +281,6 @@ async function enrichAttachments({
 	}
 	return attachments;
 }
-
-type PollCursor = {
-	epochMilliSeconds: number;
-	seenMessageIds: string[] | null;
-};
 
 type AttachmentFilters = {
 	sender?: string;

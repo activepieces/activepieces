@@ -1,5 +1,5 @@
 import { intercomAuth } from '../auth';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { findCompanyBy } from '../common/lookups';
 import { findCompanyOutputSchema } from '../output-schemas';
 
@@ -12,8 +12,13 @@ export const findCompanyAction = createAction({
     audience: 'both',
     aiMetadata: { description: 'Look up a single existing company by its exact name or your own Company ID (choose the search field). Returns found=false when nothing matches; a name lookup only finds companies that already have a contact attached; the company is under "company" ("user" is a legacy copy). Read-only and safe to retry.', idempotent: true },
     props: {
+        info: Property.MarkDown({
+            value: 'Exact match. A name only finds companies that have a contact.',
+            variant: MarkdownVariant.INFO,
+        }),
         searchField: Property.StaticDropdown({
             displayName: 'Search Field',
+            display: 'cards',
             required: true,
             options: {
                 disabled: false,
@@ -28,6 +33,15 @@ export const findCompanyAction = createAction({
             required: true,
         }),
     },
+    propertyGroups: [
+        {
+            key: 'search',
+            display: 'section',
+            label: 'Search',
+            icon: 'filter',
+            props: ['info', 'searchField', 'searchValue'],
+        },
+    ],
     outputSchema: findCompanyOutputSchema,
     async run(context) {
         const { searchField, searchValue } = context.propsValue;

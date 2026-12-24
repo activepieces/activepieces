@@ -8,7 +8,7 @@ export const queryRecords = createAction({
   classification: 'SEARCH',
   auth: vtigerAuth,
   displayName: 'Query Records',
-  description: 'Query records by SQL statement.',
+  description: 'Run a VTQL query, the SQL-like language Vtiger uses.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -19,8 +19,8 @@ export const queryRecords = createAction({
   props: {
     query: Property.LongText({
       displayName: 'Query',
-      description:
-        'Enter the query statement, e.g. SELECT count(*) FROM Contacts; Add LIMIT offset, count to page through large results.',
+      description: 'Returns up to 100 rows. Add LIMIT offset, count to page further.',
+      placeholder: "SELECT * FROM Contacts WHERE lastname = 'Smith';",
       required: true,
     }),
   },

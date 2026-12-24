@@ -6,7 +6,7 @@ import { customApiCallAuthHeaders, makeAPICall, resolveCustomCallTarget } from '
 import { queryRecords } from '../src/lib/actions/query-records';
 import { searchFiltersFromFields, searchRecords } from '../src/lib/actions/search-record';
 import { updateRecord } from '../src/lib/actions/update-record';
-import { getRecordReference, listModuleNames, moduleLabeler } from '../src/lib/common';
+import { getRecordReference, listModuleNames, moduleLabeler, recordIdProperty } from '../src/lib/common';
 import {
   fetchChangedRecords,
   fetchNewestRecords,
@@ -176,6 +176,60 @@ describe('B4/B11 update_record', () => {
     stubVtiger([{ method: 'GET', path: '/webservice.php', operation: 'getchallenge', reply: fail({ code: 'INVALID_USER', message: 'no such user' }) }]);
     const options = await Reflect.apply(updateRecord.props.id.options, undefined, [{ auth: auth(), elementType: 'Contacts' }, {}]);
     expect(options).toEqual({ disabled: true, options: [], placeholder: 'Could not load records: INVALID_USER: no such user' });
+  });
+});
+
+describe('H7 failures keep the forms usable', () => {
+  test('record picker shows a disabled id dropdown with the reason when login fails', async () => {
+    stubVtiger([{ method: 'GET', path: '/webservice.php', operation: 'getchallenge', reply: fail({ code: 'INVALID_USER', message: 'no such user' }) }]);
+    const fields = await Reflect.apply(recordIdProperty().props, undefined, [{ auth: auth(), elementType: 'Contacts' }, {}]);
+    expect(Object.keys(fields)).toEqual(['id']);
+    expect(fields.id.options).toEqual({
+      disabled: true,
+      options: [],
+      placeholder: 'Could not load records: INVALID_USER: no such user',
+    });
+    expect(fields.id.options.placeholder.startsWith('Could not load records:')).toBe(true);
+  });
+
+  test('update fields still render without checkboxes when the prefill retrieve fails', async () => {
+    stubVtiger(
+      vtwsRoutes([
+        {
+          method: 'GET',
+          path: '/describe',
+          reply: ok({
+            labelFields: 'lastname',
+            fields: [
+              { name: 'lastname', label: 'Last Name', dblabel: 'lastname', default: '', mandatory: true, type: { name: 'string' } },
+              { name: 'firstname', label: 'First Name', dblabel: 'firstname', default: '', mandatory: false, type: { name: 'string' } },
+              { name: 'emailoptout', label: 'Email Opt Out', dblabel: 'emailoptout', default: '', mandatory: false, type: { name: 'boolean' } },
+            ],
+          }),
+        },
+        { method: 'GET', path: '/webservice.php', operation: 'retrieve', reply: fail({ code: 'RECORD_NOT_FOUND', message: 'Record not found' }) },
+      ])
+    );
+    const fields = await Reflect.apply(updateRecord.props.record.props, undefined, [
+      { auth: auth(), elementType: 'Contacts', id: '4x7' },
+      {},
+    ]);
+    expect(Object.keys(fields)).toEqual(['lastname', 'firstname']);
+    expect(fields.emailoptout).toBeUndefined();
+  });
+
+  test('search with no filters issues a query without WHERE', async () => {
+    const seen = stubVtiger(
+      vtwsRoutes([{ method: 'GET', path: '/webservice.php', operation: 'query', reply: ok([{ id: '4x1' }]) }])
+    );
+    const out = await runAction({
+      action: searchRecords,
+      props: { elementType: 'Contacts', fields: undefined, limit: undefined },
+    });
+    expect(out).toEqual([{ id: '4x1' }]);
+    const queries = seen.filter((s) => s.query['operation'] === 'query').map((s) => s.query['query']);
+    expect(queries).toEqual(['SELECT * FROM Contacts LIMIT 0, 100;']);
+    expect(queries.some((q) => q.includes('WHERE'))).toBe(false);
   });
 });
 

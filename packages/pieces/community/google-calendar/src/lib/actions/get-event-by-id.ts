@@ -1,4 +1,4 @@
-import { ActionContext, createAction, Property } from '@activepieces/pieces-framework';
+import { ActionContext, createAction, isNil, Property } from '@activepieces/pieces-framework';
 import {
   HttpRequest,
   HttpMethod,
@@ -7,8 +7,10 @@ import {
 } from '@activepieces/pieces-common';
 import { googleCalendarCommon, googleCalendarAuth, getAccessToken } from '../common';
 import { GoogleCalendarEvent } from '../common/types';
+import { googleApiError } from '../common/google-error';
 
 import { eventOutputSchema } from '../output-schemas';
+import { calendarIdUtils } from '../common/calendar-id';
 export const getEventByIdProps = {
   calendar_id: googleCalendarCommon.calendarDropdown(),
   event_id: Property.ShortText({
@@ -75,9 +77,7 @@ export async function runGetEventById(
     queryParams.timeZone = timeZone.trim();
   }
 
-  const url = `${googleCalendarCommon.baseUrl}/calendars/${encodeURIComponent(
-    calendarId.trim()
-  )}/events/${encodeURIComponent(eventId.trim())}`;
+  const url = `${googleCalendarCommon.baseUrl}/calendars/${calendarIdUtils.encode(calendarId)}/events/${encodeURIComponent(eventId.trim())}`;
 
   const request: HttpRequest = {
     method: HttpMethod.GET,
@@ -89,34 +89,13 @@ export async function runGetEventById(
     },
   };
 
-  try {
-    const response = await httpClient.sendRequest<GoogleCalendarEvent>(
-      request
+  const event = await fetchEvent({ request, eventId, calendarId });
+  if (event.status === 'cancelled') {
+    throw new Error(
+      `Event with ID "${eventId}" was deleted from calendar "${calendarId}". Use a current event ID.`
     );
-    return response.body;
-  } catch (error: any) {
-    if (error.response?.status === 404) {
-      throw new Error(
-        `Event with ID "${eventId}" not found in calendar "${calendarId}". Please verify the event ID and calendar selection.`
-      );
-    } else if (error.response?.status === 403) {
-      throw new Error(
-        `Access denied to event "${eventId}" in calendar "${calendarId}". Please check your permissions.`
-      );
-    } else if (error.response?.status === 400) {
-      throw new Error(
-        `Invalid request parameters. Please check the event ID format and other parameters.`
-      );
-    } else if (error.response?.status === 401) {
-      throw new Error(
-        'Authentication failed. Please reconnect your Google Calendar account.'
-      );
-    } else {
-      throw new Error(
-        `Failed to fetch event: ${error.message || 'Unknown error occurred'}`
-      );
-    }
   }
+  return event;
 }
 
 export const getEventById = createAction({
@@ -126,7 +105,7 @@ export const getEventById = createAction({
   displayName: 'Get Event by ID',
   description: 'Fetch event details by its unique ID from Google Calendar.',
   audience: 'human',
-  aiMetadata: { description: 'Fetches the full details of a single Google Calendar event by its unique event ID within a given calendar. Use when you already have an event ID (e.g. from a trigger or a list action) and need its details; use Get all Events to search when you do not. Requires a valid event ID. Read-only and idempotent.', idempotent: true },
+  aiMetadata: { description: 'Fetches the full details of a single Google Calendar event by its unique event ID within a given calendar. Use when you already have an event ID (e.g. from a trigger or a list action) and need its details; use Get all Events to search when you do not. Fails if the event was deleted (cancelled). Requires a valid event ID. Read-only and idempotent.', idempotent: true },
   propertyGroups: [
     {
       key: 'event',
@@ -140,3 +119,43 @@ export const getEventById = createAction({
   outputSchema: eventOutputSchema,
   run: runGetEventById,
 });
+
+async function fetchEvent({
+  request,
+  eventId,
+  calendarId,
+}: {
+  request: HttpRequest;
+  eventId: string;
+  calendarId: string;
+}): Promise<GoogleCalendarEvent> {
+  try {
+    const response = await httpClient.sendRequest<GoogleCalendarEvent>(
+      request
+    );
+    return response.body;
+  } catch (error: unknown) {
+    const status = googleApiError.status(error);
+    if (status === 404) {
+      throw new Error(
+        `Event with ID "${eventId}" not found in calendar "${calendarId}". Please verify the event ID and calendar selection.`
+      );
+    } else if (status === 403) {
+      throw new Error(
+        `Access denied to event "${eventId}" in calendar "${calendarId}". Check that the calendar is shared with the connected account; Google also answers 403 when a rate or usage limit is hit. ${googleApiError.googleSaid(error)}`
+      );
+    } else if (status === 400) {
+      throw new Error(
+        `Invalid request parameters. Please check the event ID format and other parameters. ${googleApiError.googleSaid(error)}`
+      );
+    } else if (status === 401) {
+      throw new Error(
+        'Authentication failed. Please reconnect your Google Calendar account.'
+      );
+    } else {
+      throw new Error(
+        `Failed to fetch event${isNil(status) ? '' : ` (HTTP ${String(status)})`}: ${googleApiError.describe(error) || 'Unknown error occurred'}`
+      );
+    }
+  }
+}

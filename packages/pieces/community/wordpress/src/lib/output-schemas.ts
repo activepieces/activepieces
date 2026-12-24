@@ -432,7 +432,12 @@ export const getPostActionOutputSchema: OutputSchema = {
   ],
 };
 
-export const updatePostActionOutputSchema: OutputSchema = { fields: postFields };
+export const updatePostActionOutputSchema: OutputSchema = {
+  fields: [
+    ...postEditFields,
+    { key: '_links', label: 'Links', description: 'REST API links to related resources, such as the author and the featured image.' },
+  ],
+};
 
 export const newPostTriggerOutputSchema: OutputSchema = { fields: postFields };
 

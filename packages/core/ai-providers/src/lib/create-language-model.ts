@@ -11,8 +11,9 @@ import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { createOpenAI } from '@ai-sdk/openai'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import { createOpenRouter, OpenRouterChatSettings } from '@openrouter/ai-sdk-provider'
-import { defaultSettingsMiddleware, EmbeddingModel, ImageModel, LanguageModel, LanguageModelMiddleware, simulateStreamingMiddleware, wrapLanguageModel } from 'ai'
+import { defaultSettingsMiddleware, ImageModel, LanguageModel, LanguageModelMiddleware, simulateStreamingMiddleware, wrapLanguageModel } from 'ai'
 import { litellm } from './litellm'
+import { vercelGateway } from './vercel-gateway'
 
 const VERTEX_MAAS_SUFFIX = '-maas'
 const VERTEX_ANTHROPIC_PREFIX = 'claude'
@@ -111,6 +112,8 @@ export function createLanguageModel({ credentials, modelId, options = {} }: Crea
             const { apiKey } = credentials.auth
             return createOpenRouterChatModel({ apiKey, modelId, options })
         }
+        case AIProviderName.VERCEL_GATEWAY:
+            return vercelGateway.createLanguageModel({ credentials, modelId, onOutcome: options.onOutcome })
         case AIProviderName.CLOUDFLARE_GATEWAY:
             throw new Error('Cloudflare Gateway routing is caller-specific and is not handled by the shared language-model factory')
         default: {
@@ -154,25 +157,8 @@ export function createImageModel({ credentials, modelId, options = {} }: CreateI
         }
         case AIProviderName.LITELLM:
             return litellm.createImageModel({ credentials, modelId, onOutcome: options.onOutcome, extraHeaders: options.extraHeaders })
-        default:
-            return undefined
-    }
-}
-
-export function createTypedEmbeddingModel({ credentials, modelId, options = {} }: CreateImageModelParams): EmbeddingModel | undefined {
-    switch (credentials.provider) {
-        case AIProviderName.CUSTOM: {
-            const { apiKey } = credentials.auth
-            const { apiKeyHeader, baseUrl, defaultHeaders } = credentials.config
-            return createOpenAICompatible({
-                name: 'openai-compatible',
-                baseURL: baseUrl ?? '',
-                headers: buildOpenAICompatibleHeaders({ apiKeyHeader: apiKeyHeader ?? AUTHORIZATION_HEADER, apiKey: apiKey ?? '', defaultHeaders, extraHeaders: options.extraHeaders }),
-                ...spreadIfDefined('fetch', observedProviderFetch(options.onOutcome)),
-            }).embeddingModel(modelId)
-        }
-        case AIProviderName.LITELLM:
-            return litellm.createEmbeddingModel({ credentials, modelId, onOutcome: options.onOutcome, extraHeaders: options.extraHeaders })
+        case AIProviderName.VERCEL_GATEWAY:
+            return vercelGateway.createImageModel({ credentials, modelId, onOutcome: options.onOutcome })
         default:
             return undefined
     }

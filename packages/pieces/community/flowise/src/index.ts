@@ -19,6 +19,12 @@ export const flowise = createPiece({
     createCustomApiCallAction({
       baseUrl: (auth) => (auth ? flowiseClient.baseUrl({ auth }) : ''),
       auth: flowiseAuth,
+      props: {
+        url: {
+          description: 'Full URL, or a path relative to your Flowise address.',
+          placeholder: '/api/v1/chatflows',
+        },
+      },
       authMapping: async (auth) => ({
         Authorization: `Bearer ${auth.props.access_token}`,
       }),

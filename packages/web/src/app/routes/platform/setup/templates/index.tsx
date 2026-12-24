@@ -4,7 +4,7 @@ import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
 import { FileText, Pencil, Trash, Tag, Clock, Puzzle } from 'lucide-react';
 import { useMemo } from 'react';
-import { toast } from 'sonner';
+import { Trans } from 'react-i18next';
 
 import {
   AdminDataTable,
@@ -33,6 +33,10 @@ import {
 } from '@/features/templates';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
+import {
+  bulkDeleteFailureToast,
+  sharedFailureReason,
+} from '@/lib/bulk-delete-failure-toast';
 
 import { sampleData } from '../../sample-data';
 
@@ -42,7 +46,12 @@ import { UpdateTemplateDialog } from './update-template-dialog';
 const PlatformTemplatesPage = () => {
   const { platform } = platformHooks.useCurrentPlatform();
   const isSample = !platform.plan.manageTemplatesEnabled;
-  const { data, isLoading, isError, refetch } = useQuery({
+  const {
+    data,
+    isLoading,
+    isLoadingError: isError,
+    refetch,
+  } = useQuery({
     queryKey: [...templateKeys.all, 'platform'],
     staleTime: 0,
     queryFn: () => templatesApi.list({ type: TemplateType.CUSTOM }),
@@ -56,11 +65,27 @@ const PlatformTemplatesPage = () => {
   };
 
   const bulkDeleteMutation = templatesMutations.useBulkDeleteTemplates({
-    onSuccess: () => {
+    onSuccess: (result) => {
       refetch();
-      toast.success(t('Templates deleted successfully'), {
-        duration: 3000,
-      });
+      if (result.done.length === 0) {
+        return;
+      }
+      if (result.failed.length > 0) {
+        bulkDeleteFailureToast({
+          title: (
+            <Trans
+              i18nKey="<b>{failed} of {total} templates</b> couldn't be deleted"
+              values={{
+                failed: result.failed.length,
+                total: result.done.length + result.failed.length,
+              }}
+              components={{ b: <span className="font-semibold" /> }}
+            />
+          ),
+          failed: result.failed,
+        });
+        return;
+      }
     },
   });
 
@@ -138,10 +163,13 @@ const PlatformTemplatesPage = () => {
       {
         render: (
           selectedRows: RowDataWithActions<Template>[],
-          resetSelection: () => void,
+          resetSelection: (keepIds?: string[]) => void,
         ) => (
           <div onClick={(e) => e.stopPropagation()}>
             <ConfirmationDeleteDialog
+              errorTitle={t("Couldn't delete templates")}
+              buttonText={t('Delete')}
+              pendingText={t('Deleting…')}
               title={t('Delete Templates')}
               message={t(
                 'Are you sure you want to delete the selected templates?',
@@ -149,10 +177,14 @@ const PlatformTemplatesPage = () => {
               entityName={t('Templates')}
               controlId={AdminControl.TEMPLATES_DELETE_CONFIRM}
               mutationFn={async () => {
-                await bulkDeleteMutation.mutateAsync(
-                  selectedRows.map((row) => row.id),
+                const result = await bulkDeleteMutation.mutateAsync(
+                  selectedRows,
                 );
-                resetSelection();
+                if (result.done.length === 0 && result.failed.length > 0) {
+                  const reason = sharedFailureReason(result.failed);
+                  throw reason ? new Error(reason) : result.failed[0].error;
+                }
+                resetSelection(result.failed.map(({ item }) => item.id));
               }}
             >
               {selectedRows.length > 0 && (
@@ -163,7 +195,7 @@ const PlatformTemplatesPage = () => {
                   className="text-danger-11 hover:text-danger-11"
                 >
                   <Trash className="mr-1 w-4" />
-                  {`${t('Delete')} (${selectedRows.length})`}
+                  {t('Delete')}
                 </Button>
               )}
             </ConfirmationDeleteDialog>

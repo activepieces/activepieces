@@ -24,6 +24,12 @@ export const sftpAuth = PieceAuth.CustomAuth({
       defaultValue: false,
       required: false,
     }),
+    implicit_tls: Property.Checkbox({
+      displayName: 'Implicit TLS',
+      description: 'FTPS only: turn on for servers that expect TLS on connect (port 990).',
+      defaultValue: false,
+      required: false,
+    }),
     allow_anonymous_login: Property.Checkbox({
       displayName: 'Allow Anonymous Login',
       description:
@@ -57,6 +63,11 @@ export const sftpAuth = PieceAuth.CustomAuth({
       description: 'The private key to authenticate with. Either this or password is required.',
       required: false,
     }),
+    hostKeyFingerprint: Property.ShortText({
+      displayName: 'Host Key Fingerprint',
+      description: 'SFTP only. The SHA256 fingerprint of the server\'s host key (e.g. SHA256:G5cBbPOy...). When set, any server presenting a different key is refused before logging in. Get it with `ssh-keyscan -p PORT HOST | ssh-keygen -lf -` and copy the ED25519 value, or copy the value shown in the error if it doesn\'t match.',
+      required: false,
+    }),
     algorithm: Property.StaticMultiSelectDropdown({
       displayName: 'Host Key Algorithm',
       description: 'The host key algorithm to use for SFTP connection. Only needed if you want to override the default algorithms (e.g., to support ssh-dss).',
@@ -82,7 +93,7 @@ export const sftpAuth = PieceAuth.CustomAuth({
       if (!auth.privateKey && !auth.password && !auth.allow_anonymous_login) {
         return {
           valid: false,
-          error: 'Either password or private key must be provided for non-anonymous authentication.',
+          error: 'Either password or private key must be provided.',
         };
       }
 
