@@ -12,6 +12,7 @@ async function bokioRequest<T>({
   timeoutMs = REQUEST_TIMEOUT_MS,
 }: BokioRequestParams): Promise<T> {
   const companyId = auth.companyId.trim();
+  const authorization = bearerToken(auth.api_key);
   if (companyId.length === 0) {
     throw new Error('Bokio connection is missing the Company ID.');
   }
@@ -27,7 +28,7 @@ async function bokioRequest<T>({
       method,
       url: `${BASE_URL}/companies/${encodeURIComponent(companyId)}${path}`,
       headers: {
-        Authorization: `Bearer ${auth.api_key.trim()}`,
+        Authorization: authorization,
         Accept: 'application/json',
         'Content-Type': 'application/json',
       },
@@ -341,6 +342,14 @@ export function mayReceiveToken(url: unknown): boolean {
   }
   const { protocol, hostname } = new URL(url);
   return protocol === 'https:' && hostname === 'api.bokio.se';
+}
+
+export function bearerToken(apiKey: string): string {
+  const token = apiKey.trim();
+  if (!/^[\x21-\x7e]*$/.test(token)) {
+    throw new Error('The Bokio API Key contains a space, a line break or another character a token cannot have. Copy it again.');
+  }
+  return `Bearer ${token}`;
 }
 
 export { BokioError };

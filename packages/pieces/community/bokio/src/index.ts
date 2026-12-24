@@ -1,6 +1,6 @@
 import { createPiece } from '@activepieces/pieces-framework';
 import { bokioAuth } from './lib/common/auth';
-import { BASE_URL, mayReceiveToken } from './lib/common/client';
+import { BASE_URL, bearerToken, mayReceiveToken } from './lib/common/client';
 import { createCustomer } from './lib/actions/create-customer';
 import { createInvoice } from './lib/actions/create-invoice';
 import { addLineItemToInvoice } from './lib/actions/add-line-item-to-invoice';
@@ -66,7 +66,7 @@ export const bokio = createPiece({
       },
       authMapping: async (auth, propsValue): Promise<Record<string, string>> =>
         mayReceiveToken(propsValue['url']?.['url'])
-          ? { Authorization: `Bearer ${(auth?.props.api_key ?? '').trim()}` }
+          ? { Authorization: bearerToken(auth?.props.api_key ?? '') }
           : {},
     }),
   ],

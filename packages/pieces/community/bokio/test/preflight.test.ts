@@ -20,7 +20,7 @@ import { listJournalEntries } from '../src/lib/actions/list-journal-entries';
 import { publishInvoice } from '../src/lib/actions/publish-invoice';
 import { updateAnInvoice } from '../src/lib/actions/update-an-invoice';
 import { bokioBuilders } from '../src/lib/common/builders';
-import { bokioClient, mayReceiveToken } from '../src/lib/common/client';
+import { bearerToken, bokioClient, mayReceiveToken } from '../src/lib/common/client';
 import { invoiceIdDropdown, itemDetailsProps, lineItemsProps } from '../src/lib/common/props';
 
 const sendRequest = vi.fn();
@@ -540,6 +540,17 @@ describe('error text', () => {
     ['https://evil.test/x', 'http://api.bokio.se/v1', 'https://api.bokio.se.evil.test/', 'https://api.bokio.se@evil.test/', 'HTTPS://evil.test/'].forEach(
       (url) => expect(mayReceiveToken(url)).toBe(false)
     );
+  });
+
+  it('refuses a broken token without a request and without showing it', async () => {
+    sendRequest.mockClear();
+    const message = await bokioClient
+      .request({ auth: { ...AUTH, api_key: 'secret\nvalue' }, method: HttpMethod.GET, path: '/items', operation: 'list items' })
+      .then(() => 'sent', String);
+    expect(message).toMatch(/API Key contains/);
+    expect(message).not.toMatch(/secret|value/);
+    expect(sendRequest).not.toHaveBeenCalled();
+    expect(bearerToken(' key-1\n')).toBe('Bearer key-1');
   });
 
   it('names the network cause and the time limit', async () => {
