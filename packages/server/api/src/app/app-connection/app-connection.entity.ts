@@ -12,6 +12,7 @@ import { EncryptedObject } from '../helper/encryption'
 
 export type AppConnectionSchema = Omit<AppConnection, 'value'> & {
     value: EncryptedObject
+    refreshTokenHashes?: string[]
     owner?: (User & { identity?: UserIdentity })
 }
 
@@ -54,6 +55,12 @@ export const AppConnectionEntity = new EntitySchema<AppConnectionSchema>({
         value: {
             type: 'jsonb',
         },
+        refreshTokenHashes: {
+            type: String,
+            array: true,
+            nullable: true,
+            select: false,
+        },
         metadata: {
             type: 'jsonb',
             nullable: true,
@@ -79,6 +86,11 @@ export const AppConnectionEntity = new EntitySchema<AppConnectionSchema>({
         {
             name: 'idx_app_connection_project_ids_gin',
             columns: ['projectIds'],
+            synchronize: false,
+        },
+        {
+            name: 'idx_app_connection_refresh_token_hashes_gin',
+            columns: ['refreshTokenHashes'],
             synchronize: false,
         },
     ],

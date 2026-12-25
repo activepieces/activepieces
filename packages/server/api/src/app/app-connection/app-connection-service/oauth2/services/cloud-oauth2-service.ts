@@ -4,6 +4,7 @@ import { OAuth2AuthorizationMethod } from '@activepieces/pieces-framework'
 import { safeHttp } from '@activepieces/server-utils'
 import { AppConnectionType, CloudOAuth2ConnectionValue } from '@activepieces/shared'
 import { AxiosError } from 'axios'
+import dayjs from 'dayjs'
 import { FastifyBaseLogger } from 'fastify'
 import { z } from 'zod'
 import { sleep } from '../../../../helper/sleep'
@@ -13,14 +14,19 @@ import {
     OAuth2Service,
     RefreshOAuth2Request,
 } from '../oauth2-service'
+import { oauth2Util } from '../oauth2-util'
+import { sharedRefreshToken } from '../shared-refresh-token'
 
 export const cloudOAuth2Service = (log: FastifyBaseLogger): OAuth2Service<CloudOAuth2ConnectionValue> => ({
     refresh: async ({
         pieceName,
         connectionValue,
     }: RefreshOAuth2Request<CloudOAuth2ConnectionValue>): Promise<CloudOAuth2ConnectionValue> => {
-        const response = await postRefresh({ pieceName, connectionValue, refreshToken: connectionValue.refresh_token })
-        const authedUser = await refreshAuthedUser({ pieceName, connectionValue, log })
+        const userToken = sharedRefreshToken.userTokenOf(connectionValue)
+        const mainExpired = oauth2Util(log).isExpired(connectionValue)
+        const userExpired = !isNil(userToken) && oauth2Util(log).isExpired(userToken)
+        const response = mainExpired || !userExpired ? await postRefresh({ pieceName, connectionValue, refreshToken: connectionValue.refresh_token }) : {}
+        const authedUser = userExpired || !mainExpired ? await refreshAuthedUser({ pieceName, connectionValue, log }) : userToken
         return {
             ...connectionValue,
             ...response,
@@ -81,20 +87,22 @@ async function postRefresh({ pieceName, connectionValue, refreshToken }: Refresh
 }
 
 async function refreshAuthedUser({ log, ...request }: RefreshRequest & { log: FastifyBaseLogger }): Promise<Record<string, unknown> | undefined> {
-    const authedUser = request.connectionValue.data?.authed_user
-    if (isNil(authedUser?.refresh_token)) {
+    const authedUser = sharedRefreshToken.userTokenOf(request.connectionValue)
+    const refreshToken = authedUser?.refresh_token
+    if (isNil(refreshToken)) {
         return authedUser
     }
-    const { data: reply, error } = await tryCatch(() => postRefresh({ ...request, refreshToken: authedUser.refresh_token }))
+    const attempted = { ...authedUser, claimed_at: dayjs().unix() }
+    const { data: reply, error } = await tryCatch(() => postRefresh({ ...request, refreshToken }))
     const refreshed = RefreshedUserToken.safeParse(reply?.data?.authed_user ?? reply)
     if (refreshed.success) {
-        return { ...authedUser, ...refreshed.data }
+        return { ...attempted, ...refreshed.data }
     }
     log.error({
         piece: { name: request.pieceName },
         secretsService: isNil(error) ? { oauthError: OAuth2ErrorReply.safeParse(reply).data?.error?.slice(0, MAX_OAUTH2_ERROR_LENGTH) } : describeSecretsServiceReply(error),
     }, '[cloudOAuth2Service#refresh] Could not refresh the user token, keeping the previous one')
-    return authedUser
+    return attempted
 }
 
 async function postClaim(cloudRequest: ClaimWithCloudRequest, attempt = 1): Promise<CloudOAuth2ConnectionValue> {
@@ -151,6 +159,7 @@ const OAuth2ErrorReply = z.object({
 const RefreshedUserToken = z.object({
     access_token: z.string().min(1),
     refresh_token: z.string().min(1),
+    expires_in: z.coerce.number().optional(),
 })
 
 type RefreshRequest = Pick<RefreshOAuth2Request<CloudOAuth2ConnectionValue>, 'pieceName' | 'connectionValue'>

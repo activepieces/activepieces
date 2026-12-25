@@ -29,7 +29,7 @@ export const oauth2Util = (log: FastifyBaseLogger) => ({
         ])
         return formattedResponse
     },
-    isExpired: (connection: BaseOAuth2ConnectionValue): boolean => {
+    isExpired: (connection: Partial<BaseOAuth2ConnectionValue>): boolean => {
         const secondsSinceEpoch = Math.round(Date.now() / 1000)
         const grantType = connection.grant_type ?? OAuth2GrantType.AUTHORIZATION_CODE
         if (
