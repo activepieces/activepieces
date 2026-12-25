@@ -133,6 +133,20 @@ describe('connections that share a refresh token', () => {
         expect(issued).toEqual([token])
     })
 
+    it('waits for the new token when it changed while the connection was waiting', async () => {
+        const [bot, user] = [uniqueToken('bot'), uniqueToken('user')]
+        const first = await saveConnection({ refreshToken: bot })
+        const second = await saveConnection({ refreshToken: bot, userRefreshToken: user })
+        const handler = appConnectionHandler(app.log)
+        const outdated = await handler.decryptConnection(await appConnectionsRepo().findOneByOrFail({ id: second.id }))
+        await getConnection(first)
+
+        await handler.refreshAndSave({ connection: outdated, projectId: second.projectIds[0], force: true, log: app.log })
+
+        expect(issued).toEqual([bot, user])
+        expect((await readValue(second)).access_token).toBe((await readValue(first)).access_token)
+    })
+
     it('shares the token of connections saved before the hashes existed', async () => {
         const token = uniqueToken('bot')
         const first = await saveConnection({ refreshToken: token })

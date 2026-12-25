@@ -14,7 +14,7 @@ import {
     OAuth2Service,
     RefreshOAuth2Request,
 } from '../oauth2-service'
-import { oauth2Util, REFRESH_BUFFER_SECONDS } from '../oauth2-util'
+import { DEFAULT_LIFETIME_SECONDS, oauth2Util, REFRESH_BUFFER_SECONDS } from '../oauth2-util'
 import { sharedRefreshToken } from '../shared-refresh-token'
 
 export const cloudOAuth2Service = (log: FastifyBaseLogger): OAuth2Service<CloudOAuth2ConnectionValue> => ({
@@ -89,7 +89,7 @@ async function postRefresh({ pieceName, connectionValue, refreshToken }: Refresh
 
 async function refreshAuthedUser({ log, ...request }: RefreshRequest & { log: FastifyBaseLogger }): Promise<Record<string, unknown> | undefined> {
     const authedUser = sharedRefreshToken.userTokenOf(request.connectionValue)
-    const refreshToken = authedUser?.refresh_token
+    const { refresh_token: refreshToken, expires_in: lifetime = DEFAULT_LIFETIME_SECONDS } = authedUser ?? {}
     if (isNil(refreshToken)) {
         return authedUser
     }
@@ -102,7 +102,7 @@ async function refreshAuthedUser({ log, ...request }: RefreshRequest & { log: Fa
         piece: { name: request.pieceName },
         secretsService: isNil(error) ? { oauthError: OAuth2ErrorReply.safeParse(reply).data?.error?.slice(0, MAX_OAUTH2_ERROR_LENGTH) } : describeSecretsServiceReply(error),
     }, '[cloudOAuth2Service#refresh] Could not refresh the user token, keeping the previous one')
-    return { ...authedUser, claimed_at: dayjs().unix(), expires_in: REFRESH_BUFFER_SECONDS + USER_TOKEN_RETRY_SECONDS }
+    return { ...authedUser, claimed_at: dayjs().unix() + USER_TOKEN_RETRY_SECONDS + REFRESH_BUFFER_SECONDS - lifetime }
 }
 
 async function postClaim(cloudRequest: ClaimWithCloudRequest, attempt = 1): Promise<CloudOAuth2ConnectionValue> {

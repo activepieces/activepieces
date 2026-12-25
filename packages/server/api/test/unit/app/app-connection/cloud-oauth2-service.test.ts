@@ -236,6 +236,7 @@ describe('cloudOAuth2Service.refresh with a Slack user token', () => {
         const userToken = refreshed.data.authed_user
         expect(oauth2Util(log).isExpired(userToken)).toBe(false)
         expect(oauth2Util(log).isExpired({ ...userToken, claimed_at: userToken.claimed_at - 301 })).toBe(true)
+        expect(userToken.expires_in).toBe(slackConnection.data.authed_user.expires_in)
         expect(log.error).toHaveBeenCalledTimes(1)
         const logged = JSON.stringify(vi.mocked(log.error).mock.calls)
         expect(logged).toContain('invalid_refresh_token')

@@ -116,7 +116,7 @@ export const appConnectionHandler = (log: FastifyBaseLogger) => ({
 
     async refreshAndSave({ connection, projectId, force, log }: RefreshAndSaveParams): Promise<AppConnection> {
         const hashes = await sharedRefreshToken.hashes(connection.value)
-        return distributedLock(log).runExclusive({
+        const { latest, retry } = await distributedLock(log).runExclusive({
             key: [`refresh_${connection.id}`, ...hashes],
             timeoutInSeconds: 60,
             fn: async () => {
@@ -125,16 +125,17 @@ export const appConnectionHandler = (log: FastifyBaseLogger) => ({
                     platformId: connection.platformId,
                     projectIds: ArrayContains([projectId]),
                 }))
-                const alreadyRefreshed = !isDeepStrictEqual(hashes, await sharedRefreshToken.hashes(current.value))
-                const canReuse = alreadyRefreshed || !force
-                if (canReuse && !await this.needRefresh(current, log)) {
-                    return current
+                const stale = await this.needRefresh(current, log)
+                const holdsWrongLock = !isDeepStrictEqual(hashes, await sharedRefreshToken.hashes(current.value))
+                if (holdsWrongLock || (!force && !stale)) {
+                    return { latest: current, retry: stale }
                 }
                 const refreshed = await this.refresh({ ...current }, projectId, log)
                 await saveRefreshed({ before: current, refreshed })
-                return refreshed
+                return { latest: refreshed, retry: false }
             },
         })
+        return retry ? this.refreshAndSave({ connection: latest, projectId, force, log }) : latest
     },
 
     /**
