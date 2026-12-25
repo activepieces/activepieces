@@ -222,6 +222,23 @@ describe('tool actions', () => {
     expect(processBody(calls)['fixed_range']).toBeUndefined();
   });
 
+  it.each([
+    ['empty', undefined, 100],
+    ['zero', 0, 100],
+    ['thirty', 30, 30],
+  ])('watermark pdf sends the opacity for %s', async (_name, transparency, expected) => {
+    const calls = mockHttp(defaultRoutes());
+    await run(watermarkPdfAction)(fakeContext({ file: pdf, mode: 'text', text: 'x', transparency }).context);
+    expect(processBody(calls)['transparency']).toBe(expected);
+  });
+
+  it('ocr languages is a plain string list and ignores a saved empty row', async () => {
+    expect(ocrPdfAction.props.ocr_languages.properties).toBeUndefined();
+    const calls = mockHttp(defaultRoutes());
+    await run(loose(ocrPdfAction))(fakeContext({ file: pdf, ocr_languages: [{}] }).context);
+    expect(processBody(calls)['ocr_languages']).toEqual(['eng']);
+  });
+
   it('split by file size sends bytes', async () => {
     const calls = mockHttp(defaultRoutes());
     await run(splitPdfAction)(fakeContext({ file: pdf, split_mode: 'filesize', filesize: 2 }).context);
