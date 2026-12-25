@@ -79,17 +79,26 @@ const WebhookRequest = z.object({
 
 const CatchWebhookAuthSettings = z.object({
   settings: z.object({
+    pieceName: z.literal('@activepieces/piece-webhook'),
+    triggerName: z.literal('catch_webhook'),
     input: z.object({
       authType: z.enum(['none', 'basic', 'header', 'hmac']),
       authFields: z
         .object({
+          username: z.string().optional(),
+          password: z.string().optional(),
           headerName: z.string().optional(),
+          headerValue: z.string().optional(),
           hmacHeaderName: z.string().optional(),
         })
         .optional(),
     }),
   }),
 });
+
+type CatchWebhookAuthInput = z.infer<
+  typeof CatchWebhookAuthSettings
+>['settings']['input'];
 
 type TestWaitForNextWebhookDialogProps = {
   currentStep: FlowAction;
@@ -117,7 +126,13 @@ const TestTriggerWebhookDialog = ({
     ApFlagId.WEBHOOK_URL_PREFIX,
   );
   const flowId = useBuilderStateContext((state) => state.flow.id);
-  const authRequirement = describeAuthRequirement(currentStep);
+  const auth = CatchWebhookAuthSettings.safeParse(currentStep);
+  const authInput = auth.success ? auth.data.settings.input : undefined;
+  const authHeaders = authInput ? getAuthHeaders(authInput) : {};
+  const authRequirement =
+    authInput && Object.keys(authHeaders).length === 0
+      ? describeAuthRequirement(authInput)
+      : null;
   const {
     mutate: sendRequest,
     isPending,
@@ -174,6 +189,7 @@ const TestTriggerWebhookDialog = ({
           showMethodDropdown={true}
           onSubmit={sendRequest}
           isLoading={isPending}
+          defaultHeaders={authHeaders}
         />
       </DialogContent>
     </Dialog>
@@ -217,17 +233,18 @@ type TestingWebhookFunctionalityFormProps = {
   onSubmit: (data: z.infer<typeof WebhookRequest>) => void;
   isLoading: boolean;
   showMethodDropdown: boolean;
+  defaultHeaders?: Record<string, string>;
 };
 
 const TestWebhookFunctionalityForm = (
   req: TestingWebhookFunctionalityFormProps,
 ) => {
-  const { showMethodDropdown, onSubmit, isLoading } = req;
+  const { showMethodDropdown, onSubmit, isLoading, defaultHeaders } = req;
   const form = useForm<z.infer<typeof WebhookRequest>>({
     defaultValues: {
       bodyType: BodyType.JSON,
       body: {},
-      headers: {},
+      headers: defaultHeaders ?? {},
       queryParams: {},
       method: HttpMethod.GET,
     },
@@ -409,12 +426,10 @@ const TestWebhookDialog = (props: TestWebhookDialogProps) => {
   }
 };
 
-function describeAuthRequirement(trigger: FlowTrigger): string | null {
-  const parsed = CatchWebhookAuthSettings.safeParse(trigger);
-  if (!parsed.success) {
-    return null;
-  }
-  const { authType, authFields } = parsed.data.settings.input;
+function describeAuthRequirement({
+  authType,
+  authFields,
+}: CatchWebhookAuthInput): string | null {
   switch (authType) {
     case 'none':
       return null;
@@ -450,11 +465,57 @@ function describeAuthRequirement(trigger: FlowTrigger): string | null {
 }
 
 function toLiteralHeaderName(headerName: string | undefined): string | null {
-  const trimmed = headerName?.trim();
-  if (isNil(trimmed) || trimmed === '' || trimmed.includes('{{')) {
+  return toLiteralAuthValue(headerName?.trim());
+}
+
+function getAuthHeaders({
+  authType,
+  authFields,
+}: CatchWebhookAuthInput): Record<string, string> {
+  switch (authType) {
+    case 'basic': {
+      const username = toLiteralAuthValue(authFields?.username);
+      const password = toLiteralAuthValue(authFields?.password);
+      if (isNil(username) || isNil(password)) {
+        return {};
+      }
+      return {
+        Authorization: `Basic ${encodeBasicAuth({ username, password })}`,
+      };
+    }
+    case 'header': {
+      const headerName = toLiteralHeaderName(authFields?.headerName);
+      const headerValue = toLiteralAuthValue(authFields?.headerValue);
+      if (isNil(headerName) || isNil(headerValue)) {
+        return {};
+      }
+      return { [headerName]: headerValue };
+    }
+    default:
+      return {};
+  }
+}
+
+function toLiteralAuthValue(value: string | undefined): string | null {
+  if (isNil(value) || value === '' || value.includes('{{')) {
     return null;
   }
-  return trimmed;
+  return value;
+}
+
+function encodeBasicAuth({
+  username,
+  password,
+}: {
+  username: string;
+  password: string;
+}): string {
+  const bytes = new TextEncoder().encode(`${username}:${password}`);
+  let binary = '';
+  bytes.forEach((byte) => {
+    binary += String.fromCharCode(byte);
+  });
+  return btoa(binary);
 }
 
 TestWebhookDialog.displayName = 'TestWebhookDialog';
