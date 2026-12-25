@@ -168,8 +168,8 @@ async function bodyOf({
           filename: typeof filename === 'string' ? filename : undefined,
         });
       }
-    } else if (typeof text === 'string' && text !== '') {
-      form.append(name, text);
+    } else if (typeof text === 'number' || (typeof text === 'string' && text !== '')) {
+      form.append(name, String(text));
     }
   }
   return { body: form, headers: form.getHeaders() };
@@ -188,7 +188,9 @@ function stringRecord({ value }: { value: unknown }): Record<string, string> {
   }
   return Object.fromEntries(
     Object.entries(value).flatMap(([key, entry]) =>
-      entry === undefined || entry === null ? [] : [[key, typeof entry === 'string' ? entry : JSON.stringify(entry)]]
+      entry === undefined || entry === null
+        ? []
+        : [[key, Array.isArray(entry) ? entry.join(',') : typeof entry === 'string' ? entry : JSON.stringify(entry)]]
     )
   );
 }

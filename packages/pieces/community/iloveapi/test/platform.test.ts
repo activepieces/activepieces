@@ -150,4 +150,28 @@ describe('custom api call', () => {
     expect(calls[calls.length - 1].redact).toBe(false);
     expect(record(result['response'])['status']).toBe(422);
   });
+  it('joins list values in the query and keeps number values as text', async () => {
+    const calls = mockHttp([...defaultRoutes(), { method: 'GET', match: () => true, body: {} }]);
+    await action.run(loose({
+      auth: { type: 'SECRET_TEXT', secret_text: 'k' },
+      propsValue: { url: { url: 'signature/list' }, method: 'GET', queryParams: { ids: ['a', 'b'], page: 2 } },
+    }));
+    expect(calls[calls.length - 1].query).toEqual({ ids: 'a,b', page: '2' });
+  });
+  it('sends number values in form data', async () => {
+    const calls = mockHttp([...defaultRoutes(), { method: 'POST', match: () => true, body: {} }]);
+    await action.run(loose({
+      auth: { type: 'SECRET_TEXT', secret_text: 'k' },
+      propsValue: {
+        url: { url: 'signature' },
+        method: 'POST',
+        body_type: 'form_data',
+        body: { data: [{ fieldName: 'count', fieldType: 'text', textFieldValue: 5 }] },
+      },
+    }));
+    const call = calls[calls.length - 1];
+    expect(call.headers['content-type']).toMatch(/^multipart\/form-data/);
+    const form = record(call.body);
+    expect(JSON.stringify(form['_streams'])).toContain('"5"');
+  });
 });
