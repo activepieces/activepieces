@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { freshsalesAuth } from '../auth';
 import { freshsalesClient } from '../common/client';
 import { freshsalesProps } from '../common/props';
@@ -18,12 +18,25 @@ export const removeContactsFromList = createAction({
     idempotent: true,
   },
   outputSchema: marketingListUpdateOutputSchema,
+  propertyGroups: [
+    {
+      key: 'list',
+      display: 'section',
+      label: 'Marketing List',
+      icon: 'users',
+      props: ['list_id', 'contact_ids', 'keep_info'],
+    },
+  ],
   props: {
-    list_id: freshsalesProps.marketingList(),
+    list_id: freshsalesProps.marketingList({ description: 'The list to take the contacts off' }),
     contact_ids: Property.Array({
       displayName: 'Contact IDs',
-      description: 'IDs of the contacts to remove',
+      description: 'One ID per row, from Find Contact by Email or a trigger',
       required: true,
+    }),
+    keep_info: Property.MarkDown({
+      value: 'The contacts stay in Freshsales. They only leave this list.',
+      variant: MarkdownVariant.INFO,
     }),
   },
   async run(context) {
