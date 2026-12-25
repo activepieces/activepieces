@@ -4,15 +4,18 @@ import { heygenApiCall } from './client';
 
 export const heygenAuth = PieceAuth.SecretText({
 	displayName: 'API Key',
-	description: `You can obtain your API key by navigating to your Space Settings in HeyGen App.`,
+	description: `To get your API key:
+1. Open [platform.heygen.com/api-keys](https://platform.heygen.com/api-keys) and sign in.
+2. Create a key and copy it.
+3. Paste it below.`,
 	required: true,
 	validate: async ({ auth }) => {
 		try {
 			await heygenApiCall({
 				apiKey: auth as string,
 				method: HttpMethod.GET,
-				resourceUri: '/user/me',
-				apiVersion: 'v1',
+				resourceUri: '/users/me',
+				apiVersion: 'v3',
 			});
 			return { valid: true };
 		} catch {
