@@ -77,6 +77,10 @@ PieceAuth.BasicAuth({
 
 This authentication allows for custom authentication by collecting specific properties, such as a base URL and access token.
 
+<Warning>
+Declare every secret property with `PieceAuth.SecretText`, not `Property.ShortText` or `Property.LongText`. This applies to API keys, tokens, passwords, and to multi-line values such as a service-account JSON or a connection string that holds a password. Secret text is masked in the connection form and tells the platform the field is a secret.
+</Warning>
+
 **Example:**
 
 ```typescript
