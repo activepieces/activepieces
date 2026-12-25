@@ -475,10 +475,12 @@ import { AddMultipleEmailDomainsEnabledToPlatformPlan1885000000000 } from './mig
 import { TurnOffPlatformAdminWriteForMcpClients1886000000000 } from './migration/postgres/1886000000000-TurnOffPlatformAdminWriteForMcpClients'
 import { BackfillSsoProviderFromPlatform1887000000000 } from './migration/postgres/1887000000000-BackfillSsoProviderFromPlatform'
 import { AddEmbeddedWithToKnowledgeBaseChunk1888000000000 } from './migration/postgres/1888000000000-AddEmbeddedWithToKnowledgeBaseChunk'
+import { AddRefreshTokenHashesToAppConnection1889000000000 } from './migration/postgres/1889000000000-AddRefreshTokenHashesToAppConnection'
 import { AddAgentConversationProviderConfigIdIndex1869000000000 } from './migration/postgres/background/1869000000000-AddAgentConversationProviderConfigIdIndex'
 import { ReshapeFlowRunListIndexesForBarrierChildren1871000000000 } from './migration/postgres/background/1871000000000-ReshapeFlowRunListIndexesForBarrierChildren'
 import { BackfillPieceTranslation1874000000000 } from './migration/postgres/background/1874000000000-BackfillPieceTranslation'
 import { RefetchMissingPieceTranslations1879000000000 } from './migration/postgres/background/1879000000000-RefetchMissingPieceTranslations'
+import { BackfillRefreshTokenHashes1889000000000 } from './migration/postgres/background/1889000000000-BackfillRefreshTokenHashes'
 
 const getSslConfig = (): boolean | TlsOptions => {
     const useSsl = system.get(AppSystemProp.POSTGRES_USE_SSL)
@@ -494,6 +496,7 @@ export const getBackgroundMigrations = (): (new () => BackgroundMigration)[] => 
     return [
         AddAgentConversationProviderConfigIdIndex1869000000000,
         BackfillPieceTranslation1874000000000,
+        BackfillRefreshTokenHashes1889000000000,
         RefetchMissingPieceTranslations1879000000000,
         ReshapeFlowRunListIndexesForBarrierChildren1871000000000,
     ]
@@ -977,6 +980,7 @@ export const getMigrations = (): (new () => Migration)[] => {
         TurnOffPlatformAdminWriteForMcpClients1886000000000,
         BackfillSsoProviderFromPlatform1887000000000,
         AddEmbeddedWithToKnowledgeBaseChunk1888000000000,
+        AddRefreshTokenHashesToAppConnection1889000000000,
     ]
     return migrations
 }

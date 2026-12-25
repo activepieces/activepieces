@@ -133,7 +133,8 @@ jobs:
             FILTERS="$FILTERS $(npx tsx tools/scripts/test-filters.ts)"
           fi
           if [ -z "${FILTERS// /}" ]; then
-            echo "Only api is affected and the api-tests jobs cover it, so there is nothing to build here."
+            echo "Only api is affected and the api-tests jobs cover it, so only the packages the migration check imports are built here."
+            npx turbo run build --filter='api^...'
             exit 0
           fi
           npx turbo run typecheck build test $FILTERS --concurrency=100%

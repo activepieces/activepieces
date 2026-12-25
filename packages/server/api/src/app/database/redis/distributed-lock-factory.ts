@@ -33,7 +33,7 @@ export const distributedLockFactory = (
             const timeout = timeoutInSeconds * 1000
             const redLockInstance = await getOrCreateRedLock()
             return redLockInstance.using(
-                [key],
+                [key].flat(),
                 timeout,
                 {
                     retryCount: Math.ceil(timeout / 200),
@@ -54,7 +54,7 @@ export const distributedLockFactory = (
 }
 
 type RunExclusiveParams<T> = {
-    key: string
+    key: string | string[]
     timeoutInSeconds: number
     fn: () => Promise<T>
 }
