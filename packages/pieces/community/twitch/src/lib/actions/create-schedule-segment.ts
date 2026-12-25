@@ -3,6 +3,8 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import { twitchAuth } from '../auth';
 import { twitchCommon } from '../common';
 
+const DEFAULT_DURATION_MINUTES = 240;
+
 export const createScheduleSegment = createAction({
   auth: twitchAuth,
   name: 'create_schedule_segment',
@@ -15,31 +17,41 @@ export const createScheduleSegment = createAction({
       'Add a scheduled broadcast to the connected account\'s own Twitch schedule. Requires channel:manage:schedule. start_time (ISO 8601) and timezone (IANA, for example America/New_York) are required; duration 30 to 1380 minutes (default 240); title max 140 characters; category_id from Search Categories. is_recurring "yes" repeats weekly; non-recurring segments need Affiliate or Partner. Returns the schedule with segments[] containing the new segment id. Not idempotent: each call adds a segment.',
     idempotent: false,
   },
+  propertyGroups: [
+    { key: 'when', display: 'section', label: 'When', icon: 'calendar', props: ['start_time', 'timezone', 'duration', 'is_recurring'] },
+    { key: 'broadcast', display: 'section', label: 'Broadcast', icon: 'text', props: ['title', 'category_id'] },
+  ],
   props: {
     start_time: Property.DateTime({
       displayName: 'Start Time',
+      description: 'Read as UTC unless it has an offset.',
       required: true,
+      width: 'half',
+      placeholder: '2026-01-31T18:00Z',
     }),
     timezone: Property.ShortText({
       displayName: 'Time Zone',
-      description: 'IANA time zone, for example America/New_York.',
+      description: 'IANA time zone name.',
       required: true,
+      width: 'half',
+      placeholder: 'America/New_York',
     }),
     duration: Property.Number({
-      displayName: 'Duration (minutes)',
-      description: '30 to 1380.',
+      displayName: 'Duration',
+      description: 'In minutes, 30 to 1380 (23 hours). Empty: 240.',
       required: false,
-      defaultValue: 240,
+      defaultValue: DEFAULT_DURATION_MINUTES,
     }),
     is_recurring: Property.StaticDropdown({
       displayName: 'Repeat Weekly',
-      description: 'Non-recurring segments require Affiliate or Partner.',
+      description: 'One-time broadcasts are for Affiliates and Partners only.',
       required: true,
+      display: 'cards',
       defaultValue: 'yes',
       options: {
         options: [
-          { label: 'Yes', value: 'yes' },
-          { label: 'No', value: 'no' },
+          { label: 'Yes', value: 'yes', description: 'Every week', icon: 'calendar' },
+          { label: 'No', value: 'no', description: 'One time', icon: 'blank' },
         ],
       },
     }),
@@ -48,11 +60,7 @@ export const createScheduleSegment = createAction({
       description: 'Up to 140 characters.',
       required: false,
     }),
-    category_id: Property.ShortText({
-      displayName: 'Category ID',
-      description: 'Use Search Categories to find the ID.',
-      required: false,
-    }),
+    category_id: twitchCommon.props.categoryId({}),
   },
   outputSchema: {
     fields: [
@@ -83,7 +91,9 @@ export const createScheduleSegment = createAction({
   },
   async run({ auth, propsValue }) {
     const timezone = twitchCommon.requiredText({ value: propsValue.timezone, label: 'Time Zone' });
-    const duration = twitchCommon.assertInteger({ value: propsValue.duration, min: 30, max: 1380, label: 'Duration' });
+    const duration =
+      twitchCommon.assertInteger({ value: propsValue.duration, min: 30, max: 1380, label: 'Duration' }) ??
+      DEFAULT_DURATION_MINUTES;
     const title = twitchCommon.optionalText(propsValue.title);
     if (title !== undefined) {
       twitchCommon.assertTextLength({ value: title, max: 140, label: 'Title' });
@@ -101,7 +111,7 @@ export const createScheduleSegment = createAction({
       body: twitchCommon.compact({
         start_time: new Date(propsValue.start_time).toISOString(),
         timezone,
-        duration: duration === undefined ? undefined : String(duration),
+        duration: String(duration),
         is_recurring: isRecurring,
         category_id: twitchCommon.optionalText(propsValue.category_id),
         title,
