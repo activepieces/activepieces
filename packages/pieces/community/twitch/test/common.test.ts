@@ -8,6 +8,8 @@ import { getGames } from '../src/lib/actions/get-games';
 import { getPolls } from '../src/lib/actions/get-polls';
 import { sendShoutout } from '../src/lib/actions/send-shoutout';
 import { getStreamMarkers } from '../src/lib/actions/get-stream-markers';
+import { createScheduleSegment } from '../src/lib/actions/create-schedule-segment';
+import { twitchCustomApiCall } from '../src/lib/actions/custom-api-call';
 import { streamStarted } from '../src/lib/triggers/stream-started';
 import { createMockPollingTriggerContext } from '@activepieces/pieces-framework';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -194,6 +196,71 @@ describe('schedule: get_channel_schedule', () => {
   it('rethrows other errors', async () => {
     mockTwitch(() => ({ status: 500, body: { message: 'boom' } }));
     await expect(getChannelSchedule.run(ctx({ broadcaster_id: '42' }))).rejects.toBeInstanceOf(HttpError);
+  });
+});
+
+describe('schedule: create_schedule_segment', () => {
+  it.each([[undefined], [null]])('sends the default duration when it is %s', async (duration) => {
+    const calls = mockTwitch(() => ({ status: 200, body: { data: { segments: [] } } }));
+    await createScheduleSegment.run(ctx({ start_time: '2030-01-01T18:00:00Z', timezone: 'America/New_York', duration, is_recurring: 'yes' }));
+    const post = calls.find((c) => c.url.includes('/schedule/segment'));
+    expect(post?.body).toMatchObject({ duration: '240' });
+  });
+});
+
+describe('custom_api_call', () => {
+  function callApi({ url, headers }: { url: string; headers?: Record<string, string> }) {
+    return twitchCustomApiCall.run(ctx({ method: HttpMethod.GET, url: { url }, headers }));
+  }
+
+  it.each([
+    ['/streams', 'https://api.twitch.tv/helix/streams'],
+    ['streams', 'https://api.twitch.tv/helix/streams'],
+    ['https://api.twitch.tv/helix/streams', 'https://api.twitch.tv/helix/streams'],
+    ['https://id.twitch.tv/oauth2/validate', 'https://id.twitch.tv/oauth2/validate'],
+  ])('allows %s', async (url, expected) => {
+    const calls = mockTwitch(() => ({ status: 200, body: { ok: true } }));
+    const result = await callApi({ url });
+    expect(calls.map((c) => c.url)).toEqual([expected]);
+    expect(result).toEqual({ status: 200, headers: {}, body: { ok: true } });
+  });
+
+  it('replaces connection headers supplied by the user', async () => {
+    const calls = mockTwitch(() => ({ status: 200, body: {} }));
+    await callApi({ url: '/streams', headers: { authorization: 'Bearer other', 'client-id': 'other', 'content-type': 'text/plain', 'X-Trace': '1' } });
+    expect(calls[0].headers).toEqual({
+      'X-Trace': '1',
+      Authorization: 'Bearer tok',
+      'Client-ID': 'cid',
+      'Content-Type': 'application/json',
+    });
+  });
+
+  it.each([
+    'https://example.com/helix/users',
+    'http://api.twitch.tv/helix/users',
+    'https://user:pass@api.twitch.tv/helix/users',
+    '//evil.com',
+    'https://api.twitch.tv.evil.com/helix/users',
+  ])('refuses %s without sending a request', async (url) => {
+    const calls = mockTwitch(() => ({ status: 200, body: {} }));
+    await expect(callApi({ url })).rejects.toThrow('The URL must be on');
+    expect(calls).toHaveLength(0);
+  });
+
+  it('names a binary calendar response output.ics', async () => {
+    const body = Buffer.from('BEGIN:VCALENDAR');
+    vi.spyOn(httpClient, 'sendRequest').mockImplementation(async () => ({
+      status: 200,
+      headers: { 'content-type': 'text/calendar; charset=utf-8' },
+      body,
+    }));
+    const write = vi.fn(async () => 'file-url');
+    await twitchCustomApiCall.run({
+      ...ctx({ method: HttpMethod.GET, url: { url: '/schedule/icalendar' }, response_is_binary: true }),
+      files: { write },
+    });
+    expect(write).toHaveBeenCalledWith({ fileName: 'output.ics', data: body });
   });
 });
 
