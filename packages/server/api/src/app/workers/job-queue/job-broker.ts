@@ -1,10 +1,11 @@
-import { isNil, tryCatch } from '@activepieces/core-utils'
-import { ConsumeJobRequest, ConsumeJobResponse, EngineResponseStatus, JobData } from '@activepieces/shared'
+import { isNil, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
+import { ConsumeJobRequest, ConsumeJobResponse, EngineResponseStatus, ExecuteFlowJobData, FlowRunStatus, JobData, RunInternalErrorSource, WorkerJobType } from '@activepieces/shared'
 import { Worker as BullMQWorker, Job, UnrecoverableError } from 'bullmq'
 import { FastifyBaseLogger } from 'fastify'
 import { Socket } from 'socket.io'
 import { accessTokenManager } from '../../authentication/lib/access-token-manager'
 import { redisConnections, redisHelper } from '../../database/redis-connections'
+import { engineRunCallbackService } from '../../flows/flow-run/engine-run-callback-service'
 import { engineResponseWatcher } from '../engine-response-watcher'
 import { QueueName } from '../job'
 import { jobMigrations } from '../migrations/job-data-migrations'
@@ -229,6 +230,9 @@ async function failRepeatedlyReclaimedJob({ job, jobId, jobData, token, queueNam
     if (!waitingCaller) {
         jobFailureLogger.logJobFailed({ queueName, jobId, jobType: jobData.jobType, error, log })
     }
+    if (jobData.jobType === WorkerJobType.EXECUTE_FLOW) {
+        await markFlowRunInternalError({ jobData, reason, log })
+    }
     await jobReclaimCount.clear({ jobId, log })
     if (waitingCaller) {
         const { error: publishError } = await tryCatch(() => engineResponseWatcher(log).publish(waitingCaller.webserverId, waitingCaller.requestId, {
@@ -242,6 +246,31 @@ async function failRepeatedlyReclaimedJob({ job, jobId, jobData, token, queueNam
     }
 
     await notifyInterceptorsJobFinished({ jobId, jobData, failed: true, log, context: 'failRepeatedlyReclaimedJob' })
+}
+
+async function markFlowRunInternalError({ jobData, reason, log }: { jobData: ExecuteFlowJobData, reason: string, log: FastifyBaseLogger }): Promise<void> {
+    const { error } = await tryCatch(() => engineRunCallbackService(log).uploadRunLog({
+        projectId: jobData.projectId,
+        request: {
+            runId: jobData.runId,
+            projectId: jobData.projectId,
+            status: FlowRunStatus.INTERNAL_ERROR,
+            finishTime: new Date().toISOString(),
+            willRetry: false,
+            logsFileId: jobData.logsFileId,
+            streamStepProgress: jobData.streamStepProgress,
+            internalError: {
+                source: RunInternalErrorSource.WORKER,
+                message: reason,
+                occurredAt: new Date().toISOString(),
+            },
+            ...spreadIfDefined('workerHandlerId', jobData.workerHandlerId ?? undefined),
+            ...spreadIfDefined('httpRequestId', jobData.httpRequestId),
+        },
+    }))
+    if (error) {
+        log.error({ flowRun: { id: jobData.runId }, error: String(error) }, '[jobBroker#failRepeatedlyReclaimedJob] Failed to mark the flow run INTERNAL_ERROR')
+    }
 }
 
 async function runInterceptors({ jobId, jobData, job, log }: { jobId: string, jobData: JobData, job: Job, log: FastifyBaseLogger }): Promise<{ delayInMs: number, priority?: number } | 'DISCARD' | null> {
