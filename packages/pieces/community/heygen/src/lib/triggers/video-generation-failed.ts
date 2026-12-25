@@ -27,16 +27,16 @@ export const videoGenerationFailedTrigger = createTrigger({
 	},
 
 	async onEnable(context) {
-		const webhook = (await heygenApiCall({
+		const webhook = await heygenApiCall<{ data: { endpoint_id: string } }>({
 			apiKey: context.auth.secret_text,
 			method: HttpMethod.POST,
-			resourceUri: '/webhook/endpoint.add',
-			apiVersion: 'v1',
+			resourceUri: '/webhooks/endpoints',
+			apiVersion: 'v3',
 			body: {
 				url: context.webhookUrl,
 				events: ['avatar_video.fail'],
 			},
-		})) as { data: { endpoint_id: string } };
+		});
 
 		await context.store.put<string>(TRIGGER_KEY, webhook.data.endpoint_id);
 	},
@@ -48,11 +48,8 @@ export const videoGenerationFailedTrigger = createTrigger({
 			await heygenApiCall({
 				apiKey: context.auth.secret_text,
 				method: HttpMethod.DELETE,
-				resourceUri: '/webhook/endpoint.delete',
-				apiVersion: 'v1',
-				query: {
-					endpoint_id: webhookId,
-				},
+				resourceUri: `/webhooks/endpoints/${webhookId}`,
+				apiVersion: 'v3',
 			});
 		}
 	},
@@ -60,7 +57,7 @@ export const videoGenerationFailedTrigger = createTrigger({
 	async run(context) {
 		const payload = context.payload.body as {
 			event_type: string;
-			event_data: Record<string, any>;
+			event_data: Record<string, unknown>;
 		};
 
 		if (payload.event_type !== 'avatar_video.fail') return [];

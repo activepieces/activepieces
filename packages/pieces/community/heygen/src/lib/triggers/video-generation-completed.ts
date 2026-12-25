@@ -17,27 +17,26 @@ export const videoGenerationCompletedTrigger = createTrigger({
 	type: TriggerStrategy.WEBHOOK,
 	props: {},
 	sampleData: {
-		event_type: 'avatar_video.success',
-		event_data: {
-			video_id: '123',
-			url: 'https://www.example.com',
-			gif_download_url: '<gif_url>',
-			folder_id: '123',
-			callback_id: '123',
-		},
+		video_id: '123',
+		url: 'https://example.com/video.mp4',
+		gif_download_url: 'https://example.com/preview.gif',
+		video_page_url: 'https://example.com/videos/123',
+		video_share_page_url: 'https://example.com/share/123',
+		folder_id: '123',
+		callback_id: '123',
 	},
 
 	async onEnable(context) {
-		const webhook = (await heygenApiCall({
+		const webhook = await heygenApiCall<{ data: { endpoint_id: string } }>({
 			apiKey: context.auth.secret_text,
 			method: HttpMethod.POST,
-			resourceUri: '/webhook/endpoint.add',
-			apiVersion: 'v1',
+			resourceUri: '/webhooks/endpoints',
+			apiVersion: 'v3',
 			body: {
 				url: context.webhookUrl,
 				events: ['avatar_video.success'],
 			},
-		})) as { data: { endpoint_id: string } };
+		});
 
 		await context.store.put<string>(TRIGGER_KEY, webhook.data.endpoint_id);
 	},
@@ -49,11 +48,8 @@ export const videoGenerationCompletedTrigger = createTrigger({
 			await heygenApiCall({
 				apiKey: context.auth.secret_text,
 				method: HttpMethod.DELETE,
-				resourceUri: '/webhook/endpoint.delete',
-				apiVersion: 'v1',
-				query: {
-					endpoint_id: webhookId,
-				},
+				resourceUri: `/webhooks/endpoints/${webhookId}`,
+				apiVersion: 'v3',
 			});
 		}
 	},
@@ -61,7 +57,7 @@ export const videoGenerationCompletedTrigger = createTrigger({
 	async run(context) {
 		const payload = context.payload.body as {
 			event_type: string;
-			event_data: Record<string, any>;
+			event_data: Record<string, unknown>;
 		};
 
 		if (payload.event_type !== 'avatar_video.success') return [];
