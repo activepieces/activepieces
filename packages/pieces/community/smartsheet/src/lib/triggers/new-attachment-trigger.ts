@@ -1,4 +1,5 @@
 import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
+import { HttpError } from '@activepieces/pieces-common';
 import { smartsheetAuth } from '../auth';
 import {
 	smartsheetCommon,
@@ -84,9 +85,9 @@ export const newAttachmentTrigger = createTrigger({
 		if (webhookInfo && webhookInfo.webhookId) {
 			try {
 				await unsubscribeWebhook(context.auth.secret_text, webhookInfo.webhookId);
-			} catch (error: any) {
-				if (error.response?.status !== 404) {
-					console.error(`Error unsubscribing webhook ${webhookInfo.webhookId}: ${error.message}`);
+			} catch (error) {
+				if (!(error instanceof HttpError) || error.response.status !== 404) {
+					console.error(`Error unsubscribing webhook ${webhookInfo.webhookId}: ${error instanceof Error ? error.message : error}`);
 				}
 			}
 			await context.store.delete(TRIGGER_KEY);

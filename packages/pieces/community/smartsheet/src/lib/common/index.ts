@@ -243,7 +243,7 @@ export const smartsheetCommon = {
 
 				return {
 					disabled:false,
-					options: rows.slice(0, 1000).map((row: any) => {
+					options: rows.slice(0, 1000).map((row: SmartsheetRow) => {
 						// Get the primary column value for display
 						const primaryCell = row.cells?.find((cell: any) =>
 							sheet.columns?.find((col: any) => col.id === cell.columnId && col.primary),
