@@ -6,47 +6,48 @@ import { smartsheetAuth } from '../auth';
 export const smartsheetCommon = {
 	baseUrl: 'https://api.smartsheet.com/2.0',
 
-		sheet_id:(required=true)=>  Property.Dropdown({
-		auth: smartsheetAuth,
-		displayName: 'Sheet',
-		description: 'Select a sheet',
-		required,
-		refreshers: [],
-		options: async ({ auth }) => {
-			if (!auth) {
-				return {
-					disabled: true,
-					placeholder: 'Please connect your account first.',
-					options: [],
-				};
-			}
-
-			try {
-				const sheets = await listSheets(auth.secret_text);
-
-				if (sheets.length === 0) {
+	sheet_id: ({ required = true, description }: { required?: boolean; description?: string } = {}) =>
+		Property.Dropdown({
+			auth: smartsheetAuth,
+			displayName: 'Sheet',
+			description,
+			required,
+			refreshers: [],
+			options: async ({ auth }) => {
+				if (!auth) {
 					return {
 						disabled: true,
-						placeholder: 'No sheets found in your account.',
+						placeholder: 'Connect your Smartsheet account first',
 						options: [],
 					};
 				}
 
-				return {
-					options: sheets.map((sheet: SmartsheetSheet) => ({
-						value: sheet.id.toString(),
-						label: sheet.name,
-					})),
-				};
-			} catch (error) {
-				return {
-					disabled: true,
-					placeholder: 'Failed to load sheets - check your connection.',
-					options: [],
-				};
-			}
-		},
-	}),
+				try {
+					const sheets = await listSheets(auth.secret_text);
+
+					if (sheets.length === 0) {
+						return {
+							disabled: true,
+							placeholder: 'No sheets found in this account',
+							options: [],
+						};
+					}
+
+					return {
+						options: sheets.map((sheet: SmartsheetSheet) => ({
+							value: sheet.id.toString(),
+							label: sheet.name,
+						})),
+					};
+				} catch (error) {
+					return {
+						disabled: true,
+						placeholder: 'Could not load sheets. Try again.',
+						options: [],
+					};
+				}
+			},
+		}),
 
 	column_id:  Property.Dropdown({
 		auth: smartsheetAuth,
@@ -107,7 +108,7 @@ export const smartsheetCommon = {
 	cells: Property.DynamicProperties({
 		auth: smartsheetAuth,
 		displayName: 'Cells',
-		description: 'Cell data with properties based on column types',
+		description: 'Values for the columns of the sheet.',
 		required: true,
 		refreshers: ['sheet_id'],
 		props: async ({ auth, sheet_id }) => {
@@ -127,91 +128,69 @@ export const smartsheetCommon = {
 				}
 
 				for (const column of columns) {
+					if (column.systemColumnType || column.type === 'PREDECESSOR') {
+						continue;
+					}
+
 					const baseProps = {
 						displayName: column.title,
 						required: false,
 					};
 
 					// Create cell properties based on column type
-					switch (column.type?.toLowerCase()) {
-						case 'TEXT_NUMBER':
+					switch (column.type) {
+						case 'DATE':
+						case 'ABSTRACT_DATETIME':
 							fields[`column_${column.id}`] = Property.ShortText({
 								...baseProps,
-							});
-							break;
-						case 'DATE':
-							fields[`column_${column.id}`] = Property.DateTime({
-								...baseProps,
-								description: `Date/time value for ${column.title}`,
+								description: 'Date as year-month-day.',
+								placeholder: '2026-01-31',
 							});
 							break;
 						case 'CHECKBOX':
-							fields[`column_${column.id}`] = Property.Checkbox({
+							fields[`column_${column.id}`] = Property.StaticDropdown({
 								...baseProps,
+								options: {
+									options: [
+										{ label: 'Checked', value: 'true' },
+										{ label: 'Unchecked', value: 'false' },
+									],
+								},
 							});
 							break;
 						case 'PICKLIST':
-						case 'MULTI_PICKLIST': {
 							if (column.options && column.options.length > 0) {
-								const dropdownOptions = column.options.map((option) => ({
-									label: option,
-									value: option,
-								}));
-
-								if (column.type?.toLowerCase() === 'multi_picklist') {
-									fields[`column_${column.id}`] = Property.StaticMultiSelectDropdown({
-										...baseProps,
-										description: `Multiple selection for ${column.title}`,
-										options: {
-											options: dropdownOptions,
-										},
-									});
-								} else {
-									fields[`column_${column.id}`] = Property.StaticDropdown({
-										...baseProps,
-										description: `Select option for ${column.title}`,
-										options: {
-											options: dropdownOptions,
-										},
-									});
-								}
+								fields[`column_${column.id}`] = Property.StaticDropdown({
+									...baseProps,
+									options: {
+										options: column.options.map((option) => ({
+											label: option,
+											value: option,
+										})),
+									},
+								});
 							} else {
 								fields[`column_${column.id}`] = Property.ShortText({
 									...baseProps,
-									description: `Value for ${column.title}`,
 								});
 							}
 							break;
-						}
 						case 'CONTACT_LIST':
-						case 'MULTI_CONTACT_LIST':
 							fields[`column_${column.id}`] = Property.ShortText({
 								...baseProps,
-								description: `Contact email(s) for ${column.title}. For multiple contacts, separate with commas.`,
+								description: 'Email address of the contact.',
+								placeholder: 'jane@example.com',
 							});
 							break;
 						case 'DURATION':
 							fields[`column_${column.id}`] = Property.ShortText({
 								...baseProps,
-								description: `For example, 4d 6h 30m`,
-							});
-							break;
-						case 'PREDECESSOR':
-							fields[`column_${column.id}`] = Property.ShortText({
-								...baseProps,
-								description: `Predecessor row numbers for ${column.title}. Format: "1FS+2d,3SS" etc.`,
-							});
-							break;
-						case 'ABSTRACT_DATETIME':
-							fields[`column_${column.id}`] = Property.DateTime({
-								...baseProps,
-								description: `Date/time value for ${column.title}`,
+								placeholder: '4d 6h 30m',
 							});
 							break;
 						default:
 							fields[`column_${column.id}`] = Property.ShortText({
 								...baseProps,
-								description: `Value for ${column.title} (${column.type || 'unknown type'})`,
 							});
 							break;
 					}
@@ -229,13 +208,14 @@ export const smartsheetCommon = {
 		auth: smartsheetAuth,
 
 		displayName: 'Row',
+		description: 'Lists up to 1,000 rows. For others, use a row ID from an earlier step.',
 		required: true,
 		refreshers: ['sheet_id'],
 		options: async ({ auth, sheet_id }) => {
 			if (!auth) {
 				return {
 					disabled: true,
-					placeholder: 'Please connect your account first.',
+					placeholder: 'Connect your Smartsheet account first',
 					options: [],
 				};
 			}
@@ -243,7 +223,7 @@ export const smartsheetCommon = {
 			if (!sheet_id) {
 				return {
 					disabled: true,
-					placeholder: 'Please select a sheet first',
+					placeholder: 'Select a sheet first',
 					options: [],
 				};
 			}
@@ -263,24 +243,23 @@ export const smartsheetCommon = {
 
 				return {
 					disabled:false,
-					options: rows.slice(0, 100).map((row: any) => {
+					options: rows.slice(0, 1000).map((row: any) => {
 						// Get the primary column value for display
 						const primaryCell = row.cells?.find((cell: any) =>
 							sheet.columns?.find((col: any) => col.id === cell.columnId && col.primary),
 						);
-						const displayValue =
-							primaryCell?.displayValue || primaryCell?.value || `Row ${row.rowNumber}`;
+						const displayValue = primaryCell?.displayValue || primaryCell?.value;
 
 						return {
 							value: row.id.toString(),
-							label: `${displayValue} (Row ${row.rowNumber})`,
+							label: displayValue ? `${displayValue} (Row ${row.rowNumber})` : `Row ${row.rowNumber}`,
 						};
 					}),
 				};
 			} catch (error) {
 				return {
 					disabled: true,
-					placeholder: 'Failed to load rows - check your permissions',
+					placeholder: 'Could not load rows. Try again.',
 					options: [],
 				};
 			}
@@ -457,6 +436,7 @@ export interface SmartsheetColumn {
 	hidden?: boolean;
 	locked?: boolean;
 	lockedForUser?: boolean;
+	systemColumnType?: string;
 }
 
 export interface SmartsheetRow {
@@ -524,7 +504,7 @@ export interface SmartsheetReportsResponse {
 export async function listSheets(accessToken: string): Promise<SmartsheetSheet[]> {
 	const request: HttpRequest = {
 		method: HttpMethod.GET,
-		url: `${smartsheetCommon.baseUrl}/sheets`,
+		url: `${smartsheetCommon.baseUrl}/sheets?includeAll=true`,
 		headers: {
 			Authorization: `Bearer ${accessToken}`,
 			'Content-Type': 'application/json',
@@ -538,7 +518,7 @@ export async function listSheets(accessToken: string): Promise<SmartsheetSheet[]
 export async function getSheet(accessToken: string, sheetId: string): Promise<any> {
 	const request: HttpRequest = {
 		method: HttpMethod.GET,
-		url: `${smartsheetCommon.baseUrl}/sheets/${sheetId}`,
+		url: `${smartsheetCommon.baseUrl}/sheets/${sheetId}?pageSize=1000`,
 		headers: {
 			Authorization: `Bearer ${accessToken}`,
 			'Content-Type': 'application/json',
@@ -555,7 +535,7 @@ export async function getSheetColumns(
 ): Promise<SmartsheetColumn[]> {
 	const request: HttpRequest = {
 		method: HttpMethod.GET,
-		url: `${smartsheetCommon.baseUrl}/sheets/${sheetId}/columns?include=columnType`,
+		url: `${smartsheetCommon.baseUrl}/sheets/${sheetId}/columns?includeAll=true`,
 		headers: {
 			Authorization: `Bearer ${accessToken}`,
 			'Content-Type': 'application/json',
