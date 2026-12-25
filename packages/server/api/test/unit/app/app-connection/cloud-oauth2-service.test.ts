@@ -3,6 +3,7 @@ import { AppConnectionType, CloudOAuth2ConnectionValue } from '@activepieces/sha
 import axios, { AxiosError, AxiosHeaders, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import { FastifyBaseLogger } from 'fastify'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { oauth2Util } from '../../../../src/app/app-connection/app-connection-service/oauth2/oauth2-util'
 import { cloudOAuth2Service } from '../../../../src/app/app-connection/app-connection-service/oauth2/services/cloud-oauth2-service'
 
 const PIECE_NAME = '@activepieces/piece-gitlab'
@@ -225,11 +226,17 @@ describe('cloudOAuth2Service.refresh with a Slack user token', () => {
             .mockImplementationOnce(secretsServiceReplies(200, botReply))
             .mockImplementationOnce(secretsServiceReplies(status, userReply))
 
-        await expect(refresh(slackConnection)).resolves.toMatchObject({
+        const refreshed = await refresh(slackConnection)
+
+        expect(refreshed).toMatchObject({
             access_token: 'new-bot',
             refresh_token: 'new-bot-refresh',
             data: { authed_user: { access_token: 'old-user', refresh_token: 'old-user-refresh' } },
         })
+        const userToken = refreshed.data.authed_user
+        expect(oauth2Util(log).isExpired(userToken)).toBe(false)
+        expect(oauth2Util(log).isExpired({ ...userToken, claimed_at: userToken.claimed_at - 301 })).toBe(true)
+        expect(userToken.expires_in).toBe(slackConnection.data.authed_user.expires_in)
         expect(log.error).toHaveBeenCalledTimes(1)
         const logged = JSON.stringify(vi.mocked(log.error).mock.calls)
         expect(logged).toContain('invalid_refresh_token')
