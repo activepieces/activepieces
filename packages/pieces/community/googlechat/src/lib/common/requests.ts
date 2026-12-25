@@ -33,52 +33,6 @@ async function fireHttpRequest({
     });
 }
 
-async function fetchAllPages<T>({
-  accessToken,
-  entity,
-  path,
-  itemsKey,
-}: {
-  accessToken: string;
-  entity: keyof typeof GOOGLE_SERVICE_ENTITIES;
-  path: string;
-  itemsKey: ListItemsKey;
-}): Promise<T[]> {
-  const separator = path.includes('?') ? '&' : '?';
-  let items: T[] = [];
-  let pageToken: string | undefined;
-
-  for (let page = 0; page < 10; page++) {
-    const tokenParam: string = pageToken
-      ? `&pageToken=${encodeURIComponent(pageToken)}`
-      : '';
-    const response: ListResponse<T> = await fireHttpRequest({
-      method: HttpMethod.GET,
-      entity,
-      accessToken,
-      path: `${path}${separator}pageSize=1000${tokenParam}`,
-    });
-
-    items = [...items, ...(response[itemsKey] ?? [])];
-    pageToken = response.nextPageToken;
-
-    if (!pageToken) {
-      break;
-    }
-  }
-
-  return items;
-}
-
-function toClientMessageId(customMessageId: string) {
-  const cleanId = customMessageId
-    .toLowerCase()
-    .replace(/[^a-z0-9-]/g, '')
-    .replace(/^client-/, '');
-
-  return `client-${cleanId}`;
-}
-
 export const googleChatAPIService = {
   async fetchProjects(accessToken: string): Promise<CloudProject[]> {
     const response = await fireHttpRequest({
@@ -523,6 +477,52 @@ export const googleChatAPIService = {
     }
   },
 };
+
+async function fetchAllPages<T>({
+  accessToken,
+  entity,
+  path,
+  itemsKey,
+}: {
+  accessToken: string;
+  entity: keyof typeof GOOGLE_SERVICE_ENTITIES;
+  path: string;
+  itemsKey: ListItemsKey;
+}): Promise<T[]> {
+  const separator = path.includes('?') ? '&' : '?';
+  let items: T[] = [];
+  let pageToken: string | undefined;
+
+  for (let page = 0; page < 10; page++) {
+    const tokenParam: string = pageToken
+      ? `&pageToken=${encodeURIComponent(pageToken)}`
+      : '';
+    const response: ListResponse<T> = await fireHttpRequest({
+      method: HttpMethod.GET,
+      entity,
+      accessToken,
+      path: `${path}${separator}pageSize=1000${tokenParam}`,
+    });
+
+    items = [...items, ...(response[itemsKey] ?? [])];
+    pageToken = response.nextPageToken;
+
+    if (!pageToken) {
+      break;
+    }
+  }
+
+  return items;
+}
+
+function toClientMessageId(customMessageId: string) {
+  const cleanId = customMessageId
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, '')
+    .replace(/^client-/, '');
+
+  return `client-${cleanId}`;
+}
 
 type ListItemsKey = 'spaces' | 'memberships' | 'people';
 
