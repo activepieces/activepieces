@@ -1,4 +1,8 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  MarkdownVariant,
+  Property,
+} from '@activepieces/pieces-framework';
 import { queryMetabaseApi } from '../common';
 import { metabaseAuth } from '../..';
 import { HttpMethod } from '@activepieces/pieces-common';
@@ -16,9 +20,9 @@ export const embedQuestion = createAction({
   classification: 'WRITE',
   auth: metabaseAuth,
   requireAuth: true,
-  displayName: 'Embed question',
+  displayName: 'Embed Question',
   description:
-    'Enable embedding for a Metabase question and configure parameters',
+    'Turn static embedding on or off for a question and set its filters.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -27,20 +31,27 @@ export const embedQuestion = createAction({
   },
   props: {
     questionId: Property.ShortText({
-      displayName: 'Metabase question ID',
+      displayName: 'Question ID',
+      description: "The number after /question/ in the question's URL.",
+      placeholder: '42',
       required: true,
+    }),
+    embeddingInfo: Property.MarkDown({
+      value:
+        'Static embedding must be turned on in Metabase under **Admin settings → Embedding**.',
+      variant: MarkdownVariant.INFO,
     }),
     enableEmbedding: Property.Checkbox({
-      displayName: 'Enable embedding',
-      description: 'Whether to enable embedding for this question',
+      displayName: 'Enable Embedding',
+      description: 'Off turns embedding off for this question.',
       required: true,
       defaultValue: true,
+      reveals: ['parameterSettings'],
     }),
     parameterSettings: Property.DynamicProperties<false, typeof metabaseAuth>({
-      displayName: 'Parameter settings',
+      displayName: 'Filter Settings',
       auth: metabaseAuth,
-      description:
-        'Configure how each parameter should be handled in the embed',
+      description: 'How each filter behaves in the embed.',
       required: false,
       refreshers: ['questionId', 'enableEmbedding'],
       props: async ({ auth, questionId, enableEmbedding }) => {
@@ -60,7 +71,6 @@ export const embedQuestion = createAction({
           const parameters = (card['parameters'] as MetabaseParam[]) || [];
           const props: Record<string, any> = {};
 
-          // Get current embedding settings if they exist
           const currentEmbeddingParams = card.embedding_params || {};
 
           parameters.forEach((param) => {
@@ -70,7 +80,6 @@ export const embedQuestion = createAction({
 
             props[param.slug] = Property.StaticDropdown({
               displayName: paramName,
-              description: `How to handle parameter: ${paramName}`,
               required: false,
               defaultValue: currentSetting,
               options: {
@@ -90,10 +99,25 @@ export const embedQuestion = createAction({
       },
     }),
   },
+  propertyGroups: [
+    {
+      key: 'question',
+      display: 'section',
+      label: 'Question',
+      icon: 'file',
+      props: ['questionId'],
+    },
+    {
+      key: 'embedding',
+      display: 'section',
+      label: 'Embedding',
+      icon: 'sliders',
+      props: ['embeddingInfo', 'enableEmbedding'],
+    },
+  ],
   async run({ auth, propsValue }) {
     const questionId = propsValue.questionId.split('-')[0];
 
-    // First, get the current question details
     const card = await queryMetabaseApi(
       { endpoint: `card/${questionId}`, method: HttpMethod.GET },
       auth
@@ -106,8 +130,6 @@ export const embedQuestion = createAction({
       enable_embedding: propsValue.enableEmbedding,
     };
 
-    // If parameter settings are provided, update the parameters
-    // Create embedding_params object if parameter settings are provided
     if (propsValue.parameterSettings && parameters.length > 0) {
       const embeddingParams: Record<string, string> = {};
 
@@ -125,7 +147,6 @@ export const embedQuestion = createAction({
       updatePayload.embedding_params = embeddingParams;
     }
 
-    // Update the card with embedding settings
     const response = await queryMetabaseApi(
       {
         endpoint: `card/${questionId}`,
