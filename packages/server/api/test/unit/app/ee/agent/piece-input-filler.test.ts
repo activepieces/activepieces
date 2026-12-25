@@ -1,6 +1,7 @@
 import { FieldControlMode } from '@activepieces/core-piece-types'
 import { ActivepiecesError } from '@activepieces/core-utils'
 import { PiecePropertyMap, PropertyType } from '@activepieces/pieces-framework'
+import { MockLanguageModelV3 } from 'ai/test'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { CompleteObject, FillInputPorts, pieceInputFiller, ResolveProperty } from '../../../../../src/app/ee/agent/tools/piece-input-filler'
@@ -537,5 +538,30 @@ describe('fillInput — the model does not get to choose the connection', () => 
         })
 
         expect(resolved['auth']).toBe('ours')
+    })
+})
+
+describe('pieceInputFiller.modelCompleter — an Object input', () => {
+    it.each([
+        { title: 'JSON text', text: '{"headers":"{\\"X-Team\\":\\"sales\\"}"}' },
+        { title: 'a real object', text: '{"headers":{"X-Team":"sales"}}' },
+        { title: 'JSON text inside a fenced answer', text: '```json\n{"headers":"{\\"X-Team\\":\\"sales\\"}"}\n```' },
+    ])('reaches the piece as an object when the model writes $title', async ({ text }) => {
+        const model = new MockLanguageModelV3({
+            doGenerate: async () => ({
+                content: [{ type: 'text', text }],
+                finishReason: { unified: 'stop', raw: undefined },
+                usage: { inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 1, text: 1, reasoning: 0 } },
+                warnings: [],
+            }),
+        })
+
+        const input = await pieceInputFiller.fillInput({
+            action: sendMessage(props({ headers: prop({ type: PropertyType.OBJECT, required: true }) })),
+            instruction: 'send the header X-Team: sales',
+            ports: { resolveProperty: noOptions, completeObject: pieceInputFiller.modelCompleter(model) },
+        })
+
+        expect(input).toStrictEqual({ headers: { 'X-Team': 'sales' } })
     })
 })

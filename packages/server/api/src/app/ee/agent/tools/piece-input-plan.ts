@@ -227,9 +227,9 @@ async function baseSchemaFor({ propertyName, property, resolvedInput, resolveDyn
         case PropertyType.CHECKBOX:
             return z.boolean()
         case PropertyType.OBJECT:
-            return z.object({}).loose()
+            return jsonText(z.object({}).loose())
         case PropertyType.JSON:
-            return z.union([z.object({}).loose(), z.array(z.unknown())])
+            return jsonText(z.union([z.object({}).loose(), z.array(z.unknown())]))
         case PropertyType.ARRAY:
             return z.array(isNil(property.properties)
                 ? z.union([z.string(), z.number(), z.boolean(), z.object({}).loose()])
@@ -243,6 +243,10 @@ async function baseSchemaFor({ propertyName, property, resolvedInput, resolveDyn
         case PropertyType.SECRET_TEXT:
             throw unresolvable(`The model must never be asked to fill a ${property.type} property`)
     }
+}
+
+function jsonText(schema: z.ZodTypeAny): z.ZodTypeAny {
+    return z.any().transform((value) => isString(value) ? JSON.parse(value) : value).pipe(schema).meta({ type: 'string' })
 }
 
 function dropdownSchema({ choices, multiple }: { choices: DropdownChoices | undefined, multiple: boolean }): z.ZodTypeAny {
