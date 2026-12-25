@@ -36,7 +36,9 @@ describe('auth', () => {
     const request = sendRequest.mock.calls[0][0];
     expect(request.url).toBe('https://api.test/oauth/token');
     expect(request.body.grant_type).toBe('client_credentials');
-    expect(request.body.scope.split(' ')).toContain('write:metering');
+    expect(request.body.scope.split(' ')).toEqual(
+      expect.arrayContaining(['write:metering', 'read:webhooks', 'write:webhooks'])
+    );
   });
 });
 

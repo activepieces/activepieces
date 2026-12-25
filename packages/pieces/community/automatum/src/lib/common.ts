@@ -16,6 +16,8 @@ const SCOPES = [
   'write:metering',
   'read:private-offers',
   'write:private-offers',
+  'read:webhooks',
+  'write:webhooks',
 ].join(' ');
 
 /** The connection Activepieces passes to actions and triggers. `access_token` comes from `refresh.generate`. */
