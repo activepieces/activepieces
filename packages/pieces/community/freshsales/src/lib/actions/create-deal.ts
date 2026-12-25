@@ -19,21 +19,43 @@ export const createDeal = createAction({
     idempotent: false,
   },
   outputSchema: dealOutputSchema,
+  propertyGroups: [
+    {
+      key: 'deal',
+      label: 'Deal',
+      icon: 'tag',
+      display: 'section',
+      props: ['name', 'amount', 'currency_id', 'sales_account_id'],
+    },
+    {
+      key: 'pipeline',
+      label: 'Pipeline',
+      icon: 'filter',
+      display: 'section',
+      props: ['deal_pipeline_id', 'deal_stage_id', 'probability', 'expected_close'],
+    },
+    {
+      key: 'details',
+      label: 'Details',
+      icon: 'file',
+      display: 'section',
+      props: ['deal_type_id', 'lead_source_id', 'owner_id', 'territory_id'],
+    },
+  ],
   props: {
     name: Property.ShortText({
       displayName: 'Name',
-      description: 'Name of the deal',
       placeholder: 'Acme renewal 2026',
       required: true,
     }),
     amount: Property.Number({
       displayName: 'Amount',
-      description: 'Deal value',
+      description: 'Plain number, without a currency sign',
       required: true,
     }),
     sales_account_id: Property.ShortText({
       displayName: 'Account ID',
-      description: 'ID of the account the deal belongs to',
+      description: 'Account this deal belongs to. Use its account ID',
       placeholder: '16000123456',
       required: false,
     }),
@@ -46,12 +68,12 @@ export const createDeal = createAction({
     lead_source_id: freshsalesProps.leadSource(),
     expected_close: Property.DateTime({
       displayName: 'Expected Close',
-      description: 'Expected close date',
+      description: 'Day you expect to close the deal, read in UTC',
       required: false,
     }),
     probability: Property.Number({
-      displayName: 'Probability (%)',
-      description: 'Win probability from 0 to 100',
+      displayName: 'Probability',
+      description: 'Chance of winning, from 0 to 100 percent',
       required: false,
     }),
     custom_fields: freshsalesProps.customFields(),

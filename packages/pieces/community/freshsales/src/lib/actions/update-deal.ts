@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { freshsalesAuth } from '../auth';
 import { freshsalesClient } from '../common/client';
 import { freshsalesProps } from '../common/props';
@@ -19,27 +19,60 @@ export const updateDeal = createAction({
     idempotent: true,
   },
   outputSchema: dealOutputSchema,
+  propertyGroups: [
+    {
+      key: 'record',
+      label: 'Deal to Update',
+      icon: 'tag',
+      display: 'section',
+      props: ['deal_id'],
+    },
+    {
+      key: 'changes',
+      label: 'Changes',
+      icon: 'text',
+      display: 'section',
+      props: ['empty_fields_info', 'name', 'amount', 'currency_id', 'sales_account_id'],
+    },
+    {
+      key: 'pipeline',
+      label: 'Pipeline',
+      icon: 'filter',
+      display: 'section',
+      props: ['deal_pipeline_id', 'deal_stage_id', 'probability', 'expected_close'],
+    },
+    {
+      key: 'details',
+      label: 'Details',
+      icon: 'file',
+      display: 'section',
+      props: ['deal_type_id', 'lead_source_id', 'owner_id', 'territory_id'],
+    },
+  ],
   props: {
     deal_id: Property.ShortText({
       displayName: 'Deal ID',
-      description: 'ID of the deal to update',
+      description: 'Use the ID from a Search Records or trigger step',
       placeholder: '16000123456',
       required: true,
     }),
+    empty_fields_info: Property.MarkDown({
+      value: 'Empty fields keep their current value.',
+      variant: MarkdownVariant.INFO,
+    }),
     name: Property.ShortText({
       displayName: 'Name',
-      description: 'Name of the deal',
       placeholder: 'Acme renewal 2026',
       required: false,
     }),
     amount: Property.Number({
       displayName: 'Amount',
-      description: 'Deal value',
+      description: 'Plain number, without a currency sign',
       required: false,
     }),
     sales_account_id: Property.ShortText({
       displayName: 'Account ID',
-      description: 'ID of the account the deal belongs to',
+      description: 'Account this deal belongs to. Use its account ID',
       placeholder: '16000123456',
       required: false,
     }),
@@ -52,12 +85,12 @@ export const updateDeal = createAction({
     lead_source_id: freshsalesProps.leadSource(),
     expected_close: Property.DateTime({
       displayName: 'Expected Close',
-      description: 'Expected close date',
+      description: 'Day you expect to close the deal, read in UTC',
       required: false,
     }),
     probability: Property.Number({
-      displayName: 'Probability (%)',
-      description: 'Win probability from 0 to 100',
+      displayName: 'Probability',
+      description: 'Chance of winning, from 0 to 100 percent',
       required: false,
     }),
     custom_fields: freshsalesProps.customFields(),

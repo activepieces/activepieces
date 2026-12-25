@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { freshsalesAuth } from '../auth';
 import { freshsalesClient } from '../common/client';
 import { freshsalesProps } from '../common/props';
@@ -19,68 +19,97 @@ export const upsertContact = createAction({
     idempotent: true,
   },
   outputSchema: contactOutputSchema,
+  propertyGroups: [
+    {
+      key: 'contact',
+      label: 'Contact',
+      icon: 'user',
+      display: 'section',
+      props: ['email', 'empty_fields_info', 'first_name', 'last_name', 'job_title', 'work_number', 'mobile_number'],
+    },
+    {
+      key: 'address',
+      label: 'Address',
+      icon: 'location',
+      display: 'section',
+      props: ['address', 'city', 'state', 'zipcode', 'country'],
+    },
+    {
+      key: 'sales',
+      label: 'Sales Details',
+      icon: 'tag',
+      display: 'section',
+      props: ['owner_id', 'territory_id', 'lifecycle_stage_id', 'contact_status_id', 'lead_source_id', 'subscription_status', 'sales_account_id'],
+    },
+  ],
   props: {
     first_name: Property.ShortText({
-      displayName: 'First name',
-      description: 'First name of the contact',
+      displayName: 'First Name',
       required: false,
+      width: 'half',
     }),
     last_name: Property.ShortText({
-      displayName: 'Last name',
-      description: 'Last name of the contact',
+      displayName: 'Last Name',
       required: false,
+      width: 'half',
     }),
     job_title: Property.ShortText({
-      displayName: 'Job title',
-      description: 'Job title of the contact',
+      displayName: 'Job Title',
+      placeholder: 'Marketing Manager',
       required: false,
     }),
     email: Property.ShortText({
       displayName: 'Email',
-      description: 'Primary email address of the contact',
+      description: 'Updates the contact with this email, or creates one if none exists',
       placeholder: 'jane@acme.com',
       required: true,
     }),
+    empty_fields_info: Property.MarkDown({
+      value: 'Empty fields are not sent to Freshsales.',
+      variant: MarkdownVariant.INFO,
+    }),
     work_number: Property.ShortText({
-      displayName: 'Work number',
-      description: 'Work phone number of the contact',
+      displayName: 'Work Number',
+      placeholder: '+1 555 0100',
       required: false,
+      width: 'half',
     }),
     mobile_number: Property.ShortText({
-      displayName: 'Mobile number',
-      description: 'Mobile phone number of the contact',
+      displayName: 'Mobile Number',
+      placeholder: '+1 555 0100',
       required: false,
+      width: 'half',
     }),
     address: Property.ShortText({
       displayName: 'Address',
-      description: 'Street address of the contact',
+      placeholder: '12 Main Street',
       required: false,
     }),
     city: Property.ShortText({
       displayName: 'City',
-      description: 'City of the contact',
       required: false,
+      width: 'half',
     }),
     state: Property.ShortText({
       displayName: 'State',
-      description: 'State of the contact',
       required: false,
+      width: 'half',
     }),
     zipcode: Property.ShortText({
-      displayName: 'Zip code',
-      description: 'Zip code of the contact',
+      displayName: 'Zip Code',
       required: false,
+      width: 'half',
     }),
     country: Property.ShortText({
       displayName: 'Country',
-      description: 'Country of the contact',
       required: false,
+      width: 'half',
     }),
     territory_id: freshsalesProps.territory(),
     owner_id: freshsalesProps.owner({ required: false }),
     subscription_status: Property.StaticDropdown({
-      displayName: 'Subscription status',
-      description: 'Email subscription status of the contact',
+      displayName: 'Subscription Status',
+      description: 'Whether the contact receives your marketing emails',
       required: false,
       options: {
         disabled: false,
@@ -91,8 +120,8 @@ export const upsertContact = createAction({
     lifecycle_stage_id: freshsalesProps.lifecycleStage(),
     lead_source_id: freshsalesProps.leadSource(),
     sales_account_id: Property.ShortText({
-      displayName: 'Sales account id',
-      description: 'ID of the primary account of the contact',
+      displayName: 'Account ID',
+      description: 'Links the contact to this account as its primary account',
       placeholder: '16000123456',
       required: false,
     }),
