@@ -10,18 +10,33 @@ function serverConnectionProps() {
   return {
     serverUrl: Property.ShortText({
       displayName: 'Server URL',
-      description: 'The MCP server endpoint, e.g. https://example.com/mcp',
+      description: 'Address of the MCP server you want to call.',
+      placeholder: 'https://example.com/mcp',
       required: true,
     }),
     protocol: Property.StaticDropdown({
       displayName: 'Transport',
+      description: 'How the step talks to the server.',
       required: true,
       defaultValue: McpProtocol.STREAMABLE_HTTP,
+      display: 'cards',
       options: {
         options: [
-          { label: 'Streamable HTTP', value: McpProtocol.STREAMABLE_HTTP },
-          { label: 'HTTP', value: McpProtocol.SIMPLE_HTTP },
-          { label: 'SSE (deprecated)', value: McpProtocol.SSE },
+          {
+            label: 'Streamable HTTP',
+            value: McpProtocol.STREAMABLE_HTTP,
+            description: 'Recommended',
+          },
+          {
+            label: 'HTTP',
+            value: McpProtocol.SIMPLE_HTTP,
+            description: 'JSON only',
+          },
+          {
+            label: 'SSE',
+            value: McpProtocol.SSE,
+            description: 'Deprecated',
+          },
         ],
       },
     }),
@@ -37,14 +52,32 @@ export const mcpClientAuth = PieceAuth.CustomAuth({
     ...serverConnectionProps(),
     authType: Property.StaticDropdown({
       displayName: 'Authentication',
+      description: 'How the server checks who you are.',
       required: true,
       defaultValue: McpAuthType.NONE,
+      display: 'cards',
       options: {
         options: [
-          { label: 'None', value: McpAuthType.NONE },
-          { label: 'Bearer Token', value: McpAuthType.ACCESS_TOKEN },
-          { label: 'API Key', value: McpAuthType.API_KEY },
-          { label: 'Custom Headers', value: McpAuthType.HEADERS },
+          {
+            label: 'None',
+            value: McpAuthType.NONE,
+            description: 'No credentials',
+          },
+          {
+            label: 'Bearer Token',
+            value: McpAuthType.ACCESS_TOKEN,
+            description: 'Auth header',
+          },
+          {
+            label: 'API Key',
+            value: McpAuthType.API_KEY,
+            description: 'Named header',
+          },
+          {
+            label: 'Custom Headers',
+            value: McpAuthType.HEADERS,
+            description: 'JSON headers',
+          },
         ],
       },
     }),
@@ -61,13 +94,14 @@ export const mcpClientAuth = PieceAuth.CustomAuth({
     apiKeyHeader: Property.ShortText({
       displayName: 'API Key Header Name',
       description:
-        'Header carrying the API key, e.g. "x-api-key". Used when Authentication is "API Key".',
+        'Header name for the key. Required when Authentication is "API Key".',
+      placeholder: 'x-api-key',
       required: false,
     }),
     headers: PieceAuth.SecretText({
       displayName: 'Custom Headers',
-      description:
-        'A JSON object of header name/value pairs, e.g. {"x-tenant": "acme"}. Used when Authentication is "Custom Headers".',
+      description: 'As a JSON object. Used when Authentication is "Custom Headers".',
+      placeholder: '{"x-tenant": "acme"}',
       required: false,
     }),
   },
@@ -98,18 +132,20 @@ If the server doesn't publish that metadata, or doesn't support Dynamic Client R
     authUrl: Property.ShortText({
       displayName: 'Authorize URL',
       required: true,
-      description: "The authorization server's `authorization_endpoint`.",
+      description: "The server's authorization endpoint.",
+      placeholder: 'https://example.com/oauth/authorize',
     }),
     tokenUrl: Property.ShortText({
       displayName: 'Token URL',
       required: true,
-      description: "The authorization server's `token_endpoint`.",
+      description: "The server's token endpoint.",
+      placeholder: 'https://example.com/oauth/token',
     }),
     scopes: Property.ShortText({
-      displayName: 'Scopes (whitespace separated)',
+      displayName: 'Scopes',
       required: false,
-      description:
-        "The authorization server's `scopes_supported`, if it requires specific scopes.",
+      description: 'Scopes the server requires, separated by spaces.',
+      placeholder: 'read write',
     }),
   },
 });

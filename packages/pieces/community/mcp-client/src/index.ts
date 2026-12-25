@@ -8,7 +8,7 @@ export const mcpClient = createPiece({
   auth: mcpAuth,
   minimumSupportedRelease: '0.92.4',
   logoUrl: 'https://cdn.activepieces.com/pieces/new-core/mcp.svg',
-  authors: ['sanket-a11y'],
+  authors: ['sanket-a11y', 'Talaljaber'],
   categories: [PieceCategory.ARTIFICIAL_INTELLIGENCE, PieceCategory.UNIVERSAL_AI],
   actions: [callTool],
   triggers: [],

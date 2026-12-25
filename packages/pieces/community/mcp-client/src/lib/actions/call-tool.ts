@@ -3,6 +3,7 @@ import {
   InputProperty,
   InputPropertyMap,
   Property,
+  tryCatch,
 } from '@activepieces/pieces-framework';
 import { mcpAuth } from '../auth';
 import { mcpClient, McpToolInfo } from '../common/client';
@@ -19,7 +20,7 @@ export const callTool = createAction({
     tool: Property.Dropdown<string, true, typeof mcpAuth>({
       auth: mcpAuth,
       displayName: 'Tool',
-      description: 'The tool to call. The list is loaded from the MCP server.',
+      description: 'Tool to run, as listed by your MCP server.',
       required: true,
       refreshers: [],
       options: async ({ auth }) => {
@@ -28,7 +29,10 @@ export const callTool = createAction({
         }
         try {
           const tools = await mcpClient.listTools(auth);
-          return { options: tools.map((tool) => ({ label: tool.name, value: tool.name })) };
+          if (tools.length === 0) {
+            return { disabled: false, options: [], placeholder: 'This server has no tools' };
+          }
+          return { options: tools.map((tool) => ({ label: toolLabel(tool), value: tool.name })) };
         } catch (error) {
           return {
             disabled: true,
@@ -41,6 +45,7 @@ export const callTool = createAction({
     args: Property.DynamicProperties({
       auth: mcpAuth,
       displayName: 'Tool Inputs',
+      description: 'Inputs of the selected tool, loaded from the server.',
       required: false,
       refreshers: ['tool'],
       props: async ({ auth, tool }): Promise<InputPropertyMap> => {
@@ -59,9 +64,14 @@ export const callTool = createAction({
   },
   async run(context) {
     const { tool, args } = context.propsValue;
+    const { data: tools } = await tryCatch(() => mcpClient.listTools(context.auth));
+    const selected = tools?.find((candidate) => candidate.name === tool);
+    const callArguments = selected
+      ? dropEmptyOptionalObjects({ args: args ?? {}, required: selected.inputSchema.required ?? [] })
+      : args ?? {};
     const client = await mcpClient.connect(context.auth);
     try {
-      const result = await client.callTool({ name: tool, arguments: args ?? {} });
+      const result = await client.callTool({ name: tool, arguments: callArguments });
       if (isErrorResult(result)) {
         throw new Error(extractText(result) || `MCP tool "${tool}" returned an error.`);
       }
@@ -71,6 +81,41 @@ export const callTool = createAction({
     }
   },
 });
+
+function toolLabel(tool: McpToolInfo): string {
+  const title = (tool.title ?? tool.annotations?.title ?? '').trim();
+  return title.length > 0 && title !== tool.name ? `${title} (${tool.name})` : tool.name;
+}
+
+function isEmptyPlainObject(value: unknown): boolean {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.keys(value).length === 0
+  );
+}
+
+function dropEmptyOptionalObjects(params: {
+  args: Record<string, unknown>;
+  required: string[];
+}): Record<string, unknown> {
+  const { args, required } = params;
+  return Object.fromEntries(
+    Object.entries(args).filter(([key, value]) => required.includes(key) || !isEmptyPlainObject(value)),
+  );
+}
+
+function jsonKindHint(type: string | undefined): string {
+  switch (type) {
+    case 'array':
+      return 'Enter a JSON array.';
+    case 'object':
+      return 'Enter a JSON object.';
+    default:
+      return 'Enter a JSON value.';
+  }
+}
 
 function schemaToProps(schema: McpToolInfo['inputSchema'] | undefined): InputPropertyMap {
   // MCP input schemas are untyped JSON Schema objects; assert the shape at this boundary.
@@ -95,10 +140,13 @@ function toProperty(params: {
   const { name, def, required } = params;
   const description = typeof def.description === 'string' ? def.description : undefined;
   const type = Array.isArray(def.type) ? def.type.find((entry) => entry !== 'null') : def.type;
+  const label = typeof def.title === 'string' && def.title.trim().length > 0 ? def.title : name;
+  const example = Array.isArray(def.examples) ? def.examples[0] : undefined;
+  const placeholder = typeof example === 'string' ? example : undefined;
 
   if (Array.isArray(def.enum) && def.enum.length > 0) {
     return Property.StaticDropdown({
-      displayName: name,
+      displayName: label,
       description,
       required,
       options: { options: def.enum.map((value) => ({ label: String(value), value })) },
@@ -108,15 +156,15 @@ function toProperty(params: {
   switch (type) {
     case 'number':
     case 'integer':
-      return Property.Number({ displayName: name, description, required });
+      return Property.Number({ displayName: label, description, required });
     case 'boolean':
-      return Property.Checkbox({ displayName: name, description, required });
+      return Property.Checkbox({ displayName: label, description, required });
     case 'string':
-      return Property.ShortText({ displayName: name, description, required });
+      return Property.ShortText({ displayName: label, description, placeholder, required });
     default:
       return Property.Json({
-        displayName: name,
-        description: [description, '(JSON)'].filter(Boolean).join(' '),
+        displayName: label,
+        description: [description, jsonKindHint(type)].filter(Boolean).join(' '),
         required,
       });
   }
@@ -150,6 +198,8 @@ function extractText(result: unknown): string {
 
 type JsonSchemaProp = {
   type?: string | string[];
+  title?: string;
   description?: string;
   enum?: unknown[];
+  examples?: unknown[];
 };
