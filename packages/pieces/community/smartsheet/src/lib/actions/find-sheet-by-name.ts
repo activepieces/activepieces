@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, Property, MarkdownVariant } from '@activepieces/pieces-framework';
 import { httpClient, HttpMethod, HttpRequest } from '@activepieces/pieces-common';
 import { smartsheetAuth } from '../auth';
 import { smartsheetCommon } from '../common';
@@ -7,64 +7,33 @@ export const findSheetByName = createAction({
   auth: smartsheetAuth,
   name: 'find_sheet_by_name',
   classification: 'SEARCH',
-  displayName: 'Find Sheet(s)',
-  description: 'Fetches existings sheets matching provided filter criteria.',
+  displayName: 'Find Sheets',
+  description: 'Lists sheets that match your filters.',
   audience: 'both',
   aiMetadata: { description: 'Lists the sheets the account can access in Smartsheet. Leaving the name filter empty returns all sheets, while supplying a name filters to partial (or exact) matches. Use to resolve a sheet name to its sheet ID or to enumerate available sheets before another action; results can be filtered by access level and modification date. Read-only and idempotent.', idempotent: true },
+  propertyGroups: [
+    { key: 'name', display: 'section', label: 'Search', icon: 'text', props: ['sheet_name', 'exact_match'] },
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['access_level_filter', 'modified_since', 'created_date_range'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['paging_note', 'include_all', 'page', 'page_size', 'sort_by'] },
+  ],
   props: {
-    // Search options
     sheet_name: Property.ShortText({
-      displayName: 'Sheet Name Filter',
-      description: 'Filter sheets by name (partial or exact match). Leave empty to list all sheets.',
+      displayName: 'Sheet Name',
+      description: 'Matches part of the name. Empty: lists all sheets.',
+      placeholder: 'Project Plan',
       required: false,
     }),
 
     exact_match: Property.Checkbox({
-      displayName: 'Exact Name Match',
-      description: 'When filtering by name, require exact match instead of partial match',
+      displayName: 'Exact Match',
+      description: 'The whole name must match. Upper and lower case are ignored.',
       required: false,
       defaultValue: false,
-    }),
-
-    // Pagination options
-    include_all: Property.Checkbox({
-      displayName: 'Include All Results',
-      description: 'If true, include all results without pagination (overrides page and page size)',
-      required: false,
-      defaultValue: false,
-    }),
-
-    page: Property.Number({
-      displayName: 'Page Number',
-      description: 'Which page to return (defaults to 1, ignored if "Include All Results" is true)',
-      required: false,
-      defaultValue: 1,
-    }),
-
-    page_size: Property.Number({
-      displayName: 'Page Size',
-      description: 'Maximum number of items to return per page (defaults to 100, max 10000, ignored if "Include All Results" is true)',
-      required: false,
-      defaultValue: 100,
-    }),
-
-    // Access and filtering options
-    access_api_level: Property.StaticDropdown({
-      displayName: 'Access API Level',
-      description: 'API access level for viewing and filtering permissions',
-      required: false,
-      defaultValue: '0',
-      options: {
-        options: [
-          { label: 'Viewer (default)', value: '0' },
-          { label: 'Commenter', value: '1' },
-        ],
-      },
     }),
 
     access_level_filter: Property.StaticMultiSelectDropdown({
-      displayName: 'Filter by Access Level',
-      description: 'Only return sheets where you have specific access levels (leave empty for all)',
+      displayName: 'Your Access Level',
+      description: 'Empty: any. For Commenter, set API Access Level to Commenter.',
       required: false,
       options: {
         options: [
@@ -80,36 +49,12 @@ export const findSheetByName = createAction({
 
     modified_since: Property.DateTime({
       displayName: 'Modified Since',
-      description: 'Only return sheets modified on or after this date/time',
+      description: 'Only sheets changed on or after this date.',
       required: false,
     }),
 
-    // Additional data options
-    include_sheet_version: Property.Checkbox({
-      displayName: 'Include Sheet Version',
-      description: 'Include current version number of each sheet',
-      required: false,
-      defaultValue: false,
-    }),
-
-    include_source_info: Property.Checkbox({
-      displayName: 'Include Source Information',
-      description: 'Include information about the source (template/sheet) each sheet was created from',
-      required: false,
-      defaultValue: false,
-    }),
-
-    numeric_dates: Property.Checkbox({
-      displayName: 'Numeric Dates',
-      description: 'Return dates as milliseconds since UNIX epoch instead of ISO strings',
-      required: false,
-      defaultValue: false,
-    }),
-
-    // Advanced filtering
     created_date_range: Property.StaticDropdown({
-      displayName: 'Created Date Range',
-      description: 'Filter sheets by creation date range',
+      displayName: 'Created',
       required: false,
       options: {
         options: [
@@ -122,9 +67,36 @@ export const findSheetByName = createAction({
       },
     }),
 
+    paging_note: Property.MarkDown({
+      value: 'Name, access and created filters only check the page you load. Turn on **Include All Results** to check every sheet.',
+      variant: MarkdownVariant.WARNING,
+    }),
+
+    include_all: Property.Checkbox({
+      displayName: 'Include All Results',
+      description: 'Loads every page, so filters check all results.',
+      required: false,
+      defaultValue: false,
+    }),
+
+    page: Property.Number({
+      displayName: 'Page',
+      description: 'Not used with Include All Results.',
+      width: 'half',
+      required: false,
+      defaultValue: 1,
+    }),
+
+    page_size: Property.Number({
+      displayName: 'Page Size',
+      description: 'Up to 10,000.',
+      width: 'half',
+      required: false,
+      defaultValue: 100,
+    }),
+
     sort_by: Property.StaticDropdown({
-      displayName: 'Sort Results By',
-      description: 'How to sort the returned sheets',
+      displayName: 'Sort By',
       required: false,
       defaultValue: 'name',
       options: {
@@ -137,6 +109,44 @@ export const findSheetByName = createAction({
           { label: 'Access Level', value: 'access' },
         ],
       },
+    }),
+
+    access_api_level: Property.StaticDropdown({
+      displayName: 'API Access Level',
+      description: 'With Viewer, sheets you can comment on are listed as viewer.',
+      advanced: true,
+      required: false,
+      defaultValue: '0',
+      options: {
+        options: [
+          { label: 'Viewer', value: '0' },
+          { label: 'Commenter', value: '1' },
+        ],
+      },
+    }),
+
+    include_sheet_version: Property.Checkbox({
+      displayName: 'Include Sheet Version',
+      description: 'Adds the version number of each sheet.',
+      advanced: true,
+      required: false,
+      defaultValue: false,
+    }),
+
+    include_source_info: Property.Checkbox({
+      displayName: 'Include Source Information',
+      description: 'Adds the template or sheet each one was made from.',
+      advanced: true,
+      required: false,
+      defaultValue: false,
+    }),
+
+    numeric_dates: Property.Checkbox({
+      displayName: 'Numeric Dates',
+      description: 'Returns dates as milliseconds since 1970 instead of text.',
+      advanced: true,
+      required: false,
+      defaultValue: false,
     }),
   },
 

@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, Property, MarkdownVariant } from '@activepieces/pieces-framework';
 import { smartsheetAuth } from '../auth';
 import { smartsheetCommon, addRowToSmartsheet } from '../common';
 
@@ -7,23 +7,32 @@ export const addRowToSheet = createAction({
 	name: 'add_row_to_sheet',
 	classification: 'WRITE',
 	displayName: 'Add Row to Sheet',
-	description:'Adds new row to a sheet.',
+	description: 'Adds a new row to a sheet.',
 	audience: 'both',
 	aiMetadata: { description: 'Appends a new row to a Smartsheet sheet, populating cells by column ID; position is controlled by a top-or-bottom prop. Use when adding records to a sheet identified by its sheet ID. At least one cell value is required. Not idempotent: each call inserts another distinct row.', idempotent: false },
+	propertyGroups: [
+		{ key: 'sheet', display: 'section', label: 'Add To', icon: 'file', props: ['sheet_id', 'location_type'] },
+		{ key: 'values', display: 'section', label: 'Row Values', icon: 'text', props: ['cells_note', 'cells'] },
+	],
 	props: {
 		sheet_id: smartsheetCommon.sheet_id(),
-		cells: smartsheetCommon.cells,
 		location_type: Property.StaticDropdown({
-			displayName: 'Add Row to Top or Bottom',
+			displayName: 'Position',
+			display: 'cards',
 			required: true,
 			defaultValue: 'bottom',
 			options: {
 				options: [
-					{ label: 'Top of sheet', value: 'top' },
-					{ label: 'Bottom of sheet', value: 'bottom' },
+					{ label: 'Top', value: 'top', description: 'First row' },
+					{ label: 'Bottom', value: 'bottom', description: 'Last row' },
 				],
 			},
 		}),
+		cells_note: Property.MarkDown({
+			value: 'Pick a sheet to see its columns. Fill in at least one.',
+			variant: MarkdownVariant.INFO,
+		}),
+		cells: smartsheetCommon.cells,
 	},
 
 	async run(context) {
@@ -46,6 +55,9 @@ export const addRowToSheet = createAction({
 				columnId = parseInt(key.replace('column_', ''));
 				cellObj.columnId = columnId;
 				cellObj.value = value;
+				if (value === 'true' || value === 'false') {
+					cellObj.strict = false;
+				}
 			} else {
 				continue; // Skip unknown keys
 			}

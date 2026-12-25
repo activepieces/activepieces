@@ -8,45 +8,27 @@ export const findAttachmentByRowId = createAction({
   name: 'find_attachment_by_row_id',
   classification: 'SEARCH',
   displayName: 'List Row Attachments',
-  description: 'Get all attachments for a specific row in a Smartsheet, including row and discussion-level attachments with comprehensive pagination and filtering options',
+  description: 'Lists the files and links attached to a row and its comments.',
   audience: 'both',
   aiMetadata: { description: 'Lists the attachments on a specific Smartsheet row, identified by sheet ID and row ID, covering both row-level and discussion-level attachments. Use to discover or download files and links tied to a row; results can be paginated and filtered by attachment type, parent type, and file size. Read-only and idempotent.', idempotent: true },
+  propertyGroups: [
+    { key: 'row', display: 'section', label: 'Row to Check', icon: 'file', props: ['sheet_id', 'row_id'] },
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['attachment_type_filter', 'parent_type_filter', 'min_file_size_kb', 'max_file_size_kb'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['include_all', 'page', 'page_size'] },
+  ],
   props: {
     sheet_id: smartsheetCommon.sheet_id(),
     row_id: smartsheetCommon.row_id,
 
-    // Pagination options
-    include_all: Property.Checkbox({
-      displayName: 'Include All Results',
-      description: 'If true, include all results without pagination (overrides page and page size)',
-      required: false,
-      defaultValue: false,
-    }),
-
-    page: Property.Number({
-      displayName: 'Page Number',
-      description: 'Which page to return (defaults to 1, ignored if "Include All Results" is true)',
-      required: false,
-      defaultValue: 1,
-    }),
-
-    page_size: Property.Number({
-      displayName: 'Page Size',
-      description: 'Maximum number of items to return per page (defaults to 100, max 10000, ignored if "Include All Results" is true)',
-      required: false,
-      defaultValue: 100,
-    }),
-
-    // Filtering options
     attachment_type_filter: Property.StaticMultiSelectDropdown({
-      displayName: 'Filter by Attachment Type',
-      description: 'Only return attachments of specific types (leave empty for all types)',
+      displayName: 'Attachment Types',
+      description: 'Empty: returns every type.',
       required: false,
       options: {
         options: [
           { label: 'Files', value: 'FILE' },
-          { label: 'URLs/Links', value: 'LINK' },
-          { label: 'Box.com', value: 'BOX_COM' },
+          { label: 'Web Links', value: 'LINK' },
+          { label: 'Box', value: 'BOX_COM' },
           { label: 'Dropbox', value: 'DROPBOX' },
           { label: 'Egnyte', value: 'EGNYTE' },
           { label: 'Evernote', value: 'EVERNOTE' },
@@ -58,29 +40,54 @@ export const findAttachmentByRowId = createAction({
     }),
 
     parent_type_filter: Property.StaticMultiSelectDropdown({
-      displayName: 'Filter by Parent Type',
-      description: 'Only return attachments from specific parent types (leave empty for all)',
+      displayName: 'Attached To',
+      description: 'Empty: returns all.',
       required: false,
       options: {
         options: [
-          { label: 'Row Attachments', value: 'ROW' },
-          { label: 'Comment Attachments', value: 'COMMENT' },
-          { label: 'Sheet Attachments', value: 'SHEET' },
-          { label: 'Proof Attachments', value: 'PROOF' },
+          { label: 'Row', value: 'ROW' },
+          { label: 'Comment', value: 'COMMENT' },
+          { label: 'Sheet', value: 'SHEET' },
+          { label: 'Proof', value: 'PROOF' },
         ],
       },
     }),
 
     min_file_size_kb: Property.Number({
-      displayName: 'Minimum File Size (KB)',
-      description: 'Only return files with size greater than or equal to this value (applies to FILE type only)',
+      displayName: 'Minimum Size',
+      description: 'In KB. Links are always included.',
+      width: 'half',
       required: false,
     }),
 
     max_file_size_kb: Property.Number({
-      displayName: 'Maximum File Size (KB)',
-      description: 'Only return files with size less than or equal to this value (applies to FILE type only)',
+      displayName: 'Maximum Size',
+      description: 'In KB. Links are always included.',
+      width: 'half',
       required: false,
+    }),
+
+    include_all: Property.Checkbox({
+      displayName: 'Include All Results',
+      description: 'Loads every page, so filters check all results.',
+      required: false,
+      defaultValue: false,
+    }),
+
+    page: Property.Number({
+      displayName: 'Page',
+      description: 'Not used with Include All Results.',
+      width: 'half',
+      required: false,
+      defaultValue: 1,
+    }),
+
+    page_size: Property.Number({
+      displayName: 'Page Size',
+      description: 'Up to 10,000.',
+      width: 'half',
+      required: false,
+      defaultValue: 100,
     }),
   },
 
