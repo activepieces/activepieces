@@ -12,7 +12,7 @@ export const folkProps = {
       refreshers: [],
       options: async ({ auth }) => {
         if (!auth) {
-          return { disabled: true, placeholder: 'Connect your account to see groups.', options: [] };
+          return { disabled: true, placeholder: 'Connect Folk to see groups.', options: [] };
         }
         try {
           const { items, truncated } = await folkClient.listForDropdown<FolkGroup>({ auth, path: '/v1/groups' });
@@ -40,7 +40,7 @@ export const folkProps = {
       refreshOnSearch: true,
       options: async ({ auth }, { searchValue }) => {
         if (!auth) {
-          return { disabled: true, placeholder: 'Connect your account to see companies.', options: [] };
+          return { disabled: true, placeholder: 'Connect Folk to see companies.', options: [] };
         }
         try {
           const page = await searchCompanies({ auth, searchValue });
@@ -65,7 +65,7 @@ export const folkProps = {
       refreshOnSearch: true,
       options: async ({ auth }, { searchValue }) => {
         if (!auth) {
-          return { disabled: true, placeholder: 'Connect your account to see companies.', options: [] };
+          return { disabled: true, placeholder: 'Connect Folk to see companies.', options: [] };
         }
         try {
           const page = await searchCompanies({ auth, searchValue });
@@ -90,7 +90,7 @@ export const folkProps = {
       refreshOnSearch: true,
       options: async ({ auth }, { searchValue }) => {
         if (!auth) {
-          return { disabled: true, placeholder: 'Connect your account to see people.', options: [] };
+          return { disabled: true, placeholder: 'Connect Folk to see people.', options: [] };
         }
         try {
           const query: Record<string, string> = {};
