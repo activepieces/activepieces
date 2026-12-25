@@ -1,17 +1,18 @@
 import { t } from 'i18next';
 import { TrashIcon } from 'lucide-react';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 
 import { AddItemButton } from '@/components/custom/add-item-button';
+import {
+  DictionaryInputItem,
+  getDuplicateKeys,
+  hasDuplicateKeys,
+  recordsEqual,
+  toRecord,
+} from '@/components/custom/dictionary-input-utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
-
-type DictionaryInputItem = {
-  key: string;
-  value: string;
-  id: string;
-};
 
 export const DictionaryInput = ({
   values,
@@ -24,15 +25,19 @@ export const DictionaryInput = ({
 }: DictionaryInputProps) => {
   const id = useRef(1);
   const valuesArrayRef = useRef<DictionaryInputItem[]>([]);
+  const prevIncomingRef = useRef<Record<string, string> | undefined>(undefined);
+  const [, setRenderTick] = useState(0);
   const incomingValues = values ?? {};
-  const currentValues = toRecord(valuesArrayRef.current);
-  const haveValuesChangedFromOutside =
-    Object.keys(currentValues).length !== Object.keys(incomingValues).length ||
-    Object.entries(incomingValues).some(
-      ([key, value]) => !(key in currentValues) || currentValues[key] !== value,
-    );
+  const incomingChanged =
+    prevIncomingRef.current === undefined ||
+    !recordsEqual(incomingValues, prevIncomingRef.current);
+  prevIncomingRef.current = incomingValues;
 
-  if (haveValuesChangedFromOutside) {
+  if (
+    incomingChanged &&
+    (hasDuplicateKeys(valuesArrayRef.current) ||
+      !recordsEqual(toRecord(valuesArrayRef.current), incomingValues))
+  ) {
     valuesArrayRef.current = Object.entries(incomingValues)
       .sort(([firstKey], [secondKey]) => compareKeys(firstKey, secondKey))
       .map(([key, value]) => {
@@ -77,59 +82,75 @@ export const DictionaryInput = ({
   };
 
   const updateValue = (items: DictionaryInputItem[]) => {
+    setRenderTick((tick) => tick + 1);
+    if (hasDuplicateKeys(items)) {
+      return;
+    }
     // Wrap in event-like object so RHF's field.onChange correctly extracts
     // target.value instead of treating the record itself as an event.
     // See: https://github.com/react-hook-form/react-hook-form/issues/13078
     onChange({ target: { value: toRecord(items) } });
   };
 
+  const duplicateKeys = getDuplicateKeys(valuesArrayRef.current);
+
   return (
     <div className={cn('flex w-full flex-col gap-2')}>
-      {valuesArrayRef.current.map(({ key, value, id }, index) => (
-        <div
-          key={'dictionary-input-' + id}
-          className="flex items-center gap-3 items-center"
-        >
-          <Input
-            value={key}
-            disabled={disabled}
-            placeholder={keyPlaceholder}
-            aria-label={t('Key')}
-            className={cn('basis-[50%] max-w-[50%]', keyInputClassName)}
-            onChange={(e) => onChangeValue(index, undefined, e.target.value)}
-          />
-          <div className="basis-[50%] max-w-[50%]">
-            {renderValueInput ? (
-              renderValueInput({
-                value,
-                onChange: (v) => onChangeValue(index, v, undefined),
-                disabled,
-              })
-            ) : (
+      {valuesArrayRef.current.map(({ key, value, id }, index) => {
+        const isDuplicate = key !== '' && duplicateKeys.has(key);
+        return (
+          <div key={'dictionary-input-' + id} className="flex flex-col gap-1">
+            <div className="flex items-center gap-3">
               <Input
-                value={value}
+                value={key}
                 disabled={disabled}
-                placeholder={valuePlaceholder}
-                aria-label={t('Value')}
-                onChange={(e) =>
-                  onChangeValue(index, e.target.value, undefined)
-                }
+                placeholder={keyPlaceholder}
+                aria-label={t('Key')}
+                aria-invalid={isDuplicate}
+                className={cn(
+                  'basis-[50%] max-w-[50%]',
+                  keyInputClassName,
+                  isDuplicate && 'border-destructive focus-visible:ring-destructive',
+                )}
+                onChange={(e) => onChangeValue(index, undefined, e.target.value)}
               />
+              <div className="basis-[50%] max-w-[50%]">
+                {renderValueInput ? (
+                  renderValueInput({
+                    value,
+                    onChange: (v) => onChangeValue(index, v, undefined),
+                    disabled,
+                  })
+                ) : (
+                  <Input
+                    value={value}
+                    disabled={disabled}
+                    placeholder={valuePlaceholder}
+                    aria-label={t('Value')}
+                    onChange={(e) =>
+                      onChangeValue(index, e.target.value, undefined)
+                    }
+                  />
+                )}
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                disabled={disabled}
+                onClick={() => remove(index)}
+              >
+                <TrashIcon className="size-4 text-danger-11" aria-hidden="true" />
+                <span className="sr-only">{t('Remove')}</span>
+              </Button>
+            </div>
+            {isDuplicate && (
+              <p className="text-xs text-destructive">{t('Duplicate key')}</p>
             )}
           </div>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-sm"
-            disabled={disabled}
-            onClick={() => remove(index)}
-          >
-            <TrashIcon className="size-4 text-danger-11" aria-hidden="true" />
-            <span className="sr-only">{t('Remove')}</span>
-          </Button>
-        </div>
-      ))}
+        );
+      })}
       <AddItemButton onClick={add} disabled={disabled} />
     </div>
   );
@@ -146,12 +167,6 @@ function compareKeys(firstKey: string, secondKey: string): number {
     return humanOrder;
   }
   return firstKey < secondKey ? -1 : firstKey > secondKey ? 1 : 0;
-}
-
-function toRecord(items: DictionaryInputItem[]): Record<string, string> {
-  return Object.fromEntries(
-    items.map((item): [string, string] => [item.key, item.value]),
-  );
 }
 
 export type DictionaryInputProps = {
