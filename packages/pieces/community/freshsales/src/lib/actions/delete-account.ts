@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { freshsalesAuth } from '../auth';
 import { freshsalesClient } from '../common/client';
 import { deleteOutputSchema } from '../output-schemas';
@@ -13,20 +13,33 @@ export const deleteAccount = createAction({
   classification: 'DESTRUCTIVE',
   aiMetadata: {
     description:
-      'Permanently deletes a Freshsales account (sales account) by numeric ID. With Delete Linked Contacts and Deals on, its contacts and deals are deleted too. A second call for the same ID fails with a not-found error. Confirm the ID with Get Account first.',
+      'Deletes a Freshsales account (sales account) by numeric ID. Deleted accounts stay in the Freshsales recycle bin for 90 days. With Delete Linked Contacts and Deals on, its contacts and open deals are deleted too. A second call for the same ID fails with a not-found error. Confirm the ID with Get Account first.',
     idempotent: true,
   },
   outputSchema: deleteOutputSchema,
+  propertyGroups: [
+    {
+      key: 'record',
+      display: 'section',
+      label: 'Account to Delete',
+      icon: 'trash',
+      props: ['account_id', 'delete_associated', 'delete_info'],
+    },
+  ],
   props: {
     account_id: Property.ShortText({
       displayName: 'Account ID',
-      description: 'ID of the account to delete',
+      description: 'Use the ID from a Find Account by Name or trigger step',
       placeholder: '16000123456',
       required: true,
     }),
+    delete_info: Property.MarkDown({
+      value: 'Freshsales keeps deleted accounts in its recycle bin for 90 days.',
+      variant: MarkdownVariant.INFO,
+    }),
     delete_associated: Property.Checkbox({
       displayName: 'Delete Linked Contacts and Deals',
-      description: 'Also delete the contacts and deals of this account',
+      description: 'Also deletes the contacts and open deals of this account',
       required: false,
       defaultValue: false,
     }),

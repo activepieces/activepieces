@@ -18,10 +18,19 @@ export const listTasks = createAction({
     idempotent: true,
   },
   outputSchema: listTasksOutputSchema,
+  propertyGroups: [
+    {
+      key: 'tasks',
+      display: 'section',
+      label: 'Tasks',
+      icon: 'inbox',
+      props: ['filter', 'page'],
+    },
+  ],
   props: {
     filter: Property.StaticDropdown({
       displayName: 'Filter',
-      description: 'Which tasks to list',
+      description: 'Which tasks to return',
       required: true,
       defaultValue: 'open',
       options: {
@@ -37,7 +46,7 @@ export const listTasks = createAction({
     }),
     page: Property.Number({
       displayName: 'Page',
-      description: 'Page number, starting at 1',
+      description: 'Starts at 1',
       required: false,
       defaultValue: 1,
     }),

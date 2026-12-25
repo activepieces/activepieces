@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { freshsalesAuth } from '../auth';
 import { freshsalesClient } from '../common/client';
 import { deleteOutputSchema } from '../output-schemas';
@@ -13,16 +13,29 @@ export const deleteDeal = createAction({
   classification: 'DESTRUCTIVE',
   aiMetadata: {
     description:
-      'Permanently deletes a Freshsales deal by numeric ID. A second call for the same ID fails with a not-found error. Confirm the ID with Get Deal first.',
+      'Deletes a Freshsales deal by numeric ID. Deleted deals stay in the Freshsales recycle bin for 90 days. A second call for the same ID fails with a not-found error. Confirm the ID with Get Deal first.',
     idempotent: true,
   },
   outputSchema: deleteOutputSchema,
+  propertyGroups: [
+    {
+      key: 'record',
+      display: 'section',
+      label: 'Deal to Delete',
+      icon: 'trash',
+      props: ['deal_id', 'delete_info'],
+    },
+  ],
   props: {
     deal_id: Property.ShortText({
       displayName: 'Deal ID',
-      description: 'ID of the deal to delete',
+      description: 'Use the ID from a Search Records or trigger step',
       placeholder: '16000123456',
       required: true,
+    }),
+    delete_info: Property.MarkDown({
+      value: 'Freshsales keeps deleted deals in its recycle bin for 90 days.',
+      variant: MarkdownVariant.INFO,
     }),
   },
   async run(context) {

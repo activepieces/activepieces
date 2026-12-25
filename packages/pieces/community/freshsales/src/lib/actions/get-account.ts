@@ -21,7 +21,7 @@ export const getAccount = createAction({
   props: {
     sales_account_id: Property.ShortText({
       displayName: 'Account ID',
-      description: 'ID of the account to fetch',
+      description: 'Use the ID from a Find Account by Name or trigger step',
       placeholder: '16000123456',
       required: true,
     }),
