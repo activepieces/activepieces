@@ -8,15 +8,15 @@ export const getTicketStatus = createAction({
   name: 'get_ticket_status',
   classification: 'READ',
   displayName: 'Get Ticket Status',
-  description:
-    'Get Ticket status from Freshdesk. Returns ticket_status, assigned_status, assigned_id',
+  description: "Gets a ticket's status and whether an agent is assigned to it.",
   audience: 'both',
   aiMetadata: { description: 'Look up a single Freshdesk ticket by its numeric ticket ID and report its workflow state, returning a human-readable status (Open, Pending, Resolved, or Closed) plus whether the ticket is assigned to an agent. Use when you have a specific ticket ID and need just its status/assignment rather than the full ticket record. Requires a valid ticket ID. Read-only and idempotent.', idempotent: true },
 
   props: {
     ticketid: Property.ShortText({
       displayName: 'Ticket ID',
-      description: 'The Ticket ID to return status',
+      description: "The number in the ticket's page address, or one from an earlier step.",
+      placeholder: '1042',
       required: true,
     }),
   },

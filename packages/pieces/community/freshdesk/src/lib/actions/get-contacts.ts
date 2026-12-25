@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, isNil, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { httpClient, HttpMethod } from '@activepieces/pieces-common';
 import { freshdeskAuth } from '../..';
 
@@ -7,21 +7,20 @@ export const getContacts = createAction({
   name: 'get_contacts',
   classification: 'SEARCH',
   displayName: 'Get Freshdesk Contacts',
-  description:
-    'Get contact details from Freshdesk for all (optional filtered) contacts.',
+  description: 'Lists contacts, with optional filters.',
   audience: 'both',
   aiMetadata: { description: 'List Freshdesk contacts, optionally narrowing the results by an attribute filter (email, mobile, phone, company ID, or updated-since) and/or a state filter (blocked, deleted, unverified, verified); with no filters it returns all contacts. Use to search for or enumerate contacts when you do not already have a contact ID. Per-page count caps at 100 (set 0 for the default page). Read-only and idempotent.', idempotent: true },
 
   props: {
     filter_type: Property.StaticDropdown({
-      displayName: 'Optional Filter',
-      description: 'Select one and provide the value.',
+      displayName: 'Filter By',
+      width: 'half',
       defaultValue: '',
       required: false,
       options: {
         options: [
           {
-            label: 'E-mail',
+            label: 'Email',
             value: 'email',
           },
           {
@@ -44,15 +43,20 @@ export const getContacts = createAction({
       },
     }),
     filter_value: Property.ShortText({
-      displayName: 'Filter value',
-      description: 'Provide value if previous option selected!',
+      displayName: 'Filter Value',
+      description: 'Needed when Filter By is set.',
+      placeholder: 'jane@example.com',
+      width: 'half',
       required: false,
       defaultValue: '',
     }),
+    filter_info: Property.MarkDown({
+      value: 'Filter By and Filter Value work together: fill in both or neither. For Updated Since, enter a date like 2026-01-31T00:00:00Z.',
+      variant: MarkdownVariant.INFO,
+    }),
     filter_status: Property.StaticDropdown({
-      displayName: 'Optional Filter Status',
-      description:
-        'Can filter by state: blocked, deleted, unverified or verified.',
+      displayName: 'Contact State',
+      description: 'Leave empty to leave out blocked and deleted contacts.',
       defaultValue: '',
       required: false,
       options: {
@@ -77,13 +81,32 @@ export const getContacts = createAction({
       },
     }),
     per_page: Property.Number({
-      displayName: 'Results to return',
-      description:
-        'Freshdesk calls this per_page - set to 0 for all, if specified maximum is 100',
+      displayName: 'Max Results',
+      description: "From 1 to 100. Enter 0 for Freshdesk's default of 30.",
       required: true,
       defaultValue: 0,
     }),
+    results_info: Property.MarkDown({
+      value: "This step can't get more than 100 contacts, even if you have more.",
+      variant: MarkdownVariant.INFO,
+    }),
   },
+  propertyGroups: [
+    {
+      key: 'filters',
+      display: 'section',
+      label: 'Filter contacts',
+      icon: 'filter',
+      props: ['filter_type', 'filter_value', 'filter_info', 'filter_status'],
+    },
+    {
+      key: 'results',
+      display: 'section',
+      label: 'Results',
+      icon: 'sliders',
+      props: ['per_page', 'results_info'],
+    },
+  ],
 
   async run(context) {
     const FDapiToken = context.auth.props.access_token;
@@ -96,15 +119,15 @@ export const getContacts = createAction({
     // not needed for gettickets ?${queryParams.toString()}
     const queryParams = new URLSearchParams();
     if (
-      context.propsValue.filter_type?.valueOf != null &&
-      context.propsValue.filter_value?.valueOf != null
+      context.propsValue.filter_type &&
+      !isNil(context.propsValue.filter_value)
     ) {
       queryParams.append(
         context.propsValue.filter_type?.toString(),
         context.propsValue.filter_value || ''
       );
     }
-    if (context.propsValue.filter_status?.valueOf != null) {
+    if (context.propsValue.filter_status) {
       queryParams.append('state', context.propsValue.filter_status || '');
     }
     if (context.propsValue.per_page != 0) {
