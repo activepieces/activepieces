@@ -22,7 +22,7 @@ export const googleCalendarAuth = [PieceAuth.OAuth2({
   description: 'Create a key under [Service Accounts](https://console.cloud.google.com/iam-admin/serviceaccounts): **Keys** > **Add key** > **JSON**.\n\nShare each calendar with the service account email, or set up [domain-wide delegation](https://support.google.com/a/answer/162106) and fill **User Email** to act as that user.',
   required: true,
   props: {
-    serviceAccount: Property.LongText({
+    serviceAccount: PieceAuth.SecretText({
       displayName: 'Service Account JSON Key',
       description: 'Paste the whole JSON key file.',
       required: true,

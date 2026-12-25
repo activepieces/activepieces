@@ -1,4 +1,4 @@
-import { AppConnectionValueForAuthProperty, PieceAuth, Property } from '@activepieces/pieces-framework';
+import { AppConnectionValueForAuthProperty, PieceAuth } from '@activepieces/pieces-framework';
 
 export const vertexAiAuth = PieceAuth.CustomAuth({
   description: `
@@ -19,7 +19,7 @@ export const vertexAiAuth = PieceAuth.CustomAuth({
   `,
   required: true,
   props: {
-    serviceAccountJson: Property.LongText({
+    serviceAccountJson: PieceAuth.SecretText({
       displayName: 'Service Account JSON',
       description: 'The complete JSON content from your Google Service Account key file.',
       required: true,

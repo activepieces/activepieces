@@ -38,7 +38,7 @@ export function soapAuth() {
         description: 'The WS Security password',
         required: false,
       }),
-      customHeader: Property.LongText({
+      customHeader: PieceAuth.SecretText({
         displayName: 'Custom Header',
         description: 'Custom Header Content',
         required: false,
