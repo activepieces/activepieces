@@ -28,6 +28,7 @@ import { OAuthAppEntity } from '../ee/oauth-apps/oauth-app.entity'
 import { PieceSetEntity } from '../ee/pieces/piece-set/piece-set.entity'
 import { ConcurrencyPoolEntity } from '../ee/platform/concurrency-pool/concurrency-pool.entity'
 import { PlatformPlanEntity } from '../ee/platform/platform-plan/platform-plan.entity'
+import { PlatformJoinRequestEntity } from '../ee/platform-join-request/platform-join-request.entity'
 import { ProjectMemberEntity } from '../ee/projects/project-members/project-member.entity'
 import { ProjectPlanEntity } from '../ee/projects/project-plan/project-plan.entity'
 import { GitRepoEntity } from '../ee/projects/project-release/git-sync/git-sync.entity'
@@ -147,6 +148,7 @@ function getEntities(): EntitySchema<unknown>[] {
         EmbedSubdomainEntity,
         EmailDomainEntity,
         SsoProviderEntity,
+        PlatformJoinRequestEntity,
         FlowApprovalRequestEntity,
         // CLOUD
         AppSumoEntity,
