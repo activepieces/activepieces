@@ -25,6 +25,7 @@ export const getFormFields = createAction({
             const f = field as Record<string, unknown>;
             return {
                 id: f['id'] ?? null,
+                uuid: f['uuid'] ?? f['id'] ?? null,
                 name: f['name'] ?? null,
                 label: f['label'] ?? null,
                 type: f['type'] ?? null,
