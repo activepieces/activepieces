@@ -20,7 +20,7 @@ export const createEvent = createAction({
     { key: 'repeat', display: 'section', label: 'Repeat and Reminders', icon: 'sliders', props: ['enableRecurring', 'recurringInfo', 'enableReminder', 'reminderInfo'] },
     { key: 'people', display: 'section', label: 'Participants', icon: 'users', props: ['participants'] },
     { key: 'related', display: 'section', label: 'Related Record', icon: 'file', props: ['relatedModule', 'relatedTo'] },
-    { key: 'details', display: 'section', label: 'Details', icon: 'text', props: ['description', 'tag'] },
+    { key: 'details', display: 'section', label: 'Details', icon: 'type', props: ['description', 'tag'] },
   ],
   aiMetadata: { description: 'Creates a calendar event in Bigin CRM with a title, start and end date/time (end must be after start), plus optional all-day flag, venue, participants, description, and tags. Supports optional recurrence (daily/weekly/monthly/yearly RRULE) and reminders, and can be linked to a related Contact, Pipeline, or Company record. Use to schedule a meeting or appointment. Not idempotent: each call creates a new event.', idempotent: false },
   props: {

@@ -18,7 +18,7 @@ export const updateEvent = createAction({
   outputSchema: biginOutputSchemas.legacyAckRaw,
   propertyGroups: [
     { key: 'record', display: 'section', label: 'Event to Update', icon: 'calendar', props: ['eventId'] },
-    { key: 'changes', display: 'section', label: 'Changes', icon: 'text', props: ['emptyFieldsInfo', 'eventFields', 'owner', 'tag'] },
+    { key: 'changes', display: 'section', label: 'Changes', icon: 'type', props: ['emptyFieldsInfo', 'eventFields', 'owner', 'tag'] },
     { key: 'repeat', display: 'section', label: 'Repeat and Reminders', icon: 'sliders', props: ['enableRecurring', 'recurringInfo', 'enableReminder', 'reminderInfo'] },
     { key: 'related', display: 'section', label: 'Related Record', icon: 'file', props: ['relatedModule', 'relatedTo'] },
   ],

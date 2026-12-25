@@ -39,7 +39,7 @@ export const updateContact = createAction({
       key: 'changes',
       display: 'section',
       label: 'Changes',
-      icon: 'text',
+      icon: 'type',
       props: ['emptyFieldsInfo', 'contactDetails', 'tag'],
     },
   ],
