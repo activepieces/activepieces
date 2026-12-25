@@ -19,13 +19,13 @@ export const listSignatureRequestsAction = createAction({
   props: {
     page: Property.Number({
       displayName: 'Page',
-      description: 'Page number, starting at 1.',
+      description: 'Starts at 1.',
       required: false,
       defaultValue: 1,
     }),
     per_page: Property.Number({
       displayName: 'Per Page',
-      description: '1 to 100. Default 20.',
+      description: '1 to 100.',
       required: false,
       defaultValue: 20,
     }),

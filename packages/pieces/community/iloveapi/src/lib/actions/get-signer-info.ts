@@ -19,7 +19,7 @@ export const getSignerInfoAction = createAction({
   props: {
     token_signer: Property.ShortText({
       displayName: 'Signer Token',
-      description: 'The signer\'s "token_signer" (or receiver token) from Get Signature Status.',
+      description: 'The token_signer from Get Signature Status.',
       required: true,
     }),
   },

@@ -19,8 +19,7 @@ export const webhookInstructions = (eventLabel: string): string => `
 
 export const toolFilterProperty = Property.StaticMultiSelectDropdown({
   displayName: 'Filter by Tool',
-  description:
-    'Optional. When set, only fires for tasks using one of the selected tools. Leave empty to fire for every tool.',
+  description: 'Empty: every tool.',
   required: false,
   options: {
     disabled: false,
@@ -58,8 +57,7 @@ export const toolFilterProperty = Property.StaticMultiSelectDropdown({
 
 export const webhookSecretProperty = Property.ShortText({
   displayName: 'Webhook Secret',
-  description:
-    'A random secret of at least 16 characters. Add it to the endpoint URL as ?ap_secret=... (see the steps above).',
+  description: 'At least 16 random characters, the same as in the endpoint URL.',
   required: true,
 });
 

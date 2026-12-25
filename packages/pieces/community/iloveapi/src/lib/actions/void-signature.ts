@@ -1,4 +1,4 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import { iloveapiAuth } from '../common/auth';
 import { iLoveApi } from '../common/client';
 import { iloveSchemas } from '../common/schemas';
@@ -18,9 +18,13 @@ export const voidSignatureAction = createAction({
     idempotent: false,
   },
   props: {
+    warning: Property.MarkDown({
+      value: 'This cannot be undone. All signers lose access to the document.',
+      variant: MarkdownVariant.WARNING,
+    }),
     token_requester: Property.ShortText({
       displayName: 'Requester Token',
-      description: 'The "token_requester" of the signature request to void.',
+      description: 'From Create Signature Request or List Signature Requests.',
       required: true,
     }),
   },

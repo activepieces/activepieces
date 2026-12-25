@@ -20,8 +20,7 @@ export const getSignatureStatusAction = createAction({
   props: {
     token_requester: Property.ShortText({
       displayName: 'Requester Token',
-      description:
-        'The "token_requester" returned when the signature request was created.',
+      description: 'From Create Signature Request or List Signature Requests.',
       required: true,
     }),
   },
