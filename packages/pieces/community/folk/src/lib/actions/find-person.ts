@@ -17,10 +17,48 @@ export const findPerson = createAction({
       'Lists one cursor-paginated page of Folk people, optionally filtered by name and email (contains-match) combined with AND or OR. Pass Next Cursor to get the following page. Read-only and idempotent.',
     idempotent: true,
   },
+  propertyGroups: [
+    {
+      key: 'filters',
+      label: 'Filters',
+      icon: 'filter',
+      display: 'section',
+      props: ['nameFilter', 'emailFilter', 'combinator'],
+    },
+    {
+      key: 'results',
+      label: 'Results',
+      icon: 'sliders',
+      display: 'section',
+      props: ['limit'],
+    },
+  ],
   props: {
+    nameFilter: Property.ShortText({
+      displayName: 'Name Contains',
+      required: false,
+      placeholder: 'e.g. Ada',
+    }),
+    emailFilter: Property.ShortText({
+      displayName: 'Email Contains',
+      required: false,
+      placeholder: 'e.g. @example.com',
+    }),
+    combinator: Property.StaticDropdown({
+      displayName: 'Match',
+      description: 'Only used when both a name and an email are set.',
+      required: false,
+      defaultValue: 'and',
+      options: {
+        options: [
+          { label: 'Both filters', value: 'and' },
+          { label: 'Either filter', value: 'or' },
+        ],
+      },
+    }),
     limit: Property.Number({
       displayName: 'Limit',
-      description: 'The number of people to return (1-100).',
+      description: 'People to return per page, from 1 to 100.',
       required: false,
       defaultValue: 20,
     }),
@@ -28,28 +66,7 @@ export const findPerson = createAction({
       displayName: 'Cursor',
       description: 'Next Cursor from the previous result. Empty for the first page.',
       required: false,
-    }),
-    combinator: Property.StaticDropdown({
-      displayName: 'Filter Combinator',
-      description: 'How to combine the name and email filters when both are set.',
-      required: false,
-      defaultValue: 'and',
-      options: {
-        options: [
-          { label: 'AND', value: 'and' },
-          { label: 'OR', value: 'or' },
-        ],
-      },
-    }),
-    nameFilter: Property.ShortText({
-      displayName: 'Name Filter',
-      description: 'Filter by person name (contains)',
-      required: false,
-    }),
-    emailFilter: Property.ShortText({
-      displayName: 'Email Filter',
-      description: 'Filter by email address (contains)',
-      required: false,
+      advanced: true,
     }),
   },
   async run(context) {

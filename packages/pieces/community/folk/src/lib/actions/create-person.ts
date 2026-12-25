@@ -19,97 +19,84 @@ export const createPerson = createAction({
     description: 'Creates a new person (contact) record in the Folk CRM, optionally linking them to companies by ID or name, setting a job title and birthday, and adding emails, phones, addresses, URLs, and a group. Use to add a new contact when none exists; provide a name via first/last or full name. Not idempotent: each call creates a separate person, so check for existing contacts first to avoid duplicates.',
     idempotent: false,
   },
+  propertyGroups: [
+    {
+      key: 'person',
+      label: 'Person',
+      icon: 'user',
+      display: 'section',
+      props: ['firstName', 'lastName', 'fullName', 'birthday', 'description', 'groupId'],
+    },
+    {
+      key: 'work',
+      label: 'Work',
+      icon: 'users',
+      display: 'section',
+      props: ['jobTitle', 'companyIds', 'companyNames'],
+    },
+    {
+      key: 'contact',
+      label: 'Contact Details',
+      icon: 'inbox',
+      display: 'section',
+      props: ['emails', 'phones', 'urls', 'addresses'],
+    },
+  ],
   props: {
     firstName: Property.ShortText({
       displayName: 'First Name',
-      description: 'The first name of the person',
       required: false,
+      placeholder: 'e.g. Ada',
+      width: 'half',
     }),
     lastName: Property.ShortText({
       displayName: 'Last Name',
-      description: 'The last name of the person',
       required: false,
+      placeholder: 'e.g. Lovelace',
+      width: 'half',
     }),
     fullName: Property.ShortText({
       displayName: 'Full Name',
-      description: 'The full name of the person (alternative to first/last)',
+      description: 'Use this instead when you only have the whole name.',
       required: false,
-    }),
-    description: Property.LongText({
-      displayName: 'Description',
-      description: 'A short description of the person',
-      required: false,
+      placeholder: 'e.g. Ada Lovelace',
     }),
     birthday: Property.ShortText({
       displayName: 'Birthday',
-      description: 'The birthday in YYYY-MM-DD format',
+      description: 'Year, month and day, as YYYY-MM-DD.',
       required: false,
+      placeholder: '1990-01-31',
     }),
+    description: Property.LongText({
+      displayName: 'Description',
+      required: false,
+      placeholder: 'A short note about this person',
+    }),
+    groupId: folkProps.group_id({ description: 'The new person is added to this group.' }),
     jobTitle: Property.ShortText({
       displayName: 'Job Title',
-      description: 'The job title of the person',
       required: false,
+      placeholder: 'e.g. Sales Manager',
+    }),
+    companyIds: folkProps.companyIds({
+      description: 'Type to search by name. The first one is the primary company.',
     }),
     companyNames: Property.Array({
       displayName: 'Company Names',
-      description:
-        'The names of companies to associate with the person. The first company will be primary.',
+      description: 'Added after the picked companies. Folk creates any that are missing.',
       required: false,
       properties: {
         value: Property.ShortText({
           displayName: 'Company Name',
           required: true,
+          placeholder: 'e.g. Acme Inc.',
         }),
       },
     }),
-    companyIds: folkProps.companyIds(false),
-    addresses: Property.Array({
-      displayName: 'Addresses',
-      description:
-        'Physical addresses for the person. The first address is primary.',
-      required: false,
-      properties: {
-        value: Property.ShortText({
-          displayName: 'Address',
-          required: true,
-        }),
-      },
-    }),
-    emails: Property.Array({
-      displayName: 'Emails',
-      description:
-        'Email addresses for the person. The first email is primary.',
-      required: false,
-      properties: {
-        value: Property.ShortText({
-          displayName: 'Email',
-          required: true,
-        }),
-      },
-    }),
-    phones: Property.Array({
-      displayName: 'Phone Numbers',
-      description: 'Phone numbers for the person. The first phone is primary.',
-      required: false,
-      properties: {
-        value: Property.ShortText({
-          displayName: 'Phone Number',
-          required: true,
-        }),
-      },
-    }),
-    urls: Property.Array({
-      displayName: 'URLs',
-      description: 'Website URLs for the person. The first URL is primary.',
-      required: false,
-      properties: {
-        value: Property.ShortText({
-          displayName: 'URL',
-          required: true,
-        }),
-      },
-    }),
-    groupId: folkProps.group_id(false, 'Group ID'),
+    emails: folkProps.emails(),
+    phones: folkProps.phones(),
+    urls: folkProps.urls(),
+    addresses: folkProps.addresses(),
   },
   async run(context) {
     const body = folkLegacy.personBody({ props: context.propsValue });

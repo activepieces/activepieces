@@ -1,4 +1,4 @@
-import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
+import { createTrigger, MarkdownVariant, Property, TriggerStrategy } from '@activepieces/pieces-framework';
 import { folkAuth } from '../common/auth';
 import { folkProps } from '../common/props';
 import { folkWebhook } from '../common/webhook';
@@ -9,12 +9,16 @@ export const companyAdded = createTrigger({
   name: 'company_added',
   classification: 'READ',
   displayName: 'Company Added',
-  description: 'Fires when a new company is added to your Folk workspace.',
+  description: 'Fires when a company is created in Folk. For group changes, use Company Groups Updated.',
   aiMetadata: {
     description: 'Fires when a new company is created in the connected Folk workspace, optionally scoped to a single group. The event payload carries the new company ID and a URL to fetch its full details. Deliveries are signature-checked and retried deliveries are de-duplicated.',
   },
   props: {
-    groupId: folkProps.group_id(false, 'Group ID'),
+    eventInfo: Property.MarkDown({
+      value: 'This event has the company ID, not its details. Add a **Get Company** step after it to get the name and emails.',
+      variant: MarkdownVariant.INFO,
+    }),
+    groupId: folkProps.group_id({ description: 'Only watch companies in this group. Empty: all companies.' }),
   },
   sampleData: {
     id: 'evt_6004f2ef-dcc3-4c56-a704-9326730ad100',
