@@ -231,7 +231,9 @@ describe('cloudOAuth2Service.refresh with a Slack user token', () => {
             data: { authed_user: { access_token: 'old-user', refresh_token: 'old-user-refresh' } },
         })
         expect(log.error).toHaveBeenCalledTimes(1)
-        expect(JSON.stringify(vi.mocked(log.error).mock.calls)).not.toContain('old-user')
+        const logged = JSON.stringify(vi.mocked(log.error).mock.calls)
+        expect(logged).toContain('invalid_refresh_token')
+        expect(logged).not.toContain('old-user')
     })
 
     it('makes one call and leaves data alone for connections without a user token', async () => {

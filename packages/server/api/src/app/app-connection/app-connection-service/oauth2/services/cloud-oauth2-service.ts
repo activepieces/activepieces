@@ -92,7 +92,7 @@ async function refreshAuthedUser({ log, ...request }: RefreshRequest & { log: Fa
     }
     log.error({
         piece: { name: request.pieceName },
-        secretsService: describeSecretsServiceReply(error),
+        secretsService: isNil(error) ? { oauthError: OAuth2ErrorReply.safeParse(reply).data?.error?.slice(0, MAX_OAUTH2_ERROR_LENGTH) } : describeSecretsServiceReply(error),
     }, '[cloudOAuth2Service#refresh] Could not refresh the user token, keeping the previous one')
     return authedUser
 }
