@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { AppToaster } from '@/app/components/app-toaster';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
@@ -8,7 +8,7 @@ import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 const useChatWidth = vi.hoisted(() => vi.fn(() => 'right' as const));
 
 vi.mock('@/app/components/chat-panel/chat-window', () => ({
-  useChatWidth,
+  useShownChatWidth: useChatWidth,
 }));
 
 vi.mock('@/components/ui/sonner', () => ({
@@ -23,6 +23,17 @@ afterEach(() => {
 });
 
 describe('AppToaster', () => {
+  beforeAll(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+  });
+
   it('does not read the chat layout before the chat panel mounts', () => {
     useChatPanel.setState({ panelMounted: false });
 

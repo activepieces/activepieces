@@ -257,7 +257,7 @@ function ChatPane({
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
           {!railed && <NewChatButton onClick={startFresh} />}
-          {!phone && !embedded && <LayoutMenu />}
+          {!phone && !embedded && !full && <LayoutMenu />}
           {!full && (
             <HeaderButton
               label={t('Close')}
@@ -359,9 +359,7 @@ const ChatBody = memo(function ChatBody({
 });
 
 function LayoutMenu() {
-  const layout = useChatWidth();
   const mode = useChatPanel((s) => s.mode);
-  const current = layout === 'full' ? 'full' : mode;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -375,9 +373,9 @@ function LayoutMenu() {
         onCloseAutoFocus={(event) => event.preventDefault()}
       >
         <DropdownMenuRadioGroup
-          value={current}
+          value={mode}
           onValueChange={(value) => {
-            if (value === current) return;
+            if (value === mode) return;
             if (value === 'full') {
               chatPanelUtils.expand();
             } else if (value === 'left' || value === 'right') {

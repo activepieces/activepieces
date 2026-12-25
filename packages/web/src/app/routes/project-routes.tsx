@@ -1,4 +1,5 @@
 import { Permission } from '@activepieces/core-utils';
+import { t } from 'i18next';
 import React, { Suspense } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 
@@ -98,17 +99,20 @@ const agentEditorElement = (
 export const projectRoutes = [
   ...ProjectRouterWrapper({
     path: routesThatRequireProjectId.singleAgent,
-    handle: shellHandles.project,
+    handle: { ...shellHandles.project, crumb: () => t('Agents') },
     element: agentEditorElement,
   }),
   ...ProjectRouterWrapper({
     path: routesThatRequireProjectId.singleAgentRuns,
-    handle: shellHandles.project,
+    handle: { ...shellHandles.project, crumb: () => t('Agents') },
     element: agentEditorElement,
   }),
   ...ProjectRouterWrapper({
     path: routesThatRequireProjectId.automations,
-    handle: shellHandles.projectWithHeader,
+    handle: {
+      ...shellHandles.projectWithHeader,
+      crumb: () => t('Automations'),
+    },
     element: (
       <RoutePermissionGuard requiredPermissions={automationsPagePermissions}>
         <PageTitle title="Flows">
@@ -128,7 +132,7 @@ export const projectRoutes = [
   }),
   ...ProjectRouterWrapper({
     path: routesThatRequireProjectId.singleFlow,
-    handle: shellHandles.builder,
+    handle: shellHandles.automationEditor,
     element: (
       <RoutePermissionGuard requiredPermissions={Permission.READ_FLOW}>
         <PageTitle title="Builder">
@@ -146,7 +150,7 @@ export const projectRoutes = [
   }),
   ...ProjectRouterWrapper({
     path: routesThatRequireProjectId.singleRun,
-    handle: shellHandles.builder,
+    handle: shellHandles.runDetails,
     element: (
       <RoutePermissionGuard requiredPermissions={Permission.READ_RUN}>
         <PageTitle title="Flow Run">
@@ -159,7 +163,7 @@ export const projectRoutes = [
   }),
   ...ProjectRouterWrapper({
     path: routesThatRequireProjectId.runs,
-    handle: shellHandles.projectWithHeader,
+    handle: { ...shellHandles.projectWithHeader, crumb: () => t('Runs') },
     element: (
       <RoutePermissionGuard requiredPermissions={Permission.READ_RUN}>
         <PageTitle title="Runs">
@@ -172,7 +176,7 @@ export const projectRoutes = [
   }),
   ...ProjectRouterWrapper({
     path: routesThatRequireProjectId.singleRelease,
-    handle: shellHandles.projectWithHeader,
+    handle: { ...shellHandles.projectWithHeader, crumb: () => t('Releases') },
     element: (
       <PageTitle title="Releases">
         <SuspenseWrapper>
@@ -190,7 +194,7 @@ export const projectRoutes = [
   }),
   ...ProjectRouterWrapper({
     path: routesThatRequireProjectId.singleTable,
-    handle: shellHandles.builder,
+    handle: shellHandles.automationEditor,
     element: (
       <HideTablesGuard>
         <RoutePermissionGuard requiredPermissions={Permission.READ_TABLE}>
@@ -207,7 +211,10 @@ export const projectRoutes = [
   }),
   ...ProjectRouterWrapper({
     path: routesThatRequireProjectId.connections,
-    handle: shellHandles.projectWithHeader,
+    handle: {
+      ...shellHandles.projectWithHeader,
+      crumb: () => t('Connections'),
+    },
     element: (
       <RoutePermissionGuard
         requiredPermissions={Permission.READ_APP_CONNECTION}
@@ -222,7 +229,7 @@ export const projectRoutes = [
   }),
   ...ProjectRouterWrapper({
     path: routesThatRequireProjectId.variables,
-    handle: shellHandles.projectWithHeader,
+    handle: { ...shellHandles.projectWithHeader, crumb: () => t('Variables') },
     element: (
       <RoutePermissionGuard requiredPermissions={Permission.READ_VARIABLE}>
         <PageTitle title="Variables">
@@ -235,7 +242,7 @@ export const projectRoutes = [
   }),
   ...ProjectRouterWrapper({
     path: routesThatRequireProjectId.releases,
-    handle: shellHandles.projectWithHeader,
+    handle: { ...shellHandles.projectWithHeader, crumb: () => t('Releases') },
     element: (
       <PageTitle title="Releases">
         <SuspenseWrapper>
@@ -246,7 +253,10 @@ export const projectRoutes = [
   }),
   ...ProjectRouterWrapper({
     path: routesThatRequireProjectId.approvals,
-    handle: shellHandles.projectWithHeader,
+    handle: {
+      ...shellHandles.projectWithHeader,
+      crumb: () => t('Pending approvals'),
+    },
     element: (
       <RoutePermissionGuard requiredPermissions={Permission.READ_FLOW}>
         <PageTitle title="Pending approvals">
@@ -269,7 +279,7 @@ export const projectRoutes = [
   },
   {
     path: '/mcp-server/:tab?',
-    handle: shellHandles.project,
+    handle: { ...shellHandles.project, crumb: () => t('MCP') },
     element: (
       <McpReachGuard>
         <PageTitle title="MCP Server">

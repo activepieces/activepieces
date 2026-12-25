@@ -12,11 +12,13 @@ describe('chat motion tokens', () => {
     expect(root.style.getPropertyValue('--ease-ap-out')).toBe(
       MOTION.easeOutCss,
     );
-    expect(root.style.getPropertyValue('--ease-ap-drawer')).toBe(
-      MOTION.easeDrawerCss,
+    expect(root.style.getPropertyValue('--ease-ap-move')).toBe(
+      MOTION.easeMoveCss,
     );
     expect(root.style.getPropertyValue('--dur-base')).toBe('160ms');
-    expect(root.style.getPropertyValue('--dur-sheet')).toBe('260ms');
+    expect(root.style.getPropertyValue('--dur-sheet')).toBe('200ms');
+    expect(root.style.getPropertyValue('--dur-open')).toBe('160ms');
+    expect(root.style.getPropertyValue('--dur-close')).toBe('130ms');
   });
 
   it('leaves the app-wide --ease-out alone', () => {

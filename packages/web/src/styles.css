@@ -1271,6 +1271,121 @@
   .recurring-chip-gradient { animation: none; }
 }
 
+.ask-ai {
+  --ask-ai-rest: var(--gray-1);
+  --ask-ai-hover: var(--accent-1);
+  --ask-ai-fill: var(--ask-ai-rest);
+  --ask-ai-ring: 0 0 0 3px color-mix(in oklab, var(--accent-9) 10%, transparent);
+  position: relative;
+  border: 1.5px solid transparent;
+  background: linear-gradient(var(--ask-ai-fill), var(--ask-ai-fill))
+      padding-box,
+    linear-gradient(var(--gray-6), var(--gray-6)) border-box;
+}
+
+.ask-ai-beam {
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+.ask-ai-beam::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 150%;
+  aspect-ratio: 1;
+  background: conic-gradient(
+    transparent 0 70%,
+    var(--accent-7) 80%,
+    var(--accent-9) 94%,
+    transparent 100%
+  );
+  transform: translate(-50%, -50%);
+  animation: ask-ai-beam 3s linear infinite;
+}
+
+.ask-ai[aria-expanded='true'] .ask-ai-beam,
+.ask-ai[data-waiting] .ask-ai-beam {
+  display: none;
+}
+
+[data-theme='dark'] .ask-ai {
+  --ask-ai-hover: color-mix(in oklab, var(--accent-9) 6%, var(--gray-3));
+}
+
+.ask-ai:hover {
+  --ask-ai-fill: var(--ask-ai-hover);
+}
+
+.ask-ai[aria-expanded='true'],
+.ask-ai[data-waiting] {
+  border-color: var(--accent-9);
+  background: var(--ask-ai-fill);
+}
+
+.ask-ai[aria-expanded='true'] {
+  --ask-ai-rest: var(--accent-3);
+  --ask-ai-hover: var(--accent-4);
+  border-color: var(--accent-7);
+}
+
+.ask-ai[data-waiting]:not(:focus-visible) {
+  box-shadow: var(--ask-ai-ring);
+}
+
+.ask-ai[data-waiting='new'] {
+  animation: ask-ai-glow 1.2s ease-out;
+}
+
+@keyframes ask-ai-beam {
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@keyframes ask-ai-glow {
+  from {
+    box-shadow: var(--ask-ai-ring),
+      0 0 0 0 color-mix(in oklab, var(--accent-9) 50%, transparent);
+  }
+  45% {
+    box-shadow: var(--ask-ai-ring),
+      0 0 0 7px color-mix(in oklab, var(--accent-9) 15%, transparent);
+  }
+  to {
+    box-shadow: var(--ask-ai-ring), 0 0 0 3px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask-ai {
+    background: linear-gradient(var(--ask-ai-fill), var(--ask-ai-fill))
+        padding-box,
+      linear-gradient(
+          135deg,
+          var(--accent-7),
+          var(--gray-6) 40% 65%,
+          var(--accent-7)
+        )
+        border-box;
+  }
+
+  .ask-ai[data-waiting='new'] {
+    animation: none;
+  }
+
+  .ask-ai-beam {
+    display: none;
+  }
+}
+
 @layer base {
   :root,
   [data-theme='light'] {
@@ -1305,7 +1420,8 @@
   z-index: 2;
 }
 
-::view-transition-group(ap-page) {
+::view-transition-group(ap-page),
+::view-transition-group(ap-header-crumbs) {
   z-index: 1;
 }
 
@@ -1345,7 +1461,11 @@
 ::view-transition-old(ap-rail),
 ::view-transition-new(ap-rail),
 ::view-transition-old(ap-card),
-::view-transition-new(ap-card) {
+::view-transition-new(ap-card),
+::view-transition-old(ap-header-crumbs),
+::view-transition-new(ap-header-crumbs),
+::view-transition-old(ap-header-actions),
+::view-transition-new(ap-header-actions) {
   animation-duration: var(--dur-move);
   animation-timing-function: var(--ease-ap-out);
 }
@@ -1353,6 +1473,36 @@
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation: none;
+}
+
+::view-transition-old(ap-page) {
+  animation: none;
+  opacity: 0;
+}
+
+::view-transition-new(ap-page) {
+  animation: none;
+}
+
+:root[data-chat-move='open']::view-transition-group(*),
+:root[data-chat-move='open']::view-transition-old(*),
+:root[data-chat-move='open']::view-transition-new(*) {
+  animation-duration: var(--dur-open);
+  animation-timing-function: var(--ease-ap-move);
+}
+
+:root[data-chat-move='close']::view-transition-group(*),
+:root[data-chat-move='close']::view-transition-old(*),
+:root[data-chat-move='close']::view-transition-new(*) {
+  animation-duration: var(--dur-close);
+  animation-timing-function: var(--ease-ap-move);
+}
+
+:root[data-chat-move='open']::view-transition-old(ap-chat),
+:root[data-chat-move='open']::view-transition-new(ap-chat),
+:root[data-chat-move='close']::view-transition-old(ap-chat),
+:root[data-chat-move='close']::view-transition-new(ap-chat) {
+  animation-name: none;
 }
 
 @keyframes ap-view-fade-out {

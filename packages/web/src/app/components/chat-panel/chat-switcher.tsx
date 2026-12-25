@@ -1,5 +1,5 @@
 import { AgentConversation } from '@activepieces/shared';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
 import {
   ChevronDown,
@@ -42,7 +42,6 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
-import { chatApi } from '@/features/chat/lib/chat-api';
 import {
   chatConversations,
   useChatConversations,
@@ -60,6 +59,7 @@ import {
   useFollowAlong,
 } from '@/features/chat/lib/follow/follow-along';
 import { useConversationIndicators } from '@/features/chat/lib/use-conversation-indicators';
+import { useConversationTitle } from '@/features/chat/lib/use-conversation-title';
 import {
   chatPanelUtils,
   useChatPanel,
@@ -730,25 +730,6 @@ function TypedText({ text }: { text: string }) {
 }
 
 const typedTitles = new Set<string>();
-
-function useConversationTitle({
-  conversationId,
-}: {
-  conversationId: string | null;
-}): { title: string | null; loading: boolean } {
-  const { data, isLoading } = useQuery({
-    queryKey: chatQueryKeys.conversation(conversationId),
-    queryFn: () =>
-      conversationId ? chatApi.getConversation(conversationId) : null,
-    enabled: !!conversationId,
-    staleTime: Infinity,
-  });
-  const title = data?.title ?? null;
-  return {
-    title: title ? chatUtils.sanitizeTitle(title) : null,
-    loading: isLoading,
-  };
-}
 
 function hasText(target: EventTarget | null): boolean {
   return target instanceof HTMLInputElement && target.value.length > 0;

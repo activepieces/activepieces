@@ -1,4 +1,7 @@
+import { t } from 'i18next';
 import type { SVGProps } from 'react';
+
+import { cn } from '@/lib/utils';
 
 export function ChatSparkIcon({
   strokeWidth = 2,
@@ -24,6 +27,22 @@ export function ChatSparkIcon({
       ))}
     </svg>
   );
+}
+
+export function ChatWaitingDot({ waiting }: { waiting: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        'h-2 shrink-0 rounded-full bg-accent-9 transition-[width,margin] duration-(--dur-move) ease-(--ease-ap-out) motion-reduce:transition-none',
+        waiting ? 'ml-1 w-2' : '-ml-1.5 w-0',
+      )}
+    />
+  );
+}
+
+export function chatWaitingLabel(): string {
+  return t('Ask AI, your chat is waiting for you');
 }
 
 const chatSparkPaths = {

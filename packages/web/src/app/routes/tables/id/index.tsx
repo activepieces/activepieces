@@ -123,7 +123,7 @@ const ApTableEditorPage = () => {
 
   return (
     <div className="w-full flex flex-col justify-start items-start h-full">
-      <div className="flex items-center justify-between w-full pr-4 border-b">
+      <div className="flex min-h-13 items-center justify-between w-full pr-4 border-b">
         <ApTableHeader
           onBack={handleBack}
           lockedBy={lockedBy}

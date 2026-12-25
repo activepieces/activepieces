@@ -114,28 +114,19 @@ function SidebarProvider({
   }, [toggleSidebar, shortcutIgnoresEditable, keyboardShortcut]);
 
   const motionState = open ? 'expanded' : 'collapsed';
-  const settledOpen = React.useDeferredValue(open);
-  const state = settledOpen ? 'expanded' : 'collapsed';
+  const state = open ? 'expanded' : 'collapsed';
 
   const contextValue = React.useMemo<SidebarContextProps>(
     () => ({
       state,
-      open: settledOpen,
+      open,
       setOpen,
       isMobile,
       openMobile,
       setOpenMobile,
       toggleSidebar,
     }),
-    [
-      state,
-      settledOpen,
-      setOpen,
-      isMobile,
-      openMobile,
-      setOpenMobile,
-      toggleSidebar,
-    ],
+    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar],
   );
 
   return (
