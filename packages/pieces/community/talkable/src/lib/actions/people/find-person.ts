@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
-import { talkableAuth } from '../../..';
-import { TALKABLE_API_URL } from '../../common/constants';
+import { HttpMethod } from '@activepieces/pieces-common';
+import { talkableAuth } from '../../common/auth';
+import { talkableClient } from '../../common/client';
 
 export const findPerson = createAction({
   name: 'find_person',
@@ -53,18 +53,26 @@ export const findPerson = createAction({
   },
   async run(context) {
     const { site, api_key } = context.auth.props;
-    const personInfoResponse = await httpClient
-      .sendRequest<string[]>({
-        method: HttpMethod.GET,
-        url: `${TALKABLE_API_URL}/people/${context.propsValue['email']}${context.propsValue['scope']}`,
-        headers: {
-          Authorization: `Bearer ${api_key}`,
-          'Content-Type': 'application/json',
-        },
-        queryParams: {
-          site_slug: site,
-        },
-      });
-    return personInfoResponse.body;
+    const { email, scope } = context.propsValue;
+    const scopePath = SCOPE_PATHS.get(scope);
+    if (!scopePath) {
+      throw new Error('Scope must be one of the listed options. For another Talkable endpoint, use Custom API Call.');
+    }
+    return talkableClient.request({
+      auth: { api_key },
+      method: HttpMethod.GET,
+      path: ['people', email, ...scopePath],
+      query: { site_slug: site },
+    });
   },
 });
+
+const SCOPE_PATHS = new Map<string, string[]>([
+  ['', []],
+  ['/', []],
+  ['/referrals_as_advocate', ['referrals_as_advocate']],
+  ['/referrals_as_friend', ['referrals_as_friend']],
+  ['/rewards', ['rewards']],
+  ['/shares_by', ['shares_by']],
+  ['/personal_data', ['personal_data']],
+]);
