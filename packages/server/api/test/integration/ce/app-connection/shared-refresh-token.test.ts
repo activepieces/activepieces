@@ -153,6 +153,8 @@ describe('connections that share a refresh token', () => {
         const second = await saveConnection({ refreshToken: token })
         const unreadable = await saveConnection({ refreshToken: token })
         await appConnectionsRepo().update(unreadable.id, { value: { iv: '00', data: '00' } })
+        const tokenAsObject = await saveConnection({ refreshToken: token })
+        await appConnectionsRepo().update(tokenAsObject.id, { value: await encryptUtils.encryptObject({ ...await readValue(tokenAsObject), refresh_token: { refreshToken: token } }) })
         await databaseConnection().query('UPDATE "app_connection" SET "refreshTokenHashes" = NULL')
 
         await new BackfillRefreshTokenHashes1889000000000().up(databaseConnection().createQueryRunner())

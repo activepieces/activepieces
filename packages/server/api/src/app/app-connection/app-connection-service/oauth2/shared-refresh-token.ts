@@ -7,7 +7,7 @@ export const sharedRefreshToken = {
         if (value.type !== AppConnectionType.CLOUD_OAUTH2) {
             return []
         }
-        const refreshTokens = [value.refresh_token, userTokenOf(value)?.refresh_token].filter((token): token is string => !isNil(token) && token !== '')
+        const refreshTokens = [value.refresh_token, userTokenOf(value)?.refresh_token].filter((token): token is string => typeof token === 'string' && token !== '')
         return Promise.all(refreshTokens.map((token) => encryptUtils.hmacString(token)))
     },
     userTokenOf,
