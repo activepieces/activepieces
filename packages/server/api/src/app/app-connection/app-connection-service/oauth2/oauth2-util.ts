@@ -42,9 +42,8 @@ export const oauth2Util = (log: FastifyBaseLogger) => ({
         const expiresIn = Number.isFinite(parsedExpiresIn) && parsedExpiresIn > 0 ? parsedExpiresIn : 60 * 60
         const parsedClaimedAt = Number(connection.claimed_at)
         const claimedAt = Number.isFinite(parsedClaimedAt) && parsedClaimedAt > 0 ? parsedClaimedAt : 0
-        const refreshThreshold = 15 * 60
         return (
-            secondsSinceEpoch + refreshThreshold >= claimedAt + expiresIn
+            secondsSinceEpoch + REFRESH_BUFFER_SECONDS >= claimedAt + expiresIn
         )
     },
     isUserError: (e: unknown): boolean => {
@@ -205,6 +204,8 @@ export const oauth2Util = (log: FastifyBaseLogger) => ({
         return connection
     },
 })
+
+export const REFRESH_BUFFER_SECONDS = 15 * 60
 
 type OAuth2TokenUrlParams = {
     platformId: PlatformId

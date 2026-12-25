@@ -1,15 +1,20 @@
+import { PieceAuth } from '@activepieces/pieces-framework'
 import { safeHttp } from '@activepieces/server-utils'
-import { AppConnection, AppConnectionScope, AppConnectionStatus, AppConnectionType, CloudOAuth2ConnectionValue } from '@activepieces/shared'
+import { AppConnection, AppConnectionScope, AppConnectionStatus, AppConnectionType, CloudOAuth2ConnectionValue, PackageType, PieceType } from '@activepieces/shared'
 import dayjs from 'dayjs'
 import { FastifyInstance } from 'fastify'
+import { StatusCodes } from 'http-status-codes'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { appConnectionService, appConnectionsRepo } from '../../../../src/app/app-connection/app-connection-service/app-connection-service'
 import { appConnectionHandler } from '../../../../src/app/app-connection/app-connection-service/app-connection.handler'
 import { sharedRefreshToken } from '../../../../src/app/app-connection/app-connection-service/oauth2/shared-refresh-token'
+import { databaseConnection } from '../../../../src/app/database/database-connection'
+import { BackfillRefreshTokenHashes1889000000000 } from '../../../../src/app/database/migration/postgres/background/1889000000000-BackfillRefreshTokenHashes'
 import { encryptUtils } from '../../../../src/app/helper/encryption'
 import { db } from '../../../helpers/db'
-import { createMockConnection, mockAndSaveBasicSetup } from '../../../helpers/mocks'
+import { createMockConnection, createMockPieceMetadata, mockAndSaveBasicSetup } from '../../../helpers/mocks'
+import { createTestContext } from '../../../helpers/test-context'
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
 
 let app: FastifyInstance
@@ -21,7 +26,7 @@ beforeAll(async () => {
         const { refreshToken } = RefreshBody.parse(body)
         issued.push(refreshToken)
         const name = `${refreshToken}+${issued.length}`
-        return { data: { access_token: `access:${name}`, refresh_token: name, expires_in: LIFETIME, claimed_at: dayjs().unix(), data: { team: { id: 'T1' } } } }
+        return { data: tokenReply({ name, claimedAt: dayjs().unix() }) }
     })
 })
 
@@ -105,6 +110,43 @@ describe('connections that share a refresh token', () => {
         expect((await readValue(withBot)).data.authed_user.access_token).toBe((await readValue(userOnly)).access_token)
     })
 
+    it('shares the token of connections created through the API', async () => {
+        const token = uniqueToken('bot')
+        vi.spyOn(safeHttp.axios, 'post').mockResolvedValue({ data: tokenReply({ name: token, claimedAt: 1 }) })
+        const first = await createConnection()
+        const second = await createConnection()
+
+        await getConnection(first)
+
+        expect(issued).toEqual([token])
+        expect((await readValue(second)).access_token).toBe((await readValue(first)).access_token)
+    })
+
+    it('refreshes the token once when two connections are rechecked at the same time', async () => {
+        const token = uniqueToken('bot')
+        const connections = [await saveConnection({ refreshToken: token }), await saveConnection({ refreshToken: token })]
+
+        await Promise.all(connections.map(({ id, platformId, projectIds, externalId }) => appConnectionHandler(app.log).revalidateConnection({
+            id, platformId, projectId: projectIds[0], externalId, validate: async () => undefined, log: app.log,
+        })))
+
+        expect(issued).toEqual([token])
+    })
+
+    it('shares the token of connections saved before the hashes existed', async () => {
+        const token = uniqueToken('bot')
+        const first = await saveConnection({ refreshToken: token })
+        const second = await saveConnection({ refreshToken: token })
+        const unreadable = await saveConnection({ refreshToken: token })
+        await appConnectionsRepo().update(unreadable.id, { value: { iv: '00', data: '00' } })
+        await databaseConnection().query('UPDATE "app_connection" SET "refreshTokenHashes" = NULL')
+
+        await new BackfillRefreshTokenHashes1889000000000().up(databaseConnection().createQueryRunner())
+        await getConnection(first)
+
+        expect((await readValue(second)).access_token).toBe((await readValue(first)).access_token)
+    })
+
     it('never returns the token hashes', async () => {
         const connection = await saveConnection({ refreshToken: uniqueToken('bot') })
 
@@ -144,6 +186,28 @@ async function saveConnection({ refreshToken, userRefreshToken }: { refreshToken
     return connection
 }
 
+async function createConnection(): Promise<SavedConnection> {
+    const ctx = await createTestContext(app)
+    const piece = createMockPieceMetadata({ platformId: ctx.platform.id, pieceType: PieceType.CUSTOM, packageType: PackageType.REGISTRY, auth: OAUTH2_AUTH })
+    await db.save('piece_metadata', piece)
+    const response = await ctx.post('/v1/app-connections', {
+        externalId: uniqueToken('external'),
+        displayName: 'Slack',
+        pieceName: piece.name,
+        pieceVersion: piece.version,
+        projectId: ctx.project.id,
+        type: AppConnectionType.CLOUD_OAUTH2,
+        value: { type: AppConnectionType.CLOUD_OAUTH2, client_id: 'client-id', code: 'code', scope: 'chat:write' },
+    })
+    expect(response.statusCode).toBe(StatusCodes.CREATED)
+    expect(response.json()).not.toHaveProperty('refreshTokenHashes')
+    return response.json()
+}
+
+function tokenReply({ name, claimedAt }: { name: string, claimedAt: number }) {
+    return { access_token: `access:${name}`, refresh_token: name, expires_in: LIFETIME, claimed_at: claimedAt, data: { team: { id: 'T1' } } }
+}
+
 function getConnection({ platformId, projectIds, externalId }: SavedConnection): Promise<AppConnection | null> {
     return appConnectionService(app.log).getOne({ platformId, projectId: projectIds[0], externalId })
 }
@@ -165,6 +229,8 @@ function uniqueToken(prefix: string): string {
 }
 
 const LIFETIME = 43200
+
+const OAUTH2_AUTH = PieceAuth.OAuth2({ required: true, authUrl: 'https://slack.com/oauth/v2/authorize', tokenUrl: 'https://slack.com/api/oauth.v2.access', scope: ['chat:write'] })
 
 const RefreshBody = z.object({ refreshToken: z.string() })
 

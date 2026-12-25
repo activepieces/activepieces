@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { ActivepiecesError, ErrorCode, FlowId, isNil, PlatformId, ProjectId, tryCatch, unique, UserId } from '@activepieces/core-utils'
 import { PropertyType } from '@activepieces/pieces-framework'
 import { AppConnection, AppConnectionStatus, AppConnectionType, AppConnectionValue, AppConnectionWithoutSensitiveData, ApplicationEventName, CloudOAuth2ConnectionValue, EngineResponse, EngineResponseStatus, ExecuteRefreshTokenAuthResponse, PopulatedFlow, WorkerJobType } from '@activepieces/shared'
@@ -114,8 +115,9 @@ export const appConnectionHandler = (log: FastifyBaseLogger) => ({
     },
 
     async refreshAndSave({ connection, projectId, force, log }: RefreshAndSaveParams): Promise<AppConnection> {
+        const hashes = await sharedRefreshToken.hashes(connection.value)
         return distributedLock(log).runExclusive({
-            key: [`refresh_${connection.id}`, ...await sharedRefreshToken.hashes(connection.value)],
+            key: [`refresh_${connection.id}`, ...hashes],
             timeoutInSeconds: 60,
             fn: async () => {
                 const current = await this.decryptConnection(await appConnectionsRepo().findOneByOrFail({
@@ -123,7 +125,9 @@ export const appConnectionHandler = (log: FastifyBaseLogger) => ({
                     platformId: connection.platformId,
                     projectIds: ArrayContains([projectId]),
                 }))
-                if (!force && !await this.needRefresh(current, log)) {
+                const alreadyRefreshed = !isDeepStrictEqual(hashes, await sharedRefreshToken.hashes(current.value))
+                const canReuse = alreadyRefreshed || !force
+                if (canReuse && !await this.needRefresh(current, log)) {
                     return current
                 }
                 const refreshed = await this.refresh({ ...current }, projectId, log)
@@ -339,18 +343,28 @@ async function saveRefreshed({ before, refreshed }: SaveRefreshedParams): Promis
     await transaction(async (entityManager) => {
         const repo = appConnectionsRepo(entityManager)
         await repo.update(refreshed.id, { status: AppConnectionStatus.ACTIVE, ...await toStoredValue(refreshed.value) })
-        if (before.value.type !== AppConnectionType.CLOUD_OAUTH2 || refreshed.value.type !== AppConnectionType.CLOUD_OAUTH2) {
+        const [beforeValue, refreshedValue] = [before.value, refreshed.value]
+        if (beforeValue.type !== AppConnectionType.CLOUD_OAUTH2 || refreshedValue.type !== AppConnectionType.CLOUD_OAUTH2) {
             return
         }
         const sharingConnections = await repo.find({
-            where: { id: Not(refreshed.id), refreshTokenHashes: ArrayOverlap(await sharedRefreshToken.hashes(before.value)) },
+            where: { id: Not(refreshed.id), refreshTokenHashes: ArrayOverlap(await sharedRefreshToken.hashes(beforeValue)) },
             order: { id: 'ASC' },
             lock: { mode: 'pessimistic_write' },
         })
-        for (const sharing of sharingConnections) {
-            const value = await encryptUtils.decryptObject<CloudOAuth2ConnectionValue>(sharing.value)
-            await repo.update(sharing.id, await toStoredValue(sharedRefreshToken.applyRefresh({ value, before: before.value, after: refreshed.value })))
-        }
+        const rows = await Promise.all(sharingConnections.map(async ({ id, value }) => ({
+            id,
+            ...await toStoredValue(sharedRefreshToken.applyRefresh({
+                value: await encryptUtils.decryptObject<CloudOAuth2ConnectionValue>(value),
+                before: beforeValue,
+                after: refreshedValue,
+            })),
+        })))
+        await entityManager.query(`
+            UPDATE "app_connection" SET "value" = row."value", "refreshTokenHashes" = row."refreshTokenHashes", "updated" = now()
+              FROM jsonb_to_recordset($1::jsonb) AS row("id" varchar, "value" jsonb, "refreshTokenHashes" varchar[])
+             WHERE "app_connection"."id" = row."id"
+        `, [JSON.stringify(rows)])
     })
 }
 
