@@ -4,8 +4,11 @@ import { FolkApiError, folkClient } from './client';
 
 export const folkAuth = PieceAuth.SecretText({
   displayName: 'API Key',
-  description:
-    'Your Folk API key. You can view and manage your API keys in your workspace settings under the "API" section at https://app.folk.app/apps/contacts/network/settings/api-keys',
+  description: `
+1. In Folk, open **Settings > API** (https://app.folk.app/apps/contacts/network/settings/api-keys).
+2. Create an API key and copy it.
+3. Paste it below.
+`,
   required: true,
   validate: async ({ auth }) => {
     try {
