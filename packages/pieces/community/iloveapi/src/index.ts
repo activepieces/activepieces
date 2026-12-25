@@ -58,7 +58,7 @@ export const iloveapi = createPiece({
   description:
     'Compress, merge, split, convert, OCR, watermark, protect and sign PDFs and images using iLovePDF / iLoveIMG / iLoveSign.',
   auth: iloveapiAuth,
-  minimumSupportedRelease: '0.86.4',
+  minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/iloveapi.png',
   authors: ['sanket-a11y', 'OdaiAhmed99'],
   categories: [PieceCategory.CONTENT_AND_FILES],
@@ -101,6 +101,12 @@ export const iloveapi = createPiece({
     createCustomApiCallAction({
       auth: iloveapiAuth,
       baseUrl: () => CUSTOM_API_BASE,
+      props: {
+        url: {
+          description: `Path relative to ${CUSTOM_API_BASE}, or a full URL under it.`,
+          placeholder: '/signature/list',
+        },
+      },
       authMapping: async (auth, propsValue) => {
         assertCustomApiUrl(propsValue['url']);
         const token = await iLoveApi.authenticate({ publicKey: auth.secret_text });
