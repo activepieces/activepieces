@@ -33,6 +33,7 @@ export type CredentialGrantRecord = z.infer<typeof CredentialGrantRecord>
 
 export const ResolveCredentialGrantRequest = z.object({
     grantId: z.string(),
+    engineToken: z.string(),
 })
 export type ResolveCredentialGrantRequest = z.infer<typeof ResolveCredentialGrantRequest>
 

@@ -1,8 +1,9 @@
 import { ActivepiecesError, apId, ErrorCode, isNil, tryCatch } from '@activepieces/core-utils'
 import { PieceMetadataModel } from '@activepieces/pieces-framework'
-import { AppConnection, AppConnectionType, AppConnectionValue, CredentialGrantField, CredentialGrantRecord, ResolveCredentialGrantResponse } from '@activepieces/shared'
+import { AppConnection, AppConnectionType, AppConnectionValue, CredentialGrantField, CredentialGrantRecord, PrincipalType, ResolveCredentialGrantResponse } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { appConnectionService } from '../app-connection/app-connection-service/app-connection-service'
+import { accessTokenManager } from '../authentication/lib/access-token-manager'
 import { getCredentialGrantIndexKey, getCredentialGrantKey } from '../database/redis/keys'
 import { distributedStore } from '../database/redis-connections'
 import { secretManagersService } from '../ee/secret-managers/secret-managers.service'
@@ -48,9 +49,13 @@ export const credentialProxyGrantService = (log: FastifyBaseLogger) => ({
         })
     },
 
-    async resolve({ grantId }: ResolveParams): Promise<ResolveCredentialGrantResponse> {
+    async resolve({ grantId, engineToken }: ResolveParams): Promise<ResolveCredentialGrantResponse> {
         const grant = await loadGrant(grantId)
         if (isNil(grant)) {
+            throw grantNotFound(grantId)
+        }
+        if (!await isPresentedByItsJob({ grant, engineToken, log })) {
+            log.warn({ job: { id: grant.jobId }, project: { id: grant.projectId } }, 'Refused a credential grant presented without the engine token of its job')
             throw grantNotFound(grantId)
         }
         const live = await currentStateOf({ grant, log })
@@ -73,6 +78,11 @@ export const credentialProxyGrantService = (log: FastifyBaseLogger) => ({
         }
     },
 })
+
+async function isPresentedByItsJob({ grant, engineToken, log }: { grant: CredentialGrantRecord, engineToken: string, log: FastifyBaseLogger }): Promise<boolean> {
+    const { data: principal } = await tryCatch(() => accessTokenManager(log).verifyPrincipal(engineToken))
+    return principal?.type === PrincipalType.ENGINE && principal.id === grant.jobId && principal.projectId === grant.projectId
+}
 
 function pathKey(path: string[]): string {
     return JSON.stringify(path)
@@ -237,6 +247,7 @@ type IssueForConnectionParams = {
 
 type ResolveParams = {
     grantId: string
+    engineToken: string
 }
 
 type IssueOrReuseParams = {

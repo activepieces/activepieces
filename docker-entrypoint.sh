@@ -27,6 +27,7 @@ fi
 
 APP_SCRIPT="packages/server/api/dist/src/bootstrap.js"
 WORKER_SCRIPT="packages/server/worker/dist/src/bootstrap.js"
+CREDENTIAL_PROXY_SCRIPT="packages/server/credential-proxy/dist/src/bootstrap.js"
 
 echo "Starting Activepieces (${AP_CONTAINER_TYPE} mode)"
 
@@ -36,6 +37,9 @@ case "$AP_CONTAINER_TYPE" in
         ;;
     WORKER)
         exec node --enable-source-maps "$WORKER_SCRIPT"
+        ;;
+    CREDENTIAL_PROXY)
+        exec node --enable-source-maps "$CREDENTIAL_PROXY_SCRIPT"
         ;;
     WORKER_AND_APP)
         AP_CONTAINER_TYPE=APP node --enable-source-maps "$APP_SCRIPT" &

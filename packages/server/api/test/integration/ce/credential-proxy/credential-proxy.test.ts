@@ -12,6 +12,7 @@ import { createTestContext, TestContext } from '../../../helpers/test-context'
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
 
 const PROXY_SECRET = 'credential-proxy-integration-secret'
+const DEFAULT_JOB_ID = apId()
 
 let app: FastifyInstance
 
@@ -50,7 +51,7 @@ describe('Credential proxy', () => {
             const [ref] = credentialPlaceholder.parse(placeholder)
             expect(ref.placeholder).toBe(placeholder)
 
-            const resolved = await resolveAsProxy({ grantId: ref.grantId })
+            const resolved = await resolveAsProxy({ ctx, grantId: ref.grantId })
             expect(resolved.statusCode).toBe(StatusCodes.OK)
             expect(resolved.json()).toMatchObject({
                 grantId: ref.grantId,
@@ -102,7 +103,7 @@ describe('Credential proxy', () => {
             expect(value.username).toBe('alice')
             expect(credentialPlaceholder.containsAny(value.password)).toBe(true)
             const [ref] = credentialPlaceholder.parse(value.password)
-            const resolved = await resolveAsProxy({ grantId: ref.grantId })
+            const resolved = await resolveAsProxy({ ctx, grantId: ref.grantId })
             expect(resolved.json().fields).toEqual([{ index: 0, value: 'hunter2' }])
         })
 
@@ -147,7 +148,7 @@ describe('Credential proxy', () => {
             expect(props.legacy_token).toBe('old')
             expect(credentialPlaceholder.containsAny(props.signing_secret)).toBe(true)
             const [ref] = credentialPlaceholder.parse(props.signing_secret)
-            const resolved = await resolveAsProxy({ grantId: ref.grantId })
+            const resolved = await resolveAsProxy({ ctx, grantId: ref.grantId })
             expect(resolved.json()).toMatchObject({
                 pieceName: piece.name,
                 allowedHosts: ['acme.example.com'],
@@ -188,7 +189,7 @@ describe('Credential proxy', () => {
             expect(value.data.instance_url).toBe('https://acme.example.com')
             expect(JSON.stringify(value)).not.toContain('live-')
             const [ref] = credentialPlaceholder.parse(value.access_token)
-            const resolved = await resolveAsProxy({ grantId: ref.grantId })
+            const resolved = await resolveAsProxy({ ctx, grantId: ref.grantId })
             expect(resolved.json().fields).toEqual([{ index: 0, value: 'live-token' }, { index: 1, value: 'live-user-token' }])
 
             await db.save('app_connection', {
@@ -207,7 +208,7 @@ describe('Credential proxy', () => {
                     data: { instance_url: 'https://acme.example.com', authed_user: { id: 'U1', access_token: 'live-user-token' } },
                 }),
             })
-            const afterRefresh = await resolveAsProxy({ grantId: ref.grantId })
+            const afterRefresh = await resolveAsProxy({ ctx, grantId: ref.grantId })
             expect(afterRefresh.statusCode).toBe(StatusCodes.OK)
             expect(afterRefresh.json().fields).toEqual([{ index: 0, value: 'refreshed-token' }, { index: 1, value: 'live-user-token' }])
         })
@@ -234,7 +235,7 @@ describe('Credential proxy', () => {
             const [b] = credentialPlaceholder.parse(value.data.b.access_token)
 
             await saveOAuth2({ connection, accessToken: 'second', data: { b: { access_token: 'b-2' }, a: { access_token: 'a-2' } } })
-            const resolved = await resolveAsProxy({ grantId: main.grantId })
+            const resolved = await resolveAsProxy({ ctx, grantId: main.grantId })
 
             expect(resolved.statusCode).toBe(StatusCodes.OK)
             expect(resolved.json().fields).toEqual(expect.arrayContaining([
@@ -271,7 +272,7 @@ describe('Credential proxy', () => {
             const [ref] = credentialPlaceholder.parse(response.json().value.props.api_key)
 
             await saveCustomAuth({ base_url: 'https://new.example.com', api_key: 'new-key' })
-            const rehosted = await resolveAsProxy({ grantId: ref.grantId })
+            const rehosted = await resolveAsProxy({ ctx, grantId: ref.grantId })
             expect(rehosted.statusCode).toBe(StatusCodes.OK)
             expect(rehosted.json()).toMatchObject({ fields: [{ index: 0, value: 'new-key' }], allowedHosts: ['new.example.com'] })
 
@@ -280,7 +281,7 @@ describe('Credential proxy', () => {
                 type: AppConnectionType.SECRET_TEXT,
                 value: await encryptUtils.encryptObject({ type: AppConnectionType.SECRET_TEXT, secret_text: 'other-shape' }),
             })
-            const reshaped = await resolveAsProxy({ grantId: ref.grantId })
+            const reshaped = await resolveAsProxy({ ctx, grantId: ref.grantId })
             expect(reshaped.statusCode).toBe(StatusCodes.NOT_FOUND)
         })
 
@@ -294,7 +295,7 @@ describe('Credential proxy', () => {
                 method: 'POST',
                 url: '/api/v1/credential-proxy/grants/resolve',
                 headers: { authorization: 'Bearer apcp_' },
-                body: { grantId: apId() },
+                body: { grantId: apId(), engineToken: 'any' },
             })
 
             process.env['AP_CREDENTIAL_PROXY_SECRET'] = PROXY_SECRET
@@ -327,7 +328,7 @@ describe('Credential proxy', () => {
                 method: 'POST',
                 url: '/api/v1/credential-proxy/grants/resolve',
                 headers: { authorization: 'Bearer apcp_not-the-secret' },
-                body: { grantId: apId() },
+                body: { grantId: apId(), engineToken: 'any' },
             })
             expect(response.statusCode).toBe(StatusCodes.UNAUTHORIZED)
         })
@@ -340,9 +341,9 @@ describe('Credential proxy', () => {
                 method: 'POST',
                 url: '/api/v1/credential-proxy/grants/resolve',
                 headers: { authorization: `Bearer ${engineToken}` },
-                body: { grantId: apId() },
+                body: { grantId: apId(), engineToken: 'any' },
             })
-            const asUser = await ctx.post('/v1/credential-proxy/grants/resolve', { grantId: apId() })
+            const asUser = await ctx.post('/v1/credential-proxy/grants/resolve', { grantId: apId(), engineToken: 'any' })
 
             expect(asEngine.statusCode).toBe(StatusCodes.FORBIDDEN)
             expect(asUser.statusCode).toBe(StatusCodes.FORBIDDEN)
@@ -355,14 +356,34 @@ describe('Credential proxy', () => {
                 method: 'POST',
                 url: '/api/v1/credential-proxy/grants/resolve',
                 headers: { authorization: `Bearer ${forged}` },
-                body: { grantId: apId() },
+                body: { grantId: apId(), engineToken: 'any' },
             })
 
             expect(response.statusCode).toBe(StatusCodes.UNAUTHORIZED)
         })
 
+        it('resolves a grant only with the engine token of the job it was issued to', async () => {
+            const ctx = await createTestContext(app)
+            const otherProject = await createTestContext(app)
+            const externalId = await saveSecretTextConnection({ ctx, secret: 'job-bound' })
+            const jobId = apId()
+            const [{ grantId }] = credentialPlaceholder.parse((await fetchAsEngine({ ctx, externalId, jobId })).json().value.secret_text)
+            const workerToken = await generateMockToken({ id: jobId, type: PrincipalType.WORKER })
+
+            const sameJob = await resolveAsProxy({ ctx, grantId, jobId })
+            const refused = await Promise.all([
+                resolveAsProxy({ ctx, grantId, jobId: apId() }),
+                resolveAsProxy({ ctx: otherProject, grantId, jobId }),
+                resolveAsProxy({ ctx, grantId, engineToken: workerToken }),
+                resolveAsProxy({ ctx, grantId, engineToken: 'not-a-token' }),
+            ])
+
+            expect(sameJob.statusCode).toBe(StatusCodes.OK)
+            expect(refused.map(({ statusCode }) => statusCode)).toEqual(Array(4).fill(StatusCodes.NOT_FOUND))
+        })
+
         it('returns 404 for an unknown grant', async () => {
-            const response = await resolveAsProxy({ grantId: apId() })
+            const response = await resolveAsProxy({ ctx: await createTestContext(app), grantId: apId() })
             expect(response.statusCode).toBe(StatusCodes.NOT_FOUND)
         })
     })
@@ -380,7 +401,7 @@ async function saveSecretTextConnection({ ctx, secret }: { ctx: TestContext, sec
 async function engineTokenFor({ ctx, jobId }: { ctx: TestContext, jobId?: string }): Promise<string> {
     return generateMockToken({
         type: PrincipalType.ENGINE,
-        id: jobId ?? apId(),
+        id: jobId ?? DEFAULT_JOB_ID,
         projectId: ctx.project.id,
         platform: { id: ctx.platform.id },
     })
@@ -394,12 +415,12 @@ async function fetchAsEngine({ ctx, externalId, jobId }: { ctx: TestContext, ext
     })
 }
 
-async function resolveAsProxy({ grantId }: { grantId: string }): Promise<Awaited<ReturnType<FastifyInstance['inject']>>> {
+async function resolveAsProxy({ ctx, grantId, jobId, engineToken }: { ctx: TestContext, grantId: string, jobId?: string, engineToken?: string }): Promise<Awaited<ReturnType<FastifyInstance['inject']>>> {
     return app.inject({
         method: 'POST',
         url: '/api/v1/credential-proxy/grants/resolve',
         headers: { authorization: `Bearer apcp_${PROXY_SECRET}` },
-        body: { grantId },
+        body: { grantId, engineToken: engineToken ?? await engineTokenFor({ ctx, jobId }) },
     })
 }
 
