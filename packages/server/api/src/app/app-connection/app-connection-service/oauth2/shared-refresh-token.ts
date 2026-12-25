@@ -8,8 +8,7 @@ export const sharedRefreshToken = {
             return []
         }
         const refreshTokens = [value.refresh_token, userTokenOf(value)?.refresh_token].filter((token): token is string => !isNil(token) && token !== '')
-        const hashes = await Promise.all(refreshTokens.map((token) => encryptUtils.hmacString(token)))
-        return hashes.sort()
+        return Promise.all(refreshTokens.map((token) => encryptUtils.hmacString(token)))
     },
     userTokenOf,
     applyRefresh: ({ value, before, after }: ApplyRefreshParams): CloudOAuth2ConnectionValue => {

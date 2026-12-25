@@ -113,26 +113,24 @@ export const appConnectionHandler = (log: FastifyBaseLogger) => ({
         return connection
     },
 
-    async refreshAndSave({ connection, projectId, log }: RefreshAndSaveParams): Promise<AppConnection> {
-        const hashes = await sharedRefreshToken.hashes(connection.value)
-        const refreshUnderLocks = hashes.reduceRight<() => Promise<AppConnection>>(
-            (fn, hash) => () => distributedLock(log).runExclusive({ key: `refresh_token_${hash}`, timeoutInSeconds: 60, fn }),
-        async () => {
-            const current = await this.decryptConnection(await appConnectionsRepo().findOneByOrFail({
-                id: connection.id,
-                platformId: connection.platformId,
-                projectIds: ArrayContains([projectId]),
-            }))
-            const alreadyRefreshed = hashes.join() !== (await sharedRefreshToken.hashes(current.value)).join() && !await this.needRefresh(current, log)
-            if (alreadyRefreshed) {
-                return current
-            }
-            const refreshed = await this.refresh({ ...current }, projectId, log)
-            await saveRefreshed({ before: current, refreshed, hashes })
-            return refreshed
-        },
-        )
-        return refreshUnderLocks()
+    async refreshAndSave({ connection, projectId, force, log }: RefreshAndSaveParams): Promise<AppConnection> {
+        return distributedLock(log).runExclusive({
+            key: [`refresh_${connection.id}`, ...await sharedRefreshToken.hashes(connection.value)],
+            timeoutInSeconds: 60,
+            fn: async () => {
+                const current = await this.decryptConnection(await appConnectionsRepo().findOneByOrFail({
+                    id: connection.id,
+                    platformId: connection.platformId,
+                    projectIds: ArrayContains([projectId]),
+                }))
+                if (!force && !await this.needRefresh(current, log)) {
+                    return current
+                }
+                const refreshed = await this.refresh({ ...current }, projectId, log)
+                await saveRefreshed({ before: current, refreshed })
+                return refreshed
+            },
+        })
     },
 
     /**
@@ -169,7 +167,7 @@ export const appConnectionHandler = (log: FastifyBaseLogger) => ({
                     if (!await this.needRefresh(appConnection, log)) {
                         return appConnection
                     }
-                    return await this.refreshAndSave({ connection: appConnection, projectId, log })
+                    return await this.refreshAndSave({ connection: appConnection, projectId, force: false, log })
                 }
                 catch (e) {
                     exceptionHandler.handle(e, log)
@@ -211,7 +209,7 @@ export const appConnectionHandler = (log: FastifyBaseLogger) => ({
                 const skipRefresh = appConnection.value.type === AppConnectionType.PLATFORM_OAUTH2
                 try {
                     if (!skipRefresh && (forceRefresh || await this.needRefresh(appConnection, log))) {
-                        appConnection = await this.refreshAndSave({ connection: appConnection, projectId, log })
+                        appConnection = await this.refreshAndSave({ connection: appConnection, projectId, force: forceRefresh, log })
                     }
                 }
                 catch (e) {
@@ -337,7 +335,7 @@ async function findFlowIdsToRepublish({ flows, externalId }: FindFlowIdsToRepubl
     return new Set(rows.map((row) => row.flowId))
 }
 
-async function saveRefreshed({ before, refreshed, hashes }: SaveRefreshedParams): Promise<void> {
+async function saveRefreshed({ before, refreshed }: SaveRefreshedParams): Promise<void> {
     await transaction(async (entityManager) => {
         const repo = appConnectionsRepo(entityManager)
         await repo.update(refreshed.id, { status: AppConnectionStatus.ACTIVE, ...await toStoredValue(refreshed.value) })
@@ -345,7 +343,7 @@ async function saveRefreshed({ before, refreshed, hashes }: SaveRefreshedParams)
             return
         }
         const sharingConnections = await repo.find({
-            where: { id: Not(refreshed.id), refreshTokenHashes: ArrayOverlap(hashes) },
+            where: { id: Not(refreshed.id), refreshTokenHashes: ArrayOverlap(await sharedRefreshToken.hashes(before.value)) },
             order: { id: 'ASC' },
             lock: { mode: 'pessimistic_write' },
         })
@@ -392,13 +390,13 @@ async function saveConnectionStatus({ connection, status, platformId, projectId,
 type RefreshAndSaveParams = {
     connection: AppConnection
     projectId: ProjectId
+    force: boolean
     log: FastifyBaseLogger
 }
 
 type SaveRefreshedParams = {
     before: AppConnection
     refreshed: AppConnection
-    hashes: string[]
 }
 
 type SaveConnectionStatusParams = {
