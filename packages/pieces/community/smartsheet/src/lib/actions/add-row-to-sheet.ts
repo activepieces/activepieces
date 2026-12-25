@@ -89,8 +89,8 @@ export const addRowToSheet = createAction({
 			};
 		} catch (error: any) {
 			if (error.response?.status === 400) {
-				const errorBody = error.response.data;
-				throw new Error(`Bad Request: ${errorBody.message || 'Invalid row data or parameters'}`);
+				const errorBody = error.response.body;
+				throw new Error(`Bad Request: ${errorBody?.message || 'Invalid row data or parameters'}`);
 			} else if (error.response?.status === 403) {
 				throw new Error('Insufficient permissions to add rows to this sheet');
 			} else if (error.response?.status === 404) {

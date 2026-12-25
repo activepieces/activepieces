@@ -145,7 +145,7 @@ export const findRowsByQuery = createAction({
         method: HttpMethod.GET,
         url: apiUrl,
         headers: {
-          'Authorization': `Bearer ${context.auth}`,
+          'Authorization': `Bearer ${context.auth.secret_text}`,
           'Content-Type': 'application/json',
         },
         queryParams,
@@ -202,8 +202,8 @@ export const findRowsByQuery = createAction({
       };
     } catch (error: any) {
       if (error.response?.status === 400) {
-        const errorBody = error.response.data;
-        throw new Error(`Bad Request: ${errorBody.message || 'Invalid request parameters'}`);
+        const errorBody = error.response.body;
+        throw new Error(`Bad Request: ${errorBody?.message || 'Invalid request parameters'}`);
       } else if (error.response?.status === 403) {
         throw new Error('Insufficient permissions to access sheets listing');
       } else if (error.response?.status === 429) {

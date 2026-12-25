@@ -136,7 +136,7 @@ export const attachFileToRow = createAction({
           method: HttpMethod.POST,
           url: apiUrl,
           headers: {
-            'Authorization': `Bearer ${context.auth}`,
+            'Authorization': `Bearer ${context.auth.secret_text}`,
             // Don't set Content-Type for FormData, let the browser set it with boundary
           },
           body: formData,
@@ -164,7 +164,7 @@ export const attachFileToRow = createAction({
           method: HttpMethod.POST,
           url: apiUrl,
           headers: {
-            'Authorization': `Bearer ${context.auth}`,
+            'Authorization': `Bearer ${context.auth.secret_text}`,
             'Content-Type': 'application/json',
           },
           body: attachmentData,
@@ -187,8 +187,8 @@ export const attachFileToRow = createAction({
       };
     } catch (error: any) {
       if (error.response?.status === 400) {
-        const errorBody = error.response.data;
-        throw new Error(`Bad Request: ${errorBody.message || 'Invalid attachment data or parameters'}`);
+        const errorBody = error.response.body;
+        throw new Error(`Bad Request: ${errorBody?.message || 'Invalid attachment data or parameters'}`);
       } else if (error.response?.status === 403) {
         throw new Error('Insufficient permissions to add attachments to this sheet');
       } else if (error.response?.status === 404) {
