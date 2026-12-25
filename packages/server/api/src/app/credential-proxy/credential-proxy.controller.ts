@@ -7,7 +7,7 @@ import { credentialProxyGrantService } from './credential-proxy-grant.service'
 export const credentialProxyController: FastifyPluginAsyncZod = async (app) => {
     app.post('/grants/resolve', ResolveGrantRequestOptions, async (request, reply) => {
         void reply.header('Cache-Control', 'no-store')
-        return credentialProxyGrantService(request.log).resolve({ grantId: request.body.grantId })
+        return credentialProxyGrantService(request.log).resolve({ grantId: request.body.grantId, engineToken: request.body.engineToken })
     })
 }
 
