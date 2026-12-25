@@ -73,7 +73,7 @@ export const createCall = createAction({
     }),
     relatedModule: activityProps.relatedModule({ includeContacts: false, defaultValue: 'Pipelines' }),
     relatedTo: relatedRecordDropdown(),
-    tag: tagsDropdown('Calls'),
+    tag: tagsDropdown({ module: 'Calls' }),
   },
   async run({ auth, propsValue }) {
     

@@ -103,7 +103,7 @@ export const createEvent = createAction({
       displayName: 'Description',
       required: false,
     }),
-    tag: tagsDropdown('Events'),
+    tag: tagsDropdown({ module: 'Events' }),
   },
   async run({ auth, propsValue }) {
     const { access_token, data } = auth;

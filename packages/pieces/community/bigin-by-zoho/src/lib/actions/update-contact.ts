@@ -99,7 +99,8 @@ export const updateContact = createAction({
       description: 'Replaces the company picked in Changes',
       advanced: true,
     }),
-    tag: tagsDropdown('Contacts', {
+    tag: tagsDropdown({
+      module: 'Contacts',
       description: 'Pick every tag the record should keep',
     }),
   },

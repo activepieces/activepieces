@@ -131,7 +131,7 @@ export const updateEvent = createAction({
     }),
     relatedTo: relatedRecordDropdown(),
 
-    tag: tagsDropdown('Events', { description: 'Pick every tag the record should keep' }),
+    tag: tagsDropdown({ module: 'Events', description: 'Pick every tag the record should keep' }),
   },
 
   async run({ auth, propsValue }) {

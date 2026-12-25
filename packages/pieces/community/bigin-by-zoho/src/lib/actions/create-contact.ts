@@ -53,7 +53,7 @@ export const createContact = createAction({
     }),
     owner: usersDropdown(),
     accountName: companyDropdown(),
-    tag: tagsDropdown('Contacts'),
+    tag: tagsDropdown({ module: 'Contacts' }),
     description: Property.LongText({
       displayName: 'Description',
       required: false,

@@ -276,7 +276,7 @@ describe('tags dropdown', () => {
     vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(
       new HttpError({}, { status: 403, responseBody: { code: 'NOT_SUPPORTED_FEATURE', message: 'feature not supported' } }),
     );
-    const res = await tagsDropdown('Calls').options({ auth } as never, {} as never);
+    const res = await tagsDropdown({ module: 'Calls' }).options({ auth } as never, {} as never);
     expect(res.placeholder).toContain('NOT_SUPPORTED_FEATURE');
   });
 });

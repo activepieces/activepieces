@@ -91,7 +91,7 @@ export const createTask = createAction({
         ],
       },
     }),
-    tag: tagsDropdown('Tasks'),
+    tag: tagsDropdown({ module: 'Tasks' }),
   },
   async run({ auth, propsValue }) {
     const { access_token, data } = auth;

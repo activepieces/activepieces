@@ -23,17 +23,6 @@ import { moduleFields } from '../common/module-fields';
 import { biginApiService } from '../common/request';
 import { formatDateOnly } from '../common/helpers';
 
-const SEPARATE_INPUT_FIELDS = [
-  'Owner',
-  'Account_Name',
-  'Contact_Name',
-  'Pipeline',
-  'Sub_Pipeline',
-  'Stage',
-  'Associated_Products',
-  'Secondary_Contacts',
-];
-
 export const updatePipelineRecord = createAction({
   auth: biginAuth,
   name: 'updatePipeline',
@@ -149,7 +138,8 @@ export const updatePipelineRecord = createAction({
     contactName: contactsDropdown(),
     secondaryContacts: multiContactsDropdown,
     associatedProducts: productsDropdown,
-    tag: tagsDropdown('Pipelines', {
+    tag: tagsDropdown({
+      module: 'Pipelines',
       description: 'Pick every tag the record should keep',
     }),
   },
@@ -261,3 +251,14 @@ function isEmptyValue(value: unknown): boolean {
     (Array.isArray(value) && value.length === 0)
   );
 }
+
+const SEPARATE_INPUT_FIELDS = [
+  'Owner',
+  'Account_Name',
+  'Contact_Name',
+  'Pipeline',
+  'Sub_Pipeline',
+  'Stage',
+  'Associated_Products',
+  'Secondary_Contacts',
+];

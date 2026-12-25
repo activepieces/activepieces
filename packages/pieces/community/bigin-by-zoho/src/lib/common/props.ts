@@ -329,10 +329,13 @@ export const productsDropdown = Property.MultiSelectDropdown({
   },
 });
 
-export const tagsDropdown = (
-  module: string,
-  { description = 'Only tags that already exist in Bigin are listed' }: { description?: string } = {}
-) =>
+export const tagsDropdown = ({
+  module,
+  description = 'Only tags that already exist in Bigin are listed',
+}: {
+  module: string;
+  description?: string;
+}) =>
   Property.MultiSelectDropdown({
     auth: biginAuth,
     displayName: 'Tags',

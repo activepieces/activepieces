@@ -37,7 +37,7 @@ export const createCompany = createAction({
       required: false,
       width: 'half',
     }),
-    tag: tagsDropdown('Accounts'),
+    tag: tagsDropdown({ module: 'Accounts' }),
     description: Property.LongText({
       displayName: 'Description',
       required: false,

@@ -90,7 +90,8 @@ export const updateCompany = createAction({
         });
       },
     }),
-    tag: tagsDropdown('Accounts', {
+    tag: tagsDropdown({
+      module: 'Accounts',
       description: 'Pick every tag the record should keep',
     }),
   },

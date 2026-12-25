@@ -8,8 +8,6 @@ import { moduleFields } from '../common/module-fields';
 import { biginApiService } from '../common/request';
 import { formatDateOnly } from '../common/helpers';
 
-const SKIPPED_TASK_FIELDS = ['Owner', 'Related_To', '$related_module', 'Recurring_Activity', 'Remind_At'];
-
 export const updateTask = createAction({
   auth: biginAuth,
   name: 'updateTask',
@@ -98,7 +96,7 @@ export const updateTask = createAction({
       }),
     }),
     relatedTo: relatedRecordDropdown(),
-    tag: tagsDropdown('Tasks', { description: 'Pick every tag the record should keep' }),
+    tag: tagsDropdown({ module: 'Tasks', description: 'Pick every tag the record should keep' }),
   },
   async run({ auth, propsValue }) {
     const { access_token, data } = auth;
@@ -229,3 +227,5 @@ function hasValue(value: unknown): boolean {
   if (typeof value === 'string') return value.trim() !== '';
   return !Array.isArray(value) || value.length > 0;
 }
+
+const SKIPPED_TASK_FIELDS = ['Owner', 'Related_To', '$related_module', 'Recurring_Activity', 'Remind_At'];

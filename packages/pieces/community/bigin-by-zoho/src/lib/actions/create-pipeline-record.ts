@@ -59,7 +59,7 @@ export const createPipelineRecord = createAction({
     accountName: companyDropdown(),
     contactName: contactsDropdown(),
     associatedProducts: productsDropdown,
-    tag: tagsDropdown('Pipelines'),
+    tag: tagsDropdown({ module: 'Pipelines' }),
     additionalFields: Property.DynamicProperties({
       auth: biginAuth,
       displayName: 'Additional Fields',
