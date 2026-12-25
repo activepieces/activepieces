@@ -190,7 +190,7 @@ describe('cloudOAuth2Service.refresh with a Slack user token', () => {
         data: { team: { id: 'T1' }, authed_user: { id: 'U1', access_token: 'old-user', refresh_token: 'old-user-refresh' } },
     }
     const botReply = { access_token: 'new-bot', refresh_token: 'new-bot-refresh', expires_in: 43200, claimed_at: 2, data: { team: { id: 'T1' } } }
-    const newUser = { access_token: 'new-user', refresh_token: 'new-user-refresh', expires_in: 43200 }
+    const newUser = { access_token: 'new-user', refresh_token: 'new-user-refresh' }
 
     function refresh(connectionValue: CloudOAuth2ConnectionValue): Promise<CloudOAuth2ConnectionValue> {
         return cloudOAuth2Service(log).refresh({ pieceName: '@activepieces/piece-slack', platformId: 'platform-id', projectId: 'project-id', connectionValue })
