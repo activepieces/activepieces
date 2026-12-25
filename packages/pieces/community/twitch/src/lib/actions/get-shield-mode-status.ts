@@ -16,7 +16,7 @@ export const getShieldModeStatus = createAction({
     idempotent: true,
   },
   props: {
-    broadcaster_id: twitchCommon.props.broadcasterId(),
+    broadcaster_id: twitchCommon.props.broadcasterId({ access: 'moderator' }),
   },
   outputSchema: {
     fields: [

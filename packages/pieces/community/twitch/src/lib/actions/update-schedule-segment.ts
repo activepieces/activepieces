@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { twitchAuth } from '../auth';
 import { twitchCommon } from '../common';
 
@@ -15,23 +15,38 @@ export const updateScheduleSegment = createAction({
       'Update a segment of the connected account\'s own Twitch schedule by segment_id (from Get Channel Schedule). Requires channel:manage:schedule. Only the fields you provide change: start_time (+ timezone; changing the time needs Affiliate or Partner), duration 30-1380 minutes, title (max 140), category_id, is_canceled "yes"/"no". Editing a recurring segment changes the whole series. Returns the schedule with segments[]. Repeating the same update changes nothing.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'segment', display: 'section', label: 'Segment to update', icon: 'calendar', props: ['segment_id'] },
+    { key: 'changes', display: 'section', label: 'Changes', icon: 'text', props: ['info', 'title', 'category_id', 'is_canceled'] },
+    { key: 'when', display: 'section', label: 'When', icon: 'calendar', props: ['start_time', 'timezone', 'duration'] },
+  ],
   props: {
+    info: Property.MarkDown({
+      value: 'Empty fields keep their current value. On a weekly segment, changes apply to every broadcast, except Canceled.',
+      variant: MarkdownVariant.INFO,
+    }),
     segment_id: Property.ShortText({
       displayName: 'Segment ID',
+      description: 'From Get Channel Schedule.',
       required: true,
     }),
     start_time: Property.DateTime({
       displayName: 'Start Time',
+      description: 'One-time broadcasts only. Read as UTC unless it has an offset.',
       required: false,
+      width: 'half',
+      placeholder: '2026-01-31T18:00Z',
     }),
     timezone: Property.ShortText({
       displayName: 'Time Zone',
-      description: 'IANA time zone, for example America/New_York.',
+      description: 'IANA time zone name.',
       required: false,
+      width: 'half',
+      placeholder: 'America/New_York',
     }),
     duration: Property.Number({
-      displayName: 'Duration (minutes)',
-      description: '30 to 1380.',
+      displayName: 'Duration',
+      description: 'In minutes, 30 to 1380 (23 hours).',
       required: false,
     }),
     title: Property.ShortText({
@@ -39,11 +54,12 @@ export const updateScheduleSegment = createAction({
       description: 'Up to 140 characters.',
       required: false,
     }),
-    category_id: Property.ShortText({
-      displayName: 'Category ID',
-      required: false,
+    category_id: twitchCommon.props.categoryId({}),
+    is_canceled: twitchCommon.props.yesNo({
+      displayName: 'Canceled',
+      description: 'Yes cancels, No restores. Weekly segments: next broadcast only.',
+      placeholder: 'No change',
     }),
-    is_canceled: twitchCommon.props.yesNo({ displayName: 'Canceled', description: '"yes" cancels this segment, "no" restores it.' }),
   },
   outputSchema: {
     fields: [

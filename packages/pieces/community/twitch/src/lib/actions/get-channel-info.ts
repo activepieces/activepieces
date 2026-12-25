@@ -17,8 +17,8 @@ export const getChannelInfo = createAction({
   },
   props: {
     broadcaster_ids: Property.Array({
-      displayName: 'Broadcaster IDs',
-      description: 'Numeric Twitch user IDs. Leave empty for your own channel.',
+      displayName: 'Channel IDs',
+      description: 'Up to 100 numeric IDs, from Get Users. Empty: your own channel.',
       required: false,
     }),
   },
@@ -47,7 +47,7 @@ export const getChannelInfo = createAction({
   async run({ auth, propsValue }) {
     const requested = twitchCommon.toStringList(propsValue.broadcaster_ids);
     if (requested.length > 100) {
-      throw new Error('Twitch accepts at most 100 broadcaster IDs.');
+      throw new Error('Twitch accepts at most 100 channel IDs.');
     }
     const ids = requested.length > 0 ? requested : [(await twitchCommon.getTokenUser({ auth })).id];
     const response = await twitchCommon.request<HelixPage<Record<string, unknown>>>({

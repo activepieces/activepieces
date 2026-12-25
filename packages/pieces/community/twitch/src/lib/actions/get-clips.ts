@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { twitchAuth } from '../auth';
 import { HelixPage, twitchCommon } from '../common';
 
@@ -15,34 +15,40 @@ export const getClips = createAction({
       'List Twitch clips. Give exactly one of: broadcaster_id (numeric user ID), game_id (category ID) or clip_ids (up to 100). Optionally restrict to clips created between started_at and ended_at (ISO 8601; Twitch defaults the end to one week after the start). Returns clips[] with id, url, embed_url, broadcaster_id, broadcaster_name, creator_id, creator_name, video_id, game_id, language, title, view_count, created_at, thumbnail_url, duration (seconds), vod_offset and is_featured, plus count and next_cursor.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'find', display: 'section', label: 'Find clips by', icon: 'filter', props: ['info', 'broadcaster_id', 'game_id', 'clip_ids'] },
+    { key: 'created', display: 'section', label: 'Created', icon: 'calendar', props: ['started_at', 'ended_at'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit'] },
+  ],
   props: {
+    info: Property.MarkDown({ value: 'Fill in exactly one of these fields.', variant: MarkdownVariant.INFO }),
     broadcaster_id: Property.ShortText({
-      displayName: 'Broadcaster ID',
-      description: 'Numeric Twitch user ID. Use Get Users to find it.',
+      displayName: 'Channel ID',
+      description: 'Numeric ID, from Get Users.',
       required: false,
+      placeholder: '141981764',
     }),
-    game_id: Property.ShortText({
-      displayName: 'Category ID',
-      required: false,
-    }),
+    game_id: twitchCommon.props.categoryId({}),
     clip_ids: Property.Array({
       displayName: 'Clip IDs',
+      description: 'Up to 100 IDs. The dates and limit below are then ignored.',
       required: false,
     }),
     started_at: Property.DateTime({
       displayName: 'Created After',
+      description: 'Empty: any date.',
       required: false,
+      width: 'half',
+      placeholder: '2026-01-31T18:00Z',
     }),
     ended_at: Property.DateTime({
       displayName: 'Created Before',
+      description: 'Needs Created After. Empty: one week after it.',
       required: false,
+      width: 'half',
+      placeholder: '2026-01-31T18:00Z',
     }),
-    limit: Property.Number({
-      displayName: 'Limit',
-      description: 'Maximum number of clips to return (1-1000). Ignored when Clip IDs are given.',
-      required: false,
-      defaultValue: 20,
-    }),
+    limit: twitchCommon.props.limit({ max: 1000 }),
   },
   outputSchema: {
     fields: [
@@ -82,7 +88,7 @@ export const getClips = createAction({
       (value) => value !== undefined && value.length > 0
     );
     if (given.length !== 1) {
-      throw new Error('Provide exactly one of Broadcaster ID, Category ID or Clip IDs.');
+      throw new Error('Provide exactly one of Channel ID, Category ID or Clip IDs.');
     }
     if (clipIds.length > 0) {
       if (clipIds.length > 100) {

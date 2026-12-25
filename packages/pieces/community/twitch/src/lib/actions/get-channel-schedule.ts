@@ -15,11 +15,18 @@ export const getChannelSchedule = createAction({
       'Get the streaming schedule of a Twitch channel (default: the connected account). Optionally start from start_time (ISO 8601). Returns broadcaster_id, broadcaster_login, broadcaster_name, vacation ({start_time,end_time} or null), segments[] (id, start_time, end_time, title, canceled_until, category {id,name}, is_recurring), count and next_cursor. A channel without a schedule returns an empty segments list instead of an error.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'channel', display: 'section', label: 'Channel', icon: 'user', props: ['broadcaster_id'] },
+    { key: 'filter', display: 'section', label: 'Filter', icon: 'filter', props: ['start_time'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit'] },
+  ],
   props: {
-    broadcaster_id: twitchCommon.props.broadcasterId(),
+    broadcaster_id: twitchCommon.props.broadcasterId({ access: 'any' }),
     start_time: Property.DateTime({
       displayName: 'Start From',
+      description: 'Skip broadcasts that end before this time. Empty: now.',
       required: false,
+      placeholder: '2026-01-31T18:00Z',
     }),
     limit: twitchCommon.props.limit({ max: 250 }),
   },

@@ -14,11 +14,16 @@ export const getFollowedChannels = createAction({
       'List the Twitch channels the connected account follows, newest first. Requires user:read:follows. Optionally pass broadcaster_id to check whether the account follows that one channel. Returns channels[] (broadcaster_id, broadcaster_login, broadcaster_name, followed_at), total, count and next_cursor.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'filter', display: 'section', label: 'Filter', icon: 'filter', props: ['broadcaster_id'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit'] },
+  ],
   props: {
     broadcaster_id: Property.ShortText({
-      displayName: 'Broadcaster ID',
+      displayName: 'Channel ID',
       description: 'Only return this channel, to check whether you follow it.',
       required: false,
+      placeholder: '141981764',
     }),
     limit: twitchCommon.props.limit({ max: 1000 }),
   },

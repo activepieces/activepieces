@@ -15,15 +15,21 @@ export const updateShieldMode = createAction({
       'Turn Shield Mode (Twitch\'s anti-harassment lockdown) on or off in a channel (default: the connected account). Requires moderator:manage:shield_mode; the connected account acts as the moderator and must have moderator rights. active is "yes" (on) or "no" (off). Returns is_active, moderator_id, moderator_login, moderator_name and last_activated_at. Repeating with the same value changes nothing.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'channel', display: 'section', label: 'Channel', icon: 'user', props: ['broadcaster_id'] },
+    { key: 'shield_mode', display: 'section', label: 'Shield Mode', icon: 'sliders', props: ['active'] },
+  ],
   props: {
-    broadcaster_id: twitchCommon.props.broadcasterId(),
+    broadcaster_id: twitchCommon.props.broadcasterId({ access: 'moderator' }),
     active: Property.StaticDropdown({
-      displayName: 'Shield Mode',
+      displayName: 'Status',
+      description: 'On applies the Shield Mode settings you saved on Twitch.',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { label: 'On', value: 'yes' },
-          { label: 'Off', value: 'no' },
+          { label: 'On', value: 'yes', description: 'Restrict chat', icon: 'filter' },
+          { label: 'Off', value: 'no', description: 'Normal chat', icon: 'text' },
         ],
       },
     }),

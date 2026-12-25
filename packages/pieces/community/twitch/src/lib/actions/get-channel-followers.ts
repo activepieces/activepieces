@@ -14,12 +14,18 @@ export const getChannelFollowers = createAction({
       'List followers of a Twitch channel (default: the connected account), newest first. Requires moderator:read:followers; the connected account must be the broadcaster or a moderator of the channel to see the list, otherwise only total is returned. Optionally pass user_id to check whether one user follows. Returns followers[] (user_id, user_login, user_name, followed_at), total (all followers), count and next_cursor.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'channel', display: 'section', label: 'Channel', icon: 'user', props: ['broadcaster_id'] },
+    { key: 'filter', display: 'section', label: 'Filter', icon: 'filter', props: ['user_id'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit'] },
+  ],
   props: {
-    broadcaster_id: twitchCommon.props.broadcasterId(),
+    broadcaster_id: twitchCommon.props.broadcasterId({ access: 'moderator' }),
     user_id: Property.ShortText({
       displayName: 'User ID',
       description: 'Only return this user, to check whether they follow.',
       required: false,
+      placeholder: '141981764',
     }),
     limit: twitchCommon.props.limit({ max: 1000 }),
   },

@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { twitchAuth } from '../auth';
 import { HelixPage, twitchCommon } from '../common';
 
@@ -15,9 +15,17 @@ export const warnUser = createAction({
       'Warn a user in a Twitch channel\'s chat (default channel: the connected account); they must acknowledge it before they can chat again. Requires moderator:manage:warnings; the connected account acts as the moderator and must have moderator rights. reason is required, max 500 characters. Returns broadcaster_id, user_id, moderator_id and reason. Not idempotent: each call issues a new warning.',
     idempotent: false,
   },
+  propertyGroups: [
+    { key: 'channel', display: 'section', label: 'Channel', icon: 'user', props: ['broadcaster_id'] },
+    { key: 'warning', display: 'section', label: 'Warning', icon: 'text', props: ['info', 'user_id', 'reason'] },
+  ],
   props: {
-    broadcaster_id: twitchCommon.props.broadcasterId(),
-    user_id: twitchCommon.props.userId({ displayName: 'User ID', description: 'Numeric Twitch ID of the user to warn.' }),
+    broadcaster_id: twitchCommon.props.broadcasterId({ access: 'moderator' }),
+    info: Property.MarkDown({
+      value: 'The user cannot chat again until they acknowledge the warning.',
+      variant: MarkdownVariant.INFO,
+    }),
+    user_id: twitchCommon.props.userId({ displayName: 'User ID', description: 'Numeric ID of the user, from Get Users.' }),
     reason: Property.LongText({
       displayName: 'Reason',
       description: 'Up to 500 characters.',
