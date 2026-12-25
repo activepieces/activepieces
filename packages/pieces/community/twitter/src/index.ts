@@ -25,7 +25,7 @@ export const twitterAuth = PieceAuth.CustomAuth({
       description: 'Found under Keys and tokens, next to API Key and Secret.',
       required: true,
     }),
-    consumerSecret: Property.ShortText({
+    consumerSecret: PieceAuth.SecretText({
       displayName: 'API Key Secret',
       description: 'Found under Keys and tokens, next to API Key and Secret.',
       required: true,
@@ -36,7 +36,7 @@ export const twitterAuth = PieceAuth.CustomAuth({
         'Found under Keys and tokens, next to Access Token and Secret.',
       required: true,
     }),
-    accessTokenSecret: Property.ShortText({
+    accessTokenSecret: PieceAuth.SecretText({
       displayName: 'Access Token Secret',
       description:
         'Found under Keys and tokens, next to Access Token and Secret.',

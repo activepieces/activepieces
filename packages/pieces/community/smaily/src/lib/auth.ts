@@ -16,7 +16,7 @@ export const smailyAuth = PieceAuth.CustomAuth({
       displayName: 'User Name',
       required: true,
     }),
-    password: Property.ShortText({
+    password: PieceAuth.SecretText({
       displayName: 'Password',
       required: true,
     }),

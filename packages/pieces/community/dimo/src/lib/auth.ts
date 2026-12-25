@@ -12,7 +12,7 @@ export const dimoAuth = PieceAuth.CustomAuth({
 			displayName: 'Redirect URI',
 			required: true,
 		}),
-		apiKey: Property.ShortText({
+		apiKey: PieceAuth.SecretText({
 			displayName: 'API Key',
 			required: true,
 		}),

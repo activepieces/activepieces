@@ -25,7 +25,7 @@ For more information about MoonInvoice API, visit: https://www.mooninvoice.com/d
       description: 'Your MoonInvoice account email address',
       required: true,
     }),
-    secret_text: Property.ShortText({
+    secret_text: PieceAuth.SecretText({
       displayName: 'Secret Key',
       description:
         'Your MoonInvoice API secret key (contact support@mooninvoice.com if you need one)',

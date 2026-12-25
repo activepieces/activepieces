@@ -28,6 +28,8 @@ For a complete example: see `packages/pieces/community/gmail/`.
 
 Three types: `PieceAuth.SecretText()` with validate callback, `PieceAuth.OAuth2()`, `PieceAuth.CustomAuth({ props })`. All support `validate` for credential checking.
 
+Inside `CustomAuth` props, every secret (API key, token, password, service-account JSON, connection string with a password) must be `PieceAuth.SecretText`, never `Property.ShortText` or `Property.LongText`. It masks the field and marks it as secret for the platform.
+
 ## Piece Context (available in `run()`)
 
 - `context.auth` — resolved credentials

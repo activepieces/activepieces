@@ -19,7 +19,7 @@ export const zendeskCustomAuth = PieceAuth.CustomAuth({
       description: 'The email address you use to login to Zendesk',
       required: true,
     }),
-    token: Property.ShortText({
+    token: PieceAuth.SecretText({
       displayName: 'Token',
       description: 'The API token you can generate in Zendesk',
       required: true,

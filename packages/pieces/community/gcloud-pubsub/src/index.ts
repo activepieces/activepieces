@@ -1,6 +1,5 @@
 import {
   PieceAuth,
-  Property,
   createPiece,
 } from '@activepieces/pieces-framework';
 import { PieceCategory } from '@activepieces/pieces-framework';
@@ -21,7 +20,7 @@ export const googlePubsubAuth = PieceAuth.CustomAuth({
   description: authDescription,
   required: true,
   props: {
-    json: Property.LongText({
+    json: PieceAuth.SecretText({
       displayName: 'Service Account Key',
       description: 'The full contents of the downloaded JSON key file.',
       required: true,
