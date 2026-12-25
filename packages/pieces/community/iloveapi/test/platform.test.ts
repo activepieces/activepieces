@@ -127,4 +127,27 @@ describe('custom api call', () => {
   it('allows a relative path on the base', async () => {
     await expect(headersFor('signature/list')).resolves.toBeDefined();
   });
+  it('checks TLS, redacts the body in errors and sends the token', async () => {
+    const calls = mockHttp([...defaultRoutes(), { method: 'POST', match: () => true, body: { ok: true } }]);
+    const result = await action.run(loose({
+      auth: { type: 'SECRET_TEXT', secret_text: 'k' },
+      propsValue: { url: { url: '/signature' }, method: 'POST', body_type: 'json', body: { data: { a: 1 } } },
+    }));
+    const call = calls[calls.length - 1];
+    expect(call.url).toBe('https://api.ilovepdf.com/v1/signature');
+    expect(call.headers['Authorization']).toBe('Bearer jwt-1');
+    expect(call.body).toEqual({ a: 1 });
+    expect(call.redact).toBe(true);
+    expect(call.hasDispatcher).toBe(true);
+    expect(result).toEqual({ status: 200, headers: {}, body: { ok: true } });
+  });
+  it('returns the error as output, with the request body, when asked to', async () => {
+    const calls = mockHttp([...defaultRoutes(), { method: 'POST', match: () => true, status: 422, body: { error: 'x' } }]);
+    const result = record(await action.run(loose({
+      auth: { type: 'SECRET_TEXT', secret_text: 'k' },
+      propsValue: { url: { url: 'signature' }, method: 'POST', body_type: 'json', body: { data: { a: 1 } }, failsafe: true },
+    })));
+    expect(calls[calls.length - 1].redact).toBe(false);
+    expect(record(result['response'])['status']).toBe(422);
+  });
 });
