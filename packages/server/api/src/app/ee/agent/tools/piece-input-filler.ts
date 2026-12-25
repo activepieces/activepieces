@@ -173,7 +173,7 @@ function modelCompleter(model: LanguageModel): CompleteObject {
             prompt,
             temperature: 0,
             output: Output.object({ schema: zodSchema(schema) }),
-        }).catch(recoverFencedJson)
+        }).catch((error) => recoverFencedJson({ error, schema }))
 
         if (!isObject(output)) {
             throw pieceInputPlan.unresolvable('The model did not return an object for the action inputs')
@@ -182,12 +182,12 @@ function modelCompleter(model: LanguageModel): CompleteObject {
     }
 }
 
-function recoverFencedJson(error: unknown): { output: unknown } {
+function recoverFencedJson({ error, schema }: { error: unknown, schema: z.ZodObject }): { output: unknown } {
     const text = NoObjectGeneratedError.isInstance(error) && JSONParseError.isInstance(error.cause) ? error.text : undefined
     if (isNil(text) || !text.startsWith('```json') || !text.endsWith('```')) {
         throw error
     }
-    return { output: JSON.parse(text.slice('```json'.length, -'```'.length)) }
+    return { output: schema.parse(JSON.parse(text.slice('```json'.length, -'```'.length))) }
 }
 
 export const pieceInputFiller = {
