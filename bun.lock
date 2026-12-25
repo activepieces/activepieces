@@ -8696,6 +8696,18 @@
         "vitest": "5.0.5",
       },
     },
+    "packages/pieces/community/sidequest": {
+      "name": "@activepieces/piece-sidequest",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/pieces/community/sign-now": {
       "name": "@activepieces/piece-sign-now",
       "version": "0.0.14",
@@ -12942,6 +12954,8 @@
     "@activepieces/piece-shopify": ["@activepieces/piece-shopify@workspace:packages/pieces/community/shopify"],
 
     "@activepieces/piece-short-io": ["@activepieces/piece-short-io@workspace:packages/pieces/community/short-io"],
+
+    "@activepieces/piece-sidequest": ["@activepieces/piece-sidequest@workspace:packages/pieces/community/sidequest"],
 
     "@activepieces/piece-sign-now": ["@activepieces/piece-sign-now@workspace:packages/pieces/community/sign-now"],
 
