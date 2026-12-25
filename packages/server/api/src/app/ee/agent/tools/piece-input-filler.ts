@@ -1,12 +1,14 @@
 import { PredefinedInputsStructure } from '@activepieces/core-piece-types'
 import { applyFunctionToValuesSync, isNil, isObject, omit, spreadIfDefined } from '@activepieces/core-utils'
 import { PieceProperty, PiecePropertyMap, PropertyType } from '@activepieces/pieces-framework'
-import { generateText, JSONParseError, LanguageModel, NoObjectGeneratedError, Output, zodSchema } from 'ai'
+import { generateText, JSONParseError, jsonSchema, LanguageModel, NoObjectGeneratedError, Output, tool, zodSchema } from 'ai'
 import { z } from 'zod'
 import { PropertyResolutionResult } from '../../../mcp/tools/mcp-utils'
 import { DropdownChoices, DynamicSchemaResolver, pieceInputPlan } from './piece-input-plan'
 
 const MAX_DYNAMIC_DEPTH = 3
+
+const FILL_INPUTS_TOOL = 'fill_inputs'
 
 const CHOOSABLE_TYPES = [
     PropertyType.DROPDOWN,
@@ -167,6 +169,10 @@ function isPrimitiveId(value: unknown): value is string | number {
 
 function modelCompleter(model: LanguageModel): CompleteObject {
     return async ({ schema, prompt }) => {
+        const closedSchema = await zodSchema(schema).jsonSchema
+        if (pieceInputPlan.hasFreeKeys(closedSchema)) {
+            return completeThroughTool({ model, schema, prompt, closedSchema })
+        }
         const { output } = await generateText({
             model,
             prompt,
@@ -179,6 +185,35 @@ function modelCompleter(model: LanguageModel): CompleteObject {
         }
         return output
     }
+}
+
+async function completeThroughTool({ model, schema, prompt, closedSchema }: {
+    model: LanguageModel
+    schema: z.ZodObject
+    prompt: string
+    closedSchema: unknown
+}): Promise<Record<string, unknown>> {
+    const { toolCalls } = await generateText({
+        model,
+        prompt,
+        tools: {
+            [FILL_INPUTS_TOOL]: tool({
+                description: 'Submit the inputs for the action. An input typed as an object with no listed fields takes any keys: write every name and value the instruction asks for.',
+                inputSchema: jsonSchema(pieceInputPlan.openFreeKeys(closedSchema) ?? {}),
+                strict: false,
+            }),
+        },
+        toolChoice: { type: 'tool', toolName: FILL_INPUTS_TOOL },
+    })
+    const answer = toolCalls.find((call) => call.toolName === FILL_INPUTS_TOOL)
+    if (isNil(answer)) {
+        throw pieceInputPlan.unresolvable('The model did not fill in the action inputs')
+    }
+    const parsed = schema.safeParse(pieceInputPlan.missingAsNull({ jsonSchema: closedSchema, value: answer.input }))
+    if (!parsed.success) {
+        throw pieceInputPlan.unresolvable(`The model filled in the action inputs wrongly: ${z.prettifyError(parsed.error)}`)
+    }
+    return parsed.data
 }
 
 function recoverFencedJson(error: unknown): { output: unknown } {

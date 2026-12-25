@@ -1,5 +1,5 @@
 import { FieldControlMode, PredefinedInputsStructure } from '@activepieces/core-piece-types'
-import { ActivepiecesError, ErrorCode, isNil, isObject, isString } from '@activepieces/core-utils'
+import { ActivepiecesError, ErrorCode, isNil, isObject, isString, omit } from '@activepieces/core-utils'
 import { PieceProperty, PiecePropertyMap, PropertyType } from '@activepieces/pieces-framework'
 import { z } from 'zod'
 
@@ -11,6 +11,8 @@ const UNFILLABLE_TYPES = [
     PropertyType.CUSTOM,
     PropertyType.MARKDOWN,
 ]
+
+const FREE_KEYS_MARK = 'x-free-keys'
 
 function normalizeAuth(auth: unknown): unknown {
     if (!isObject(auth)) {
@@ -227,9 +229,9 @@ async function baseSchemaFor({ propertyName, property, resolvedInput, resolveDyn
         case PropertyType.CHECKBOX:
             return z.boolean()
         case PropertyType.OBJECT:
-            return z.object({}).loose()
+            return freeKeyObject()
         case PropertyType.JSON:
-            return z.union([z.object({}).loose(), z.array(z.unknown())])
+            return z.union([freeKeyObject(), z.array(z.unknown())])
         case PropertyType.ARRAY:
             return z.array(isNil(property.properties)
                 ? z.union([z.string(), z.number(), z.boolean(), z.object({}).loose()])
@@ -243,6 +245,44 @@ async function baseSchemaFor({ propertyName, property, resolvedInput, resolveDyn
         case PropertyType.SECRET_TEXT:
             throw unresolvable(`The model must never be asked to fill a ${property.type} property`)
     }
+}
+
+function freeKeyObject(): z.ZodTypeAny {
+    return z.object({}).loose().meta({ [FREE_KEYS_MARK]: true })
+}
+
+function hasFreeKeys(jsonSchema: unknown): boolean {
+    if (Array.isArray(jsonSchema)) {
+        return jsonSchema.some(hasFreeKeys)
+    }
+    return isObject(jsonSchema) && (jsonSchema[FREE_KEYS_MARK] === true || Object.values(jsonSchema).some(hasFreeKeys))
+}
+
+function openFreeKeys(jsonSchema: unknown): unknown {
+    if (Array.isArray(jsonSchema)) {
+        return jsonSchema.map(openFreeKeys)
+    }
+    if (!isObject(jsonSchema)) {
+        return jsonSchema
+    }
+    if (jsonSchema[FREE_KEYS_MARK] === true) {
+        return { ...omit(jsonSchema, [FREE_KEYS_MARK, 'properties']), additionalProperties: true }
+    }
+    return Object.fromEntries(Object.entries(jsonSchema).map(([key, value]) => [key, openFreeKeys(value)]))
+}
+
+function missingAsNull({ jsonSchema, value }: { jsonSchema: unknown, value: unknown }): unknown {
+    const options = isObject(jsonSchema) && Array.isArray(jsonSchema.anyOf) ? jsonSchema.anyOf : [jsonSchema]
+    if (Array.isArray(value)) {
+        const items = options.filter(isObject).find((option) => isObject(option.items))?.items
+        return value.map((item) => missingAsNull({ jsonSchema: items, value: item }))
+    }
+    if (!isObject(value)) {
+        return value
+    }
+    const properties = options.filter(isObject).find((option) => isObject(option.properties))?.properties ?? {}
+    const declared = Object.entries(properties).map(([name, property]) => [name, missingAsNull({ jsonSchema: property, value: value[name] ?? null })])
+    return { ...value, ...Object.fromEntries(declared) }
 }
 
 function dropdownSchema({ choices, multiple }: { choices: DropdownChoices | undefined, multiple: boolean }): z.ZodTypeAny {
@@ -265,6 +305,9 @@ export const pieceInputPlan = {
     schemaForProperties,
     labelChoices,
     chosenValues,
+    hasFreeKeys,
+    openFreeKeys,
+    missingAsNull,
     unresolvable,
 }
 
