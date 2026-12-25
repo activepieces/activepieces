@@ -1,6 +1,5 @@
 import { createAction } from '@activepieces/pieces-framework';
-import { HttpMethod } from '@activepieces/pieces-common';
-import { heygenApiCall } from '../common/client';
+import { heygenListAll } from '../common/client';
 import { heygenAuth } from '../common/auth';
 
 export const listVoicesAction = createAction({
@@ -16,11 +15,25 @@ export const listVoicesAction = createAction({
   },
   props: {},
   async run({ auth }) {
-    return await heygenApiCall({
-      apiKey: auth.secret_text,
-      method: HttpMethod.GET,
-      resourceUri: '/voices',
-      apiVersion: 'v2',
-    });
+    const [privateVoices, publicVoices] = await Promise.all(
+      ['private', 'public'].map((type) =>
+        heygenListAll<{ preview_audio_url?: string | null }>({
+          apiKey: auth.secret_text,
+          resourceUri: '/models/audio/voices',
+          query: { type, limit: 100 },
+          maxPages: 50,
+        }),
+      ),
+    );
+
+    return {
+      data: {
+        voices: [...privateVoices.items, ...publicVoices.items].map((voice) => ({
+          ...voice,
+          preview_audio: voice.preview_audio_url,
+        })),
+        has_more: privateVoices.hasMore || publicVoices.hasMore,
+      },
+    };
   },
 });
