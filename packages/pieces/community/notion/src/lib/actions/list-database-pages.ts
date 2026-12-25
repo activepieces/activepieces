@@ -88,25 +88,11 @@ export const listDatabasePagesAction = createAction({
 
     const filters = [];
 
-    for (const fieldKey in filterFields) {
-      const value = filterFields[fieldKey];
-
-      if (
-        value === undefined ||
-        value === null ||
-        value === '' ||
-        (Array.isArray(value) && value.length === 0)
-      ) {
-        continue;
-      }
-
-      const property = properties[fieldKey];
-
-      if (!property) {
-        continue;
-      }
-
-      switch (property.type) {
+    for (const { key: fieldKey, value, type } of notionUtils.toActiveFilters({
+      filterFields,
+      properties,
+    })) {
+      switch (type) {
         case 'title':
           filters.push({
             property: fieldKey,
@@ -151,7 +137,7 @@ export const listDatabasePagesAction = createAction({
           filters.push({
             property: fieldKey,
             checkbox: {
-              equals: Boolean(value),
+              equals: notionUtils.isCheckedFilter({ key: fieldKey, value }),
             },
           });
           break;

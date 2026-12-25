@@ -1,19 +1,7 @@
-import {
-  DedupeStrategy,
-  Polling,
-  pollingHelper,
-} from '@activepieces/pieces-common';
-import {
-  createTrigger,
-  TriggerStrategy,
-  AppConnectionValueForAuthProperty,
-} from '@activepieces/pieces-framework';
-import dayjs from 'dayjs';
+import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
 import { notionAuth } from '../auth';
-import { notionApi } from '../common/api';
-import { notionClient } from '../common/client';
+import { notionDatabasePolling } from '../common/database-polling';
 import { notionProps } from '../common/props';
-import { notionUtils } from '../common/utils';
 import { updatedDatabaseItemTriggerOutputSchema } from '../output-schemas';
 
 export const updatedDatabaseItemTrigger = createTrigger({
@@ -118,46 +106,30 @@ export const updatedDatabaseItemTrigger = createTrigger({
 
   type: TriggerStrategy.POLLING,
   async test(ctx) {
-    return await pollingHelper.test(polling, ctx);
+    return await notionDatabasePolling.test({
+      auth: ctx.auth,
+      databaseId: ctx.propsValue.database_id ?? '',
+      timestamp: 'last_edited_time',
+    });
   },
   async onEnable(ctx) {
-    await pollingHelper.onEnable(polling, ctx);
+    await notionDatabasePolling.onEnable({
+      auth: ctx.auth,
+      databaseId: ctx.propsValue.database_id ?? '',
+      timestamp: 'last_edited_time',
+      store: ctx.store,
+      isRepublish: ctx.isRepublish,
+    });
   },
-  async onDisable(ctx) {
-    await pollingHelper.onDisable(polling, ctx);
+  async onDisable() {
+    return;
   },
   async run(ctx) {
-    return await pollingHelper.poll(polling, ctx);
+    return await notionDatabasePolling.run({
+      auth: ctx.auth,
+      databaseId: ctx.propsValue.database_id ?? '',
+      timestamp: 'last_edited_time',
+      store: ctx.store,
+    });
   },
 });
-
-const polling: Polling<
-  AppConnectionValueForAuthProperty<typeof notionAuth>,
-  { database_id: string | undefined }
-> = {
-  strategy: DedupeStrategy.LAST_ITEM,
-  items: async ({ auth, propsValue, lastItemId }) => {
-    const lastItem = lastItemId as string;
-    let lastUpdatedDate: string | null;
-
-    if (lastItem) {
-      const lastUpdatedEpochMS = Number(lastItem.split('|')[1]);
-      lastUpdatedDate = dayjs(lastUpdatedEpochMS).toISOString();
-    } else {
-      lastUpdatedDate = lastItem;
-    }
-
-    const items = await notionApi.listDatabaseItemsSince({
-      client: notionClient.create({ auth }),
-      databaseId: propsValue.database_id!,
-      timestamp: 'last_edited_time',
-      since: lastUpdatedDate,
-    });
-    return items.map((item) => {
-      return {
-        id: item.id + '|' + dayjs(item.last_edited_time).valueOf(),
-        data: notionUtils.enrichPage(item),
-      };
-    });
-  },
-};
