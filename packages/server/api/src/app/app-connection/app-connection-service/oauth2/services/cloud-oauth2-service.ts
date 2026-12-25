@@ -1,5 +1,5 @@
 
-import { ActivepiecesError, ErrorCode, isNil } from '@activepieces/core-utils'
+import { ActivepiecesError, ErrorCode, isNil, tryCatch } from '@activepieces/core-utils'
 import { OAuth2AuthorizationMethod } from '@activepieces/pieces-framework'
 import { safeHttp } from '@activepieces/server-utils'
 import { AppConnectionType, CloudOAuth2ConnectionValue } from '@activepieces/shared'
@@ -19,22 +19,12 @@ export const cloudOAuth2Service = (log: FastifyBaseLogger): OAuth2Service<CloudO
         pieceName,
         connectionValue,
     }: RefreshOAuth2Request<CloudOAuth2ConnectionValue>): Promise<CloudOAuth2ConnectionValue> => {
-        const requestBody = {
-            refreshToken: connectionValue.refresh_token,
-            pieceName,
-            clientId: connectionValue.client_id,
-            edition: system.getEdition(),
-            authorizationMethod: connectionValue.authorization_method,
-            tokenUrl: connectionValue.token_url,
-        }
-        const response = (
-            await safeHttp.retryingAxios.post('https://secrets.activepieces.com/refresh', requestBody, {
-                timeout: 20000,
-            })
-        ).data
+        const response = await postRefresh({ pieceName, connectionValue, refreshToken: connectionValue.refresh_token })
+        const authedUser = await refreshAuthedUser({ pieceName, connectionValue, log })
         return {
             ...connectionValue,
             ...response,
+            ...(isNil(authedUser) ? {} : { data: { ...connectionValue.data, ...response.data, authed_user: authedUser } }),
             props: connectionValue.props,
             type: AppConnectionType.CLOUD_OAUTH2,
         }
@@ -75,6 +65,38 @@ export const cloudOAuth2Service = (log: FastifyBaseLogger): OAuth2Service<CloudO
         }
     },
 })
+
+async function postRefresh({ pieceName, connectionValue, refreshToken }: PostRefreshParams): Promise<Partial<CloudOAuth2ConnectionValue>> {
+    const response = await safeHttp.retryingAxios.post<Partial<CloudOAuth2ConnectionValue>>('https://secrets.activepieces.com/refresh', {
+        refreshToken,
+        pieceName,
+        clientId: connectionValue.client_id,
+        edition: system.getEdition(),
+        authorizationMethod: connectionValue.authorization_method,
+        tokenUrl: connectionValue.token_url,
+    }, {
+        timeout: 20000,
+    })
+    return response.data
+}
+
+async function refreshAuthedUser({ pieceName, connectionValue, log }: RefreshAuthedUserParams): Promise<Record<string, unknown> | undefined> {
+    const authedUser = AuthedUser.safeParse(connectionValue.data?.authed_user).data
+    const refreshToken = authedUser?.refresh_token
+    if (isNil(refreshToken)) {
+        return authedUser
+    }
+    const { data: response, error } = await tryCatch(() => postRefresh({ pieceName, connectionValue, refreshToken }))
+    const refreshed = RefreshedUserToken.safeParse(response?.data?.authed_user).data ?? RefreshedUserToken.safeParse(response).data
+    if (isNil(refreshed)) {
+        log.error({
+            piece: { name: pieceName },
+            secretsService: describeSecretsServiceReply(error),
+        }, '[cloudOAuth2Service#refresh] Could not refresh the user token, keeping the previous one')
+        return authedUser
+    }
+    return { ...authedUser, ...refreshed }
+}
 
 async function postClaim(cloudRequest: ClaimWithCloudRequest, attempt = 1): Promise<CloudOAuth2ConnectionValue> {
     try {
@@ -126,6 +148,28 @@ const OAuth2ErrorReply = z.object({
     error: z.string().optional(),
     error_description: z.string().optional(),
 })
+
+const AuthedUser = z.looseObject({
+    refresh_token: z.string().min(1).optional(),
+})
+
+const RefreshedUserToken = z.object({
+    access_token: z.string().min(1),
+    refresh_token: z.string().min(1),
+    expires_in: z.number().optional(),
+})
+
+type PostRefreshParams = {
+    pieceName: string
+    connectionValue: CloudOAuth2ConnectionValue
+    refreshToken: string
+}
+
+type RefreshAuthedUserParams = {
+    pieceName: string
+    connectionValue: CloudOAuth2ConnectionValue
+    log: FastifyBaseLogger
+}
 
 type SecretsServiceReply = {
     responseStatus?: number

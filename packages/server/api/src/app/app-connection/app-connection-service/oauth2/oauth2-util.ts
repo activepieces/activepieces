@@ -198,11 +198,19 @@ export const oauth2Util = (log: FastifyBaseLogger) => ({
             connection.value = {
                 ...connection.value,
                 refresh_token: '(REDACTED)',
+                data: redactUserRefreshToken(connection.value.data),
             }
         }
         return connection
     },
 })
+
+const redactUserRefreshToken = (data: BaseOAuth2ConnectionValue['data']): BaseOAuth2ConnectionValue['data'] => {
+    if (isNil(data?.authed_user?.refresh_token)) {
+        return data
+    }
+    return { ...data, authed_user: { ...data.authed_user, refresh_token: '(REDACTED)' } }
+}
 
 type OAuth2TokenUrlParams = {
     platformId: PlatformId
