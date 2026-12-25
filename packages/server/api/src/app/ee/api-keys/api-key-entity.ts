@@ -34,7 +34,12 @@ export const ApiKeyEntity = new EntitySchema<ApiKeySchema>({
             nullable: true,
         },
     },
-    indices: [],
+    indices: [
+        {
+            name: 'idx_api_key_hashed_value',
+            columns: ['hashedValue'],
+        },
+    ],
     relations: {
         platform: {
             type: 'many-to-one',
