@@ -39,6 +39,23 @@ case "$AP_CONTAINER_TYPE" in
         exec node --enable-source-maps "$WORKER_SCRIPT"
         ;;
     CREDENTIAL_PROXY)
+        if [ -z "$AP_CREDENTIAL_PROXY_CA_CERT_FILE" ] && [ -z "$AP_CREDENTIAL_PROXY_CA_KEY_FILE" ]; then
+            echo "Generating the credential proxy CA..."
+            ca_dir=$(mktemp -d 2>/dev/null || mktemp -d -p /dev/shm) || {
+                echo "No writable directory for the credential proxy CA. Mount a tmpfs on /tmp, or set AP_CREDENTIAL_PROXY_CA_CERT_FILE and AP_CREDENTIAL_PROXY_CA_KEY_FILE." >&2
+                exit 1
+            }
+            (umask 077 && openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 3650 \
+                -subj "/CN=Activepieces Egress CA" \
+                -addext "basicConstraints=critical,CA:TRUE" \
+                -addext "keyUsage=critical,keyCertSign,cRLSign" \
+                -keyout "$ca_dir/ca.key" -out "$ca_dir/ca.pem" 2>/dev/null) || {
+                echo "Failed to generate the credential proxy CA" >&2
+                exit 1
+            }
+            export AP_CREDENTIAL_PROXY_CA_CERT_FILE="$ca_dir/ca.pem"
+            export AP_CREDENTIAL_PROXY_CA_KEY_FILE="$ca_dir/ca.key"
+        fi
         exec node --enable-source-maps "$CREDENTIAL_PROXY_SCRIPT"
         ;;
     WORKER_AND_APP)

@@ -7,8 +7,8 @@ import { OperatorCa } from '../config'
 import { boundedCache } from '../utils/bounded-cache'
 
 export const certificateAuthority = {
-    async create({ operatorCa }: { operatorCa: OperatorCa | null }): Promise<CertificateAuthority> {
-        const issuer = isNil(operatorCa) ? await generateIssuer() : await loadIssuer(operatorCa)
+    async create({ operatorCa }: { operatorCa: OperatorCa }): Promise<CertificateAuthority> {
+        const issuer = await loadIssuer(operatorCa)
         const leafKeys = await webcrypto.subtle.generateKey(EC_P256, true, ['sign', 'verify'])
         const leafKeyPem = await privateKeyPem(leafKeys.privateKey)
         const contexts = boundedCache<Promise<SecureContext>>({ maxEntries: MAX_CACHED_LEAVES })
@@ -30,24 +30,6 @@ export const certificateAuthority = {
             },
         }
     },
-}
-
-async function generateIssuer(): Promise<Issuer> {
-    const keys = await webcrypto.subtle.generateKey(EC_P256, true, ['sign', 'verify'])
-    const certificate = await x509.X509CertificateGenerator.createSelfSigned({
-        serialNumber: serialNumber(),
-        name: 'CN=Credential Proxy CA',
-        notBefore: new Date(Date.now() - CLOCK_SKEW_MS),
-        notAfter: new Date(Date.now() + CA_LIFETIME_MS),
-        signingAlgorithm: ECDSA_SHA256,
-        keys,
-        extensions: [
-            new x509.BasicConstraintsExtension(true, 0, true),
-            new x509.KeyUsagesExtension(x509.KeyUsageFlags.keyCertSign | x509.KeyUsageFlags.cRLSign, true),
-            await x509.SubjectKeyIdentifierExtension.create(keys.publicKey),
-        ],
-    })
-    return { certificate, signingKey: keys.privateKey, signingAlgorithm: ECDSA_SHA256 }
 }
 
 async function loadIssuer({ certPem, keyPem }: OperatorCa): Promise<Issuer> {
@@ -110,7 +92,6 @@ function serialNumber(): string {
 const HOUR_MS = 60 * 60 * 1000
 const DAY_MS = 24 * HOUR_MS
 const CLOCK_SKEW_MS = HOUR_MS
-const CA_LIFETIME_MS = 3650 * DAY_MS
 const LEAF_LIFETIME_MS = 7 * DAY_MS
 const LEAF_CACHE_MS = DAY_MS
 const MAX_CACHED_LEAVES = 2_000

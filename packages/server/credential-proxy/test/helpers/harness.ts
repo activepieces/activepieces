@@ -1,11 +1,15 @@
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import http, { IncomingHttpHeaders, IncomingMessage } from 'node:http'
 import https from 'node:https'
 import net, { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import tls from 'node:tls'
 import { ApLogger } from '@activepieces/server-utils'
 import { vi } from 'vitest'
 import { CertificateAuthority, certificateAuthority } from '../../src/lib/ca/certificate-authority'
-import { ProxyConfig } from '../../src/lib/config'
+import { OperatorCa, ProxyConfig } from '../../src/lib/config'
 import { GrantResolution, GrantResolver } from '../../src/lib/grants/grant-resolver'
 import { egressGuard } from '../../src/lib/network/egress-guard'
 import { proxyServer, RunningProxy } from '../../src/lib/server/proxy-server'
@@ -16,7 +20,7 @@ export const ENGINE_TOKEN = 'engine-token'
 export const UPSTREAM_HOST = 'api.example.test'
 
 export async function startHarness({ grant, config, blockPrivateNetworks = false }: HarnessParams = {}): Promise<Harness> {
-    const upstreamCa = await certificateAuthority.create({ operatorCa: null })
+    const upstreamCa = await certificateAuthority.create({ operatorCa: generateCa() })
     const received: ReceivedRequest[] = []
     const handler = (request: IncomingMessage, response: http.ServerResponse): void => {
         const chunks: Buffer[] = []
@@ -38,11 +42,12 @@ export async function startHarness({ grant, config, blockPrivateNetworks = false
     const plain = http.createServer(handler)
     const upstreamPort = await listen(upstream)
     const plainPort = await listen(plain)
-    const ca = await certificateAuthority.create({ operatorCa: null })
+    const operatorCa = generateCa()
+    const ca = await certificateAuthority.create({ operatorCa })
     const log = fakeLog()
     const grants = { resolve: vi.fn<GrantResolver['resolve']>(async () => grant ?? resolvedGrant({})) }
     const proxy = await proxyServer.start({
-        config: { ...baseConfig(), mitmPorts: new Set([upstreamPort]), ...config },
+        config: { ...baseConfig(operatorCa), mitmPorts: new Set([upstreamPort]), ...config },
         ca,
         grants,
         guard: egressGuard.create({ blockPrivateNetworks, allowList: [], resolveAll: async () => [{ address: '127.0.0.1', family: 4 }] }),
@@ -120,12 +125,30 @@ export function fakeLog(): FakeLog {
     return log
 }
 
-function baseConfig(): ProxyConfig {
+export function generateCa({ keyArgs = EC_KEY_ARGS }: { keyArgs?: string[] } = {}): OperatorCa {
+    const dir = mkdtempSync(join(tmpdir(), 'credential-proxy-ca-'))
+    const cert = join(dir, 'ca.pem')
+    const key = join(dir, 'ca.key')
+    execFileSync('openssl', [
+        'req', '-x509', '-newkey', ...keyArgs, '-nodes', '-days', '2',
+        '-subj', '/CN=Activepieces Egress CA',
+        '-addext', 'basicConstraints=critical,CA:TRUE',
+        '-addext', 'keyUsage=critical,keyCertSign,cRLSign',
+        '-keyout', key, '-out', cert,
+    ], { stdio: 'ignore' })
+    const operatorCa = { certPem: readFileSync(cert, 'utf8'), keyPem: readFileSync(key, 'utf8') }
+    rmSync(dir, { recursive: true, force: true })
+    return operatorCa
+}
+
+function baseConfig(operatorCa: OperatorCa): ProxyConfig {
     return {
         secret: 'secret', apiUrl: 'http://unused/api', port: 0, mitmPorts: new Set(), passthroughHosts: [],
-        upstreamTlsInsecure: true, operatorCa: null, blockPrivateNetworks: false, ssrfAllowList: [],
+        upstreamTlsInsecure: true, operatorCa, blockPrivateNetworks: false, ssrfAllowList: [],
     }
 }
+
+const EC_KEY_ARGS = ['ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1']
 
 type FakeLog = ApLogger & { warn: ReturnType<typeof vi.fn>, error: ReturnType<typeof vi.fn> }
 type ReceivedRequest = { method?: string, url?: string, headers: IncomingHttpHeaders, body: string }
