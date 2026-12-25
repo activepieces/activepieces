@@ -1,5 +1,5 @@
 
-import { ActivepiecesError, ErrorCode, isNil } from '@activepieces/core-utils'
+import { ActivepiecesError, ErrorCode, isNil, tryCatch } from '@activepieces/core-utils'
 import { OAuth2AuthorizationMethod } from '@activepieces/pieces-framework'
 import { safeHttp } from '@activepieces/server-utils'
 import { AppConnectionType, CloudOAuth2ConnectionValue } from '@activepieces/shared'
@@ -19,22 +19,12 @@ export const cloudOAuth2Service = (log: FastifyBaseLogger): OAuth2Service<CloudO
         pieceName,
         connectionValue,
     }: RefreshOAuth2Request<CloudOAuth2ConnectionValue>): Promise<CloudOAuth2ConnectionValue> => {
-        const requestBody = {
-            refreshToken: connectionValue.refresh_token,
-            pieceName,
-            clientId: connectionValue.client_id,
-            edition: system.getEdition(),
-            authorizationMethod: connectionValue.authorization_method,
-            tokenUrl: connectionValue.token_url,
-        }
-        const response = (
-            await safeHttp.retryingAxios.post('https://secrets.activepieces.com/refresh', requestBody, {
-                timeout: 20000,
-            })
-        ).data
+        const response = await postRefresh({ pieceName, connectionValue, refreshToken: connectionValue.refresh_token })
+        const authedUser = await refreshAuthedUser({ pieceName, connectionValue, log })
         return {
             ...connectionValue,
             ...response,
+            ...(isNil(authedUser) ? {} : { data: { ...connectionValue.data, ...response.data, authed_user: authedUser } }),
             props: connectionValue.props,
             type: AppConnectionType.CLOUD_OAUTH2,
         }
@@ -75,6 +65,37 @@ export const cloudOAuth2Service = (log: FastifyBaseLogger): OAuth2Service<CloudO
         }
     },
 })
+
+async function postRefresh({ pieceName, connectionValue, refreshToken }: RefreshRequest & { refreshToken: string }): Promise<Partial<CloudOAuth2ConnectionValue>> {
+    const response = await safeHttp.retryingAxios.post<Partial<CloudOAuth2ConnectionValue>>('https://secrets.activepieces.com/refresh', {
+        refreshToken,
+        pieceName,
+        clientId: connectionValue.client_id,
+        edition: system.getEdition(),
+        authorizationMethod: connectionValue.authorization_method,
+        tokenUrl: connectionValue.token_url,
+    }, {
+        timeout: 20000,
+    })
+    return response.data
+}
+
+async function refreshAuthedUser({ log, ...request }: RefreshRequest & { log: FastifyBaseLogger }): Promise<Record<string, unknown> | undefined> {
+    const authedUser = request.connectionValue.data?.authed_user
+    if (isNil(authedUser?.refresh_token)) {
+        return authedUser
+    }
+    const { data: reply, error } = await tryCatch(() => postRefresh({ ...request, refreshToken: authedUser.refresh_token }))
+    const refreshed = RefreshedUserToken.safeParse(reply?.data?.authed_user ?? reply)
+    if (refreshed.success) {
+        return { ...authedUser, ...refreshed.data }
+    }
+    log.error({
+        piece: { name: request.pieceName },
+        secretsService: isNil(error) ? { oauthError: OAuth2ErrorReply.safeParse(reply).data?.error?.slice(0, MAX_OAUTH2_ERROR_LENGTH) } : describeSecretsServiceReply(error),
+    }, '[cloudOAuth2Service#refresh] Could not refresh the user token, keeping the previous one')
+    return authedUser
+}
 
 async function postClaim(cloudRequest: ClaimWithCloudRequest, attempt = 1): Promise<CloudOAuth2ConnectionValue> {
     try {
@@ -126,6 +147,13 @@ const OAuth2ErrorReply = z.object({
     error: z.string().optional(),
     error_description: z.string().optional(),
 })
+
+const RefreshedUserToken = z.object({
+    access_token: z.string().min(1),
+    refresh_token: z.string().min(1),
+})
+
+type RefreshRequest = Pick<RefreshOAuth2Request<CloudOAuth2ConnectionValue>, 'pieceName' | 'connectionValue'>
 
 type SecretsServiceReply = {
     responseStatus?: number
