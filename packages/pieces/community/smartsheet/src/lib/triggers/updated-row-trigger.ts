@@ -17,7 +17,7 @@ export const updatedRowTrigger = createTrigger({
 	name: 'updated_row',
 	classification: 'READ',
 	displayName: 'Row Updated',
-	description: 'Triggers when an existing row is updated.',
+	description: 'Triggers when a row in a sheet is updated.',
 	aiMetadata: {
 		description: 'Fires when an existing row is modified in the configured Smartsheet sheet, delivering the update event with the fetched full row details. Represents any edit to a row on that sheet, such as changed cell values.',
 	},
@@ -34,7 +34,15 @@ export const updatedRowTrigger = createTrigger({
 		timestamp: '2023-10-28T12:05:00Z',
 		userId: 54321,
 		rowData: {
-			/* ... full row data ... */
+			id: 67890,
+			sheetId: 12345,
+			rowNumber: 15,
+			createdAt: '2023-10-28T12:00:00Z',
+			modifiedAt: '2023-10-28T12:05:00Z',
+			cells: [
+				{ columnId: 111, value: 'New Task A', displayValue: 'New Task A' },
+				{ columnId: 222, value: 'Pending', displayValue: 'Pending' },
+			],
 		},
 	},
 	handshakeConfiguration: {

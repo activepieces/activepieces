@@ -17,7 +17,7 @@ export const newCommentTrigger = createTrigger({
 	name: 'new_comment_webhook',
 	classification: 'READ',
 	displayName: 'New Comment Added',
-	description: 'Triggers when a new comment is added to a discussion on a sheet.',
+	description: 'Triggers when a comment is added to a sheet or row.',
 	aiMetadata: {
 		description: 'Fires when a new comment is posted to a discussion within the configured Smartsheet sheet, delivering the comment event with fetched full comment details. The comment may belong to a discussion on a row or on the sheet.',
 	},
@@ -36,7 +36,13 @@ export const newCommentTrigger = createTrigger({
 		timestamp: '2023-10-28T12:15:00Z',
 		userId: 54321,
 		commentData: {
-			/* ... full comment data ... */
+			id: 89012,
+			text: 'Please review this row.',
+			createdAt: '2023-10-28T12:15:00Z',
+			createdBy: {
+				name: 'Jane Doe',
+				email: 'jane@example.com',
+			},
 		},
 	},
 	handshakeConfiguration: {
