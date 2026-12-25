@@ -82,7 +82,7 @@ describe('api_domain resolution', () => {
 
   it('usersDropdown calls the token api_domain', async () => {
     const spy = mockResponse({ status: 200, body: { users: [{ id: '1', full_name: 'Jane' }], info: { more_records: false } } });
-    const res = await usersDropdown.options({ auth } as never, {} as never);
+    const res = await usersDropdown().options({ auth } as never, {} as never);
     expect(spy.mock.calls[0][0].url.startsWith('https://www.zohoapis.eu/bigin/v2/users')).toBe(true);
     expect(res.options).toEqual([{ label: 'Jane', value: '1' }]);
   });

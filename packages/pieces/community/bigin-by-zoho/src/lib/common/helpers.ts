@@ -8,15 +8,6 @@ export function handleDropdownError(msg: string) {
   };
 }
 
-export function getSafeLabel(item: any): string {
-  if (item.First_Name || item.Last_Name) {
-    return `${item.First_Name ?? ''} ${item.Last_Name ?? ''}`.trim();
-  }
-  return (
-    item?.Deal_Name || item?.Pipeline_Name || item?.Account_Name || item?.id
-  );
-}
-
 export function formatDateTime(input: string | Date): string {
   const date = new Date(input);
 

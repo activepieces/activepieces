@@ -16,7 +16,7 @@ function userLabel(user: Record<string, unknown>): string {
   return parts || str(user['email']) || str(user['id']);
 }
 
-function contactLabel(record: Record<string, unknown>): string {
+export function contactLabel(record: Record<string, unknown>): string {
   return `${str(record['First_Name'])} ${str(record['Last_Name'])}`.trim() || str(record['id']);
 }
 
@@ -45,7 +45,7 @@ function findPipelineField({ layout, apiName, label }: { layout: Record<string, 
   return undefined;
 }
 
-function parseJsonObject(value: unknown): Record<string, unknown> {
+export function parseJsonObject(value: unknown): Record<string, unknown> {
   if (typeof value !== 'string') return isObject(value) ? value : {};
   try {
     const parsed: unknown = JSON.parse(value);
@@ -55,67 +55,136 @@ function parseJsonObject(value: unknown): Record<string, unknown> {
   }
 }
 
-export const usersDropdown = Property.Dropdown({
+export async function loadUserOptions(auth: BiginAuthValue): Promise<{ label: string; value: string }[]> {
+  const users = await loadAllUsers(getBiginConnection(auth));
+  return users.map((user) => ({ label: userLabel(user), value: str(user['id']) }));
+}
+
+export async function loadCompanyOptions(auth: BiginAuthValue): Promise<{ label: string; value: string }[]> {
+  const records = await biginRecords.listAll({
+    connection: getBiginConnection(auth),
+    module: 'Accounts',
+    fields: 'Account_Name',
+  });
+  return records.map((a) => ({ label: str(a['Account_Name']) || str(a['id']), value: str(a['id']) }));
+}
+
+export async function loadRecordForEdit({
+  auth,
+  module,
+  selected,
+}: {
+  auth: BiginAuthValue;
+  module: string;
+  selected: unknown;
+}): Promise<Record<string, unknown>> {
+  const picked = parseJsonObject(selected);
+  const id = picked['id'];
+  if (!isRecordId(id)) throw new Error('Pick a record from the list to load its fields');
+  const record = await biginRecords.get({ connection: getBiginConnection(auth), module, id });
+  return { ...picked, ...record };
+}
+
+export function isRecordId(value: unknown): value is string {
+  return typeof value === 'string' && value.trim() !== '';
+}
+
+export function usersDropdown({
+  description = 'Bigin user who will own the record',
+  advanced,
+}: { description?: string; advanced?: boolean } = {}) {
+  return Property.Dropdown({
+    auth: biginAuth,
+    displayName: 'Owner',
+    description,
+    advanced,
+    required: false,
+    refreshers: ['auth'],
+    options: async ({ auth }) => {
+      if (!auth) return handleDropdownError('Please connect your account first');
+      try {
+        const options = await loadUserOptions(auth);
+        if (options.length === 0) return handleDropdownError('No users found');
+        return { disabled: false, options };
+      } catch {
+        return handleDropdownError('Failed to load users');
+      }
+    },
+  });
+}
+
+export function companyDropdown({
+  description = 'Company the record is linked to',
+  advanced,
+}: { description?: string; advanced?: boolean } = {}) {
+  return Property.Dropdown({
+    auth: biginAuth,
+    displayName: 'Company',
+    description,
+    advanced,
+    required: false,
+    refreshers: ['auth'],
+    options: async ({ auth }) => {
+      if (!auth) return handleDropdownError('Please connect your account first');
+      try {
+        const options = await loadCompanyOptions(auth);
+        if (options.length === 0) {
+          return { disabled: false, options, placeholder: 'No companies found. Add one in Bigin first.' };
+        }
+        return { disabled: false, options };
+      } catch {
+        return handleDropdownError('Failed to load companies');
+      }
+    },
+  });
+}
+
+export function contactsDropdown({ description = 'Contact the record is linked to' }: { description?: string } = {}) {
+  return Property.Dropdown({
+    auth: biginAuth,
+    displayName: 'Contact',
+    description,
+    required: false,
+    refreshers: ['auth'],
+    options: async ({ auth }) => {
+      if (!auth) return handleDropdownError('Please connect your account first');
+      try {
+        const records = await biginRecords.listAll({
+          connection: getBiginConnection(auth),
+          module: 'Contacts',
+          fields: 'First_Name,Last_Name',
+        });
+        if (records.length === 0) {
+          return { disabled: false, options: [], placeholder: 'No contacts found. Add one in Bigin first.' };
+        }
+        return {
+          disabled: false,
+          options: records.map((a) => ({ label: contactLabel(a), value: str(a['id']) })),
+        };
+      } catch {
+        return handleDropdownError('Failed to load contacts');
+      }
+    },
+  });
+}
+
+export const multiContactsDropdown = Property.MultiSelectDropdown({
   auth: biginAuth,
-  displayName: 'Owner',
-  description: 'Select the owner to which the record will be assigned.',
+  displayName: 'Secondary Contacts',
+  description: 'Other contacts linked to the deal',
   required: false,
   refreshers: ['auth'],
   options: async ({ auth }) => {
     if (!auth) return handleDropdownError('Please connect your account first');
     try {
-      const users = await loadAllUsers(getBiginConnection(auth));
-      if (users.length === 0) return handleDropdownError('No users found');
-      return {
-        disabled: false,
-        options: users.map((user) => ({ label: userLabel(user), value: str(user['id']) })),
-      };
-    } catch {
-      return handleDropdownError('Failed to load users');
-    }
-  },
-});
-
-export const companyDropdown = Property.Dropdown({
-  auth: biginAuth,
-  displayName: 'Company',
-  description:
-    'The ID of the company to which the record will be associated. If not provided, the record will not be associated with any company.',
-  required: false,
-  refreshers: ['auth'],
-  options: async ({ auth }) => {
-    if (!auth) return handleDropdownError('Please Connect your account first');
-    try {
-      const records = await biginRecords.listAll({
-        connection: getBiginConnection(auth),
-        module: 'Accounts',
-        fields: 'Account_Name',
-      });
-      return {
-        disabled: false,
-        options: records.map((a) => ({ label: str(a['Account_Name']) || str(a['id']), value: str(a['id']) })),
-      };
-    } catch {
-      return handleDropdownError('Failed to load companies');
-    }
-  },
-});
-
-export const contactsDropdown = Property.Dropdown({
-  auth: biginAuth,
-  displayName: 'Contacts',
-  description:
-    'The ID of the contact to which the record will be associated. If not provided, the record will not be associated with any contact.',
-  required: false,
-  refreshers: ['auth'],
-  options: async ({ auth }) => {
-    if (!auth) return handleDropdownError('Please Connect your account first');
-    try {
       const records = await biginRecords.listAll({
         connection: getBiginConnection(auth),
         module: 'Contacts',
         fields: 'First_Name,Last_Name',
       });
+      if (records.length === 0) {
+        return { disabled: false, options: [], placeholder: 'No contacts found. Add one in Bigin first.' };
+      }
       return {
         disabled: false,
         options: records.map((a) => ({ label: contactLabel(a), value: str(a['id']) })),
@@ -126,55 +195,91 @@ export const contactsDropdown = Property.Dropdown({
   },
 });
 
-export const multiContactsDropdown = Property.MultiSelectDropdown({
-  auth: biginAuth,
-  displayName: 'Secondary Contacts',
-  description: 'Provide a list of additional contacts associated with the record',
-  required: false,
-  refreshers: ['auth'],
-  options: async ({ auth }) => {
-    if (!auth) return handleDropdownError('Please Connect your account first');
-    try {
-      const records = await biginRecords.listAll({
-        connection: getBiginConnection(auth),
-        module: 'Contacts',
-        fields: 'First_Name,Last_Name',
-      });
-      return {
-        disabled: false,
-        options: records.map((a) => ({ label: contactLabel(a), value: str(a['id']) })),
-      };
-    } catch {
-      return handleDropdownError('Failed to load contacts');
-    }
-  },
-});
+export function recordToUpdateDropdown({
+  displayName,
+  description,
+  module,
+  fields,
+  toLabel,
+  emptyMessage,
+}: {
+  displayName: string;
+  description?: string;
+  module: string;
+  fields: string;
+  toLabel: (record: Record<string, unknown>) => string;
+  emptyMessage: string;
+}) {
+  return Property.Dropdown({
+    auth: biginAuth,
+    displayName,
+    description,
+    required: true,
+    refreshers: ['auth'],
+    options: async ({ auth }) => {
+      if (!auth) return handleDropdownError('Please connect your account first');
+      try {
+        const records = await biginRecords.listAll({ connection: getBiginConnection(auth), module, fields });
+        if (records.length === 0) {
+          return { disabled: false, options: [], placeholder: emptyMessage };
+        }
+        return {
+          disabled: false,
+          options: records.map((record) => ({
+            label: toLabel(record) || str(record['id']),
+            value: JSON.stringify(record),
+          })),
+        };
+      } catch {
+        return handleDropdownError('Failed to load records');
+      }
+    },
+  });
+}
 
-export const pipelineRecordsDropdown = Property.Dropdown({
-  auth: biginAuth,
-  displayName: 'Pipeline Record',
-  description: 'Select a pipeline record',
-  required: false,
-  refreshers: ['auth'],
-  options: async ({ auth }) => {
-    if (!auth) return handleDropdownError('Please Connect your account first');
-    try {
-      const records = await biginRecords.listAll({
-        connection: getBiginConnection(auth),
-        module: 'Pipelines',
-        fields: 'Deal_Name,Stage,Owner,Description,Contact_Name,Account_Name,Amount,Closing_Date,Sub_Pipeline,Tag',
-      });
-      return {
-        disabled: false,
-        options: records.map((a) => ({ label: str(a['Deal_Name']) || str(a['id']), value: JSON.stringify(a) })),
-      };
-    } catch {
-      return handleDropdownError('Failed to load pipeline records');
-    }
-  },
-});
+export function relatedRecordDropdown() {
+  return Property.Dropdown({
+    auth: biginAuth,
+    displayName: 'Related Record',
+    description: 'Pick a record type above to load the list',
+    required: false,
+    refreshers: ['auth', 'relatedModule'],
+    options: async ({ auth, relatedModule }) => {
+      if (!auth) return handleDropdownError('Please connect your account first');
+      const source = relatedRecordSource(relatedModule);
+      if (!source) return handleDropdownError('Please select a record type first');
+      try {
+        const records = await biginRecords.listAll({
+          connection: getBiginConnection(auth),
+          module: source.module,
+          fields: source.fields,
+        });
+        if (records.length === 0) {
+          return { disabled: false, options: [], placeholder: 'No records found' };
+        }
+        return {
+          disabled: false,
+          options: records.map((record) => ({
+            label: source.toLabel(record) || str(record['id']),
+            value: str(record['id']),
+          })),
+        };
+      } catch {
+        return handleDropdownError('Failed to load records');
+      }
+    },
+  });
+}
 
-export const layoutsDropdown = (displayName: string, description: string, module_name: string) =>
+export const layoutsDropdown = ({
+  displayName,
+  description,
+  module,
+}: {
+  displayName: string;
+  description: string;
+  module: string;
+}) =>
   Property.Dropdown({
     auth: biginAuth,
     displayName,
@@ -182,10 +287,10 @@ export const layoutsDropdown = (displayName: string, description: string, module
     required: false,
     refreshers: ['auth'],
     options: async ({ auth }) => {
-      if (!auth) return handleDropdownError('Please Connect your account first');
+      if (!auth) return handleDropdownError('Please connect your account first');
       try {
         const { accessToken, apiDomain } = getBiginConnection(auth);
-        const resp = await biginApiService.fetchLayouts(accessToken, apiDomain, module_name);
+        const resp = await biginApiService.fetchLayouts(accessToken, apiDomain, module);
         const layouts = toObjects(isObject(resp) ? resp['layouts'] : undefined);
         return {
           disabled: false,
@@ -200,11 +305,11 @@ export const layoutsDropdown = (displayName: string, description: string, module
 export const productsDropdown = Property.MultiSelectDropdown({
   auth: biginAuth,
   displayName: 'Associated Products',
-  description: 'Provide a list of products associated with the record',
+  description: 'Products linked to the deal',
   required: false,
   refreshers: ['auth'],
   options: async ({ auth }) => {
-    if (!auth) return handleDropdownError('Please Connect your account first');
+    if (!auth) return handleDropdownError('Please connect your account first');
     try {
       const records = await biginRecords.listAll({
         connection: getBiginConnection(auth),
@@ -224,16 +329,19 @@ export const productsDropdown = Property.MultiSelectDropdown({
   },
 });
 
-export const tagsDropdown = (module: string, defaultValue?: string[]) =>
+export const tagsDropdown = (
+  module: string,
+  { description = 'Only tags that already exist in Bigin are listed' }: { description?: string } = {}
+) =>
   Property.MultiSelectDropdown({
     auth: biginAuth,
     displayName: 'Tags',
-    description: `Select tags to associate with this module, "${module}".`,
+    description,
     required: false,
     refreshers: ['auth'],
-    defaultValue: defaultValue || [],
+    defaultValue: [],
     options: async ({ auth }) => {
-      if (!auth) return handleDropdownError('Please Connect your account first');
+      if (!auth) return handleDropdownError('Please connect your account first');
       try {
         const { accessToken, apiDomain } = getBiginConnection(auth);
         const resp = await biginApiService.fetchTags(accessToken, apiDomain, module);
@@ -253,22 +361,26 @@ export const tagsDropdown = (module: string, defaultValue?: string[]) =>
     },
   });
 
-export const SubPipelineorStageDropdown = (
-  displayName: string,
-  description: string,
-  field_label: string,
-  defaultValue?: string
-) =>
+export const SubPipelineorStageDropdown = <R extends boolean>({
+  displayName,
+  description,
+  fieldLabel,
+  required,
+}: {
+  displayName: string;
+  description: string;
+  fieldLabel: string;
+  required: R;
+}) =>
   Property.Dropdown({
     auth: biginAuth,
     displayName,
     description,
-    required: true,
+    required,
     refreshers: ['auth', 'pipeline'],
-    defaultValue,
     options: async ({ auth, pipeline }) => {
       if (!auth) return handleDropdownError('Please connect your account first');
-      if (!pipeline) return handleDropdownError('Please select a Pipeline first');
+      if (!pipeline) return handleDropdownError('Please select a pipeline first');
       try {
         const { accessToken, apiDomain } = getBiginConnection(auth);
         const response = await biginApiService.fetchLayouts(accessToken, apiDomain, 'Pipelines');
@@ -278,8 +390,8 @@ export const SubPipelineorStageDropdown = (
         if (!layout) return handleDropdownError('Pipeline not found');
         const field = findPipelineField({
           layout,
-          apiName: field_label === 'Stage' ? 'Stage' : 'Sub_Pipeline',
-          label: field_label,
+          apiName: fieldLabel === 'Stage' ? 'Stage' : 'Sub_Pipeline',
+          label: fieldLabel,
         });
         const values = toObjects(field?.['pick_list_values']);
         return {
@@ -287,7 +399,7 @@ export const SubPipelineorStageDropdown = (
           options: values.map((pl) => ({ label: str(pl['display_value']), value: str(pl['actual_value']) })),
         };
       } catch {
-        return handleDropdownError(`Failed to load ${field_label} values`);
+        return handleDropdownError(`Failed to load ${fieldLabel} values`);
       }
     },
   });
@@ -344,3 +456,18 @@ export const biginAiProps = {
       required: false,
     }),
 };
+
+function relatedRecordSource(type: unknown) {
+  switch (type) {
+    case 'Contacts':
+      return { module: 'Contacts', fields: 'First_Name,Last_Name', toLabel: contactLabel };
+    case 'Pipelines':
+      return { module: 'Pipelines', fields: 'Deal_Name', toLabel: (record: Record<string, unknown>) => str(record['Deal_Name']) };
+    case 'Companies':
+      return { module: 'Accounts', fields: 'Account_Name', toLabel: (record: Record<string, unknown>) => str(record['Account_Name']) };
+    default:
+      return undefined;
+  }
+}
+
+type BiginAuthValue = { access_token: string; data: Record<string, unknown> };
