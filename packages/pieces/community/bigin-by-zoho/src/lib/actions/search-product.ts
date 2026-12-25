@@ -9,25 +9,30 @@ export const searchProductRecord = createAction({
   name: 'searchProductRecord',
   classification: 'SEARCH',
   displayName: 'Search Product Record',
-  description: 'Searches products by name/code via criteria or word',
+  description: 'Searches products by name or code, or by a word in any field',
   audience: 'human',
   outputSchema: biginOutputSchemas.legacyProductSearch,
+  propertyGroups: [
+    { key: 'search', display: 'section', label: 'Search', icon: 'filter', props: ['mode', 'searchTerm'] },
+  ],
   aiMetadata: { description: 'Searches product records in Bigin CRM and returns matches. Choose between Criteria mode (matches Product Name or Product Code with equals or starts-with) and Word mode (a free-text word search across the module). Use to find a product by name or code before associating it with a deal. Idempotent: read-only, repeating the search returns the same matches.', idempotent: true },
   props: {
     mode: Property.StaticDropdown({
       displayName: 'Search Mode',
       required: true,
+      display: 'cards',
       defaultValue: 'criteria',
       options: {
         options: [
-          { label: 'Criteria (name/code)', value: 'criteria' },
-          { label: 'Word', value: 'word' },
+          { label: 'Name or Code', value: 'criteria', description: 'Starts with' },
+          { label: 'Word', value: 'word', description: 'Any field' },
         ],
       },
     }),
     searchTerm: Property.ShortText({
       displayName: 'Search Term',
-      description: 'Product name/code (criteria) or word',
+      description: 'Product name or code, or a word from any field',
+      placeholder: 'Annual plan',
       required: true,
     }),
   },

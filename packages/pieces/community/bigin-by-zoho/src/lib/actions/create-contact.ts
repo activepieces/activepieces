@@ -4,81 +4,85 @@ import { biginAuth } from '../auth';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { companyDropdown, tagsDropdown, usersDropdown } from '../common/props';
 import { biginApiService } from '../common/request';
-import { handleDropdownError } from '../common/helpers';
 
 export const createContact = createAction({
   auth: biginAuth,
   name: 'createContact',
   classification: 'WRITE',
   displayName: 'Create Contact',
-  description: 'Creates a Contact Record',
+  description: 'Creates a contact in Bigin',
   audience: 'human',
   outputSchema: biginOutputSchemas.legacyAckWithMessage,
+  propertyGroups: [
+    { key: 'contact', display: 'section', label: 'Contact', icon: 'user', props: ['firstName', 'lastName', 'title', 'email', 'mobile', 'emailOptOut'] },
+    { key: 'details', display: 'section', label: 'Details', icon: 'tag', props: ['accountName', 'owner', 'tag', 'description'] },
+    { key: 'address', display: 'section', label: 'Mailing Address', icon: 'location', props: ['mailingStreet', 'mailingCity', 'mailingState', 'mailingCountry', 'mailingZip'] },
+  ],
   aiMetadata: { description: 'Creates a new contact (person) record in Bigin CRM. Last name is required; optionally set email, mobile, title, owner, associated company, tags, mailing address, and description. Use to add a person to the CRM. Not idempotent: each call creates a new contact even with identical details, so search first to avoid duplicates.', idempotent: false },
   props: {
     firstName: Property.ShortText({
       displayName: 'First Name',
-      description: 'First name of the contact',
       required: false,
+      width: 'half',
     }),
     lastName: Property.ShortText({
       displayName: 'Last Name',
-      description: 'Last name of the contact',
       required: true,
+      width: 'half',
     }),
     title: Property.ShortText({
-      displayName: 'Title',
-      description: 'Job title of the contact',
+      displayName: 'Job Title',
+      placeholder: 'Marketing Manager',
       required: false,
     }),
     email: Property.ShortText({
       displayName: 'Email',
-      description: 'Email address of the contact',
+      placeholder: 'jane@example.com',
       required: false,
     }),
     mobile: Property.ShortText({
       displayName: 'Mobile',
-      description: 'Mobile phone number',
+      placeholder: '+1 555 0100',
       required: false,
     }),
     emailOptOut: Property.Checkbox({
       displayName: 'Email Opt Out',
-      description: 'Whether the contact has opted out of emails',
+      description: 'Turn on if the contact does not want emails',
       required: false,
       defaultValue: false,
     }),
-    owner: usersDropdown,
-    accountName: companyDropdown,
+    owner: usersDropdown(),
+    accountName: companyDropdown(),
     tag: tagsDropdown('Contacts'),
     description: Property.LongText({
       displayName: 'Description',
-      description: 'Provide additional descriptions or notes related to the contact',
       required: false,
     }),
     mailingStreet: Property.ShortText({
       displayName: 'Mailing Street',
-      description: 'Street address for mailing',
+      placeholder: '12 Main Street',
       required: false,
     }),
     mailingCity: Property.ShortText({
       displayName: 'Mailing City',
-      description: 'City for mailing address',
       required: false,
+      width: 'half',
     }),
     mailingState: Property.ShortText({
       displayName: 'Mailing State',
-      description: 'State for mailing address',
       required: false,
+      width: 'half',
     }),
     mailingCountry: Property.ShortText({
       displayName: 'Mailing Country',
-      description: 'Country for mailing address',
       required: false,
+      width: 'half',
     }),
     mailingZip: Property.ShortText({
       displayName: 'Mailing Zip',
-      description: 'ZIP/postal code',
+      description: 'ZIP or postal code',
       required: false,
+      width: 'half',
     }),
   },
   async run(context) {

@@ -2,116 +2,77 @@ import { assertWriteSucceeded } from '../common/request';
 import { biginOutputSchemas } from '../common/output-schemas';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { biginAuth } from '../auth';
-import { contactsDropdown, tagsDropdown, usersDropdown } from '../common/props';
+import { contactsDropdown, relatedRecordDropdown, tagsDropdown, usersDropdown } from '../common/props';
+import { activityProps } from '../common/activity-props';
 import { biginApiService } from '../common/request';
-import { formatCallDuration, formatDateTimeKeepOffset, formatDateTime, getSafeLabel, handleDropdownError } from '../common/helpers';
+import { formatCallDuration, formatDateTimeKeepOffset, formatDateTime } from '../common/helpers';
 
 export const createCall = createAction({
   auth: biginAuth,
   name: 'createCall',
   classification: 'WRITE',
   displayName: 'Create Call',
-  description: 'Creates a Call Log Entry Record',
+  description: 'Logs a finished call in Bigin',
   audience: 'human',
   outputSchema: biginOutputSchemas.legacyAckWithMessage,
+  propertyGroups: [
+    { key: 'call', display: 'section', label: 'Call', icon: 'text', props: ['callStartTime', 'callDuration', 'callType', 'subject', 'dialledNumber'] },
+    { key: 'people', display: 'section', label: 'People', icon: 'users', props: ['contactName', 'owner'] },
+    { key: 'related', display: 'section', label: 'Related Record', icon: 'file', props: ['relatedModule', 'relatedTo'] },
+    { key: 'notes', display: 'section', label: 'Notes', icon: 'type', props: ['callAgenda', 'description', 'tag'] },
+  ],
   aiMetadata: { description: 'Logs a call in Bigin CRM with a required start time, duration in minutes, and type (Outbound, Inbound, or Missed), plus optional subject, description, agenda, reminder, dialed number, owner, contact, and a related Pipeline or Company record. Use to record a completed phone interaction; the start time must be in the past. Not idempotent: each call creates a new call log entry.', idempotent: false },
   props: {
     callStartTime: Property.DateTime({
       displayName: 'Call Start Time',
-      description: 'Start time of the completed call in ISO8601 format. Must be in the past: Bigin rejects a future start time with a duration.',
+      description: 'Must be in the past, because this logs a finished call',
       required: true,
     }),
     callDuration: Property.Number({
-      displayName: 'Call Duration (minutes)',
-      description:
-        'Provide the duration of the call in minutes (numeric). For example, 30 for a 30-minute call.',
+      displayName: 'Call Duration',
+      description: 'Length of the call in minutes',
       required: true,
     }),
     callType: Property.StaticDropdown({
       displayName: 'Call Type',
-      description: 'Type of call',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { label: 'Outbound', value: 'Outbound' },
-          { label: 'Inbound', value: 'Inbound' },
-          { label: 'Missed', value: 'Missed' },
+          { label: 'Outbound', value: 'Outbound', description: 'You called' },
+          { label: 'Inbound', value: 'Inbound', description: 'They called' },
+          { label: 'Missed', value: 'Missed', description: 'Not answered' },
         ],
       },
     }),
-    owner: usersDropdown,
-    contactName: contactsDropdown,
+    owner: usersDropdown(),
+    contactName: contactsDropdown(),
     subject: Property.ShortText({
       displayName: 'Subject',
-      description: 'Subject of the call',
+      placeholder: 'Demo call',
       required: false,
     }),
     description: Property.LongText({
       displayName: 'Description',
-      description: 'Description or notes about the call',
       required: false,
     }),
     callAgenda: Property.LongText({
       displayName: 'Call Agenda',
-      description: 'Agenda or purpose of the call',
+      description: 'What the call was meant to cover',
       required: false,
     }),
     reminder: Property.DateTime({
       displayName: 'Reminder',
-      description: 'Reminder date and time for the call',
       required: false,
+      advanced: true,
     }),
     dialledNumber: Property.ShortText({
       displayName: 'Dialed Number',
-      description: 'Provide the number dialed for the call.',
+      placeholder: '+1 555 0100',
       required: false,
     }),
-    relatedModule: Property.StaticDropdown({
-      displayName: 'Related Module',
-      description: 'Select the type of entity the call is related to.',
-      required: false,
-      defaultValue: 'Pipelines',
-      options: {
-        options: [
-          { label: 'Pipelines', value: 'Pipelines' },
-          { label: 'Companies', value: 'Companies' },
-        ],
-      },
-    }),
-    relatedTo: Property.Dropdown({
-      auth: biginAuth,
-      displayName: 'Related To',
-      description: 'Select the specific record the call is related to.',
-      required: false,
-      refreshers: ['auth', 'relatedModule'],
-      options: async ({ auth, relatedModule }): Promise<any> => {
-        if (!auth) return handleDropdownError('Please connect first');
-        if (!relatedModule) return { options: [] };
-
-        const { access_token, data } = auth;
-        const api_domain = data['api_domain'];
-
-        const fetchMap: Record<string, () => Promise<any>> = {
-          Pipelines: () =>
-            biginApiService.fetchPipelinesRecords(access_token, api_domain),
-          Companies: () =>
-            biginApiService.fetchCompanies(access_token, api_domain),
-        };
-
-        const fetchFn = fetchMap[relatedModule as keyof typeof fetchMap];
-
-        const response = await fetchFn();
-
-        const records = response?.data || [];
-
-        return {
-          options: records.map((item: any) => ({
-            label: getSafeLabel(item),
-            value: item.id,
-          })),
-        };
-      },
-    }),
+    relatedModule: activityProps.relatedModule({ includeContacts: false, defaultValue: 'Pipelines' }),
+    relatedTo: relatedRecordDropdown(),
     tag: tagsDropdown('Calls'),
   },
   async run({ auth, propsValue }) {

@@ -9,25 +9,30 @@ export const searchCompanyRecord = createAction({
   name: 'searchCompanyRecord',
   classification: 'SEARCH',
   displayName: 'Search Company Record',
-  description: 'Searches companies by full name (criteria) or word',
+  description: 'Searches companies by name, or by a word in any field',
   audience: 'human',
   outputSchema: biginOutputSchemas.legacyCompanySearch,
+  propertyGroups: [
+    { key: 'search', display: 'section', label: 'Search', icon: 'filter', props: ['mode', 'companyName'] },
+  ],
   aiMetadata: { description: 'Searches company (account) records in Bigin CRM and returns matches. Choose between Criteria mode (matches the Account Name with equals or starts-with) and Word mode (a free-text word search across the module). Use to find a company by name before referencing or updating it. Idempotent: read-only, repeating the search returns the same matches.', idempotent: true },
   props: {
     mode: Property.StaticDropdown({
       displayName: 'Search Mode',
       required: true,
+      display: 'cards',
       defaultValue: 'criteria',
       options: {
         options: [
-          { label: 'Criteria (full name)', value: 'criteria' },
-          { label: 'Word', value: 'word' },
+          { label: 'Name', value: 'criteria', description: 'Starts with' },
+          { label: 'Word', value: 'word', description: 'Any field' },
         ],
       },
     }),
     companyName: Property.ShortText({
       displayName: 'Search Term',
-      description: 'Company full name (criteria) or word',
+      description: 'Company name, or a word from any field',
+      placeholder: 'Acme',
       required: true,
     }),
   },

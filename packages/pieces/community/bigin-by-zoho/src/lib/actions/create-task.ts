@@ -1,272 +1,93 @@
 import { assertWriteSucceeded } from '../common/request';
 import { biginOutputSchemas } from '../common/output-schemas';
 import { biginAuth } from '../auth';
-import { createAction, Property } from '@activepieces/pieces-framework';
-import { tagsDropdown, usersDropdown } from '../common/props';
-import { API_ENDPOINTS } from '../common/constants';
-import { formatDateOnly, formatDateTime, getSafeLabel, handleDropdownError } from '../common/helpers';
+import { createAction, InputPropertyMap, Property } from '@activepieces/pieces-framework';
+import { isRecordId, relatedRecordDropdown, tagsDropdown, usersDropdown } from '../common/props';
+import { activityProps } from '../common/activity-props';
 import { biginApiService } from '../common/request';
+import { formatDateOnly, formatDateTime } from '../common/helpers';
 
 export const createTask = createAction({
   auth: biginAuth,
   name: 'createTask',
   classification: 'WRITE',
   displayName: 'Create Task',
-  description: 'Creates a new Task',
+  description: 'Creates a task in Bigin',
   audience: 'human',
   outputSchema: biginOutputSchemas.legacyAckRaw,
+  propertyGroups: [
+    { key: 'task', display: 'section', label: 'Task', icon: 'text', props: ['subject', 'dueDate', 'priority', 'status', 'owner'] },
+    { key: 'repeat', display: 'section', label: 'Repeat and Reminders', icon: 'sliders', props: ['enableRecurring', 'recurringInfo', 'enableReminder', 'reminderInfo'] },
+    { key: 'related', display: 'section', label: 'Related Record', icon: 'file', props: ['relatedModule', 'relatedTo'] },
+    { key: 'details', display: 'section', label: 'Details', icon: 'type', props: ['description', 'tag'] },
+  ],
   aiMetadata: { description: 'Creates a new task in Bigin CRM with a subject plus optional due date, owner, priority, status, description, and tags. Supports optional recurrence (daily/weekly/monthly/yearly RRULE) and reminders, and can be linked to a related Contact, Pipeline, or Company record. Use to schedule follow-up work. Not idempotent: each call creates a new task.', idempotent: false },
   props: {
     subject: Property.ShortText({
       displayName: 'Subject',
-      description: 'Provide the subject or title of the task',
+      placeholder: 'Send the proposal',
       required: true,
     }),
-    owner: usersDropdown,
+    owner: usersDropdown(),
     dueDate: Property.DateTime({
       displayName: 'Due Date',
-      description: 'Provide the due date of the task (YYYY-MM-DD format)',
+      description: 'Only the date is used',
       required: false,
     }),
     enableRecurring: Property.Checkbox({
       displayName: 'Make Task Recurring',
-      description: 'make this task recurring',
+      description: 'Creates a series instead of a single task. Needs a Due Date',
       required: false,
     }),
     recurringInfo: Property.DynamicProperties({
       auth: biginAuth,
       displayName: 'Recurring Info',
-      description:
-        'Please note: Due Date must be set above for recurring tasks',
       refreshers: ['enableRecurring'],
       required: false,
-      props: (propsValue, ctx): any => {
-        if (propsValue['enableRecurring']) {
-          return {
-            freq: Property.StaticDropdown({
-              displayName: 'Frequency',
-              required: true,
-              options: {
-                options: [
-                  { label: 'Daily', value: 'DAILY' },
-                  { label: 'Weekly', value: 'WEEKLY' },
-                  { label: 'Monthly', value: 'MONTHLY' },
-                  { label: 'Yearly', value: 'YEARLY' },
-                ],
-              },
-            }),
-            interval: Property.Number({
-              displayName: 'Interval',
-              required: true,
-              description:
-                'Indicates the time gap between each event. The INTERVAL value range from 1 to 99. For example, an INTERVAL of 2 for a WEEKLY recurring event means that there will be a two-week gap between each event.',
-              defaultValue: 1,
-            }),
-            count: Property.Number({
-              displayName: 'Count',
-              required: true,
-              defaultValue: 1,
-              description:
-                'Indicates the number of events you want to create. THE COUNT value range from 1 to 99. For example, a COUNT of 3 creates three individual events.',
-            }),
-            byday: Property.StaticDropdown({
-              displayName: 'By Day',
-              required: false,
-              description:
-                'Indicates the day of the week the event repeats. The possible values are SU, MO, TU, WE, TH, FR, or SA. This is applicable only for weekly, and monthly events.',
-              options: {
-                options: [
-                  { label: 'Sunday', value: 'SU' },
-                  { label: 'Monday', value: 'MO' },
-                  { label: 'Tuesday', value: 'TU' },
-                  { label: 'Wednesday', value: 'WE' },
-                  { label: 'Thursday', value: 'TH' },
-                  { label: 'Friday', value: 'FR' },
-                  { label: 'Saturday', value: 'SA' },
-                ],
-              },
-            }),
-            bymonthday: Property.Number({
-              displayName: 'By Month Day',
-              required: false,
-              description:
-                ' Indicates the day of the month the event repeats. The BYMONTHDAY value range from 1 to 31. This is applicable only for weekly and monthly events.',
-            }),
-            bysetpos: Property.StaticDropdown({
-              displayName: 'By Set Position',
-              required: false,
-              description:
-                'Indicates the week of the month the event repeats. The possible values are 1 for the first week of the month, 2 for the second week of the month, 3 the for third week of the month, 4 for the fourth week of the month, or -1 for the last week of the month. This is applicable only for weekly and monthly events.',
-              options: {
-                options: [
-                  { label: 'First Week of the Month', value: '1' },
-                  { label: 'Second Week of the Month', value: '2' },
-                  { label: 'Third Week of the Month', value: '3' },
-                  { label: 'Fourth Week of the Month', value: '4' },
-                  { label: 'Last Week of the Month', value: '-1' },
-                ],
-              },
-            }),
-            until: Property.ShortText({
-              displayName: 'Until (YYYY-MM-DD)',
-              description: 'Date the recurrence ends. Format: YYYY-MM-DD',
-              required: false,
-            }),
-          };
-        } else {
-          return {};
-        }
-      },
+      props: async ({ enableRecurring }): Promise<InputPropertyMap> =>
+        enableRecurring ? activityProps.recurrence({ kind: 'task' }) : {},
     }),
     enableReminder: Property.Checkbox({
       displayName: 'Enable Reminder',
-      description: 'Enable reminder for this task',
       required: false,
     }),
     reminderInfo: Property.DynamicProperties({
-      displayName: 'Reminder Information',
       auth: biginAuth,
+      displayName: 'Reminder Information',
       refreshers: ['enableReminder'],
       required: false,
-      props: (propsValue, ctx): any => {
-        if (propsValue['enableReminder']) {
-          return {
-            reminderAction: Property.StaticDropdown({
-              displayName: 'Reminder Action',
-              description: 'How the reminder should be shown',
-              required: false,
-              options: {
-                options: [
-                  { label: 'Email', value: 'EMAIL' },
-                  { label: 'Popup', value: 'POPUP' },
-                  { label: 'Email and Popup', value: 'EMAILANDPOPUP' },
-                ],
-              },
-            }),
-            reminderType: Property.StaticDropdown({
-              displayName: 'Reminder Type',
-              description: 'When to trigger the reminder',
-              required: false,
-              options: {
-                options: [
-                  { label: 'Specific Date & Time', value: 'datetime' },
-                  { label: 'Days Before', value: 'days_before' },
-                  { label: 'Weeks Before', value: 'weeks_before' },
-                ],
-              },
-            }),
-            reminderDateTime: Property.DateTime({
-              displayName: 'Reminder Date & Time',
-              description:
-                'Specific date and time for reminder (for non-recurring tasks)',
-              required: false,
-            }),
-            reminderDaysBefore: Property.Number({
-              displayName: 'Days Before',
-              description: 'Number of days before the task to send reminder',
-              required: false,
-              defaultValue: 1,
-            }),
-            reminderWeeksBefore: Property.Number({
-              displayName: 'Weeks Before',
-              description: 'Number of weeks before the task to send reminder',
-              required: false,
-              defaultValue: 1,
-            }),
-            reminderTime: Property.ShortText({
-              displayName: 'Reminder Time',
-              description:
-                'Time for reminder in HH:MM format (24-hour, for recurring tasks)',
-              required: false,
-            }),
-          };
-        } else {
-          return {};
-        }
-      },
+      props: async ({ enableReminder }): Promise<InputPropertyMap> =>
+        enableReminder ? activityProps.taskReminder() : {},
     }),
-    relatedModule: Property.StaticDropdown({
-      displayName: 'Related Module',
-      description:
-        'Select the type of entity the task is related to. Options: Contacts, Pipelines, Companies.',
-      required: false,
-      defaultValue: 'Contacts',
-      options: {
-        options: [
-          { label: 'Contacts', value: 'Contacts' },
-          { label: 'Pipelines', value: 'Pipelines' },
-          { label: 'Companies', value: 'Companies' },
-        ],
-      },
-    }),
-    relatedTo: Property.Dropdown({
-      auth: biginAuth,
-      displayName: 'Related To',
-      description: 'Select the specific record the task is related to.',
-      required: false,
-      refreshers: ['auth', 'relatedModule'],
-      defaultValue: {},
-      options: async ({ auth, relatedModule }): Promise<any> => {
-        if (!auth) return handleDropdownError('Please connect first');
-        if (!relatedModule) return { options: [] };
-
-        const { access_token, data } = auth;
-        const api_domain = data['api_domain'];
-
-        const fetchMap: Record<string, () => Promise<any>> = {
-          Contacts: () =>
-            biginApiService.fetchContacts(access_token, api_domain),
-          Pipelines: () =>
-            biginApiService.fetchPipelinesRecords(access_token, api_domain),
-          Companies: () =>
-            biginApiService.fetchCompanies(access_token, api_domain),
-        };
-
-        const fetchFn = fetchMap[relatedModule as keyof typeof fetchMap];
-
-        const response = await fetchFn();
-
-        const records = response?.data || [];
-
-        return {
-          options: records.map((item: any) => ({
-            label: getSafeLabel(item),
-            value: item.id,
-          })),
-        };
-      },
-    }),
+    relatedModule: activityProps.relatedModule({ includeContacts: true, defaultValue: 'Contacts' }),
+    relatedTo: relatedRecordDropdown(),
     description: Property.LongText({
       displayName: 'Description',
-      description:
-        'Provide additional descriptions or notes related to the task',
       required: false,
     }),
     priority: Property.StaticDropdown({
       displayName: 'Priority',
-      description: 'Provide the priority level of the task',
       required: false,
       options: {
         options: [
+          { label: 'Highest', value: 'Highest' },
           { label: 'High', value: 'High' },
           { label: 'Normal', value: 'Normal' },
           { label: 'Low', value: 'Low' },
           { label: 'Lowest', value: 'Lowest' },
-          { label: 'Highest', value: 'Highest' },
         ],
       },
     }),
     status: Property.StaticDropdown({
       displayName: 'Status',
-      description: 'Provide the current status of the task.',
       required: false,
       options: {
         options: [
-          { label: 'In Progress', value: 'In Progress' },
-          { label: 'Completed', value: 'Completed' },
-          { label: 'Deferred', value: 'Deferred' },
-          { label: 'Waiting for input', value: 'Waiting on someone else' },
           { label: 'Not Started', value: 'Not Started' },
+          { label: 'In Progress', value: 'In Progress' },
+          { label: 'Waiting for input', value: 'Waiting on someone else' },
+          { label: 'Deferred', value: 'Deferred' },
+          { label: 'Completed', value: 'Completed' },
         ],
       },
     }),
@@ -298,7 +119,7 @@ export const createTask = createAction({
       }
       rruleParts.push(`FREQ=${recurringInfo.freq}`);
 
-      if (recurringInfo.interval !== undefined) {
+      if (!['', null, undefined].includes(recurringInfo.interval)) {
         const interval = Number(recurringInfo.interval);
         if (Number.isNaN(interval) || interval < 1 || interval > 99) {
           throw new Error('Interval must be a number between 1 and 99');
@@ -306,7 +127,7 @@ export const createTask = createAction({
         rruleParts.push(`INTERVAL=${recurringInfo.interval}`);
       }
 
-      if (recurringInfo.count !== undefined) {
+      if (!['', null, undefined].includes(recurringInfo.count)) {
         const count = Number(recurringInfo.count);
         if (Number.isNaN(count) || count < 1 || count > 99) {
           throw new Error('Count must be a number between 1 and 99');
@@ -318,7 +139,7 @@ export const createTask = createAction({
         rruleParts.push(`BYDAY=${recurringInfo.byday}`);
       }
 
-      if (recurringInfo.bymonthday !== undefined) {
+      if (!['', null, undefined].includes(recurringInfo.bymonthday)) {
         const bymonthday = Number(recurringInfo.bymonthday);
         if (Number.isNaN(bymonthday) || bymonthday < 1 || bymonthday > 31) {
           throw new Error('BYMONTHDAY must be a number between 1 and 31');
@@ -373,7 +194,7 @@ export const createTask = createAction({
       };
     }
 
-    if (propsValue.relatedTo && propsValue.relatedModule) {
+    if (isRecordId(propsValue.relatedTo) && propsValue.relatedModule) {
       const relatedModuleMap = {
         Contacts: 'Contacts',
         Pipelines: 'Deals',

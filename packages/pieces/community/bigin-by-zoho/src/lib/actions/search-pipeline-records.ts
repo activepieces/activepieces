@@ -9,25 +9,30 @@ export const searchPipelineRecord = createAction({
   name: 'searchPipelineRecord',
   classification: 'SEARCH',
   displayName: 'Search Pipeline Record',
-  description: 'Searches deals by name via criteria or word',
+  description: 'Searches deals by name, or by a word in any field',
   audience: 'human',
   outputSchema: biginOutputSchemas.legacyDealSearch,
+  propertyGroups: [
+    { key: 'search', display: 'section', label: 'Search', icon: 'filter', props: ['mode', 'dealName'] },
+  ],
   aiMetadata: { description: 'Searches pipeline records (deals) in Bigin CRM and returns matches. Choose between Criteria mode (matches the Deal Name with equals or starts-with) and Word mode (a free-text word search across the module). Use to find a deal by name before referencing or updating it. Idempotent: read-only, repeating the search returns the same matches.', idempotent: true },
   props: {
     mode: Property.StaticDropdown({
       displayName: 'Search Mode',
       required: true,
+      display: 'cards',
       defaultValue: 'criteria',
       options: {
         options: [
-          { label: 'Criteria (Deal Name)', value: 'criteria' },
-          { label: 'Word', value: 'word' },
+          { label: 'Name', value: 'criteria', description: 'Starts with' },
+          { label: 'Word', value: 'word', description: 'Any field' },
         ],
       },
     }),
     dealName: Property.ShortText({
       displayName: 'Search Term',
-      description: 'Deal Name (criteria) or word',
+      description: 'Deal name, or a word from any field',
+      placeholder: 'Website redesign',
       required: true,
     }),
   },
