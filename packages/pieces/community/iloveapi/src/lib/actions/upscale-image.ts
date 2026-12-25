@@ -26,11 +26,12 @@ export const upscaleImageAction = createAction({
       displayName: 'Scale',
       required: true,
       defaultValue: 2,
+      display: 'cards',
       options: {
         disabled: false,
         options: [
-          { label: '2x', value: 2 },
-          { label: '4x', value: 4 },
+          { label: '2x', value: 2, description: 'Double size' },
+          { label: '4x', value: 4, description: 'Four times' },
         ],
       },
     }),

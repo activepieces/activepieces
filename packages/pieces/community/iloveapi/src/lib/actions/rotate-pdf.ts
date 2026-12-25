@@ -26,12 +26,13 @@ export const rotatePdfAction = createAction({
       displayName: 'Rotation',
       required: true,
       defaultValue: 90,
+      display: 'cards',
       options: {
         disabled: false,
         options: [
-          { label: '90° clockwise', value: 90 },
-          { label: '180°', value: 180 },
-          { label: '270° (90° counter-clockwise)', value: 270 },
+          { label: '90° right', value: 90, description: 'Clockwise' },
+          { label: '180°', value: 180, description: 'Upside down' },
+          { label: '90° left', value: 270, description: 'Counter-clockwise' },
         ],
       },
     }),
