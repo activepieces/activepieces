@@ -1,4 +1,4 @@
-import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
+import { createAction, isNil, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { httpClient, HttpMethod } from '@activepieces/pieces-common';
 import { freshdeskAuth } from '../..';
 
@@ -119,15 +119,15 @@ export const getContacts = createAction({
     // not needed for gettickets ?${queryParams.toString()}
     const queryParams = new URLSearchParams();
     if (
-      context.propsValue.filter_type?.valueOf != null &&
-      context.propsValue.filter_value?.valueOf != null
+      context.propsValue.filter_type &&
+      !isNil(context.propsValue.filter_value)
     ) {
       queryParams.append(
         context.propsValue.filter_type?.toString(),
         context.propsValue.filter_value || ''
       );
     }
-    if (context.propsValue.filter_status?.valueOf != null) {
+    if (context.propsValue.filter_status) {
       queryParams.append('state', context.propsValue.filter_status || '');
     }
     if (context.propsValue.per_page != 0) {
