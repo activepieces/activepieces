@@ -1,4 +1,4 @@
-import { createPiece, PieceAuth } from '@activepieces/pieces-framework';
+import { createPiece } from '@activepieces/pieces-framework';
 import { googleChatApiAuth } from './lib/common/constants';
 import { newMessage } from './lib/triggers/new-message';
 import { newMention } from './lib/triggers/new-mention';
@@ -13,7 +13,7 @@ import { PieceCategory } from '@activepieces/pieces-framework';
 export const googlechat = createPiece({
   displayName: 'Google Chat',
   auth: googleChatApiAuth,
-  minimumSupportedRelease: '0.36.1',
+  minimumSupportedRelease: '0.88.2',
   description: 'Google Chat is a messaging app that allows you to send and receive messages, create spaces, and more.',
   logoUrl: 'https://cdn.activepieces.com/pieces/googlechat.png',
   categories: [PieceCategory.COMMUNICATION],

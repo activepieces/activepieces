@@ -9,26 +9,36 @@ export const searchMessages = createAction({
   name: 'searchMessages',
   classification: 'SEARCH',
   displayName: 'Search Messages',
-  description: 'Search within Chat for messages matching keywords or filters.',
+  description: 'Find messages in a space that contain a keyword.',
   audience: 'both',
   aiMetadata: {
-    description: 'Lists recent messages in a given Google Chat space and returns those whose text contains the supplied keyword (case-insensitive substring match), capped by an optional result limit. Use to find messages mentioning a term within one space; note it scans only the latest messages fetched, not the full space history. Read-only and idempotent.',
+    description: 'Reads the oldest messages in a given Google Chat space and returns those whose text contains the supplied keyword (case-insensitive substring match), with an optional limit on how many messages are read. Use to find messages mentioning a term within one space; note it scans only the oldest messages, up to that limit, not the full space history. Read-only and idempotent.',
     idempotent: true,
   },
   props: {
     spaceId: allSpacesDropdown({ refreshers: ['auth'], required: true }),
     keyword: Property.ShortText({
       displayName: 'Keyword',
-      description: 'Search for messages containing this text',
+      description: 'At least 2 characters. Capital letters do not matter.',
+      placeholder: 'invoice',
       required: true,
     }),
     limit: Property.Number({
-      displayName: 'Max Results',
-      description: 'Maximum number of messages to return',
+      displayName: 'Messages to Check',
+      description: 'How many messages to look through, oldest first. Up to 1,000.',
       required: false,
       defaultValue: 50,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'search',
+      display: 'section',
+      label: 'Search',
+      icon: 'filter',
+      props: ['spaceId', 'keyword', 'limit'],
+    },
+  ],
   async run({ auth, propsValue }) {
     await propsValidation.validateZod(propsValue, googleChatCommon.searchMessagesSchema);
 

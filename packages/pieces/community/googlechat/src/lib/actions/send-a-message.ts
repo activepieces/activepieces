@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { propsValidation } from '@activepieces/pieces-common';
 import { googleChatApiAuth, googleChatCommon } from '../common';
-import { allSpacesDropdown, spacesDropdown, peoplesDropdown, threadsDropdown } from '../common/props';
+import { allSpacesDropdown, peoplesDropdown, threadsDropdown } from '../common/props';
 import { googleChatAPIService } from '../common/requests';
 
 export const sendAMessage = createAction({
@@ -12,20 +12,21 @@ export const sendAMessage = createAction({
   description: 'Send a message to a space or direct conversation.',
   audience: 'both',
   aiMetadata: {
-    description: 'Posts a new message to a Google Chat space or direct conversation. Reply within a thread by supplying a thread, or send to a specific person privately by enabling the private option and naming the viewer. Use to push a notification or chat reply. Each call posts a new message; supply a custom message ID to deduplicate retries, otherwise repeated calls create duplicates.',
+    description: 'Posts a new message to a Google Chat space or direct conversation. Reply within a thread by supplying a thread. Sending to a specific person privately is not available with this connection, because Google requires app authentication. Use to push a notification or chat reply. Each call posts a new message, so repeated calls create duplicates; a custom message ID must be new for each message because a repeated ID fails.',
     idempotent: false,
   },
   props: {
     spaceId: allSpacesDropdown({ refreshers: ['auth'], required: true }),
     text: Property.LongText({
       displayName: 'Message',
-      description: 'The message content to send. Supports basic formatting like *bold*, _italic_, and @mentions.',
+      description: 'Format with *bold* and _italic_. Mention someone with <users/ID>.',
+      placeholder: 'Hi team, the weekly report is ready.',
       required: true,
     }),
     thread: threadsDropdown({ refreshers: ['auth', 'spaceId'], required: false }),
     messageReplyOption: Property.StaticDropdown({
       displayName: 'Reply Behavior',
-      description: 'How to handle replies when thread ID is provided.',
+      description: 'Only used when a thread is picked. Empty: reply or start new thread.',
       required: false,
       options: {
         options: [
@@ -42,59 +43,41 @@ export const sendAMessage = createAction({
     }),
     customMessageId: Property.ShortText({
       displayName: 'Custom Message ID',
-      description: 'Optional unique ID for this message (auto-generated if empty). Useful for deduplication.',
+      description: 'Must be new for every message; a repeated ID fails. Use a-z, 0-9, -.',
+      placeholder: 'order-1042',
       required: false,
+      advanced: true,
     }),
     isPrivate: Property.Checkbox({
       displayName: 'Send as Private Message',
-      description: 'Send this message privately to a specific user. Requires app authentication.',
+      description: 'Google rejects this here. No recipient: the whole space sees it.',
       required: false,
+      advanced: true,
     }),
-    privateMessageViewer: Property.Dropdown({
-      displayName: 'Private Message Recipient',
-      description: 'Select the user who can view this private message.',
-      required: false,
+    privateMessageViewer: peoplesDropdown({
       refreshers: ['auth'],
-      auth: googleChatApiAuth,
-      async options({ auth }) {
-        if (!auth) {
-          return {
-            disabled: true,
-            placeholder: 'Connect your Google account first',
-            options: [],
-          };
-        }
-
-        try {
-          const members = await googleChatAPIService.fetchPeople(
-            auth.access_token
-          );
-
-          return {
-            options: members
-              .map((member: any) => {
-                const nameObj =
-                  member.names?.find((n: any) => n.metadata.primary) ||
-                  member.names?.[0];
-                if (!nameObj) return null;
-
-                return {
-                  label: nameObj.displayName,
-                  value: member.resourceName,
-                };
-              })
-              .filter(Boolean),
-          };
-        } catch (e) {
-          console.error('Failed to fetch people', e);
-          return {
-            options: [],
-            placeholder: 'Unable to load people',
-          };
-        }
-      },
+      displayName: 'Private Message Recipient',
+      description: 'Used with a private message. Empty: everyone sees it.',
+      required: false,
+      advanced: true,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'message',
+      display: 'section',
+      label: 'New message',
+      icon: 'send',
+      props: ['spaceId', 'text'],
+    },
+    {
+      key: 'reply',
+      display: 'section',
+      label: 'Reply in a thread',
+      icon: 'reply',
+      props: ['thread', 'messageReplyOption'],
+    },
+  ],
   async run({ auth, propsValue }) {
     await propsValidation.validateZod(propsValue, googleChatCommon.sendMessageSchema);
 

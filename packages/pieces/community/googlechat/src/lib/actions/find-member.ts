@@ -19,10 +19,20 @@ export const findMember = createAction({
     spaceId: spacesDropdown({ refreshers: ['auth'], required: true }),
     email: Property.ShortText({
       displayName: 'Member Email',
-      description: 'The email address of the member to find',
+      description: 'Must be in your Google Workspace directory.',
+      placeholder: 'jane@example.com',
       required: true,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'member',
+      display: 'section',
+      label: 'Member to find',
+      icon: 'user',
+      props: ['spaceId', 'email'],
+    },
+  ],
   async run({ auth, propsValue }) {
     await propsValidation.validateZod(propsValue, googleChatCommon.findMemberSchema);
 
@@ -34,15 +44,15 @@ export const findMember = createAction({
         accessToken
       );
 
-      const person = people.find((p: any) =>
-        p?.emailAddresses?.some(
-          (e: any) => e.value.toLowerCase() === email.toLowerCase()
+      const person = people.find((p) =>
+        p.emailAddresses?.some(
+          (e) => e.value?.toLowerCase() === email.toLowerCase()
         )
       );
 
-      if (!person) return { error: `No user found with email ${email}` };
+      if (!person?.resourceName) return { error: `No user found with email ${email}` };
 
-      const spaceMemberId = (person.resourceName as string).replace('people', 'users');
+      const spaceMemberId = person.resourceName.replace('people', 'users');
 
       const spaceMembers = await googleChatAPIService.fetchSpaceMembers(
         accessToken,
@@ -50,7 +60,7 @@ export const findMember = createAction({
       );
 
       const matchingMember = spaceMembers.find(
-        (m: any) => m.member?.name === spaceMemberId
+        (m) => m.member?.name === spaceMemberId
       );
 
       if (!matchingMember) return {

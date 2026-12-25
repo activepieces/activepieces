@@ -1,7 +1,11 @@
 import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
 import { propsValidation } from '@activepieces/pieces-common';
 import { googleChatApiAuth, googleChatCommon } from '../common';
-import { projectsDropdown, spacesDropdown } from '../common/props';
+import {
+  projectsDropdown,
+  spacesDropdown,
+  triggerLimitsNotice,
+} from '../common/props';
 import { googleChatAPIService } from '../common/requests';
 
 export const newMessage = createTrigger({
@@ -14,9 +18,26 @@ export const newMessage = createTrigger({
     description: 'Fires when a new message is posted in Google Chat, delivered via a Pub/Sub webhook subscription. Scope it to a single space, or leave the space unset to listen across all spaces the app can access.',
   },
   props: {
+    notice: triggerLimitsNotice,
     projectId: projectsDropdown(['auth']),
     spaceId: spacesDropdown({ refreshers: ['auth'] }),
   },
+  propertyGroups: [
+    {
+      key: 'project',
+      display: 'section',
+      label: 'Google Cloud',
+      icon: 'sliders',
+      props: ['notice', 'projectId'],
+    },
+    {
+      key: 'watch',
+      display: 'section',
+      label: 'What to watch',
+      icon: 'filter',
+      props: ['spaceId'],
+    },
+  ],
   sampleData: {},
   type: TriggerStrategy.WEBHOOK,
   async onEnable({ auth, propsValue, webhookUrl, store }) {
