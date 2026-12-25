@@ -59,7 +59,7 @@ export const twitch = createPiece({
   auth: twitchAuth,
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/twitch.png',
-  authors: ['arinmakk', 'sanket-a11y', 'OdaiAhmed99'],
+  authors: ['arinmakk', 'sanket-a11y', 'OdaiAhmed99', 'Talaljaber'],
   description:
     "Twitch is the world's leading live streaming platform for gamers and the things we love!",
   actions: [
