@@ -40,6 +40,23 @@ const qualifiedName = (table: PostgresTable): string => format('%I.%I', table.ta
 
 const quoteIdentifier = (name: string): string => name === '*' ? name : format.ident(name);
 
+const namedColumns = (values: Record<string, unknown>): string[] => {
+    const columns = Object.keys(values).filter((column) => column.trim() !== '');
+    if (columns.length === 0) {
+        throw new Error('Values must contain at least one column.');
+    }
+    return columns;
+}
+
+const jsonListBinder = async ({ client, relation }: { client: Client, relation: string }): Promise<(param: { column: string, value: unknown }) => unknown> => {
+    const result = await client.query<{ name: string }>(
+        `SELECT a.attname AS name FROM pg_attribute a JOIN pg_type t ON t.oid = a.atttypid WHERE a.attrelid = to_regclass($1) AND a.attnum > 0 AND NOT a.attisdropped AND (CASE WHEN t.typtype = 'd' THEN t.typbasetype ELSE t.oid END) IN ('json'::regtype, 'jsonb'::regtype)`,
+        [relation]
+    );
+    const jsonColumns = new Set(result.rows.map((row) => row.name));
+    return ({ column, value }) => jsonColumns.has(column) && Array.isArray(value) ? JSON.stringify(value) : value;
+}
+
 export { pgClient };
 
 export const warningMarkdown = Property.MarkDown({
@@ -163,6 +180,8 @@ export const postgresUtils = {
     isPostgresTable,
     qualifiedName,
     quoteIdentifier,
+    namedColumns,
+    jsonListBinder,
 };
 
 export type PostgresTable = {
