@@ -8,6 +8,7 @@ import { deleteChatMessageAction } from './lib/actions/delete-chat-message';
 import { findChannelAction } from './lib/actions/find-channel';
 import { findTeamMemberAction } from './lib/actions/find-team-member';
 import { getChannelMessageAction } from './lib/actions/get-channel-message';
+import { listChannelMessagesAction } from './lib/actions/list-channel-messages';
 import { getChatMessageAction } from './lib/actions/get-chat-message';
 import { getMeetingTranscriptAction } from './lib/actions/get-meeting-transcript';
 import { getMeetingRecordingAction } from './lib/actions/get-meeting-recording';
@@ -32,7 +33,7 @@ export const microsoftTeams = createPiece({
     PieceCategory.BUSINESS_INTELLIGENCE,
     PieceCategory.COMMUNICATION,
   ],
-  authors: ['kishanprmr'],
+  authors: ['kishanprmr', 'rekttobi'],
   actions: [
     createChannelAction,
     sendChannelMessageAction,
@@ -43,6 +44,7 @@ export const microsoftTeams = createPiece({
     getChatMessageAction,
     deleteChatMessageAction,
     getChannelMessageAction,
+    listChannelMessagesAction,
     findChannelAction,
     findTeamMemberAction,
     getMeetingTranscriptAction,
