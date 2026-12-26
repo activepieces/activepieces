@@ -1266,6 +1266,18 @@
         "vitest": "5.0.5",
       },
     },
+    "packages/pieces/community/billionverify": {
+      "name": "@activepieces/piece-billionverify",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/pieces/community/billplz": {
       "name": "@activepieces/piece-billplz",
       "version": "0.0.12",
@@ -11846,6 +11858,8 @@
     "@activepieces/piece-bigin-by-zoho": ["@activepieces/piece-bigin-by-zoho@workspace:packages/pieces/community/bigin-by-zoho"],
 
     "@activepieces/piece-bika": ["@activepieces/piece-bika@workspace:packages/pieces/community/bika"],
+
+    "@activepieces/piece-billionverify": ["@activepieces/piece-billionverify@workspace:packages/pieces/community/billionverify"],
 
     "@activepieces/piece-billplz": ["@activepieces/piece-billplz@workspace:packages/pieces/community/billplz"],
 
