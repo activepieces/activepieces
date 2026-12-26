@@ -20,7 +20,8 @@ export const getImageAction = createAction({
   props: {
     image_uid: Property.ShortText({
       displayName: 'Image ID',
-      description: 'The image UID returned by Create Image.',
+      description: 'The uid returned by a Create Image step.',
+      placeholder: 'kG39R5XbvPQpLENKBWJj',
       required: true,
     }),
   },
