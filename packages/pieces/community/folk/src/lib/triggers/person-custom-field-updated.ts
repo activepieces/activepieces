@@ -1,4 +1,4 @@
-import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
+import { createTrigger, MarkdownVariant, Property, TriggerStrategy } from '@activepieces/pieces-framework';
 import { folkAuth } from '../common/auth';
 import { folkWebhook } from '../common/webhook';
 import { folkOutputSchemas } from '../output-schemas';
@@ -13,7 +13,12 @@ export const personCustomFieldUpdated = createTrigger({
   aiMetadata: {
     description: "Fires when a person's group memberships change in the connected Folk workspace (added to or removed from groups). The event payload carries the person ID and the list of group additions and removals. Deliveries are signature-checked and retried deliveries are de-duplicated.",
   },
-  props: {},
+  props: {
+    eventInfo: Property.MarkDown({
+      value: 'This event has the person ID and what changed. Add a **Get Person** step after it to get the full record.',
+      variant: MarkdownVariant.INFO,
+    }),
+  },
   sampleData: {
     id: 'evt_6004f2ef-dcc3-4c56-a704-9326730ad100',
     type: 'person.groups_updated',

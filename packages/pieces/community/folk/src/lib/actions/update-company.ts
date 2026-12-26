@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { folkAuth } from '../common/auth';
 import { folkOutputSchemas } from '../output-schemas';
 import { HttpMethod } from '@activepieces/pieces-common';
@@ -18,68 +18,59 @@ export const updateCompany = createAction({
     description: 'Updates fields on an existing Folk company identified by its company ID; only the fields you supply are changed. Use when you already know the target company ID (look it up first with Find Company or Get Company). Not idempotent in general: re-running mutates the record on each call and supplied arrays such as emails or groups replace prior values, so resubmitting the same input is not guaranteed to be a no-op.',
     idempotent: false,
   },
+  propertyGroups: [
+    {
+      key: 'record',
+      label: 'Company to Update',
+      icon: 'users',
+      display: 'section',
+      props: ['companyId'],
+    },
+    {
+      key: 'changes',
+      label: 'Changes',
+      icon: 'text',
+      display: 'section',
+      props: ['changesInfo', 'name', 'industry', 'description', 'groupId'],
+    },
+    {
+      key: 'contact',
+      label: 'Contact Details',
+      icon: 'inbox',
+      display: 'section',
+      props: ['listsWarning', 'emails', 'phones', 'urls', 'addresses'],
+    },
+  ],
   props: {
     companyId: folkProps.company_id(true),
+    changesInfo: Property.MarkDown({
+      value: 'Empty fields keep their current value.',
+      variant: MarkdownVariant.INFO,
+    }),
     name: Property.ShortText({
       displayName: 'Company Name',
-      description: 'The name of the company',
       required: false,
-    }),
-    description: Property.LongText({
-      displayName: 'Description',
-      description: 'A short description of the company',
-      required: false,
+      placeholder: 'e.g. Acme Inc.',
     }),
     industry: Property.ShortText({
       displayName: 'Industry',
-      description: 'The industry the company operates in',
       required: false,
+      placeholder: 'e.g. Software',
     }),
-    addresses: Property.Array({
-      displayName: 'Addresses',
-      description: 'Physical addresses for the company. The first address is primary.',
+    description: Property.LongText({
+      displayName: 'Description',
       required: false,
-      properties: {
-        value: Property.ShortText({
-          displayName: 'Address',
-          required: true,
-        }),
-      },
+      placeholder: 'What the company does',
     }),
-    emails: Property.Array({
-      displayName: 'Emails',
-      description: 'Email addresses for the company. The first email is primary.',
-      required: false,
-      properties: {
-        value: Property.ShortText({
-          displayName: 'Email',
-          required: true,
-        }),
-      },
+    groupId: folkProps.group_id({ description: 'Replaces every group the company is in now.' }),
+    listsWarning: Property.MarkDown({
+      value: 'A list you fill in replaces the whole list in Folk. Include every value you want to keep.',
+      variant: MarkdownVariant.WARNING,
     }),
-    phones: Property.Array({
-      displayName: 'Phone Numbers',
-      description: 'Phone numbers for the company. The first phone is primary.',
-      required: false,
-      properties: {
-        value: Property.ShortText({
-          displayName: 'Phone Number',
-          required: true,
-        }),
-      },
-    }),
-    urls: Property.Array({
-      displayName: 'URLs',
-      description: 'Website URLs for the company. The first URL is primary.',
-      required: false,
-      properties: {
-        value: Property.ShortText({
-          displayName: 'URL',
-          required: true,
-        }),
-      },
-    }),
-    groupId: folkProps.group_id(false, 'Group ID'),
+    emails: folkProps.emails(),
+    phones: folkProps.phones(),
+    urls: folkProps.urls(),
+    addresses: folkProps.addresses(),
   },
     async run(context) {
     const { companyId, ...props } = context.propsValue;

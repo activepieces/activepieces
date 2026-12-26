@@ -8,6 +8,12 @@ const base = createCustomApiCallAction({
   auth: folkAuth,
   baseUrl: () => folkClient.baseUrl,
   authMapping: async (auth) => ({ Authorization: `Bearer ${auth.secret_text.trim()}` }),
+  props: {
+    url: {
+      description: `Full URL, or a path relative to ${folkClient.baseUrl}`,
+      placeholder: '/v1/people',
+    },
+  },
 });
 
 export const folkCustomApiCall = createAction({
