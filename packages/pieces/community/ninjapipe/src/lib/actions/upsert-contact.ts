@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { ninjapipeAuth } from '../auth';
 import { ninjapipeClient } from '../common/client';
 import { ninjapipeContacts } from '../common/contact-props';
@@ -18,7 +18,14 @@ export const upsertContact = createAction({
     idempotent: true,
   },
   outputSchema: ninjapipeSchemas.contactWithAction,
-  props: ninjapipeContacts.contactProps({ emailRequired: true }),
+  propertyGroups: [
+    { key: 'contact', display: 'section', label: 'Contact', icon: 'user', props: ['updateInfo', ...ninjapipeContacts.CONTACT_FIELDS] },
+    { key: 'crm', display: 'section', label: 'CRM Details', icon: 'sliders', props: [...ninjapipeContacts.CONTACT_CRM_FIELDS] },
+  ],
+  props: {
+    updateInfo: Property.MarkDown({ value: 'If the contact exists, fields left empty keep their current value.', variant: MarkdownVariant.INFO }),
+    ...ninjapipeContacts.contactProps({ emailRequired: true, emailDescription: 'An existing contact with this email is updated.' }),
+  },
   async run(context) {
     const auth = ninjapipeClient.readAuth(context.auth);
     const p = context.propsValue;

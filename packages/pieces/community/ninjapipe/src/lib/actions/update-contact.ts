@@ -18,8 +18,14 @@ export const updateContact = createAction({
     idempotent: true,
   },
   outputSchema: ninjapipeSchemas.contact,
+  propertyGroups: [
+    { key: 'record', display: 'section', label: 'Contact to Update', icon: 'user', props: ['contactId'] },
+    { key: 'changes', display: 'section', label: 'Changes', icon: 'text', props: ['updateInfo', ...ninjapipeContacts.CONTACT_FIELDS] },
+    { key: 'crm', display: 'section', label: 'CRM Details', icon: 'sliders', props: [...ninjapipeContacts.CONTACT_CRM_FIELDS] },
+  ],
   props: {
     contactId: ninjapipeProps.contactRequired(),
+    updateInfo: ninjapipeProps.updateInfo(),
     ...ninjapipeContacts.contactProps({ emailRequired: false }),
     customFields: ninjapipeProps.customFields({ update: true }),
     clearFields: ninjapipeProps.clearFields({ fields: ninjapipeContacts.CONTACT_CLEARABLE }),

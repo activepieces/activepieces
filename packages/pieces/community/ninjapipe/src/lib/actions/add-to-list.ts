@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { ninjapipeAuth } from '../auth';
 import { ninjapipeClient } from '../common/client';
 import { ninjapipeProps } from '../common/props';
@@ -17,8 +17,12 @@ export const addToList = createAction({
     idempotent: true,
   },
   outputSchema: ninjapipeSchemas.listMember,
+  propertyGroups: [
+    { key: 'member', display: 'section', label: 'List Member', icon: 'users', props: ['listId', 'memberInfo', 'contactId', 'companyId'] },
+  ],
   props: {
-    listId: Property.ShortText({ displayName: 'List ID', description: 'The list UUID (open the list in NinjaPipe and copy it from the URL).', required: true }),
+    listId: Property.ShortText({ displayName: 'List ID', description: 'Open the list in NinjaPipe and copy the ID from its URL.', required: true }),
+    memberInfo: Property.MarkDown({ value: 'Pick a contact or a company, not both. It must match the type of the list.', variant: MarkdownVariant.INFO }),
     contactId: ninjapipeProps.contactOptional(),
     companyId: ninjapipeProps.companyOptional(),
   },

@@ -16,15 +16,19 @@ export const listDeals = createAction({
     idempotent: true,
   },
   outputSchema: ninjapipeSchemas.dealList,
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['search', 'statusFilter', 'ownerFilter'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['sortBy', 'sortOrder', 'returnAll', 'limit'] },
+  ],
   props: {
     search: ninjapipeProps.search(),
     statusFilter: ninjapipeProps.staticDropdown({ displayName: 'Status', description: 'Only deals with this status.', values: ['Open', 'In Progress', 'Won', 'Lost'] }),
-    ownerFilter: ninjapipeProps.member({ displayName: 'Owner', description: 'Only deals owned by this member (owner_id).' }),
-    sortBy: ninjapipeProps.staticDropdown({ displayName: 'Sort By', description: 'Field to sort by. Default: created_at.', values: ['created_at', 'updated_at', 'name', 'value', 'status'] }),
-    sortOrder: ninjapipeProps.staticDropdown({ displayName: 'Sort Order', description: 'Default: desc.', values: ['desc', 'asc'] }),
+    ownerFilter: ninjapipeProps.member({ displayName: 'Owner', description: 'Only deals owned by this member.' }),
+    sortBy: ninjapipeProps.sortBy({ fields: { created_at: 'Date Created', updated_at: 'Date Updated', name: 'Name', value: 'Value', status: 'Status' } }),
+    sortOrder: ninjapipeProps.sortOrder(),
+    returnAll: ninjapipeProps.returnAll(),
     limit: ninjapipeProps.limit(),
     page: ninjapipeProps.page(),
-    returnAll: ninjapipeProps.returnAll(),
   },
   async run(context) {
     const p = context.propsValue;

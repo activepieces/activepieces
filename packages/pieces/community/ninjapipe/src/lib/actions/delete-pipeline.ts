@@ -17,6 +17,7 @@ export const deletePipeline = createAction({
   },
   outputSchema: ninjapipeSchemas.deleted,
   props: {
+    deleteWarning: ninjapipeProps.deleteWarning(),
     pipelineId: ninjapipeProps.pipelineRequired(),
   },
   async run(context) {

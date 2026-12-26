@@ -17,6 +17,7 @@ export const deleteBudget = createAction({
   },
   outputSchema: ninjapipeSchemas.deleted,
   props: {
+    deleteWarning: ninjapipeProps.deleteWarning(),
     budgetId: ninjapipeProps.budgetRequired(),
   },
   async run(context) {

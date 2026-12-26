@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { Property } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { ninjapipeAuth } from '../auth';
 import { NinjaPipeAuth, NinjaPipeRecord, ninjapipeClient } from './client';
 
@@ -91,7 +91,7 @@ function recordDropdown<R extends boolean>({
   searchable = false,
 }: {
   displayName: string;
-  description: string;
+  description?: string;
   required: R;
   path: string;
   noun: string;
@@ -147,7 +147,6 @@ function taskDropdown() {
   return Property.Dropdown({
     auth: ninjapipeAuth,
     displayName: 'Task',
-    description: 'Select a task. Pick the project first.',
     required: true,
     refreshers: ['projectId'],
     options: async ({ auth, projectId }) => {
@@ -196,7 +195,6 @@ function pipelineItemDropdown() {
   return Property.Dropdown({
     auth: ninjapipeAuth,
     displayName: 'Pipeline Item',
-    description: 'Select the item (card) to update. Pick the pipeline first.',
     required: true,
     refreshers: ['pipelineId'],
     options: async ({ auth, pipelineId }) => {
@@ -216,24 +214,64 @@ function staticDropdown({
   displayName,
   description,
   values,
+  labels,
+  width,
 }: {
   displayName: string;
-  description: string;
+  description?: string;
   values: string[];
+  labels?: Record<string, string>;
+  width?: 'half';
 }) {
   return Property.StaticDropdown({
     displayName,
     description,
     required: false,
-    options: { options: values.map((value) => ({ label: value, value })) },
+    width,
+    options: { options: values.map((value) => ({ label: labels?.[value] ?? value, value })) },
+  });
+}
+
+function sortBy({ fields }: { fields: Record<string, string> }) {
+  return staticDropdown({
+    displayName: 'Sort By',
+    description: 'Default: Date Created.',
+    values: Object.keys(fields),
+    labels: fields,
+    width: 'half',
+  });
+}
+
+function sortOrder() {
+  return staticDropdown({
+    displayName: 'Sort Order',
+    description: 'Default: Descending.',
+    values: ['desc', 'asc'],
+    labels: { desc: 'Descending', asc: 'Ascending' },
+    width: 'half',
+  });
+}
+
+function updateInfo() {
+  return Property.MarkDown({
+    value: 'Fields left empty keep their current value. Some can be emptied with Clear Fields, under Advanced.',
+    variant: MarkdownVariant.INFO,
+  });
+}
+
+function deleteWarning() {
+  return Property.MarkDown({
+    value: 'Deleting is permanent and cannot be undone.',
+    variant: MarkdownVariant.WARNING,
   });
 }
 
 function clearFields({ fields }: { fields: Record<string, string> }) {
   return Property.StaticMultiSelectDropdown({
     displayName: 'Clear Fields',
-    description: 'Fields to empty on the record. A field you clear here must be left blank above.',
+    description: 'Fields to empty. Leave the same fields blank in the form above.',
     required: false,
+    advanced: true,
     options: { options: Object.entries(fields).map(([value, label]) => ({ label, value })) },
   });
 }
@@ -242,16 +280,17 @@ function customFields({ update }: { update: boolean }) {
   return Property.Object({
     displayName: 'Custom Fields',
     description: update
-      ? 'Custom field values by field key. Keys you leave out keep their current value; set a key to an empty value to clear it.'
-      : 'Custom field values by field key (the key shown in NinjaPipe settings).',
+      ? 'Keys you leave out keep their value. An empty value clears the key.'
+      : 'Keys and values. Find the keys in NinjaPipe settings.',
     required: false,
+    advanced: true,
   });
 }
 
 function limit() {
   return Property.Number({
     displayName: 'Limit',
-    description: 'Records per page (1-100). Ignored when Return All is on.',
+    description: 'Records per page, 1 to 100. Ignored when Return All is on.',
     required: false,
     defaultValue: 20,
   });
@@ -260,23 +299,24 @@ function limit() {
 function page() {
   return Property.Number({
     displayName: 'Page',
-    description: 'Page number to fetch (starts at 1). Ignored when Return All is on.',
+    description: 'Page to fetch, starting at 1. Ignored when Return All is on.',
     required: false,
     defaultValue: 1,
+    advanced: true,
   });
 }
 
 function returnAll() {
   return Property.Checkbox({
     displayName: 'Return All',
-    description: `Follow every page (up to ${RETURN_ALL_LABEL} records). Has More is true when the cap cut the list short.`,
+    description: `Fetch every page, up to ${RETURN_ALL_LABEL} records. Has More is true if cut short.`,
     required: false,
     defaultValue: false,
   });
 }
 
 function search() {
-  return Property.ShortText({ displayName: 'Search', description: 'Text to search for.', required: false });
+  return Property.ShortText({ displayName: 'Search', description: 'Only records that match this text.', required: false });
 }
 
 const DROPDOWN_MAX_PAGES = 10;
@@ -285,25 +325,29 @@ const RETURN_ALL_LABEL = '5,000';
 export const ninjapipeProps = {
   contactRequired: () =>
     recordDropdown({ displayName: 'Contact', description: 'Select a contact, or type to search.', required: true, path: '/contacts', noun: 'contacts', label: contactLabel, searchable: true }),
-  contactOptional: () =>
-    recordDropdown({ displayName: 'Contact', description: 'Select a contact, or type to search.', required: false, path: '/contacts', noun: 'contacts', label: contactLabel, searchable: true }),
+  contactOptional: ({ description = 'Select a contact, or type to search.' }: { description?: string } = {}) =>
+    recordDropdown({ displayName: 'Contact', description, required: false, path: '/contacts', noun: 'contacts', label: contactLabel, searchable: true }),
   companyRequired: () =>
     recordDropdown({ displayName: 'Company', description: 'Select a company, or type to search.', required: true, path: '/companies', noun: 'companies', searchable: true }),
-  companyOptional: () =>
-    recordDropdown({ displayName: 'Company', description: 'Select a company, or type to search.', required: false, path: '/companies', noun: 'companies', searchable: true }),
+  companyOptional: ({ description = 'Select a company, or type to search.' }: { description?: string } = {}) =>
+    recordDropdown({ displayName: 'Company', description, required: false, path: '/companies', noun: 'companies', searchable: true }),
   dealRequired: () =>
     recordDropdown({ displayName: 'Deal', description: 'Select a deal, or type to search.', required: true, path: '/deals', noun: 'deals', searchable: true }),
-  productRequired: () => recordDropdown({ displayName: 'Product', description: 'Select a product.', required: true, path: '/products', noun: 'products' }),
-  budgetRequired: () => recordDropdown({ displayName: 'Budget', description: 'Select a budget.', required: true, path: '/budgets', noun: 'budgets' }),
-  orderRequired: () => recordDropdown({ displayName: 'Order', description: 'Select an order.', required: true, path: '/orders', noun: 'orders', label: orderLabel }),
-  projectRequired: () => recordDropdown({ displayName: 'Project', description: 'Select a project.', required: true, path: '/projects', noun: 'projects' }),
-  pipelineRequired: () => recordDropdown({ displayName: 'Pipeline', description: 'Select a pipeline.', required: true, path: '/pipelines', noun: 'pipelines' }),
+  productRequired: () => recordDropdown({ displayName: 'Product', required: true, path: '/products', noun: 'products' }),
+  budgetRequired: () => recordDropdown({ displayName: 'Budget', required: true, path: '/budgets', noun: 'budgets' }),
+  orderRequired: () => recordDropdown({ displayName: 'Order', required: true, path: '/orders', noun: 'orders', label: orderLabel }),
+  projectRequired: () => recordDropdown({ displayName: 'Project', required: true, path: '/projects', noun: 'projects' }),
+  pipelineRequired: () => recordDropdown({ displayName: 'Pipeline', required: true, path: '/pipelines', noun: 'pipelines' }),
   task: taskDropdown,
-  stageRequired: () => stageDropdown({ required: true, description: 'Stage (column) of the selected pipeline.' }),
-  stageOptional: () => stageDropdown({ required: false, description: 'Move the item to this stage. Leave empty to keep its stage.' }),
+  stageRequired: () => stageDropdown({ required: true, description: 'The board column the item goes in.' }),
+  stageOptional: () => stageDropdown({ required: false, description: 'Moves the item to this stage. Leave empty to keep its stage.' }),
   pipelineItem: pipelineItemDropdown,
   member: ({ displayName, description }: { displayName: string; description: string }) => ownerDropdown({ displayName, description, required: false }),
   staticDropdown,
+  sortBy,
+  sortOrder,
+  updateInfo,
+  deleteWarning,
   clearFields,
   customFields,
   limit,

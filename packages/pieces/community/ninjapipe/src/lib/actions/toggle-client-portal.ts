@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { ninjapipeAuth } from '../auth';
 import { ninjapipeClient } from '../common/client';
 import { ninjapipeFields } from '../common/fields';
@@ -11,8 +11,7 @@ export const toggleClientPortal = createAction({
   name: 'toggle_client_portal',
   classification: 'DESTRUCTIVE',
   displayName: 'Toggle Client Portal',
-  description:
-    'Enables or disables client portal access for a contact. Enabling generates a new portal password and returns it in the step output, where anyone who can see the run can read it.',
+  description: 'Enables or disables client portal access for a contact.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -20,10 +19,17 @@ export const toggleClientPortal = createAction({
     idempotent: false,
   },
   outputSchema: ninjapipeSchemas.clientPortal,
+  propertyGroups: [
+    { key: 'portal', display: 'section', label: 'Client Portal', icon: 'user', props: ['passwordWarning', 'contactId', 'enable', 'email'] },
+  ],
   props: {
+    passwordWarning: Property.MarkDown({
+      value: 'Enabling sets a new portal password and shows it in the run output, where anyone who can see the run can read it.',
+      variant: MarkdownVariant.WARNING,
+    }),
     contactId: ninjapipeProps.contactRequired(),
-    enable: Property.Checkbox({ displayName: 'Enable Client Portal', description: 'On to enable, off to disable.', required: true, defaultValue: true }),
-    email: Property.ShortText({ displayName: 'Portal Email', description: "Used only when enabling. Defaults to the contact's email.", required: false }),
+    enable: Property.Checkbox({ displayName: 'Enable Client Portal', description: 'On gives the contact portal access. Off removes it.', required: true, defaultValue: true }),
+    email: Property.ShortText({ displayName: 'Portal Email', description: "Used only when enabling. Defaults to the contact's email.", placeholder: 'jane@example.com', required: false }),
   },
   async run(context) {
     const p = context.propsValue;

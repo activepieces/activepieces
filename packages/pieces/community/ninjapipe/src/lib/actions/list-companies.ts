@@ -16,15 +16,19 @@ export const listCompanies = createAction({
     idempotent: true,
   },
   outputSchema: ninjapipeSchemas.companyList,
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['search', 'statusFilter', 'ownerFilter'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['sortBy', 'sortOrder', 'returnAll', 'limit'] },
+  ],
   props: {
     search: ninjapipeProps.search(),
-    statusFilter: Property.ShortText({ displayName: 'Status', description: 'Only companies with this status.', required: false }),
-    ownerFilter: ninjapipeProps.member({ displayName: 'Owner', description: 'Only companies owned by this member (owner_id).' }),
-    sortBy: ninjapipeProps.staticDropdown({ displayName: 'Sort By', description: 'Field to sort by. Default: created_at.', values: ['created_at', 'updated_at', 'name'] }),
-    sortOrder: ninjapipeProps.staticDropdown({ displayName: 'Sort Order', description: 'Default: desc.', values: ['desc', 'asc'] }),
+    statusFilter: Property.ShortText({ displayName: 'Status', description: 'Only companies with this status.', placeholder: 'Active', required: false }),
+    ownerFilter: ninjapipeProps.member({ displayName: 'Owner', description: 'Only companies owned by this member.' }),
+    sortBy: ninjapipeProps.sortBy({ fields: { created_at: 'Date Created', updated_at: 'Date Updated', name: 'Name' } }),
+    sortOrder: ninjapipeProps.sortOrder(),
+    returnAll: ninjapipeProps.returnAll(),
     limit: ninjapipeProps.limit(),
     page: ninjapipeProps.page(),
-    returnAll: ninjapipeProps.returnAll(),
   },
   async run(context) {
     const p = context.propsValue;

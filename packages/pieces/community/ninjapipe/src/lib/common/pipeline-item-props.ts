@@ -6,14 +6,14 @@ import { ninjapipeProps } from './props';
 function itemProps() {
   return {
     description: Property.LongText({ displayName: 'Description', required: false }),
-    value: Property.Number({ displayName: 'Value', required: false }),
-    priority: ninjapipeProps.staticDropdown({ displayName: 'Priority', description: 'Item priority.', values: ITEM_PRIORITIES }),
-    assignedTo: ninjapipeProps.member({ displayName: 'Assigned To', description: 'Workspace member responsible for the item.' }),
-    dueDate: Property.DateTime({ displayName: 'Due Date', description: 'Date (YYYY-MM-DD).', required: false }),
-    email: Property.ShortText({ displayName: 'Email', required: false }),
-    phone: Property.ShortText({ displayName: 'Phone', required: false }),
-    company: Property.ShortText({ displayName: 'Company', description: 'Company name shown on the card.', required: false }),
+    value: Property.Number({ displayName: 'Value', width: 'half', required: false }),
+    priority: ninjapipeProps.staticDropdown({ displayName: 'Priority', values: ITEM_PRIORITIES, labels: ITEM_PRIORITY_LABELS, width: 'half' }),
     tags: Property.Array({ displayName: 'Tags', required: false }),
+    assignedTo: ninjapipeProps.member({ displayName: 'Assigned To', description: 'Workspace member responsible for the item.' }),
+    dueDate: Property.DateTime({ displayName: 'Due Date', description: 'Only the date is used.', placeholder: '2026-12-31', required: false }),
+    email: Property.ShortText({ displayName: 'Email', placeholder: 'jane@example.com', required: false }),
+    phone: Property.ShortText({ displayName: 'Phone', placeholder: '+15550001', required: false }),
+    company: Property.ShortText({ displayName: 'Company', description: 'Company name shown on the card.', placeholder: 'Acme', required: false }),
   };
 }
 
@@ -34,6 +34,7 @@ function itemBody(p: ItemInput): NinjaPipeRecord {
 }
 
 const ITEM_PRIORITIES = ['low', 'medium', 'high'];
+const ITEM_PRIORITY_LABELS: Record<string, string> = { low: 'Low', medium: 'Medium', high: 'High' };
 const ITEM_CLEARABLE: Record<string, string> = {
   description: 'Description',
   assigned_to: 'Assigned To',
@@ -43,7 +44,11 @@ const ITEM_CLEARABLE: Record<string, string> = {
   company: 'Company',
 };
 
-export const ninjapipeItems = { itemProps, itemBody, ITEM_PRIORITIES, ITEM_CLEARABLE };
+const ITEM_DETAIL_FIELDS: string[] = ['description', 'value', 'priority', 'tags'];
+const ITEM_ASSIGNMENT_FIELDS: string[] = ['assignedTo', 'dueDate'];
+const ITEM_CONTACT_FIELDS: string[] = ['email', 'phone', 'company'];
+
+export const ninjapipeItems = { itemProps, itemBody, ITEM_PRIORITIES, ITEM_CLEARABLE, ITEM_DETAIL_FIELDS, ITEM_ASSIGNMENT_FIELDS, ITEM_CONTACT_FIELDS };
 
 export type ItemInput = {
   title?: unknown;

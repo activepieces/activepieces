@@ -3,18 +3,29 @@ import { NinjaPipeAuth, NinjaPipeRecord } from './client';
 import { ninjapipeFields } from './fields';
 import { ninjapipeProps } from './props';
 
-function contactProps({ emailRequired }: { emailRequired: boolean }) {
+function contactProps({
+  emailRequired,
+  emailDescription = 'NinjaPipe allows one contact per email.',
+}: {
+  emailRequired: boolean;
+  emailDescription?: string;
+}) {
   return {
-    firstName: Property.ShortText({ displayName: 'First Name', required: false }),
-    lastName: Property.ShortText({ displayName: 'Last Name', required: false }),
     email: emailRequired
-      ? Property.ShortText({ displayName: 'Email', description: 'Email address of the contact. NinjaPipe allows one contact per email.', required: true })
-      : Property.ShortText({ displayName: 'Email', description: 'Email address of the contact. NinjaPipe allows one contact per email.', required: false }),
-    phone: Property.ShortText({ displayName: 'Phone', required: false }),
-    status: Property.ShortText({ displayName: 'Status', description: 'Contact status, e.g. Active or Lead.', required: false }),
-    companyId: ninjapipeProps.companyOptional(),
-    owner: ninjapipeProps.member({ displayName: 'Owner', description: 'Workspace member who owns the contact (owner_id). Defaults to the API key owner.' }),
-    assignedTo: ninjapipeProps.member({ displayName: 'Assigned To', description: 'Workspace member shown as "Assign to" in NinjaPipe (assigned_to).' }),
+      ? Property.ShortText({ displayName: 'Email', description: emailDescription, placeholder: 'jane@example.com', required: true })
+      : Property.ShortText({ displayName: 'Email', description: emailDescription, placeholder: 'jane@example.com', required: false }),
+    firstName: Property.ShortText({ displayName: 'First Name', placeholder: 'Jane', width: 'half', required: false }),
+    lastName: Property.ShortText({ displayName: 'Last Name', placeholder: 'Doe', width: 'half', required: false }),
+    phone: Property.ShortText({ displayName: 'Phone', placeholder: '+15550001', required: false }),
+    status: Property.ShortText({ displayName: 'Status', placeholder: 'Lead', required: false }),
+    companyId: ninjapipeProps.companyOptional({ description: 'Company the contact works for. Type to search.' }),
+    owner: ninjapipeProps.member({
+      displayName: 'Owner',
+      description: emailRequired
+        ? 'Who owns the contact. New contacts default to the API key owner.'
+        : 'Workspace member who owns the contact.',
+    }),
+    assignedTo: ninjapipeProps.member({ displayName: 'Assigned To', description: 'Shown as "Assign to" in NinjaPipe.' }),
     customFields: ninjapipeProps.customFields({ update: false }),
   };
 }
@@ -57,7 +68,10 @@ const CONTACT_CLEARABLE: Record<string, string> = {
   assigned_to: 'Assigned To',
 };
 
-export const ninjapipeContacts = { contactProps, contactBody, contactUpdateBody, CONTACT_CLEARABLE };
+const CONTACT_FIELDS: string[] = ['email', 'firstName', 'lastName', 'phone'];
+const CONTACT_CRM_FIELDS: string[] = ['status', 'companyId', 'owner', 'assignedTo'];
+
+export const ninjapipeContacts = { contactProps, contactBody, contactUpdateBody, CONTACT_CLEARABLE, CONTACT_FIELDS, CONTACT_CRM_FIELDS };
 
 export type ContactInput = {
   firstName?: unknown;
