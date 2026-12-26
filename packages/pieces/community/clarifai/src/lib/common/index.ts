@@ -182,13 +182,14 @@ function authMetadata(auth: string) {
 export const CommonClarifaiProps = {
   modelUrl: Property.ShortText({
     description:
-      'URL of the Clarifai model. For example https://clarifai.com/clarifai/main/models/general-image-recognition OR a specific version such as https://clarifai.com/clarifai/main/models/general-image-recognition/versions/aa7f35c01e0642fda5cf400f543e7c40. Find more models at https://clarifai.com/explore/models',
+      "Copy it from the model's page on clarifai.com. Version URLs work too.",
+    placeholder: 'https://clarifai.com/user/app/models/id',
     displayName: 'Model URL',
     required: true,
   }),
   workflowUrl: Property.ShortText({
-    description:
-      'URL of the Clarifai workflow. For example https://clarifai.com/clarifai/main/workflows/Demographics. Find more workflows at https://clarifai.com/explore/workflows',
+    description: "Copy it from the workflow's page on clarifai.com.",
+    placeholder: 'https://clarifai.com/user/app/workflows/id',
     displayName: 'Workflow URL',
     required: true,
   }),
@@ -442,3 +443,5 @@ export function cleanPostWorkflowResultsResponse(
     return array;
   }
 }
+
+export const CLARIFAI_API_URL = 'https://api.clarifai.com/v2';

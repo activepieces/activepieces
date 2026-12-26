@@ -1,18 +1,16 @@
 import { clarifaiAuth } from '../auth';
 import { Property, createAction } from '@activepieces/pieces-framework';
 import {
-  CommonClarifaiProps,
   callPostInputs,
   cleanMultiInputResponse,
   fileToInput,
 } from '../common';
-import { Data } from 'clarifai-nodejs-grpc/proto/clarifai/api/resources_pb';
 
 export const postInputsAction = createAction({
   auth: clarifaiAuth,
   name: 'post_inputs',
   classification: 'WRITE',
-  description: 'Add inputs to your clarifai app',
+  description: 'Add a file to a Clarifai app for search or training.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -22,21 +20,34 @@ export const postInputsAction = createAction({
   displayName: 'Add Inputs',
   props: {
     userId: Property.ShortText({
-      description: 'User ID to associate with the input',
+      description: 'From the app URL.',
       displayName: 'User ID',
+      placeholder: 'clarifai',
+      width: 'half',
       required: true,
     }),
     appId: Property.ShortText({
-      description: 'App ID (project) to associate with the input',
+      description: 'From the app URL.',
       displayName: 'App ID',
+      placeholder: 'main',
+      width: 'half',
       required: true,
     }),
     file: Property.File({
-      description: 'URL or base64 bytes of the audio to classify',
-      displayName: 'Input URL or bytes',
+      description: 'An image, video, audio or text file, as a URL or file.',
+      displayName: 'File',
       required: true,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'app',
+      display: 'section',
+      label: 'Add To',
+      icon: 'inbox',
+      props: ['userId', 'appId'],
+    },
+  ],
   async run(ctx) {
     const { auth } = ctx;
     const { userId, appId, file } = ctx.propsValue;

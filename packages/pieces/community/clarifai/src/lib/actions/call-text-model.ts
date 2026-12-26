@@ -6,13 +6,12 @@ import {
   cleanMultiOutputResponse,
   textToInput,
 } from '../common';
-import { Data } from 'clarifai-nodejs-grpc/proto/clarifai/api/resources_pb';
 
 export const textClassifierModelPredictAction = createAction({
   auth: clarifaiAuth,
   name: 'text_classifier_model',
   classification: 'READ',
-  description: 'Call a text classifier AI model to recognize concepts',
+  description: 'Recognize concepts in text with a Clarifai model.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -23,8 +22,9 @@ export const textClassifierModelPredictAction = createAction({
   props: {
     modelUrl: CommonClarifaiProps.modelUrl,
     txt: Property.LongText({
-      description: 'Text to classify',
-      displayName: 'Input Text',
+      description: 'The text to classify.',
+      displayName: 'Text',
+      placeholder: 'The delivery was late but the support team was great.',
       required: true,
     }),
   },
@@ -47,7 +47,7 @@ export const textToTextModelPredictAction = createAction({
   auth: clarifaiAuth,
   name: 'text_text_model',
   classification: 'READ',
-  description: 'Call a text to text AI model',
+  description: 'Transform text with a Clarifai model, e.g. translate or summarize.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -58,8 +58,9 @@ export const textToTextModelPredictAction = createAction({
   props: {
     modelUrl: CommonClarifaiProps.modelUrl,
     txt: Property.LongText({
-      description: 'Text to classify',
-      displayName: 'Input Text',
+      description: 'The text the model will transform.',
+      displayName: 'Text',
+      placeholder: 'Bonjour, comment allez-vous ?',
       required: true,
     }),
   },

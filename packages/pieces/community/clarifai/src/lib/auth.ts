@@ -1,14 +1,18 @@
 import { PieceAuth } from '@activepieces/pieces-framework';
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
+import {
+  httpClient,
+  HttpError,
+  HttpMethod,
+} from '@activepieces/pieces-common';
 
 const markdownDescription = `
-Follow these instructions to get your Clarifai (Personal Access Token) PAT Key:
-1. Go to the [security tab](https://clarifai.com/settings/security) in your Clarifai account and generate a new PAT token.
-2. Copy the PAT token and paste it in the PAT Key field.
+To get your Personal Access Token:
+1. Open [Settings > Security](https://clarifai.com/settings/security) in Clarifai.
+2. Create a token and paste it below.
 `;
 
 export const clarifaiAuth = PieceAuth.SecretText({
-  displayName: 'PAT Key',
+  displayName: 'Personal Access Token',
   description: markdownDescription,
   required: true,
   validate: async ({ auth }) => {
@@ -24,9 +28,14 @@ export const clarifaiAuth = PieceAuth.SecretText({
         valid: true,
       };
     } catch (e) {
+      const rejected =
+        e instanceof HttpError &&
+        (e.response.status === 401 || e.response.status === 403);
       return {
         valid: false,
-        error: `Invalid PAT token\nerror:\n${e}`,
+        error: rejected
+          ? 'Invalid token. Check it and try again.'
+          : "Couldn't reach Clarifai to check the token. Try again.",
       };
     }
   },

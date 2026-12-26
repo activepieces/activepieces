@@ -1,18 +1,21 @@
 import { clarifaiAuth } from '../auth';
-import { Property, createAction } from '@activepieces/pieces-framework';
+import {
+  MarkdownVariant,
+  Property,
+  createAction,
+} from '@activepieces/pieces-framework';
 import {
   CommonClarifaiProps,
   callClarifaiWorkflow,
   cleanPostWorkflowResultsResponse,
   fileToInput,
 } from '../common';
-import { Data } from 'clarifai-nodejs-grpc/proto/clarifai/api/resources_pb';
 
 export const workflowPredictAction = createAction({
   auth: clarifaiAuth,
   name: 'workflow_predict',
   classification: 'READ',
-  description: 'Call a Clarifai workflow',
+  description: 'Run one input through a Clarifai workflow of several models.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -22,13 +25,18 @@ export const workflowPredictAction = createAction({
   displayName: 'Run Workflow',
   props: {
     workflowUrl: CommonClarifaiProps.workflowUrl,
+    workflowNote: Property.MarkDown({
+      value:
+        "The file must match the workflow's first model: image, video, text or audio.",
+      variant: MarkdownVariant.INFO,
+    }),
     file: Property.File({
-      description:
-        'URL or base64 bytes of the incoming image/video/text/audio to run through the workflow. Note: must be appropriate first step of the workflow to handle that data type.',
-      displayName: 'Input URL or bytes',
+      description: 'The input to run through the workflow, as a URL or file.',
+      displayName: 'File',
+      placeholder: 'https://samples.clarifai.com/metro-north.jpg',
       required: true,
     }),
-  },    
+  },
   async run(ctx) {
     const { auth } = ctx;
     const { workflowUrl, file } = ctx.propsValue;
