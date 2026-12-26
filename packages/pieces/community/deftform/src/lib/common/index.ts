@@ -69,9 +69,9 @@ export function flattenObject(
 }
 
 export const DeftformCommon = {
+    baseUrl: BASE_URL,
     formDropdown: Property.Dropdown({
         displayName: 'Form',
-        description: 'Select the form to use',
         refreshers: [],
         required: true,
         auth: deftformAuth,
@@ -81,10 +81,13 @@ export const DeftformCommon = {
             }
             try {
                 const response = await deftformApiCall<{ data: { id: string; name: string }[] }>({
-                    token: (auth as { secret_text: string }).secret_text,
+                    token: auth.secret_text,
                     method: HttpMethod.GET,
                     path: '/forms',
                 });
+                if (response.body.data.length === 0) {
+                    return { disabled: false, options: [], placeholder: 'No forms found. Create one in Deftform first.' };
+                }
                 return {
                     disabled: false,
                     options: response.body.data.map((f) => ({

@@ -40,6 +40,7 @@ export const getFormResponses = createAction({
                 number: i['number'] ?? null,
                 number_formatted: i['number_formatted'] ?? null,
                 form_id: i['form_id'] ?? null,
+                is_incomplete: i['is_incomplete'] ?? null,
                 created_at: i['created_at'] ?? null,
                 updated_at: i['updated_at'] ?? null,
             };

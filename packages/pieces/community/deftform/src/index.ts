@@ -2,6 +2,7 @@ import { createPiece } from '@activepieces/pieces-framework';
 import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { PieceCategory } from '@activepieces/pieces-framework';
 import { deftformAuth } from './lib/auth';
+import { DeftformCommon } from './lib/common';
 import { getWorkspaceDetails } from './lib/actions/get-workspace';
 import { getAllForms } from './lib/actions/get-all-forms';
 import { getFormFields } from './lib/actions/get-form-fields';
@@ -16,11 +17,11 @@ export { deftformAuth };
 export const deftform = createPiece({
     displayName: 'Deftform',
     description: 'Build powerful forms and automate your workflow with Deftform.',
-    minimumSupportedRelease: '0.36.1',
+    minimumSupportedRelease: '0.88.2',
     logoUrl: 'https://cdn.activepieces.com/pieces/deftform.png',
     categories: [PieceCategory.FORMS_AND_SURVEYS],
     auth: deftformAuth,
-    authors: ['cumonvip1'],
+    authors: ['cumonvip1', 'Talaljaber'],
     actions: [
         getWorkspaceDetails,
         getAllForms,
@@ -30,11 +31,17 @@ export const deftform = createPiece({
         addFormResponse,
         updateFormSettings,
         createCustomApiCallAction({
-            baseUrl: () => 'https://deftform.com/api/v1',
+            baseUrl: () => DeftformCommon.baseUrl,
             auth: deftformAuth,
             authMapping: async (auth) => ({
-                Authorization: `Bearer ${auth}`,
+                Authorization: `Bearer ${auth.secret_text}`,
             }),
+            props: {
+                url: {
+                    description: `Full URL, or a path relative to ${DeftformCommon.baseUrl}`,
+                    placeholder: '/forms',
+                },
+            },
         }),
     ],
     triggers: [newFormResponseTrigger],

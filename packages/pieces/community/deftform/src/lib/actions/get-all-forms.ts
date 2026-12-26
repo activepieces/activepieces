@@ -35,6 +35,7 @@ export const getAllForms = createAction({
                 fields_count: fieldsRaw.length,
                 fields: fieldsRaw.map((field) => ({
                     id: field['id'] ?? null,
+                    uuid: field['uuid'] ?? field['id'] ?? null,
                     label: field['label'] ?? field['name'] ?? null,
                     type: field['type'] ?? null,
                 })),
