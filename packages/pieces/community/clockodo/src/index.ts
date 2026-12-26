@@ -11,7 +11,7 @@ export const clockodo = createPiece({
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/clockodo.png',
   categories: [PieceCategory.PRODUCTIVITY],
-  authors: ["JanHolger","kishanprmr","MoShizzle","khaledmashaly","abuaboud"],
+  authors: ["JanHolger","kishanprmr","MoShizzle","khaledmashaly","abuaboud","Talaljaber"],
   auth: clockodoAuth,
   actions,
   triggers,
