@@ -8,23 +8,26 @@ export const attachFileToRow = createAction({
   name: 'attach_file_to_row',
   classification: 'WRITE',
   displayName: 'Attach File to Row',
-  description: 'Adds a file attachment to a row.',
+  description: 'Adds a file or link to a row.',
   audience: 'both',
   aiMetadata: { description: 'Attaches a file or link to a row in a Smartsheet sheet, identified by sheet ID and row ID. The attachment type switches between two modes: uploading a binary file (FILE), or linking an external URL such as a Box, Dropbox, Google Drive, OneDrive, or plain web link. Use to add supporting documents to a row. Not idempotent: each call adds another attachment.', idempotent: false },
+  propertyGroups: [
+    { key: 'row', display: 'section', label: 'Attach To', icon: 'file', props: ['sheet_id', 'row_id'] },
+    { key: 'attachment', display: 'section', label: 'Attachment', icon: 'paperclip', props: ['attachment_type', 'file', 'url', 'attachment_name'] },
+  ],
   props: {
     sheet_id: smartsheetCommon.sheet_id(),
     row_id: smartsheetCommon.row_id,
 
     attachment_type: Property.StaticDropdown({
       displayName: 'Attachment Type',
-      description: 'Type of attachment to add',
       required: true,
       defaultValue: 'FILE',
       options: {
         options: [
           { label: 'File Upload', value: 'FILE' },
-          { label: 'URL Link', value: 'LINK' },
-          { label: 'Box.com', value: 'BOX_COM' },
+          { label: 'Web Link', value: 'LINK' },
+          { label: 'Box', value: 'BOX_COM' },
           { label: 'Dropbox', value: 'DROPBOX' },
           { label: 'Egnyte', value: 'EGNYTE' },
           { label: 'Evernote', value: 'EVERNOTE' },
@@ -37,27 +40,29 @@ export const attachFileToRow = createAction({
     // For file uploads
     file: Property.File({
       displayName: 'File',
-      description: 'The file to attach (required for FILE type)',
+      description: 'Used when Attachment Type is File Upload. Up to 30 MB.',
       required: false,
     }),
 
     // For URL attachments
     url: Property.ShortText({
-      displayName: 'URL',
-      description: 'The URL to attach (required for URL-based attachment types)',
+      displayName: 'Link',
+      description: 'Used for every type except File Upload.',
+      placeholder: 'https://example.com/report.pdf',
       required: false,
     }),
 
     attachment_name: Property.ShortText({
       displayName: 'Attachment Name',
-      description: 'Name for the attachment (optional, will use file name or URL if not provided)',
+      description: 'Empty: uses the file name or the link.',
       required: false,
     }),
 
     // Advanced options
     attachment_sub_type: Property.StaticDropdown({
-      displayName: 'Attachment Sub Type',
-      description: 'Sub type for Google Drive and Egnyte attachments',
+      displayName: 'Linked Item Type',
+      description: 'Google Drive and Egnyte links only. Egnyte accepts only Folder.',
+      advanced: true,
       required: false,
       options: {
         options: [
@@ -73,7 +78,9 @@ export const attachFileToRow = createAction({
 
     mime_type: Property.ShortText({
       displayName: 'MIME Type',
-      description: 'MIME type of the attachment (optional, auto-detected for files)',
+      description: 'Format of the file. Empty: taken from the file extension.',
+      placeholder: 'application/pdf',
+      advanced: true,
       required: false,
     }),
   },
@@ -93,11 +100,11 @@ export const attachFileToRow = createAction({
     // Validate input based on attachment type
     if (attachment_type === 'FILE') {
       if (!file) {
-        throw new Error('File is required when attachment type is FILE');
+        throw new Error('Choose a file to attach, or pick another Attachment Type.');
       }
     } else {
       if (!url) {
-        throw new Error('URL is required for URL-based attachment types');
+        throw new Error('Enter the link to attach.');
       }
 
       // Validate URL format for specific types
@@ -107,11 +114,11 @@ export const attachFileToRow = createAction({
       if (attachment_type === 'DROPBOX' && !url.includes('dropbox.com')) {
         throw new Error('Dropbox URLs should contain "dropbox.com" in the domain');
       }
-      if (attachment_type === 'GOOGLE_DRIVE' && !url.includes('drive.google.com')) {
-        throw new Error('Google Drive URLs should contain "drive.google.com" in the domain');
+      if (attachment_type === 'GOOGLE_DRIVE' && !url.includes('drive.google.com') && !url.includes('docs.google.com')) {
+        throw new Error('Google Drive URLs should contain "drive.google.com" or "docs.google.com" in the domain');
       }
-      if (attachment_type === 'ONEDRIVE' && !url.includes('onedrive')) {
-        throw new Error('OneDrive URLs should contain "onedrive" in the domain');
+      if (attachment_type === 'ONEDRIVE' && !url.includes('onedrive') && !url.includes('1drv.ms') && !url.includes('sharepoint.com')) {
+        throw new Error('OneDrive URLs should contain "onedrive", "1drv.ms" or "sharepoint.com" in the domain');
       }
     }
 
@@ -136,7 +143,7 @@ export const attachFileToRow = createAction({
           method: HttpMethod.POST,
           url: apiUrl,
           headers: {
-            'Authorization': `Bearer ${context.auth}`,
+            'Authorization': `Bearer ${context.auth.secret_text}`,
             // Don't set Content-Type for FormData, let the browser set it with boundary
           },
           body: formData,
@@ -164,7 +171,7 @@ export const attachFileToRow = createAction({
           method: HttpMethod.POST,
           url: apiUrl,
           headers: {
-            'Authorization': `Bearer ${context.auth}`,
+            'Authorization': `Bearer ${context.auth.secret_text}`,
             'Content-Type': 'application/json',
           },
           body: attachmentData,
@@ -187,8 +194,8 @@ export const attachFileToRow = createAction({
       };
     } catch (error: any) {
       if (error.response?.status === 400) {
-        const errorBody = error.response.data;
-        throw new Error(`Bad Request: ${errorBody.message || 'Invalid attachment data or parameters'}`);
+        const errorBody = error.response.body;
+        throw new Error(`Bad Request: ${errorBody?.message || 'Invalid attachment data or parameters'}`);
       } else if (error.response?.status === 403) {
         throw new Error('Insufficient permissions to add attachments to this sheet');
       } else if (error.response?.status === 404) {

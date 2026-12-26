@@ -1,8 +1,10 @@
 import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
+import { HttpError } from '@activepieces/pieces-common';
 import { smartsheetAuth } from '../auth';
 import {
 	smartsheetCommon,
 	findOrCreateWebhook,
+	unsubscribeWebhook,
 	WebhookInformation,
 	verifyWebhookSignature,
 	getAttachmentFullDetails,
@@ -16,7 +18,7 @@ export const newAttachmentTrigger = createTrigger({
 	name: 'new_attachment_',
 	classification: 'READ',
 	displayName: 'New Attachment Added',
-	description: 'Triggers when a new attachment is added to a row or sheet.',
+	description: 'Triggers when a file or link is added to a sheet, row or comment.',
 	aiMetadata: {
 		description: 'Fires when a new attachment (file or link) is added within the configured Smartsheet sheet, delivering the attachment event with fetched full attachment details. The attachment may be parented to a row, comment, or the sheet itself.',
 	},
@@ -34,7 +36,15 @@ export const newAttachmentTrigger = createTrigger({
 		timestamp: '2023-10-28T12:10:00Z',
 		userId: 54321,
 		attachmentData: {
-			/* ... full attachment data ... */
+			id: 78901,
+			name: 'report.pdf',
+			url: 'https://example.com/report.pdf',
+			attachmentType: 'FILE',
+			createdAt: '2023-10-28T12:10:00Z',
+			createdBy: {
+				name: 'Jane Doe',
+				email: 'jane@example.com',
+			},
 		},
 	},
 	handshakeConfiguration: {
@@ -70,22 +80,18 @@ export const newAttachmentTrigger = createTrigger({
 	},
 
 	async onDisable(context) {
-		const { sheet_id } = context.propsValue;
-		if (!sheet_id) throw new Error('Sheet ID is required to enable the webhook.');
+		const webhookInfo = await context.store.get<WebhookInformation>(TRIGGER_KEY);
 
-		const triggerIdentifier = context.webhookUrl.substring(context.webhookUrl.lastIndexOf('/') + 1);
-		const webhook = await findOrCreateWebhook(
-			context.auth.secret_text,
-			context.webhookUrl,
-			sheet_id as string,
-			triggerIdentifier,
-		);
-
-		await context.store.put<WebhookInformation>(TRIGGER_KEY, {
-			webhookId: webhook.id.toString(),
-			sharedSecret: webhook.sharedSecret,
-			webhookName: webhook.name,
-		});
+		if (webhookInfo && webhookInfo.webhookId) {
+			try {
+				await unsubscribeWebhook(context.auth.secret_text, webhookInfo.webhookId);
+			} catch (error) {
+				if (!(error instanceof HttpError) || error.response.status !== 404) {
+					console.error(`Error unsubscribing webhook ${webhookInfo.webhookId}: ${error instanceof Error ? error.message : error}`);
+				}
+			}
+			await context.store.delete(TRIGGER_KEY);
+		}
 	},
 
 	async run(context) {
