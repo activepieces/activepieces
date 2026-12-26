@@ -11,7 +11,7 @@ import {
 
 export const EmptyTemplatesView = () => {
   return (
-    <Empty className="min-h-[300px]">
+    <Empty className="min-h-[300px]" data-testid="templates-empty-state">
       <EmptyHeader className="max-w-xl">
         <EmptyMedia variant="icon">
           <SearchX />
