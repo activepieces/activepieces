@@ -3231,6 +3231,20 @@
         "tslib": "2.6.2",
       },
     },
+    "packages/pieces/community/farazsms": {
+      "name": "@activepieces/piece-farazsms",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/core-piece-types": "workspace:*",
+        "@activepieces/core-utils": "workspace:*",
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/pieces/community/fathom": {
       "name": "@activepieces/piece-fathom",
       "version": "0.4.2",
@@ -12144,6 +12158,8 @@
     "@activepieces/piece-facebook-pages": ["@activepieces/piece-facebook-pages@workspace:packages/pieces/community/facebook-pages"],
 
     "@activepieces/piece-famulor": ["@activepieces/piece-famulor@workspace:packages/pieces/community/famulor"],
+
+    "@activepieces/piece-farazsms": ["@activepieces/piece-farazsms@workspace:packages/pieces/community/farazsms"],
 
     "@activepieces/piece-fathom": ["@activepieces/piece-fathom@workspace:packages/pieces/community/fathom"],
 
