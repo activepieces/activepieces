@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { twitchAuth } from '../auth';
 import { HelixPage, twitchCommon } from '../common';
 
@@ -15,14 +15,23 @@ export const getStreamMarkers = createAction({
       'List stream markers. Give exactly one of user_id (a channel the connected account owns or edits; markers of its most recent VOD) or video_id (a VOD ID). Requires channel:manage:broadcast. limit caps the number of markers (1-1000). Returns markers[] with one entry per marker (id, created_at, description, position_seconds, url, video_id, user_id, user_login, user_name), plus count (number of markers returned) and next_cursor.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'find', display: 'section', label: 'Find markers by', icon: 'filter', props: ['info', 'user_id', 'video_id'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit'] },
+  ],
   props: {
+    info: Property.MarkDown({ value: 'Fill in exactly one of these fields. Only for channels you own or edit.', variant: MarkdownVariant.INFO }),
     user_id: Property.ShortText({
-      displayName: 'Channel User ID',
+      displayName: 'Channel ID',
+      description: 'Markers of its latest broadcast. The ID comes from Get Users.',
       required: false,
+      placeholder: '141981764',
     }),
     video_id: Property.ShortText({
       displayName: 'Video ID',
+      description: 'From Get Videos.',
       required: false,
+      placeholder: '335921245',
     }),
     limit: twitchCommon.props.limit({ max: 1000 }),
   },
@@ -49,7 +58,7 @@ export const getStreamMarkers = createAction({
     const userId = twitchCommon.optionalText(propsValue.user_id);
     const videoId = twitchCommon.optionalText(propsValue.video_id);
     if ((userId === undefined) === (videoId === undefined)) {
-      throw new Error('Provide exactly one of Channel User ID or Video ID.');
+      throw new Error('Provide exactly one of Channel ID or Video ID.');
     }
     const limit = twitchCommon.validateLimitMax({ limit: propsValue.limit, max: 1000 });
     const markers: FlatMarker[] = [];

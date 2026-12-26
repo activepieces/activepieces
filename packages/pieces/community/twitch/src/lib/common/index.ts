@@ -5,6 +5,12 @@ const BASE_URL = 'https://api.twitch.tv/helix';
 const PAGE_SIZE = 100;
 const LOGIN_PATTERN = /^[a-z0-9_]{1,25}$/;
 const tokenUserCache = new WeakMap<TwitchAuthValue, Promise<TwitchUser>>();
+const USER_ID_PLACEHOLDER = '141981764';
+const CHANNEL_ID_DESCRIPTIONS = {
+  any: 'Numeric ID, from Get Users. Empty: your own channel.',
+  moderator: 'A channel you moderate, from Get Users. Empty: your own channel.',
+  editor: 'A channel you edit, from Get Users. Empty: your own channel.',
+};
 
 function buildUrl({ path, query }: { path: string; query?: QueryParams }): string {
   const search = new URLSearchParams();
@@ -323,16 +329,34 @@ function firstItem<T>({ page, label }: { page: HelixPage<T>; label: string }): T
   return item;
 }
 
-function broadcasterIdProp() {
+function broadcasterIdProp({ access }: { access: 'any' | 'moderator' | 'editor' }) {
   return Property.ShortText({
-    displayName: 'Broadcaster ID',
-    description: 'Numeric Twitch user ID of the channel. Leave empty for your own channel.',
+    displayName: 'Channel ID',
+    description: CHANNEL_ID_DESCRIPTIONS[access],
     required: false,
+    placeholder: USER_ID_PLACEHOLDER,
   });
 }
 
 function userIdProp({ displayName, description }: { displayName: string; description: string }) {
-  return Property.ShortText({ displayName, description, required: true });
+  return Property.ShortText({ displayName, description, required: true, placeholder: USER_ID_PLACEHOLDER });
+}
+
+function categoryIdProp({ description }: { description?: string }) {
+  return Property.ShortText({
+    displayName: 'Category ID',
+    description: description ?? 'Numeric ID, from Search Categories.',
+    required: false,
+    placeholder: '509658',
+  });
+}
+
+function userIdsProp() {
+  return Property.Array({
+    displayName: 'User IDs',
+    description: 'Returns only these users (up to 100). Set Limit to at least as many.',
+    required: false,
+  });
 }
 
 function limitProp({ max }: { max: number }) {
@@ -344,7 +368,15 @@ function limitProp({ max }: { max: number }) {
   });
 }
 
-function yesNoProp({ displayName, description }: { displayName: string; description: string }) {
+function yesNoProp({
+  displayName,
+  description,
+  placeholder,
+}: {
+  displayName: string;
+  description: string;
+  placeholder?: string;
+}) {
   return Property.StaticDropdown({
     displayName,
     description,
@@ -354,6 +386,7 @@ function yesNoProp({ displayName, description }: { displayName: string; descript
         { label: 'Yes', value: 'yes' },
         { label: 'No', value: 'no' },
       ],
+      ...(placeholder === undefined ? {} : { placeholder }),
     },
   });
 }
@@ -425,6 +458,8 @@ export const twitchCommon = {
   props: {
     broadcasterId: broadcasterIdProp,
     userId: userIdProp,
+    userIds: userIdsProp,
+    categoryId: categoryIdProp,
     limit: limitProp,
     yesNo: yesNoProp,
   },

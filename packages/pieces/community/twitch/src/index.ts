@@ -1,6 +1,5 @@
 import { createPiece } from '@activepieces/pieces-framework';
 import { streamStarted } from './lib/triggers/stream-started';
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { twitchAuth } from './lib/auth';
 import { getUsers } from './lib/actions/get-users';
 import { getLiveStreams } from './lib/actions/get-live-streams';
@@ -53,13 +52,14 @@ import { getBroadcasterSubscriptions } from './lib/actions/get-broadcaster-subsc
 import { checkUserSubscription } from './lib/actions/check-user-subscription';
 import { startCommercial } from './lib/actions/start-commercial';
 import { getAdSchedule } from './lib/actions/get-ad-schedule';
+import { twitchCustomApiCall } from './lib/actions/custom-api-call';
 
 export const twitch = createPiece({
   displayName: 'Twitch',
   auth: twitchAuth,
-  minimumSupportedRelease: '0.36.1',
+  minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/twitch.png',
-  authors: ['arinmakk', 'sanket-a11y', 'OdaiAhmed99'],
+  authors: ['arinmakk', 'sanket-a11y', 'OdaiAhmed99', 'Talaljaber'],
   description:
     "Twitch is the world's leading live streaming platform for gamers and the things we love!",
   actions: [
@@ -114,17 +114,7 @@ export const twitch = createPiece({
     checkUserSubscription,
     startCommercial,
     getAdSchedule,
-    createCustomApiCallAction({
-      auth: twitchAuth,
-      baseUrl: () => `https://api.twitch.tv/helix`,
-      authMapping: async (auth) => {
-        return {
-          Authorization: `Bearer ${auth.access_token}`,
-          'Content-Type': 'application/json',
-          'Client-ID': auth.client_id,
-        };
-      },
-    }),
+    twitchCustomApiCall,
   ],
   triggers: [streamStarted],
 });

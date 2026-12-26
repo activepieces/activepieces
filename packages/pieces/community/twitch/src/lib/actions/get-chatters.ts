@@ -14,8 +14,12 @@ export const getChatters = createAction({
       'List users connected to a Twitch channel\'s chat (default: the connected account\'s channel). Requires moderator:read:chatters; the connected account acts as the moderator and must be the broadcaster or a moderator. The list can lag a few minutes. Returns chatters[] (user_id, user_login, user_name), total, count and next_cursor.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'channel', display: 'section', label: 'Channel', icon: 'user', props: ['broadcaster_id'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit'] },
+  ],
   props: {
-    broadcaster_id: twitchCommon.props.broadcasterId(),
+    broadcaster_id: twitchCommon.props.broadcasterId({ access: 'moderator' }),
     limit: twitchCommon.props.limit({ max: 5000 }),
   },
   outputSchema: {

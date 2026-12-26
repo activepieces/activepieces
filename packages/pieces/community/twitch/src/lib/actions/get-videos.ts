@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { twitchAuth } from '../auth';
 import { HelixPage, twitchCommon } from '../common';
 
@@ -15,18 +15,25 @@ export const getVideos = createAction({
       'List Twitch videos. Give exactly one of: user_id (a broadcaster\'s numeric ID) or video_ids (up to 100 IDs). type filters by all, archive (past broadcasts), highlight or upload; sort is time, trending or views. Returns videos[] with id, stream_id, user_id, user_login, user_name, title, description, created_at, published_at, url, thumbnail_url, viewable, view_count, language, type, duration (for example 3h8m33s) and muted_segments (offset/duration in seconds, or null); thumbnail_url is a size template with %{width}x%{height} placeholders, plus count and next_cursor.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'find', display: 'section', label: 'Find videos by', icon: 'filter', props: ['info', 'user_id', 'video_ids'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['type', 'sort', 'limit'] },
+  ],
   props: {
+    info: Property.MarkDown({ value: 'Fill in exactly one of these fields.', variant: MarkdownVariant.INFO }),
     user_id: Property.ShortText({
-      displayName: 'User ID',
-      description: 'Numeric Twitch user ID. Use Get Users to find it.',
+      displayName: 'Channel ID',
+      description: 'Numeric ID, from Get Users.',
       required: false,
+      placeholder: '141981764',
     }),
     video_ids: Property.Array({
       displayName: 'Video IDs',
+      description: 'Up to 100 IDs. The options below are then ignored.',
       required: false,
     }),
     type: Property.StaticDropdown({
-      displayName: 'Type',
+      displayName: 'Video Type',
       required: false,
       defaultValue: 'all',
       options: {
@@ -39,7 +46,7 @@ export const getVideos = createAction({
       },
     }),
     sort: Property.StaticDropdown({
-      displayName: 'Sort',
+      displayName: 'Sort By',
       required: false,
       defaultValue: 'time',
       options: {
@@ -50,12 +57,7 @@ export const getVideos = createAction({
         ],
       },
     }),
-    limit: Property.Number({
-      displayName: 'Limit',
-      description: 'Maximum number of videos to return (1-1000). Ignored when Video IDs are given.',
-      required: false,
-      defaultValue: 20,
-    }),
+    limit: twitchCommon.props.limit({ max: 1000 }),
   },
   outputSchema: {
     fields: [
@@ -101,7 +103,7 @@ export const getVideos = createAction({
       (value) => value !== undefined && value.length > 0
     );
     if (given.length !== 1) {
-      throw new Error('Provide exactly one of User ID or Video IDs.');
+      throw new Error('Provide exactly one of Channel ID or Video IDs.');
     }
     if (videoIds.length > 0) {
       if (videoIds.length > 100) {

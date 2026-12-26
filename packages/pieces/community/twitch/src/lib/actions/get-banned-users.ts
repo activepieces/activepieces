@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction } from '@activepieces/pieces-framework';
 import { twitchAuth } from '../auth';
 import { twitchCommon } from '../common';
 
@@ -14,12 +14,12 @@ export const getBannedUsers = createAction({
       'List users banned or timed out in the connected account\'s own Twitch channel (Twitch only allows the broadcaster). Requires moderator:manage:banned_users. Optionally filter by up to 100 user_ids. Returns banned[] (user_id, user_login, user_name, expires_at (empty for permanent bans), created_at, reason, moderator_id, moderator_login, moderator_name), count and next_cursor.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'filter', display: 'section', label: 'Filter', icon: 'filter', props: ['user_ids'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit'] },
+  ],
   props: {
-    user_ids: Property.Array({
-      displayName: 'User IDs',
-      description: 'Only return these users (up to 100).',
-      required: false,
-    }),
+    user_ids: twitchCommon.props.userIds(),
     limit: twitchCommon.props.limit({ max: 1000 }),
   },
   outputSchema: {

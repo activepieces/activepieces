@@ -6,9 +6,8 @@ import { HelixPage, twitchCommon, TwitchAuthValue, TwitchStream } from '../commo
 
 const props = {
   streamers: Property.Array({
-    displayName: 'Streamer Name(s)/URL(s)',
-    description:
-      'Add the usernames or URLs of the streamers you want to monitor (e.g., loltyler1 or https://twitch.tv/faker). Blank or invalid entries are ignored; at least one valid entry is required.',
+    displayName: 'Streamers',
+    description: 'Usernames or channel URLs, such as loltyler1. Skips invalid ones.',
     required: true,
   }),
 };
@@ -17,7 +16,7 @@ export const streamStarted = createTrigger({
   auth: twitchAuth,
   name: 'stream_started',
   classification: 'READ',
-  displayName: 'Streamer(s) Go Live',
+  displayName: 'Streamer Goes Live',
   description: 'Triggers when a stream from a list of streamers has started',
   aiMetadata: {
     description:

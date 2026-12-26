@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { twitchAuth } from '../auth';
 import { twitchCommon } from '../common';
 
@@ -15,8 +15,15 @@ export const clearChat = createAction({
       'Remove every message from a Twitch channel\'s chat (default: the connected account) for all viewers. Requires moderator:manage:chat_messages; the connected account acts as the moderator and must have moderator rights. To delete one message use Delete Chat Message. Cannot be undone. Returns success and broadcaster_id. This action is irreversible: confirm with the user before calling it.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'channel', display: 'section', label: 'Channel', icon: 'user', props: ['warning', 'broadcaster_id'] },
+  ],
   props: {
-    broadcaster_id: twitchCommon.props.broadcasterId(),
+    warning: Property.MarkDown({
+      value: 'This removes every message in the channel\'s chat and cannot be undone.',
+      variant: MarkdownVariant.WARNING,
+    }),
+    broadcaster_id: twitchCommon.props.broadcasterId({ access: 'moderator' }),
   },
   outputSchema: {
     fields: [

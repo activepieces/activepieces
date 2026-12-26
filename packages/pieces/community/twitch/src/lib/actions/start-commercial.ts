@@ -17,8 +17,8 @@ export const startCommercial = createAction({
   },
   props: {
     length: Property.Number({
-      displayName: 'Length (seconds)',
-      description: '1 to 180.',
+      displayName: 'Length',
+      description: 'In seconds, 1 to 180. Affiliates and Partners only, while live.',
       required: true,
       defaultValue: 30,
     }),
