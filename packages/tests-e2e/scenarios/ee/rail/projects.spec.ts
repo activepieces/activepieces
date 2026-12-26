@@ -91,13 +91,18 @@ test.describe('Projects', { tag: ['@feature:projects', '@surface'] }, () => {
     await expect(projectsPage.emptyState()).toBeVisible();
   });
 
-  test('a row of the platform projects table opens that project', async ({ page, teamProjects }) => {
+  test('a row opens the project page in admin, and Open project enters it', async ({ page, teamProjects }) => {
     const project = await teamProjects.create({ displayName: e2eApi.uniqueName('project') });
     const projectsPage = new ProjectsPage(page);
 
     await projectsPage.visit();
     await projectsPage.searchByName(project.displayName);
     await projectsPage.openRow(project.displayName);
+
+    await expect(page).toHaveURL(new RegExp(`/platform/projects/${project.id}`));
+    await expect(page.getByRole('heading', { name: project.displayName })).toBeVisible();
+
+    await projectsPage.openProjectFromAdmin();
 
     await expect(page).toHaveURL(new RegExp(`/projects/${project.id}/automations`));
     await expect(projectsPage.railProject(project.displayName)).toHaveAttribute('aria-current', 'page');

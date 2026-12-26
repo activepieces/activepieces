@@ -85,6 +85,10 @@ export class ProjectsPage extends BasePage {
     await this.rows(displayName).getByRole('cell', { name: displayName }).click();
   }
 
+  async openProjectFromAdmin(): Promise<void> {
+    await this.page.getByRole('button', { name: 'Open project' }).click();
+  }
+
   async deleteRow({ projectId, displayName }: { projectId: string; displayName: string }): Promise<void> {
     await this.rows(displayName).getByRole('checkbox').click();
     await this.page.getByRole('button', { name: 'Delete', exact: true }).click();
