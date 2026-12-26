@@ -70,7 +70,7 @@ export const addSubscriberToListAction = createAction({
     consentToTrack: Property.StaticDropdown({
       displayName: 'Consent to Track',
       description:
-        'Applies to this email in all lists. Unchanged counts as Yes for new emails.',
+        'Applies to this email in all lists. New emails: Unchanged means Yes.',
       required: true,
       defaultValue: 'Unchanged',
       display: 'cards',

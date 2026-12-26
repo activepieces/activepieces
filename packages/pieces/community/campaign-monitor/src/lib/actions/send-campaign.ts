@@ -48,7 +48,7 @@ export const sendCampaignAction = createAction({
     sendDate: Property.ShortText({
       displayName: 'Send Date',
       description:
-        "Immediately, or a time in the client's time zone: 2026-12-31 09:00.",
+        "Immediately, or 2026-12-31 09:00 in the client's time zone.",
       required: true,
       defaultValue: 'Immediately',
     }),

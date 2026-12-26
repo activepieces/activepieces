@@ -45,8 +45,7 @@ export const sendSmartEmailAction = createAction({
     }),
     to: Property.Array({
       displayName: 'To',
-      description:
-        'jane@example.com or Jane Doe <jane@example.com>. Up to 25 people across To, Cc and Bcc.',
+      description: 'Email, or Name <email>. Up to 25 across To, Cc and Bcc.',
       required: true,
     }),
     cc: Property.Array({

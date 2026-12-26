@@ -34,7 +34,6 @@ export const suppressEmailsAction = createAction({
       description:
         "The client's campaigns will not be sent to these addresses.",
       required: true,
-      placeholder: 'jane@example.com',
     }),
   },
   async run({ propsValue, auth }) {
