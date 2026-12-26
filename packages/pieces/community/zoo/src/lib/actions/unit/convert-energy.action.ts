@@ -21,7 +21,6 @@ export const convertEnergyAction = createAction({
     inputUnit: Property.StaticDropdown({
       displayName: 'Input Unit',
       required: true,
-      width: 'half',
       options: {
         options: [
           { label: 'Joules', value: 'J' },
@@ -36,7 +35,6 @@ export const convertEnergyAction = createAction({
     outputUnit: Property.StaticDropdown({
       displayName: 'Output Unit',
       required: true,
-      width: 'half',
       options: {
         options: [
           { label: 'Joules', value: 'J' },
