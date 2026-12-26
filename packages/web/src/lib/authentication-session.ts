@@ -47,6 +47,9 @@ export const authenticationSession = {
     }
   },
   getToken(): string | null {
+    if (ApStorage.isAwaitingEmbedExchange()) {
+      return null;
+    }
     return ApStorage.getInstance().getItem(tokenKey) ?? null;
   },
 
