@@ -43,3 +43,14 @@ export type ListFlowTemplatesRequestQuery = z.infer<typeof ListFlowTemplatesRequ
 
 export const ListTemplatesRequestQuery = ListFlowTemplatesRequestQuery
 export type ListTemplatesRequestQuery = z.infer<typeof ListTemplatesRequestQuery>
+
+export const PopularTemplate = z.object({
+    templateId: z.string(),
+    count: z.number(),
+})
+export type PopularTemplate = z.infer<typeof PopularTemplate>
+
+export const ListPopularTemplatesResponse = z.object({
+    data: z.array(PopularTemplate),
+})
+export type ListPopularTemplatesResponse = z.infer<typeof ListPopularTemplatesResponse>
