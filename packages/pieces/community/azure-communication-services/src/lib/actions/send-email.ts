@@ -14,40 +14,50 @@ export const sendEmail = createAction({
       'Sends an email through Azure Communication Services from a verified sender address, supporting either plain-text or HTML body via the content type selector. Use to deliver transactional or notification email when the workflow is wired to an Azure Communication Services connection. Requires a sender address provisioned in the Azure resource and at least one recipient; not idempotent — each call dispatches a new message.',
     idempotent: false,
   },
+  propertyGroups: [
+    {
+      key: 'recipients',
+      display: 'tabs',
+      label: 'Recipients',
+      description:
+        'Press Enter after each address. Azure allows 50 per email by default.',
+      props: ['to', 'cc', 'bcc', 'reply_to'],
+    },
+  ],
   props: {
     from: Property.ShortText({
-      displayName: 'Sender Email (From)',
-      description: 'Sender email',
+      displayName: 'From',
+      description:
+        'The MailFrom address of a domain connected to your Azure resource.',
+      placeholder: 'donotreply@example.com',
       required: true,
     }),
     to: Property.Array({
       displayName: 'To',
-      description: 'Emails of the recipients',
       required: true,
     }),
     cc: Property.Array({
       displayName: 'Cc',
-      description: 'List of emails in cc',
       required: false,
     }),
     bcc: Property.Array({
       displayName: 'Bcc',
-      description: 'List of emails in bcc',
       required: false,
     }),
     reply_to: Property.ShortText({
       displayName: 'Reply To',
-      description: 'Email to receive replies on (defaults to sender)',
+      description: 'Empty: replies go to the From address.',
+      placeholder: 'support@example.com',
       required: false,
     }),
     subject: Property.ShortText({
       displayName: 'Subject',
-      description: undefined,
+      placeholder: 'Your order has shipped',
       required: true,
     }),
     content_type: Property.Dropdown<'text' | 'html', true, typeof azureCommunicationServiceAuth>({
       auth: azureCommunicationServiceAuth,
-      displayName: 'Content Type',
+      displayName: 'Body Type',
       refreshers: [],
       required: true,
       defaultValue: 'html',
@@ -62,8 +72,9 @@ export const sendEmail = createAction({
       },
     }),
     content: Property.ShortText({
-      displayName: 'Content',
-      description: 'HTML is only allowed if you selected HTML as type',
+      displayName: 'Body',
+      description: 'HTML tags are rendered only when Body Type is HTML.',
+      placeholder: 'Thanks for your order!',
       required: true,
     }),
   },
