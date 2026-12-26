@@ -2286,6 +2286,19 @@
         "tslib": "2.6.2",
       },
     },
+    "packages/pieces/community/conqueror": {
+      "name": "@activepieces/piece-conqueror",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/core-piece-types": "workspace:*",
+        "@activepieces/core-utils": "workspace:*",
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+      },
+    },
     "packages/pieces/community/constant-contact": {
       "name": "@activepieces/piece-constant-contact",
       "version": "0.4.5",
@@ -11996,6 +12009,8 @@
     "@activepieces/piece-connections": ["@activepieces/piece-connections@workspace:packages/pieces/core/connections"],
 
     "@activepieces/piece-connectuc": ["@activepieces/piece-connectuc@workspace:packages/pieces/community/connectuc"],
+
+    "@activepieces/piece-conqueror": ["@activepieces/piece-conqueror@workspace:packages/pieces/community/conqueror"],
 
     "@activepieces/piece-constant-contact": ["@activepieces/piece-constant-contact@workspace:packages/pieces/community/constant-contact"],
 
