@@ -10,7 +10,7 @@ export const getPhoneNumber = createAction({
   name: 'get_phone_number',
   classification: 'READ',
   displayName: 'Get Phone Number',
-  description: 'Retrieve full details for an existing phone number in Retell AI.',
+  description: 'Gets a phone number and the agents assigned to it.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -20,9 +20,9 @@ export const getPhoneNumber = createAction({
   props: {
     phoneNumber: Property.ShortText({
       displayName: 'Phone Number',
-      description:
-        'E.164 format of the number (+country code, then number with no space, no special characters), used as the unique identifier for phone number APIs. Example: "+14157774444"',
+      description: 'The number, in E.164 format.',
       required: true,
+      placeholder: '+14155550123',
     }),
   },
   outputSchema: retellSchemas.rawPhoneNumber,

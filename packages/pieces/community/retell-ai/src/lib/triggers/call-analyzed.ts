@@ -10,7 +10,7 @@ export const callAnalyzedTrigger = createTrigger({
   name: 'call_analyzed',
   classification: 'READ',
   displayName: 'Call Analyzed',
-  description: 'Triggers when post-call analysis is ready (call_analyzed event).',
+  description: 'Triggers when Retell finishes the post-call analysis.',
   aiMetadata: {
     description:
       'Fires once per Retell call when post-call analysis finishes (call_analyzed webhook event). Payload is {event, call} with the full call, including transcript, call_analysis (summary, sentiment, success, custom extraction fields) and cost; the best trigger for CRM updates. Requires the account webhook URL set manually in Retell and a connection key with the webhook badge.',
