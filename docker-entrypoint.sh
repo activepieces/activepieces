@@ -10,6 +10,31 @@ export AP_PORT="${AP_PORT:-80}"
 echo "AP_CONTAINER_TYPE: $AP_CONTAINER_TYPE"
 echo "AP_PORT: $AP_PORT"
 
+# In single-container MEMORY mode, match jwt-utils.ts by reusing or creating JWT_SECRET
+# in settings.json so both APP and the auto-generated AP_WORKER_TOKEN share one secret.
+if [ -z "$AP_WORKER_TOKEN" ] && [ -z "$AP_JWT_SECRET" ] && [ "$AP_REDIS_TYPE" = "MEMORY" ] && [ "$AP_CONTAINER_TYPE" = "WORKER_AND_APP" ]; then
+    generated_jwt_secret=$(node -e "
+        const fs = require('fs');
+        const os = require('os');
+        const path = require('path');
+        const crypto = require('crypto');
+        const configPath = process.env.AP_CONFIG_PATH || path.join(os.homedir(), '.activepieces');
+        const settingsPath = path.join(configPath, 'settings.json');
+        let settings = {};
+        try {
+            settings = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+        } catch (err) {
+            if (err.code !== 'ENOENT') throw err;
+        }
+        if (!settings.JWT_SECRET) {
+            fs.mkdirSync(configPath, { recursive: true });
+            settings.JWT_SECRET = crypto.randomBytes(32).toString('base64');
+            fs.writeFileSync(settingsPath, JSON.stringify(settings), { mode: 0o600 });
+        }
+        process.stdout.write(settings.JWT_SECRET);
+    ") && export AP_JWT_SECRET="$generated_jwt_secret"
+fi
+
 # Auto-generate worker token if not set and JWT secret is available
 if [ -z "$AP_WORKER_TOKEN" ] && [ -n "$AP_JWT_SECRET" ]; then
     echo "Auto-generating AP_WORKER_TOKEN..."
