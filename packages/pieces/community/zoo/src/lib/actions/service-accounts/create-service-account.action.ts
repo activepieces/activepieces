@@ -15,7 +15,7 @@ export const createServiceAccountAction = createAction({
     name: Property.ShortText({
       displayName: 'Name',
       required: true,
-      description: 'Name for the service account',
+      description: 'Helps you recognize it later in Zoo.',
     }),
   },
   async run({ auth, propsValue }) {
@@ -25,8 +25,8 @@ export const createServiceAccountAction = createAction({
       headers: {
         Authorization: `Bearer ${auth.secret_text}`,
       },
-      body: {
-        name: propsValue.name,
+      queryParams: {
+        label: propsValue.name,
       },
     });
     return response.body;

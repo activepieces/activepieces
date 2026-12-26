@@ -8,19 +8,24 @@ export const updateUserAction = createAction({
   displayName: 'Update User',
   description: 'Update your user information',
   audience: 'both',
-  aiMetadata: { description: 'Update the authenticated Zoo user\'s profile, setting a new display name and/or email. Only the provided fields are changed, and applying the same values again yields the same state (idempotent). Affects the current account only, not arbitrary users.', idempotent: true },
+  aiMetadata: { description: 'Update the authenticated Zoo user\'s first and last name from a full name: the first word becomes the first name and the rest the last name. It cannot change the email. Applying the same name again yields the same state (idempotent). Affects the current account only, not arbitrary users.', idempotent: true },
   auth: zooAuth,
   // category: 'Users',
+  propertyGroups: [
+    { key: 'profile', display: 'section', label: 'Profile', icon: 'user', props: ['name'] },
+  ],
   props: {
     name: Property.ShortText({
       displayName: 'Name',
+      placeholder: 'Jane Doe',
       required: false,
-      description: 'Your new display name',
+      description: 'Your full name.',
     }),
     email: Property.ShortText({
       displayName: 'Email',
+      advanced: true,
       required: false,
-      description: 'Your new email address',
+      description: 'Zoo ignores this value. Change your email in your Zoo account.',
     }),
   },
   async run({ auth, propsValue }) {
@@ -30,11 +35,16 @@ export const updateUserAction = createAction({
       headers: {
         Authorization: `Bearer ${auth.secret_text}`,
       },
-      body: {
-        ...(propsValue.name && { name: propsValue.name }),
-        ...(propsValue.email && { email: propsValue.email }),
-      },
+      body: toNameFields(propsValue.name),
     });
     return response.body;
   },
 });
+
+function toNameFields(fullName: string | undefined): Record<string, string> {
+  const [firstName, ...rest] = (fullName ?? '').trim().split(/\s+/);
+  if (!firstName) {
+    return {};
+  }
+  return { first_name: firstName, last_name: rest.join(' ') };
+}
