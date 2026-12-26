@@ -10,29 +10,29 @@ export const runFetchXmlAction = createAction({
   name: 'run_fetchxml',
   classification: 'SEARCH',
   displayName: 'Run FetchXML Query',
-  description: 'Runs a FetchXML query (joins, aggregates, advanced filters) and returns the matching rows.',
+  description: 'Runs a FetchXML query and returns the matching rows.',
   audience: 'human',
   aiMetadata: {
     description: 'Runs a read-only FetchXML query against a Dynamics 365 table. Safe to retry.',
     idempotent: true,
   },
   props: {
-    entityType: DynamicsCRMCommon.entityType('The table named in the <entity> element of the query.'),
+    entityType: DynamicsCRMCommon.entityType('The table the query starts from.'),
     fetchXml: Property.LongText({
       displayName: 'FetchXML',
-      description:
-        'The query, for example: <fetch top="50"><entity name="account"><attribute name="name"/></entity></fetch>. Build one in Advanced Find and use Download FetchXML.',
+      description: 'Build one in Advanced Find, then use Download FetchXML.',
+      placeholder: '<fetch top="50"><entity name="account"><attribute name="name"/></entity></fetch>',
       required: true,
     }),
     page: Property.Number({
       displayName: 'Page',
-      description: 'Optional page number. Use with a count attribute on <fetch> and the Paging Cookie from the previous page.',
+      description: 'Use with the Paging Cookie from the previous page.',
       required: false,
       advanced: true,
     }),
     pagingCookie: Property.LongText({
       displayName: 'Paging Cookie',
-      description: 'Optional. Map the Paging Cookie from the previous page.',
+      description: 'The Paging Cookie from the previous page.',
       required: false,
       advanced: true,
     }),

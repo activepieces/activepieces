@@ -1,4 +1,4 @@
-import { createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import { dynamicsCRMAuth } from '../auth';
 import { DynamicsCRMCommon, dynamicsCommonInternals, makeClient } from '../common';
 import { recordOutputSchema } from '../common/output-schemas';
@@ -20,9 +20,14 @@ export const updateRecordAction = createAction({
       'The table of the record to update.'
     ),
     recordId: DynamicsCRMCommon.recordId,
+    updateInfo: Property.MarkDown({ value: 'Empty fields keep their current value. Yes/No fields are always sent.', variant: MarkdownVariant.INFO }),
     fields: DynamicsCRMCommon.entityFields(false),
     additionalFields: DynamicsCRMCommon.additionalFields,
   },
+  propertyGroups: [
+    { key: 'record', display: 'section', label: 'Record to Update', icon: 'inbox', props: ['entityType', 'recordId'] },
+    { key: 'changes', display: 'section', label: 'Changes', icon: 'sliders', props: ['updateInfo', 'fields'] },
+  ],
   outputSchema: recordOutputSchema,
   async run(context) {
     const { entityType, recordId, fields, additionalFields } = context.propsValue;

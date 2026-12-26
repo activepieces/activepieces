@@ -466,7 +466,7 @@ describe('round 5b props metadata', () => {
   });
 
   it('applies the expected display upgrades', () => {
-    expect(createLeadAction.propertyGroups?.map((group) => group.key)).toEqual(['name', 'contactInfo']);
+    expect(createLeadAction.propertyGroups?.map((group) => group.key)).toEqual(['name', 'contactInfo', 'lead', 'company']);
     expect(createAccountAction.props['address1_city'].advanced).toBe(true);
     expect(createAccountAction.props['additionalFields'].advanced).toBe(true);
     expect(createContactAction.props['firstname'].width).toBe('half');
@@ -474,7 +474,7 @@ describe('round 5b props metadata', () => {
     expect(createOpportunityAction.props['closeprobability']).not.toHaveProperty('display');
     expect(createOpportunityAction.props['closeprobability'].defaultValue).toBeUndefined();
     expect(qualifyLeadAction.props.createOpportunity.reveals).toEqual(['existingAccountId']);
-    expect(createTaskAction.props.priority).toMatchObject({ display: 'cards' });
+    expect(createTaskAction.props.priority).not.toHaveProperty('display');
   });
 });
 
@@ -488,11 +488,13 @@ describe('final check fixes', () => {
     expect(groups.flatMap((group) => group.props)).not.toContain('existingAccountId');
   });
 
-  it('uses mode-specific choice help text without the table name', () => {
-    const create = salesEntities.fieldProps({ entity: salesEntities.LEAD, mode: 'create' })['leadsourcecode'];
-    const update = salesEntities.fieldProps({ entity: salesEntities.LEAD, mode: 'update' })['leadsourcecode'];
-    expect(create.description).toBe('Choices load from your Dynamics 365.');
-    expect(update.description).toBe('Leave empty to keep the current value.');
+  it('drops per-choice help text and explains empty fields once on update forms', () => {
+    const createProps = salesEntities.fieldProps({ entity: salesEntities.LEAD, mode: 'create' });
+    const updateProps = salesEntities.fieldProps({ entity: salesEntities.LEAD, mode: 'update' });
+    expect(createProps['leadsourcecode'].description).toBeUndefined();
+    expect(updateProps['leadsourcecode'].description).toBeUndefined();
+    expect(updateProps['updateInfo']).toMatchObject({ description: 'Fields left empty keep their current value.' });
+    expect(createProps).not.toHaveProperty('updateInfo');
   });
 
   it('does not send an empty probability', () => {
