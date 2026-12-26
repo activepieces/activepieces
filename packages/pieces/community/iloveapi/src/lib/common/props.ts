@@ -6,8 +6,8 @@ const REGIONS: ILoveApiRegion[] = ['eu', 'us', 'fr', 'de', 'pl', 'in', 'sg'];
 
 const regionProp = Property.StaticDropdown({
   displayName: 'Processing Region',
-  description:
-    'Optional. Server region where iLoveAPI processes the files. Leave empty to let iLoveAPI choose (previous behaviour).',
+  description: 'Where iLoveAPI processes the files. Empty: iLoveAPI chooses.',
+  advanced: true,
   required: false,
   options: {
     disabled: false,
@@ -26,21 +26,23 @@ const regionProp = Property.StaticDropdown({
 const webhookUrlProp = Property.ShortText({
   displayName: 'Webhook URL',
   description:
-    'Optional. Paste the URL of an iLoveAPI "Task Completed" or "Task Failed" trigger (including ?ap_secret=...) to notify that flow when this task finishes. The URL must also be registered under Webhooks in the iLoveAPI dashboard.',
+    'Starts a flow that has a Task Completed or Task Failed trigger when this task finishes. Paste the endpoint URL (with ?ap_secret=...) you registered in iLoveAPI.',
+  advanced: true,
   required: false,
 });
 
 export const sharedProps = {
   output_filename: Property.ShortText({
     displayName: 'Output Filename',
-    description:
-      'Output file name without extension. Use {date}, {n} or {filename} placeholders.',
+    description: 'Without extension. Can use {filename}, {date} and {n}.',
+    placeholder: '{filename}-{date}',
     required: false,
   }),
   packaged_filename: Property.ShortText({
     displayName: 'Packaged ZIP Filename',
-    description:
-      'Name of the ZIP archive when the result contains multiple files. No extension.',
+    description: 'Used when the result is several files. Without extension.',
+    placeholder: '{filename}-{date}',
+    advanced: true,
     required: false,
   }),
   region: regionProp,

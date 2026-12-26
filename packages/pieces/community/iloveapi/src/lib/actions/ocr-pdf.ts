@@ -25,10 +25,8 @@ export const ocrPdfAction = createAction({
     }),
     ocr_languages: Property.Array({
       displayName: 'OCR Languages',
-      description:
-        'ISO 639-2 language codes (e.g. eng, fra, deu, spa, ita, por, rus, chi_sim, jpn, ara). Defaults to English.',
+      description: 'ISO 639-2 codes such as eng, fra, spa or chi_sim. Empty: English.',
       required: false,
-      properties: {},
     }),
     ...sharedProps,
   },

@@ -792,6 +792,7 @@ export const iLoveApi = {
   downloadSignatureFile,
   runTask,
   failureOf,
+  verifiedTls,
 };
 
 export type UploadInput =

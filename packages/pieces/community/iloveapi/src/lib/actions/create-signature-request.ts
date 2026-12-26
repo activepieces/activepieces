@@ -19,10 +19,47 @@ export const createSignatureRequestAction = createAction({
       'Start an electronic signature request: upload one or more PDFs and define the signers (by name and email, each as signer, validator, or viewer) plus optional field placeholders matched to signers by email. Returns a requester token used by the status, reminder, void, expiration, and download actions. Each call creates a brand-new request and dispatches invitation emails, so it is not idempotent.',
     idempotent: false,
   },
+  propertyGroups: [
+    {
+      key: 'documents',
+      display: 'section',
+      label: 'Documents',
+      icon: 'file',
+      props: ['files'],
+    },
+    {
+      key: 'signers',
+      display: 'section',
+      label: 'Signers',
+      icon: 'users',
+      props: ['signers', 'lock_order'],
+    },
+    {
+      key: 'signature',
+      display: 'section',
+      label: 'Signature',
+      icon: 'type',
+      props: ['elements', 'certified'],
+    },
+    {
+      key: 'invitation',
+      display: 'section',
+      label: 'Invitation email',
+      icon: 'send',
+      props: ['brand_name', 'language', 'subject_signer', 'message_signer'],
+    },
+    {
+      key: 'deadline',
+      display: 'section',
+      label: 'Deadline and reminders',
+      icon: 'calendar',
+      props: ['expiration_days', 'signer_reminders'],
+    },
+  ],
   props: {
     files: Property.Array({
       displayName: 'PDF Files',
-      description: 'Documents to send for signature.',
+      description: 'Up to 5 PDFs.',
       required: true,
       properties: {
         file: Property.File({
@@ -33,25 +70,28 @@ export const createSignatureRequestAction = createAction({
     }),
     signers: Property.Array({
       displayName: 'Signers',
-      description: 'People who will receive the document.',
+      description: 'Up to 50 people.',
       required: true,
       properties: {
         name: Property.ShortText({
           displayName: 'Name',
+          placeholder: 'Jane Doe',
           required: true,
         }),
         email: Property.ShortText({
           displayName: 'Email',
+          placeholder: 'jane@example.com',
           required: true,
         }),
         phone: Property.ShortText({
-          displayName: 'Phone (optional)',
-          description:
-            'International format including country code, e.g. +14155550100.',
+          displayName: 'Phone',
+          description: 'With the country code. May use extra iLoveAPI credits.',
+          placeholder: '+14155550100',
           required: false,
         }),
         type: Property.StaticDropdown({
           displayName: 'Role',
+          description: 'Empty: Signer.',
           required: false,
           defaultValue: 'signer',
           options: {
@@ -64,36 +104,36 @@ export const createSignatureRequestAction = createAction({
           },
         }),
         force_signature_type: Property.StaticDropdown({
-          displayName: 'Force Signature Type',
+          displayName: 'Signature Type',
+          description: 'Empty: any type.',
           required: false,
           defaultValue: 'all',
           options: {
             disabled: false,
             options: [
-              { label: 'All types allowed', value: 'all' },
-              { label: 'Type only', value: 'text' },
-              { label: 'Hand-drawn signature', value: 'sign' },
-              { label: 'Upload image', value: 'image' },
+              { label: 'Any type', value: 'all' },
+              { label: 'Typed', value: 'text' },
+              { label: 'Hand-drawn', value: 'sign' },
+              { label: 'Uploaded image', value: 'image' },
             ],
           },
         }),
         access_code: Property.ShortText({
-          displayName: 'Access Code (optional)',
-          description:
-            'Extra code the signer must enter before opening the document.',
+          displayName: 'Access Code',
+          description: 'The signer enters it before opening the document.',
           required: false,
         }),
       },
     }),
     elements: Property.Array({
       displayName: 'Signature Elements',
-      description:
-        'Placeholders to drop on each PDF page. Match them to signers by email. If empty, iLovePDF will let signers place fields freely.',
+      description: 'Where people sign. Empty: signers place their own fields.',
       required: false,
       properties: {
         signer_email: Property.ShortText({
           displayName: 'Signer Email',
-          description: 'Email matching one of the signers above.',
+          description: 'Must match one of the signers above.',
+          placeholder: 'jane@example.com',
           required: true,
         }),
         type: Property.StaticDropdown({
@@ -107,48 +147,51 @@ export const createSignatureRequestAction = createAction({
               { label: 'Initials', value: 'initials' },
               { label: 'Date', value: 'date' },
               { label: 'Static Text', value: 'text' },
-              { label: 'Input (text field)', value: 'input' },
+              { label: 'Input Field', value: 'input' },
             ],
           },
         }),
         position: Property.ShortText({
           displayName: 'Position',
-          description:
-            'Either a gravity keyword like "bottom right" or coordinates "X Y" (PDF origin is bottom-left; use negative Y to measure from top).',
+          description: 'Words such as bottom right, or X Y coordinates from the bottom-left corner. A negative Y counts from the top.',
+          placeholder: 'bottom right',
           required: true,
           defaultValue: 'bottom right',
         }),
         pages: Property.ShortText({
           displayName: 'Pages',
-          description: 'Pages to drop this element on, e.g. "1" or "1-3" or "all".',
+          description: 'A page, a range or all.',
+          placeholder: '1-3',
           required: true,
           defaultValue: '1',
         }),
         size: Property.Number({
           displayName: 'Size',
-          description: 'Font size or element height. Defaults to 14 for text, 50 for signature.',
+          description: 'Font size or height. Empty: 14 for text, 50 for a signature.',
           required: false,
         }),
         content: Property.ShortText({
           displayName: 'Content',
-          description:
-            'Static text (for type "text") or default value (for "input" / "date").',
+          description: 'The text to show, or the starting value of an input or date.',
           required: false,
         }),
         color: Property.ShortText({
           displayName: 'Color',
-          description: 'Hex color for text elements, e.g. #000000.',
+          description: 'Hex code, for text only.',
+          placeholder: '#000000',
           required: false,
         }),
       },
     }),
     brand_name: Property.ShortText({
       displayName: 'Brand Name',
-      description: 'Sender name shown in the email and signing page.',
+      description: 'Sender name in the email and on the signing page.',
+      width: 'half',
       required: false,
     }),
     language: Property.StaticDropdown({
       displayName: 'Language',
+      width: 'half',
       required: false,
       defaultValue: 'en-US',
       options: {
@@ -167,41 +210,41 @@ export const createSignatureRequestAction = createAction({
     }),
     subject_signer: Property.ShortText({
       displayName: 'Email Subject',
-      description: 'Subject line for the signature invitation email.',
+      description: 'Empty: the standard iLoveSign subject.',
       required: false,
     }),
     message_signer: Property.LongText({
       displayName: 'Email Message',
-      description: 'Body for the signature invitation email.',
+      description: 'Empty: the standard iLoveSign message.',
       required: false,
     }),
     expiration_days: Property.Number({
-      displayName: 'Expiration (days)',
-      description: 'Days until the request expires. 1 to 130. Default 120.',
+      displayName: 'Expiration',
+      description: 'In days, 1 to 130. Empty: 120.',
       required: false,
     }),
     lock_order: Property.Checkbox({
       displayName: 'Sign in Order',
-      description:
-        'When enabled, signers receive the document one at a time in the listed order.',
+      description: 'Each signer gets the document after the one before signs.',
       required: false,
       defaultValue: false,
     }),
     signer_reminders: Property.Checkbox({
       displayName: 'Auto Reminders',
-      description: 'Send reminder emails to signers who have not yet signed.',
+      description: 'Emails signers who have not signed yet.',
+      reveals: ['signer_reminder_days_cycle'],
       required: false,
       defaultValue: true,
     }),
     signer_reminder_days_cycle: Property.Number({
-      displayName: 'Reminder Frequency (days)',
-      description: 'Days between auto-reminders. Default 1.',
+      displayName: 'Reminder Frequency',
+      description: 'Days between reminders, 1 to 130. Empty: 1.',
       required: false,
     }),
     region: regionProp,
     certified: Property.Checkbox({
       displayName: 'Certified Signature',
-      description: 'Apply a certified-signature seal to the final PDF.',
+      description: 'Adds a certified seal to the final PDF.',
       required: false,
       defaultValue: true,
     }),

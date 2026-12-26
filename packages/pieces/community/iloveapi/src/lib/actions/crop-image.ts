@@ -17,38 +17,67 @@ export const cropImageAction = createAction({
       'Crop an image with iLoveIMG to a rectangle of the given width and height in pixels, starting at the X/Y offset from the top-left corner (default 0,0). Each run creates a new file and spends credits.',
     idempotent: false,
   },
+  propertyGroups: [
+    {
+      key: 'source',
+      display: 'section',
+      label: 'Source',
+      icon: 'file',
+      props: ['file'],
+    },
+    {
+      key: 'area',
+      display: 'section',
+      label: 'Crop area',
+      icon: 'sliders',
+      props: ['width', 'height', 'x', 'y'],
+    },
+    {
+      key: 'result',
+      display: 'section',
+      label: 'Result',
+      icon: 'file',
+      props: ['output_filename'],
+    },
+  ],
   props: {
     file: Property.File({
       displayName: 'Image',
       required: true,
     }),
     width: Property.Number({
-      displayName: 'Width (px)',
+      displayName: 'Width',
+      description: 'In pixels.',
       required: true,
+      width: 'half',
     }),
     height: Property.Number({
-      displayName: 'Height (px)',
+      displayName: 'Height',
+      description: 'In pixels.',
       required: true,
+      width: 'half',
     }),
     x: Property.Number({
-      displayName: 'X Offset (px)',
-      description: 'Distance from the left edge. Default 0.',
+      displayName: 'Left Offset',
+      description: 'Pixels from the left edge. Empty: 0.',
       required: false,
+      width: 'half',
     }),
     y: Property.Number({
-      displayName: 'Y Offset (px)',
-      description: 'Distance from the top edge. Default 0.',
+      displayName: 'Top Offset',
+      description: 'Pixels from the top edge. Empty: 0.',
       required: false,
+      width: 'half',
     }),
     ...sharedProps,
   },
   async run(context) {
     const { file, width, height, x, y, output_filename, packaged_filename } = context.propsValue;
     const options = {
-      width: wholeNumber({ value: width, label: 'Width (px)', min: 1 }) ?? 0,
-      height: wholeNumber({ value: height, label: 'Height (px)', min: 1 }) ?? 0,
-      x: wholeNumber({ value: x, label: 'X Offset (px)', min: 0 }) ?? 0,
-      y: wholeNumber({ value: y, label: 'Y Offset (px)', min: 0 }) ?? 0,
+      width: wholeNumber({ value: width, label: 'Width', min: 1 }) ?? 0,
+      height: wholeNumber({ value: height, label: 'Height', min: 1 }) ?? 0,
+      x: wholeNumber({ value: x, label: 'Left Offset', min: 0 }) ?? 0,
+      y: wholeNumber({ value: y, label: 'Top Offset', min: 0 }) ?? 0,
     };
     if (options.width < 1 || options.height < 1) {
       throw new Error('Width and Height are required.');

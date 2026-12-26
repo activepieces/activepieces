@@ -169,6 +169,13 @@ const signatureEvent: OutputSchema = {
   ],
 };
 
+const customApiCall: OutputSchema = {
+  fields: [
+    { key: 'status', label: 'Status', format: 'number' },
+    { key: 'body', label: 'Body' },
+  ],
+};
+
 export const iloveSchemas = {
   toolResult,
   extractText,
@@ -180,4 +187,5 @@ export const iloveSchemas = {
   signerInfo,
   taskEvent,
   signatureEvent,
+  customApiCall,
 };

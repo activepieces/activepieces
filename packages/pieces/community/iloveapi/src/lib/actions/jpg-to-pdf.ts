@@ -14,13 +14,36 @@ export const jpgToPdfAction = createAction({
   outputSchema: iloveSchemas.toolResult,
   aiMetadata: {
     description:
-      'Convert one or more JPG/PNG images into PDF, with control over orientation, page size, and margin. By default all images are merged into a single PDF; disable "Merge into single PDF" to instead get one PDF per image. Each run produces new output rather than reusing a prior result.',
+      'Convert one or more JPG/PNG images into PDF, with control over orientation, page size, and margin. By default all images are merged into a single PDF; disable "Merge Into One PDF" to instead get one PDF per image. Each run produces new output rather than reusing a prior result.',
     idempotent: false,
   },
+  propertyGroups: [
+    {
+      key: 'source',
+      display: 'section',
+      label: 'Source',
+      icon: 'file',
+      props: ['images'],
+    },
+    {
+      key: 'layout',
+      display: 'section',
+      label: 'Page layout',
+      icon: 'sliders',
+      props: ['pagesize', 'orientation', 'margin'],
+    },
+    {
+      key: 'result',
+      display: 'section',
+      label: 'Result',
+      icon: 'file',
+      props: ['merge_after', 'output_filename'],
+    },
+  ],
   props: {
     images: Property.Array({
       displayName: 'Images',
-      description: 'Images to include in the PDF, in order.',
+      description: 'Added in this order.',
       required: true,
       properties: {
         file: Property.File({
@@ -29,25 +52,9 @@ export const jpgToPdfAction = createAction({
         }),
       },
     }),
-    orientation: Property.StaticDropdown({
-      displayName: 'Orientation',
-      required: false,
-      defaultValue: 'portrait',
-      options: {
-        disabled: false,
-        options: [
-          { label: 'Portrait', value: 'portrait' },
-          { label: 'Landscape', value: 'landscape' },
-        ],
-      },
-    }),
-    margin: Property.Number({
-      displayName: 'Margin (px)',
-      description: 'Page margin in pixels around each image. Default 0.',
-      required: false,
-    }),
     pagesize: Property.StaticDropdown({
       displayName: 'Page Size',
+      width: 'half',
       required: false,
       defaultValue: 'fit',
       options: {
@@ -59,10 +66,27 @@ export const jpgToPdfAction = createAction({
         ],
       },
     }),
+    orientation: Property.StaticDropdown({
+      displayName: 'Orientation',
+      width: 'half',
+      required: false,
+      defaultValue: 'portrait',
+      options: {
+        disabled: false,
+        options: [
+          { label: 'Portrait', value: 'portrait' },
+          { label: 'Landscape', value: 'landscape' },
+        ],
+      },
+    }),
+    margin: Property.Number({
+      displayName: 'Margin',
+      description: 'In pixels, around each image. Empty: no margin.',
+      required: false,
+    }),
     merge_after: Property.Checkbox({
-      displayName: 'Merge into single PDF',
-      description:
-        'When enabled (default), produces one PDF for all images. When disabled, produces one PDF per image.',
+      displayName: 'Merge Into One PDF',
+      description: 'Off: each image becomes its own PDF.',
       required: false,
       defaultValue: true,
     }),

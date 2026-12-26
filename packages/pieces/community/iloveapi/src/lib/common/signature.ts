@@ -191,10 +191,10 @@ function optionalNumber({
 }
 
 function optionsOf(options: SignatureOptionsInput): Partial<CreateSignatureRequest> {
-  const expiration = optionalNumber({ value: options.expiration_days, label: 'Expiration (days)', min: 1, max: 130 });
+  const expiration = optionalNumber({ value: options.expiration_days, label: 'Expiration', min: 1, max: 130 });
   const cycle = optionalNumber({
     value: options.signer_reminder_days_cycle,
-    label: 'Reminder Frequency (days)',
+    label: 'Reminder Frequency',
     min: 1,
     max: 130,
   });

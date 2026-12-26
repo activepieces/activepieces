@@ -18,6 +18,20 @@ const GRAVITIES = [
   'SouthWest',
 ];
 
+const GRAVITY_LABELS: Record<string, string> = {
+  North: 'Top',
+  NorthEast: 'Top Right',
+  NorthWest: 'Top Left',
+  Center: 'Center',
+  CenterEast: 'Center Right',
+  CenterWest: 'Center Left',
+  East: 'Right',
+  West: 'Left',
+  South: 'Bottom',
+  SouthEast: 'Bottom Right',
+  SouthWest: 'Bottom Left',
+};
+
 export const watermarkImageAction = createAction({
   auth: iloveapiAuth,
   name: 'watermark_image',
@@ -31,6 +45,29 @@ export const watermarkImageAction = createAction({
       'Stamp a watermark picture (for example a logo, JPG or PNG) on an image with iLoveIMG. Position is a gravity such as Center or SouthEast; size is a percent of the base image. Text watermarks are not supported on images; use Watermark PDF for text. Each run creates a new file and spends credits.',
     idempotent: false,
   },
+  propertyGroups: [
+    {
+      key: 'source',
+      display: 'section',
+      label: 'Source',
+      icon: 'file',
+      props: ['file', 'image'],
+    },
+    {
+      key: 'placement',
+      display: 'section',
+      label: 'Placement',
+      icon: 'sliders',
+      props: ['gravity', 'width_percent', 'height_percent', 'rotation', 'transparency', 'mosaic'],
+    },
+    {
+      key: 'result',
+      display: 'section',
+      label: 'Result',
+      icon: 'file',
+      props: ['output_filename'],
+    },
+  ],
   props: {
     file: Property.File({
       displayName: 'Image',
@@ -38,7 +75,7 @@ export const watermarkImageAction = createAction({
     }),
     image: Property.File({
       displayName: 'Watermark Image',
-      description: 'JPG or PNG to stamp on the image, for example a logo.',
+      description: 'JPG or PNG, up to 1 MB.',
       required: true,
     }),
     gravity: Property.StaticDropdown({
@@ -47,32 +84,36 @@ export const watermarkImageAction = createAction({
       defaultValue: 'Center',
       options: {
         disabled: false,
-        options: GRAVITIES.map((value) => ({ label: value, value })),
+        options: GRAVITIES.map((value) => ({ label: GRAVITY_LABELS[value], value })),
       },
     }),
     width_percent: Property.Number({
-      displayName: 'Width (% of image width)',
-      description: '1 to 100. Default 30.',
+      displayName: 'Width',
+      description: 'Percent of the image width, 1 to 100. Empty: 30.',
       required: false,
+      width: 'half',
     }),
     height_percent: Property.Number({
-      displayName: 'Height (% of image height)',
-      description: '1 to 100. Default 30.',
+      displayName: 'Height',
+      description: 'Percent of the image height, 1 to 100. Empty: 30.',
       required: false,
+      width: 'half',
     }),
     rotation: Property.Number({
-      displayName: 'Rotation (degrees)',
-      description: '0 to 360.',
+      displayName: 'Rotation',
+      description: 'In degrees, 0 to 360. Empty: 0.',
       required: false,
+      width: 'half',
     }),
     transparency: Property.Number({
-      displayName: 'Opacity (%)',
-      description: '1 (almost invisible) to 100 (solid). Default 100.',
+      displayName: 'Opacity',
+      description: '1 (faint) to 100 (solid). Empty: 100.',
       required: false,
+      width: 'half',
     }),
     mosaic: Property.Checkbox({
-      displayName: 'Mosaic',
-      description: 'Repeat the watermark across the whole image.',
+      displayName: 'Repeat Watermark',
+      description: 'Shows it 9 times in a 3 by 3 grid, ignoring the position.',
       required: false,
       defaultValue: false,
     }),

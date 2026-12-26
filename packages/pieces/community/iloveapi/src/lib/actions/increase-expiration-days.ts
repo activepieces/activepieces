@@ -20,12 +20,12 @@ export const increaseExpirationDaysAction = createAction({
   props: {
     token_requester: Property.ShortText({
       displayName: 'Requester Token',
-      description: 'The "token_requester" of the signature request.',
+      description: 'From Create Signature Request or List Signature Requests.',
       required: true,
     }),
     days: Property.Number({
       displayName: 'Additional Days',
-      description: 'Number of days to add. Must be between 1 and 130.',
+      description: '1 to 130. The new date can be at most 130 days from now.',
       required: true,
     }),
   },
