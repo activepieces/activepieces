@@ -32,12 +32,13 @@ export const formBricksRegisterTrigger = ({
     props: {
       workspaceId: formbricksProps.workspace({
         required: true,
-        description: 'The Formbricks workspace whose survey responses start this flow.',
+        description: 'Responses in this workspace start the flow.',
       }),
       survey_id: formbricksProps.surveys({
-        description: 'Only responses to these surveys start the flow. Leave empty to react to every survey in the workspace.',
+        description: 'Only these surveys start the flow. Empty: any survey in the workspace.',
       }),
     },
+    propertyGroups: [{ key: 'source', display: 'section', label: 'Responses to watch', icon: 'inbox', props: ['workspaceId', 'survey_id'] }],
     sampleData,
     outputSchema: formbricksSchemas.webhookEvent,
     type: TriggerStrategy.WEBHOOK,
