@@ -18,7 +18,7 @@ const base = createCustomApiCallAction({
   props: {
     url: {
       description:
-        'Full URL, or a path relative to https://api.bannerbear.com/v2 (/v5 with a V5 key).',
+        'Full URL or a path under https://api.bannerbear.com/v2 (V5 key: /v5).',
       placeholder: '/images',
     },
   },

@@ -58,7 +58,7 @@ export const bannerbearProps = {
         return {
           disabled: true,
           options: [],
-          placeholder: 'Connect Bannerbear to see template sets.',
+          placeholder: 'Connect Bannerbear to see sets.',
         };
       }
       if (bannerbearClient.getVersion(auth.secret_text) === 'v5') {
