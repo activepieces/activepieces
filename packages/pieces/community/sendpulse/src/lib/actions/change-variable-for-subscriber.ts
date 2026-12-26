@@ -12,7 +12,7 @@ type SendpulseVariable = {
 const variableDropdown = Property.Dropdown({
   auth: sendpulseAuth,
   displayName: 'Variable Name',
-  description: 'Select variable to update',
+  description: 'Lists the variables of the selected mailing list.',
   required: true,
   refreshers: ['mailingListId'],
   options: async ({ auth, mailingListId }) => {
@@ -26,7 +26,7 @@ const variableDropdown = Property.Dropdown({
 
     try {
       const variables = await sendpulseApiCall<SendpulseVariable[]>({
-        auth: auth as any,
+        auth: auth.props,
         method: HttpMethod.GET,
         resourceUri: `/addressbooks/${mailingListId}/variables`,
       });
@@ -48,11 +48,11 @@ const variableDropdown = Property.Dropdown({
             value: variable.name,
           })),
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       return {
         disabled: true,
         options: [],
-        placeholder: `Failed to load variables: ${error.message}`,
+        placeholder: `Failed to load variables: ${messageOf(error)}`,
       };
     }
   },
@@ -63,23 +63,28 @@ export const changeVariableForSubscriberAction = createAction({
   name: 'change-variable-for-subscriber',
   classification: 'WRITE',
   displayName: 'Change Variable for Subscriber',
-  description: 'Update subscriber variable',
+  description: 'Set one variable for a subscriber in a mailing list.',
   audience: 'both',
   aiMetadata: { description: 'Sets a single named variable (custom field) to a given value for one subscriber, identified by email, within a specific SendPulse mailing list. Use to overwrite a single field value; the variable must already exist on the list and its type (number/date) is validated against the value. Idempotent — repeating with the same value leaves the field unchanged.', idempotent: true },
   props: {
     mailingListId: mailingListDropdown,
     email: Property.ShortText({
       displayName: 'Email Address',
-      description: 'Subscriber email address',
+      description: "The subscriber's email address.",
+      placeholder: 'subscriber@example.com',
       required: true,
     }),
     variableName: variableDropdown,
     variableValue: Property.ShortText({
       displayName: 'Variable Value',
-      description: 'New value for the variable',
+      description: 'Use YYYY-MM-DD for date variables and digits for numbers.',
       required: true,
     }),
   },
+  propertyGroups: [
+    { key: 'subscriber', display: 'section', label: 'Subscriber', icon: 'user', props: ['mailingListId', 'email'] },
+    { key: 'variable', display: 'section', label: 'Variable', icon: 'sliders', props: ['variableName', 'variableValue'] },
+  ],
 
   async run(context) {
     const { mailingListId, email, variableName, variableValue } = context.propsValue;
@@ -89,21 +94,13 @@ export const changeVariableForSubscriberAction = createAction({
       throw new Error(`Invalid email format: ${email}`);
     }
 
-    let variableType: string | null = null;
-    try {
-      const variables = await sendpulseApiCall<SendpulseVariable[]>({
-        auth: context.auth.props,
-        method: HttpMethod.GET,
-        resourceUri: `/addressbooks/${mailingListId}/variables`,
-      });
-      
-      const variable = variables.find(v => v.name === variableName);
-      if (variable) {
-        variableType = variable.type;
-      }
-    } catch (error) {
-      // Continue without type validation if variable fetch fails
-    }
+    const variables = await sendpulseApiCall<SendpulseVariable[]>({
+      auth: context.auth.props,
+      method: HttpMethod.GET,
+      resourceUri: `/addressbooks/${mailingListId}/variables`,
+    }).catch(emptyVariables);
+
+    const variableType = variables.find((v) => v.name === variableName)?.type ?? null;
 
     if (variableType) {
       if (variableType === 'number' && isNaN(Number(variableValue))) {
@@ -148,8 +145,16 @@ export const changeVariableForSubscriberAction = createAction({
       } else {
         throw new Error('SendPulse API returned failure');
       }
-    } catch (error: any) {
-      throw new Error(`Failed to update variable: ${error.message || 'Unknown error'}`);
+    } catch (error: unknown) {
+      throw new Error(`Failed to update variable: ${messageOf(error)}`);
     }
   },
 });
+
+function emptyVariables(): SendpulseVariable[] {
+  return [];
+}
+
+function messageOf(error: unknown): string {
+  return (error instanceof Error && error.message) || 'Unknown error';
+}

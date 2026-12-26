@@ -1,18 +1,12 @@
 import { Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
-import { sendpulseApiCall } from './client';
+import { sendpulseApiCall, SendPulseAuthProps } from './client';
 import { sendpulseAuth } from './auth';
-
-type SendpulseMailingList = {
-  id: number;
-  name: string;
-  status_explain: string;
-};
 
 export const mailingListDropdown = Property.Dropdown({
   auth: sendpulseAuth,
   displayName: 'Mailing List',
-  description: 'Select one of your SendPulse mailing lists',
+  description: 'The mailing list (address book) to use.',
   required: true,
   refreshers: [],
   options: async ({ auth }) => {
@@ -23,14 +17,9 @@ export const mailingListDropdown = Property.Dropdown({
         placeholder: 'Please connect your SendPulse account.',
       };
     }
-    const typedAuth = auth.props
 
     try {
-      const lists = await sendpulseApiCall<SendpulseMailingList[]>({
-        auth: auth.props,
-        method: HttpMethod.GET,
-        resourceUri: '/addressbooks?limit=100&offset=0',
-      });
+      const lists = await fetchAllMailingLists({ auth: auth.props });
 
       if (!lists.length) {
         return {
@@ -47,12 +36,43 @@ export const mailingListDropdown = Property.Dropdown({
           value: list.id,
         })),
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'Unknown error';
       return {
         disabled: true,
         options: [],
-        placeholder: `Failed to load mailing lists: ${error.message}`,
+        placeholder: `Failed to load mailing lists: ${message}`,
       };
     }
   },
 });
+
+async function fetchAllMailingLists({
+  auth,
+}: {
+  auth: SendPulseAuthProps;
+}): Promise<SendpulseMailingList[]> {
+  const lists: SendpulseMailingList[] = [];
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const batch = await sendpulseApiCall<SendpulseMailingList[]>({
+      auth,
+      method: HttpMethod.GET,
+      resourceUri: '/addressbooks',
+      query: { limit: PAGE_SIZE, offset: page * PAGE_SIZE },
+    });
+    lists.push(...batch);
+    if (batch.length < PAGE_SIZE) {
+      break;
+    }
+  }
+  return lists;
+}
+
+const PAGE_SIZE = 100;
+const MAX_PAGES = 50;
+
+type SendpulseMailingList = {
+  id: number;
+  name: string;
+  status_explain: string;
+};

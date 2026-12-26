@@ -9,14 +9,14 @@ export const unsubscribeUserAction = createAction({
   name: 'unsubscribe-user',
   classification: 'DESTRUCTIVE',
   displayName: 'Unsubscribe User',
-  description: 'Remove subscribers from mailing list',
+  description: 'Unsubscribe email addresses from a mailing list.',
   audience: 'both',
   aiMetadata: { description: 'Unsubscribes one or more email addresses (up to 100 per call) from a single specified SendPulse mailing list, leaving them in other lists. Use to opt contacts out of one list rather than purge them account-wide. Idempotent — repeating leaves the same contacts unsubscribed from that list.', idempotent: true },
   props: {
     mailingListId: mailingListDropdown,
     emails: Property.Array({
       displayName: 'Email Addresses',
-      description: 'Email addresses to unsubscribe (max 100)',
+      description: 'Up to 100 addresses, one per row.',
       required: true,
     }),
   },
@@ -32,14 +32,15 @@ export const unsubscribeUserAction = createAction({
       throw new Error('Maximum 100 email addresses allowed per request');
     }
 
+    const addresses = emails.map((email) => String(email));
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    const invalidEmails = emails.filter(email => !emailRegex.test(email as string));
-    
+    const invalidEmails = addresses.filter((email) => !emailRegex.test(email));
+
     if (invalidEmails.length > 0) {
       throw new Error(`Invalid email format(s): ${invalidEmails.join(', ')}`);
     }
 
-    const body = { emails };
+    const body = { emails: addresses };
 
     try {
       const result = await sendpulseApiCall<{ result: boolean }>({
@@ -53,15 +54,19 @@ export const unsubscribeUserAction = createAction({
         return {
           success: true,
           message: `${emails.length} subscriber(s) unsubscribed successfully`,
-          unsubscribed: emails,
+          unsubscribed: addresses,
           mailingListId,
           count: emails.length,
         };
       } else {
         throw new Error('Unsubscription failed - API returned failure');
       }
-    } catch (error: any) {
-      throw new Error(`Failed to unsubscribe users: ${error.message || 'Unknown error'}`);
+    } catch (error: unknown) {
+      throw new Error(`Failed to unsubscribe users: ${messageOf(error)}`);
     }
   },
 });
+
+function messageOf(error: unknown): string {
+  return (error instanceof Error && error.message) || 'Unknown error';
+}
