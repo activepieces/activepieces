@@ -17,16 +17,26 @@ export const addTagToContactAction = createAction({
       'Applies one or more tags to a contact in an EmailOctopus list, located by email address. Use to label or segment a known subscriber. Requires the list id, the contact email, and the tags to add. Idempotent — re-adding tags that are already present leaves the contact unchanged.',
     idempotent: true,
   },
+  propertyGroups: [
+    {
+      key: 'contact',
+      display: 'section',
+      label: 'Contact',
+      icon: 'user',
+      props: ['list_id', 'email_address'],
+    },
+  ],
   props: {
     list_id: emailOctopusProps.listId({ required: true }),
     email_address: Property.ShortText({
       displayName: 'Email Address',
-      description: "The contact's email address.",
+      description: 'Must already be a contact in the chosen list.',
+      placeholder: 'jane@example.com',
       required: true,
     }),
     tags: Property.Array({
       displayName: 'Tags',
-      description: 'The tags to add to the contact.',
+      description: 'Tag names to add to the contact.',
       required: true,
     }),
   },

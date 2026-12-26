@@ -37,6 +37,12 @@ export const emailoctopus = createPiece({
     createCustomApiCallAction({
       auth: emailOctopusAuth,
       baseUrl: () => emailOctopusClient.baseUrl(),
+      props: {
+        url: {
+          description: `Full URL, or a path relative to ${emailOctopusClient.baseUrl()}`,
+          placeholder: '/lists',
+        },
+      },
       authMapping: async (auth) => ({
         Authorization: `Bearer ${auth.secret_text}`,
       }),

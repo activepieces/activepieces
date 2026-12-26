@@ -58,4 +58,28 @@ function toFieldChanges({
 	};
 }
 
-export const emailOctopusUtils = { toStringArray, toTagChanges, toFieldChanges };
+function filterWebhookEvents({
+	body,
+	type,
+	filterKey,
+	filterValue,
+}: {
+	body: unknown;
+	type: string;
+	filterKey: 'campaign_id' | 'list_id';
+	filterValue: string | undefined;
+}): Record<string, unknown>[] {
+	const events: unknown[] = Array.isArray(body) ? body : [body];
+	return events.filter(
+		(event): event is Record<string, unknown> =>
+			isRecord(event) &&
+			event['type'] === type &&
+			(!filterValue || event[filterKey] === filterValue),
+	);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export const emailOctopusUtils = { toStringArray, toTagChanges, toFieldChanges, filterWebhookEvents };

@@ -17,11 +17,21 @@ export const findContactAction = createAction({
       'Looks up a single contact by email address within a specific EmailOctopus list and reports whether it was found. Use to check existence or retrieve a contact before acting on it; a missing contact returns a found:false result rather than erroring. Requires the list id and the email. Read-only and idempotent.',
     idempotent: true,
   },
+  propertyGroups: [
+    {
+      key: 'contact',
+      display: 'section',
+      label: 'Contact',
+      icon: 'user',
+      props: ['list_id', 'email_address'],
+    },
+  ],
   props: {
     list_id: emailOctopusProps.listId({ required: true }),
     email_address: Property.ShortText({
       displayName: 'Email Address',
-      description: 'The email address of the contact to find.',
+      description: 'Returns found: false when the address is not in the list.',
+      placeholder: 'jane@example.com',
       required: true,
     }),
   },

@@ -1,4 +1,8 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  MarkdownVariant,
+  Property,
+} from '@activepieces/pieces-framework';
 import { emailOctopusAuth } from '../auth';
 import { emailOctopusApi } from '../common/api';
 import { emailOctopusProps } from '../common/props';
@@ -18,23 +22,48 @@ export const addOrUpdateContactAction = createAction({
       'Upserts a contact into an EmailOctopus list by email address: creates it if absent, otherwise updates its fields, status, and tags. Use to ensure a subscriber exists or to set/refresh their details in one call. Requires the target list id and email; supplied tags are merged in (existing tags are not removed). Idempotent — repeating with the same input converges to the same contact state.',
     idempotent: true,
   },
+  propertyGroups: [
+    {
+      key: 'contact',
+      display: 'section',
+      label: 'Contact',
+      icon: 'user',
+      props: ['list_id', 'email_address'],
+    },
+    {
+      key: 'details',
+      display: 'section',
+      label: 'Details',
+      icon: 'sliders',
+      props: ['details_info', 'fields', 'tags', 'status'],
+    },
+  ],
   props: {
-    list_id: emailOctopusProps.listId({ required: true }),
+    list_id: emailOctopusProps.listId({
+      required: true,
+      description: 'The list to add the contact to, or update it in.',
+    }),
     email_address: Property.ShortText({
       displayName: 'Email Address',
-      description: "The contact's email address.",
+      description: 'Added if new, updated if already in the list.',
+      placeholder: 'jane@example.com',
       required: true,
     }),
-    fields: emailOctopusProps.fields({ required: true }),
+    details_info: Property.MarkDown({
+      value: 'Fields left empty keep their current value.',
+      variant: MarkdownVariant.INFO,
+    }),
+    fields: emailOctopusProps.fields({
+      required: true,
+      description: 'Custom fields set up on the chosen list.',
+    }),
     tags: Property.Array({
       displayName: 'Tags',
-      description:
-        'Tags to associate with the contact. Existing tags will not be removed.',
+      description: 'Tags to add. Tags already on the contact are kept.',
       required: false,
     }),
     status: Property.StaticDropdown({
       displayName: 'Status',
-      description: 'The status of the contact.',
       required: false,
       options: {
         options: [
