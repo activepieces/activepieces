@@ -34,7 +34,7 @@ export const campaignMonitor = createPiece({
   description:
     'Email marketing platform for delivering exceptional email campaigns.',
   logoUrl: 'https://cdn.activepieces.com/pieces/campaign-monitor.png',
-  authors: ['AnkitSharmaOnGithub', 'kishanprmr', 'OdaiAhmed99'],
+  authors: ['AnkitSharmaOnGithub', 'kishanprmr', 'OdaiAhmed99', 'Talaljaber'],
   minimumSupportedRelease: '0.88.2',
   auth: campaignMonitorAuth,
   actions: [
