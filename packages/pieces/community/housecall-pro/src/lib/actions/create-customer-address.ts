@@ -6,8 +6,8 @@ export const createCustomerAddress = createAction({
   auth: housecallProAuth,
   name: "create_customer_address",
   classification: 'WRITE',
-  displayName: "Create an Address on a Customer",
-  description: "Creates an address on a customer.",
+  displayName: "Create Customer Address",
+  description: "Adds an address to a customer.",
   audience: 'both',
   aiMetadata: {
     description: "Add a new address to an existing Housecall Pro customer. Not idempotent: each call creates another address on the customer, so repeating can produce duplicates. Street, city, state, zip, and country are required.",
@@ -16,50 +16,54 @@ export const createCustomerAddress = createAction({
   props: {
     customer_id: Property.ShortText({
       displayName: "Customer ID",
-      description: "The ID of the customer to add address to",
+      description: "ID of the customer, e.g. from a Get Customers step.",
       required: true,
     }),
     street: Property.ShortText({
       displayName: "Street",
-      description: "Street address",
       required: true,
+      placeholder: "123 Main St",
     }),
     street_line_2: Property.ShortText({
       displayName: "Street Line 2",
-      description: "Additional street address line",
       required: false,
+      placeholder: "Suite 4",
     }),
     city: Property.ShortText({
       displayName: "City",
-      description: "City",
       required: true,
+      width: "half",
     }),
     state: Property.ShortText({
       displayName: "State",
-      description: "State",
       required: true,
+      width: "half",
     }),
     zip: Property.ShortText({
-      displayName: "ZIP",
-      description: "ZIP code",
+      displayName: "ZIP Code",
       required: true,
+      width: "half",
     }),
     country: Property.ShortText({
       displayName: "Country",
-      description: "Country",
       required: true,
+      width: "half",
     }),
     latitude: Property.Number({
       displayName: "Latitude",
-      description: "Latitude (one of number)",
       required: false,
+      advanced: true,
     }),
     longitude: Property.Number({
       displayName: "Longitude",
-      description: "Longitude (one of number)",
       required: false,
+      advanced: true,
     }),
   },
+  propertyGroups: [
+    { key: "customer", display: "section", label: "Customer", icon: "users", props: ["customer_id"] },
+    { key: "address", display: "section", label: "Address", icon: "location", props: ["street", "street_line_2", "city", "state", "zip", "country"] },
+  ],
   async run(context) {
     const { auth, propsValue } = context;
 

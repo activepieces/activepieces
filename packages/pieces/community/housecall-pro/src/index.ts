@@ -1,9 +1,7 @@
 import { createPiece } from "@activepieces/pieces-framework";
 import { PieceCategory } from '@activepieces/pieces-framework';
-import { createCustomApiCallAction } from "@activepieces/pieces-common";
 import {
   housecallProAuth,
-  baseUrl,
   // Customer actions
   createCustomer,
   getCustomers,
@@ -54,12 +52,13 @@ import {
   getLeads,
   convertLeadToEstimateOrJob,
 } from "./lib/common";
+import { housecallProCustomApiCall } from "./lib/actions/custom-api-call";
 
 export const housecallPro = createPiece({
   displayName: "Housecall Pro",
   description: "Manage your home service business with Housecall Pro CRM integration",
   auth: housecallProAuth,
-  minimumSupportedRelease: '0.36.1',
+  minimumSupportedRelease: '0.88.2',
   logoUrl: "https://cdn.activepieces.com/pieces/housecall-pro.png",
   categories: [PieceCategory.SALES_AND_CRM],
   authors: ["Activepieces"],
@@ -114,14 +113,7 @@ export const housecallPro = createPiece({
     getLeads,
     convertLeadToEstimateOrJob,
     // Custom API Call
-    createCustomApiCallAction({
-      baseUrl: () => baseUrl,
-      auth: housecallProAuth,
-      authMapping: async (auth) => ({
-        "Authorization": `Token ${auth.secret_text}`,
-        "Content-Type": "application/json",
-      }),
-    }),
+    housecallProCustomApiCall,
   ],
   triggers: [],
 });

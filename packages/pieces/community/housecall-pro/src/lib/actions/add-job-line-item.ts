@@ -6,47 +6,52 @@ export const addJobLineItem = createAction({
   auth: housecallProAuth,
   name: "add_job_line_item",
   classification: 'WRITE',
-  displayName: "Add a line item to a job",
-  description: "Add a line item to a job. This is a rate limited request.",
+  displayName: "Add Job Line Item",
+  description: "Adds a line item to a job.",
   audience: 'both',
   aiMetadata: {
     description: "Append a single line item (name plus optional price, cost, quantity, kind, and tax settings) to a Housecall Pro job. Not idempotent: each call adds another line item, so repeating it creates duplicates. This endpoint is rate limited. To change an existing line item use Update a single line item for a job.",
     idempotent: false,
   },
+  propertyGroups: [
+    { key: "item", display: "section", label: "Line Item", icon: "text", props: ["job_id", "name", "description"] },
+    { key: "pricing", display: "section", label: "Pricing", icon: "sliders", props: ["unit_price", "unit_cost", "quantity", "taxable"] },
+    { key: "type", display: "section", label: "Type", icon: "tag", props: ["kind", "tax_surcharge_type"] },
+  ],
   props: {
     job_id: Property.ShortText({
       displayName: "Job ID",
-      description: "The ID of the job",
+      description: "ID of the job, e.g. from a Get Jobs step.",
       required: true,
     }),
     name: Property.ShortText({
       displayName: "Name",
-      description: "The name of the line item",
       required: true,
     }),
     description: Property.ShortText({
       displayName: "Description",
-      description: "The description of the line item",
       required: false,
     }),
     unit_price: Property.Number({
       displayName: "Unit Price",
-      description: "The unit price of the line item",
+      description: "Charged per unit",
       required: false,
+      width: "half",
     }),
     unit_cost: Property.Number({
       displayName: "Unit Cost",
-      description: "The unit cost of the line item",
+      description: "Your cost per unit",
       required: false,
+      width: "half",
     }),
     quantity: Property.Number({
       displayName: "Quantity",
-      description: "The number of items being sold. This can be a float up to two decimal places",
+      description: "Up to 2 decimals",
       required: false,
+      width: "half",
     }),
     tax_surcharge_type: Property.StaticDropdown({
-      displayName: "Tax/Surcharge Type",
-      description: "The type of tax or surcharge",
+      displayName: "Tax or Surcharge Type",
       required: false,
       options: {
         options: [
@@ -60,7 +65,6 @@ export const addJobLineItem = createAction({
     }),
     kind: Property.StaticDropdown({
       displayName: "Kind",
-      description: "The kind of line item",
       required: false,
       options: {
         options: [
@@ -74,18 +78,18 @@ export const addJobLineItem = createAction({
     }),
     taxable: Property.Checkbox({
       displayName: "Taxable",
-      description: "Whether the line item is taxable",
       required: false,
+      width: "half",
     }),
     service_line_id: Property.ShortText({
       displayName: "Service Line ID",
-      description: "The ID of the service line",
       required: false,
+      advanced: true,
     }),
     service_line_type: Property.StaticDropdown({
       displayName: "Service Line Type",
-      description: "The type of service line",
       required: false,
+      advanced: true,
       options: {
         options: [
           { label: "Custom Place", value: "custom_place" },

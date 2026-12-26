@@ -7,27 +7,33 @@ export const getJobs = createAction({
   name: 'get_jobs',
   classification: 'SEARCH',
   displayName: 'Get Jobs',
-  description: 'Retrieve a list of jobs from Housecall Pro.',
+  description: 'Lists jobs, with optional filters.',
   audience: 'both',
   aiMetadata: {
     description: 'List or search Housecall Pro jobs with optional filters (customer, employees, locations, scheduled date ranges, work status) plus pagination and sorting. Read-only and repeatable. Use to discover jobs matching criteria; when you already have a single job ID, use Get a Job instead.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'filters', label: 'Filters', display: 'section', icon: 'filter', props: ['customer_id', 'employee_ids', 'location_ids', 'work_status'] },
+    { key: 'schedule', label: 'Schedule', display: 'section', icon: 'calendar', props: ['scheduled_start_min', 'scheduled_start_max', 'scheduled_end_min', 'scheduled_end_max'] },
+    { key: 'results', label: 'Results', display: 'section', icon: 'sliders', props: ['sort_by', 'sort_direction', 'page', 'page_size'] },
+  ],
   props: {
     customer_id: Property.ShortText({
       displayName: 'Customer ID',
-      description: 'Filters jobs by a single customer ID',
+      description: 'Only return results for this customer.',
       required: false,
     }),
     employee_ids: Property.Array({
       displayName: 'Employee IDs',
-      description: 'Array of employee IDs to filter jobs',
+      description: 'Only return results assigned to these employees.',
       required: false,
     }),
     expand: Property.StaticMultiSelectDropdown({
-      displayName: 'Expand',
-      description: 'Array of strings to expand response body',
+      displayName: 'Include Related Data',
+      description: 'Extra data to add to the response.',
       required: false,
+      advanced: true,
       options: {
         options: [
           { label: 'Attachments', value: 'attachments' },
@@ -37,45 +43,45 @@ export const getJobs = createAction({
     }),
     location_ids: Property.Array({
       displayName: 'Location IDs',
-      description: 'IDs of locations to retrieve jobs from',
+      description: 'Only return results from these locations.',
       required: false,
     }),
     page: Property.Number({
       displayName: 'Page',
-      description: 'The paginated page number',
       required: false,
+      width: 'half',
       defaultValue: 1,
     }),
     page_size: Property.Number({
       displayName: 'Page Size',
-      description: 'The number of jobs returned per page',
       required: false,
+      width: 'half',
       defaultValue: 10,
     }),
     scheduled_start_min: Property.DateTime({
-      displayName: 'Scheduled Start Min',
-      description: 'Filters jobs with a starting time greater than or equal to the date sent',
+      displayName: 'Starts On or After',
+      width: 'half',
       required: false,
     }),
     scheduled_start_max: Property.DateTime({
-      displayName: 'Scheduled Start Max',
-      description: 'Filters jobs with a starting time less than or equal to the date sent',
+      displayName: 'Starts On or Before',
+      width: 'half',
       required: false,
     }),
     scheduled_end_min: Property.DateTime({
-      displayName: 'Scheduled End Min',
-      description: 'Filters jobs with an end time greater than or equal to the date sent',
+      displayName: 'Ends On or After',
+      width: 'half',
       required: false,
     }),
     scheduled_end_max: Property.DateTime({
-      displayName: 'Scheduled End Max',
-      description: 'Filters jobs with an end time less than or equal to the date sent',
+      displayName: 'Ends On or Before',
+      width: 'half',
       required: false,
     }),
     sort_by: Property.StaticDropdown({
       displayName: 'Sort By',
-      description: 'The attribute to sort the results by',
       required: false,
+      width: 'half',
       options: {
         options: [
           { label: 'Created At', value: 'created_at' },
@@ -89,8 +95,8 @@ export const getJobs = createAction({
     }),
     sort_direction: Property.StaticDropdown({
       displayName: 'Sort Direction',
-      description: 'The sorting order',
       required: false,
+      width: 'half',
       options: {
         options: [
           { label: 'Ascending', value: 'asc' },
@@ -101,7 +107,7 @@ export const getJobs = createAction({
     }),
     work_status: Property.StaticMultiSelectDropdown({
       displayName: 'Work Status',
-      description: 'Filters jobs by their work status. If empty, returns jobs from all statuses',
+      description: 'Empty returns every status.',
       required: false,
       options: {
         options: [

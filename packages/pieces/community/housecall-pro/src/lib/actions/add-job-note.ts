@@ -6,8 +6,8 @@ export const addJobNote = createAction({
   auth: housecallProAuth,
   name: "add_job_note",
   classification: 'WRITE',
-  displayName: "Add job note",
-  description: "Add a note to a job",
+  displayName: "Add Job Note",
+  description: "Adds a note to a job.",
   audience: 'both',
   aiMetadata: {
     description: "Append a text note to a Housecall Pro job by job ID. Not idempotent: each call adds another note, so repeating it creates duplicate notes.",
@@ -16,12 +16,11 @@ export const addJobNote = createAction({
   props: {
     job_id: Property.ShortText({
       displayName: "Job ID",
-      description: "The ID of the job",
+      description: "ID of the job, e.g. from a Get Jobs step.",
       required: true,
     }),
     content: Property.LongText({
-      displayName: "Content",
-      description: "The content of the note",
+      displayName: "Note",
       required: true,
     }),
   },

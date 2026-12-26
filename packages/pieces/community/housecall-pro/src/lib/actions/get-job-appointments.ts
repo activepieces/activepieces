@@ -6,14 +6,14 @@ export const getJobAppointments = createAction({
   auth: housecallProAuth,
   name: "get_job_appointments",
   classification: 'SEARCH',
-  displayName: "Get Appointments",
-  description: "Get all of the appointments for a job",
+  displayName: "Get Job Appointments",
+  description: "Lists a job's appointments.",
   audience: 'both',
   aiMetadata: { description: "List all appointments scheduled on a Housecall Pro job identified by job ID. Read-only and idempotent. Use create-appointment or update-appointment to modify scheduling.", idempotent: true },
   props: {
     job_id: Property.ShortText({
       displayName: "Job ID",
-      description: "The ID of the job",
+      description: "ID of the job, e.g. from a Get Jobs step.",
       required: true,
     }),
   },

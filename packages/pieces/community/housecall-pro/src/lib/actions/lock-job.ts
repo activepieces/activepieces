@@ -7,7 +7,7 @@ export const lockJob = createAction({
   name: "lock_job",
   classification: 'WRITE',
   displayName: "Lock Job",
-  description: "Lock the job identified by the given job_id",
+  description: "Locks a job in Housecall Pro.",
   audience: 'both',
   aiMetadata: {
     description: "Lock a Housecall Pro job by its job ID, preventing further edits. Targets a stable job ID, so re-running on an already-locked job is harmless.",
@@ -16,7 +16,7 @@ export const lockJob = createAction({
   props: {
     job_id: Property.ShortText({
       displayName: "Job ID",
-      description: "The ID of the job to lock",
+      description: "ID of the job, e.g. from a Get Jobs step.",
       required: true,
     }),
   },
