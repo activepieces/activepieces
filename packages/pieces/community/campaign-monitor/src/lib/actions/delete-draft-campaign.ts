@@ -1,4 +1,8 @@
-import { createAction } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  MarkdownVariant,
+  Property,
+} from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { makeRequest } from '../common/client';
 import { campaignMonitorAuth } from '../auth';
@@ -18,7 +22,20 @@ export const deleteDraftCampaignAction = createAction({
     idempotent: false,
   },
   outputSchema: deleteDraftCampaignOutputSchema,
+  propertyGroups: [
+    {
+      key: 'draft',
+      display: 'section',
+      label: 'Draft to delete',
+      icon: 'trash',
+      props: ['deleteNote', 'clientId', 'campaignId'],
+    },
+  ],
   props: {
+    deleteNote: Property.MarkDown({
+      value: 'A deleted draft cannot be restored.',
+      variant: MarkdownVariant.WARNING,
+    }),
     clientId: clientId,
     campaignId: draftCampaignId,
   },

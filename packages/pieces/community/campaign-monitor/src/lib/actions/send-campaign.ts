@@ -1,4 +1,8 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  MarkdownVariant,
+  Property,
+} from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { makeRequest } from '../common/client';
 import { campaignMonitorAuth } from '../auth';
@@ -18,19 +22,41 @@ export const sendCampaignAction = createAction({
     idempotent: false,
   },
   outputSchema: sendCampaignOutputSchema,
+  propertyGroups: [
+    {
+      key: 'campaign',
+      display: 'section',
+      label: 'Campaign',
+      icon: 'inbox',
+      props: ['clientId', 'campaignId'],
+    },
+    {
+      key: 'sending',
+      display: 'section',
+      label: 'Sending',
+      icon: 'send',
+      props: ['sendNote', 'sendDate', 'confirmationEmail'],
+    },
+  ],
   props: {
     clientId: clientId,
     campaignId: draftCampaignId,
-    confirmationEmail: Property.ShortText({
-      displayName: 'Confirmation Email',
-      description: 'Up to 5 comma-separated addresses notified when sent.',
-      required: true,
+    sendNote: Property.MarkDown({
+      value: 'A sent campaign cannot be recalled.',
+      variant: MarkdownVariant.WARNING,
     }),
     sendDate: Property.ShortText({
       displayName: 'Send Date',
-      description: '"Immediately" or YYYY-MM-DD HH:MM in the client time zone.',
+      description:
+        "Immediately, or a time in the client's time zone: 2026-12-31 09:00.",
       required: true,
       defaultValue: 'Immediately',
+    }),
+    confirmationEmail: Property.ShortText({
+      displayName: 'Confirmation Email',
+      description: 'Gets a notice when it is sent. Up to 5, comma-separated.',
+      placeholder: 'jane@example.com',
+      required: true,
     }),
   },
   async run({ propsValue, auth }) {

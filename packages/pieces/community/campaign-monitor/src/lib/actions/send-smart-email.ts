@@ -18,48 +18,65 @@ export const sendSmartEmailAction = createAction({
     idempotent: false,
   },
   outputSchema: sendSmartEmailOutputSchema,
+  propertyGroups: [
+    {
+      key: 'smartEmail',
+      display: 'section',
+      label: 'Smart Email',
+      icon: 'inbox',
+      props: ['clientId', 'smartEmailId', 'data'],
+    },
+    {
+      key: 'recipients',
+      display: 'section',
+      label: 'Recipients',
+      icon: 'users',
+      props: ['to', 'cc', 'bcc', 'consentToTrack'],
+    },
+  ],
   props: {
     clientId: clientId,
     smartEmailId: smartEmailId,
-    to: Property.Array({
-      displayName: 'To',
-      description:
-        'Recipients, as an email address or "Name <email@example.com>".',
-      required: true,
-    }),
-    cc: Property.Array({
-      displayName: 'CC',
-      required: false,
-    }),
-    bcc: Property.Array({
-      displayName: 'BCC',
-      required: false,
-    }),
     data: Property.Json({
       displayName: 'Data',
-      description: 'Values for the smart email variables, as a JSON object.',
+      description: 'Values for the variables in the smart email, as JSON.',
       required: false,
       defaultValue: {},
     }),
-    addRecipientsToList: Property.Checkbox({
-      displayName: 'Add Recipients to List',
+    to: Property.Array({
+      displayName: 'To',
       description:
-        'Add the recipients to the list configured on the smart email.',
+        'jane@example.com or Jane Doe <jane@example.com>. Up to 25 people across To, Cc and Bcc.',
+      required: true,
+    }),
+    cc: Property.Array({
+      displayName: 'Cc',
       required: false,
-      defaultValue: false,
+    }),
+    bcc: Property.Array({
+      displayName: 'Bcc',
+      required: false,
     }),
     consentToTrack: Property.StaticDropdown({
       displayName: 'Consent to Track',
-      description: 'Whether the recipients have consented to tracking.',
+      description: "Applies to every recipient, in all of the client's lists.",
       required: true,
       defaultValue: 'Unchanged',
+      display: 'cards',
       options: {
         options: [
-          { label: 'Yes', value: 'Yes' },
-          { label: 'No', value: 'No' },
-          { label: 'Unchanged', value: 'Unchanged' },
+          { label: 'Yes', value: 'Yes', description: 'Allow tracking' },
+          { label: 'No', value: 'No', description: 'No tracking' },
+          { label: 'Unchanged', value: 'Unchanged', description: 'Keep as is' },
         ],
       },
+    }),
+    addRecipientsToList: Property.Checkbox({
+      displayName: 'Add Recipients to List',
+      description: 'Uses the list set on the smart email.',
+      required: false,
+      defaultValue: false,
+      advanced: true,
     }),
   },
   async run({ propsValue, auth }) {
