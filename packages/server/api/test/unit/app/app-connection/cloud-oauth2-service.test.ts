@@ -243,6 +243,18 @@ describe('cloudOAuth2Service.refresh with a Slack user token', () => {
         expect(logged).not.toContain('old-user')
     })
 
+    it('keeps the connection and retries soon when the main refresh comes back as ok false', async () => {
+        secretsService.mockImplementation(secretsServiceReplies(200, { claimed_at: 2, data: { ok: false, error: 'invalid_code' } }))
+        const connection = { ...slackConnection, data: { team: { id: 'T1' } } }
+
+        const refreshed = await refresh(connection)
+
+        expect(refreshed).toEqual({ ...connection, claimed_at: expect.any(Number) })
+        expect(oauth2Util(log).isExpired(refreshed)).toBe(false)
+        expect(oauth2Util(log).isExpired({ ...refreshed, claimed_at: refreshed.claimed_at - 301 })).toBe(true)
+        expect(JSON.stringify(vi.mocked(log.error).mock.calls)).toContain('invalid_code')
+    })
+
     it('makes one call and leaves data alone for connections without a user token', async () => {
         secretsService.mockImplementation(secretsServiceReplies(200, botReply))
 
