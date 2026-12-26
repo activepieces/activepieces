@@ -90,13 +90,13 @@ export const sendEmail = createAction({
       },
       replyTo: [
         {
-          address: reply_to ?? from,
+          address: reply_to || from,
         },
       ],
       recipients: {
-        to: to.map((address) => ({ address })),
-        cc: (cc || []).map((address) => ({ address })),
-        bcc: (bcc || []).map((address) => ({ address })),
+        to: toEmailAddresses(to),
+        cc: toEmailAddresses(cc),
+        bcc: toEmailAddresses(bcc),
       },
     } as EmailMessage;
     const client = new EmailClient(context.auth.secret_text);
@@ -104,3 +104,14 @@ export const sendEmail = createAction({
     return await poller.pollUntilDone();
   },
 });
+
+function toEmailAddresses(addresses: unknown[] | undefined) {
+  return (addresses ?? [])
+    .filter(
+      (address) =>
+        address !== null &&
+        address !== undefined &&
+        !(typeof address === 'string' && address.trim() === '')
+    )
+    .map((address) => ({ address }));
+}
