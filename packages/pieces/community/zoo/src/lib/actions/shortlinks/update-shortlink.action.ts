@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, Property, MarkdownVariant } from '@activepieces/pieces-framework';
 import { zooAuth } from '../../auth'
 import { httpClient, HttpMethod } from '@activepieces/pieces-common';
 
@@ -8,14 +8,21 @@ export const updateShortlinkAction = createAction({
   displayName: 'Update Shortlink',
   description: 'Update an existing shortlink',
   audience: 'both',
-  aiMetadata: { description: 'Change the destination URL of an existing Zoo shortlink, identified by its key. Idempotent: re-applying the same key and URL leaves the shortlink unchanged. Use the create shortlink action to make a new one instead.', idempotent: true },
+  aiMetadata: { description: 'Currently unavailable: Zoo\'s API cannot change where a shortlink points, so calls fail. Delete the shortlink and create a new one instead.', idempotent: true },
   auth: zooAuth,
   // category: 'Shortlinks',
+  propertyGroups: [
+    { key: 'shortlink', display: 'section', label: 'Shortlink', icon: 'send', props: ['notice', 'key', 'url'] },
+  ],
   props: {
+    notice: Property.MarkDown({
+      value: 'Zoo cannot change where a shortlink points, so this step fails. Delete it and create a new one.',
+      variant: MarkdownVariant.WARNING,
+    }),
     key: Property.ShortText({
       displayName: 'Key',
       required: true,
-      description: 'The key of the shortlink to update',
+      description: 'The last part of the short URL, from List User Shortlinks.',
     }),
     url: Property.ShortText({
       displayName: 'URL',
