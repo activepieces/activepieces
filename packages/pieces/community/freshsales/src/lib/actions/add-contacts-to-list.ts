@@ -18,11 +18,20 @@ export const addContactsToList = createAction({
     idempotent: true,
   },
   outputSchema: marketingListUpdateOutputSchema,
+  propertyGroups: [
+    {
+      key: 'list',
+      display: 'section',
+      label: 'Marketing List',
+      icon: 'users',
+      props: ['list_id', 'contact_ids'],
+    },
+  ],
   props: {
-    list_id: freshsalesProps.marketingList(),
+    list_id: freshsalesProps.marketingList({ description: 'The list to add the contacts to' }),
     contact_ids: Property.Array({
       displayName: 'Contact IDs',
-      description: 'IDs of the contacts to add',
+      description: 'One ID per row, from Find Contact by Email or a trigger',
       required: true,
     }),
   },

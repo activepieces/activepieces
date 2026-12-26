@@ -21,7 +21,7 @@ export const findContactByEmail = createAction({
   props: {
     email: Property.ShortText({
       displayName: 'Email',
-      description: 'Exact email address to look up',
+      description: 'Must match the full email address',
       placeholder: 'jane@acme.com',
       required: true,
     }),

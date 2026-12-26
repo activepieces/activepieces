@@ -21,7 +21,7 @@ export const getTask = createAction({
   props: {
     task_id: Property.ShortText({
       displayName: 'Task ID',
-      description: 'ID of the task to fetch',
+      description: 'Use the ID from a List Tasks or Create Task step',
       placeholder: '16000123456',
       required: true,
     }),

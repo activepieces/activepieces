@@ -21,7 +21,7 @@ export const getDeal = createAction({
   props: {
     deal_id: Property.ShortText({
       displayName: 'Deal ID',
-      description: 'ID of the deal to fetch',
+      description: 'Use the ID from a Search Records or trigger step',
       placeholder: '16000123456',
       required: true,
     }),

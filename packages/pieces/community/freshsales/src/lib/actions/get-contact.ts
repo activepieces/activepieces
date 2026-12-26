@@ -21,7 +21,7 @@ export const getContact = createAction({
   props: {
     contact_id: Property.ShortText({
       displayName: 'Contact ID',
-      description: 'ID of the contact to fetch',
+      description: 'Use the ID from a Find Contact by Email or trigger step',
       placeholder: '16000123456',
       required: true,
     }),

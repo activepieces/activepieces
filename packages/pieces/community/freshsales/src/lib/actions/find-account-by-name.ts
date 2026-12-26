@@ -20,7 +20,7 @@ export const findAccountByName = createAction({
   props: {
     name: Property.ShortText({
       displayName: 'Account Name',
-      description: 'Exact account name to look up',
+      description: 'Must match the full account name',
       placeholder: 'Acme Inc',
       required: true,
     }),
