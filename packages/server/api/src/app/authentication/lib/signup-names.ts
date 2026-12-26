@@ -1,23 +1,11 @@
 import { isNil } from '@activepieces/core-utils'
+import { publicEmailDomains } from './public-email-domains'
 
 const MAX_NAME_PART_LENGTH = 50
 const FALLBACK_FIRST_NAME = 'there'
 const PLATFORM_NAME_NOUN = 'Platform'
 const FALLBACK_PLATFORM_NAME = 'My Platform'
 const SAFE_STRING_CHARS = /[./]/g
-
-const CONSUMER_EMAIL_BRANDS: ReadonlySet<string> = new Set([
-    'gmail', 'googlemail', 'outlook', 'hotmail', 'live', 'msn',
-    'yahoo', 'ymail', 'rocketmail',
-    'icloud', 'me', 'mac',
-    'aol', 'gmx', 'web', 'mail', 'inbox',
-    'proton', 'protonmail', 'pm', 'tutanota', 'tuta', 'hushmail',
-    'zoho', 'yandex', 'fastmail', 'hey', 'posteo', 'runbox',
-    'qq', '163', '126', 'sina', 'sohu', 'naver', 'daum',
-    'comcast', 'verizon', 'att', 'sbcglobal', 'bellsouth', 'cox', 'charter',
-    'btinternet', 'orange', 'laposte', 't-online', 'seznam', 'wp', 'onet', 'interia',
-    'rediffmail', 'free',
-])
 
 const MULTI_PART_SUFFIX_LABELS: ReadonlySet<string> = new Set([
     'co', 'com', 'net', 'org', 'gov', 'edu', 'ac', 'or', 'ne', 'go', 'gob',
@@ -78,8 +66,9 @@ function registrableLabel(labels: string[]): string | null {
 }
 
 function companyNameFromWorkEmail(email: string): string | null {
-    const label = registrableLabel(domainLabels(email))
-    if (isNil(label) || CONSUMER_EMAIL_BRANDS.has(label)) {
+    const labels = domainLabels(email)
+    const label = registrableLabel(labels)
+    if (isNil(label) || publicEmailDomains.isPublic(labels.join('.'))) {
         return null
     }
     const name = titleCaseHyphenated(label)
