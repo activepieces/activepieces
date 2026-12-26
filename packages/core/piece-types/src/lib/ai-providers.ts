@@ -459,6 +459,7 @@ function canEmbedTypedModel({ provider, modelId }: { provider: AIProviderName, m
 const WEB_SEARCH_MODE_BY_PROVIDER: Partial<Record<AIProviderName, AIWebSearchMode>> = {
     [AIProviderName.ANTHROPIC]: 'native',
     [AIProviderName.GOOGLE]: 'native',
+    [AIProviderName.OPENAI]: 'native',
     [AIProviderName.OPENROUTER]: 'plugin',
     [AIProviderName.ACTIVEPIECES]: 'plugin',
 }

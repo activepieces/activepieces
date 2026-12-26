@@ -44,6 +44,14 @@ describe('AI_PROVIDER_CAPABILITIES', () => {
     })
 })
 
+describe('web search mode', () => {
+    it('openai, anthropic and google search natively', () => {
+        for (const provider of [AIProviderName.OPENAI, AIProviderName.ANTHROPIC, AIProviderName.GOOGLE]) {
+            expect(AI_PROVIDER_CAPABILITIES[provider].webSearch).toBe('native')
+        }
+    })
+})
+
 describe('embeddingModelIds', () => {
     it('offers only the Cloudflare models the gateway can embed with', () => {
         const models = ['openai/text-embedding-3-small', 'workers-ai/@cf/baai/bge-base-en-v1.5', 'google-ai-studio/gemini-embedding-001']
