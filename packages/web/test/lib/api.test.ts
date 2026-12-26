@@ -8,7 +8,7 @@ import {
   AxiosResponse,
   CanceledError,
 } from 'axios';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const axiosRequest = vi.hoisted(() =>
   vi.fn<(config: AxiosRequestConfig) => Promise<unknown>>(),
@@ -33,7 +33,29 @@ vi.mock('@/lib/chat-debug-logger', () => ({
 
 import { api } from '@/lib/api';
 import { apiErrors } from '@/lib/api-errors';
+import { authenticationSession } from '@/lib/authentication-session';
 import { editorSession } from '@/lib/editor-session';
+
+describe('a rejected bearer token', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('logs out without navigating itself, so the embed can stay in place', async () => {
+    vi.stubGlobal('location', { href: '' });
+    axiosRequest.mockRejectedValue(
+      new AxiosError('Unauthorized', undefined, undefined, undefined, {
+        status: 401,
+        data: { code: 'INVALID_BEARER_TOKEN' },
+      } as AxiosResponse),
+    );
+
+    await expect(api.get('/v1/flags')).rejects.toBeInstanceOf(AxiosError);
+
+    expect(authenticationSession.logOut).toHaveBeenCalled();
+    expect(window.location.href).toBe('');
+  });
+});
 
 describe('the Editor Session id on API requests', () => {
   beforeEach(() => {
