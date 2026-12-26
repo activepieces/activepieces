@@ -1,7 +1,8 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { bannerbearAuth } from '../auth';
 import { bannerbearClient, RawTemplate } from '../common/client';
+import { bannerbearProps } from '../common/props';
 import { bannerbearOutputSchemas } from '../output-schemas';
 
 export const getTemplateAction = createAction({
@@ -18,11 +19,7 @@ export const getTemplateAction = createAction({
   },
   outputSchema: bannerbearOutputSchemas['template'],
   props: {
-    template_uid: Property.ShortText({
-      displayName: 'Template ID',
-      description: 'The template UID, from List Templates.',
-      required: true,
-    }),
+    template_uid: bannerbearProps.templateUid,
   },
   async run({ auth, propsValue }) {
     const apiKey = auth.secret_text;

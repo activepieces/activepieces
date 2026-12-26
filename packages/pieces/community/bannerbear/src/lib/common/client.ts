@@ -213,14 +213,19 @@ function toV5Object(mod: V2Modification): Record<string, unknown> {
     if (value === undefined || value === null || value === '') {
       continue;
     }
-    const mapped = V2_TO_V5_KEYS[key];
-    if (mapped) {
-      result[mapped] = value;
-    } else {
-      result[key] = value;
+    if (value === false && V5_OMITTED_WHEN_FALSE.includes(key)) {
+      continue;
     }
+    result[V2_TO_V5_KEYS[key] ?? key] = toV5Value({ key, value });
   }
   return result;
+}
+
+function toV5Value({ key, value }: { key: string; value: unknown }): unknown {
+  if (typeof value !== 'string') {
+    return value;
+  }
+  return V2_TO_V5_VALUES[key]?.get(value.trim().toLowerCase()) ?? value;
 }
 
 function buildImageRequest({
@@ -476,7 +481,29 @@ const V2_TO_V5_KEYS: Record<string, string> = {
   bar_code_data: 'barcode-data',
   target: 'qr-target',
   shadow: 'box-shadow',
+  text_align_h: 'text-align',
+  text_align_v: 'align-items',
+  fill_type: 'background-size',
 };
+
+const V2_TO_V5_VALUES: Record<string, Map<string, string>> = {
+  text_align_h: new Map([
+    ['left', 'left'],
+    ['center', 'center'],
+    ['right', 'right'],
+  ]),
+  text_align_v: new Map([
+    ['top', 'start'],
+    ['center', 'center'],
+    ['bottom', 'end'],
+  ]),
+  fill_type: new Map([
+    ['fill', 'cover'],
+    ['fit', 'contain'],
+  ]),
+};
+
+const V5_OMITTED_WHEN_FALSE = ['disable_face_detect', 'disable_smart_crop'];
 
 export type BannerbearApiVersion = 'v2' | 'v5';
 
