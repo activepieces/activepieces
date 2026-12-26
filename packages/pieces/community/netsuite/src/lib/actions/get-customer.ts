@@ -8,7 +8,7 @@ export const getCustomer = createAction({
   classification: 'READ',
   auth: netsuiteAuth,
   displayName: 'Get Customer',
-  description: 'Gets customer details from NetSuite.',
+  description: 'Gets one customer by its internal ID.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -19,7 +19,8 @@ export const getCustomer = createAction({
     customerId: Property.ShortText({
       displayName: 'Customer ID',
       required: true,
-      description: 'The ID of the customer to retrieve.',
+      description: "The number after id= in the customer's NetSuite page URL.",
+      placeholder: '1234',
     }),
   },
   async run(context) {

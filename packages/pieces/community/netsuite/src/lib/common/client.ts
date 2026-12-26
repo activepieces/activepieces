@@ -35,7 +35,7 @@ export class NetSuiteClient {
   }
 
   get baseUrl(): string {
-    return `https://${this.auth.accountId}.suitetalk.api.netsuite.com`;
+    return `https://${netsuiteHosts.suiteTalk({ accountId: this.auth.accountId })}`;
   }
 
   async makeRequest<T>({
@@ -100,4 +100,18 @@ export class NetSuiteClient {
 
     return results;
   }
+}
+
+export const netsuiteHosts = { suiteTalk, restlets };
+
+function suiteTalk({ accountId }: { accountId: string }): string {
+  return `${hostAccount({ accountId })}.suitetalk.api.netsuite.com`;
+}
+
+function restlets({ accountId }: { accountId: string }): string {
+  return `${hostAccount({ accountId })}.restlets.api.netsuite.com`;
+}
+
+function hostAccount({ accountId }: { accountId: string }): string {
+  return accountId.trim().toLowerCase().replace(/_/g, '-');
 }
