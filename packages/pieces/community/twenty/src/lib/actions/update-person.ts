@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { twentyAuth } from '../auth';
 import { twentyApi } from '../common/api';
 import { updatePersonOutputSchema } from '../output-schemas';
@@ -15,22 +15,49 @@ export const updatePersonAction = createAction({
   props: {
     personId: Property.ShortText({
       displayName: 'Person ID',
-      description: 'The ID of the person to update. Use the "Find Person" action to look this up.',
+      description: 'From Find Person or the New Person trigger.',
+      placeholder: '3f0c2a9e-5b1d-4c7a-9e21-8d4f6b2c1a70',
       required: true,
+    }),
+    changesInfo: Property.MarkDown({
+      value: 'Empty fields keep their current value.',
+      variant: MarkdownVariant.INFO,
     }),
     firstName: Property.ShortText({
       displayName: 'First Name',
+      placeholder: 'Jane',
+      width: 'half',
       required: false,
     }),
     lastName: Property.ShortText({
       displayName: 'Last Name',
+      placeholder: 'Doe',
+      width: 'half',
       required: false,
     }),
     email: Property.ShortText({
       displayName: 'Email',
+      description: 'Saved as the primary email. Must be unique in Twenty.',
+      placeholder: 'jane@example.com',
       required: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'target',
+      display: 'section',
+      label: 'Person to update',
+      icon: 'user',
+      props: ['personId'],
+    },
+    {
+      key: 'changes',
+      display: 'section',
+      label: 'Changes',
+      icon: 'text',
+      props: ['changesInfo', 'firstName', 'lastName', 'email'],
+    },
+  ],
   async run(context) {
     const { personId, firstName, lastName, email } = context.propsValue;
 

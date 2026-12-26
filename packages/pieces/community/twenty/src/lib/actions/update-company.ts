@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { twentyAuth } from '../auth';
 import { twentyApi } from '../common/api';
 import { updateCompanyOutputSchema } from '../output-schemas';
@@ -15,27 +15,53 @@ export const updateCompanyAction = createAction({
   props: {
     companyId: Property.ShortText({
       displayName: 'Company ID',
-      description: 'The ID of the company to update. Use the "Find Company" action to look this up.',
+      description: 'From Find Company or the New Company trigger.',
+      placeholder: '3f0c2a9e-5b1d-4c7a-9e21-8d4f6b2c1a70',
       required: true,
+    }),
+    changesInfo: Property.MarkDown({
+      value: 'Empty fields keep their current value.',
+      variant: MarkdownVariant.INFO,
     }),
     name: Property.ShortText({
       displayName: 'Company Name',
+      placeholder: 'Acme Inc',
       required: false,
     }),
     domainName: Property.ShortText({
       displayName: 'Domain Name',
-      description: 'The company website domain (e.g. acme.com).',
+      description: 'Website domain in lowercase, without https:// or www.',
+      placeholder: 'acme.com',
       required: false,
     }),
     address: Property.ShortText({
       displayName: 'Address',
+      description: 'Saved as the street line of the address.',
+      placeholder: '123 Main St',
       required: false,
     }),
     employees: Property.Number({
       displayName: 'Number of Employees',
+      description: 'Leave empty unless your companies have this field, or the step fails.',
       required: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'target',
+      display: 'section',
+      label: 'Company to update',
+      icon: 'users',
+      props: ['companyId'],
+    },
+    {
+      key: 'changes',
+      display: 'section',
+      label: 'Changes',
+      icon: 'text',
+      props: ['changesInfo', 'name', 'domainName', 'address', 'employees'],
+    },
+  ],
   async run(context) {
     const { companyId, name, domainName, address, employees } =
       context.propsValue;
