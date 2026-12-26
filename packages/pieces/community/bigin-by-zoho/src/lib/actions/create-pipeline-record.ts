@@ -2,57 +2,64 @@ import { assertWriteSucceeded } from '../common/request';
 import { biginOutputSchemas } from '../common/output-schemas';
 import { biginAuth } from '../auth';
 import { createAction, InputPropertyMap, Property } from '@activepieces/pieces-framework';
-import { companyDropdown, contactsDropdown, layoutsDropdown, multiContactsDropdown, pipelineRecordsDropdown, productsDropdown, SubPipelineorStageDropdown, tagsDropdown, usersDropdown } from '../common/props';
-import { formatDateOnly, formatDateTime, handleDropdownError } from '../common/helpers';
+import { companyDropdown, contactsDropdown, layoutsDropdown, multiContactsDropdown, productsDropdown, SubPipelineorStageDropdown, tagsDropdown, usersDropdown } from '../common/props';
+import { formatDateOnly } from '../common/helpers';
 import { biginApiService } from '../common/request';
 
 export const createPipelineRecord = createAction({
   auth: biginAuth,
   name: 'createPipeline',
   classification: 'WRITE',
-  displayName: 'Create Pipeline',
-  description: 'Creates a new pipeline record in Bigin',
+  displayName: 'Create Pipeline Record',
+  description: 'Creates a deal in one of your pipelines',
   audience: 'human',
   outputSchema: biginOutputSchemas.legacyAckRaw,
+  propertyGroups: [
+    { key: 'deal', display: 'section', label: 'Deal', icon: 'text', props: ['dealName', 'amount', 'closingDate'] },
+    { key: 'pipeline', display: 'section', label: 'Pipeline', icon: 'filter', props: ['pipeline', 'subPipeline', 'stage'] },
+    { key: 'links', display: 'section', label: 'Linked Records', icon: 'users', props: ['accountName', 'contactName', 'secondaryContacts', 'associatedProducts'] },
+    { key: 'details', display: 'section', label: 'Details', icon: 'tag', props: ['owner', 'tag', 'additionalFields'] },
+  ],
   aiMetadata: { description: 'Creates a new pipeline record (deal) in Bigin CRM with a deal name, pipeline, sub-pipeline, stage, and closing date, plus optional amount, owner, company, contact, secondary contacts, associated products, tags, and module-defined fields. Use to open a new sales opportunity. Not idempotent: each call creates a new deal.', idempotent: false },
   props: {
     dealName: Property.ShortText({
       displayName: 'Deal Name',
-      description: 'Provide the name for the pipeline record (deal)',
+      placeholder: 'Website redesign',
       required: true,
     }),
-    pipeline: layoutsDropdown(
-      'Pipelines',
-      'Provide the Team Pipeline to which the pipeline record (deal) belongs',
-      'Pipelines'
-    ),
-    subPipeline: SubPipelineorStageDropdown(
-      'Sub Pipeline',
-      'Pick one of the configured sub-pipelines',
-      'Sub Pipeline'
-    ),
-    stage: SubPipelineorStageDropdown(
-      'Stage',
-      'Provide the current stage of the pipeline record (deal) within the Sub-Pipeline',
-      'Stage'
-    ),
+    pipeline: layoutsDropdown({
+      displayName: 'Pipeline',
+      description: 'Sets which sub-pipelines and stages you can pick',
+      module: 'Pipelines',
+    }),
+    subPipeline: SubPipelineorStageDropdown({
+      displayName: 'Sub-Pipeline',
+      description: 'Part of the pipeline this deal goes into',
+      fieldLabel: 'Sub Pipeline',
+      required: true,
+    }),
+    stage: SubPipelineorStageDropdown({
+      displayName: 'Stage',
+      description: 'Where the deal is now',
+      fieldLabel: 'Stage',
+      required: true,
+    }),
     amount: Property.Number({
       displayName: 'Amount',
-      description: 'The amount of the pipeline record (deal)',
+      description: 'Plain number, without a currency sign',
       required: false,
     }),
     secondaryContacts: multiContactsDropdown,
     closingDate: Property.DateTime({
       displayName: 'Closing Date',
-      description:
-        'Provide the expected or actual closing date of the pipeline record (deal) in YYYY-MM-DD format',
+      description: 'Expected or actual. Only the date is used',
       required: true,
     }),
-    owner: usersDropdown,
-    accountName: companyDropdown,
-    contactName: contactsDropdown,
+    owner: usersDropdown(),
+    accountName: companyDropdown(),
+    contactName: contactsDropdown(),
     associatedProducts: productsDropdown,
-    tag: tagsDropdown('Pipelines'),
+    tag: tagsDropdown({ module: 'Pipelines' }),
     additionalFields: Property.DynamicProperties({
       auth: biginAuth,
       displayName: 'Additional Fields',
@@ -74,7 +81,7 @@ export const createPipelineRecord = createAction({
         for (const f of (fieldsResp.fields || []) as any[]) {
           const apiName = f.api_name as string;
           if (
-            ['Deal_Name', 'Sub_Pipeline', 'Stage', 'Owner', 'Account_Name', 'Contact_Name', 'Tag', 'Pipeline', 'Associated_Products', 'Secondary_Contacts', 'Closing_Date', 'id'].includes(apiName)
+            ['Deal_Name', 'Sub_Pipeline', 'Stage', 'Owner', 'Account_Name', 'Contact_Name', 'Tag', 'Pipeline', 'Associated_Products', 'Secondary_Contacts', 'Closing_Date', 'Amount', 'id'].includes(apiName)
           ) {
             continue;
           }
@@ -118,6 +125,7 @@ export const createPipelineRecord = createAction({
             case 'date': {
               props[apiName] = Property.ShortText({
                 displayName: display,
+                description: 'Format: YYYY-MM-DD',
                 required: false,
               });
               break;
@@ -142,10 +150,10 @@ export const createPipelineRecord = createAction({
               break;
             }
             default: {
-              props[apiName] = Property.ShortText({
-                displayName: display,
-                required: false,
-              });
+              props[apiName] =
+                apiName === 'Description'
+                  ? Property.LongText({ displayName: display, required: false })
+                  : Property.ShortText({ displayName: display, required: false });
             }
           }
         }

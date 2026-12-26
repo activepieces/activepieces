@@ -4,185 +4,96 @@ import { biginAuth } from '../auth';
 import {
   createAction,
   InputPropertyMap,
+  MarkdownVariant,
   Property,
 } from '@activepieces/pieces-framework';
-import { tagsDropdown, usersDropdown } from '../common/props';
+import {
+  loadRecordForEdit,
+  loadUserOptions,
+  recordToUpdateDropdown,
+  tagsDropdown,
+  usersDropdown,
+} from '../common/props';
+import { moduleFields } from '../common/module-fields';
 import { biginApiService } from '../common/request';
-import { handleDropdownError } from '../common/helpers';
 
 export const updateCompany = createAction({
   auth: biginAuth,
   name: 'updateCompany',
   classification: 'WRITE',
   displayName: 'Update Company',
-  description:
-    'Updates an existing Company and prepopulates its fields for editing.',
+  description: 'Updates a company in Bigin',
   audience: 'human',
   outputSchema: biginOutputSchemas.legacyAckWithMessage,
+  propertyGroups: [
+    {
+      key: 'record',
+      display: 'section',
+      label: 'Company to Update',
+      icon: 'users',
+      props: ['companyId'],
+    },
+    {
+      key: 'changes',
+      display: 'section',
+      label: 'Changes',
+      icon: 'type',
+      props: ['emptyFieldsInfo', 'companyDetails', 'tag'],
+    },
+  ],
   aiMetadata: { description: 'Updates an existing company (account) record in Bigin CRM, identified by selecting the company; its current fields are prepopulated and any you set are overwritten (owner, tags, billing address, and module-defined fields). Use to modify an organization that already exists. Idempotent: re-sending the same field values leaves the record in the same state.', idempotent: true },
   props: {
-    companyId: Property.Dropdown({
-      auth: biginAuth,
-      displayName: 'Select Company',
-      description: 'Choose a company to update',
-      required: true,
-      refreshers: ['auth'],
-      options: async (context: any) => {
-        if (!context.auth)
-          return handleDropdownError('Please connect your account first');
-
-        const response = await biginApiService.fetchCompanies(
-          context.auth.access_token,
-          context.auth.data['api_domain']
-        );
-
-        return {
-          options: response.data.map((company: any) => ({
-            label: company.Account_Name,
-            value: JSON.stringify(company),
-          })),
-        };
-      },
+    companyId: recordToUpdateDropdown({
+      displayName: 'Company',
+      description:
+        'Pick one to load its fields below. If you switch, the old values stay',
+      module: 'Accounts',
+      fields:
+        'Owner,Account_Name,Phone,Website,Tag,Description,Billing_Street,Billing_State,Billing_Country,Billing_Code',
+      toLabel: (record) =>
+        typeof record['Account_Name'] === 'string' ? record['Account_Name'] : '',
+      emptyMessage: 'No companies found',
     }),
-    owner: usersDropdown,
+    emptyFieldsInfo: Property.MarkDown({
+      value: 'Empty fields keep their current value.',
+      variant: MarkdownVariant.INFO,
+    }),
+    owner: usersDropdown({
+      description: 'Replaces the owner picked in Changes',
+      advanced: true,
+    }),
     companyDetails: Property.DynamicProperties({
       auth: biginAuth,
       displayName: 'Company Details',
       description: 'These fields will be prepopulated with company data',
       refreshers: ['companyId', 'auth'],
       required: true,
-      props: async ({ companyId, auth }: any): Promise<InputPropertyMap> => {
-        if (!companyId) return {};
-        const company = JSON.parse(companyId);
+      props: async ({ companyId, auth }): Promise<InputPropertyMap> => {
+        if (!companyId || !auth) return {};
         const { access_token, data } = auth;
-        const api_domain = data['api_domain'];
 
-        const [fieldsResp, usersResp] = await Promise.all([
-          biginApiService.fetchModuleFields(access_token, api_domain, 'Accounts'),
-          biginApiService.fetchUsers(access_token, api_domain),
+        const [company, fieldsResp, userOptions] = await Promise.all([
+          loadRecordForEdit({ auth, module: 'Accounts', selected: companyId }),
+          biginApiService.fetchModuleFields(
+            access_token,
+            data['api_domain'],
+            'Accounts'
+          ),
+          loadUserOptions(auth),
         ]);
 
-        const usersOptions = (usersResp.users || []).map((u: any) => ({
-          label: `${u.first_name ?? ''} ${u.last_name ?? ''}`.trim(),
-          value: u.id,
-        }));
-
-        const props: InputPropertyMap = {};
-        const fields = (fieldsResp.fields || []) as any[];
-        for (const f of fields) {
-          const apiName = f.api_name as string;
-
-          if (f.read_only || f.field_read_only) continue;
-          if (!f.view_type || f.view_type.edit !== true) continue;
-          if (apiName === 'Tag' || apiName === 'id') continue;
-
-          let defaultValue: any = company[apiName] ?? undefined;
-          if (apiName === 'Owner') defaultValue = company.Owner?.id;
-
-          switch ((f.data_type as string)?.toLowerCase()) {
-            case 'picklist': {
-              const options = (f.pick_list_values || []).map((pl: any) => ({
-                label: pl.display_value,
-                value: pl.actual_value,
-              }));
-              props[apiName] = Property.StaticDropdown({
-                displayName: f.display_label || f.field_label || apiName,
-                description: f.tooltip || undefined,
-                required: false,
-                defaultValue,
-                options: { options },
-              });
-              break;
-            }
-            case 'multiselectpicklist': {
-              const options = (f.pick_list_values || []).map((pl: any) => ({
-                label: pl.display_value,
-                value: pl.actual_value,
-              }));
-              props[apiName] = Property.StaticMultiSelectDropdown({
-                displayName: f.display_label || f.field_label || apiName,
-                description: f.tooltip || undefined,
-                required: false,
-                defaultValue,
-                options: { options },
-              });
-              break;
-            }
-            case 'boolean': {
-              props[apiName] = Property.Checkbox({
-                displayName: f.display_label || f.field_label || apiName,
-                description: f.tooltip || undefined,
-                required: false,
-                defaultValue: Boolean(defaultValue),
-              });
-              break;
-            }
-            case 'date': {
-              props[apiName] = Property.ShortText({
-                displayName: f.display_label || f.field_label || apiName,
-                description: f.tooltip || undefined,
-                required: false,
-                defaultValue,
-              });
-              break;
-            }
-            case 'datetime': {
-              props[apiName] = Property.DateTime({
-                displayName: f.display_label || f.field_label || apiName,
-                description: f.tooltip || undefined,
-                required: false,
-                defaultValue,
-              });
-              break;
-            }
-            case 'integer':
-            case 'long':
-            case 'double':
-            case 'decimal':
-            case 'currency':
-            case 'percent': {
-              props[apiName] = Property.Number({
-                displayName: f.display_label || f.field_label || apiName,
-                description: f.tooltip || undefined,
-                required: false,
-                defaultValue,
-              });
-              break;
-            }
-            default: {
-              if (apiName === 'Owner') {
-                props[apiName] = Property.StaticDropdown({
-                  displayName: 'Owner',
-                  description: f.tooltip || undefined,
-                  required: false,
-                  defaultValue,
-                  options: { options: usersOptions },
-                });
-                break;
-              }
-              if (apiName === 'Description') {
-                props[apiName] = Property.LongText({
-                  displayName: 'Description',
-                  description: f.tooltip || undefined,
-                  required: false,
-                  defaultValue,
-                });
-                break;
-              }
-              props[apiName] = Property.ShortText({
-                displayName: f.display_label || f.field_label || apiName,
-                description: f.tooltip || undefined,
-                required: false,
-                defaultValue: typeof defaultValue === 'string' ? defaultValue : undefined,
-              });
-            }
-          }
-        }
-
-        return props;
+        return moduleFields.build({
+          response: fieldsResp,
+          record: company,
+          skip: [],
+          choices: { Owner: { displayName: 'Owner', options: userOptions } },
+        });
       },
     }),
-    tag: tagsDropdown('Accounts'),
+    tag: tagsDropdown({
+      module: 'Accounts',
+      description: 'Pick every tag the record should keep',
+    }),
   },
 
   async run(context) {
@@ -197,7 +108,8 @@ export const updateCompany = createAction({
         if (
           value === undefined ||
           value === null ||
-          (typeof value === 'string' && value.trim() === '')
+          (typeof value === 'string' && value.trim() === '') ||
+          (Array.isArray(value) && value.length === 0)
         ) {
           continue;
         }
