@@ -91,8 +91,13 @@ const TriggerTestRunnerProvider = ({
   step,
   children,
 }: TriggerTestRunnerProviderProps) => {
-  const [errorMessage, setErrorMessage] = useState<string | undefined>(
-    undefined,
+  const [errorMessage, setErrorLogs] = useBuilderStateContext((state) => [
+    state.errorLogs[step.name] ?? undefined,
+    state.setErrorLogs,
+  ]);
+  const setErrorMessage = useCallback(
+    (message: string | undefined) => setErrorLogs(step.name, message ?? null),
+    [step.name, setErrorLogs],
   );
   const [isTestingDialogOpen, setIsTestingDialogOpen] = useState(false);
   const abortControllerRef = useRef<AbortController>(new AbortController());
@@ -144,6 +149,7 @@ const TriggerTestRunnerProvider = ({
     isPending: isSimulating,
     reset: resetSimulation,
   } = testStepHooks.useSimulateTrigger({
+    errorMessage,
     setErrorMessage,
     onSuccess: async () => {
       await onTestSuccess();

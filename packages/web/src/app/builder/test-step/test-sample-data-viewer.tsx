@@ -29,8 +29,10 @@ import {
 } from './agent-test-step';
 import { JsonTreeSkeleton } from './json-tree-skeleton';
 import { TestButtonTooltip } from './test-step-tooltip';
+import { useStepTestStatus } from './use-step-test-status';
 
 type TestSampleDataViewerProps = {
+  stepName: string;
   isValid: boolean;
   currentStep?: FlowAction;
   isTesting: boolean;
@@ -73,6 +75,7 @@ const isConsoleLogsValid = (value: unknown) => {
 export const TestSampleDataViewer = React.memo(
   (props: TestSampleDataViewerProps) => {
     const {
+      stepName,
       isValid,
       isTesting,
       sampleData,
@@ -91,6 +94,7 @@ export const TestSampleDataViewer = React.memo(
       pieceSchema,
     } = props;
     const [requestedTab, setActiveTab] = useState<ActiveTab>('Output');
+    const { isTestDue, hasFailed } = useStepTestStatus(stepName);
     const hasInput = !isNil(sampleDataInput);
     const hasLogs = isConsoleLogsValid(consoleLogs);
     const activeTab: ActiveTab =
@@ -99,15 +103,9 @@ export const TestSampleDataViewer = React.memo(
         ? 'Output'
         : requestedTab;
 
-    const isFailed =
-      !isNil(errorMessage) ||
-      (isRunAgent(currentStep) &&
-        (sampleData as AgentResult | undefined)?.status ===
-          AgentTaskStatus.FAILED);
-
     const status: 'success' | 'failed' | 'testing' | 'idle' = isTesting
       ? 'testing'
-      : isFailed
+      : hasFailed
       ? 'failed'
       : 'success';
 
@@ -119,7 +117,7 @@ export const TestSampleDataViewer = React.memo(
         ? consoleLogs
         : outputData;
 
-    const showAgentView = isRunAgent(currentStep) && !errorMessage;
+    const showAgentView = isRunAgent(currentStep) && isNil(errorMessage);
     const friendlyError =
       !isTesting && !showAgentView && activeTab === 'Output'
         ? tryParseFriendlyPieceError(errorMessage)
@@ -129,7 +127,7 @@ export const TestSampleDataViewer = React.memo(
       <div className="flex flex-col h-full w-full min-h-0">
         <StepDataPanelHeader status={status} lastTestDate={lastTestDate} />
         <div className="flex-1 flex flex-col w-full text-start min-h-0">
-          {errorMessage && !isTesting && (
+          {!isNil(errorMessage) && !isTesting && (
             <div className="px-3 pt-2 text-xs text-gray-11 shrink-0">
               {t('Errors are not saved on refresh')}
             </div>
@@ -158,7 +156,7 @@ export const TestSampleDataViewer = React.memo(
                 explanationContext={explanationContext}
                 pieceDisplayName={pieceDisplayName}
               />
-            ) : activeTab === 'Output' && !errorMessage ? (
+            ) : activeTab === 'Output' && isNil(errorMessage) ? (
               <div className="flex flex-col gap-3">
                 {currentStep?.type === FlowActionType.AI_ROUTER && (
                   <AiRouterRoutes output={outputData} input={sampleDataInput} />
@@ -191,6 +189,7 @@ export const TestSampleDataViewer = React.memo(
             disabled={!isValid || isSaving}
             isValid={isValid}
             isSaving={isSaving}
+            testIsDue={isTestDue}
           />
         )}
       </div>
@@ -301,6 +300,7 @@ type RetestActionBarProps = {
   disabled: boolean;
   isValid: boolean;
   isSaving: boolean;
+  testIsDue: boolean;
 };
 
 const RetestActionBar = ({
@@ -308,6 +308,7 @@ const RetestActionBar = ({
   disabled,
   isValid,
   isSaving,
+  testIsDue,
 }: RetestActionBarProps) => (
   <div
     data-test-panel-trigger
@@ -319,12 +320,12 @@ const RetestActionBar = ({
     />
     <TestButtonTooltip saving={isSaving} invalid={!isValid}>
       <Button
-        variant="outline"
+        variant={testIsDue ? 'default' : 'outline'}
         onClick={onRetest}
         disabled={disabled}
         keyboardShortcut="G"
         onKeyboardShortcut={onRetest}
-        className="w-full justify-center bg-accent-3 enabled:hover:bg-accent-4 enabled:hover:text-accent-11 text-accent-11 border-accent-6"
+        className="w-full justify-center"
         size="sm"
       >
         <Play className="size-4 fill-current" />
@@ -351,7 +352,7 @@ const CancelTestingBar = ({ onCancel }: CancelTestingBarProps) => (
       onClick={onCancel}
       disabled={!onCancel}
       variant="outline"
-      className="w-full justify-center bg-accent-3 enabled:hover:bg-accent-4 enabled:hover:text-accent-11 text-accent-11 border-accent-6"
+      className="w-full justify-center"
       size="sm"
     >
       <Loader2 className="size-4 animate-spin" />
