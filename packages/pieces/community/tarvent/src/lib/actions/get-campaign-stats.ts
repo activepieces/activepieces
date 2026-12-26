@@ -19,7 +19,7 @@ export const getCampaignStats = createAction({
   },
   outputSchema: tarventOutputSchemas.campaignStats,
   props: {
-    campaignId: Property.ShortText({ displayName: 'Campaign ID', description: 'The campaign ID (from Find Campaign).', required: true }),
+    campaignId: Property.ShortText({ displayName: 'Campaign ID', description: 'Find it with Find Campaign.', required: true }),
   },
   async run(context) {
     const id = tarventCommon.requireText({ value: context.propsValue.campaignId, label: 'Campaign ID' });

@@ -8,7 +8,7 @@ export const generateCustomEvent = createAction({
   auth: tarventAuth,
   name: 'tarvent_generate_custom_event',
   classification: 'WRITE',
-  displayName: 'Generate A Custom Event',
+  displayName: 'Record Custom Event',
   description: 'Records a custom event for a contact in your Tarvent account.',
   audience: 'human',
   aiMetadata: {
@@ -18,9 +18,18 @@ export const generateCustomEvent = createAction({
   },
   outputSchema: tarventOutputSchemas.customEventGenerated,
   props: {
-    customEventId: tarventCommon.customEventId(true, 'The custom event to record (its key is sent).'),
+    customEventId: tarventCommon.customEventId(true, 'The event to record for the contact.'),
     contactId: tarventCommon.contactId,
   },
+  propertyGroups: [
+    {
+      key: 'event',
+      display: 'section',
+      label: 'Event',
+      icon: 'user',
+      props: ['customEventId', 'contactId'],
+    },
+  ],
   async run(context) {
     return tarventOperations.recordCustomEvent({ auth: context.auth.props, contactId: context.propsValue.contactId, eventKey: context.propsValue.customEventId });
   },

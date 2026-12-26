@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { tarventAuth } from '../auth';
 import { tarventCommon } from '../common';
 import { tarventOperations } from '../common/operations';
@@ -19,9 +19,22 @@ export const getContact = createAction({
   outputSchema: tarventOutputSchemas.findContact,
   props: {
     audienceId: tarventCommon.audienceId(true, 'Audience to search.'),
-    email: Property.ShortText({ displayName: 'Contact email', description: 'Find the contact by email. A value without @ is treated as a contact ID, as in earlier versions.', required: false }),
-    contactId: Property.ShortText({ displayName: 'Contact ID', description: 'Find the contact by ID. Leave empty when using email.', required: false }),
+    find_note: Property.MarkDown({
+      value: 'Fill in the email or the contact ID, not both.',
+      variant: MarkdownVariant.INFO,
+    }),
+    email: Property.ShortText({ displayName: 'Email', required: false }),
+    contactId: Property.ShortText({ displayName: 'Contact ID', description: 'Find it on the contact\'s details page in Tarvent.', required: false }),
   },
+  propertyGroups: [
+    {
+      key: 'search',
+      display: 'section',
+      label: 'Search',
+      icon: 'filter',
+      props: ['audienceId', 'find_note', 'email', 'contactId'],
+    },
+  ],
   async run(context) {
     return tarventOperations.findContact({ auth: context.auth.props, audienceId: context.propsValue.audienceId, email: context.propsValue.email, contactId: context.propsValue.contactId, legacyIdInEmail: true });
   },

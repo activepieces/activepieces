@@ -15,12 +15,17 @@ export const formSubmittedTrigger = createTrigger({
   },
   type: TriggerStrategy.WEBHOOK,
   outputSchema: tarventOutputSchemas.formEvent,
+  propertyGroups: [
+    { key: 'form', display: 'section', label: 'Form', icon: 'file', props: ['audienceId', 'formId'] },
+    { key: 'filters', display: 'section', label: 'Only Fire When', icon: 'filter', props: ['groupId', 'tagId'] },
+    { key: 'output', display: 'section', label: 'Output', icon: 'sliders', props: ['include'] },
+  ],
   props: {
+    audienceId: tarventCommon.audienceId(false, 'Only fire for contacts in this audience.'),
+    formId: tarventCommon.audienceFormId(false, 'Only fire when this form is submitted.'),
+    groupId: tarventCommon.audienceGroupId(false, 'Only fire for contacts in this group.'),
+    tagId: tarventCommon.tagId(false, 'Only fire for contacts with this tag.'),
     include: tarventCommon.include,
-    audienceId: tarventCommon.audienceId(false, 'If specified, the trigger will only fire if contact is in the selected audience.'),
-    formId: tarventCommon.audienceFormId(false, 'If specified, the trigger will only fire if the selected form is submitted.'),
-    groupId: tarventCommon.audienceGroupId(false, 'If specified, the trigger will only fire if contact is in the selected group.'),
-    tagId: tarventCommon.tagId(false, 'If specified, the trigger will only fire if contact has the selected tag.')
   },
   ...tarventWebhook.handlers({ type: 'formSubmitted', storeKey: 'tarvent_form_submitted' }),
   sampleData: {

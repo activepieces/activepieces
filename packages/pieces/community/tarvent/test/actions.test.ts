@@ -9,6 +9,7 @@ vi.mock('@activepieces/pieces-common', async (importOriginal) => {
 });
 
 import { tarventAuth } from '../src/lib/auth';
+import { tarventCommon } from '../src/lib/common';
 import { createAudienceGroup } from '../src/lib/actions/create-audience-group';
 import { createContact } from '../src/lib/actions/create-contact';
 import { createContactNote } from '../src/lib/actions/create-contact-note';
@@ -225,6 +226,19 @@ describe('actions', () => {
       await expect(runAction({ action: tarventCustomApiCall, propsValue: { method: 'POST', url: { url } } })).rejects.toThrow();
     }
     expect(sendRequest).not.toHaveBeenCalled();
+  });
+});
+
+describe('isChoice', () => {
+  it('matches the choices ignoring case and spaces', () => {
+    expect(tarventCommon.isChoice({ value: 'add', yes: 'Add', no: 'Remove' })).toBe(true);
+    expect(tarventCommon.isChoice({ value: ' Remove ', yes: 'Add', no: 'Remove' })).toBe(false);
+    expect(tarventCommon.isChoice({ value: 'Start', yes: 'Start', no: 'Stop' })).toBe(true);
+    expect(tarventCommon.isChoice({ value: 'stop', yes: 'Start', no: 'Stop' })).toBe(false);
+  });
+
+  it('rejects any other value', () => {
+    expect(() => tarventCommon.isChoice({ value: 'x', yes: 'Add', no: 'Remove' })).toThrow('Choose Add or Remove.');
   });
 });
 

@@ -7,7 +7,7 @@ export const tarventCommon = {
   customEventId: (required = false, description = '') =>
     Property.Dropdown({
       auth: tarventAuth,
-      displayName: 'Custom event',
+      displayName: 'Custom Event',
       description,
       required,
       refreshers: [],
@@ -52,8 +52,8 @@ export const tarventCommon = {
   campaignLinkId: (required = false) =>
     Property.Dropdown({
       auth: tarventAuth,
-      displayName: 'Campaign link',
-      description: 'Only used if campaign type is set to "Specific". If specified, the trigger will only fire if a contact clicks the selected link.',
+      displayName: 'Campaign Link',
+      description: 'Used only with a specific campaign. Fires for clicks on this link.',
       required,
       refreshers: ['campaignId'],
       options: async ({ auth, campaignId }) => {
@@ -97,7 +97,7 @@ export const tarventCommon = {
     }),
   campaignScope: Property.DynamicProperties({
     auth: tarventAuth,
-    displayName: 'Campaign scope',
+    displayName: 'Time Window',
     refreshers: ['campaignType'],
     required: false,
     props: async ({ campaignType }) => {
@@ -105,16 +105,16 @@ export const tarventCommon = {
         return {};
       }
       const prop: DynamicPropsValue = {
-        campaignRange: Property.Number({ displayName: 'Range', required: true }),
+        campaignRange: Property.Number({ displayName: 'Within Last', description: 'How many periods back to look.', required: true }),
         campaignPeriod: Property.StaticDropdown({
           displayName: 'Period',
           required: true,
           options: {
             options: [
-              { label: 'Hour(s)', value: 'h' },
-              { label: 'Day(s)', value: 'd' },
-              { label: 'Week(s)', value: 'w' },
-              { label: 'Month(s)', value: 'm' },
+              { label: 'Hours', value: 'h' },
+              { label: 'Days', value: 'd' },
+              { label: 'Weeks', value: 'w' },
+              { label: 'Months', value: 'm' },
             ],
           },
           defaultValue: 'd',
@@ -147,7 +147,7 @@ export const tarventCommon = {
   audienceGroupId: (required = false, description = '') =>
     Property.Dropdown({
       auth: tarventAuth,
-      displayName: 'Audience group',
+      displayName: 'Audience Group',
       description,
       required,
       refreshers: ['audienceId'],
@@ -156,7 +156,7 @@ export const tarventCommon = {
   audienceGroupIds: (required = false, description = '') =>
     Property.MultiSelectDropdown({
       auth: tarventAuth,
-      displayName: 'Audience group',
+      displayName: 'Audience Groups',
       description,
       required,
       refreshers: ['audienceId'],
@@ -165,7 +165,7 @@ export const tarventCommon = {
   audienceFormId: (required = false, description = '') =>
     Property.Dropdown({
       auth: tarventAuth,
-      displayName: 'Audience form',
+      displayName: 'Audience Form',
       description,
       required,
       refreshers: ['audienceId'],
@@ -191,7 +191,7 @@ export const tarventCommon = {
       },
     }),
   audienceDataFields: Property.DynamicProperties({
-    displayName: 'Data fields',
+    displayName: 'Data Fields',
     auth: tarventAuth,
     refreshers: ['audienceId'],
     required: false,
@@ -215,40 +215,42 @@ export const tarventCommon = {
   }),
   contactId: Property.ShortText({
     displayName: 'Contact ID',
-    description: 'The Tarvent contact ID. Find it in the edit contact dialog on the details page, or from Find Contact.',
+    description: "Find it on the contact's details page in Tarvent, or use Find Contact.",
     required: true,
   }),
   name: (displayName: string, required: boolean, description = '') =>
     Property.ShortText({ displayName, description, required }),
   include: Property.StaticDropdown({
-    displayName: 'Include all contact data',
-    description: 'If not included, only the contact ID, email and unique identifier will be passed back.',
+    displayName: 'Contact Data',
+    description: 'How much of the contact each event carries.',
     required: true,
     defaultValue: 'BASIC',
+    display: 'cards',
     options: {
       options: [
-        { label: 'Include', value: 'EXTENDED' },
-        { label: 'Do not include', value: 'BASIC' },
+        { label: 'All Fields', value: 'EXTENDED', description: 'Full profile', icon: 'users' },
+        { label: 'Basic', value: 'BASIC', description: 'ID and email', icon: 'user' },
       ],
     },
   }),
   entity: Property.StaticDropdown({
-    displayName: 'Email type',
-    description: 'Select if a campaign, transactional email or both should fire the trigger.',
+    displayName: 'Email Type',
+    description: 'Which emails fire the trigger.',
     required: true,
     defaultValue: 'BOTH',
+    display: 'cards',
     options: {
       options: [
-        { label: 'Both', value: 'BOTH' },
-        { label: 'Campaign', value: 'CAMPAIGN' },
-        { label: 'Transaction', value: 'TRANSACTION' },
+        { label: 'Both', value: 'BOTH', description: 'Any email', icon: 'inbox' },
+        { label: 'Campaign', value: 'CAMPAIGN', description: 'Marketing', icon: 'send' },
+        { label: 'Transactional', value: 'TRANSACTION', description: 'One-to-one', icon: 'user' },
       ],
     },
   }),
   tagId: (required = false, description = '') =>
     Property.Dropdown({
       auth: tarventAuth,
-      displayName: 'Tags',
+      displayName: 'Tag',
       description,
       required,
       refreshers: [],
@@ -266,7 +268,7 @@ export const tarventCommon = {
   txGroupName: (required = false, description = '') =>
     Property.Dropdown({
       auth: tarventAuth,
-      displayName: 'Transaction group name',
+      displayName: 'Transaction Group',
       description,
       required,
       refreshers: [],
@@ -305,8 +307,8 @@ export const tarventCommon = {
     }),
   landingPageId: Property.Dropdown({
     auth: tarventAuth,
-    displayName: 'Landing page',
-    description: 'If specified, the trigger will only fire if CTA (call-to-action) is performed on the selected landing page.',
+    displayName: 'Landing Page',
+    description: 'Only fire for calls to action on this page.',
     required: false,
     refreshers: [],
     options: async ({ auth }) =>
@@ -326,7 +328,7 @@ export const tarventCommon = {
   surveyId: Property.Dropdown({
     auth: tarventAuth,
     displayName: 'Survey',
-    description: 'If specified, the trigger will only fire if the selected survey is submitted.',
+    description: 'Only fire when this survey is submitted.',
     required: false,
     refreshers: [],
     options: async ({ auth }) =>
@@ -345,14 +347,19 @@ export const tarventCommon = {
   }),
   limit: Property.Number({
     displayName: 'Limit',
-    description: 'Maximum number of results to return (1-50). Use the returned Next Cursor to get more.',
+    description: 'Results per run, 1 to 50. Use Next Cursor to get more.',
     required: false,
     defaultValue: 50,
+    display: 'stepper',
+    min: 1,
+    max: 50,
+    step: 1,
   }),
   cursor: Property.ShortText({
     displayName: 'Cursor',
-    description: 'Next Cursor from a previous run, to get the next page of results.',
+    description: 'Next Cursor from a previous run, to get the next page.',
     required: false,
+    advanced: true,
   }),
   pageLimit,
   trimmed,
@@ -360,7 +367,19 @@ export const tarventCommon = {
   checkLength,
   splitEmail,
   profileFromDataFields,
+  isChoice,
 };
+
+function isChoice({ value, yes, no }: { value: unknown; yes: string; no: string }): boolean {
+  const text = String(value).trim().toLowerCase();
+  if (text === yes.toLowerCase()) {
+    return true;
+  }
+  if (text === no.toLowerCase()) {
+    return false;
+  }
+  throw new Error(`Choose ${yes} or ${no}.`);
+}
 
 function splitEmail(email: string): { localPart: string; domain: string } {
   const at = email.lastIndexOf('@');
@@ -448,19 +467,18 @@ function dataFieldProperty({ field }: { field: TarventDataField }) {
 }
 
 function helpText({ field }: { field: TarventDataField }): string {
-  const base = `This will set the value for the ${field.labelText} data field.`;
   switch (field.dataType) {
     case 'NUMBER':
-      return `${base} Must contain only numbers. (255 character limit)`;
+      return 'Must contain only numbers. Up to 255 characters.';
     case 'ZIP_CODE':
-      return `U.S. Only. ${base} Format: ##### or #####-#### (10 character limit)`;
+      return 'US only. Format: ##### or #####-####. Up to 10 characters.';
     case 'BIRTHDAY':
     case 'DATE':
     case 'DATE_TIME':
     case 'PHONE':
-      return base;
+      return '';
     default:
-      return `${base}${field.defaultValue ? ` Default value: ${field.defaultValue}` : ''} (255 character limit)`;
+      return `${field.defaultValue ? `Default value: ${field.defaultValue}. ` : ''}Up to 255 characters.`;
   }
 }
 

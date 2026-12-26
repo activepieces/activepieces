@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { tarventAuth } from '../auth';
 import { tarventCommon } from '../common';
 import { tarventClient } from '../common/client';
@@ -18,16 +18,20 @@ export const removeSuppressionFilter = createAction({
     idempotent: true,
   },
   outputSchema: tarventOutputSchemas.suppressionRemoved,
+  propertyGroups: [
+    { key: 'remove', display: 'section', label: 'Remove', icon: 'filter', props: ['remove_note', 'email', 'filterId'] },
+  ],
   props: {
-    email: Property.ShortText({ displayName: 'Email address', description: 'Remove filters for this exact email address.', required: false }),
-    filterId: Property.ShortText({ displayName: 'Suppression filter ID', description: 'Or remove one filter by its ID.', required: false }),
+    remove_note: Property.MarkDown({ value: 'Fill in the email address or the filter ID, not both.', variant: MarkdownVariant.INFO }),
+    email: Property.ShortText({ displayName: 'Email', description: 'Removes every filter for this address.', required: false }),
+    filterId: Property.ShortText({ displayName: 'Filter ID', description: 'Returned by Add Email to Suppression List.', required: false }),
   },
   async run(context) {
     const auth = context.auth.props;
     const email = tarventCommon.trimmed(context.propsValue.email);
     const filterId = tarventCommon.trimmed(context.propsValue.filterId);
     if ((email === undefined) === (filterId === undefined)) {
-      throw new Error('Enter either Email address or Suppression filter ID (exactly one).');
+      throw new Error('Enter either Email or Filter ID (exactly one).');
     }
     const ids = filterId ? [filterId] : await idsForEmail({ auth, email: email ?? '' });
     const removed = [];

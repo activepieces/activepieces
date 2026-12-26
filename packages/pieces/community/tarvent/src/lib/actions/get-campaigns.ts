@@ -17,11 +17,16 @@ export const getCampaigns = createAction({
     idempotent: true,
   },
   outputSchema: tarventOutputSchemas.campaignPage,
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['name', 'tags', 'status'] },
+    { key: 'paging', display: 'section', label: 'Paging', icon: 'sliders', props: ['limit'] },
+  ],
   props: {
-    name: Property.ShortText({ displayName: 'Campaign name', description: 'Find campaigns whose name contains this text.', required: false }),
-    tags: Property.LongText({ displayName: 'Campaign tags', description: 'Find campaigns with any of these tags. Separate multiple tags with a comma.', required: false }),
+    name: Property.ShortText({ displayName: 'Name', description: 'Campaigns whose name contains this text.', required: false }),
+    tags: Property.LongText({ displayName: 'Tags', description: 'Comma-separated. Matches any of them.', required: false }),
     status: Property.StaticDropdown({
-      displayName: 'Campaign status',
+      displayName: 'Status',
+      description: 'Only campaigns with this status.',
       required: false,
       options: {
         options: [
@@ -31,7 +36,7 @@ export const getCampaigns = createAction({
           { label: 'Scheduled', value: 'PENDING' },
           { label: 'Paused', value: 'Paused' },
           { label: 'Stopped', value: 'STOPPED' },
-          { label: 'Pending multivariate winner', value: 'SENDING_PENDING_AB_WINNER' },
+          { label: 'Waiting for A/B Winner', value: 'SENDING_PENDING_AB_WINNER' },
         ],
       },
     }),

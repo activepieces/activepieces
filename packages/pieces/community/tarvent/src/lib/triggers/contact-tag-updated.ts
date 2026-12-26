@@ -8,37 +8,36 @@ export const contactTagUpdatedTrigger = createTrigger({
   auth: tarventAuth,
   name: 'tarvent_contact_tag_updated',
   classification: 'READ',
-  displayName: 'Contact Tag Added Or Removed',
+  displayName: 'Contact Tag Added or Removed',
   description: 'Triggers when a tag is added or removed from a contact.',
   aiMetadata: {
     description: 'Fires when a tag is added to or removed from a contact, with the direction (added vs. removed) selectable. Retried deliveries with the same event ID are ignored. Represents a change in a contact\'s tags.',
   },
   type: TriggerStrategy.WEBHOOK,
   outputSchema: tarventOutputSchemas.contactEvent,
+  propertyGroups: [
+    { key: 'event', display: 'section', label: 'Event', icon: 'tag', props: ['action'] },
+    { key: 'filters', display: 'section', label: 'Only Fire When', icon: 'filter', props: ['audienceId', 'groupId', 'tagId'] },
+    { key: 'output', display: 'section', label: 'Output', icon: 'sliders', props: ['include'] },
+  ],
   props: {
-    include: tarventCommon.include,
     action: Property.StaticDropdown({
-      displayName: 'Tag action',
-      description: 'Select if the trigger should fire when a tag is added or removed.',
+      displayName: 'Change',
+      description: 'Fire when a tag is added or removed.',
       required: true,
       defaultValue: 'Add',
+      display: 'cards',
       options: {
         options: [
-          {
-            label: 'Added',
-
-            value: 'Add',
-          },
-          {
-            label: 'Removed',
-            value: 'Remove',
-          }
+          { label: 'Added', value: 'Add', description: 'Tag added', icon: 'tag' },
+          { label: 'Removed', value: 'Remove', description: 'Tag removed', icon: 'trash' },
         ],
       },
     }),
-    audienceId: tarventCommon.audienceId(false, 'If specified, the trigger will only fire if contact is in the selected audience.'),
-    groupId: tarventCommon.audienceGroupId(false, 'If specified, the trigger will only fire if contact is in the selected group.'),
-    tagId: tarventCommon.tagId(false, 'If specified, the trigger will only fire if contact has the selected tag.')
+    audienceId: tarventCommon.audienceId(false, 'Only fire for contacts in this audience.'),
+    groupId: tarventCommon.audienceGroupId(false, 'Only fire for contacts in this group.'),
+    tagId: tarventCommon.tagId(false, 'Only fire for contacts with this tag.'),
+    include: tarventCommon.include,
   },
   ...tarventWebhook.handlers({ type: 'contactTagUpdated', storeKey: 'tarvent_contact_tag_updated' }),
   sampleData: {

@@ -17,9 +17,13 @@ export const getAudienceGroups = createAction({
     idempotent: true,
   },
   outputSchema: tarventOutputSchemas.audienceGroupPage,
+  propertyGroups: [
+    { key: 'search', display: 'section', label: 'Search', icon: 'filter', props: ['audienceId', 'name'] },
+    { key: 'paging', display: 'section', label: 'Paging', icon: 'sliders', props: ['limit'] },
+  ],
   props: {
     audienceId: tarventCommon.audienceId(true, 'Audience to search.'),
-    name: Property.ShortText({ displayName: 'Group name', description: 'Find groups whose name contains this text.', required: false }),
+    name: Property.ShortText({ displayName: 'Group Name', description: 'Groups whose name contains this text.', required: false }),
     limit: tarventCommon.limit,
     cursor: tarventCommon.cursor,
   },

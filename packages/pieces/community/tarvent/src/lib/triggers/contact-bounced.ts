@@ -8,19 +8,23 @@ export const contactBouncedTrigger = createTrigger({
   auth: tarventAuth,
   name: 'tarvent_contact_bounced',
   classification: 'READ',
-  displayName: 'Campaign Or Transactional Email Bounced',
-  description: 'Triggers when a campaign or transactional email bounces (is rejected) for a contact.',
+  displayName: 'Email Bounced',
+  description: 'Triggers when a campaign or transactional email bounces.',
   aiMetadata: {
     description: 'Fires when a campaign or transactional email bounces (is rejected) for a contact. Can be scoped by entity (campaign vs. transactional) and by bounce type (any, hard, soft, block, DNS failure, etc.), and optionally by audience, group, or tag. Retried deliveries with the same event ID are ignored. Represents a failed delivery.',
   },
   type: TriggerStrategy.WEBHOOK,
   outputSchema: tarventOutputSchemas.bounceEvent,
+  propertyGroups: [
+    { key: 'bounce', display: 'section', label: 'Bounce', icon: 'inbox', props: ['entity', 'type'] },
+    { key: 'filters', display: 'section', label: 'Only Fire When', icon: 'filter', props: ['audienceId', 'groupId', 'tagId'] },
+    { key: 'output', display: 'section', label: 'Output', icon: 'sliders', props: ['include'] },
+  ],
   props: {
-    include: tarventCommon.include,
     entity: tarventCommon.entity,
     type: Property.StaticDropdown({
-      displayName: 'Bounce type',
-      description: 'Select which bounce type should fire the trigger.',
+      displayName: 'Bounce Type',
+      description: 'Which bounce type fires the trigger.',
       required: true,
       defaultValue: 'Any',
       options: {
@@ -32,14 +36,15 @@ export const contactBouncedTrigger = createTrigger({
           { label: 'Hard bounce', value: 'HARD' },
           { label: 'Soft bounce', value: 'SOFT' },
           { label: 'DNS failure', value: 'SOFT_DNS' },
-          { label: 'IP Block', value: 'SOFT_IP' },
+          { label: 'IP block', value: 'SOFT_IP' },
           { label: 'Sender authentication', value: 'SOFT_SENDER_AUTH' }
         ],
       },
     }),
-    audienceId: tarventCommon.audienceId(false, 'If specified, the trigger will only fire if contact is in the selected audience.'),
-    groupId: tarventCommon.audienceGroupId(false, 'If specified, the trigger will only fire if contact is in the selected group.'),
-    tagId: tarventCommon.tagId(false, 'If specified, the trigger will only fire if contact has the selected tag.')
+    audienceId: tarventCommon.audienceId(false, 'Only fire for contacts in this audience.'),
+    groupId: tarventCommon.audienceGroupId(false, 'Only fire for contacts in this group.'),
+    tagId: tarventCommon.tagId(false, 'Only fire for contacts with this tag.'),
+    include: tarventCommon.include,
   },
   ...tarventWebhook.handlers({ type: 'contactBounced', storeKey: 'tarvent_contact_bounced' }),
   sampleData: {
