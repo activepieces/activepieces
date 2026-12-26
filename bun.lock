@@ -9113,6 +9113,19 @@
         "tslib": "2.6.2",
       },
     },
+    "packages/pieces/community/stalkchain": {
+      "name": "@activepieces/piece-stalkchain",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/core-piece-types": "workspace:*",
+        "@activepieces/core-utils": "workspace:*",
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+      },
+    },
     "packages/pieces/community/straico": {
       "name": "@activepieces/piece-straico",
       "version": "0.4.1",
@@ -13004,6 +13017,8 @@
     "@activepieces/piece-stability-ai": ["@activepieces/piece-stability-ai@workspace:packages/pieces/community/stability-ai"],
 
     "@activepieces/piece-stable-diffusion-webui": ["@activepieces/piece-stable-diffusion-webui@workspace:packages/pieces/community/stable-diffusion-webui"],
+
+    "@activepieces/piece-stalkchain": ["@activepieces/piece-stalkchain@workspace:packages/pieces/community/stalkchain"],
 
     "@activepieces/piece-store": ["@activepieces/piece-store@workspace:packages/pieces/core/store"],
 
