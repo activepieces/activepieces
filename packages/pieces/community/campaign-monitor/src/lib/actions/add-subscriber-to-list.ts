@@ -1,4 +1,8 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  MarkdownVariant,
+  Property,
+} from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import {
   buildCustomFieldsPayload,
@@ -22,38 +26,66 @@ export const addSubscriberToListAction = createAction({
       'Builder form with a custom field per list field; agents use the JSON fields variant. Adds a subscriber (by email) to a specific Campaign Monitor list under a client, optionally setting name, phone, custom fields, and tracking/SMS consent. Choose this to enroll a new contact into an email list; enable Resubscribe to re-add someone who previously unsubscribed. Not idempotent: each call posts a new subscription and may overwrite or re-add the contact, so guard against duplicate runs.',
     idempotent: false,
   },
+  propertyGroups: [
+    {
+      key: 'subscriber',
+      display: 'section',
+      label: 'Subscriber',
+      icon: 'user',
+      props: ['overwriteNote', 'clientId', 'listId', 'email', 'name', 'phone'],
+    },
+    {
+      key: 'consent',
+      display: 'section',
+      label: 'Consent',
+      icon: 'sliders',
+      props: ['consentToTrack', 'consentToSendSms', 'resubscribe'],
+    },
+  ],
   props: {
+    overwriteNote: Property.MarkDown({
+      value:
+        'If the email is already on the list, its details are overwritten.',
+      variant: MarkdownVariant.INFO,
+    }),
     clientId: clientId,
     listId: listId,
     email: Property.ShortText({
       displayName: 'Email Address',
       required: true,
+      placeholder: 'jane@example.com',
     }),
     name: Property.ShortText({
       displayName: 'Name',
       required: false,
+      width: 'half',
     }),
     phone: Property.ShortText({
       displayName: 'Phone',
+      description: 'Include the country code.',
       required: false,
+      placeholder: '+14155550123',
+      width: 'half',
     }),
     consentToTrack: Property.StaticDropdown({
       displayName: 'Consent to Track',
-      description: 'Whether the subscriber has consented to tracking.',
+      description:
+        'Applies to this email in all lists. Unchanged counts as Yes for new emails.',
       required: true,
       defaultValue: 'Unchanged',
+      display: 'cards',
       options: {
         options: [
-          { label: 'Yes', value: 'Yes' },
-          { label: 'No', value: 'No' },
-          { label: 'Unchanged', value: 'Unchanged' },
+          { label: 'Yes', value: 'Yes', description: 'Allow tracking' },
+          { label: 'No', value: 'No', description: 'No tracking' },
+          { label: 'Unchanged', value: 'Unchanged', description: 'Keep as is' },
         ],
       },
     }),
     consentToSendSms: Property.StaticDropdown({
       displayName: 'Consent to Send SMS',
+      description: 'Only saved when Phone is filled in here.',
       required: false,
-      description: 'Whether the subscriber has consented to send SMS.',
       defaultValue: 'Unchanged',
       options: {
         options: [
@@ -66,7 +98,7 @@ export const addSubscriberToListAction = createAction({
     resubscribe: Property.Checkbox({
       displayName: 'Resubscribe',
       description:
-        'If true, the subscriber will be resubscribed if they previously unsubscribed.',
+        'Add people who unsubscribed before. When off, they are not added.',
       required: false,
       defaultValue: false,
     }),

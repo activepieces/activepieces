@@ -18,6 +18,15 @@ export const getListStatsAction = createAction({
     idempotent: true,
   },
   outputSchema: listStatsOutputSchema,
+  propertyGroups: [
+    {
+      key: 'list',
+      display: 'section',
+      label: 'List',
+      icon: 'users',
+      props: ['clientId', 'listId'],
+    },
+  ],
   props: {
     clientId: clientId,
     listId: listId,

@@ -22,13 +22,22 @@ export const findSubscriberAction = createAction({
       'Looks up a single subscriber by exact email address within a specific Campaign Monitor list under a client, returning their details and tracking preference. Choose this to check whether a contact exists on a list or to read their state before adding/updating; a missing subscriber resolves as not found rather than an error. Read-only and idempotent.',
     idempotent: true,
   },
+  propertyGroups: [
+    {
+      key: 'subscriber',
+      display: 'section',
+      label: 'Subscriber',
+      icon: 'user',
+      props: ['clientId', 'listId', 'email'],
+    },
+  ],
   props: {
     clientId: clientId,
     listId: listId,
     email: Property.ShortText({
       displayName: 'Email Address',
-      description: 'The email address of the subscriber to find',
       required: true,
+      placeholder: 'jane@example.com',
     }),
   },
   async run({ propsValue, auth }) {

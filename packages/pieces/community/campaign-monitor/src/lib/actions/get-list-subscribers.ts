@@ -23,6 +23,22 @@ export const getListSubscribersAction = createAction({
     idempotent: true,
   },
   outputSchema: listSubscribersOutputSchema,
+  propertyGroups: [
+    {
+      key: 'list',
+      display: 'section',
+      label: 'List',
+      icon: 'users',
+      props: ['clientId', 'listId'],
+    },
+    {
+      key: 'results',
+      display: 'section',
+      label: 'Results',
+      icon: 'filter',
+      props: ['state', 'pageSize'],
+    },
+  ],
   props: {
     clientId: clientId,
     listId: listId,
@@ -40,21 +56,23 @@ export const getListSubscribersAction = createAction({
         ],
       },
     }),
-    page: Property.Number({
-      displayName: 'Page',
-      description: 'Page number to return, starting at 1.',
-      required: false,
-      defaultValue: 1,
-    }),
     pageSize: Property.Number({
       displayName: 'Page Size',
-      description: 'Subscribers per page, between 10 and 1000.',
+      description: 'Subscribers to return, from 10 to 1000.',
       required: false,
       defaultValue: 100,
+    }),
+    page: Property.Number({
+      displayName: 'Page',
+      description: 'Raise this to read past the first page.',
+      required: false,
+      advanced: true,
+      defaultValue: 1,
     }),
     orderField: Property.StaticDropdown({
       displayName: 'Order By',
       required: false,
+      advanced: true,
       defaultValue: 'date',
       options: {
         options: [
@@ -67,11 +85,12 @@ export const getListSubscribersAction = createAction({
     orderDirection: Property.StaticDropdown({
       displayName: 'Order Direction',
       required: false,
+      advanced: true,
       defaultValue: 'asc',
       options: {
         options: [
-          { label: 'Ascending', value: 'asc' },
-          { label: 'Descending', value: 'desc' },
+          { label: 'Ascending (A to Z, oldest first)', value: 'asc' },
+          { label: 'Descending (Z to A, newest first)', value: 'desc' },
         ],
       },
     }),
