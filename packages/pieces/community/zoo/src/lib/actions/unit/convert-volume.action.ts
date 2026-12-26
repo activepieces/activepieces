@@ -21,7 +21,6 @@ export const convertVolumeAction = createAction({
     inputUnit: Property.StaticDropdown({
       displayName: 'Input Unit',
       required: true,
-      width: 'half',
       options: {
         options: [
           { label: 'Cubic Meters', value: 'm3' },
@@ -40,7 +39,6 @@ export const convertVolumeAction = createAction({
     outputUnit: Property.StaticDropdown({
       displayName: 'Output Unit',
       required: true,
-      width: 'half',
       options: {
         options: [
           { label: 'Cubic Meters', value: 'm3' },

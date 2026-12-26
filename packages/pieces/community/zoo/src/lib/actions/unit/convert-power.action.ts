@@ -21,7 +21,6 @@ export const convertPowerAction = createAction({
     inputUnit: Property.StaticDropdown({
       displayName: 'Input Unit',
       required: true,
-      width: 'half',
       options: {
         options: [
           { label: 'Watts', value: 'W' },
@@ -37,7 +36,6 @@ export const convertPowerAction = createAction({
     outputUnit: Property.StaticDropdown({
       displayName: 'Output Unit',
       required: true,
-      width: 'half',
       options: {
         options: [
           { label: 'Watts', value: 'W' },

@@ -21,7 +21,6 @@ export const convertAreaAction = createAction({
     inputUnit: Property.StaticDropdown({
       displayName: 'Input Unit',
       required: true,
-      width: 'half',
       options: {
         options: [
           { label: 'Square Meters', value: 'm2' },
@@ -38,7 +37,6 @@ export const convertAreaAction = createAction({
     outputUnit: Property.StaticDropdown({
       displayName: 'Output Unit',
       required: true,
-      width: 'half',
       options: {
         options: [
           { label: 'Square Meters', value: 'm2' },
