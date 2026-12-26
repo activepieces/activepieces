@@ -1,6 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { zooAuth } from '../../auth'
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
+import { zooList } from '../../common/zoo-list';
 
 export const listApiTokensAction = createAction({
   name: 'list_api_tokens',
@@ -11,30 +11,27 @@ export const listApiTokensAction = createAction({
   aiMetadata: { description: 'List the API tokens on the authenticated user\'s account, with optional limit and offset paging. Use to enumerate tokens or find a token value to pass to the get or delete API token actions. Read-only and idempotent.', idempotent: true },
   auth: zooAuth,
   // category: 'API Tokens',
+  propertyGroups: [{ key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit', 'offset'] }],
   props: {
     limit: Property.Number({
-      displayName: 'Limit',
+      displayName: 'Max Results',
       required: false,
-      description: 'Maximum number of tokens to return',
+      description: 'How many to return. Empty uses Zoo\'s default.',
+      width: 'half',
     }),
     offset: Property.Number({
-      displayName: 'Offset',
+      displayName: 'Skip',
       required: false,
-      description: 'Number of tokens to skip',
+      description: 'How many to pass over before the first result.',
+      width: 'half',
     }),
   },
   async run({ auth, propsValue }) {
-    const response = await httpClient.sendRequest({
-      method: HttpMethod.GET,
-      url: 'https://api.zoo.dev/user/api-tokens',
-      headers: {
-        Authorization: `Bearer ${auth.secret_text}`,
-      },
-      queryParams: {
-        ...(propsValue.limit && { limit: propsValue.limit.toString() }),
-        ...(propsValue.offset && { offset: propsValue.offset.toString() }),
-      },
+    return zooList.list({
+      token: auth.secret_text,
+      path: '/user/api-tokens',
+      limit: propsValue.limit,
+      offset: propsValue.offset,
     });
-    return response.body;
   },
 });

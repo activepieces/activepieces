@@ -15,7 +15,7 @@ export const deleteServiceAccountAction = createAction({
     token: Property.ShortText({
       displayName: 'Token',
       required: true,
-      description: 'Token of the service account to delete',
+      description: 'The full token, or its "id" from List Service Accounts.',
     }),
   },
   async run({ auth, propsValue }) {

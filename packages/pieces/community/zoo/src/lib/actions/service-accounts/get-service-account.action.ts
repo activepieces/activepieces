@@ -15,7 +15,7 @@ export const getServiceAccountAction = createAction({
     token: Property.ShortText({
       displayName: 'Token',
       required: true,
-      description: 'Token of the service account to retrieve',
+      description: 'The full token, as returned by Create Service Account.',
     }),
   },
   async run({ auth, propsValue }) {

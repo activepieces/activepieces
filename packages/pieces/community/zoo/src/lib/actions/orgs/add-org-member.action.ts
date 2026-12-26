@@ -11,14 +11,19 @@ export const addOrgMemberAction = createAction({
   aiMetadata: { description: 'Add a user to the organization by email with a role of admin or member. Use to invite or grant access to a new member. Not idempotent: repeated calls for the same email may error or create duplicate invitations, so check existing membership first.', idempotent: false },
   auth: zooAuth,
   // category: 'Organizations',
+  propertyGroups: [
+    { key: 'member', display: 'section', label: 'New Member', icon: 'user', props: ['email', 'role'] },
+  ],
   props: {
     email: Property.ShortText({
       displayName: 'Email',
+      placeholder: 'jane@example.com',
       required: true,
       description: 'Email address of the user to add',
     }),
     role: Property.StaticDropdown({
       displayName: 'Role',
+      display: 'cards',
       required: true,
       options: {
         options: [

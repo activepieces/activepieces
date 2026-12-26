@@ -6,31 +6,36 @@ export const kclCompletionsAction = createAction({
   name: 'kcl_completions',
   classification: 'READ',
   displayName: 'KCL Code Completions',
-  description: 'Get code completions for KCL (Kernel Configuration Language)',
+  description: 'Get code completions for KCL (KittyCAD Language)',
   audience: 'both',
-  aiMetadata: { description: 'Generate KCL (Zoo Kernel Configuration Language) code completions from a prompt using Zoo\'s ML model. Pick when authoring or extending KCL scripts for CAD geometry. Output varies between calls (non-deterministic) and is tunable via temperature, max tokens, and stop sequences.', idempotent: false },
+  aiMetadata: { description: 'Generate KCL (Zoo KittyCAD Language) code completions from a prompt using Zoo\'s ML model. Pick when authoring or extending KCL scripts for CAD geometry. Output varies between calls (non-deterministic) and is tunable via temperature, max tokens, and stop sequences.', idempotent: false },
   auth: zooAuth,
   // category: 'Machine Learning (ML)',
+  propertyGroups: [
+    { key: 'completion', display: 'section', label: 'Completion', icon: 'code', props: ['prompt', 'stop'] },
+  ],
   props: {
     prompt: Property.LongText({
       displayName: 'Prompt',
       required: true,
-      description: 'The KCL code prompt to get completions for',
+      description: 'KCL code to continue.',
     }),
     temperature: Property.Number({
       displayName: 'Temperature',
+      advanced: true,
       required: false,
-      description: 'Controls randomness in completion generation (0.0 to 1.0)',
+      description: '0 gives steady results, 1 gives varied ones.',
     }),
     maxTokens: Property.Number({
       displayName: 'Max Tokens',
+      advanced: true,
       required: false,
-      description: 'Maximum number of tokens to generate',
+      description: 'Longest completion to generate, in tokens.',
     }),
     stop: Property.Array({
       displayName: 'Stop Sequences',
       required: false,
-      description: 'Sequences where the API will stop generating further tokens',
+      description: 'Up to 4 texts that end the completion when they appear.',
     }),
   },
   async run({ auth, propsValue }) {

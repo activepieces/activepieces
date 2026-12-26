@@ -11,7 +11,12 @@ export const getMassAction = createAction({
   aiMetadata: { description: 'Compute the mass of a 3D solid from an uploaded CAD file (FBX, GLB, glTF, OBJ, PLY, STEP, or STL). Pick this for total mass specifically; sibling actions cover density, volume, surface area, and center of mass. Read-only analysis that does not modify the file and returns the same value for the same input.', idempotent: true },
   auth: zooAuth,
   // category: 'File Operations',
+  propertyGroups: [
+    { key: 'cad_file', display: 'section', label: 'CAD File', icon: 'file', props: ['notice', 'file', 'sourceFormat'] },
+    { key: 'material', display: 'section', label: 'Material', icon: 'sliders', props: ['materialDensity', 'materialDensityUnit'] },
+  ],
   props: {
+    notice: cadFileAnalysis.largeFileNotice,
     file: Property.File({
       displayName: 'CAD File',
       required: true,
@@ -19,12 +24,14 @@ export const getMassAction = createAction({
     }),
     sourceFormat: cadFileAnalysis.sourceFormat,
     materialDensity: Property.Number({
-      displayName: 'Material Density',
-      description: 'Density of the material the part is made of, in the unit below',
+      displayName: 'Density',
+      width: 'half',
+      description: 'Density of the material.',
       required: true,
     }),
     materialDensityUnit: Property.StaticDropdown({
-      displayName: 'Material Density Unit',
+      displayName: 'Density Unit',
+      width: 'half',
       required: true,
       defaultValue: 'kg:m3',
       options: {

@@ -1,6 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { zooAuth } from '../../auth'
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
+import { zooList } from '../../common/zoo-list';
 
 export const listOrgPaymentMethodsAction = createAction({
   name: 'list_org_payment_methods',
@@ -8,33 +8,30 @@ export const listOrgPaymentMethodsAction = createAction({
   displayName: 'List Organization Payment Methods',
   description: 'List all payment methods for your organization',
   audience: 'both',
-  aiMetadata: { description: 'List the payment methods registered on the organization, with optional limit and offset paging. Use to enumerate available methods or find a payment method ID to pass to the org payment update action. Read-only and idempotent.', idempotent: true },
+  aiMetadata: { description: 'List the payment methods registered on the organization, with optional limit and offset paging. Use to enumerate the available payment methods. Read-only and idempotent.', idempotent: true },
   auth: zooAuth,
   // category: 'Payments',
+  propertyGroups: [{ key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit', 'offset'] }],
   props: {
     limit: Property.Number({
-      displayName: 'Limit',
+      displayName: 'Max Results',
       required: false,
-      description: 'Maximum number of payment methods to return',
+      description: 'How many to return. Empty uses Zoo\'s default.',
+      width: 'half',
     }),
     offset: Property.Number({
-      displayName: 'Offset',
+      displayName: 'Skip',
       required: false,
-      description: 'Number of payment methods to skip',
+      description: 'How many to pass over before the first result.',
+      width: 'half',
     }),
   },
   async run({ auth, propsValue }) {
-    const response = await httpClient.sendRequest({
-      method: HttpMethod.GET,
-      url: 'https://api.zoo.dev/org/payment/methods',
-      headers: {
-        Authorization: `Bearer ${auth.secret_text}`,
-      },
-      queryParams: {
-        ...(propsValue.limit && { limit: propsValue.limit.toString() }),
-        ...(propsValue.offset && { offset: propsValue.offset.toString() }),
-      },
+    return zooList.list({
+      token: auth.secret_text,
+      path: '/org/payment/methods',
+      limit: propsValue.limit,
+      offset: propsValue.offset,
     });
-    return response.body;
   },
 });

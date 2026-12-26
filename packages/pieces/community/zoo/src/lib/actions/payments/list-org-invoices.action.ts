@@ -1,6 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { zooAuth } from '../../auth'
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
+import { zooList } from '../../common/zoo-list';
 
 export const listOrgInvoicesAction = createAction({
   name: 'list_org_invoices',
@@ -11,30 +11,27 @@ export const listOrgInvoicesAction = createAction({
   aiMetadata: { description: 'List billing invoices for the organization, with optional limit and offset paging. Use for org-level invoices; the per-user equivalent is the list user invoices action. Read-only and idempotent.', idempotent: true },
   auth: zooAuth,
   // category: 'Payments',
+  propertyGroups: [{ key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit', 'offset'] }],
   props: {
     limit: Property.Number({
-      displayName: 'Limit',
+      displayName: 'Max Results',
       required: false,
-      description: 'Maximum number of invoices to return',
+      description: 'How many to return. Empty uses Zoo\'s default.',
+      width: 'half',
     }),
     offset: Property.Number({
-      displayName: 'Offset',
+      displayName: 'Skip',
       required: false,
-      description: 'Number of invoices to skip',
+      description: 'How many to pass over before the first result.',
+      width: 'half',
     }),
   },
   async run({ auth, propsValue }) {
-    const response = await httpClient.sendRequest({
-      method: HttpMethod.GET,
-      url: 'https://api.zoo.dev/org/payment/invoices',
-      headers: {
-        Authorization: `Bearer ${auth.secret_text}`,
-      },
-      queryParams: {
-        ...(propsValue.limit && { limit: propsValue.limit.toString() }),
-        ...(propsValue.offset && { offset: propsValue.offset.toString() }),
-      },
+    return zooList.list({
+      token: auth.secret_text,
+      path: '/org/payment/invoices',
+      limit: propsValue.limit,
+      offset: propsValue.offset,
     });
-    return response.body;
   },
 });

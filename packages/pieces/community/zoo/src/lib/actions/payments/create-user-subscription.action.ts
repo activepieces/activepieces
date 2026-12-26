@@ -8,14 +8,15 @@ export const createUserSubscriptionAction = createAction({
   displayName: 'Create User Subscription',
   description: 'Create a new subscription for your user account',
   audience: 'both',
-  aiMetadata: { description: 'Start a new subscription on the authenticated user account for a given plan ID. Use for the individual user; this creates a billable subscription, so calling again may create duplicate subscriptions. Check Get User Subscription first to avoid re-subscribing.', idempotent: false },
+  aiMetadata: { description: 'Start a new subscription on the authenticated user account for a given plan slug (free, plus or pro). Use for the individual user; this creates a billable subscription, so calling again may create duplicate subscriptions. Check Get User Subscription first to avoid re-subscribing.', idempotent: false },
   auth: zooAuth,
   // category: 'Payments',
   props: {
     planId: Property.ShortText({
-      displayName: 'Plan ID',
+      displayName: 'Plan',
+      placeholder: 'pro',
       required: true,
-      description: 'ID of the subscription plan',
+      description: "Zoo's short name for the plan: free, plus or pro.",
     }),
   },
   async run({ auth, propsValue }) {
@@ -26,7 +27,7 @@ export const createUserSubscriptionAction = createAction({
         Authorization: `Bearer ${auth.secret_text}`,
       },
       body: {
-        plan_id: propsValue.planId,
+        modeling_app: propsValue.planId,
       },
     });
     return response.body;

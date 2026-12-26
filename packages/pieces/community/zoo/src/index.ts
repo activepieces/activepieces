@@ -1,5 +1,5 @@
 
-import { createPiece, PieceAuth } from '@activepieces/pieces-framework';
+import { createPiece } from '@activepieces/pieces-framework';
 import { PieceCategory } from '@activepieces/pieces-framework';
 import { ML_ACTIONS } from './lib/actions';
 import { API_CALLS_ACTIONS } from './lib/actions/api-calls';
@@ -17,12 +17,12 @@ import { zooAuth } from './lib/auth';
 
 export const textToCad = createPiece({
   displayName: 'Zoo',
-  description: 'Generate and iterate on 3D models from text descriptions using ML endpoints.',
+  description: 'Convert, measure and manage CAD files and models with Zoo.',
   logoUrl: 'https://cdn.activepieces.com/pieces/zoo.jpg',
   auth: zooAuth,
   categories: [PieceCategory.ARTIFICIAL_INTELLIGENCE],
-  minimumSupportedRelease: '0.20.0',
-  authors: ['ahmad-swanblocks'],
+  minimumSupportedRelease: '0.88.2',
+  authors: ['ahmad-swanblocks', 'Talaljaber'],
   actions: [...ML_ACTIONS, ...API_CALLS_ACTIONS, ...API_TOKENS_ACTIONS, ...FILE_ACTIONS, ...META_ACTIONS, ...MODELING_ACTIONS, ...ORGS_ACTIONS, ...PAYMENTS_ACTIONS, ...SERVICE_ACCOUNTS_ACTIONS, ...SHORTLINKS_ACTIONS, ...UNIT_ACTIONS, ...USER_ACTIONS],
   triggers: [],
 });    

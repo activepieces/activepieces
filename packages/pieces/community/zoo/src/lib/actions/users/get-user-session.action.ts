@@ -15,7 +15,7 @@ export const getUserSessionAction = createAction({
     token: Property.ShortText({
       displayName: 'Session Token',
       required: true,
-      description: 'The token of the session to retrieve',
+      description: 'The session token of a signed-in Zoo session.',
     }),
   },
   async run({ auth, propsValue }) {

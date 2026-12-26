@@ -11,14 +11,18 @@ export const giveModelFeedbackAction = createAction({
   aiMetadata: { description: 'Record feedback on a text-to-CAD model identified by its model ID, choosing thumbs_up, thumbs_down, accepted, or rejected. Use to rate a generation; this mutates the model\'s stored feedback, so repeated calls overwrite or re-submit the rating rather than being a no-op.', idempotent: false },
   auth: zooAuth,
   // category: 'Machine Learning (ML)',
+  propertyGroups: [
+    { key: 'model', display: 'section', label: 'Model', icon: 'file', props: ['modelId', 'feedback'] },
+  ],
   props: {
     modelId: Property.ShortText({
       displayName: 'Model ID',
       required: true,
-      description: 'The ID of the model to give feedback on',
+      description: 'The "id" field from List CAD Models.',
     }),
     feedback: Property.StaticDropdown({
-      displayName: 'Feedback Type',
+      displayName: 'Feedback',
+      display: 'cards',
       required: true,
       options: {
         options: [
@@ -37,7 +41,7 @@ export const giveModelFeedbackAction = createAction({
       headers: {
         Authorization: `Bearer ${auth.secret_text}`,
       },
-      body: {
+      queryParams: {
         feedback: propsValue.feedback,
       },
     });
