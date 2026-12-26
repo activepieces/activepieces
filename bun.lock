@@ -1156,6 +1156,20 @@
         "tslib": "2.6.2",
       },
     },
+    "packages/pieces/community/battle-training": {
+      "name": "@activepieces/piece-battle-training",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/core-piece-types": "workspace:*",
+        "@activepieces/core-utils": "workspace:*",
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/pieces/community/beamer": {
       "name": "@activepieces/piece-beamer",
       "version": "0.2.7",
@@ -11830,6 +11844,8 @@
     "@activepieces/piece-base44": ["@activepieces/piece-base44@workspace:packages/pieces/community/base44"],
 
     "@activepieces/piece-baserow": ["@activepieces/piece-baserow@workspace:packages/pieces/community/baserow"],
+
+    "@activepieces/piece-battle-training": ["@activepieces/piece-battle-training@workspace:packages/pieces/community/battle-training"],
 
     "@activepieces/piece-beamer": ["@activepieces/piece-beamer@workspace:packages/pieces/community/beamer"],
 
