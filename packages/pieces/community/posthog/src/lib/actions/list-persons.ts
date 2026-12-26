@@ -17,16 +17,21 @@ export const posthogListPersons = createAction({
   },
   outputSchema: posthogOutputSchemas.legacyPersons,
   props: {
-    limit: Property.Number({
-      displayName: 'Limit',
-      description: 'Maximum number of persons to return, 1-100 (default: 100)',
-      required: false,
-      defaultValue: 100,
-    }),
     search: Property.ShortText({
       displayName: 'Search',
-      description: 'Filter persons by email or name',
+      description: 'Email (partial match) or exact distinct ID.',
+      placeholder: 'jane@example.com',
       required: false,
+    }),
+    limit: Property.Number({
+      displayName: 'Limit',
+      description: 'How many persons to return, from 1 to 100.',
+      display: 'stepper',
+      min: 1,
+      max: 100,
+      step: 1,
+      required: false,
+      defaultValue: 100,
     }),
   },
   async run({ auth, propsValue }) {

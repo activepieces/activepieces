@@ -39,12 +39,12 @@ export const posthogCreateProject = createAction({
     }),
     name: Property.ShortText({
       displayName: 'Project Name',
-      description: 'The name of the new project',
+      placeholder: 'Marketing Site',
       required: true,
     }),
     anonymize_ips: Property.Checkbox({
       displayName: 'Anonymize IPs',
-      description: 'Whether to anonymize incoming IP addresses',
+      description: 'Drop the IP address from events sent to this project.',
       required: false,
     }),
   },

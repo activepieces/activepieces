@@ -19,7 +19,11 @@ export const posthogGetFeatureFlags = createAction({
   props: {
     limit: Property.Number({
       displayName: 'Limit',
-      description: 'Maximum number of feature flags to return, 1-200 (default: 100)',
+      description: 'How many flags to return, from 1 to 200.',
+      display: 'stepper',
+      min: 1,
+      max: 200,
+      step: 1,
       required: false,
       defaultValue: 100,
     }),
