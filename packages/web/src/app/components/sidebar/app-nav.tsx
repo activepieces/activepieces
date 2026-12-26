@@ -232,7 +232,12 @@ function ProjectsGroup() {
           className={cn('shrink-0', sidebarStyles.hideWhenCollapsed)}
         >
           <div className="min-h-0 overflow-hidden">
-            <div className="flex h-7 items-center gap-0.5 pl-2">
+            <div
+              className={cn(
+                'flex h-7 items-center gap-0.5 pl-2',
+                sidebarStyles.fullRow,
+              )}
+            >
               <span className="flex-1 truncate text-xs font-medium text-gray-11">
                 {t('Projects')}
               </span>
@@ -328,10 +333,10 @@ function ProjectItem({
             )}
           </span>
           {isCollapsed ? (
-            <span>{name}</span>
+            <span className={sidebarStyles.iconRowLabel}>{name}</span>
           ) : (
             <TextWithTooltip tooltipMessage={name}>
-              <span>{name}</span>
+              <span className={sidebarStyles.iconRowLabel}>{name}</span>
             </TextWithTooltip>
           )}
         </motion.button>

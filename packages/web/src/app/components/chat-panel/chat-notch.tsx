@@ -22,7 +22,7 @@ export function ChatNotch({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        'pointer-events-none absolute z-10 size-25 max-md:hidden',
+        'pointer-events-none absolute z-10 size-25 [view-transition-name:ap-notch] max-md:hidden',
         className,
       )}
     >
