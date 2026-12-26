@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, Property, MarkdownVariant } from '@activepieces/pieces-framework';
 import { zooAuth } from '../../auth'
 import { httpClient, HttpMethod } from '@activepieces/pieces-common';
 
@@ -8,14 +8,18 @@ export const updateUserPaymentAction = createAction({
   displayName: 'Update User Payment Info',
   description: 'Update payment information for your user account',
   audience: 'both',
-  aiMetadata: { description: 'Set or replace the payment method on the authenticated user account, given an existing payment method ID. Use for the individual user (the org has its own payment actions); this mutates the stored billing record, so confirm the ID before calling.', idempotent: false },
+  aiMetadata: { description: 'Zoo ignores the payment method ID sent by this action, so it does not attach or change a payment method. It still updates the billing record, so do not call it to test. Use for the individual user (the org has its own payment actions).', idempotent: false },
   auth: zooAuth,
   // category: 'Payments',
   props: {
+    notice: Property.MarkDown({
+      value: 'Zoo ignores the payment method ID sent here, but this step can still change your billing record. Set your payment method in your Zoo account instead.',
+      variant: MarkdownVariant.WARNING,
+    }),
     paymentMethodId: Property.ShortText({
       displayName: 'Payment Method ID',
       required: true,
-      description: 'ID of the payment method to use',
+      description: 'The "id" field from List User Payment Methods.',
     }),
   },
   async run({ auth, propsValue }) {

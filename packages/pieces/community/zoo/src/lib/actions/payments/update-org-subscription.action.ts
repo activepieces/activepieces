@@ -8,14 +8,15 @@ export const updateOrgSubscriptionAction = createAction({
   displayName: 'Update Organization Subscription',
   description: 'Update the subscription for your organization',
   audience: 'both',
-  aiMetadata: { description: 'Change the organization\'s existing subscription to the given plan ID. Use to switch the org\'s plan once a subscription exists; to start one from scratch use the create org subscription action. Not idempotent: it writes the plan and may trigger billing changes.', idempotent: false },
+  aiMetadata: { description: 'Change the organization\'s existing subscription to the given plan slug (team or enterprise). Use to switch the org\'s plan once a subscription exists; to start one from scratch use the create org subscription action. Not idempotent: it writes the plan and may trigger billing changes.', idempotent: false },
   auth: zooAuth,
   // category: 'Payments',
   props: {
     planId: Property.ShortText({
-      displayName: 'Plan ID',
+      displayName: 'Plan',
+      placeholder: 'team',
       required: true,
-      description: 'ID of the subscription plan',
+      description: "Zoo's short name for the plan: team or enterprise.",
     }),
   },
   async run({ auth, propsValue }) {
@@ -26,7 +27,7 @@ export const updateOrgSubscriptionAction = createAction({
         Authorization: `Bearer ${auth.secret_text}`,
       },
       body: {
-        plan_id: propsValue.planId,
+        modeling_app: propsValue.planId,
       },
     });
     return response.body;
