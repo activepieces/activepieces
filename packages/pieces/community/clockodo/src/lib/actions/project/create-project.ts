@@ -39,7 +39,7 @@ export default createAction({
   props: {
     name: Property.ShortText({
       displayName: 'Name',
-      placeholder: 'e.g. Website relaunch',
+      placeholder: 'e.g. Website',
       required: true,
       width: 'half',
     }),

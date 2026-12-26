@@ -47,7 +47,7 @@ export default createAction({
     }),
     email: Property.ShortText({
       displayName: 'Email',
-      placeholder: 'e.g. jane@example.com',
+      placeholder: 'jane@example.com',
       required: false,
       width: 'half',
     }),

@@ -52,7 +52,7 @@ export default createAction({
     },
     name: Property.ShortText({
       displayName: 'Name',
-      placeholder: 'e.g. Website relaunch',
+      placeholder: 'e.g. Website',
       required: false,
       width: 'half',
     }),
@@ -97,12 +97,10 @@ export default createAction({
     budget_is_hours_status: clockodoCommon.keepYesNo({
       displayName: 'Budget in Hours Status',
       description: 'Yes: hours. No: money. Needs a Budget.',
-      width: 'half',
     }),
     budget_is_not_strict_status: clockodoCommon.keepYesNo({
       displayName: 'Soft Budget Status',
       description: 'Yes: may be exceeded. Needs a Budget.',
-      width: 'half',
     }),
     note: Property.LongText({
       displayName: 'Note',
