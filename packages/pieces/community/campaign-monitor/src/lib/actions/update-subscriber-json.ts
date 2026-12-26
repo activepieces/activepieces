@@ -101,8 +101,8 @@ export const updateSubscriberJsonAction = createAction({
       )}.json?email=${encodeURIComponent(email)}`,
       body: {
         EmailAddress: targetEmail,
-        Name: propsValue.name,
-        MobileNumber: propsValue.phone,
+        Name: propsValue.name || undefined,
+        MobileNumber: propsValue.phone || undefined,
         ConsentToTrack: propsValue.consentToTrack ?? 'Unchanged',
         ConsentToSendSms: propsValue.consentToSendSms ?? 'Unchanged',
         Resubscribe: propsValue.resubscribe ?? false,

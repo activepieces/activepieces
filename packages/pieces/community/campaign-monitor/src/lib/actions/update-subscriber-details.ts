@@ -1,4 +1,8 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  MarkdownVariant,
+  Property,
+} from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import {
   buildCustomFieldsPayload,
@@ -22,31 +26,63 @@ export const updateSubscriberDetailsAction = createAction({
       'Builder form with a custom field per list field; agents use the JSON fields variant. Updates an existing subscriber, identified by their current email address, in a specific Campaign Monitor list under a client — changing email address (via New Email Address), name, phone, custom fields, and tracking/SMS consent. The output emailAddress is the address the subscriber has after the update. Choose this to modify a contact already on a list rather than to add one. Idempotent when the email is not changed: it keys on the email and overwrites the same record, so repeating with identical input leaves the subscriber in the same state. Custom fields left blank are not sent, so their stored values are kept.',
     idempotent: true,
   },
+  propertyGroups: [
+    {
+      key: 'subscriber',
+      display: 'section',
+      label: 'Subscriber to update',
+      icon: 'user',
+      props: ['clientId', 'listId', 'email'],
+    },
+    {
+      key: 'changes',
+      display: 'section',
+      label: 'Changes',
+      icon: 'text',
+      props: ['changesNote', 'newEmail', 'name', 'phone'],
+    },
+    {
+      key: 'consent',
+      display: 'section',
+      label: 'Consent',
+      icon: 'sliders',
+      props: ['consentToTrack', 'consentToSendSms', 'resubscribe'],
+    },
+  ],
   props: {
     clientId: clientId,
     listId: listId,
     email: Property.ShortText({
       displayName: 'Email Address',
-      description: 'The current email address of the subscriber.',
+      description: 'Their current email address.',
       required: true,
+      placeholder: 'jane@example.com',
+    }),
+    changesNote: Property.MarkDown({
+      value:
+        'Empty fields keep their current value. In custom fields with several choices, your picks replace the old ones.',
+      variant: MarkdownVariant.INFO,
     }),
     newEmail: Property.ShortText({
       displayName: 'New Email Address',
-      description:
-        'New email for the subscriber. Leave empty to keep the current one.',
+      description: 'Only if the address is changing.',
       required: false,
+      placeholder: 'jane@example.com',
     }),
     name: Property.ShortText({
       displayName: 'Name',
       required: false,
+      width: 'half',
     }),
     phone: Property.ShortText({
       displayName: 'Phone',
       required: false,
+      placeholder: '+14155550123',
+      width: 'half',
     }),
     consentToTrack: Property.StaticDropdown({
       displayName: 'Consent to Track',
-      description: 'Whether the subscriber has consented to tracking.',
+      description: 'Applies to this email in all lists.',
       required: false,
       defaultValue: 'Unchanged',
       options: {
@@ -59,8 +95,8 @@ export const updateSubscriberDetailsAction = createAction({
     }),
     consentToSendSms: Property.StaticDropdown({
       displayName: 'Consent to Send SMS',
+      description: 'Only saved when Phone is filled in here.',
       required: false,
-      description: 'Whether the subscriber has consented to send SMS.',
       defaultValue: 'Unchanged',
       options: {
         options: [
@@ -72,8 +108,7 @@ export const updateSubscriberDetailsAction = createAction({
     }),
     resubscribe: Property.Checkbox({
       displayName: 'Resubscribe',
-      description:
-        'If true, the subscriber will be resubscribed if they previously unsubscribed.',
+      description: 'Make them active again if they unsubscribed before.',
       required: false,
       defaultValue: false,
     }),
@@ -100,8 +135,8 @@ export const updateSubscriberDetailsAction = createAction({
     const targetEmail = newEmail?.trim() || email;
     const payload = {
       EmailAddress: targetEmail,
-      MobileNumber: phone,
-      Name: name,
+      MobileNumber: phone || undefined,
+      Name: name || undefined,
       ConsentToTrack: consentToTrack ?? 'Unchanged',
       ConsentToSendSms: consentToSendSms ?? 'Unchanged',
       Resubscribe: resubscribe ?? false,

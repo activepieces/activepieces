@@ -18,18 +18,35 @@ export const createListAction = createAction({
     idempotent: false,
   },
   outputSchema: createListOutputSchema,
+  propertyGroups: [
+    {
+      key: 'list',
+      display: 'section',
+      label: 'List',
+      icon: 'users',
+      props: ['clientId', 'title'],
+    },
+    {
+      key: 'signup',
+      display: 'section',
+      label: 'Signup and unsubscribe',
+      icon: 'sliders',
+      props: ['unsubscribeSetting', 'confirmedOptIn', 'unsubscribePage'],
+    },
+  ],
   props: {
     clientId: clientId,
     title: Property.ShortText({
       displayName: 'Title',
+      description: 'Must be unique for this client.',
       required: true,
     }),
     unsubscribeSetting: Property.StaticDropdown({
       displayName: 'Unsubscribe Setting',
-      description:
-        'Whether an unsubscribe here also applies to all client lists.',
+      description: 'Which lists someone leaves when they unsubscribe here.',
       required: true,
       defaultValue: 'AllClientLists',
+      display: 'cards',
       options: {
         options: [
           { label: 'All client lists', value: 'AllClientLists' },
@@ -39,22 +56,22 @@ export const createListAction = createAction({
     }),
     confirmedOptIn: Property.Checkbox({
       displayName: 'Confirmed Opt-In',
-      description:
-        'Require new subscribers to confirm by email (double opt-in).',
+      description: 'New subscribers must confirm by email first.',
       required: false,
       defaultValue: false,
-    }),
-    unsubscribePage: Property.ShortText({
-      displayName: 'Unsubscribe Page URL',
-      description:
-        'Page shown after unsubscribing. Leave empty for the default page.',
-      required: false,
+      reveals: ['confirmationSuccessPage'],
     }),
     confirmationSuccessPage: Property.ShortText({
       displayName: 'Confirmation Success Page URL',
-      description:
-        'Page shown after a subscriber confirms (Confirmed Opt-In only).',
+      description: 'Page shown after they confirm. Empty: the default page.',
       required: false,
+      placeholder: 'https://example.com/welcome',
+    }),
+    unsubscribePage: Property.ShortText({
+      displayName: 'Unsubscribe Page URL',
+      description: 'Page shown after unsubscribing. Empty: the default page.',
+      required: false,
+      placeholder: 'https://example.com/goodbye',
     }),
   },
   async run({ propsValue, auth }) {

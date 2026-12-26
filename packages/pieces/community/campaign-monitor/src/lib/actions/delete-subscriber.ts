@@ -1,4 +1,8 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  MarkdownVariant,
+  Property,
+} from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { makeRequest } from '../common/client';
 import { campaignMonitorAuth } from '../auth';
@@ -18,13 +22,27 @@ export const deleteSubscriberAction = createAction({
     idempotent: true,
   },
   outputSchema: subscriptionResultOutputSchema,
+  propertyGroups: [
+    {
+      key: 'subscriber',
+      display: 'section',
+      label: 'Subscriber',
+      icon: 'user',
+      props: ['deleteNote', 'clientId', 'listId', 'email'],
+    },
+  ],
   props: {
+    deleteNote: Property.MarkDown({
+      value:
+        "They stop getting this list's campaigns and can be added again later. To record an opt-out, use Unsubscribe Subscriber.",
+      variant: MarkdownVariant.INFO,
+    }),
     clientId: clientId,
     listId: listId,
     email: Property.ShortText({
       displayName: 'Email Address',
-      description: 'The email address of the subscriber to delete.',
       required: true,
+      placeholder: 'jane@example.com',
     }),
   },
   async run({ propsValue, auth }) {

@@ -18,6 +18,15 @@ export const getCampaignSummaryAction = createAction({
     idempotent: true,
   },
   outputSchema: campaignSummaryOutputSchema,
+  propertyGroups: [
+    {
+      key: 'campaign',
+      display: 'section',
+      label: 'Campaign',
+      icon: 'inbox',
+      props: ['clientId', 'campaignId'],
+    },
+  ],
   props: {
     clientId: clientId,
     campaignId: sentCampaignId,

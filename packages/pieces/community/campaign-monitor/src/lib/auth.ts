@@ -3,11 +3,9 @@ import { HttpMethod } from '@activepieces/pieces-common';
 import { makeRequest } from './common/client';
 
 const markdownDescription = `
-To use Campaign Monitor, you need to get an API key:
-1. Login to your account at https://www.campaignmonitor.com.
-2. Navigate to Account Settings.
-3. Click on API Keys.
-4. Create a new API key or use an existing one.
+1. Log in to [Campaign Monitor](https://www.campaignmonitor.com).
+2. Click your profile image at the top right and choose **Account settings**.
+3. Open **API keys** and copy your key.
 `;
 
 export const campaignMonitorAuth = PieceAuth.SecretText({

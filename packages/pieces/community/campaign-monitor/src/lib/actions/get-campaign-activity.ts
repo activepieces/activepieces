@@ -18,6 +18,22 @@ export const getCampaignActivityAction = createAction({
     idempotent: true,
   },
   outputSchema: campaignActivityOutputSchema,
+  propertyGroups: [
+    {
+      key: 'campaign',
+      display: 'section',
+      label: 'Campaign',
+      icon: 'inbox',
+      props: ['clientId', 'campaignId'],
+    },
+    {
+      key: 'activity',
+      display: 'section',
+      label: 'Activity',
+      icon: 'filter',
+      props: ['activityType', 'sinceDate', 'pageSize'],
+    },
+  ],
   props: {
     clientId: clientId,
     campaignId: sentCampaignId,
@@ -37,25 +53,28 @@ export const getCampaignActivityAction = createAction({
     }),
     sinceDate: Property.DateTime({
       displayName: 'Since Date',
-      description:
-        'Only activity on or after this day. Ignored for recipients.',
+      description: 'This day is included. Not used for Recipients.',
+      placeholder: '2026-12-31',
       required: false,
     }),
     page: Property.Number({
       displayName: 'Page',
-      description: 'Page number to return, starting at 1.',
+      description: 'Raise this to read past the first page.',
       required: false,
+      advanced: true,
       defaultValue: 1,
     }),
     pageSize: Property.Number({
       displayName: 'Page Size',
-      description: 'Records per page, between 10 and 1000.',
+      description: 'Records to return, from 10 to 1000.',
       required: false,
       defaultValue: 100,
     }),
     orderDirection: Property.StaticDropdown({
       displayName: 'Order Direction',
+      description: 'For Recipients, this sorts by email address.',
       required: false,
+      advanced: true,
       defaultValue: 'desc',
       options: {
         options: [

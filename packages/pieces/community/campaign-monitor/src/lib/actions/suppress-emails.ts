@@ -18,11 +18,21 @@ export const suppressEmailsAction = createAction({
     idempotent: true,
   },
   outputSchema: suppressEmailsOutputSchema,
+  propertyGroups: [
+    {
+      key: 'emails',
+      display: 'section',
+      label: 'Emails to block',
+      icon: 'users',
+      props: ['clientId', 'emails'],
+    },
+  ],
   props: {
     clientId: clientId,
     emails: Property.Array({
       displayName: 'Email Addresses',
-      description: 'Addresses to add to the suppression list.',
+      description:
+        "The client's campaigns will not be sent to these addresses.",
       required: true,
     }),
   },

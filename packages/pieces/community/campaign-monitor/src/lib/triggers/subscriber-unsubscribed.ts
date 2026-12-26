@@ -1,4 +1,9 @@
-import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
+import {
+  createTrigger,
+  MarkdownVariant,
+  Property,
+  TriggerStrategy,
+} from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import {
   CampaignMonitorWebhookEvent,
@@ -15,12 +20,25 @@ export const subscriberUnsubscribedTrigger = createTrigger({
   name: 'subscriber_unsubscribed',
   classification: 'READ',
   displayName: 'Subscriber Unsubscribed',
-  description: 'Triggered when a subscriber unsubscribes from a list',
+  description: 'Triggered when a subscriber unsubscribes from a list.',
   aiMetadata: {
     description:
       'Fires when a contact unsubscribes from the specified Campaign Monitor list under a client, via a Deactivate webhook event with an Unsubscribed state, and reports the affected subscriber and their details.',
   },
+  propertyGroups: [
+    {
+      key: 'list',
+      display: 'section',
+      label: 'List',
+      icon: 'users',
+      props: ['eventNote', 'clientId', 'listId'],
+    },
+  ],
   props: {
+    eventNote: Property.MarkDown({
+      value: 'Does not fire when a subscriber is deleted or bounces.',
+      variant: MarkdownVariant.INFO,
+    }),
     clientId: clientId,
     listId: listId,
   },
