@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { pandadocAuth } from '../common/auth';
 import { pandadocApi } from '../common/api';
-import { pandadocAiProps } from '../common/ai-props';
+import { pandadocProps } from '../common/props';
 import { pandadocInputs } from '../common/inputs';
 import { pandadocSchemas } from '../common/schemas';
 
@@ -17,9 +17,13 @@ export const moveDocumentToFolder = createAction({
     idempotent: true,
   },
   props: {
-    document_id: pandadocAiProps.documentId(),
-    folder_id: Property.ShortText({ displayName: 'Folder ID', required: true }),
+    document_id: pandadocProps.documentId(),
+    folder_id: Property.ShortText({ displayName: 'Folder ID', description: 'From List Document Folders or Create Document Folder.', required: true }),
   },
+  propertyGroups: [
+    { key: 'document', display: 'section', label: 'Document', icon: 'file', props: ['document_id'] },
+    { key: 'destination', display: 'section', label: 'Destination', icon: 'inbox', props: ['folder_id'] },
+  ],
   outputSchema: pandadocSchemas['moved'],
   async run({ auth, propsValue }) {
     return pandadocApi.moveDocumentToFolder({

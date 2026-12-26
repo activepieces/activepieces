@@ -23,7 +23,11 @@ function readUploadFile({ value, label }: { value: unknown; label: string }): Up
   return { data: buffer, fileName, contentType: CONTENT_TYPES[extension.toLowerCase()] ?? 'application/octet-stream' };
 }
 
-export const pandadocFiles = { readUploadFile };
+function contentTypeOf(fileName: string): string {
+  return CONTENT_TYPES[(fileName.split('.').pop() ?? '').toLowerCase()] ?? 'application/octet-stream';
+}
+
+export const pandadocFiles = { readUploadFile, contentTypeOf };
 
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 const CONTENT_TYPES: Record<string, string> = {

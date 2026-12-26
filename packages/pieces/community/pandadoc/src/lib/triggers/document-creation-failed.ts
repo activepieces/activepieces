@@ -9,7 +9,7 @@ export const documentCreationFailed = createTrigger({
   name: 'document_creation_failed',
   classification: 'READ',
   displayName: 'Document Creation Failed',
-  description: 'Triggers when PandaDoc fails to create a document requested through the API (for example a bad file or missing field values).',
+  description: 'Triggers when PandaDoc fails to create a document, for example from a bad file.',
   aiMetadata: {
     description:
       'Fires when PandaDoc could not finish creating a document that was requested asynchronously, so the document never reaches draft. Use it to alert someone or retry with corrected input.',

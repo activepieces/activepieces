@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, Property, MarkdownVariant } from '@activepieces/pieces-framework';
 import { pandadocAuth } from '../common/auth';
 import { pandadocApi } from '../common/api';
 import { pandadocInputs } from '../common/inputs';
@@ -20,7 +20,7 @@ export const createOrUpdateContact = createAction({
   name: 'createOrUpdateContact',
   classification: 'WRITE',
   displayName: 'Create or Update Contact',
-  description: 'Creates a new or update an existing contact.',
+  description: 'Creates a new contact or updates an existing one.',
   audience: 'human',
   aiMetadata: {
     description: 'Create a PandaDoc contact, or update the selected one. Not idempotent in create mode: each call without a contact creates another one.',
@@ -28,23 +28,32 @@ export const createOrUpdateContact = createAction({
   },
   props: {
     contact_id: contactUpdateDropdown,
-    email: Property.ShortText({ displayName: 'Email', description: 'An email address of the contact', required: false }),
-    first_name: Property.ShortText({ displayName: 'First Name', description: "Contact's first name", required: false }),
-    last_name: Property.ShortText({ displayName: 'Last Name', description: "Contact's last name", required: false }),
-    company: Property.ShortText({ displayName: 'Company', description: "Contact's company name", required: false }),
+    update_note: Property.MarkDown({
+      value: 'On an update, First Name, Last Name, Company, Phone, Street Address, City and Postal Code are cleared in PandaDoc if left empty. Empty dropdowns and Custom fields keep their value.',
+      variant: MarkdownVariant.WARNING,
+    }),
+    email: Property.ShortText({ displayName: 'Email', required: false, placeholder: 'jane@example.com' }),
+    first_name: Property.ShortText({ displayName: 'First Name', required: false, width: 'half' }),
+    last_name: Property.ShortText({ displayName: 'Last Name', required: false, width: 'half' }),
+    company: Property.ShortText({ displayName: 'Company', required: false, placeholder: 'Acme Inc' }),
     job_title: jobTitleDropdown,
     custom_job_title: customJobTitleInput,
     industry: industryDropdown,
     custom_industry: customIndustryInput,
-    phone: Property.ShortText({ displayName: 'Phone', description: 'A phone number', required: false }),
+    phone: Property.ShortText({ displayName: 'Phone', required: false, placeholder: '+14155550123' }),
     country: countryDropdown,
     custom_country: customCountryInput,
     state: stateDropdown,
     custom_state: customStateInput,
-    street_address: Property.ShortText({ displayName: 'Street Address', description: 'A street address', required: false }),
-    city: Property.ShortText({ displayName: 'City', description: 'A city name', required: false }),
-    postal_code: Property.ShortText({ displayName: 'Postal Code', description: 'A postal code', required: false }),
+    street_address: Property.ShortText({ displayName: 'Street Address', required: false, placeholder: '500 Main Street' }),
+    city: Property.ShortText({ displayName: 'City', required: false, width: 'half' }),
+    postal_code: Property.ShortText({ displayName: 'Postal Code', required: false, width: 'half' }),
   },
+  propertyGroups: [
+    { key: 'contact', display: 'section', label: 'Contact', icon: 'user', props: ['contact_id', 'update_note', 'email', 'first_name', 'last_name', 'phone'] },
+    { key: 'company', display: 'section', label: 'Company', icon: 'inbox', props: ['company', 'job_title', 'custom_job_title', 'industry', 'custom_industry'] },
+    { key: 'address', display: 'section', label: 'Address', icon: 'location', props: ['street_address', 'city', 'postal_code', 'state', 'custom_state', 'country', 'custom_country'] },
+  ],
   outputSchema: pandadocSchemas['rawContact'],
   async run({ auth, propsValue }) {
     const values: Record<string, string | undefined> = {
