@@ -1,6 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { zooAuth } from '../../auth'
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
+import { zooList } from '../../common/zoo-list';
 
 export const listUserShortlinksAction = createAction({
   name: 'list_user_shortlinks',
@@ -11,30 +11,27 @@ export const listUserShortlinksAction = createAction({
   aiMetadata: { description: 'List the shortlinks owned by the authenticated Zoo user, with optional limit and offset for paging. Read-only and repeatable. Use the organization shortlinks action to list links across the whole org instead of just this user.', idempotent: true },
   auth: zooAuth,
   // category: 'Shortlinks',
+  propertyGroups: [{ key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit', 'offset'] }],
   props: {
     limit: Property.Number({
-      displayName: 'Limit',
+      displayName: 'Max Results',
       required: false,
-      description: 'Maximum number of shortlinks to return',
+      description: 'How many to return. Empty uses Zoo\'s default.',
+      width: 'half',
     }),
     offset: Property.Number({
-      displayName: 'Offset',
+      displayName: 'Skip',
       required: false,
-      description: 'Number of shortlinks to skip',
+      description: 'How many to pass over before the first result.',
+      width: 'half',
     }),
   },
   async run({ auth, propsValue }) {
-    const response = await httpClient.sendRequest({
-      method: HttpMethod.GET,
-      url: 'https://api.zoo.dev/user/shortlinks',
-      headers: {
-        Authorization: `Bearer ${auth.secret_text}`,
-      },
-      queryParams: {
-        ...(propsValue.limit && { limit: propsValue.limit.toString() }),
-        ...(propsValue.offset && { offset: propsValue.offset.toString() }),
-      },
+    return zooList.list({
+      token: auth.secret_text,
+      path: '/user/shortlinks',
+      limit: propsValue.limit,
+      offset: propsValue.offset,
     });
-    return response.body;
   },
 });
