@@ -5,7 +5,6 @@ import { Drive, DriveItem, Site } from '@microsoft/microsoft-graph-types';
 import { isEmpty } from '@activepieces/pieces-framework';
 import { excelAuth } from '../auth';
 
-const MAX_FOLDER_OPTIONS = 1000;
 
 const createEmptyOptions = (message: string) => {
 	return {
@@ -26,21 +25,22 @@ const listDriveItemsRecursively = async ({
 }) => {
 	const options: DropdownOption<string>[] = [];
 	const queue: { id: string; path: string }[] = [{ id: 'root', path: '' }];
-	let visitedFolders = 0;
+	let requests = 0;
 
-	while (queue.length > 0 && options.length < MAX_FOLDER_OPTIONS && visitedFolders < MAX_FOLDER_OPTIONS) {
+	while (queue.length > 0 && options.length < MAX_DROPDOWN_OPTIONS && requests < MAX_DROPDOWN_REQUESTS) {
 		const current = queue.shift();
 		if (!current) {
 			break;
 		}
-		visitedFolders++;
 
 		let response: PageCollection | undefined = await client
 			.api(`${drivePath}/items/${current.id}/children`)
 			.select('id,name,folder,file')
+			.top(999)
 			.get();
+		requests++;
 
-		while (response && options.length < MAX_FOLDER_OPTIONS) {
+		while (response && options.length < MAX_DROPDOWN_OPTIONS) {
 			for (const item of (response.value ?? []) as DriveItem[]) {
 				if (!item.id || !item.name) {
 					continue;
@@ -57,13 +57,85 @@ const listDriveItemsRecursively = async ({
 					options.push({ label: path, value: item.id });
 				}
 			}
-			const nextLink = response['@odata.nextLink'];
-			response = nextLink ? await client.api(nextLink).get() : undefined;
+			const nextLink: string | undefined = response['@odata.nextLink'];
+			if (!nextLink || requests >= MAX_DROPDOWN_REQUESTS) {
+				break;
+			}
+			response = await client.api(nextLink).get();
+			requests++;
 		}
 	}
 
-	return options;
+	return options.slice(0, MAX_DROPDOWN_OPTIONS).sort((a, b) => a.label.localeCompare(b.label));
 };
+
+const collectOptions = async <T>({
+	client,
+	url,
+	toOption,
+}: {
+	client: Client;
+	url: string;
+	toOption: (item: T) => DropdownOption<string> | null;
+}): Promise<DropdownOption<string>[]> => {
+	const options: DropdownOption<string>[] = [];
+	let next: string | undefined = url;
+	let requests = 0;
+	while (next && options.length < MAX_DROPDOWN_OPTIONS && requests < MAX_DROPDOWN_REQUESTS) {
+		const page: PageCollection = await client.api(next).get();
+		requests++;
+		for (const item of (page.value ?? []) as T[]) {
+			const option = toOption(item);
+			if (option) {
+				options.push(option);
+			}
+		}
+		next = page['@odata.nextLink'];
+	}
+	return options.slice(0, MAX_DROPDOWN_OPTIONS);
+};
+
+const pathInDrive = ({ item, driveWebUrl }: { item: DriveItem; driveWebUrl: string | null | undefined }): string => {
+	const prefix = `${driveWebUrl}/`;
+	return driveWebUrl && item.webUrl?.startsWith(prefix)
+		? decodeURIComponent(item.webUrl.slice(prefix.length))
+		: item.name ?? '';
+};
+
+const searchFolders = async ({
+	client,
+	drivePath,
+	searchValue,
+}: {
+	client: Client;
+	drivePath: string;
+	searchValue: string;
+}): Promise<DropdownOption<string>[]> => {
+	const drive: Drive = await client.api(drivePath).select('webUrl').get();
+	const found = await collectOptions<DriveItem>({
+		client,
+		url: `${drivePath}/root/search(q=${odataString(searchValue)})?$select=id,name,folder,webUrl&$top=999`,
+		toOption: (item) =>
+			item.id && item.folder ? { label: pathInDrive({ item, driveWebUrl: drive.webUrl }), value: item.id } : null,
+	});
+	return found.filter((option) => matchesSearch({ label: option.label, searchValue }));
+};
+
+const matchesSearch = ({ label, searchValue }: { label: string; searchValue: string }): boolean => {
+	const text = label.toLowerCase();
+	return searchValue
+		.toLowerCase()
+		.split(/\s+/)
+		.filter((term) => term.length > 0)
+		.every((term) => text.includes(term));
+};
+
+const odataString = (value: string): string => `'${encodeURIComponent(value.replace(/'/g, "''"))}'`;
+
+const workbookOption = (item: DriveItem): DropdownOption<string> | null =>
+	item.id && item.file && item.name?.toLowerCase().endsWith('.xlsx')
+		? { label: item.name, value: item.id }
+		: null;
 
 const createWorkbookDropdown = <R extends boolean>({
 	displayName,
@@ -84,7 +156,8 @@ const createWorkbookDropdown = <R extends boolean>({
 			: ['storageSource', 'siteId', 'documentId'],
 		required,
 		auth: excelAuth,
-		options: async (ctx) => {
+		refreshOnSearch: true,
+		options: async (ctx, { searchValue }) => {
 			const { auth, storageSource, siteId, documentId } = ctx;
 			if (!auth) {
 				return createEmptyOptions('Connect your account first.');
@@ -98,8 +171,6 @@ const createWorkbookDropdown = <R extends boolean>({
 			const cloud = (auth as OAuth2PropertyValue).props?.['cloud'] as string | undefined;
 			const client = createMSGraphClient(auth.access_token, cloud);
 
-			const options: DropdownOption<string>[] = [];
-
 			const drivePath =
 				storageSource === 'onedrive'
 					? '/me/drive'
@@ -108,41 +179,26 @@ const createWorkbookDropdown = <R extends boolean>({
 			const scopedFolderId = folderRefresherKey ? ctx[folderRefresherKey] : undefined;
 
 			if (scopedFolderId) {
-				let response: PageCollection | undefined = await client
-					.api(`${drivePath}/items/${scopedFolderId}/children`)
-					.select('id,name,file')
-					.get();
-
-				while (response) {
-					for (const item of (response.value ?? []) as DriveItem[]) {
-						if (item.file && item.name?.toLowerCase().endsWith('.xlsx')) {
-							options.push({ label: item.name, value: item.id! });
-						}
-					}
-					const nextLink = response['@odata.nextLink'];
-					response = nextLink ? await client.api(nextLink).get() : undefined;
-				}
-
 				return {
 					disabled: false,
-					options,
+					options: await collectOptions<DriveItem>({
+						client,
+						url: `${drivePath}/items/${scopedFolderId}/children?$select=id,name,file&$top=999`,
+						toOption: workbookOption,
+					}),
 				};
 			}
 
-			let response: PageCollection | undefined = await client
-				.api(`${drivePath}/root/search(q='.xlsx')`)
-				.select('id,name')
-				.get();
+			const found = await collectOptions<DriveItem>({
+				client,
+				url: `${drivePath}/root/search(q=${odataString(searchValue || '.xlsx')})?$select=id,name,file&$top=999`,
+				toOption: workbookOption,
+			});
+			const options = searchValue
+				? found.filter((option) => matchesSearch({ label: option.label, searchValue }))
+				: found;
 
-			while (response) {
-				for (const file of (response.value ?? []) as DriveItem[]) {
-					options.push({ label: file.name!, value: file.id! });
-				}
-				const nextLink = response['@odata.nextLink'];
-				response = nextLink ? await client.api(nextLink).get() : undefined;
-			}
-
-			if (options.length === 0) {
+			if (options.length === 0 && !searchValue) {
 				return {
 					disabled: false,
 					options: await listDriveItemsRecursively({ client, drivePath, collect: 'workbooks' }),
@@ -181,7 +237,8 @@ export const commonProps = {
 		auth: excelAuth,
 		refreshers: ['storageSource'],
 		required: false,
-		options: async ({ auth, storageSource }) => {
+		refreshOnSearch: true,
+		options: async ({ auth, storageSource }, { searchValue }) => {
 			if (!auth) {
 				return createEmptyOptions('Connect your account first.');
 			}
@@ -191,23 +248,18 @@ export const commonProps = {
 			const cloud = (auth as OAuth2PropertyValue).props?.['cloud'] as string | undefined;
 			const client = createMSGraphClient(auth.access_token, cloud);
 
-			const options: DropdownOption<string>[] = [];
-
-			let response: PageCollection | undefined = await client
-				.api('/sites?search=*&$select=displayName,id,name')
-				.get();
-
-			while (response) {
-				for (const site of (response.value ?? []) as Site[]) {
-					options.push({ label: site.displayName!, value: site.id! });
-				}
-				const nextLink = response['@odata.nextLink'];
-				response = nextLink ? await client.api(nextLink).get() : undefined;
-			}
+			const options = await collectOptions<Site>({
+				client,
+				url: `/sites?search=${encodeURIComponent(searchValue || '*')}&$select=displayName,id,name`,
+				toOption: (site) =>
+					site.id ? { label: site.displayName ?? site.name ?? site.id, value: site.id } : null,
+			});
 
 			return {
 				disabled: false,
-				options,
+				options: searchValue
+					? options.filter((option) => matchesSearch({ label: option.label, searchValue }))
+					: options,
 			};
 		},
 	}),
@@ -260,7 +312,8 @@ export const commonProps = {
 		description: 'Narrows the workbook list below.',
 		required: false,
 		refreshers: ['storageSource', 'siteId', 'documentId'],
-		options: async ({ auth, storageSource, siteId, documentId }) => {
+		refreshOnSearch: true,
+		options: async ({ auth, storageSource, siteId, documentId }, { searchValue }) => {
 			if (!auth) {
 				return createEmptyOptions('Connect your account first.');
 			}
@@ -280,7 +333,9 @@ export const commonProps = {
 
 			return {
 				disabled: false,
-				options: await listDriveItemsRecursively({ client, drivePath, collect: 'folders' }),
+				options: searchValue
+					? await searchFolders({ client, drivePath, searchValue })
+					: await listDriveItemsRecursively({ client, drivePath, collect: 'folders' }),
 			};
 		},
 	}),
@@ -578,3 +633,6 @@ export const commonProps = {
 		},
 	}),
 };
+
+const MAX_DROPDOWN_OPTIONS = 1000;
+const MAX_DROPDOWN_REQUESTS = 25;
