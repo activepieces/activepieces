@@ -1,4 +1,3 @@
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { createPiece } from '@activepieces/pieces-framework';
 import { PieceCategory } from '@activepieces/pieces-framework';
 import { createVideoFromTemplateAction } from './lib/actions/create-a-video-from-template';
@@ -10,17 +9,17 @@ import { translateVideoAction } from './lib/actions/translate-a-video';
 import { listAvatarsAction } from './lib/actions/list-avatars';
 import { listVoicesAction } from './lib/actions/list-voices';
 import { listVideosAction } from './lib/actions/list-videos';
+import { heygenCustomApiCall } from './lib/actions/custom-api-call';
 import { videoGenerationCompletedTrigger } from './lib/triggers/video-generation-completed';
 import { videoGenerationFailedTrigger } from './lib/triggers/video-generation-failed';
 
 import { heygenAuth } from './lib/common/auth';
-import { BASE_URL_V1 } from './lib/common/client';
 
 export const heygen = createPiece({
   displayName: 'HeyGen',
   description: 'Generate and manage AI avatar videos using HeyGen.',
   auth: heygenAuth,
-  minimumSupportedRelease: '0.36.1',
+  minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/heygen.jpg',
   authors: ['krushnarout', 'Angelebeats'],
   categories: [PieceCategory.ARTIFICIAL_INTELLIGENCE],
@@ -34,15 +33,7 @@ export const heygen = createPiece({
     listAvatarsAction,
     listVoicesAction,
     listVideosAction,
-    createCustomApiCallAction({
-      auth: heygenAuth,
-      baseUrl: () => BASE_URL_V1,
-      authMapping: async (auth) => {
-        return {
-            'X-Api-Key': auth.secret_text,
-        };
-      },
-    }),
+    heygenCustomApiCall,
   ],
   triggers: [videoGenerationCompletedTrigger, videoGenerationFailedTrigger],
 });

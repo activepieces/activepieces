@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { heygenAuth } from '../common/auth';
 import { heygenApiCall } from '../common/client';
 import {
@@ -8,7 +8,11 @@ import {
 	templateDropdown,
 	templateVariables,
 } from '../common/props';
-import { isNil } from '@activepieces/pieces-framework';
+import {
+	buildTemplateVariables,
+	resolveDimension,
+	TemplateVariable,
+} from '../common/template-variables';
 
 export const createVideoFromTemplateAction = createAction({
 	auth: heygenAuth,
@@ -21,46 +25,87 @@ export const createVideoFromTemplateAction = createAction({
 		description: 'Submits a new HeyGen avatar-video render from an existing template, filling in the template variables (text, image/video/audio URLs, character, voice). Use to programmatically generate videos at scale from a reusable template; requires a valid template ID and produces a new render each call (not idempotent). Rendering is asynchronous — poll Retrieve Video Status or use the completion trigger for the finished output.',
 		idempotent: false,
 	},
+	propertyGroups: [
+		{
+			key: 'template',
+			display: 'section',
+			label: 'Template',
+			icon: 'file',
+			props: ['info', 'templateId', 'variables'],
+		},
+		{
+			key: 'details',
+			display: 'section',
+			label: 'Video details',
+			icon: 'type',
+			props: ['title', 'brandVoiceId', 'caption', 'includeGif', 'enableSharing'],
+		},
+		{
+			key: 'size',
+			display: 'section',
+			label: 'Video size',
+			icon: 'sliders',
+			props: ['sizeInfo', 'dimensionWidth', 'dimensionHeight'],
+		},
+	],
 	props: {
+		info: Property.MarkDown({
+			value:
+				'This step returns a Video ID right away while HeyGen renders the video. To get the finished video, use the New Avatar Video Event (Success) trigger or Retrieve Video Status.',
+			variant: MarkdownVariant.INFO,
+		}),
 		templateId: templateDropdown,
+		variables: templateVariables,
 		title: Property.ShortText({
 			displayName: 'Video Title',
 			required: true,
-			description: 'Title of the generated video.',
+			description: "Shown as the video's name in HeyGen.",
+			placeholder: 'Welcome video',
 		}),
+		brandVoiceId: brandVoiceDropdown,
 		caption: Property.Checkbox({
 			displayName: 'Enable Captions',
 			required: false,
 			defaultValue: false,
+			description: 'Burns captions into the video.',
 		}),
 		includeGif: Property.Checkbox({
 			displayName: 'Include GIF Preview',
 			required: false,
 			defaultValue: false,
+			description: 'Adds a GIF preview link to the finished video event.',
 		}),
 		enableSharing: Property.Checkbox({
 			displayName: 'Enable Public Sharing',
 			required: false,
 			defaultValue: false,
+			description: 'Anyone with the link can watch the video.',
 		}),
-		folderId: folderDropdown,
-		brandVoiceId: brandVoiceDropdown,
-		callbackUrl: Property.ShortText({
-			displayName: 'Callback URL',
-			required: false,
-			description: 'Webhook URL to notify when video rendering is complete.',
+		sizeInfo: Property.MarkDown({
+			value:
+				"Even numbers from 128 to 4096, in the same shape as the template. If you leave 1280 x 720 and the template is not 16:9, the template's own size is used.",
+			variant: MarkdownVariant.INFO,
 		}),
 		dimensionWidth: Property.Number({
 			displayName: 'Video Width',
 			required: false,
 			defaultValue: 1280,
+			width: 'half',
 		}),
 		dimensionHeight: Property.Number({
 			displayName: 'Video Height',
 			required: false,
 			defaultValue: 720,
+			width: 'half',
 		}),
-		variables: templateVariables,
+		folderId: folderDropdown,
+		callbackUrl: Property.ShortText({
+			displayName: 'Callback URL',
+			required: false,
+			description: 'HeyGen sends the result to this URL when the video is ready.',
+			placeholder: 'https://example.com/webhook',
+			advanced: true,
+		}),
 	},
 	async run({ propsValue, auth }) {
 		const {
@@ -76,95 +121,48 @@ export const createVideoFromTemplateAction = createAction({
 			dimensionHeight,
 		} = propsValue;
 
-		const inputVariables = propsValue.variables ?? {};
-
 		const template = await heygenApiCall<{
 			data: {
-				variables: { [x: string]: { type: string; name: string; properties: Record<string, any> } };
+				aspect_ratio?: string | null;
+				variables?: Record<string, TemplateVariable>;
 			};
 		}>({
-			apiKey: auth as unknown as string,
+			apiKey: auth.secret_text,
 			method: HttpMethod.GET,
-			resourceUri: `/template/${templateId}`,
-			apiVersion: 'v2',
+			resourceUri: `/templates/${templateId}`,
+			apiVersion: 'v3',
 		});
 
-		const templateVariables = template.data.variables;
-		const formattedVariables: Record<string, any> = {};
-
-		for (const [key, value] of Object.entries(inputVariables)) {
-			if (isNil(value) || value === '') continue;
-
-			const variable = templateVariables[key];
-			if (!variable) continue;
-
-			const { type, name, properties } = variable;
-
-			const base = { name, type };
-
-			switch (type) {
-				case 'text':
-					formattedVariables[key] = {
-						...base,
-						properties: { content: value },
-					};
-					break;
-				case 'image':
-				case 'video':
-				case 'audio':
-					formattedVariables[key] = {
-						...base,
-						properties: { ...properties, url: value },
-					};
-					break;
-				case 'character':
-					formattedVariables[key] = {
-						...base,
-						properties: { ...properties, character_id: value },
-					};
-					break;
-				case 'voice':
-					formattedVariables[key] = {
-						...base,
-						properties: { ...properties, voice_id: value },
-					};
-					break;
-				default:
-					break;
-			}
-		}
-
-		const body: Record<string, any> = {
-			template_id: templateId,
+		const body: Record<string, unknown> = {
 			title,
+			variables: buildTemplateVariables({
+				definitions: template.data.variables ?? {},
+				values: propsValue.variables ?? {},
+			}),
 			caption: caption === true,
 			include_gif: includeGif === true,
 			enable_sharing: enableSharing === true,
 		};
 
 		if (folderId) body['folder_id'] = folderId;
-		if (brandVoiceId) body['brand_voice_id'] = brandVoiceId;
+		if (brandVoiceId) body['brand_glossary_id'] = brandVoiceId;
 		if (callbackUrl) body['callback_url'] = callbackUrl;
 
-		if (dimensionWidth && dimensionHeight) {
-			body['dimension'] = {
-				width: dimensionWidth,
-				height: dimensionHeight,
-			};
-		}
+		const dimension = resolveDimension({
+			width: dimensionWidth,
+			height: dimensionHeight,
+			aspectRatio: template.data.aspect_ratio,
+		});
+		if (dimension) body['dimension'] = dimension;
 
-		if (Object.keys(formattedVariables || {}).length) {
-			body['variables'] = formattedVariables;
-		}
-
-		const response = await heygenApiCall({
+		const response = await heygenApiCall<{ data: { id: string } }>({
 			apiKey: auth.secret_text,
 			method: HttpMethod.POST,
-			resourceUri: `/template/${templateId}/generate`,
+			resourceUri: `/templates/${templateId}`,
 			body,
-			apiVersion: 'v2',
+			apiVersion: 'v3',
 		});
 
-		return response;
+		return { ...response, data: { ...response.data, video_id: response.data.id } };
 	},
 });
