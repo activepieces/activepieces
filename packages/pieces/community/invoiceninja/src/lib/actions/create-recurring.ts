@@ -15,6 +15,12 @@ export const createRecurringInvoice = createAction({
   description: 'Creates a recurring invoice from existing products on a billing schedule.',
   audience: 'human',
   outputSchema: invoiceNinjaOutputSchemas.legacyRecurringCreated,
+  propertyGroups: [
+    { key: 'invoice', display: 'section', label: 'Recurring Invoice', icon: 'user', props: ['client_id', 'purchase_order_no'] },
+    { key: 'products', display: 'section', label: 'Items', icon: 'tag', props: ['order_items_json', 'discount', 'discount_type'] },
+    { key: 'schedule', display: 'section', label: 'Billing Schedule', icon: 'calendar', props: ['frequency', 'due_date', 'last_date', 'nocycles'] },
+    { key: 'notes', display: 'section', label: 'Notes', icon: 'text', props: ['public_notes', 'private_notes'] },
+  ],
   props: {
     client_id: LEGACY_PROPS.client_id,
     purchase_order_no: LEGACY_PROPS.purchase_order_no,
@@ -24,13 +30,13 @@ export const createRecurringInvoice = createAction({
     private_notes: LEGACY_PROPS.private_notes,
     order_items_json: LEGACY_PROPS.order_items_json,
     frequency: Property.StaticDropdown({
-      displayName: 'Frequency of billing',
+      displayName: 'Frequency',
       description: 'How often an invoice is generated.',
       defaultValue: 5,
       required: true,
       options: {
         options: [
-          { label: 'Use override below', value: 0 },
+          { label: 'Use Frequency Override (Advanced)', value: 0 },
           { label: 'Daily', value: 1 },
           { label: 'Weekly', value: 2 },
           { label: '2 Weeks', value: 3 },
@@ -47,38 +53,43 @@ export const createRecurringInvoice = createAction({
       },
     }),
     nocycles: Property.Number({
-      displayName: 'Number of billing cycles',
-      description: 'How many invoices to generate. Empty = endless.',
+      displayName: 'Billing Cycles',
+      description: 'How many invoices to generate. Empty for no end.',
       required: false,
     }),
     auto_frequency: Property.Number({
-      displayName: 'Override Frequency ID',
-      description: 'When set, this wins over Frequency: 1-12 (Daily 1, Weekly 2, ...).',
+      displayName: 'Frequency Override',
+      description: 'Frequency ID 1-12 (1 Daily … 12 Three Years). Wins over Frequency.',
       required: false,
+      advanced: true,
     }),
     due_date: Property.DateTime({
-      displayName: 'Next send date',
-      description: 'Date the first invoice is generated, e.g. 2024-01-20.',
+      displayName: 'Next Send Date',
+      description: 'When the first invoice is generated.',
+      placeholder: '2026-01-31',
       required: true,
+      width: 'half',
     }),
     last_date: Property.DateTime({
-      displayName: 'Last sent date',
-      description: 'Optional, e.g. 2024-01-20.',
+      displayName: 'Last Sent Date',
+      description: 'Only for a schedule that has already sent invoices.',
+      placeholder: '2026-01-01',
       required: false,
+      width: 'half',
     }),
   },
   async run({ auth, propsValue }) {
     const clientId = invoiceNinjaClient.parseId({ value: propsValue.client_id, label: 'Client' });
-    const nextSendDate = invoiceNinjaClient.toDateOnly({ value: propsValue.due_date, label: 'Next send date' });
-    if (nextSendDate === undefined) throw new Error('Next send date is required.');
-    const lastSentDate = invoiceNinjaClient.toDateOnly({ value: propsValue.last_date, label: 'Last sent date' });
-    const cycles = invoiceNinjaClient.optionalInt({ value: propsValue.nocycles, label: 'Number of billing cycles', min: 0, max: 999 });
-    const override = invoiceNinjaClient.optionalInt({ value: propsValue.auto_frequency, label: 'Override Frequency ID', min: 1, max: 12 });
+    const nextSendDate = invoiceNinjaClient.toDateOnly({ value: propsValue.due_date, label: 'Next Send Date' });
+    if (nextSendDate === undefined) throw new Error('Next Send Date is required.');
+    const lastSentDate = invoiceNinjaClient.toDateOnly({ value: propsValue.last_date, label: 'Last Sent Date' });
+    const cycles = invoiceNinjaClient.optionalInt({ value: propsValue.nocycles, label: 'Billing Cycles', min: 0, max: 999 });
+    const override = invoiceNinjaClient.optionalInt({ value: propsValue.auto_frequency, label: 'Frequency Override', min: 1, max: 12 });
     const frequency = override ?? propsValue.frequency;
     if (frequency === undefined || frequency < 1 || frequency > 12) {
-      throw new Error('Choose a billing frequency, or enter an Override Frequency ID (1-12) with "Use override below".');
+      throw new Error('Choose a billing frequency, or enter a Frequency Override (1-12) with "Use Frequency Override (Advanced)".');
     }
-    const discount = invoiceNinjaClient.optionalNumber({ value: propsValue.discount, label: 'Invoice Discount', min: 0 }) ?? 0;
+    const discount = invoiceNinjaClient.optionalNumber({ value: propsValue.discount, label: 'Discount', min: 0 }) ?? 0;
     const isAmountDiscount = propsValue.discount_type !== false;
     const lineItems = await invoiceNinjaLegacy.lineItemsFromProducts({ auth: auth.props, json: propsValue.order_items_json, isAmountDiscount });
     const body = invoiceNinjaClient.compact({

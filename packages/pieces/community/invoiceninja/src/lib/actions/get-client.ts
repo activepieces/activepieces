@@ -7,21 +7,22 @@ export const getClient = createAction({
   auth: invoiceninjaAuth,
   name: 'getclient_task',
   classification: 'READ',
-  displayName: 'Get Client Details from e-mail',
-  description: 'Gets the client whose contact has this e-mail. Returns false when there is none.',
+  displayName: 'Get Client by Email',
+  description: 'Finds the client that has a contact with this email. Returns false if none.',
   audience: 'human',
   outputSchema: invoiceNinjaOutputSchemas.legacyClient,
   props: {
     email: Property.ShortText({
-      displayName: 'Client e-mail address',
-      description: 'The e-mail address of one of the client\'s contacts.',
+      displayName: 'Contact Email',
+      description: "The email of any of the client's contacts.",
+      placeholder: 'jane@example.com',
       required: true,
     }),
   },
   async run({ auth, propsValue }) {
     const email = invoiceNinjaClient.optionalText(propsValue.email);
     if (email === undefined || !/^[^\s@]+@[^\s@]+$/.test(email)) {
-      throw new Error('Client e-mail address must be a valid e-mail address.');
+      throw new Error('Contact Email must be a valid email address.');
     }
     const result = await invoiceNinjaClient.listPage({ auth: auth.props, entity: 'clients', query: { email }, page: 1, perPage: 1 });
     const client = result.items.find(invoiceNinjaClient.isRecord);

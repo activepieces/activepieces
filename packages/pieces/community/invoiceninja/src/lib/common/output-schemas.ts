@@ -352,6 +352,13 @@ const taskExists: OutputSchema = {
   fields: [{ key: 'exists', label: 'Task Exists (1 = yes, 0 = no)', value: '', format: 'number' }],
 };
 
+const customApiCall: OutputSchema = {
+  fields: [
+    { key: 'status', label: 'Status Code', format: 'number' },
+    { key: 'body', label: 'Response Body' },
+  ],
+};
+
 function envelope(fields: Fields): OutputSchema {
   return { fields: [{ key: 'data', label: 'Data', children: fields }] };
 }
@@ -392,4 +399,5 @@ export const invoiceNinjaOutputSchemas = {
   legacyClient,
   legacyInvoices,
   taskExists,
+  customApiCall,
 };

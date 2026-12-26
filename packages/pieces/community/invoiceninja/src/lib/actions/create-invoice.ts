@@ -12,9 +12,15 @@ export const createInvoice = createAction({
   name: 'create_invoice',
   classification: 'WRITE',
   displayName: 'Create Invoice',
-  description: 'Creates an invoice from existing products (price and tax are taken from each product).',
+  description: 'Creates an invoice from existing products, priced from each product.',
   audience: 'human',
   outputSchema: invoiceNinjaOutputSchemas.legacyInvoiceCreated,
+  propertyGroups: [
+    { key: 'invoice', display: 'section', label: 'Invoice', icon: 'user', props: ['client_id', 'purchase_order_no', 'due_date'] },
+    { key: 'products', display: 'section', label: 'Items', icon: 'tag', props: ['order_items_json', 'discount', 'discount_type'] },
+    { key: 'notes', display: 'section', label: 'Notes', icon: 'text', props: ['public_notes', 'private_notes'] },
+    { key: 'after', display: 'section', label: 'After Creating', icon: 'send', props: ['send_email', 'mark_sent'] },
+  ],
   props: {
     client_id: LEGACY_PROPS.client_id,
     purchase_order_no: LEGACY_PROPS.purchase_order_no,
@@ -24,27 +30,29 @@ export const createInvoice = createAction({
     private_notes: LEGACY_PROPS.private_notes,
     order_items_json: LEGACY_PROPS.order_items_json,
     send_email: Property.Checkbox({
-      displayName: 'E-mail the invoice to the client',
-      description: 'Send the invoice by Invoice Ninja e-mail when it is created.',
+      displayName: 'Email to Client',
+      description: 'Invoice Ninja emails the invoice once it is created.',
       defaultValue: false,
-      required: true,
+      required: false,
     }),
     mark_sent: Property.Checkbox({
-      displayName: 'Mark the invoice as sent',
+      displayName: 'Mark as Sent',
       description: 'Makes the invoice active; otherwise it stays a draft.',
       defaultValue: false,
-      required: true,
+      required: false,
     }),
     due_date: Property.DateTime({
-      displayName: 'Invoice due date',
-      description: 'The date part is used, e.g. 2024-01-20.',
+      displayName: 'Due Date',
+      description: 'Only the date part is used.',
+      placeholder: '2026-01-31',
       required: false,
+      width: 'half',
     }),
   },
   async run({ auth, propsValue }) {
     const clientId = invoiceNinjaClient.parseId({ value: propsValue.client_id, label: 'Client' });
-    const dueDate = invoiceNinjaClient.toDateOnly({ value: propsValue.due_date, label: 'Invoice due date' });
-    const discount = invoiceNinjaClient.optionalNumber({ value: propsValue.discount, label: 'Invoice Discount', min: 0 }) ?? 0;
+    const dueDate = invoiceNinjaClient.toDateOnly({ value: propsValue.due_date, label: 'Due Date' });
+    const discount = invoiceNinjaClient.optionalNumber({ value: propsValue.discount, label: 'Discount', min: 0 }) ?? 0;
     const isAmountDiscount = propsValue.discount_type !== false;
     const lineItems = await invoiceNinjaLegacy.lineItemsFromProducts({ auth: auth.props, json: propsValue.order_items_json, isAmountDiscount });
     const body = invoiceNinjaClient.compact({

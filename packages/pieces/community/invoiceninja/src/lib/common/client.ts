@@ -342,6 +342,7 @@ function lineItemsOf({
 
 export const invoiceNinjaClient = {
   request,
+  verifiedTls,
   normalizeBaseUrl,
   apiBaseUrl,
   authHeaders,
