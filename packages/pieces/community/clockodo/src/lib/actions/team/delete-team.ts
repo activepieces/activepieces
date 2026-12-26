@@ -20,7 +20,7 @@ export default createAction({
   props: {
     team_id: Property.ShortText({
       displayName: 'Team ID',
-      description: 'The numeric ID of the team (from Get Teams)',
+      description: 'From Get Teams.',
       required: true,
     }),
   },

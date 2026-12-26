@@ -17,12 +17,25 @@ export default createAction({
       'Fetches Clockodo absence records for a required year, optionally filtered to a single user. An absence is listed under the year it starts in, so one that runs from December into January is found under the December year. Use to list or report on time off; to read one absence by id instead, use Get Absence. Read-only and idempotent.',
     idempotent: true,
   },
+  propertyGroups: [
+    {
+      key: 'absences',
+      display: 'section',
+      label: 'Absences to get',
+      icon: 'filter',
+      props: ['year', 'user_id'],
+    },
+  ],
   props: {
     year: Property.Number({
       displayName: 'Year',
+      description: 'Four digits, e.g. 2026. Absences count in the year they start.',
       required: true,
     }),
-    user_id: clockodoCommon.user_id(false),
+    user_id: {
+      ...clockodoCommon.user_id(false),
+      description: 'Leave empty for all users.',
+    },
   },
   async run({ auth, propsValue }) {
     const absences = await makeClient(auth.props).listAbsences({

@@ -12,28 +12,38 @@ export default createAction({
   audience: 'both',
   outputSchema: clockodoOutputSchemas.service,
   aiMetadata: { description: 'Create a new Clockodo service (a billable activity type) with a name and optional number, active flag, and note. Not idempotent: each call adds another service even with identical input, so guard against duplicates. To edit an existing service use Update Service.', idempotent: false },
+  propertyGroups: [
+    {
+      key: 'service',
+      display: 'section',
+      label: 'Service',
+      icon: 'tag',
+      props: ['name', 'number', 'note', 'active'],
+    },
+  ],
   props: {
     name: Property.ShortText({
       displayName: 'Name',
-      description: 'The name as shown in Clockodo.',
       placeholder: 'e.g. Consulting',
       required: true,
+      width: 'half',
     }),
     number: Property.ShortText({
       displayName: 'Number',
-      description: 'Optional reference number of your own.',
+      description: 'Your own reference number.',
       placeholder: 'e.g. S-10',
       required: false,
+      width: 'half',
     }),
     active: Property.Checkbox({
       displayName: 'Active',
-      description: 'Whether the record is active. Inactive records are hidden from time tracking.',
+      description: 'Inactive ones are hidden from time tracking.',
       required: false,
       defaultValue: true,
     }),
     note: Property.LongText({
       displayName: 'Note',
-      description: 'Optional internal note.',
+      description: 'Internal note.',
       placeholder: 'e.g. Agreed by phone',
       required: false,
     }),

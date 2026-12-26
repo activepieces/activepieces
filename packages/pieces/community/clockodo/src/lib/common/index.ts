@@ -1,4 +1,4 @@
-import { PiecePropValueSchema, Property, Store } from '@activepieces/pieces-framework';
+import { MarkdownVariant, PiecePropValueSchema, Property, Store } from '@activepieces/pieces-framework';
 import { ClockodoClient } from './client';
 import { clockodoAuth } from '../auth';
 import { isNil } from '@activepieces/pieces-framework';
@@ -27,7 +27,7 @@ async function loadOptions({
   if (isNil(auth)) {
     return {
       disabled: true,
-      placeholder: 'setup authentication first',
+      placeholder: 'Connect Clockodo first',
       options: [],
     };
   }
@@ -48,7 +48,6 @@ export const clockodoCommon = {
   absenceType: (required = true) =>
     Property.StaticDropdown<number, boolean>({
       displayName: 'Type',
-      description: 'Kind of absence, for example regular holiday, sick day or home office.',
       required,
       options: {
         options: ABSENCE_TYPE_OPTIONS.map((o) => ({ value: Number(o.value), label: o.label })),
@@ -57,7 +56,6 @@ export const clockodoCommon = {
   customer_id: (required = true, active: boolean | null = true) =>
     Property.Dropdown<number, boolean, typeof clockodoAuth>({
       auth: clockodoAuth,
-      description: 'The ID of the customer',
       displayName: 'Customer',
       required,
       refreshers: [],
@@ -80,7 +78,7 @@ export const clockodoCommon = {
   ) =>
     Property.Dropdown<number, boolean, typeof clockodoAuth>({
       auth: clockodoAuth,
-      description: 'The ID of the project',
+      description: requiresCustomer ? 'Lists the projects of the selected customer.' : undefined,
       displayName: 'Project',
       required,
       refreshers: requiresCustomer ? ['customer_id'] : [],
@@ -88,7 +86,7 @@ export const clockodoCommon = {
         if (requiresCustomer && !isNil(auth) && isNil(customer_id)) {
           return {
             disabled: true,
-            placeholder: 'select a customer first',
+            placeholder: 'Select a customer first',
             options: [],
           };
         }
@@ -110,7 +108,6 @@ export const clockodoCommon = {
   user_id: (required = true, active: boolean | null = true) =>
     Property.Dropdown<number, boolean, typeof clockodoAuth>({
       auth: clockodoAuth,
-      description: 'The ID of the user',
       displayName: 'User',
       required,
       refreshers: [],
@@ -129,7 +126,6 @@ export const clockodoCommon = {
   team_id: (required = true) =>
     Property.Dropdown<number, boolean, typeof clockodoAuth>({
       auth: clockodoAuth,
-      description: 'The ID of the team',
       displayName: 'Team',
       required,
       refreshers: [],
@@ -146,7 +142,6 @@ export const clockodoCommon = {
   service_id: (required = true, active: boolean | null = true) =>
     Property.Dropdown<number, boolean, typeof clockodoAuth>({
       auth: clockodoAuth,
-      description: 'The ID of the service',
       displayName: 'Service',
       required,
       refreshers: [],
@@ -162,10 +157,23 @@ export const clockodoCommon = {
           },
         }),
     }),
-  keepYesNo: ({ displayName, description }: { displayName: string; description: string }) =>
+  legacyCheckbox: ({ displayName, statusName }: { displayName: string; statusName: string }) =>
+    Property.Checkbox({
+      displayName,
+      description: `Sets Yes when ${statusName} is Keep or empty.`,
+      required: false,
+      advanced: true,
+    }),
+  updateInfo: () =>
+    Property.MarkDown({
+      value: 'Empty fields keep their current value.',
+      variant: MarkdownVariant.INFO,
+    }),
+  keepYesNo: ({ displayName, description, width }: { displayName: string; description?: string; width?: 'half' }) =>
     Property.StaticDropdown<string, false>({
       displayName,
       description,
+      width,
       required: false,
       options: {
         options: [
@@ -178,7 +186,7 @@ export const clockodoCommon = {
   language: (required = true) =>
     Property.StaticDropdown({
       displayName: 'Language',
-      description: 'Interface language of the user in Clockodo.',
+      description: 'Language of the Clockodo interface for this user.',
       required,
       options: {
         options: [
@@ -191,7 +199,7 @@ export const clockodoCommon = {
   color: (required = true) =>
     Property.StaticDropdown<number, boolean>({
       displayName: 'Color',
-      description: 'Display color of the customer in Clockodo.',
+      description: 'Color of the customer in Clockodo.',
       required,
       options: {
         options: COLOR_OPTIONS.map((o) => ({ label: o.label, value: o.hex })),
@@ -313,13 +321,13 @@ export const ABSENCE_TYPE_OPTIONS = [
   { value: '5', label: 'Sick day of a child' },
   { value: '6', label: 'School / further education' },
   { value: '7', label: 'Maternity protection' },
-  { value: '8', label: 'Home office (planned hours are applied)' },
-  { value: '9', label: 'Work out of office (planned hours are applied)' },
+  { value: '8', label: 'Home office (planned hours apply)' },
+  { value: '9', label: 'Work out of office (planned hours apply)' },
   { value: '10', label: 'Special leaves (unpaid)' },
   { value: '11', label: 'Sick day (unpaid)' },
   { value: '12', label: 'Sick day of child (unpaid)' },
   { value: '13', label: 'Quarantine' },
-  { value: '14', label: 'Military / alternative service (only full days)' },
+  { value: '14', label: 'Military / civil service (full days)' },
   { value: '15', label: 'Sick day (sickness benefit)' },
 ];
 

@@ -130,7 +130,7 @@ function forbiddenHint(body: unknown): string {
 
 function describeStatus(status: number): string {
   if (status === 401) {
-    return 'authentication failed; check the API user e-mail and API key of the connection';
+    return 'authentication failed; check the API user email and API key of the connection';
   }
   if (status === 403) {
     return 'access denied; the Clockodo user lacks the permission or the feature is not part of the plan';

@@ -14,26 +14,36 @@ export default createAction({
   audience: 'both',
   outputSchema: clockodoOutputSchemas.projects,
   aiMetadata: { description: 'List Clockodo projects, optionally filtered by customer ID and active status. Read-only and repeatable. Use to discover projects or resolve a project ID by name before another call; supply a page number to read one page at a time, or omit it to retrieve all matching projects.', idempotent: true },
+  propertyGroups: [
+    {
+      key: 'filters',
+      display: 'section',
+      label: 'Filters',
+      icon: 'filter',
+      props: ['customer_id_filter', 'active_filter', 'active_filter_status'],
+    },
+  ],
   props: {
     customer_id_filter: Property.Number({
       displayName: 'Customer ID Filter',
-      description: 'Filter projects by their customer',
+      description: 'From Get Customers. Leave empty for all customers.',
       required: false,
     }),
     active_filter: Property.Checkbox({
-      displayName: 'Active Filter',
-      description: 'Tick to list only active projects; leave unticked to list active and inactive projects (use Active Filter Status = No for inactive only).',
+      displayName: 'Only Active',
+      description: 'Untick to include inactive projects.',
       required: false,
       defaultValue: true,
     }),
     active_filter_status: clockodoCommon.keepYesNo({
       displayName: 'Active Filter Status',
-      description: 'Yes lists only active projects, No only inactive projects; overrides the checkbox above. Keep or empty follows the checkbox.',
+      description: 'Yes or No overrides Only Active. No lists only inactive projects.',
     }),
     page: Property.Number({
       displayName: 'Page',
-      description: 'Reads only the specified page',
+      description: 'Reads only this page. Empty reads every page.',
       required: false,
+      advanced: true,
     }),
   },
   async run({ auth, propsValue }) {

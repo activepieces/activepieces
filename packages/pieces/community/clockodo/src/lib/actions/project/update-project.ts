@@ -13,91 +13,124 @@ export default createAction({
   audience: 'human',
   outputSchema: clockodoOutputSchemas.project,
   aiMetadata: { description: 'Update an existing Clockodo project identified by its numeric project ID, changing only the fields you supply (name, customer, budget, billing default, completed, note); marking completed needs at least one billable entry; billing complete marks all entries of the project as billed or not billed; billed amount is not used. Idempotent: re-sending the same values leaves the project unchanged. Requires a project ID; use Create Project to add a new one.', idempotent: true },
+  propertyGroups: [
+    {
+      key: 'target',
+      display: 'section',
+      label: 'Project to update',
+      icon: 'file',
+      props: ['project_id'],
+    },
+    {
+      key: 'changes',
+      display: 'section',
+      label: 'Changes',
+      icon: 'sliders',
+      props: ['update_info', 'customer_id', 'name', 'number', 'active_status', 'billable_status', 'note'],
+    },
+    {
+      key: 'budget',
+      display: 'section',
+      label: 'Budget',
+      icon: 'tag',
+      props: ['budget', 'budget_is_hours_status', 'budget_is_not_strict_status'],
+    },
+    {
+      key: 'progress',
+      display: 'section',
+      label: 'Progress',
+      icon: 'calendar',
+      props: ['completed_status', 'billing_complete_status'],
+    },
+  ],
   props: {
+    update_info: clockodoCommon.updateInfo(),
     project_id: clockodoCommon.project_id(true, false, null),
-    customer_id: clockodoCommon.customer_id(false),
+    customer_id: {
+      ...clockodoCommon.customer_id(false),
+      description: 'Moves the project to this customer.',
+    },
     name: Property.ShortText({
       displayName: 'Name',
-      description: 'The name as shown in Clockodo.',
       placeholder: 'e.g. Website relaunch',
       required: false,
+      width: 'half',
     }),
     number: Property.ShortText({
       displayName: 'Number',
-      description: 'Optional reference number of your own.',
+      description: 'Your own reference number.',
       placeholder: 'e.g. P-2026-01',
       required: false,
+      width: 'half',
     }),
-    active: Property.Checkbox({
+    active: clockodoCommon.legacyCheckbox({
       displayName: 'Active',
-      description: 'Tick to set to yes. Leaving it unticked changes nothing — use Active Status to set no.',
-      required: false,
+      statusName: 'Active Status',
     }),
     active_status: clockodoCommon.keepYesNo({
       displayName: 'Active Status',
-      description: 'Yes or No overrides the checkbox above. Keep or empty follows the checkbox: ticked sets yes, unticked leaves it unchanged.',
+      description: 'No hides it from time tracking.',
+      width: 'half',
     }),
-    billable: Property.Checkbox({
+    billable: clockodoCommon.legacyCheckbox({
       displayName: 'Billable',
-      description: 'Tick to set to yes. Leaving it unticked changes nothing — use Billable Status to set no.',
-      required: false,
+      statusName: 'Billable Status',
     }),
     billable_status: clockodoCommon.keepYesNo({
       displayName: 'Billable Status',
-      description: 'Yes or No overrides the checkbox above. Keep or empty follows the checkbox: ticked sets yes, unticked leaves it unchanged.',
+      description: 'Whether new entries are billable by default.',
+      width: 'half',
     }),
     budget: Property.Number({
       displayName: 'Budget',
-      description: 'Budget amount, in the stored budget type unless "Budget in hours?" / the Status dropdowns below change it.',
-      placeholder: 'e.g. 5000',
+      description: 'Keeps the current budget type unless you change it below.',
       required: false,
     }),
-    budget_is_hours: Property.Checkbox({
-      displayName: 'Budget in hours?',
-      description: 'Tick to set the budget in hours (needs Budget). Unticked keeps the stored type; use Budget in Hours Status = No to switch to money.',
-      required: false,
+    budget_is_hours: clockodoCommon.legacyCheckbox({
+      displayName: 'Budget in Hours',
+      statusName: 'Budget in Hours Status',
     }),
-    budget_is_not_strict: Property.Checkbox({
+    budget_is_not_strict: clockodoCommon.legacyCheckbox({
       displayName: 'Soft Budget',
-      description: 'Tick to make the budget soft (may be exceeded; needs Budget). Unticked keeps the stored type; use Soft Budget Status = No for a hard budget.',
-      required: false,
+      statusName: 'Soft Budget Status',
     }),
     budget_is_hours_status: clockodoCommon.keepYesNo({
       displayName: 'Budget in Hours Status',
-      description: 'Yes sets the budget in hours, No in money (needs Budget); overrides the checkbox above. Keep or empty follows the checkbox: ticked sets hours, unticked keeps the stored type.',
+      description: 'Yes: hours. No: money. Needs a Budget.',
+      width: 'half',
     }),
     budget_is_not_strict_status: clockodoCommon.keepYesNo({
       displayName: 'Soft Budget Status',
-      description: 'Yes makes the budget soft, No hard (needs Budget); overrides the checkbox above. Keep or empty follows the checkbox: ticked makes it soft, unticked keeps the stored type.',
+      description: 'Yes: may be exceeded. Needs a Budget.',
+      width: 'half',
     }),
     note: Property.LongText({
       displayName: 'Note',
-      description: 'Optional internal note.',
+      description: 'Internal note.',
       placeholder: 'e.g. Agreed by phone',
       required: false,
     }),
-    completed: Property.Checkbox({
+    completed: clockodoCommon.legacyCheckbox({
       displayName: 'Completed',
-      description: 'Tick to mark the project completed (Clockodo needs at least one billable entry on it). Leaving it unticked changes nothing — use Completed Status = No to reopen it.',
-      required: false,
+      statusName: 'Completed Status',
     }),
     completed_status: clockodoCommon.keepYesNo({
       displayName: 'Completed Status',
-      description: 'Yes marks the project completed and No reopens it, overriding the checkbox above. Keep or empty follows the checkbox: ticked marks it completed, unticked leaves it unchanged.',
+      description: 'Yes completes it (needs a billable entry). No reopens it.',
     }),
     billed_amount: Property.Number({
       displayName: 'Billed Amount',
-      description: 'Not used: Clockodo no longer has a billed amount (use Billing Complete). Kept so older flows keep working.',
+      description: 'Not used: Clockodo no longer has a billed amount.',
       required: false,
+      advanced: true,
     }),
-    billing_complete: Property.Checkbox({
+    billing_complete: clockodoCommon.legacyCheckbox({
       displayName: 'Billing Complete',
-      description: 'Marks all entries of this project as billed (Yes) or not billed (No). Tick for Yes; leaving it unticked changes nothing — use Billing Complete Status for No.',
-      required: false,
+      statusName: 'Billing Complete Status',
     }),
     billing_complete_status: clockodoCommon.keepYesNo({
       displayName: 'Billing Complete Status',
-      description: 'Marks all entries of this project as billed (Yes) or not billed (No); overrides the checkbox above. Keep or empty follows the checkbox: ticked marks them billed, unticked leaves them unchanged.',
+      description: 'Marks all entries of this project as billed (Yes) or not billed (No).',
     }),
   },
   async run({ auth, propsValue }) {

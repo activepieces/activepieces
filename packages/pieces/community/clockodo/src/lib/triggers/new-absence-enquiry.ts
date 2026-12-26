@@ -1,4 +1,4 @@
-import { TriggerStrategy, createTrigger, isNil } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, TriggerStrategy, createTrigger, isNil } from '@activepieces/pieces-framework';
 import { currentYear, makeClient, newestFirst, keepStoredCheckpoint, pollNewById } from '../common';
 import { ClockodoClient } from '../common/client';
 import { clockodoOutputSchemas } from '../common/output-schemas';
@@ -39,7 +39,12 @@ export default createTrigger({
       'Fires once for each new absence (vacation, sick day or other time off) of any status (requested or already approved) created in Clockodo whose dates fall in the previous, current or next calendar year, so requests across the year boundary are included. Emits the absence record with its type, status, date range and user.',
   },
   type: TriggerStrategy.POLLING,
-  props: {},
+  props: {
+    info: Property.MarkDown({
+      value: 'Finds new absences of any status that start last year, this year or next year. Only absences the connected user can see in Clockodo are included.',
+      variant: MarkdownVariant.INFO,
+    }),
+  },
   outputSchema: clockodoOutputSchemas.absence,
   sampleData: {
     id: 4410923,

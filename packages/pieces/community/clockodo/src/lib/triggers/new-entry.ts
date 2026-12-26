@@ -1,4 +1,4 @@
-import { TriggerStrategy, createTrigger, isNil } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, TriggerStrategy, createTrigger, isNil } from '@activepieces/pieces-framework';
 import { makeClient, newestFirst, keepStoredCheckpoint, pollNewById } from '../common';
 import { ClockodoClient } from '../common/client';
 import { clockodoRequests } from '../common/requests';
@@ -56,7 +56,12 @@ export default createTrigger({
       'Fires once for each new time entry created in Clockodo, including back-dated entries whose start time is within the last 90 days and running clock entries. Emits the entry record with its customer, project, service, user, start/end time and billing flag.',
   },
   type: TriggerStrategy.POLLING,
-  props: {},
+  props: {
+    info: Property.MarkDown({
+      value: 'Finds new entries dated from 90 days ago to 30 days ahead. Only entries the connected user can see in Clockodo are included.',
+      variant: MarkdownVariant.INFO,
+    }),
+  },
   outputSchema: clockodoOutputSchemas.entry,
   sampleData: {
     id: 158722301,
