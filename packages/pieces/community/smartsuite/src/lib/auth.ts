@@ -3,18 +3,19 @@ import { HttpMethod } from '@activepieces/pieces-common';
 import { smartSuiteClient } from './common/client';
 
 export const smartsuiteAuth = PieceAuth.CustomAuth({
-	description: `
-  You can obtain API key by navigate to **My Profile->API Key** from top-right corner.
-  
-  You can obtain Account ID from browser URL.For example, if smartsuite workspace URL is https://app.smartsuite.com/xyz/home, your Account ID is **xyz**.`,
+	description:
+		'1. In SmartSuite, open **My Profile → API Key** from the top-right menu and copy the key.\n2. Your **Account ID** is the part of your workspace URL after app.smartsuite.com/. For https://app.smartsuite.com/xyz/home it is **xyz**.',
 	required: true,
 	props: {
 		apiKey: PieceAuth.SecretText({
 			displayName: 'API Key',
+			description: 'From My Profile → API Key in SmartSuite.',
 			required: true,
 		}),
 		accountId: Property.ShortText({
 			displayName: 'Account ID',
+			description: 'The part of your workspace URL after app.smartsuite.com/.',
+			placeholder: 'xyz',
 			required: true,
 		}),
 	},

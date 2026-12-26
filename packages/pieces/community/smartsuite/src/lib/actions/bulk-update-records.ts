@@ -1,4 +1,4 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { smartsuiteAuth } from '../auth';
 import { SmartSuiteRecord } from '../common';
@@ -30,10 +30,10 @@ async function bulkUpdate({ credentials, tableId, records }: { credentials: Smar
 	return { items: list, count: list.length };
 }
 
-function recordsProp() {
+function recordsProp({ description }: { description?: string } = {}) {
 	return Property.Json({
 		displayName: 'Records',
-		description: `JSON array of up to ${MAX_BULK} objects, each with "id" and the field slugs to change, for example [{"id":"64f...","status":{"value":"complete"}}].`,
+		description: description ?? `JSON array of up to ${MAX_BULK} objects, each with "id" and the field slugs to change, for example [{"id":"64f...","status":{"value":"complete"}}].`,
 		required: true,
 	});
 }
@@ -52,7 +52,11 @@ export const bulkUpdateRecords = createAction({
 	props: {
 		solutionId: smartsuiteCommon.solutionId,
 		tableId: smartsuiteCommon.tableId,
-		records: recordsProp(),
+		formatNote: Property.MarkDown({
+			value: 'Each record needs its "id" plus the field slugs to change, for example `{"id": "64f1…", "title": "Acme"}`. Get Table Schema lists the slugs.',
+			variant: MarkdownVariant.INFO,
+		}),
+		records: recordsProp({ description: `Up to ${MAX_BULK} records as a JSON array.` }),
 	},
 	outputSchema: outputSchemas['bulkRecords'],
 	async run({ auth, propsValue }) {
