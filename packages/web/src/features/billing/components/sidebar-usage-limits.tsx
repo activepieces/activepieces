@@ -93,7 +93,12 @@ export const SidebarUsageLimits = React.memo(() => {
       )}
       <div className="flex h-5 items-center justify-between gap-2">
         <div className="flex items-baseline gap-1 min-w-0">
-          <span className="text-sm font-semibold truncate">{creditsText}</span>
+          <span
+            data-testid="sidebar-credits-remaining"
+            className="text-sm font-semibold truncate"
+          >
+            {creditsText}
+          </span>
           <span className="text-xs text-gray-11">{t('credits')}</span>
         </div>
         <StatusBadge
