@@ -255,4 +255,10 @@ export const clockodoOutputSchemas: Record<string, OutputSchema> = {
   runningClock: {
     fields: [{ key: 'running', label: 'Running Entry', children: entryFields }],
   },
+  customApiCall: {
+    fields: [
+      { key: 'status', label: 'Status Code', format: 'number' },
+      { key: 'body', label: 'Body' },
+    ],
+  },
 };
