@@ -9,8 +9,8 @@ export const collectionList = createAction({
   name: 'collection_list',
   outputSchema: qdrantListCollectionsOutputSchema,
   classification: 'SEARCH',
-  displayName: 'Get Collection List',
-  description: 'Get the list of all the collections of your database',
+  displayName: 'List Collections',
+  description: 'List every collection on your Qdrant server.',
   audience: 'human',
   aiMetadata: {
     description:

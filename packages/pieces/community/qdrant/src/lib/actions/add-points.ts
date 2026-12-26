@@ -1,4 +1,8 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  MarkdownVariant,
+  Property,
+} from '@activepieces/pieces-framework';
 import { randomUUID } from 'crypto';
 
 import { qdrantAuth } from '../auth';
@@ -14,9 +18,9 @@ export const addPointsToCollection = createAction({
   name: 'add_points_to_collection',
   outputSchema: qdrantUpdateResultOutputSchema,
   classification: 'WRITE',
-  displayName: 'Add points to collection',
+  displayName: 'Add Points to Collection',
   description:
-    'Insert a point (= embedding or vector + other infos) to a specific collection, if the collection does not exist it will be created',
+    'Add embeddings as points, creating the collection if needed.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -27,47 +31,68 @@ export const addPointsToCollection = createAction({
     collectionName: qdrantProps.collectionName({ required: true }),
     embeddings: Property.File({
       displayName: 'Embeddings',
-      description: 'Embeddings (= vectors) for the points',
+      description: 'File holding one embedding or a JSON array of them.',
       required: true,
     }),
     embeddingsIds: Property.Array({
-      displayName: 'Embeddings Ids',
-      description:
-        'The ids of the embeddings for the points. If not provided, the ids will be generated automatically',
+      displayName: 'Point IDs',
+      description: 'One ID per embedding. Leave empty to generate IDs.',
       required: false,
     }),
     distance: Property.StaticDropdown<QdrantDistance, true>({
-      displayName: 'Calculation Method of distance',
+      displayName: 'Distance Metric',
       description:
-        "The calculation method helps to rank vectors when you want to find the closest points, the method to use depends on the model who's created the embeddings, see the documentation of your model",
+        'How similarity is measured. Use what your model recommends.',
+      display: 'cards',
       defaultValue: 'Cosine',
       options: {
         options: [
-          { label: 'Cosine', value: 'Cosine' },
-          { label: 'Euclidean', value: 'Euclid' },
-          { label: 'Dot', value: 'Dot' },
+          { label: 'Cosine', value: 'Cosine', description: 'By angle' },
+          { label: 'Euclidean', value: 'Euclid', description: 'By distance' },
+          { label: 'Dot Product', value: 'Dot', description: 'By product' },
         ],
       },
       required: true,
     }),
     payload: Property.Json({
-      displayName: 'Additional Payload',
-      description: `Please follow [payload documentation](https://qdrant.tech/documentation/concepts/payload/) to add additional information to the points.`,
+      displayName: 'Payload',
+      description: 'JSON data stored with every point.',
       required: false,
     }),
     storage: Property.StaticDropdown({
       displayName: 'Storage',
-      description: 'Define where points will be stored',
+      description: 'Where the new collection keeps its data.',
       options: {
         options: [
-          { label: 'on Disk', value: 'Disk' },
-          { label: 'On Memory', value: 'Memory' },
+          { label: 'On Disk', value: 'Disk' },
+          { label: 'In Memory', value: 'Memory' },
         ],
       },
       defaultValue: 'Disk',
       required: false,
     }),
+    newCollectionInfo: Property.MarkDown({
+      value:
+        'Distance Metric and Storage apply only when the collection does not exist yet.',
+      variant: MarkdownVariant.INFO,
+    }),
   },
+  propertyGroups: [
+    {
+      key: 'points',
+      display: 'section',
+      label: 'Points',
+      icon: 'file',
+      props: ['collectionName', 'embeddings', 'embeddingsIds', 'payload'],
+    },
+    {
+      key: 'newCollection',
+      display: 'section',
+      label: 'New Collection',
+      icon: 'sliders',
+      props: ['newCollectionInfo', 'distance', 'storage'],
+    },
+  ],
   run: async ({ auth, propsValue }) => {
     const client = qdrantClient.create({ auth });
     const embeddings = qdrantUtils.decodeEmbeddings({
@@ -85,7 +110,7 @@ export const addPointsToCollection = createAction({
     }
 
     const embeddingsIds = (propsValue.embeddingsIds ?? []).map(
-      qdrantUtils.toPointId
+      (id) => qdrantUtils.parsePointId({ id })
     );
 
     const autoEmbeddingsIds = embeddingsIds.length === 0;

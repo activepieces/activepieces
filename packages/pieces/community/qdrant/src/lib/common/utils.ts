@@ -94,6 +94,44 @@ function parsePointId({ id }: { id: unknown }): QdrantPointId {
 	);
 }
 
+function tryParseJson({ text }: { text: string }): unknown {
+	try {
+		return JSON.parse(text);
+	} catch {
+		return undefined;
+	}
+}
+
+function splitPointIds({ text }: { text: string }): unknown[] {
+	const parsed = tryParseJson({ text });
+	if (Array.isArray(parsed)) {
+		return parsed;
+	}
+	if (typeof parsed === 'string' && parsed.trim().startsWith('[')) {
+		const nested = tryParseJson({ text: parsed.trim() });
+		if (Array.isArray(nested)) {
+			return nested;
+		}
+	}
+	if (typeof parsed === 'number' || typeof parsed === 'string') {
+		return [parsed];
+	}
+	return text
+		.split(',')
+		.map((part) => part.trim())
+		.filter((part) => part.length > 0);
+}
+
+function parsePointIds({ text }: { text: unknown }): QdrantPointId[] {
+	const ids = splitPointIds({ text: String(text).trim() }).filter(
+		(id) => !(typeof id === 'string' && id.trim().length === 0),
+	);
+	if (ids.length === 0) {
+		throw new Error('Enter at least one point ID.');
+	}
+	return ids.map((id) => parsePointId({ id: typeof id === 'string' ? id.trim() : id }));
+}
+
 function pointsSelector({
 	pointIds,
 	filter,
@@ -136,6 +174,7 @@ export const qdrantUtils = {
 	convertToFilter,
 	toPointId,
 	parsePointId,
+	parsePointIds,
 	pointsSelector,
 	requireItems,
 };
