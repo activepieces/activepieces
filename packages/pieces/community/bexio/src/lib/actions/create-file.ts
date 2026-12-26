@@ -17,19 +17,15 @@ export const createFileAction = createAction({
   props: {
     file: Property.File({
       displayName: 'File',
-      description: 'The file to upload',
       required: true,
     }),
   },
   async run(context) {
     const file = context.propsValue['file'];
-    
-    // Create FormData for multipart/form-data upload
+
     const formData = new FormData();
-    // Use Buffer directly - form-data package handles it correctly
     formData.append('file', file.data, file.filename);
 
-    // Use httpClient directly for multipart/form-data since BexioClient uses JSON
     const response = await httpClient.sendRequest<Array<{
       id: number;
       uuid: string;
@@ -53,7 +49,6 @@ export const createFileAction = createAction({
       },
       headers: {
         Accept: 'application/json',
-        // Don't set Content-Type manually - formData.getHeaders() will set it with boundary for multipart/form-data
         ...formData.getHeaders(),
       },
       body: formData,

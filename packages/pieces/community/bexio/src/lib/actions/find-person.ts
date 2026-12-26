@@ -14,20 +14,19 @@ export const findPersonAction = createAction({
   aiMetadata: { description: 'Search Bexio person contacts (contact_type 2; companies are excluded) by one or more field/operator/value criteria such as name, email, phone, or contact number. Read-only and repeatable; returns matching person records and supports ordering, limit, and offset paging. Use to look up a person before referencing them in another action; for company contacts use the company-oriented lookup instead.', idempotent: true },
   props: {
     search_criteria: Property.Array({
-      displayName: 'Search Criteria',
-      description: 'Search criteria for finding persons',
+      displayName: 'Filters',
+      description: 'Every row must match.',
       required: true,
       properties: {
         field: Property.StaticDropdown({
-          displayName: 'Search Field',
-          description: 'Field to search in',
+          displayName: 'Field',
           required: true,
           options: {
             disabled: false,
             options: [
               { label: 'ID', value: 'id' },
-              { label: 'First Name (name_1)', value: 'name_1' },
-              { label: 'Last Name (name_2)', value: 'name_2' },
+              { label: 'Last Name', value: 'name_1' },
+              { label: 'First Name', value: 'name_2' },
               { label: 'Contact Number', value: 'nr' },
               { label: 'Address', value: 'address' },
               { label: 'Email', value: 'mail' },
@@ -46,61 +45,54 @@ export const findPersonAction = createAction({
           },
         }),
         value: Property.ShortText({
-          displayName: 'Search Value',
-          description: 'Value to search for',
+          displayName: 'Value',
+          description: 'For Is One Of, separate values with commas.',
           required: true,
         }),
         criteria: Property.StaticDropdown({
-          displayName: 'Criteria',
-          description: 'Search criteria type',
+          displayName: 'Operator',
           required: false,
           defaultValue: 'like',
           options: {
             disabled: false,
             options: [
-              { label: 'Contains (like)', value: 'like' },
-              { label: 'Exact match (=)', value: '=' },
-              { label: 'Exact match (equal)', value: 'equal' },
-              { label: 'Not equal (!=)', value: '!=' },
-              { label: 'Not equal (not_equal)', value: 'not_equal' },
-              { label: 'Greater than (>)', value: '>' },
-              { label: 'Greater than (greater_than)', value: 'greater_than' },
-              { label: 'Greater or equal (>=)', value: '>=' },
-              { label: 'Greater or equal (greater_equal)', value: 'greater_equal' },
-              { label: 'Less than (<)', value: '<' },
-              { label: 'Less than (less_than)', value: 'less_than' },
-              { label: 'Less or equal (<=)', value: '<=' },
-              { label: 'Less or equal (less_equal)', value: 'less_equal' },
-              { label: 'Does not contain (not_like)', value: 'not_like' },
-              { label: 'Is NULL', value: 'is_null' },
-              { label: 'Is not NULL', value: 'not_null' },
-              { label: 'In (array of values)', value: 'in' },
-              { label: 'Not In (array of values)', value: 'not_in' },
+              { label: 'Contains', value: 'like' },
+              { label: 'Equals', value: '=' },
+              { label: 'Not Equal', value: '!=' },
+              { label: 'Greater Than', value: '>' },
+              { label: 'Greater or Equal', value: '>=' },
+              { label: 'Less Than', value: '<' },
+              { label: 'Less or Equal', value: '<=' },
+              { label: 'Does Not Contain', value: 'not_like' },
+              { label: 'Is Empty', value: 'is_null' },
+              { label: 'Is Not Empty', value: 'not_null' },
+              { label: 'Is One Of', value: 'in' },
+              { label: 'Is Not One Of', value: 'not_in' },
             ],
           },
         }),
       },
     }),
     order_by: Property.StaticDropdown({
-      displayName: 'Order By',
-      description: 'Field to sort the results by',
+      displayName: 'Sort By',
       required: false,
       defaultValue: 'id',
+      width: 'half',
       options: {
         disabled: false,
         options: [
           { label: 'ID', value: 'id' },
           { label: 'Contact Number', value: 'nr' },
-          { label: 'First Name', value: 'name_1' },
+          { label: 'Last Name', value: 'name_1' },
           { label: 'Updated At', value: 'updated_at' },
         ],
       },
     }),
     order_direction: Property.StaticDropdown({
-      displayName: 'Order Direction',
-      description: 'Sort order',
+      displayName: 'Sort Direction',
       required: false,
       defaultValue: 'asc',
+      width: 'half',
       options: {
         disabled: false,
         options: [
@@ -110,24 +102,28 @@ export const findPersonAction = createAction({
       },
     }),
     limit: Property.Number({
-      displayName: 'Limit',
-      description: 'Maximum number of results to return (max 2000)',
+      displayName: 'Max Results',
+      description: 'Up to 2000.',
       required: false,
       defaultValue: 500,
     }),
     offset: Property.Number({
-      displayName: 'Offset',
-      description: 'Number of results to skip',
+      displayName: 'Skip',
+      description: 'Number of results to skip.',
       required: false,
       defaultValue: 0,
     }),
     show_archived: Property.Checkbox({
-      displayName: 'Show Archived',
-      description: 'Include archived contacts in the search results',
+      displayName: 'Archived Only',
+      description: 'Return only archived contacts.',
       required: false,
       defaultValue: false,
     }),
   },
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['search_criteria'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['order_by', 'order_direction', 'limit', 'offset', 'show_archived'] },
+  ],
   async run({ auth, propsValue }) {
     const client = new BexioClient(auth);
     const searchCriteria = propsValue['search_criteria'] as Array<Record<string, unknown>>;
@@ -137,24 +133,19 @@ export const findPersonAction = createAction({
     const offset = propsValue['offset'] as number | undefined;
     const showArchived = propsValue['show_archived'] as boolean | undefined;
 
-    const finalSearchBody = [...searchCriteria];
+    const normalizedCriteria = searchCriteria.map((criteria) => {
+      const operator = typeof criteria['criteria'] === 'string' && criteria['criteria'] !== '' ? criteria['criteria'] : 'like';
+      return {
+        field: typeof criteria['field'] === 'string' ? criteria['field'] : '',
+        value: searchValueOf({ value: criteria['value'], operator }),
+        criteria: operator,
+      };
+    });
 
-    // Ensure contact_type_id is 2 (person) unless explicitly overridden by user
-    const contactTypeCriteriaIndex = finalSearchBody.findIndex(
-      (criteria) => criteria['field'] === 'contact_type_id'
-    );
-
-    if (contactTypeCriteriaIndex === -1) {
-      finalSearchBody.push({
-        field: 'contact_type_id',
-        value: '2',
-        criteria: '=',
-      });
-    } else if (finalSearchBody[contactTypeCriteriaIndex]['value'] !== '2') {
-      // If user provided a different contact_type_id, ensure it's 2 for "Find Person"
-      finalSearchBody[contactTypeCriteriaIndex]['value'] = '2';
-      finalSearchBody[contactTypeCriteriaIndex]['criteria'] = '=';
-    }
+    const personTypeCriteria = { field: 'contact_type_id', value: '2', criteria: '=' };
+    const finalSearchBody = normalizedCriteria.some((criteria) => criteria.field === 'contact_type_id')
+      ? normalizedCriteria.map((criteria) => (criteria.field === 'contact_type_id' ? personTypeCriteria : criteria))
+      : [...normalizedCriteria, personTypeCriteria];
 
     const queryParams: Record<string, string> = {};
     if (orderBy) {
@@ -209,3 +200,20 @@ export const findPersonAction = createAction({
   },
 });
 
+const MULTI_VALUE_OPERATORS = ['in', 'not_in'];
+
+function searchValueOf({ value, operator }: { value: unknown; operator: string }): unknown {
+  if (!MULTI_VALUE_OPERATORS.includes(operator)) {
+    return value;
+  }
+  if (typeof value === 'string') {
+    return value
+      .split(',')
+      .map((part) => part.trim())
+      .filter((part) => part.length > 0);
+  }
+  if (typeof value === 'number') {
+    return [String(value)];
+  }
+  return value;
+}

@@ -15,18 +15,17 @@ export const createSalesOrderAction = createAction({
   props: {
     document_nr: Property.ShortText({
       displayName: 'Document Number',
-      description: 'Order number (required if automatic numbering is disabled)',
+      description: 'Needed only when automatic numbering is off in Bexio.',
       required: false,
     }),
     title: Property.ShortText({
       displayName: 'Title',
-      description: 'Order title',
       required: false,
     }),
     contact_id: Property.Dropdown({ 
       auth: bexioAuth,
       displayName: 'Contact',
-      description: 'The contact for this order',
+      width: 'half',
       required: true,
       refreshers: [],
       options: async ({ auth }) => {
@@ -72,8 +71,8 @@ export const createSalesOrderAction = createAction({
     }),
     contact_sub_id: Property.Dropdown({
       auth: bexioAuth,
-      displayName: 'Contact Sub',
-      description: 'Contact sub-address (optional)',
+      displayName: 'Contact Person',
+      width: 'half',
       required: false,
       refreshers: [],
       options: async ({ auth }) => {
@@ -120,7 +119,7 @@ export const createSalesOrderAction = createAction({
     user_id: Property.Dropdown({
       auth: bexioAuth,
       displayName: 'User',
-      description: 'User responsible for this order',
+      description: 'Bexio user responsible for the document.',
       required: true,
       refreshers: [],
       options: async ({ auth }) => {
@@ -165,7 +164,6 @@ export const createSalesOrderAction = createAction({
     pr_project_id: Property.Dropdown({
       auth: bexioAuth,
       displayName: 'Project',
-      description: 'Project associated with this order',
       required: false,
       refreshers: [],
       options: async ({ auth }) => {
@@ -204,7 +202,7 @@ export const createSalesOrderAction = createAction({
     language_id: Property.Dropdown({
       auth: bexioAuth,
       displayName: 'Language',
-      description: 'Language for the order',
+      width: 'half',
       required: true,
       refreshers: [],
       options: async ({ auth }) => {
@@ -239,7 +237,6 @@ export const createSalesOrderAction = createAction({
     bank_account_id: Property.Dropdown({
       auth: bexioAuth,
       displayName: 'Bank Account',
-      description: 'Bank account for payment',
       required: true,
       refreshers: [],
       options: async ({ auth }) => {
@@ -282,7 +279,6 @@ export const createSalesOrderAction = createAction({
     currency_id: Property.Dropdown({
       auth: bexioAuth,
       displayName: 'Currency',
-      description: 'Currency for this order',
       required: true,
       refreshers: [],
       options: async ({ auth }) => {
@@ -317,7 +313,7 @@ export const createSalesOrderAction = createAction({
     payment_type_id: Property.Dropdown({
       auth: bexioAuth,
       displayName: 'Payment Type',
-      description: 'Payment type for this order',
+      width: 'half',
       required: true,
       refreshers: [],
       options: async ({ auth }) => {
@@ -350,78 +346,77 @@ export const createSalesOrderAction = createAction({
       },
     }),
     header: Property.LongText({
-      displayName: 'Header',
-      description: 'Header text for the order',
+      displayName: 'Header Text',
+      description: 'Shown above the line items.',
       required: false,
     }),
     footer: Property.LongText({
-      displayName: 'Footer',
-      description: 'Footer text for the order',
+      displayName: 'Footer Text',
+      description: 'Shown below the line items.',
       required: false,
     }),
     mwst_type: Property.StaticDropdown({
-      displayName: 'Tax Type',
-      description: 'How taxes are handled',
+      displayName: 'Prices',
       required: true,
       defaultValue: 0,
+      display: 'cards',
       options: {
         disabled: false,
         options: [
-          { label: 'Including taxes', value: 0 },
-          { label: 'Excluding taxes', value: 1 },
-          { label: 'Exempt from taxes', value: 2 },
+          { label: 'Including Tax', value: 0, description: 'Tax in price', icon: 'tag' },
+          { label: 'Excluding Tax', value: 1, description: 'Tax on top', icon: 'sliders' },
+          { label: 'Tax Exempt', value: 2, description: 'No tax', icon: 'blank' },
         ],
       },
     }),
     mwst_is_net: Property.Checkbox({
-      displayName: 'Tax is Net',
-      description: 'If taxes are included, set to true to add taxes to total, false to include in total',
+      displayName: 'Net Amounts',
+      description: 'With Including Tax: add the tax to the total instead.',
+      width: 'half',
       required: false,
       defaultValue: false,
     }),
     show_position_taxes: Property.Checkbox({
-      displayName: 'Show Position Taxes',
-      description: 'Show taxes for each position',
+      displayName: 'Show Tax per Line',
+      width: 'half',
       required: false,
       defaultValue: false,
     }),
     is_valid_from: Property.ShortText({
       displayName: 'Valid From',
-      description: 'Order valid from date (YYYY-MM-DD)',
+      placeholder: 'YYYY-MM-DD',
       required: true,
     }),
     contact_address_manual: Property.LongText({
-      displayName: 'Manual Contact Address',
-      description: 'Override contact address (leave empty to use contact address)',
+      displayName: 'Address Override',
+      description: 'Empty: the contact address is used.',
       required: false,
     }),
     delivery_address_type: Property.StaticDropdown({
-      displayName: 'Delivery Address Type',
-      description: 'Type of delivery address',
+      displayName: 'Delivery Address',
       required: false,
       defaultValue: 0,
       options: {
         disabled: false,
         options: [
-          { label: 'Use Invoice Address', value: 0 },
-          { label: 'Use Custom Address', value: 1 },
+          { label: 'Invoice Address', value: 0 },
+          { label: 'Custom Address', value: 1 },
         ],
       },
     }),
     delivery_address_manual_text: Property.LongText({
-      displayName: 'Manual Delivery Address',
-      description: 'Custom delivery address (only used if delivery address type is set to custom)',
+      displayName: 'Custom Delivery Address',
+      description: 'Used when Delivery Address is Custom Address.',
       required: false,
     }),
     api_reference: Property.ShortText({
       displayName: 'API Reference',
-      description: 'Reference for API use (can only be edited via API)',
+      description: 'Free reference for integrations.',
       required: false,
     }),
     template_slug: Property.Dropdown({
       auth: bexioAuth,
-      displayName: 'Document Template',
-      description: 'Document template for the order',
+      displayName: 'Template',
       required: false,
       refreshers: [],
       options: async ({ auth }) => {
@@ -460,8 +455,7 @@ export const createSalesOrderAction = createAction({
     }),
     positionFields: Property.DynamicProperties({
       auth: bexioAuth,
-      displayName: 'Order Positions',
-      description: 'Configure order line items',
+      displayName: 'Line Items',
       required: true,
       refreshers: ['auth'],
       props: async ({ auth }) => {
@@ -497,12 +491,10 @@ export const createSalesOrderAction = createAction({
         return {
           positions: Property.Array({
             displayName: 'Positions',
-            description: 'Order line items',
             required: true,
             properties: {
               type: Property.StaticDropdown({
-                displayName: 'Position Type',
-                description: 'Type of order position',
+                displayName: 'Type',
                 required: true,
                 defaultValue: 'KbPositionCustom',
                 options: {
@@ -518,14 +510,13 @@ export const createSalesOrderAction = createAction({
                 },
               }),
               amount: Property.ShortText({
-                displayName: 'Amount',
-                description: 'Quantity/amount',
+                displayName: 'Quantity',
+                placeholder: '1',
                 required: true,
               }),
               unit_id: unitOptions.length > 0
                 ? Property.StaticDropdown({
                     displayName: 'Unit',
-                    description: 'Unit of measurement',
                     required: false,
                     options: {
                       disabled: false,
@@ -534,13 +525,12 @@ export const createSalesOrderAction = createAction({
                   })
                 : Property.Number({
                     displayName: 'Unit ID',
-                    description: 'Unit ID (use List Units action to find IDs)',
+                    description: 'Units could not be loaded; enter the ID.',
                     required: false,
                   }),
               account_id: accountOptions.length > 0
                 ? Property.StaticDropdown({
                     displayName: 'Account',
-                    description: 'Account for this position',
                     required: false,
                     options: {
                       disabled: false,
@@ -549,13 +539,12 @@ export const createSalesOrderAction = createAction({
                   })
                 : Property.Number({
                     displayName: 'Account ID',
-                    description: 'Account ID (use List Accounts action to find IDs)',
+                    description: 'Accounts could not be loaded; enter the ID.',
                     required: false,
                   }),
               tax_id: taxOptions.length > 0
                 ? Property.StaticDropdown({
                     displayName: 'Tax',
-                    description: 'Tax rate (only active sales taxes)',
                     required: false,
                     options: {
                       disabled: false,
@@ -564,27 +553,25 @@ export const createSalesOrderAction = createAction({
                   })
                 : Property.Number({
                     displayName: 'Tax ID',
-                    description: 'Tax ID (use List Taxes action to find IDs)',
+                    description: 'Taxes could not be loaded; enter the ID.',
                     required: false,
                   }),
               text: Property.LongText({
                 displayName: 'Description',
-                description: 'Position description/text',
                 required: false,
               }),
               unit_price: Property.ShortText({
                 displayName: 'Unit Price',
-                description: 'Price per unit (max 6 decimals)',
+                placeholder: '100.00',
                 required: false,
               }),
               discount_in_percent: Property.ShortText({
-                displayName: 'Discount (%)',
-                description: 'Discount percentage (max 6 decimals)',
+                displayName: 'Discount',
+                description: 'Percent off this line.',
                 required: false,
               }),
               parent_id: Property.Number({
-                displayName: 'Parent ID',
-                description: 'Parent position ID (for grouped positions)',
+                displayName: 'Parent Line ID',
                 required: false,
               }),
             },
@@ -593,6 +580,15 @@ export const createSalesOrderAction = createAction({
       },
     }),
   },
+  propertyGroups: [
+    { key: 'document', display: 'section', label: 'Document', icon: 'file', props: ['contact_id', 'contact_sub_id', 'title', 'document_nr', 'pr_project_id', 'user_id'] },
+    { key: 'dates', display: 'section', label: 'Dates', icon: 'calendar', props: ['is_valid_from'] },
+    { key: 'payment', display: 'section', label: 'Payment', icon: 'sliders', props: ['currency_id', 'payment_type_id', 'language_id', 'bank_account_id', 'template_slug'] },
+    { key: 'tax', display: 'section', label: 'Tax', icon: 'tag', props: ['mwst_type', 'mwst_is_net', 'show_position_taxes'] },
+    { key: 'items', display: 'section', label: 'Line Items', icon: 'file', props: ['positionFields'] },
+    { key: 'delivery', display: 'section', label: 'Delivery', icon: 'send', props: ['delivery_address_type', 'delivery_address_manual_text'] },
+    { key: 'texts', display: 'section', label: 'Texts', icon: 'text', props: ['header', 'footer', 'contact_address_manual', 'api_reference'] },
+  ],
   async run(context) {
     const client = new BexioClient(context.auth);
     const props = context.propsValue;

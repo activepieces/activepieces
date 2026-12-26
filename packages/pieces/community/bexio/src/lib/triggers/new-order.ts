@@ -77,8 +77,8 @@ export const newOrderTrigger = createTrigger({
   auth: bexioAuth,
   name: 'new_order',
   classification: 'READ',
-  displayName: 'New Order',
-  description: 'Triggers when an Order is created or updated with the chosen status',
+  displayName: 'New or Updated Order',
+  description: 'Fires when an order is created or changed.',
   aiMetadata: {
     description: 'Fires when a sales order is created or its updated timestamp changes in Bexio, optionally filtered to a chosen order status. Emits each matching order with its document number, contact, totals (gross, net, taxes), valid-from date, and status. Use to react to new or modified orders.',
   },
@@ -88,7 +88,7 @@ export const newOrderTrigger = createTrigger({
     status_id: Property.Dropdown({
       auth: bexioAuth,
       displayName: 'Status',
-      description: 'Filter orders by status (leave empty to trigger for all statuses)',
+      description: 'Only fire for orders with this status. Empty: any status.',
       required: false,
       refreshers: [],
       options: async ({ auth }) => {
@@ -110,7 +110,7 @@ export const newOrderTrigger = createTrigger({
           if (statuses.length === 0) {
             return {
               disabled: false,
-              placeholder: 'Status filter not available - will trigger for all statuses',
+              placeholder: 'No statuses found. Leave empty to fire for every status.',
               options: [],
             };
           }
@@ -125,7 +125,7 @@ export const newOrderTrigger = createTrigger({
         } catch (error) {
           return {
             disabled: false,
-            placeholder: 'Enter status ID manually or leave empty for all statuses',
+            placeholder: 'Failed to load statuses. Leave empty to fire for every status.',
             options: [],
           };
         }
