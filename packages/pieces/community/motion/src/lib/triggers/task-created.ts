@@ -1,7 +1,6 @@
 import {
   AppConnectionValueForAuthProperty,
   createTrigger,
-  PiecePropValueSchema,
   TriggerStrategy,
 } from '@activepieces/pieces-framework';
 import { motionAuth } from '../auth';
@@ -66,14 +65,14 @@ export const taskCreated = createTrigger({
   auth: motionAuth,
   name: 'task-created',
   classification: 'READ',
-  displayName: 'Task Created',
-  description: 'Triggers when a new task is created.',
+  displayName: 'New Task',
+  description: 'Triggers when a task is created in the workspace.',
   aiMetadata: {
     description: 'Fires when a new task is created in the specified Motion workspace, emitting one event per newly created task. Polls the workspace tasks and deduplicates by creation time.',
   },
   type: TriggerStrategy.POLLING,
   props: {
-    workspaceId: workspaceId('Workspace ID'),
+    workspaceId: workspaceId('Workspace'),
   },
 
   async onEnable(context) {
