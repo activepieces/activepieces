@@ -15,7 +15,7 @@ import { flushSync } from 'react-dom';
 
 import { AIChatBox } from '@/app/routes/chat-with-ai/ai-chat-box';
 import { ChatAppLinks } from '@/app/routes/chat-with-ai/components/chat-app-links';
-import { Shortcut, ShortcutProps } from '@/components/custom/shortcut';
+import { ShortcutProps, shortcutTooltip } from '@/components/custom/shortcut';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { Button } from '@/components/ui/button';
 import {
@@ -466,11 +466,8 @@ function HeaderButton({
       <TooltipContent
         side="bottom"
         sideOffset={4}
-        className="pointer-events-none flex items-center gap-2"
-      >
-        {label}
-        {shortcut && <Shortcut variant="compact" {...shortcut} />}
-      </TooltipContent>
+        {...shortcutTooltip({ label, shortcut })}
+      />
     </Tooltip>
   );
 }

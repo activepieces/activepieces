@@ -61,6 +61,7 @@ import { mcpHooks } from '../project-settings/mcp-server/utils/mcp-hooks';
 import { AllItemsNavItems } from './all-items-nav-items';
 import { ApSidebarItem } from './ap-sidebar-item';
 import { sidebarStyles } from './sidebar-styles';
+import { useCloseMobileSheet } from './use-close-mobile-sheet';
 
 export function AppNav() {
   const { data: currentUser } = userHooks.useCurrentUser();
@@ -183,7 +184,8 @@ function ProjectsGroup() {
   const { data: currentUser } = userHooks.useCurrentUser();
   const location = useLocation();
   const navigate = useNavigate();
-  const { state, isMobile, setOpenMobile } = useSidebar();
+  const { state, isMobile } = useSidebar();
+  const closeMobileSheet = useCloseMobileSheet();
   const isCollapsed = state === 'collapsed' && !isMobile;
   const showCreateProject =
     platform.plan.billedTeamProjectsLimit !== 0 &&
@@ -242,9 +244,7 @@ function ProjectsGroup() {
                   projects={projects ?? []}
                   className={PROJECTS_HEADER_ICON_BUTTON}
                   onCreate={(project) => {
-                    if (isMobile) {
-                      setOpenMobile(false);
-                    }
+                    closeMobileSheet();
                     navigate(`/projects/${project.id}/automations`);
                   }}
                 />
@@ -290,7 +290,8 @@ function ProjectItem({
   onOpen: (params: { projectId: string; name: string }) => void;
 }) {
   const prefersReducedMotion = useReducedMotion();
-  const { isMobile, setOpenMobile, state } = useSidebar();
+  const { isMobile, state } = useSidebar();
+  const closeMobileSheet = useCloseMobileSheet();
   const isCollapsed = state === 'collapsed' && !isMobile;
   const name = getProjectName(project);
   const isTeam = project.type === ProjectType.TEAM;
@@ -307,9 +308,7 @@ function ProjectItem({
           aria-current={active ? 'page' : undefined}
           onClick={(event) => {
             event.stopPropagation();
-            if (isMobile) {
-              setOpenMobile(false);
-            }
+            closeMobileSheet();
             onOpen({ projectId: project.id, name });
           }}
         >
