@@ -15,10 +15,24 @@ function activeLocale({
   return toLocale(resolvedLanguage ?? language);
 }
 
+function isRtl(locale: LocalesEnum): boolean {
+  return locale === LocalesEnum.ARABIC;
+}
+
+function applyDocumentLocale(language: string): void {
+  if (typeof document === 'undefined') {
+    return;
+  }
+  const locale = toLocale(language);
+  document.documentElement.lang = locale;
+  document.documentElement.dir = isRtl(locale) ? 'rtl' : 'ltr';
+}
+
 export const localesMap = {
   [LocalesEnum.CHINESE_SIMPLIFIED]: '简体中文',
   [LocalesEnum.GERMAN]: 'Deutsch',
   [LocalesEnum.ENGLISH]: 'English',
+  [LocalesEnum.ARABIC]: 'العربية',
   [LocalesEnum.SPANISH]: 'Español',
   [LocalesEnum.FRENCH]: 'Français',
   [LocalesEnum.JAPANESE]: '日本語',
@@ -27,4 +41,9 @@ export const localesMap = {
   [LocalesEnum.CHINESE_TRADITIONAL]: '繁體中文',
 };
 
-export const localeUtils = { toLocale, activeLocale };
+export const localeUtils = {
+  toLocale,
+  activeLocale,
+  isRtl,
+  applyDocumentLocale,
+};
