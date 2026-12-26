@@ -20,38 +20,51 @@ export const createRaindropAction = createAction({
       'Creates a new bookmark (raindrop) in Raindrop.io from a URL, optionally setting title, excerpt, note, tags, target collection, and favourite flag. Use to save a web page to a user\'s account. The URL is required; if no title is given Raindrop auto-extracts it from the page. Not idempotent: each call adds another bookmark, even for a URL already saved.',
     idempotent: false,
   },
+  propertyGroups: [
+    {
+      key: 'bookmark',
+      display: 'section',
+      label: 'Bookmark',
+      icon: 'file',
+      props: ['link', 'title', 'excerpt', 'note'],
+    },
+    {
+      key: 'organize',
+      display: 'section',
+      label: 'Organize',
+      icon: 'tag',
+      props: ['collection_id', 'tags', 'important'],
+    },
+  ],
   props: {
     link: Property.ShortText({
       displayName: 'URL',
-      description: 'The URL of the page to bookmark',
+      placeholder: 'https://example.com/article',
       required: true,
     }),
     title: Property.ShortText({
       displayName: 'Title',
-      description:
-        'Custom title for the bookmark. If left empty, Raindrop will extract it from the URL automatically.',
+      description: 'Empty: Raindrop reads it from the page.',
       required: false,
     }),
     excerpt: Property.LongText({
       displayName: 'Excerpt',
-      description: 'Short description or summary of the page',
+      description: 'Short summary of the page.',
       required: false,
     }),
     note: Property.LongText({
       displayName: 'Note',
-      description: 'Personal note to attach to this bookmark',
       required: false,
     }),
     collection_id: raindropProps.collectionId({ required: false }),
     tags: Property.Array({
       displayName: 'Tags',
-      description:
-        'List of tags to organize the bookmark (press Enter to add each tag)',
+      description: 'One tag per row.',
       required: false,
     }),
     important: Property.Checkbox({
-      displayName: 'Mark as Favourite',
-      description: 'Mark this bookmark as important / favourite',
+      displayName: 'Favorite',
+      description: 'Adds the bookmark to your favorites.',
       required: false,
       defaultValue: false,
     }),
