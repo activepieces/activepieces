@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { amazonSqsAuth } from '../auth';
 import { createSqsClient, loadSqs } from '../common/client';
 import { buildQueueAttributes, queueSettingsProps, toTagMap } from '../common/queue-settings';
@@ -29,10 +29,11 @@ export const createQueue = createAction({
       description: 'Strict ordering and exactly-once. Adds ".fifo" to the name.',
       required: false,
       defaultValue: false,
+      reveals: ['contentBasedDeduplication'],
     }),
     contentBasedDeduplication: Property.Checkbox({
       displayName: 'Content-Based Deduplication',
-      description: 'FIFO only. Deduplicate by a hash of the message body.',
+      description: 'Deduplicate messages by a hash of their body.',
       required: false,
       defaultValue: false,
     }),
@@ -41,6 +42,10 @@ export const createQueue = createAction({
     delaySeconds: queueSettingsProps.delaySeconds,
     maximumMessageSize: queueSettingsProps.maximumMessageSize,
     receiveMessageWaitTimeSeconds: queueSettingsProps.receiveMessageWaitTimeSeconds,
+    deadLetterInfo: Property.MarkDown({
+      value: 'Fill both fields to send messages that keep failing to another queue.',
+      variant: MarkdownVariant.INFO,
+    }),
     deadLetterQueueArn: queueSettingsProps.deadLetterQueueArn,
     maxReceiveCount: queueSettingsProps.maxReceiveCount,
     tags: Property.Object({
@@ -49,6 +54,12 @@ export const createQueue = createAction({
       required: false,
     }),
   },
+  propertyGroups: [
+    { key: 'queue', display: 'section', label: 'Queue', icon: 'inbox', props: ['queueName', 'fifo'] },
+    { key: 'settings', display: 'section', label: 'Message Settings', icon: 'sliders', props: ['visibilityTimeout', 'delaySeconds', 'messageRetentionPeriod', 'maximumMessageSize', 'receiveMessageWaitTimeSeconds'] },
+    { key: 'deadLetter', display: 'section', label: 'Dead-Letter Queue', icon: 'inbox', props: ['deadLetterInfo', 'deadLetterQueueArn', 'maxReceiveCount'] },
+    { key: 'tags', display: 'section', label: 'Tags', icon: 'tag', props: ['tags'] },
+  ],
   async run({ propsValue, auth }) {
     const rawName = propsValue.queueName?.trim() ?? '';
     const fifo = propsValue.fifo === true;

@@ -1,4 +1,4 @@
-import { Property } from '@activepieces/pieces-framework';
+import { Property, PropertyGroup } from '@activepieces/pieces-framework';
 import { amazonSqsAuth } from '../auth';
 import { createSqsClient, loadSqs, isAccessDenied } from './client';
 
@@ -6,7 +6,7 @@ export const queueUrlDropdown = Property.Dropdown({
   auth: amazonSqsAuth,
   displayName: 'Queue',
   description:
-    'The queue to use. If your access key cannot list queues, leave this empty and fill "Queue URL (manual)" instead.',
+    'Pick a queue. If your key cannot list queues, use Queue URL instead.',
   required: false,
   refreshers: [],
   options: async ({ auth }) => {
@@ -41,7 +41,7 @@ export const queueUrlDropdown = Property.Dropdown({
       return {
         disabled: true,
         placeholder: isAccessDenied(e)
-          ? 'This key cannot list queues. Enter the queue URL in "Queue URL (manual)".'
+          ? 'This key cannot list queues. Paste the URL in "Queue URL".'
           : `Could not load queues: ${e instanceof Error ? e.message : 'unknown error'}`,
         options: [],
       };
@@ -50,10 +50,18 @@ export const queueUrlDropdown = Property.Dropdown({
 });
 
 export const manualQueueUrlProp = Property.ShortText({
-  displayName: 'Queue URL (manual)',
-  description:
-    'Full queue URL, e.g. https://sqs.us-east-1.amazonaws.com/123456789012/my-queue. Overrides the Queue dropdown when filled.',
+  displayName: 'Queue URL',
+  description: 'Full queue URL. Overrides the Queue picker when filled.',
+  placeholder: 'https://sqs.us-east-1.amazonaws.com/…',
   required: false,
 });
+
+export const queueSection: PropertyGroup = {
+  key: 'queue',
+  display: 'section',
+  label: 'Queue',
+  icon: 'inbox',
+  props: ['queueUrl', 'manualQueueUrl'],
+};
 
 const MAX_DROPDOWN_QUEUES = 5000;

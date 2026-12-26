@@ -2,17 +2,22 @@ import { PieceAuth, Property } from '@activepieces/pieces-framework';
 import { createSqsClient, loadSqs, isAccessDenied } from './common/client';
 
 export const amazonSqsAuth = PieceAuth.CustomAuth({
+  description:
+    'Connect with an AWS access key.\n\n1. In the [AWS IAM console](https://console.aws.amazon.com/iam/), open **Users** and pick a user.\n2. Under **Security credentials**, click **Create access key** and copy both values.\n3. Give the user SQS permissions, for example the **AmazonSQSFullAccess** policy.',
   props: {
     accessKeyId: Property.ShortText({
       displayName: 'Access Key ID',
+      description: 'From IAM → Users → Security credentials.',
       required: true,
     }),
     secretAccessKey: PieceAuth.SecretText({
       displayName: 'Secret Access Key',
+      description: 'Shown only once, when the access key is created.',
       required: true,
     }),
     region: Property.StaticDropdown({
       displayName: 'Region',
+      description: 'The region your queues are in.',
       options: {
         options: [
           {

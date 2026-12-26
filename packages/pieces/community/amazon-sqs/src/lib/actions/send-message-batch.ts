@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { amazonSqsAuth } from '../auth';
 import { createSqsClient, loadSqs, parseOptionalInt, resolveQueueUrl } from '../common/client';
-import { manualQueueUrlProp, queueUrlDropdown } from '../common/props';
+import { manualQueueUrlProp, queueSection, queueUrlDropdown } from '../common/props';
 import { sendMessageBatchOutputSchema } from '../output-schemas';
 
 export const sendMessageBatch = createAction({
@@ -17,6 +17,10 @@ export const sendMessageBatch = createAction({
     idempotent: false,
   },
   outputSchema: sendMessageBatchOutputSchema,
+  propertyGroups: [
+    queueSection,
+    { key: 'messages', display: 'section', label: 'Messages', icon: 'text', props: ['entries'] },
+  ],
   props: {
     queueUrl: queueUrlDropdown,
     manualQueueUrl: manualQueueUrlProp,
@@ -30,18 +34,18 @@ export const sendMessageBatch = createAction({
           required: true,
         }),
         delaySeconds: Property.Number({
-          displayName: 'Delay (seconds)',
+          displayName: 'Delay',
           description: '0-900. Not supported per message on FIFO queues.',
           required: false,
         }),
         messageGroupId: Property.ShortText({
           displayName: 'Message Group ID',
-          description: 'Required for FIFO queues.',
+          description: 'Needed for FIFO. Same-group messages arrive in order.',
           required: false,
         }),
         messageDeduplicationId: Property.ShortText({
           displayName: 'Message Deduplication ID',
-          description: 'FIFO only, unless content-based deduplication is on.',
+          description: 'Needed unless content-based deduplication is on.',
           required: false,
         }),
       },

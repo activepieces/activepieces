@@ -8,7 +8,7 @@ export const listQueues = createAction({
   classification: 'SEARCH',
   displayName: 'List Queues',
   auth: amazonSqsAuth,
-  description: 'Lists queues in the connection region, optionally filtered by name prefix.',
+  description: "Lists queues in the connection's region, optionally by name prefix.",
   audience: 'both',
   aiMetadata: {
     description:
@@ -21,6 +21,7 @@ export const listQueues = createAction({
       displayName: 'Queue Name Prefix',
       description: 'Only return queues whose name starts with this text (case-sensitive).',
       required: false,
+      placeholder: 'orders-',
     }),
     maxResults: Property.Number({
       displayName: 'Max Results',
@@ -29,6 +30,9 @@ export const listQueues = createAction({
       defaultValue: 1000,
     }),
   },
+  propertyGroups: [
+    { key: 'filter', display: 'section', label: 'Filter', icon: 'filter', props: ['queueNamePrefix', 'maxResults'] },
+  ],
   async run({ propsValue, auth }) {
     const cap = parseOptionalInt({ value: propsValue.maxResults, name: 'Max Results', min: 1, max: 5000 }) ?? 1000;
     const prefix = propsValue.queueNamePrefix?.trim() || undefined;

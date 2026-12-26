@@ -1,7 +1,7 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { amazonSqsAuth } from '../auth';
 import { createSqsClient, loadSqs, resolveQueueUrl } from '../common/client';
-import { manualQueueUrlProp, queueUrlDropdown } from '../common/props';
+import { manualQueueUrlProp, queueSection, queueUrlDropdown } from '../common/props';
 import { buildQueueAttributes, queueSettingsProps } from '../common/queue-settings';
 import { setQueueAttributesOutputSchema } from '../output-schemas';
 
@@ -21,16 +21,24 @@ export const setQueueAttributes = createAction({
   props: {
     queueUrl: queueUrlDropdown,
     manualQueueUrl: manualQueueUrlProp,
+    changesInfo: Property.MarkDown({
+      value: 'Empty fields keep their current value.',
+      variant: MarkdownVariant.INFO,
+    }),
     visibilityTimeout: queueSettingsProps.visibilityTimeout,
     messageRetentionPeriod: queueSettingsProps.messageRetentionPeriod,
     delaySeconds: queueSettingsProps.delaySeconds,
     maximumMessageSize: queueSettingsProps.maximumMessageSize,
     receiveMessageWaitTimeSeconds: queueSettingsProps.receiveMessageWaitTimeSeconds,
+    deadLetterInfo: Property.MarkDown({
+      value: 'Fill both fields to send messages that keep failing to another queue.',
+      variant: MarkdownVariant.INFO,
+    }),
     deadLetterQueueArn: queueSettingsProps.deadLetterQueueArn,
     maxReceiveCount: queueSettingsProps.maxReceiveCount,
     contentBasedDeduplication: Property.StaticDropdown({
       displayName: 'Content-Based Deduplication',
-      description: 'FIFO queues only. Leave empty to keep the current value.',
+      description: 'FIFO queues only.',
       required: false,
       options: {
         options: [
@@ -40,6 +48,11 @@ export const setQueueAttributes = createAction({
       },
     }),
   },
+  propertyGroups: [
+    queueSection,
+    { key: 'changes', display: 'section', label: 'Changes', icon: 'sliders', props: ['changesInfo', 'visibilityTimeout', 'delaySeconds', 'messageRetentionPeriod', 'maximumMessageSize', 'receiveMessageWaitTimeSeconds', 'contentBasedDeduplication'] },
+    { key: 'deadLetter', display: 'section', label: 'Dead-Letter Queue', icon: 'inbox', props: ['deadLetterInfo', 'deadLetterQueueArn', 'maxReceiveCount'] },
+  ],
   async run({ propsValue, auth }) {
     const queueUrl = resolveQueueUrl(propsValue);
     const attributes = buildQueueAttributes(propsValue);

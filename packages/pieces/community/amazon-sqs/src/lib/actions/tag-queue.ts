@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { amazonSqsAuth } from '../auth';
 import { createSqsClient, loadSqs, resolveQueueUrl } from '../common/client';
-import { manualQueueUrlProp, queueUrlDropdown } from '../common/props';
+import { manualQueueUrlProp, queueSection, queueUrlDropdown } from '../common/props';
 import { toTagMap } from '../common/queue-settings';
 import { tagQueueOutputSchema } from '../output-schemas';
 
@@ -27,6 +27,10 @@ export const tagQueue = createAction({
       required: true,
     }),
   },
+  propertyGroups: [
+    queueSection,
+    { key: 'tags', display: 'section', label: 'Tags', icon: 'tag', props: ['tags'] },
+  ],
   async run({ propsValue, auth }) {
     const queueUrl = resolveQueueUrl(propsValue);
     const tags = toTagMap(propsValue.tags);

@@ -1,4 +1,4 @@
-import { createAction } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { amazonSqsAuth } from '../auth';
 import { createSqsClient, loadSqs, resolveQueueUrl } from '../common/client';
 import { manualQueueUrlProp, queueUrlDropdown } from '../common/props';
@@ -9,8 +9,7 @@ export const purgeQueue = createAction({
   classification: 'DESTRUCTIVE',
   displayName: 'Purge Queue',
   auth: amazonSqsAuth,
-  description:
-    'Deletes all messages in a queue. This cannot be undone and can run once every 60 seconds per queue.',
+  description: 'Deletes every message in a queue. Runs at most once a minute.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -19,9 +18,16 @@ export const purgeQueue = createAction({
   },
   outputSchema: purgeQueueOutputSchema,
   props: {
+    warning: Property.MarkDown({
+      value: 'Deletes every message in the queue. This cannot be undone.',
+      variant: MarkdownVariant.WARNING,
+    }),
     queueUrl: queueUrlDropdown,
     manualQueueUrl: manualQueueUrlProp,
   },
+  propertyGroups: [
+    { key: 'queue', display: 'section', label: 'Queue', icon: 'inbox', props: ['warning', 'queueUrl', 'manualQueueUrl'] },
+  ],
   async run({ propsValue, auth }) {
     const queueUrl = resolveQueueUrl(propsValue);
     const sqs = await loadSqs();
