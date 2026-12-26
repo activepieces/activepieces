@@ -1345,6 +1345,20 @@
         "tslib": "2.6.2",
       },
     },
+    "packages/pieces/community/blotato": {
+      "name": "@activepieces/piece-blotato",
+      "version": "0.1.0",
+      "dependencies": {
+        "@activepieces/core-piece-types": "workspace:*",
+        "@activepieces/core-utils": "workspace:*",
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/pieces/community/bluesky": {
       "name": "@activepieces/piece-bluesky",
       "version": "0.3.2",
@@ -11858,6 +11872,8 @@
     "@activepieces/piece-bland-ai": ["@activepieces/piece-bland-ai@workspace:packages/pieces/community/bland-ai"],
 
     "@activepieces/piece-blockscout": ["@activepieces/piece-blockscout@workspace:packages/pieces/community/blockscout"],
+
+    "@activepieces/piece-blotato": ["@activepieces/piece-blotato@workspace:packages/pieces/community/blotato"],
 
     "@activepieces/piece-bluesky": ["@activepieces/piece-bluesky@workspace:packages/pieces/community/bluesky"],
 
