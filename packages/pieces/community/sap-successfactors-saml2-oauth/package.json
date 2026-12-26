@@ -1,0 +1,26 @@
+{
+  "name": "@activepieces/piece-sap-successfactors-saml2-oauth",
+  "version": "0.0.1",
+  "type": "commonjs",
+  "main": "./dist/src/index.js",
+  "types": "./dist/src/index.d.ts",
+  "dependencies": {
+    "@activepieces/core-piece-types": "workspace:*",
+    "@activepieces/core-utils": "workspace:*",
+    "@activepieces/pieces-common": "workspace:*",
+    "@activepieces/pieces-framework": "workspace:*",
+    "undici": "7.30.1"
+  },
+  "devDependencies": {
+    "@xmldom/xmldom": "0.9.10",
+    "tslib": "2.6.2",
+    "vitest": "5.0.5",
+    "xml-crypto": "6.1.2"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.lib.json && cp package.json dist/",
+    "bundle": "node ../../../../dist/packages/cli/src/index.js pieces bundle",
+    "lint": "eslint 'src/**/*.ts'",
+    "test": "vitest run"
+  }
+}
