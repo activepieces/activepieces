@@ -36,8 +36,8 @@ export default createAction({
   description: base.description,
   props: base.props,
   propertyGroups: base.propertyGroups,
-  audience: base.audience,
-  classification: base.classification,
+  audience: 'human',
+  classification: 'WRITE',
   aiMetadata: {
     description:
       'Sends any request to the Clockodo API at https://my.clockodo.com/api with the connection API key, for endpoints the other actions do not cover. Returns the status and body. Can change data depending on the method.',
