@@ -62,6 +62,6 @@ function assertClockodoUrl({ value }: { value: unknown }): void {
   const { protocol, hostname, username, password } = new URL(text, BASE_URL);
   const onClockodo = hostname === 'clockodo.com' || hostname.endsWith('.clockodo.com');
   if (protocol !== 'https:' || !onClockodo || username || password) {
-    throw new Error('The URL must be on clockodo.com, so your API key is not sent anywhere else.');
+    throw new Error('The URL must start with https:// and be on clockodo.com, so your API key is not sent anywhere else.');
   }
 }

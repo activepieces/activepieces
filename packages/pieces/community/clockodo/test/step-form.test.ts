@@ -35,7 +35,7 @@ describe('custom API call host guard', () => {
     'https://user:pass@my.clockodo.com/api',
   ])('rejects %s without sending the key', async (url) => {
     const sendRequest = spySendRequest();
-    await expect(call(url)).rejects.toThrow('The URL must be on clockodo.com');
+    await expect(call(url)).rejects.toThrow('The URL must start with https:// and be on clockodo.com');
     expect(sendRequest).not.toHaveBeenCalled();
   });
 
