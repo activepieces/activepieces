@@ -19,8 +19,7 @@ export const sendEmail = createAction({
       key: 'recipients',
       display: 'tabs',
       label: 'Recipients',
-      description:
-        'Press Enter after each address. Azure allows 50 per email by default.',
+      description: 'Azure allows 50 recipients per email by default.',
       props: ['to', 'cc', 'bcc', 'reply_to'],
     },
   ],
