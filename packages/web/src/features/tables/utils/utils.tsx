@@ -1,5 +1,6 @@
 import {
   ExportTableResponse,
+  Field,
   FieldType,
   isNil,
   SharedTemplate,
@@ -237,6 +238,7 @@ export const tablesUtils = {
   exportTables,
   getColumnIcon,
   exportRecords,
+  getInitialFieldsMapping,
 };
 
 export const FieldHeaderContext = createContext<{
@@ -248,6 +250,43 @@ export const FieldHeaderContext = createContext<{
 
 // Map<CsvColumnIndex, FieldId>
 export type FieldsMapping = (string | null)[];
+
+function normalizeColumnName(name: string): string {
+  return name.trim().toLowerCase();
+}
+
+function getInitialFieldsMapping({
+  fields,
+  csvColumns,
+}: {
+  fields: Pick<Field, 'id' | 'name'>[];
+  csvColumns: string[];
+}): FieldsMapping {
+  const mapping: FieldsMapping = Array.from(
+    { length: csvColumns.length },
+    () => null,
+  );
+  const usedFieldIds = new Set<string>();
+  csvColumns.forEach((column, columnIndex) => {
+    const matchedField = fields.find(
+      (field) =>
+        !usedFieldIds.has(field.id) &&
+        normalizeColumnName(field.name) === normalizeColumnName(column),
+    );
+    if (matchedField) {
+      mapping[columnIndex] = matchedField.id;
+      usedFieldIds.add(matchedField.id);
+    }
+  });
+  csvColumns.forEach((_, columnIndex) => {
+    const field = fields[columnIndex];
+    if (mapping[columnIndex] === null && field && !usedFieldIds.has(field.id)) {
+      mapping[columnIndex] = field.id;
+      usedFieldIds.add(field.id);
+    }
+  });
+  return mapping;
+}
 
 export type SupportedFileType = 'csv' | 'json';
 
