@@ -16,8 +16,9 @@ export const getMessageDetails = createAction({
   },
   props: {
     name: Property.ShortText({
-      displayName: 'Message Resource Name',
-      description: 'The full resource name of the message. Format: spaces/{space}/messages/{message}',
+      displayName: 'Message ID',
+      description: 'The name value from another Google Chat step.',
+      placeholder: 'spaces/AAAABBBB/messages/CCCC.DDDD',
       required: true,
     }),
   },

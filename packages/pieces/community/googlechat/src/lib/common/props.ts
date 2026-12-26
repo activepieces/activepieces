@@ -1,11 +1,22 @@
-import { Property } from '@activepieces/pieces-framework';
-import { googleChatAPIService } from './requests';
+import { MarkdownVariant, Property } from '@activepieces/pieces-framework';
+import {
+  ChatMembership,
+  ChatSpace,
+  DirectoryPerson,
+  googleChatAPIService,
+} from './requests';
 import { googleChatApiAuth } from './constants';
+
+export const triggerLimitsNotice = Property.MarkDown({
+  variant: MarkdownVariant.WARNING,
+  value:
+    'Google stops sending events about 4 hours after you turn this flow on. Turn it off and on again to restart.\n\nUse one Google Chat trigger per Google account. Testing, turning on or turning off any Google Chat trigger stops the others. After a test, turn your live flow off and on again.',
+});
 
 export const projectsDropdown = (refreshers: string[]) =>
   Property.Dropdown({
-    displayName: 'Project',
-    description: 'Select a Google Cloud Project',
+    displayName: 'Google Cloud Project',
+    description: 'The project that owns the Google OAuth app used to connect.',
     required: true,
     refreshers,
     auth: googleChatApiAuth,
@@ -23,12 +34,19 @@ export const projectsDropdown = (refreshers: string[]) =>
           auth.access_token
         );
 
-        return {
-          options: projects.map((project: any) => ({
-            label: project.name,
-            value: project.projectId,
-          })),
-        };
+        return toDropdownState({
+          options: projects.flatMap((project) =>
+            project.projectId
+              ? [
+                  {
+                    label: project.name ?? project.projectId,
+                    value: project.projectId,
+                  },
+                ]
+              : []
+          ),
+          emptyPlaceholder: 'No projects found',
+        });
       } catch (e) {
         console.error('Failed to fetch projects', e);
         return {
@@ -49,9 +67,9 @@ export const spacesDropdown = ({
   Property.Dropdown({
     auth: googleChatApiAuth,
     displayName: 'Space',
-    description: `Select a Space${
-      required ? '' : ', leave empty for all spaces'
-    }`,
+    description: required
+      ? 'Named spaces only. Direct messages and group chats are not listed.'
+      : 'Lists named spaces only. Empty: every space you are in.',
     required,
     refreshers,
     async options({ auth }: any) {
@@ -68,12 +86,10 @@ export const spacesDropdown = ({
           auth.access_token
         );
 
-        return {
-          options: spaces.map((space: any) => ({
-            label: space.displayName || space.name,
-            value: space.name,
-          })),
-        };
+        return toDropdownState({
+          options: toSpaceOptions(spaces),
+          emptyPlaceholder: 'No spaces found',
+        });
       } catch (e) {
         console.error('Failed to fetch spaces', e);
         return {
@@ -94,9 +110,7 @@ export const allSpacesDropdown = ({
   Property.Dropdown({
     auth: googleChatApiAuth,
     displayName: 'Space',
-    description: `Select a Space${
-      required ? '' : ', leave empty for all spaces'
-    }`,
+    description: 'Spaces, group chats and direct messages you are in.',
     required,
     refreshers,
     async options({ auth }: any) {
@@ -113,12 +127,10 @@ export const allSpacesDropdown = ({
           auth.access_token
         );
 
-        return {
-          options: spaces.map((space: any) => ({
-            label: space.displayName || space.name,
-            value: space.name,
-          })),
-        };
+        return toDropdownState({
+          options: toSpaceOptions(spaces),
+          emptyPlaceholder: 'No spaces found',
+        });
       } catch (e) {
         console.error('Failed to fetch spaces', e);
         return {
@@ -139,9 +151,7 @@ export const directMessagesDropdown = ({
   Property.Dropdown({
     auth: googleChatApiAuth,
     displayName: 'Direct Message',
-    description: `Select a Direct Message${
-      required ? '' : ', leave empty for all spaces'
-    }`,
+    description: 'The one-to-one conversation to look up.',
     required,
     refreshers,
     async options({ auth }: any) {
@@ -158,17 +168,15 @@ export const directMessagesDropdown = ({
           auth.access_token
         );
 
-        return {
-          options: spaces.map((space: any) => ({
-            label: space.displayName || space.name,
-            value: space.name,
-          })),
-        };
+        return toDropdownState({
+          options: toSpaceOptions(spaces),
+          emptyPlaceholder: 'No direct messages found',
+        });
       } catch (e) {
         console.error('Failed to fetch spaces', e);
         return {
           options: [],
-          placeholder: 'Unable to load spaces',
+          placeholder: 'Unable to load direct messages',
         };
       }
     },
@@ -177,8 +185,8 @@ export const directMessagesDropdown = ({
 export const spacesMembersDropdown = (refreshers: string[]) =>
   Property.Dropdown({
     auth: googleChatApiAuth,
-    displayName: 'Space Member',
-    description: 'Select a space member, leave empty for all members',
+    displayName: 'Mentioned Person',
+    description: 'Leave empty to catch mentions of anyone.',
     required: false,
     refreshers,
     async options({ auth, spaceId }) {
@@ -199,17 +207,17 @@ export const spacesMembersDropdown = (refreshers: string[]) =>
       }
 
       try {
-        const members = await googleChatAPIService.fetchSpaceMembers(
-          auth.access_token,
-          spaceId
-        );
+        const [members, people] = await Promise.all([
+          googleChatAPIService.fetchSpaceMembers(auth.access_token, spaceId),
+          googleChatAPIService
+            .fetchPeople(auth.access_token)
+            .catch((): DirectoryPerson[] => []),
+        ]);
 
-        return {
-          options: members.map((member: any) => ({
-            label: member.member.name,
-            value: member.member.name,
-          })),
-        };
+        return toDropdownState({
+          options: toMemberOptions({ members, people }),
+          emptyPlaceholder: 'No members found',
+        });
       } catch (e) {
         console.error('Failed to fetch space members', e);
         return {
@@ -220,12 +228,25 @@ export const spacesMembersDropdown = (refreshers: string[]) =>
     },
   });
 
-export const peoplesDropdown = (refreshers: string[]) =>
+export const peoplesDropdown = ({
+  refreshers,
+  displayName = 'Person',
+  description = 'People from your Google Workspace directory.',
+  required = true,
+  advanced,
+}: {
+  refreshers: string[];
+  displayName?: string;
+  description?: string;
+  required?: boolean;
+  advanced?: boolean;
+}) =>
   Property.Dropdown({
     auth: googleChatApiAuth,
-    displayName: 'Select A Person',
-    description: 'Select a person',
-    required: true,
+    displayName,
+    description,
+    required,
+    advanced,
     refreshers,
     async options({ auth }) {
       if (!auth) {
@@ -237,25 +258,14 @@ export const peoplesDropdown = (refreshers: string[]) =>
       }
 
       try {
-        const members = await googleChatAPIService.fetchPeople(
+        const people = await googleChatAPIService.fetchPeople(
           auth.access_token
         );
 
-        return {
-          options: members
-            .map((member: any) => {
-              const nameObj =
-                member.names?.find((n: any) => n.metadata.primary) ||
-                member.names?.[0];
-              if (!nameObj) return null;
-
-              return {
-                label: nameObj.displayName,
-                value: member.resourceName,
-              };
-            })
-            .filter(Boolean),
-        };
+        return toDropdownState({
+          options: toPeopleOptions(people),
+          emptyPlaceholder: 'No people found',
+        });
       } catch (e) {
         console.error('Failed to fetch people', e);
         return {
@@ -276,7 +286,7 @@ export const threadsDropdown = ({
   Property.Dropdown({
     auth: googleChatApiAuth,
     displayName: 'Thread',
-    description: `Select a thread to reply to${required ? '' : ', leave empty for new thread'}`,
+    description: 'Empty: new thread. Lists only the 50 oldest messages; map newer ones.',
     required,
     refreshers,
     async options({ auth, spaceId }) {
@@ -330,3 +340,105 @@ export const threadsDropdown = ({
       }
     },
   });
+
+function toDropdownState({
+  options,
+  emptyPlaceholder,
+}: {
+  options: { label: string; value: string }[];
+  emptyPlaceholder: string;
+}) {
+  return {
+    options,
+    ...(options.length === 0 ? { placeholder: emptyPlaceholder } : {}),
+  };
+}
+
+function toSpaceOptions(spaces: ChatSpace[]) {
+  return spaces.flatMap((space) =>
+    space.name
+      ? [
+          {
+            label: spaceLabel({ ...space, name: space.name }),
+            value: space.name,
+          },
+        ]
+      : []
+  );
+}
+
+function spaceLabel(space: ChatSpace & { name: string }) {
+  if (space.displayName) {
+    return space.displayName;
+  }
+
+  const id = space.name.replace('spaces/', '');
+
+  if (space.spaceType === 'DIRECT_MESSAGE') {
+    return `Direct message (${id})`;
+  }
+
+  if (space.spaceType === 'GROUP_CHAT') {
+    return `Group chat (${id})`;
+  }
+
+  return space.name;
+}
+
+function directoryName(person: DirectoryPerson) {
+  const primaryName =
+    person.names?.find((name) => name.metadata?.primary) ?? person.names?.[0];
+
+  return primaryName?.displayName;
+}
+
+function toMemberOptions({
+  members,
+  people,
+}: {
+  members: ChatMembership[];
+  people: DirectoryPerson[];
+}) {
+  const directoryNames = new Map(
+    people.map((person) => [
+      person.resourceName?.replace('people/', 'users/'),
+      directoryName(person),
+    ])
+  );
+
+  return members.flatMap(({ member }) =>
+    member?.name
+      ? [
+          {
+            label:
+              directoryNames.get(member.name) ||
+              member.displayName ||
+              member.name,
+            value: member.name,
+          },
+        ]
+      : []
+  );
+}
+
+function toPeopleOptions(people: DirectoryPerson[]) {
+  return people.flatMap((person) => {
+    const name = directoryName(person);
+
+    if (!name || !person.resourceName) {
+      return [];
+    }
+
+    const email = (
+      person.emailAddresses?.find((address) => address.metadata?.primary) ??
+      person.emailAddresses?.[0]
+    )?.value;
+
+    return [
+      {
+        label: email ? `${name} (${email})` : name,
+        value: person.resourceName,
+      },
+    ];
+  });
+}

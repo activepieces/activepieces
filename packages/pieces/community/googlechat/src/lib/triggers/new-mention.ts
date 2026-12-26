@@ -1,7 +1,12 @@
 import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
 import { propsValidation } from '@activepieces/pieces-common';
 import { googleChatApiAuth, googleChatCommon } from '../common';
-import { projectsDropdown, spacesDropdown, spacesMembersDropdown } from '../common/props';
+import {
+  projectsDropdown,
+  spacesDropdown,
+  spacesMembersDropdown,
+  triggerLimitsNotice,
+} from '../common/props';
 import { googleChatAPIService } from '../common/requests';
 
 export const newMention = createTrigger({
@@ -14,10 +19,27 @@ export const newMention = createTrigger({
     description: 'Fires when a new message containing an @-mention of a user is posted in Google Chat, delivered via a Pub/Sub webhook subscription. Optionally narrow it to mentions of one specific space member; otherwise it fires on any user mention in the watched space.',
   },
   props: {
+    notice: triggerLimitsNotice,
     projectId: projectsDropdown(['auth']),
     spaceId: spacesDropdown({refreshers: ['auth']}),
     spaceMemberId: spacesMembersDropdown(['auth', 'spaceId']),
   },
+  propertyGroups: [
+    {
+      key: 'project',
+      display: 'section',
+      label: 'Google Cloud',
+      icon: 'sliders',
+      props: ['notice', 'projectId'],
+    },
+    {
+      key: 'watch',
+      display: 'section',
+      label: 'What to watch',
+      icon: 'filter',
+      props: ['spaceId', 'spaceMemberId'],
+    },
+  ],
   sampleData: {},
   type: TriggerStrategy.WEBHOOK,
   async onEnable({ auth, propsValue, webhookUrl, store }) {
