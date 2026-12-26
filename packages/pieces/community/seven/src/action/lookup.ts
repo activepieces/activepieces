@@ -8,7 +8,7 @@ export const lookup = createAction({
   name: 'lookup',
   classification: 'READ',
   displayName: 'Lookup Phone Numbers',
-  description: 'Get information about CNAM, HLR, MNP, RCS capabilities and Number formats.',
+  description: 'Checks numbers for caller name, carrier, porting, format or RCS support.',
   audience: 'both',
   aiMetadata: {
     description: 'Looks up information about one or more phone numbers via the seven gateway. The lookup type selects what is returned — CNAM (caller name), HLR (network/status), MNP (number portability), RCS capability, or number format validation. Use to validate or enrich phone numbers before messaging. Read-only and idempotent.',
@@ -18,18 +18,19 @@ export const lookup = createAction({
     type: Property.StaticDropdown<string, true>({
       options: {
         options: [
-          {label: 'CNAM', value: 'cnam'},
-          {label: 'HLR', value: 'hlr'},
-          {label: 'Format', value: 'format'},
-          {label: 'MNP', value: 'mnp'},
-          {label: 'RCS capabilities', value: 'rcs'}
+          {label: 'Caller Name (CNAM)', value: 'cnam'},
+          {label: 'Network Status (HLR)', value: 'hlr'},
+          {label: 'Number Format', value: 'format'},
+          {label: 'Number Portability (MNP)', value: 'mnp'},
+          {label: 'RCS Capabilities', value: 'rcs'}
         ]
       },
-      displayName: 'Type',
+      displayName: 'Lookup Type',
+      description: 'What to find out about each number.',
       required: true
     }),
     numbers: Property.Array({
-      description: 'The phone numbers to look up.',
+      description: 'Numbers in international format. HLR takes up to 10 at a time.',
       displayName: 'Numbers',
       required: true
     }),

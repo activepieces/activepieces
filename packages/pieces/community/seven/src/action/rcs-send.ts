@@ -8,36 +8,38 @@ export const sendRcsAction = createAction({
   name: 'send-rcs',
   classification: 'WRITE',
   displayName: 'Send RCS',
-  description: 'Sends a Rich Communication Services message.',
+  description: 'Sends a rich (RCS) message, with an optional fallback channel.',
   audience: 'both',
   aiMetadata: {
     description: 'Sends a Rich Communication Services (RCS) message via the seven gateway to a single recipient phone number, optionally falling back to SMS or webview if RCS is unavailable. Use when sending a rich messaging payload rather than plain SMS; supports scheduled dispatch (delay), TTL, and performance tracking. Each call dispatches a new message, so it is not idempotent.',
     idempotent: false,
   },
+  propertyGroups: [
+    { key: 'numbers', display: 'section', label: 'Numbers', icon: 'send', props: ['to', 'from'] },
+    { key: 'message', display: 'section', label: 'Message', icon: 'text', props: ['text', 'fallback'] },
+  ],
   props: {
     to: Property.ShortText({
       displayName: 'To',
-      description: 'Recipient phone number for the RCS message (e.g., 49176123456789).',
-      required: true
-    }),
-    text: Property.LongText({
-      displayName: 'Message Body',
-      description: 'The body of the message to send.',
+      description: 'A phone number, or a seven contact or group name.',
+      placeholder: '+49176123456789',
+      width: 'half',
       required: true
     }),
     from: Property.ShortText({
       displayName: 'From',
-      description: 'The unique ID of your RCS agent. If not specified, the first RCS-capable sender will be used.',
+      description: 'Your RCS agent ID. Empty: your first RCS sender.',
+      width: 'half',
       required: false
     }),
-    delay: Property.DateTime({
-      displayName: 'Delay',
-      description: 'Date/time for delayed dispatch. Format: yyyy-mm-dd hh:ii or Unix timestamp.',
-      required: false
+    text: Property.LongText({
+      displayName: 'Message',
+      placeholder: 'Your order has shipped!',
+      required: true
     }),
     fallback: Property.StaticDropdown({
       displayName: 'Fallback',
-      description: 'Alternative channel if RCS is not available. If not specified, fallback is disabled.',
+      description: 'Sent instead when the recipient cannot get RCS. Empty: none.',
       required: false,
       options: {
         options: [
@@ -46,24 +48,34 @@ export const sendRcsAction = createAction({
         ]
       }
     }),
+    delay: Property.DateTime({
+      displayName: 'Send At',
+      description: 'Leave empty to send right away.',
+      advanced: true,
+      required: false
+    }),
     ttl: Property.Number({
-      displayName: 'TTL (Time to Live)',
-      description: 'Validity period of the RCS in minutes. Default is 2880 (48 hours).',
+      displayName: 'Validity',
+      description: 'Minutes to keep trying to deliver. Default: 2880 (48 hours).',
+      advanced: true,
       required: false
     }),
     label: Property.ShortText({
       displayName: 'Label',
-      description: 'Label for statistics tracking. Max 100 characters (a-z, A-Z, 0-9, .-_@).',
+      description: 'Groups messages in your statistics. Up to 100 letters, digits or . - _ @',
+      advanced: true,
       required: false
     }),
     performance_tracking: Property.Checkbox({
-      displayName: 'Performance Tracking',
-      description: 'Activate click and performance tracking for URLs (also enables URL shortener).',
+      displayName: 'Track Link Clicks',
+      description: 'Shortens links in the message and counts their clicks.',
+      advanced: true,
       required: false
     }),
     foreign_id: Property.ShortText({
-      displayName: 'Foreign ID',
-      description: 'Your own ID for this message (used in callbacks). Max 64 characters (a-z, A-Z, 0-9, .-_@).',
+      displayName: 'Reference ID',
+      description: 'Your own ID for delivery callbacks. Up to 64 letters, digits or . - _ @',
+      advanced: true,
       required: false
     }),
   },

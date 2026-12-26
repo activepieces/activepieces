@@ -20,17 +20,18 @@ const triggerNameInStore = 'seven_new_sms_trigger';
 
 export const smsInbound = createTrigger({
   auth: sevenAuth,
-  description: 'Triggers when a new SMS message is received',
+  description: 'Triggers when one of your seven numbers receives an SMS.',
   aiMetadata: {
-    description: 'Fires when an inbound SMS is received at the seven gateway (a mobile-originated sms_mo event), delivering the incoming message. Can optionally be limited to messages from a single sender phone number.',
+    description: 'Fires when an inbound SMS is received at the seven gateway (a mobile-originated sms_mo event), delivering the incoming message. Can optionally be limited to messages sent to one of your seven numbers.',
   },
   displayName: 'New Incoming SMS',
   name: 'new_incoming_sms',
   classification: 'READ',
   props: {
     from: Property.ShortText({
-      displayName: 'Phone Number',
-      description: 'Optionally limit inbound SMS to this particular phone number.',
+      displayName: 'Receiving Number',
+      description: 'Only SMS sent to this seven number, in international format without +.',
+      placeholder: '49176123456789',
       required: false
     })
   },

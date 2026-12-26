@@ -11,10 +11,10 @@ export const seven = createPiece({
   displayName: 'seven',
   description: 'Business Messaging Gateway',
   auth: sevenAuth,
-  minimumSupportedRelease: '0.30.0',
+  minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/seven.jpg',
   categories: [PieceCategory.MARKETING],
-  authors: ['seven-io'],
+  authors: ['seven-io', 'Talaljaber'],
   actions: [sendSmsAction, sendVoiceCallAction, lookup, sendRcsAction],
   triggers: [smsInbound],
 });
