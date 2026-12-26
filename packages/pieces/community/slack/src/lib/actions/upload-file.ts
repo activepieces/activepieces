@@ -59,8 +59,7 @@ export const uploadFile = createAction({
     const { file, title, filename, channel } = context.propsValue;
     const client = new WebClient(token);
     return await client.files.uploadV2({
-      file_uploads: [{ file: file.data, filename: filename || file.filename }],
-      title: title,
+      file_uploads: [{ file: file.data, filename: filename || file.filename, title: title || undefined }],
       channel_id: channel,
     });
   },
