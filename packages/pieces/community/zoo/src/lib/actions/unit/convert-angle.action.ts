@@ -1,6 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { zooAuth } from '../../auth'
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
+import { unitConversion } from '../../common/unit-conversion';
 
 export const convertAngleAction = createAction({
   name: 'convert_angle',
@@ -8,9 +8,10 @@ export const convertAngleAction = createAction({
   displayName: 'Convert Angle',
   description: 'Convert angle measurements between different units',
   audience: 'both',
-  aiMetadata: { description: 'Convert a single angle value between degrees, radians, and gradians. Use only for angles; other quantities have their own dedicated convert actions. Read-only calculation that returns the same result for the same inputs.', idempotent: true },
+  aiMetadata: { description: 'Convert a single angle value between degrees and radians. Use only for angles; other quantities have their own dedicated convert actions. Read-only calculation that returns the same result for the same inputs.', idempotent: true },
   auth: zooAuth,
   // category: 'Unit Conversion',
+  propertyGroups: [{ key: 'conversion', display: 'section', label: 'Conversion', icon: 'sliders', props: ['value', 'inputUnit', 'outputUnit'] }],
   props: {
     value: Property.Number({
       displayName: 'Value',
@@ -20,37 +21,33 @@ export const convertAngleAction = createAction({
     inputUnit: Property.StaticDropdown({
       displayName: 'Input Unit',
       required: true,
+      width: 'half',
       options: {
         options: [
           { label: 'Degrees', value: 'deg' },
           { label: 'Radians', value: 'rad' },
-          { label: 'Gradians', value: 'grad' },
         ],
       },
     }),
     outputUnit: Property.StaticDropdown({
       displayName: 'Output Unit',
       required: true,
+      width: 'half',
       options: {
         options: [
           { label: 'Degrees', value: 'deg' },
           { label: 'Radians', value: 'rad' },
-          { label: 'Gradians', value: 'grad' },
         ],
       },
     }),
   },
   async run({ auth, propsValue }) {
-    const response = await httpClient.sendRequest({
-      method: HttpMethod.GET,
-      url: `https://api.zoo.dev/unit/conversion/angle/${propsValue.inputUnit}/${propsValue.outputUnit}`,
-      headers: {
-        Authorization: `Bearer ${auth.secret_text}`,
-      },
-      queryParams: {
-        value: propsValue.value.toString(),
-      },
+    return unitConversion.convert({
+      token: auth.secret_text,
+      quantity: 'angle',
+      value: propsValue.value,
+      inputUnit: propsValue.inputUnit,
+      outputUnit: propsValue.outputUnit,
     });
-    return response.body;
   },
 });

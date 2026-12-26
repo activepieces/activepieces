@@ -1,6 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { zooAuth } from '../../auth'
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
+import { unitConversion } from '../../common/unit-conversion';
 
 export const convertTemperatureAction = createAction({
   name: 'convert_temperature',
@@ -8,9 +8,10 @@ export const convertTemperatureAction = createAction({
   displayName: 'Convert Temperature',
   description: 'Convert temperature measurements between different units',
   audience: 'both',
-  aiMetadata: { description: 'Convert a single temperature value between Celsius, Fahrenheit, and Kelvin. Pick this only for temperature; other quantities (mass, length, energy, etc.) have their own dedicated convert actions. Read-only calculation that returns the same result for the same inputs.', idempotent: true },
+  aiMetadata: { description: 'Convert a single temperature value between Celsius, Fahrenheit, Kelvin, and Rankine. Pick this only for temperature; other quantities (mass, length, energy, etc.) have their own dedicated convert actions. Read-only calculation that returns the same result for the same inputs.', idempotent: true },
   auth: zooAuth,
   // category: 'Unit Conversion',
+  propertyGroups: [{ key: 'conversion', display: 'section', label: 'Conversion', icon: 'sliders', props: ['value', 'inputUnit', 'outputUnit'] }],
   props: {
     value: Property.Number({
       displayName: 'Value',
@@ -20,37 +21,37 @@ export const convertTemperatureAction = createAction({
     inputUnit: Property.StaticDropdown({
       displayName: 'Input Unit',
       required: true,
+      width: 'half',
       options: {
         options: [
           { label: 'Celsius', value: 'C' },
           { label: 'Fahrenheit', value: 'F' },
           { label: 'Kelvin', value: 'K' },
+          { label: 'Rankine', value: 'rankine' },
         ],
       },
     }),
     outputUnit: Property.StaticDropdown({
       displayName: 'Output Unit',
       required: true,
+      width: 'half',
       options: {
         options: [
           { label: 'Celsius', value: 'C' },
           { label: 'Fahrenheit', value: 'F' },
           { label: 'Kelvin', value: 'K' },
+          { label: 'Rankine', value: 'rankine' },
         ],
       },
     }),
   },
   async run({ auth, propsValue }) {
-    const response = await httpClient.sendRequest({
-      method: HttpMethod.GET,
-      url: `https://api.zoo.dev/unit/conversion/temperature/${propsValue.inputUnit}/${propsValue.outputUnit}`,
-      headers: {
-        Authorization: `Bearer ${auth.secret_text}`,
-      },
-      queryParams: {
-        value: propsValue.value.toString(),
-      },
+    return unitConversion.convert({
+      token: auth.secret_text,
+      quantity: 'temperature',
+      value: propsValue.value,
+      inputUnit: propsValue.inputUnit,
+      outputUnit: propsValue.outputUnit,
     });
-    return response.body;
   },
 });

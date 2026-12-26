@@ -1,6 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { zooAuth } from '../../auth'
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
+import { unitConversion } from '../../common/unit-conversion';
 
 export const convertTorqueAction = createAction({
   name: 'convert_torque',
@@ -8,9 +8,10 @@ export const convertTorqueAction = createAction({
   displayName: 'Convert Torque',
   description: 'Convert torque measurements between different units',
   audience: 'both',
-  aiMetadata: { description: 'Convert a single torque value between newton-meter, pound-foot, and kilogram-force-meter. Use only for torque; other quantities have their own dedicated convert actions. Read-only calculation that returns the same result for the same inputs.', idempotent: true },
+  aiMetadata: { description: 'Convert a single torque value between newton-meter and pound-foot. Use only for torque; other quantities have their own dedicated convert actions. Read-only calculation that returns the same result for the same inputs.', idempotent: true },
   auth: zooAuth,
   // category: 'Unit Conversion',
+  propertyGroups: [{ key: 'conversion', display: 'section', label: 'Conversion', icon: 'sliders', props: ['value', 'inputUnit', 'outputUnit'] }],
   props: {
     value: Property.Number({
       displayName: 'Value',
@@ -20,37 +21,33 @@ export const convertTorqueAction = createAction({
     inputUnit: Property.StaticDropdown({
       displayName: 'Input Unit',
       required: true,
+      width: 'half',
       options: {
         options: [
           { label: 'Newton Meter', value: 'Nm' },
           { label: 'Pound Foot', value: 'lbft' },
-          { label: 'Kilogram Force Meter', value: 'kgfm' },
         ],
       },
     }),
     outputUnit: Property.StaticDropdown({
       displayName: 'Output Unit',
       required: true,
+      width: 'half',
       options: {
         options: [
           { label: 'Newton Meter', value: 'Nm' },
           { label: 'Pound Foot', value: 'lbft' },
-          { label: 'Kilogram Force Meter', value: 'kgfm' },
         ],
       },
     }),
   },
   async run({ auth, propsValue }) {
-    const response = await httpClient.sendRequest({
-      method: HttpMethod.GET,
-      url: `https://api.zoo.dev/unit/conversion/torque/${propsValue.inputUnit}/${propsValue.outputUnit}`,
-      headers: {
-        Authorization: `Bearer ${auth.secret_text}`,
-      },
-      queryParams: {
-        value: propsValue.value.toString(),
-      },
+    return unitConversion.convert({
+      token: auth.secret_text,
+      quantity: 'torque',
+      value: propsValue.value,
+      inputUnit: propsValue.inputUnit,
+      outputUnit: propsValue.outputUnit,
     });
-    return response.body;
   },
 });
