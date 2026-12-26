@@ -107,6 +107,11 @@ export const close = createPiece({
     createCustomApiCallAction({
       baseUrl: () => CLOSE_API_URL,
       auth: closeAuth,
+      props: {
+        url: {
+          placeholder: '/lead/',
+        },
+      },
       authMapping: async (auth, propsValue) => {
         const urlProp = propsValue['url'];
         const url = closeClient.isRecord(urlProp) && typeof urlProp['url'] === 'string' ? urlProp['url'].trim() : '';

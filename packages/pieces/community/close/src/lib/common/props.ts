@@ -92,10 +92,12 @@ export const customFields = (objectType: string) =>
 		},
 	});
 
-export const statusId = (objectType: string, required = false) =>
+export const statusId = ({ objectType, required = false, description, width }: StatusIdParams) =>
 	Property.Dropdown({
 		auth: closeAuth,
 		displayName: 'Status',
+		description,
+		width,
 		refreshers: [],
 		required,
 		options: async ({ auth }) => {
@@ -134,10 +136,11 @@ export const statusId = (objectType: string, required = false) =>
 		},
 	});
 
-export const leadId = (required = false) =>
+export const leadId = ({ required = false, description }: OptionalIdParams = {}) =>
 	Property.Dropdown({
 		auth: closeAuth,
 		displayName: 'Lead',
+		description,
 		required,
 		refreshers: ['auth'],
 		options: async ({ auth }) => {
@@ -145,7 +148,7 @@ export const leadId = (required = false) =>
 				return {
 					disabled: true,
 					options: [],
-					placeholder: 'Please authenticate first.',
+					placeholder: 'Please connect your account first.',
 				};
 			}
 			try {
@@ -175,10 +178,11 @@ export const leadId = (required = false) =>
 		},
 	});
 
-export const userId = (required = false) =>
+export const userId = ({ required = false, description }: OptionalIdParams = {}) =>
 	Property.Dropdown({
 		auth: closeAuth,
-		displayName: 'User',
+		displayName: 'Owner',
+		description,
 		required,
 		refreshers: ['auth'],
 		options: async ({ auth }) => {
@@ -186,7 +190,7 @@ export const userId = (required = false) =>
 				return {
 					disabled: true,
 					options: [],
-					placeholder: 'Please authenticate first.',
+					placeholder: 'Please connect your account first.',
 				};
 			}
 			try {
@@ -215,3 +219,15 @@ export const userId = (required = false) =>
 			}
 		},
 	});
+
+type StatusIdParams = {
+	objectType: string;
+	required?: boolean;
+	description?: string;
+	width?: 'half' | 'full';
+};
+
+type OptionalIdParams = {
+	required?: boolean;
+	description?: string;
+};

@@ -6,7 +6,7 @@ import { closeCreatedTriggerHooks } from './helpers';
 export const newLeadAdded = createTrigger({
 	auth: closeAuth,
 	name: 'new_lead_created',
-	displayName: 'New Lead Created',
+	displayName: 'New Lead',
 	description: 'Triggers when a new lead is created.',
 	aiMetadata: { description: 'Fires when a new lead (company/account) is created in Close CRM, via a registered webhook on the lead-created event. Emits the full lead record. Use to start a flow whenever a prospect or account enters the CRM. Close retries failed deliveries for up to 72 hours; repeated deliveries of the same event are ignored.' },
 	classification: 'READ',

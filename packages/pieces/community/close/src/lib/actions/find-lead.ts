@@ -10,37 +10,49 @@ export const findLead = createAction({
 	name: 'find_lead',
 	classification: 'SEARCH',
 	displayName: 'Find Lead',
-	description: 'Search for leads with advanced filtering options',
+	description: 'Finds leads by name, contact email or status.',
 	audience: 'human',
 	aiMetadata: {
 		description: 'Searches leads in Close CRM and returns all matching records (auto-paginated). The search type selects which field to match on — lead name, a related contact email, or status label — and the match mode controls how the query string is compared. Use to look up leads by a known attribute before creating or updating related records. Read-only and idempotent. Requires a search query value.',
 		idempotent: true,
 	},
 	outputSchema: closeOutputSchemas.raw.leadSearch,
+	propertyGroups: [
+		{
+			key: 'search',
+			display: 'section',
+			label: 'Search',
+			icon: 'filter',
+			props: ['search_type', 'search_query', 'match_type'],
+		},
+	],
 	props: {
 		search_type: Property.StaticDropdown({
-			displayName: 'Search Type',
+			displayName: 'Search By',
 			required: true,
+			display: 'cards',
 			options: {
 				options: [
-					{ label: 'By Name', value: 'name' },
-					{ label: 'By Contact Email', value: 'contact_email' },
-					{ label: 'By Status', value: 'status' },
+					{ label: 'Name', value: 'name', description: "Lead's name", icon: 'tag' },
+					{ label: 'Contact Email', value: 'contact_email', description: 'Any contact', icon: 'inbox' },
+					{ label: 'Status', value: 'status', description: 'Status label', icon: 'filter' },
 				],
 			},
 		}),
 		search_query: Property.ShortText({
-			displayName: 'Search Query',
+			displayName: 'Search For',
+			description: 'The name, email or status label to look for.',
+			placeholder: 'Acme Inc.',
 			required: true,
 		}),
 		match_type: Property.StaticDropdown({
 			displayName: 'Match Type',
+			description: 'Used for name and status searches.',
 			required: false,
 			options: {
 				options: [
 					{ label: 'All Words (any order)', value: 'contains' },
 					{ label: 'Exact Phrase', value: 'exact' },
-					
 				],
 			},
 			defaultValue: 'contains',
