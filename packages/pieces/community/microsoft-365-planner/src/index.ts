@@ -1,9 +1,9 @@
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { createPiece } from '@activepieces/pieces-framework';
 import { microsoft365PlannerAiActions } from './lib/actions/ai';
 import { createBucketAction } from './lib/actions/create-bucket';
 import { createPlanAction } from './lib/actions/create-plan';
 import { createTaskAction } from './lib/actions/create-task';
+import { microsoft365PlannerCustomApiCall } from './lib/actions/custom-api-call';
 import { deleteBucketAction } from './lib/actions/delete-bucket';
 import { deleteTaskAction } from './lib/actions/delete-task';
 import { findAPlanAction } from './lib/actions/find-a-plan';
@@ -13,7 +13,6 @@ import { updateBucketAction } from './lib/actions/update-bucket';
 import { updatePlanAction } from './lib/actions/update-plan';
 import { updateTaskAction } from './lib/actions/update-task';
 import { microsoft365PlannerAuth } from './lib/auth';
-import { microsoft365PlannerClient } from './lib/common/client';
 import { newPlanCreatedTrigger } from './lib/triggers/new-plan-created';
 import { newTaskAssignedToUserTrigger } from './lib/triggers/new-task-assigned-to-user';
 import { newTaskCreatedTrigger } from './lib/triggers/new-task-created';
@@ -25,7 +24,7 @@ export const microsoft365Planner = createPiece({
   auth: microsoft365PlannerAuth,
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/microsoft-365-planner.png',
-  authors: ['LuizDMM', 'sanket-a11y'],
+  authors: ['LuizDMM', 'sanket-a11y', 'Talaljaber'],
   actions: [
     createPlanAction,
     createBucketAction,
@@ -39,14 +38,7 @@ export const microsoft365Planner = createPiece({
     getABucketAction,
     findTaskAction,
     ...microsoft365PlannerAiActions,
-    createCustomApiCallAction({
-      auth: microsoft365PlannerAuth,
-      baseUrl: (auth) =>
-        auth ? `${microsoft365PlannerClient.baseUrl({ auth })}/v1.0/` : '',
-      authMapping: async (auth) => ({
-        Authorization: `Bearer ${auth.access_token}`,
-      }),
-    }),
+    microsoft365PlannerCustomApiCall,
   ],
   triggers: [
     newPlanCreatedTrigger,

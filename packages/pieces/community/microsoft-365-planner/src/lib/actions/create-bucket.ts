@@ -10,7 +10,7 @@ export const createBucketAction = createAction({
   outputSchema: microsoft365PlannerBucketOutputSchema,
   classification: 'WRITE',
   displayName: 'Create Bucket',
-  description: 'Create a bucket (category) under a plan.',
+  description: 'Create a bucket to group tasks in a plan.',
   audience: 'human',
   aiMetadata: {
     description: 'Creates a new bucket (a column/category for grouping tasks) under an existing Planner plan, identified by plan ID. Use to organize tasks within a plan. Each call adds another bucket, so it is not idempotent.',
@@ -20,7 +20,8 @@ export const createBucketAction = createAction({
     planId: microsoft365PlannerProps.planId({ required: true }),
     name: Property.ShortText({
       displayName: 'Bucket Name',
-      description: 'The name of the bucket to be created',
+      description: 'Shown as the column heading in Planner.',
+      placeholder: 'In Review',
       required: true,
     }),
     orderHint: microsoft365PlannerProps.orderHint({ required: false }),

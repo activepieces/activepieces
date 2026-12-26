@@ -231,6 +231,28 @@ async function listAllTasks({
   });
 }
 
+async function listAllUnifiedGroups({
+  auth,
+}: {
+  auth: Microsoft365PlannerAuthValue;
+}): Promise<Group[]> {
+  return await listAllPages<Group>({
+    auth,
+    path: "/groups?$filter=groupTypes/any(c:c eq 'Unified')&$select=id,displayName&$top=999",
+  });
+}
+
+async function listAllUsers({
+  auth,
+}: {
+  auth: Microsoft365PlannerAuthValue;
+}): Promise<User[]> {
+  return await listAllPages<User>({
+    auth,
+    path: '/users?$select=id,displayName,userPrincipalName&$top=999',
+  });
+}
+
 async function listGroupPlans({
   auth,
   groupId,
@@ -589,6 +611,8 @@ export const microsoft365PlannerApi = {
   listGroupMembers,
   listPlans,
   listAllPlans,
+  listAllUnifiedGroups,
+  listAllUsers,
   listGroupPlans,
   getPlan,
   createPlan,
