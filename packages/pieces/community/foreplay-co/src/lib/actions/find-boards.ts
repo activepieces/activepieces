@@ -10,7 +10,7 @@ const findBoards = createAction({
   name: 'findBoards',
   classification: 'SEARCH',
   displayName: 'Find Boards',
-  description: 'Get the boards of your Foreplay account. Leave Limit empty to get all boards.',
+  description: 'List the boards in your Foreplay account.',
   audience: 'human',
   aiMetadata: {
     description: 'List the boards of the Foreplay account; with no limit it returns every board. Returns raw board objects (id, name, description). Costs 1 credit per call.',
@@ -18,9 +18,12 @@ const findBoards = createAction({
   },
   outputSchema: foreplayOutputSchemas.rawBoards,
   props: {
-    offset: Property.Number({ displayName: 'Offset', description: 'Boards to skip (only used when Limit is set).', required: false }),
-    limit: Property.Number({ displayName: 'Limit', description: 'Boards per request. Leave empty for all boards.', required: false }),
+    limit: Property.Number({ displayName: 'Limit', description: 'Boards to return. Empty: all boards.', required: false, width: 'half' }),
+    offset: Property.Number({ displayName: 'Offset', description: 'Boards to skip. Needs a Limit.', required: false, width: 'half' }),
   },
+  propertyGroups: [
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit', 'offset'] },
+  ],
   async run({ auth, propsValue }) {
     const limit = foreplayProps.parseInteger({ value: propsValue.limit, label: 'Limit', min: 1, max: 10_000 });
     const offset = foreplayProps.parseInteger({ value: propsValue.offset, label: 'Offset', min: 0, max: Number.MAX_SAFE_INTEGER });

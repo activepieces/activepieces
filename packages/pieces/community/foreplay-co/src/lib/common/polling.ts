@@ -1,4 +1,4 @@
-import { Property, Store } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, Store } from '@activepieces/pieces-framework';
 import { ForeplayAuthInput, foreplayClient, ForeplayQuery } from './client';
 import { foreplayMappers } from './mappers';
 import { foreplayProps } from './props';
@@ -18,8 +18,9 @@ function idOf(raw: unknown): string | null {
 
 function legacyPollingIntervalProp() {
   return Property.Number({
-    displayName: 'Polling Interval (minutes)',
-    description: 'No longer used; Activepieces sets the polling schedule.',
+    displayName: 'Polling Interval',
+    description: 'No longer used. Activepieces sets the polling schedule.',
+    advanced: true,
     required: false,
     defaultValue: 5,
   });
@@ -28,9 +29,16 @@ function legacyPollingIntervalProp() {
 function pageSizeProp() {
   return Property.Number({
     displayName: 'Ads Checked per Poll',
-    description: `How many of the newest ads to check per page (1 to 50, default 10). Foreplay charges 1 credit per ad returned. A quiet poll costs one page; if a whole page is new, the trigger reads further pages until it reaches an ad it has already seen, up to ${MAX_POLL_PAGES} pages per poll (worst case ${MAX_POLL_PAGES} × this many credits), and carries on from where it stopped on the next poll so no ad is skipped.`,
+    description: 'Ads read per page, 1 to 50.',
     required: false,
     defaultValue: 10,
+  });
+}
+
+function creditNotice() {
+  return Property.MarkDown({
+    value: `Foreplay charges 1 credit per ad checked. A quiet poll checks one page; a burst of new ads can read up to ${MAX_POLL_PAGES} pages.`,
+    variant: MarkdownVariant.INFO,
   });
 }
 
@@ -206,6 +214,7 @@ type FetchAds = (params: { limit: number | undefined; cursor: string | undefined
 const foreplayPolling = {
   pageSizeProp,
   legacyPollingIntervalProp,
+  creditNotice,
   pageSizeOf,
   seed,
   pollNewAds,

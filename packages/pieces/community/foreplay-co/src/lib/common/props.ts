@@ -234,16 +234,16 @@ function humanAdFilterProps({ withDates = true }: { withDates?: boolean } = {}) 
   return {
     ...(withDates
       ? {
-          start_date: Property.DateTime({ displayName: 'Start Date', description: 'Only ads from this date (inclusive).', required: false }),
-          end_date: Property.DateTime({ displayName: 'End Date', description: 'Only ads up to this date (inclusive).', required: false }),
+          start_date: Property.DateTime({ displayName: 'Start Date', description: 'Only ads from this date on.', width: 'half', required: false }),
+          end_date: Property.DateTime({ displayName: 'End Date', description: 'Only ads up to this date.', width: 'half', required: false }),
         }
       : {}),
-    live: Property.StaticDropdown({ displayName: 'Live Status', description: 'Filter by whether the ad is running now.', required: false, options: { options: [{ label: 'Active Only', value: 'true' }, { label: 'Inactive Only', value: 'false' }] } }),
-    display_format: Property.StaticMultiSelectDropdown({ displayName: 'Display Format', description: 'Filter by one or more display formats.', required: false, options: { options: options(DISPLAY_FORMATS) } }),
-    publisher_platform: Property.StaticMultiSelectDropdown({ displayName: 'Publisher Platform', description: 'Filter by one or more publisher platforms.', required: false, options: { options: options(PUBLISHER_PLATFORMS) } }),
-    niches: Property.StaticMultiSelectDropdown({ displayName: 'Niches', description: 'Filter by one or more niches.', required: false, options: { options: HUMAN_NICHE_OPTIONS } }),
-    market_target: Property.StaticMultiSelectDropdown({ displayName: 'Market Target', description: 'Filter by market target.', required: false, options: { options: [{ label: 'B2B (Business-to-Business)', value: 'b2b' }, { label: 'B2C (Business-to-Consumer)', value: 'b2c' }] } }),
-    languages: Property.StaticMultiSelectDropdown({ displayName: 'Languages', description: 'Filter by ad language.', required: false, options: { options: HUMAN_LANGUAGE_OPTIONS } }),
+    live: Property.StaticDropdown({ displayName: 'Live Status', description: 'Empty: active and inactive ads.', required: false, options: { options: [{ label: 'Active Only', value: 'true' }, { label: 'Inactive Only', value: 'false' }] } }),
+    display_format: Property.StaticMultiSelectDropdown({ displayName: 'Display Format', description: 'Empty: all formats.', required: false, options: { options: options(DISPLAY_FORMATS) } }),
+    publisher_platform: Property.StaticMultiSelectDropdown({ displayName: 'Publisher Platform', description: 'Empty: all platforms.', required: false, options: { options: options(PUBLISHER_PLATFORMS) } }),
+    niches: Property.StaticMultiSelectDropdown({ displayName: 'Niches', description: 'Empty: all niches.', required: false, options: { options: HUMAN_NICHE_OPTIONS } }),
+    market_target: Property.StaticMultiSelectDropdown({ displayName: 'Market Target', description: 'Empty: B2B and B2C.', required: false, options: { options: [{ label: 'B2B (Business-to-Business)', value: 'b2b' }, { label: 'B2C (Business-to-Consumer)', value: 'b2c' }] } }),
+    languages: Property.StaticMultiSelectDropdown({ displayName: 'Languages', description: 'Empty: all languages.', required: false, options: { options: HUMAN_LANGUAGE_OPTIONS } }),
   };
 }
 
@@ -262,6 +262,10 @@ function humanAdFilterInput(props: Record<string, unknown>): AdFilterInput {
 
 function sortOrderProp({ allowed = SORT_ORDERS }: { allowed?: string[] } = {}) {
   return Property.StaticDropdown({ displayName: 'Order', description: `${allowed.join(', ')}. Default ${allowed[0]}.`, required: false, options: { options: options(allowed) } });
+}
+
+function humanSortOrderProp({ width }: { width?: 'half' } = {}) {
+  return Property.StaticDropdown({ displayName: 'Order', description: 'Empty: newest first.', required: false, ...(width ? { width } : {}), options: { options: options(SORT_ORDERS) } });
 }
 
 type AdFilterInput = {
@@ -303,6 +307,7 @@ const foreplayProps = {
   humanAdFilterProps,
   humanAdFilterInput,
   sortOrderProp,
+  humanSortOrderProp,
 };
 
 export { foreplayProps };
