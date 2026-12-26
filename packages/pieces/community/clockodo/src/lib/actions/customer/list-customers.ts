@@ -14,21 +14,31 @@ export default createAction({
   audience: 'both',
   outputSchema: clockodoOutputSchemas.customers,
   aiMetadata: { description: 'List Clockodo customers, optionally filtered by active status. Read-only and repeatable. Use to discover customers or resolve a customer ID by name before another call; supply a page number to read one page at a time, or omit it to retrieve all matching customers.', idempotent: true },
+  propertyGroups: [
+    {
+      key: 'filters',
+      display: 'section',
+      label: 'Filters',
+      icon: 'filter',
+      props: ['active_filter', 'active_filter_status'],
+    },
+  ],
   props: {
     active_filter: Property.Checkbox({
-      displayName: 'Active Filter',
-      description: 'Tick to list only active customers; leave unticked to list active and inactive customers (use Active Filter Status = No for inactive only).',
+      displayName: 'Only Active',
+      description: 'Untick to include inactive customers.',
       required: false,
       defaultValue: true,
     }),
     active_filter_status: clockodoCommon.keepYesNo({
       displayName: 'Active Filter Status',
-      description: 'Yes lists only active customers, No only inactive customers; overrides the checkbox above. Keep or empty follows the checkbox.',
+      description: 'Yes or No overrides Only Active. No lists only inactive customers.',
     }),
     page: Property.Number({
       displayName: 'Page',
-      description: 'Reads only the specified page',
+      description: 'Reads only this page. Empty reads every page.',
       required: false,
+      advanced: true,
     }),
   },
   async run({ auth, propsValue }) {

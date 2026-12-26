@@ -13,45 +13,69 @@ export default createAction({
   audience: 'human',
   outputSchema: clockodoOutputSchemas.user,
   aiMetadata: { description: 'Update an existing Clockodo user identified by their numeric user ID, changing only the fields you supply (name, email, role, team, language, wage type, absence/customer permissions, active flag). Idempotent: re-sending the same values leaves the user unchanged. Requires a user ID; use Create User to add a new one.', idempotent: true },
+  propertyGroups: [
+    {
+      key: 'target',
+      display: 'section',
+      label: 'User to update',
+      icon: 'user',
+      props: ['user_id'],
+    },
+    {
+      key: 'changes',
+      display: 'section',
+      label: 'Changes',
+      icon: 'sliders',
+      props: ['update_info', 'name', 'email', 'role', 'number', 'wage_type', 'active_status', 'team_id', 'team_status', 'language'],
+    },
+    {
+      key: 'permissions',
+      display: 'section',
+      label: 'Permissions',
+      icon: 'sliders',
+      props: ['can_generally_see_absences_status', 'can_generally_manage_absences_status', 'can_add_customers_status'],
+    },
+  ],
   props: {
+    update_info: clockodoCommon.updateInfo(),
     user_id: clockodoCommon.user_id(true, null),
     name: Property.ShortText({
       displayName: 'Name',
-      description: 'The name as shown in Clockodo.',
       placeholder: 'e.g. Jane Doe',
       required: false,
+      width: 'half',
     }),
     email: Property.ShortText({
-      displayName: 'E-Mail',
-      description: 'E-mail address of the user.',
-      placeholder: 'e.g. jane@example.com',
+      displayName: 'Email',
+      placeholder: 'jane@example.com',
       required: false,
+      width: 'half',
     }),
     role: Property.ShortText({
       displayName: 'Role',
-      description: 'worker or owner (Clockodo\'s API roles; finer rights come from access groups set in Clockodo).',
+      description: 'Enter worker or owner. Finer rights are set in Clockodo.',
       placeholder: 'worker',
       required: false,
     }),
     number: Property.ShortText({
       displayName: 'Number',
-      description: 'Optional reference number of your own.',
+      description: 'Your own reference number.',
       placeholder: 'e.g. E-042',
       required: false,
+      width: 'half',
     }),
-    active: Property.Checkbox({
+    active: clockodoCommon.legacyCheckbox({
       displayName: 'Active',
-      description: 'Tick to set to yes. Leaving it unticked changes nothing — use Active Status to set no.',
-      required: false,
+      statusName: 'Active Status',
     }),
     active_status: clockodoCommon.keepYesNo({
       displayName: 'Active Status',
-      description: 'Yes or No overrides the checkbox above. Keep or empty follows the checkbox: ticked sets yes, unticked leaves it unchanged.',
+      description: 'No deactivates the user.',
     }),
     team_id: clockodoCommon.team_id(false),
     team_status: Property.StaticDropdown<string, false>({
       displayName: 'Team Status',
-      description: 'Choose Remove from team to take the user out of their team. Keep or empty uses the Team field above.',
+      description: 'Remove from team overrides Team.',
       required: false,
       options: {
         options: [
@@ -63,7 +87,6 @@ export default createAction({
     language: clockodoCommon.language(false),
     wage_type: Property.StaticDropdown({
       displayName: 'Wage Type',
-      description: 'How the user is paid.',
       required: false,
       options: {
         options: [
@@ -71,33 +94,30 @@ export default createAction({
           { label: 'Hourly wage', value: 2 },
         ],
       },
+      width: 'half',
     }),
-    can_generally_see_absences: Property.Checkbox({
+    can_generally_see_absences: clockodoCommon.legacyCheckbox({
       displayName: 'Can See Absences',
-      description: 'Tick to set to yes. Leaving it unticked changes nothing — use Can See Absences Status to set no. Clockodo may grant this through the user\'s access group (e.g. Worker); then it can\'t be turned off per user — change the access group in Clockodo instead.',
-      required: false,
+      statusName: 'Can See Absences Status',
     }),
     can_generally_see_absences_status: clockodoCommon.keepYesNo({
       displayName: 'Can See Absences Status',
-      description: 'Yes or No overrides the checkbox above. Keep or empty follows the checkbox: ticked sets yes, unticked leaves it unchanged. Clockodo may grant this through the user\'s access group (e.g. Worker); then it can\'t be turned off per user — change the access group in Clockodo instead.',
+      description: 'Absences of all users. No is ignored if their access group allows it.',
     }),
-    can_generally_manage_absences: Property.Checkbox({
+    can_generally_manage_absences: clockodoCommon.legacyCheckbox({
       displayName: 'Can Manage Absences',
-      description: 'Tick to set to yes. Leaving it unticked changes nothing — use Can Manage Absences Status to set no.',
-      required: false,
+      statusName: 'Can Manage Absences Status',
     }),
     can_generally_manage_absences_status: clockodoCommon.keepYesNo({
       displayName: 'Can Manage Absences Status',
-      description: 'Yes or No overrides the checkbox above. Keep or empty follows the checkbox: ticked sets yes, unticked leaves it unchanged.',
+      description: 'Absences of all users.',
     }),
-    can_add_customers: Property.Checkbox({
+    can_add_customers: clockodoCommon.legacyCheckbox({
       displayName: 'Can Add Customers',
-      description: 'Tick to set to yes. Leaving it unticked changes nothing — use Can Add Customers Status to set no.',
-      required: false,
+      statusName: 'Can Add Customers Status',
     }),
     can_add_customers_status: clockodoCommon.keepYesNo({
       displayName: 'Can Add Customers Status',
-      description: 'Yes or No overrides the checkbox above. Keep or empty follows the checkbox: ticked sets yes, unticked leaves it unchanged.',
     }),
   },
   async run({ auth, propsValue }) {

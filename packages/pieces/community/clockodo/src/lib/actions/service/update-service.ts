@@ -13,32 +13,49 @@ export default createAction({
   audience: 'human',
   outputSchema: clockodoOutputSchemas.service,
   aiMetadata: { description: 'Update an existing Clockodo service identified by its numeric service ID, changing only the fields you supply (name, number, active flag, note). Idempotent: re-sending the same values leaves the service unchanged. Requires a service ID; use Create Service to add a new one.', idempotent: true },
+  propertyGroups: [
+    {
+      key: 'target',
+      display: 'section',
+      label: 'Service to update',
+      icon: 'tag',
+      props: ['service_id'],
+    },
+    {
+      key: 'changes',
+      display: 'section',
+      label: 'Changes',
+      icon: 'sliders',
+      props: ['update_info', 'name', 'number', 'active_status', 'note'],
+    },
+  ],
   props: {
+    update_info: clockodoCommon.updateInfo(),
     service_id: clockodoCommon.service_id(true, null),
     name: Property.ShortText({
       displayName: 'Name',
-      description: 'The name as shown in Clockodo.',
       placeholder: 'e.g. Consulting',
       required: false,
+      width: 'half',
     }),
     number: Property.ShortText({
       displayName: 'Number',
-      description: 'Optional reference number of your own.',
+      description: 'Your own reference number.',
       placeholder: 'e.g. S-10',
       required: false,
+      width: 'half',
     }),
-    active: Property.Checkbox({
+    active: clockodoCommon.legacyCheckbox({
       displayName: 'Active',
-      description: 'Tick to set to yes. Leaving it unticked changes nothing — use Active Status to set no.',
-      required: false,
+      statusName: 'Active Status',
     }),
     active_status: clockodoCommon.keepYesNo({
       displayName: 'Active Status',
-      description: 'Yes or No overrides the checkbox above. Keep or empty follows the checkbox: ticked sets yes, unticked leaves it unchanged.',
+      description: 'No hides it from time tracking.',
     }),
     note: Property.LongText({
       displayName: 'Note',
-      description: 'Optional internal note.',
+      description: 'Internal note.',
       placeholder: 'e.g. Agreed by phone',
       required: false,
     }),

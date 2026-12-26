@@ -22,27 +22,47 @@ export default createAction({
       'Modifies an existing Clockodo absence identified by absence_id, changing its date range, type, status (e.g. approve or decline a request), half-day flag, note, or sick-note flag. Use to amend or approve an absence rather than creating a new one (use Create Absence for new records). Idempotent: applying the same field values to the same absence_id converges to the same state.',
     idempotent: true,
   },
+  propertyGroups: [
+    {
+      key: 'target',
+      display: 'section',
+      label: 'Absence to update',
+      icon: 'calendar',
+      props: ['absence_id'],
+    },
+    {
+      key: 'changes',
+      display: 'section',
+      label: 'Changes',
+      icon: 'sliders',
+      props: ['update_info', 'type', 'status', 'date_since', 'date_until', 'half_days_status', 'sick_note_status', 'note'],
+    },
+  ],
   props: {
+    update_info: clockodoCommon.updateInfo(),
     absence_id: Property.Number({
       displayName: 'Absence ID',
       description: 'Numeric ID of the absence (from Get Absences).',
-      placeholder: 'e.g. 4410923',
       required: true,
     }),
     date_since: Property.DateTime({
       displayName: 'Start Date',
-      description: 'First day of the absence. Map a plain date like 2026-03-31; a date-time is cut to the day written before the T (no time-zone change).',
+      description: 'First day off. Enter a date only: a time can shift the day.',
+      placeholder: 'e.g. 2026-03-31',
       required: false,
+      width: 'half',
     }),
     date_until: Property.DateTime({
       displayName: 'End Date',
-      description: 'Last day of the absence. Map a plain date like 2026-03-31; a date-time is cut to the day written before the T (no time-zone change).',
+      description: 'Last day off. Enter a date only: a time can shift the day.',
+      placeholder: 'e.g. 2026-03-31',
       required: false,
+      width: 'half',
     }),
     type: clockodoCommon.absenceType(false),
     status: Property.StaticDropdown({
       displayName: 'Status',
-      description: 'New status of the absence. Clockodo allows only some transitions.',
+      description: 'Clockodo allows only some status changes.',
       required: false,
       options: {
         options: [
@@ -54,29 +74,21 @@ export default createAction({
         ],
       },
     }),
-    half_days: Property.Checkbox({
-      displayName: 'Half Days',
-      description: 'Tick to set to yes. Leaving it unticked changes nothing — use Half Days Status to set no.',
-      required: false,
-    }),
+    half_days: clockodoCommon.legacyCheckbox({ displayName: 'Half Days', statusName: 'Half Days Status' }),
     half_days_status: clockodoCommon.keepYesNo({
       displayName: 'Half Days Status',
-      description: 'Yes or No overrides the checkbox above. Keep or empty follows the checkbox: ticked sets yes, unticked leaves it unchanged.',
+      description: 'Yes for half a day, No for full days.',
     }),
     note: Property.LongText({
       displayName: 'Note',
-      description: 'Optional internal note.',
+      description: 'Internal note.',
       placeholder: 'e.g. Agreed by phone',
       required: false,
     }),
-    sick_note: Property.Checkbox({
-      displayName: 'Sick Note',
-      description: 'Tick to record that a sick note exists (not allowed for every absence type). Leaving it unticked changes nothing — use Sick Note Status to set no.',
-      required: false,
-    }),
+    sick_note: clockodoCommon.legacyCheckbox({ displayName: 'Sick Note', statusName: 'Sick Note Status' }),
     sick_note_status: clockodoCommon.keepYesNo({
       displayName: 'Sick Note Status',
-      description: 'Yes or No overrides the checkbox above. Keep or empty follows the checkbox: ticked sets yes, unticked leaves it unchanged.',
+      description: 'Whether there is a sick note. Not allowed for every type.',
     }),
   },
   async run({ auth, propsValue }) {

@@ -17,25 +17,42 @@ export default createAction({
       'Renames an existing Clockodo team and optionally sets its leader (user id from Get Users) or removes the leader (remove_leader "yes") for the team identified by its numeric team id (find it with Get Teams). A user who leads a team cannot be deactivated and the team cannot be deleted until the leader is removed. Idempotent: sending the same values again leaves the team unchanged.',
     idempotent: true,
   },
+  propertyGroups: [
+    {
+      key: 'target',
+      display: 'section',
+      label: 'Team to update',
+      icon: 'users',
+      props: ['team_id'],
+    },
+    {
+      key: 'changes',
+      display: 'section',
+      label: 'Changes',
+      icon: 'sliders',
+      props: ['name', 'leader_id', 'remove_leader'],
+    },
+  ],
   props: {
     team_id: Property.ShortText({
       displayName: 'Team ID',
-      description: 'The numeric ID of the team (from Get Teams)',
+      description: 'From Get Teams.',
       required: true,
     }),
     name: Property.ShortText({
       displayName: 'Name',
+      description: 'New name. Enter the current one to keep it.',
       required: true,
     }),
     leader_id: Property.ShortText({
       displayName: 'Leader User ID',
-      description: 'Optional numeric user ID of the team leader (from Get Users).',
+      description: 'User ID from Get Users. Empty keeps the leader.',
       placeholder: 'e.g. 489171',
       required: false,
     }),
     remove_leader: Property.StaticDropdown<string, false>({
       displayName: 'Remove Leader',
-      description: 'Choose Yes to remove the team\'s current leader. Leave empty to keep the leader (or set a new one above).',
+      description: 'Yes leaves the team without a leader. Clear Leader User ID first.',
       required: false,
       options: {
         options: [

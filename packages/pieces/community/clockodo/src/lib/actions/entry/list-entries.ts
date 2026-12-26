@@ -51,48 +51,79 @@ export default createAction({
       'Fetches Clockodo time-record entries within a required start/end date range, optionally narrowed by user, customer, project, service, and billable status. Prefer billable_status (all, billable, not_billable, billed); it overrides the billable/billed checkboxes, and leaving both checkboxes unticked applies no billable filter. Use to find or report on entries by time period; supports two modes: leave page empty to retrieve all matching entries across pages, or set a page number to read just that single page. Read-only and idempotent.',
     idempotent: true,
   },
+  propertyGroups: [
+    {
+      key: 'time_range',
+      display: 'section',
+      label: 'Time range',
+      icon: 'calendar',
+      props: ['time_since', 'time_until'],
+    },
+    {
+      key: 'filters',
+      display: 'section',
+      label: 'Filters',
+      icon: 'filter',
+      props: ['user_id_filter', 'customer_id_filter', 'project_id_filter', 'service_id_filter', 'billable_status'],
+    },
+    {
+      key: 'results',
+      display: 'section',
+      label: 'Results',
+      icon: 'inbox',
+      props: ['enhanced_list'],
+    },
+  ],
   props: {
     time_since: Property.DateTime({
+      width: 'half',
       displayName: 'Start Date',
       required: true,
     }),
     time_until: Property.DateTime({
+      width: 'half',
       displayName: 'End Date',
       required: true,
     }),
     user_id_filter: Property.Number({
       displayName: 'User ID Filter',
-      description: 'Filter entries by their user',
+      description: 'From Get Users.',
       required: false,
+      width: 'half',
     }),
     customer_id_filter: Property.Number({
       displayName: 'Customer ID Filter',
-      description: 'Filter entries by their customer',
+      description: 'From Get Customers.',
       required: false,
+      width: 'half',
     }),
     project_id_filter: Property.Number({
       displayName: 'Project ID Filter',
-      description: 'Filter entries by their project',
+      description: 'From Get Projects.',
       required: false,
+      width: 'half',
     }),
     service_id_filter: Property.Number({
       displayName: 'Service ID Filter',
-      description: 'Filter entries by their service',
+      description: 'From Get Services.',
       required: false,
+      width: 'half',
     }),
     billable_filter: Property.Checkbox({
       displayName: 'Billable',
-      description: 'Tick to show only billable entries. Unticked applies no billable filter; use Billable Status for not billable.',
+      description: 'Ticked: billable entries only, if Billable Status is empty.',
       required: false,
+      advanced: true,
     }),
     billed_filter: Property.Checkbox({
       displayName: 'Billed',
-      description: 'Tick to show only entries that are already billed. Unticked applies no billed filter.',
+      description: 'Ticked: billed entries only, if Billable Status is empty.',
       required: false,
+      advanced: true,
     }),
     billable_status: Property.StaticDropdown<string, false>({
       displayName: 'Billable Status',
-      description: 'When set, overrides the Billable and Billed checkboxes. "All" applies no billable filter.',
+      description: 'Choose All to get entries of every billing state.',
       required: false,
       options: {
         options: [
@@ -105,13 +136,14 @@ export default createAction({
     }),
     enhanced_list: Property.Checkbox({
       displayName: 'Enhanced List',
-      description: 'Adds the customer, project, service, subproject and user names to each entry. Clockodo counts these requests more heavily against its rate limit, so leave it off when reading many pages.',
+      description: 'Adds customer, project, service and user names. Uses more rate limit.',
       required: false,
     }),
     page: Property.Number({
       displayName: 'Page',
-      description: 'Reads only the specified page',
+      description: 'Reads only this page. Empty reads every page.',
       required: false,
+      advanced: true,
     }),
   },
   async run({ auth, propsValue }) {

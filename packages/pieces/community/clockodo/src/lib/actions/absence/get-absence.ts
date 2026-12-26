@@ -21,7 +21,6 @@ export default createAction({
     absence_id: Property.Number({
       displayName: 'Absence ID',
       description: 'Numeric ID of the absence (from Get Absences).',
-      placeholder: 'e.g. 4410923',
       required: true,
     }),
   },
