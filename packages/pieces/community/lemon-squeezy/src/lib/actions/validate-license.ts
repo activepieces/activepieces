@@ -16,11 +16,13 @@ export const validateLicense = createAction({
     idempotent: true,
   },
   outputSchema: validateLicenseSchema,
+  propertyGroups: [{ key: 'licenseKey', display: 'section', label: 'License Key', icon: 'tag', props: ['licenseKey', 'instanceId'] }],
   props: {
-    licenseKey: Property.ShortText({ displayName: 'License Key', description: 'The full license key to check.', required: true }),
+    licenseKey: Property.ShortText({ displayName: 'License Key', description: 'The full license key to check.', required: true, placeholder: '38b1460a-5104-4067-a91d-77b872934d51' }),
     instanceId: Property.ShortText({
       displayName: 'Instance ID',
-      description: 'Also check this activation (instance) of the key.',
+      description: 'Also check this activation of the key.',
+      placeholder: 'f90ec370-fd83-46a5-8bbd-44a241e78665',
       required: false,
     }),
   },

@@ -24,15 +24,20 @@ export const getLicenseKey = createAction({
   props: {
     licenseKeyId: Property.ShortText({
       displayName: 'License Key ID',
-      description: 'The numeric license key ID. Leave empty when searching by key.',
+      description: 'Numeric ID from List License Keys.',
       required: false,
+      placeholder: '123456',
     }),
     licenseKey: Property.ShortText({
       displayName: 'License Key',
-      description: 'The full license key string. Leave empty when using the ID.',
+      description: 'The full key the customer has.',
       required: false,
+      placeholder: '38b1460a-5104-4067-a91d-77b872934d51',
     }),
   },
+  propertyGroups: [
+    { key: 'findBy', display: 'tabs', label: 'Find By', description: 'Fill in one tab only.', props: ['licenseKeyId', 'licenseKey'] },
+  ],
   async run(context) {
     const { auth, propsValue } = context;
     const byId = propsValue.licenseKeyId?.trim() || undefined;

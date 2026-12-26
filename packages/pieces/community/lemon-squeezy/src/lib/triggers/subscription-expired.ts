@@ -8,7 +8,7 @@ export const subscriptionExpiredTrigger = createTrigger({
   name: 'subscription_expired',
   classification: 'READ',
   displayName: 'Subscription Expired',
-  description: 'Triggers when a subscription has ended after being previously cancelled',
+  description: 'Triggers when a subscription ends, after cancelling or failed payments',
   aiMetadata: {
     description: 'Fires when a subscription in Lemon Squeezy reaches the end of its term and expires (typically after being cancelled). Represents the subscription in its expired state, marking the end of access.',
   },

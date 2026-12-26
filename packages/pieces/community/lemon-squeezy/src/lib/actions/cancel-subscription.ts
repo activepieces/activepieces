@@ -19,7 +19,8 @@ export const cancelSubscription = createAction({
   props: {
     subscriptionId: Property.ShortText({
       displayName: 'Subscription ID',
-      description: 'The numeric ID of the subscription.',
+      description: 'Numeric ID from a subscription trigger or List Subscriptions.',
+      placeholder: '123456',
       required: true,
     }),
   },
