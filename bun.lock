@@ -7785,6 +7785,18 @@
         "vitest": "5.0.5",
       },
     },
+    "packages/pieces/community/quick-sop": {
+      "name": "@activepieces/piece-quick-sop",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+        "tslib": "2.6.2",
+      },
+      "devDependencies": {
+        "vitest": "5.0.5",
+      },
+    },
     "packages/pieces/community/quickbase": {
       "name": "@activepieces/piece-quickbase",
       "version": "0.2.7",
@@ -12806,6 +12818,8 @@
     "@activepieces/piece-quaderno": ["@activepieces/piece-quaderno@workspace:packages/pieces/community/quaderno"],
 
     "@activepieces/piece-queue": ["@activepieces/piece-queue@workspace:packages/pieces/community/queue"],
+
+    "@activepieces/piece-quick-sop": ["@activepieces/piece-quick-sop@workspace:packages/pieces/community/quick-sop"],
 
     "@activepieces/piece-quickbase": ["@activepieces/piece-quickbase@workspace:packages/pieces/community/quickbase"],
 
