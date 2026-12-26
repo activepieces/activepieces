@@ -3316,6 +3316,17 @@
         "vitest": "5.0.5",
       },
     },
+    "packages/pieces/community/fileferry": {
+      "name": "@activepieces/piece-fileferry",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/pieces/community/filetopdf": {
       "name": "@activepieces/piece-filetopdf",
       "version": "0.1.4",
@@ -12158,6 +12169,8 @@
     "@activepieces/piece-figma": ["@activepieces/piece-figma@workspace:packages/pieces/community/figma"],
 
     "@activepieces/piece-file-helper": ["@activepieces/piece-file-helper@workspace:packages/pieces/core/file-helper"],
+
+    "@activepieces/piece-fileferry": ["@activepieces/piece-fileferry@workspace:packages/pieces/community/fileferry"],
 
     "@activepieces/piece-filetopdf": ["@activepieces/piece-filetopdf@workspace:packages/pieces/community/filetopdf"],
 
