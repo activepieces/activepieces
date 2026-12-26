@@ -100,8 +100,8 @@ export const updateSubscriberDetailsAction = createAction({
     const targetEmail = newEmail?.trim() || email;
     const payload = {
       EmailAddress: targetEmail,
-      MobileNumber: phone,
-      Name: name,
+      MobileNumber: phone || undefined,
+      Name: name || undefined,
       ConsentToTrack: consentToTrack ?? 'Unchanged',
       ConsentToSendSms: consentToSendSms ?? 'Unchanged',
       Resubscribe: resubscribe ?? false,
