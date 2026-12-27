@@ -155,15 +155,13 @@ export function NumberCell<TData extends RowData>(
   );
   const { value, setDraftValue, clearDraft } = cellEditor.useCellDraft({
     key: initialValue,
-    fallback: String(initialValue ?? ''),
+    fallback: dataGridCellValues.formatNumberForEditing(initialValue),
     editStartValue: dataGridCellValues.getNumberEditStartText({
       value: initialValue,
       pendingChar: cellEditor.getPendingChar(cell),
     }),
     enabled: isEditing,
   });
-
-  const displayNumber = dataGridCellValues.getNumberCellValue(value);
 
   const onSave = React.useCallback(
     (options?: StopEditingOptions) => {
@@ -182,7 +180,13 @@ export function NumberCell<TData extends RowData>(
 
   const onChange = React.useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
-      if (dataGridCellValues.getIsNumberText(event.target.value)) {
+      const isComposing =
+        event.nativeEvent instanceof InputEvent &&
+        event.nativeEvent.isComposing;
+      if (
+        isComposing ||
+        dataGridCellValues.getIsNumberText(event.target.value)
+      ) {
         setDraftValue(event.target.value);
       }
     },
@@ -210,7 +214,6 @@ export function NumberCell<TData extends RowData>(
           ref={focusInputAtEnd}
           aria-label={dataGridColumnLayout.getColumnLabel(cell.column)}
           type="text"
-          inputMode="decimal"
           className="w-full border-none bg-transparent p-0 outline-none"
           value={value}
           onChange={onChange}
@@ -222,9 +225,9 @@ export function NumberCell<TData extends RowData>(
           dir="auto"
           className="tabular-nums"
         >
-          {displayNumber === null
+          {initialValue === null
             ? ''
-            : dataGridCellValues.formatNumberForDisplay(displayNumber)}
+            : dataGridCellValues.formatNumberForDisplay(initialValue)}
         </span>
       )}
     </DataGridCell>

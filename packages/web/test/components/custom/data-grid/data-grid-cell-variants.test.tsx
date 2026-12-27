@@ -6,7 +6,8 @@ import {
   renderHook,
   screen,
 } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import i18next from 'i18next';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   LongTextCell,
@@ -40,6 +41,16 @@ describe('long text cell', () => {
 });
 
 describe('number cell', () => {
+  const languageBefore = i18next.language;
+
+  beforeEach(() => {
+    i18next.language = 'en';
+  });
+
+  afterEach(() => {
+    i18next.language = languageBefore;
+  });
+
   it.each([
     { pendingChar: '-', typed: '-5', saved: -5 },
     { pendingChar: '.', typed: '.5', saved: 0.5 },
@@ -86,7 +97,8 @@ describe('number cell', () => {
     expect(cell.getValue()).toBe(42);
   });
 
-  it('reads a decimal comma', () => {
+  it('reads a decimal comma in a language that writes one', () => {
+    i18next.language = 'de';
     const cell = startEditing({
       columnId: 'amount',
       pendingChar: ',',
@@ -98,6 +110,59 @@ describe('number cell', () => {
     fireEvent.blur(screen.getByRole('textbox'));
 
     expect(cell.getValue()).toBe(0.25);
+  });
+
+  it('reads the thousands separator of the app language', () => {
+    const cell = startEditing({ columnId: 'amount', pendingChar: '1' });
+    render(<NumberCell {...toCellProps(cell)} />);
+
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: '1,000' },
+    });
+    fireEvent.blur(screen.getByRole('textbox'));
+
+    expect(cell.getValue()).toBe(1000);
+  });
+
+  it('keeps the saved number when the separators do not read as one number', () => {
+    const cell = startEditing({ columnId: 'amount', pendingChar: '1' });
+    render(<NumberCell {...toCellProps(cell)} />);
+
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '1,5' } });
+    fireEvent.blur(screen.getByRole('textbox'));
+
+    expect(cell.getValue()).toBe(42);
+  });
+
+  it('starts the edit with the number written in the app language', () => {
+    i18next.language = 'de';
+    const cell = startEditing({ columnId: 'amount', pendingChar: ',' });
+    render(<NumberCell {...toCellProps(cell)} />);
+
+    expect(readTextboxValue(screen.getByRole('textbox'))).toBe('42,');
+
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: '42,5' },
+    });
+    fireEvent.blur(screen.getByRole('textbox'));
+
+    expect(cell.getValue()).toBe(42.5);
+  });
+
+  it('reads full-width digits typed with an input method', () => {
+    const cell = startEditing({
+      columnId: 'amount',
+      pendingChar: '1',
+      rowId: 'r2',
+    });
+    render(<NumberCell {...toCellProps(cell)} />);
+
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: '１２' },
+    });
+    fireEvent.blur(screen.getByRole('textbox'));
+
+    expect(cell.getValue()).toBe(12);
   });
 });
 
