@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query';
 
 import { api } from '@/lib/api';
+import { authenticationSession } from '@/lib/authentication-session';
 
 import { tablesV2Api } from '../api/tables-v2-api';
 
@@ -58,15 +59,18 @@ function retryUnlessTableNotFound(failureCount: number, error: Error) {
 const tablesV2QueryKeys = {
   table: ({ tableExternalId }: { tableExternalId: string }) => [
     'tables-v2',
+    authenticationSession.getProjectId(),
     tableExternalId,
   ],
   fields: ({ tableExternalId }: { tableExternalId: string }) => [
     'tables-v2',
+    authenticationSession.getProjectId(),
     tableExternalId,
     'fields',
   ],
   records: ({ tableExternalId }: { tableExternalId: string }) => [
     'tables-v2',
+    authenticationSession.getProjectId(),
     tableExternalId,
     'records',
   ],

@@ -1,6 +1,7 @@
 'use client';
 
 import type { RowData } from '@tanstack/react-table';
+import { t } from 'i18next';
 import * as React from 'react';
 
 import {
@@ -36,9 +37,8 @@ export function LongTextCell<TData extends RowData>(
   const initialValue = dataGridCellValues.getTextCellValue(useCellValue(cell));
   const { value, setDraftValue, clearDraft } = cellEditor.useCellDraft({
     key: initialValue,
-    fallback: isEditing
-      ? `${initialValue}${cellEditor.getPendingChar(cell) ?? ''}`
-      : initialValue,
+    fallback: initialValue,
+    editStartValue: `${initialValue}${cellEditor.getPendingChar(cell) ?? ''}`,
     enabled: isEditing,
   });
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
@@ -122,11 +122,11 @@ export function LongTextCell<TData extends RowData>(
         onOpenFocus={onOpenFocus}
         onEscapeKeyDown={onEscapeKeyDown}
         overlap
-        pinned
+        anchorAtEditStart
       >
         <Textarea
           aria-label={dataGridColumnLayout.getColumnLabel(cell.column)}
-          placeholder="Enter text..."
+          placeholder={t('Enter text...')}
           maxRows={Infinity}
           className="max-h-75 min-h-9 resize-none overflow-y-auto rounded-none border-0 px-2 pt-1.75 pb-2 shadow-none focus-visible:ring-1 focus-visible:ring-gray-8 focus-visible:ring-inset dark:bg-transparent"
           ref={textareaRef}
@@ -155,12 +155,11 @@ export function NumberCell<TData extends RowData>(
   );
   const { value, setDraftValue, clearDraft } = cellEditor.useCellDraft({
     key: initialValue,
-    fallback: isEditing
-      ? dataGridCellValues.appendEditStartKey({
-          value: String(initialValue ?? ''),
-          editStartKey: cellEditor.getPendingChar(cell),
-        })
-      : String(initialValue ?? ''),
+    fallback: String(initialValue ?? ''),
+    editStartValue: dataGridCellValues.getNumberEditStartText({
+      value: initialValue,
+      pendingChar: cellEditor.getPendingChar(cell),
+    }),
     enabled: isEditing,
   });
 
@@ -169,8 +168,8 @@ export function NumberCell<TData extends RowData>(
   const onSave = React.useCallback(
     (options?: StopEditingOptions) => {
       if (!cell.getIsEditing()) return;
-      const numValue = value === '' ? null : Number(value);
-      if (!readOnly && numValue !== initialValue) {
+      const numValue = dataGridCellValues.parseNumberText(value);
+      if (!readOnly && numValue !== undefined && numValue !== initialValue) {
         cell.setValue(numValue);
       }
       clearDraft();
@@ -183,9 +182,20 @@ export function NumberCell<TData extends RowData>(
 
   const onChange = React.useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
-      setDraftValue(event.target.value);
+      if (dataGridCellValues.getIsNumberText(event.target.value)) {
+        setDraftValue(event.target.value);
+      }
     },
     [setDraftValue],
+  );
+
+  const focusInputAtEnd = React.useCallback(
+    (input: HTMLInputElement | null) => {
+      if (!input) return;
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    },
+    [],
   );
 
   return (
@@ -197,11 +207,12 @@ export function NumberCell<TData extends RowData>(
     >
       {isEditing ? (
         <input
+          ref={focusInputAtEnd}
           aria-label={dataGridColumnLayout.getColumnLabel(cell.column)}
-          type="number"
-          autoFocus
-          className="w-full [appearance:textfield] border-none bg-transparent p-0 outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-          defaultValue={value}
+          type="text"
+          inputMode="decimal"
+          className="w-full border-none bg-transparent p-0 outline-none"
+          value={value}
           onChange={onChange}
           onBlur={onBlur}
         />
