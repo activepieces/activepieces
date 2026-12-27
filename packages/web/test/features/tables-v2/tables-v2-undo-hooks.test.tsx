@@ -169,13 +169,13 @@ describe('Tables v2 undo entries', () => {
       result.current.changeViewSettings({ sort: [AMOUNT_DESC] });
     });
     act(() => {
-      result.current.changeViewSettings({ hiddenFieldIds: ['notes'] });
+      result.current.changeViewSettings({ hiddenFieldExternalIds: ['notes'] });
     });
 
     act(() => {
       result.current.undoRedo.undo(NO_GRID);
     });
-    expect(result.current.viewSettings.hiddenFieldIds).toEqual([]);
+    expect(result.current.viewSettings.hiddenFieldExternalIds).toEqual([]);
     expect(result.current.viewSettings.sort).toEqual([AMOUNT_DESC]);
 
     act(() => {

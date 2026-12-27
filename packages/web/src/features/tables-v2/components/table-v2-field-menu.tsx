@@ -49,16 +49,16 @@ export function TableV2FieldMenu({ field, onClose }: TableV2FieldMenuProps) {
   const fields = tablesV2UiHooks.useLoadedFields();
   const [
     viewFilters,
-    pinnedFieldIds,
-    unwrappedFieldIds,
+    pinnedFieldExternalIds,
+    unwrappedFieldExternalIds,
     changeViewSettings,
     openFilter,
     setFieldToDelete,
     setFieldInsert,
   ] = tablesV2UiHooks.useTableViewStateContext((state) => [
     state.viewSettings.filters,
-    state.viewSettings.pinnedFieldIds,
-    state.viewSettings.unwrappedFieldIds,
+    state.viewSettings.pinnedFieldExternalIds,
+    state.viewSettings.unwrappedFieldExternalIds,
     state.changeViewSettings,
     state.openFilter,
     state.setFieldToDelete,
@@ -66,12 +66,13 @@ export function TableV2FieldMenu({ field, onClose }: TableV2FieldMenuProps) {
   ]);
   const { sort, setSort } = tablesV2UiHooks.useSort();
   const { isFieldLimitReached } = tablesV2FieldHooks.useFieldLimit();
-  const { hiddenFieldIds, canHideField, setHiddenFieldIds } =
-    tablesV2UiHooks.useHiddenFieldIds();
-  const isWrapped = !unwrappedFieldIds.includes(field.externalId);
-  const isPinned = [...pinnedFieldIds.start, ...pinnedFieldIds.end].includes(
-    field.externalId,
-  );
+  const { hiddenFieldExternalIds, canHideField, setHiddenFieldExternalIds } =
+    tablesV2UiHooks.useHiddenFieldExternalIds();
+  const isWrapped = !unwrappedFieldExternalIds.includes(field.externalId);
+  const isPinned = [
+    ...pinnedFieldExternalIds.start,
+    ...pinnedFieldExternalIds.end,
+  ].includes(field.externalId);
   const { mutate: updateField } = tablesV2FieldHooks.useUpdateField();
   const canEditTable = tablesV2Hooks.useCanEditTable();
   const [isDescriptionOpen, setIsDescriptionOpen] = useState(
@@ -253,7 +254,10 @@ export function TableV2FieldMenu({ field, onClose }: TableV2FieldMenuProps) {
       <DropdownMenuItem
         disabled={!canHideField}
         onSelect={() =>
-          setHiddenFieldIds([...hiddenFieldIds, field.externalId])
+          setHiddenFieldExternalIds([
+            ...hiddenFieldExternalIds,
+            field.externalId,
+          ])
         }
       >
         <EyeOffIcon className="text-gray-11" />
@@ -263,9 +267,9 @@ export function TableV2FieldMenu({ field, onClose }: TableV2FieldMenuProps) {
         onSelect={(event) => {
           event.preventDefault();
           changeViewSettings({
-            unwrappedFieldIds: isWrapped
-              ? [...unwrappedFieldIds, field.externalId]
-              : unwrappedFieldIds.filter(
+            unwrappedFieldExternalIds: isWrapped
+              ? [...unwrappedFieldExternalIds, field.externalId]
+              : unwrappedFieldExternalIds.filter(
                   (fieldId) => fieldId !== field.externalId,
                 ),
           });
@@ -285,9 +289,9 @@ export function TableV2FieldMenu({ field, onClose }: TableV2FieldMenuProps) {
         <DropdownMenuItem
           onSelect={() =>
             changeViewSettings({
-              pinnedFieldIds: pinnedFieldsWithout({
-                pinnedFieldIds,
-                fieldId: field.externalId,
+              pinnedFieldExternalIds: pinnedFieldsWithout({
+                pinnedFieldExternalIds,
+                fieldExternalId: field.externalId,
               }),
             })
           }
@@ -300,9 +304,9 @@ export function TableV2FieldMenu({ field, onClose }: TableV2FieldMenuProps) {
           <DropdownMenuItem
             onSelect={() =>
               changeViewSettings({
-                pinnedFieldIds: {
-                  ...pinnedFieldIds,
-                  start: [...pinnedFieldIds.start, field.externalId],
+                pinnedFieldExternalIds: {
+                  ...pinnedFieldExternalIds,
+                  start: [...pinnedFieldExternalIds.start, field.externalId],
                 },
               })
             }
@@ -313,9 +317,9 @@ export function TableV2FieldMenu({ field, onClose }: TableV2FieldMenuProps) {
           <DropdownMenuItem
             onSelect={() =>
               changeViewSettings({
-                pinnedFieldIds: {
-                  ...pinnedFieldIds,
-                  end: [field.externalId, ...pinnedFieldIds.end],
+                pinnedFieldExternalIds: {
+                  ...pinnedFieldExternalIds,
+                  end: [field.externalId, ...pinnedFieldExternalIds.end],
                 },
               })
             }
@@ -357,15 +361,19 @@ export function TableV2FieldMenu({ field, onClose }: TableV2FieldMenuProps) {
 }
 
 function pinnedFieldsWithout({
-  pinnedFieldIds,
-  fieldId,
+  pinnedFieldExternalIds,
+  fieldExternalId,
 }: {
-  pinnedFieldIds: TableV2ViewSettings['pinnedFieldIds'];
-  fieldId: string;
-}): TableV2ViewSettings['pinnedFieldIds'] {
+  pinnedFieldExternalIds: TableV2ViewSettings['pinnedFieldExternalIds'];
+  fieldExternalId: string;
+}): TableV2ViewSettings['pinnedFieldExternalIds'] {
   return {
-    start: pinnedFieldIds.start.filter((pinnedId) => pinnedId !== fieldId),
-    end: pinnedFieldIds.end.filter((pinnedId) => pinnedId !== fieldId),
+    start: pinnedFieldExternalIds.start.filter(
+      (pinnedId) => pinnedId !== fieldExternalId,
+    ),
+    end: pinnedFieldExternalIds.end.filter(
+      (pinnedId) => pinnedId !== fieldExternalId,
+    ),
   };
 }
 
