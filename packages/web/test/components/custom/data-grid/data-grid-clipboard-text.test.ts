@@ -32,6 +32,36 @@ describe('parseClipboardRows', () => {
     expect(rows).toEqual(values);
   });
 
+  it.each([
+    {
+      text: 'foo\n"Hello," she said\nbar',
+      rows: [['foo'], ['"Hello," she said'], ['bar']],
+    },
+    {
+      text: 'name\tsize\n"Big" box\t5',
+      rows: [
+        ['name', 'size'],
+        ['"Big" box', '5'],
+      ],
+    },
+    { text: 'a\n"b\nc\nd', rows: [['a'], ['"b'], ['c'], ['d']] },
+    {
+      text: 'x\n12"\n"6 inch\n7',
+      rows: [['x'], ['12"'], ['"6 inch'], ['7']],
+    },
+  ])(
+    'keeps a quote that does not wrap a whole field as text: $text',
+    ({ text, rows }) => {
+      expect(
+        dataGridClipboardText.parseClipboardRows({
+          text,
+          html: '',
+          fallbackColumnCount: rows[0]?.length ?? 1,
+        }),
+      ).toEqual(rows);
+    },
+  );
+
   it('reads the HTML table when the plain text splits the cells differently', () => {
     const rows = dataGridClipboardText.parseClipboardRows({
       text: 'first line\nsecond line\tB',
