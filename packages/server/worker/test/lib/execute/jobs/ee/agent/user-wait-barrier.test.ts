@@ -39,6 +39,31 @@ describe('wrapToolsWithUserWaitBarrier', () => {
         expect(order).toEqual(['remember:approved', 'update_step'])
     })
 
+    it('holds a platform admin write behind an open permission gate, like any edit', async () => {
+        const approval = deferred()
+        const order: string[] = []
+        const tools = wrapToolsWithUserWaitBarrier({ tools: {
+            ap_remember: tool({ inputSchema: z.object({}), execute: async () => {
+                const answer = await approval.promise
+                order.push(`remember:${answer}`)
+                return answer
+            } }),
+            ap_platform_write: tool({ inputSchema: z.object({}), execute: async () => {
+                order.push('platform_write')
+                return 'written'
+            } }),
+        } })
+
+        const remember = tools.ap_remember.execute?.({}, OPTIONS)
+        const write = tools.ap_platform_write.execute?.({}, OPTIONS)
+        await new Promise((resolve) => setTimeout(resolve, 10))
+        expect(order).toEqual([])
+
+        approval.resolve('approved')
+        await Promise.all([remember, write])
+        expect(order).toEqual(['remember:approved', 'platform_write'])
+    })
+
     it('hands an edit queued behind a question back to the agent once the user answers', async () => {
         const answer = deferred()
         let ran = false

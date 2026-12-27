@@ -40,7 +40,7 @@ export const googleTasksMoveTaskAction = createAction({
     previous_task_id: Property.ShortText({
       displayName: 'Previous Task ID',
       description:
-        'Place the task immediately after the sibling with this id (must be in the destination list). Obtain the id from Find Tasks. Omit to place it first among its siblings; to move it to the end, pass the last sibling\'s id (read the current order with Find Tasks).',
+        'Place the task immediately after the sibling with this id (must be in the destination list). Google: "The task set as previous must exist in the task list and can not be hidden." Obtain the id from Find Tasks; with Show Completed on it also lists hidden tasks (completed in Google\'s apps or cleared by Clear Completed Tasks), so pick one whose Hidden is not true. Omit to place it first among its siblings; to move it to the end, pass the last visible sibling\'s id (read the current order with Find Tasks).',
       required: false,
     }),
     destination_tasklist_id: Property.ShortText({
@@ -62,19 +62,19 @@ export const googleTasksMoveTaskAction = createAction({
 
     // parent / previous / destinationTasklist are all QUERY params on tasks.move.
     const queryParams: Record<string, string> = {};
-    if (parent_task_id) {
-      queryParams['parent'] = parent_task_id;
+    if (parent_task_id?.trim()) {
+      queryParams['parent'] = parent_task_id.trim();
     }
-    if (previous_task_id) {
-      queryParams['previous'] = previous_task_id;
+    if (previous_task_id?.trim()) {
+      queryParams['previous'] = previous_task_id.trim();
     }
-    if (destination_tasklist_id) {
-      queryParams['destinationTasklist'] = destination_tasklist_id;
+    if (destination_tasklist_id?.trim()) {
+      queryParams['destinationTasklist'] = destination_tasklist_id.trim();
     }
 
     const request: HttpRequest = {
       method: HttpMethod.POST,
-      url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${tasks_list}/tasks/${task_id}/move`,
+      url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${encodeURIComponent(String(tasks_list).trim())}/tasks/${encodeURIComponent(String(task_id).trim())}/move`,
       authentication: {
         type: AuthenticationType.BEARER_TOKEN,
         token: authProp.access_token,
