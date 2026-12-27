@@ -84,7 +84,9 @@ describe('chatAutoOpen.opensByDefault', () => {
 
 describe('chatAutoOpen.opensByDefault with the sidebar folded for the dock', () => {
   it.each<[keyof typeof PAGES, number, boolean]>([
+    ['automations', 1160, false],
     ['automations', 1170, true],
+    ['agents', 1160, false],
     ['agents', 1170, true],
     ['tables', 1280, true],
     ['builder', 1280, true],

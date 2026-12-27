@@ -306,6 +306,7 @@ async function applyDefault({
 }): Promise<void> {
   currentArea = page.area;
   const attempt = ++defaultAttempt;
+  if (page.area === null) return;
   if (windowSizeHooks.isPhone() || userOpened()) return;
   const answers = await tryCatch(canAnswer);
   const owner = sessionOwner();

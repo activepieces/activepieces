@@ -56,11 +56,7 @@ function opensByDefault({
     chrome:
       area === 'builder' ? chatLayoutUtils.BUILDER_CARD_CHROME : undefined,
   });
-  const shownDock = chatLayoutUtils.shownDockWidth({
-    savedWidth: dockWidth,
-    cardWidth,
-  });
-  return cardWidth - shownDock >= minWidth;
+  return cardWidth - dockWidth >= minWidth;
 }
 
 function parseClosedIn(value: unknown): ChatArea[] {
