@@ -1,5 +1,6 @@
 import { tryCatch } from '@activepieces/core-utils';
 import { assignTableAPIs, type TableFeature } from '@tanstack/react-table';
+import { t } from 'i18next';
 
 import { dataGridCellValues } from '@/components/custom/data-grid/lib/data-grid-cell-values';
 import { dataGridClipboardText } from '@/components/custom/data-grid/lib/data-grid-clipboard-text';
@@ -39,7 +40,10 @@ const dataGridClipboardFeature: TableFeature = {
 async function copySelectedCells(table: DataGridInstance) {
   const serialized = serializeSelectedCells(table);
   if (!serialized) return;
-  await tryCatch(() => writeClipboard(serialized));
+  const { error } = await tryCatch(() => writeClipboard(serialized));
+  if (error) {
+    notifyCopyFailed(table);
+  }
 }
 
 async function cutSelectedCells(table: DataGridInstance) {
@@ -48,13 +52,16 @@ async function cutSelectedCells(table: DataGridInstance) {
   const serialized = serializeSelectedCells(table);
   if (!serialized) return;
 
-  const { error } = await tryCatch(() => writeClipboard(serialized));
-  if (error) return;
+  const cutCells = dataGridFeatureUtils
+    .getSelectedCells(table)
+    .filter((cell) => dataGridCellUpdates.getCanEditCell(table, cell.columnId));
 
-  const cells = dataGridFeatureUtils.getSelectedCells(table);
-  const cutCells = cells.filter((cell) =>
-    dataGridCellUpdates.getCanEditCell(table, cell.columnId),
-  );
+  const { error } = await tryCatch(() => writeClipboard(serialized));
+  if (error) {
+    notifyCopyFailed(table);
+    return;
+  }
+
   if (cutCells.length > 0) {
     const store = dataGridCellUpdateStore.getCellUpdateStore(table);
     dataGridCellUpdateStore.endLastHistoryEntry(table);
@@ -73,6 +80,13 @@ async function cutSelectedCells(table: DataGridInstance) {
     });
     dataGridCellUpdateStore.endLastHistoryEntry(table);
   }
+}
+
+function notifyCopyFailed(table: DataGridInstance) {
+  table.options.onClipboardNotice?.({
+    variant: 'error',
+    message: t('Failed to copy to clipboard'),
+  });
 }
 
 function serializeSelectedCells(table: DataGridInstance) {
