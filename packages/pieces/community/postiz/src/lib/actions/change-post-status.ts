@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { postizAuth } from '../common/auth';
-import { fetchPosts, postizApiCall, postizPath, PostizAuth, requireText } from '../common';
+import { fetchPosts, postizApiCall, postizPath, PostizAuth, PUBLISHING_MS, requireText } from '../common';
 
 export const changePostStatus = createAction({
   auth: postizAuth,
@@ -12,7 +12,7 @@ export const changePostStatus = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Moves a Postiz post between draft and scheduled. "schedule" queues it to publish at its stored date (immediately if that date has passed); "draft" stops it from publishing. The date is not changed. Published or unknown posts are refused, except that "draft" stops a repeating post from going out again. Needs a post ID from List Posts or a create action, for a post dated within the last year or next two years. Scheduling a post that already waits in the queue changes nothing; scheduling an overdue one publishes it. Moving a repeating post to draft and back to scheduled publishes it again.',
+      'Moves a Postiz post between draft and scheduled. "schedule" queues it to publish at its stored date (immediately if that date has passed); "draft" stops it from publishing. The date is not changed. Published or unknown posts are refused, except that "draft" stops a repeating post from going out again. Needs a post ID from List Posts or a create action, for a post dated within the last year or next two years. Scheduling a post that already waits in the queue changes nothing; scheduling one that is overdue by more than 40 minutes starts publishing again. A repeating post moved to draft and back is queued again and may wait for its next date.',
     idempotent: false,
   },
   outputSchema: {
@@ -29,7 +29,7 @@ export const changePostStatus = createAction({
     }),
     status: Property.StaticDropdown<string>({
       displayName: 'Status',
-      description: 'Draft stops publishing. Scheduled publishes at the stored date, or at once if that date has passed.',
+      description: 'Draft stops publishing. Scheduled publishes at the stored date, or at once if it has passed; a repeating post may wait for its next date.',
       required: true,
       options: {
         options: [
@@ -49,7 +49,7 @@ export const changePostStatus = createAction({
     if (post.state === 'PUBLISHED' && !(post.repeats && status === 'draft')) {
       throw new Error(`Post "${postId}" is already published, so its status cannot be changed.`);
     }
-    if (post.state === 'QUEUE' && status === 'schedule' && post.latestDate > Date.now() - PUBLISHING_MS) {
+    if (post.state === 'QUEUE' && status === 'schedule' && post.firstDate > Date.now() - PUBLISHING_MS) {
       return { id: postId, state: post.state };
     }
     const response = await postizApiCall<{ id?: string; state?: string }>({
@@ -72,7 +72,7 @@ function toStatus({ value }: { value: unknown }): 'draft' | 'schedule' {
   throw new Error('Status must be "draft" or "schedule".');
 }
 
-async function findPost({ auth, postId }: { auth: PostizAuth; postId: string }): Promise<{ state: string | null; repeats: boolean; latestDate: number } | undefined> {
+async function findPost({ auth, postId }: { auth: PostizAuth; postId: string }): Promise<{ state: string | null; repeats: boolean; firstDate: number } | undefined> {
   const now = Date.now();
   const posts = await fetchPosts({
     auth,
@@ -85,10 +85,9 @@ async function findPost({ auth, postId }: { auth: PostizAuth; postId: string }):
     : {
         state: matches[0].state ?? null,
         repeats: matches.length > 1,
-        latestDate: Math.max(...matches.map((post) => new Date(post.publishDate ?? 0).getTime())),
+        firstDate: Math.min(...matches.map((post) => new Date(post.publishDate ?? 0).getTime())),
       };
 }
 
-const PUBLISHING_MS = 10 * 60 * 1000;
 const LOOKUP_PAST_MS = 365 * 24 * 60 * 60 * 1000;
 const LOOKUP_FUTURE_MS = 2 * 365 * 24 * 60 * 60 * 1000;

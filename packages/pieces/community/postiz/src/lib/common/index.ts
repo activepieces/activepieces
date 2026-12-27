@@ -162,7 +162,9 @@ const postizCommon = {
   }),
 };
 
-export { postizApiCall, postizPath, requireText, requireList, fetchPosts, withUtcOffset, requirePositiveInteger, listIntegrations, mapPost, postOutputFields, postizCommon };
+const PUBLISHING_MS = 40 * 60 * 1000;
+
+export { postizApiCall, postizPath, requireText, requireList, fetchPosts, PUBLISHING_MS, withUtcOffset, requirePositiveInteger, listIntegrations, mapPost, postOutputFields, postizCommon };
 
 export type PostizIntegration = {
   id: string;
@@ -180,6 +182,7 @@ export type PostizPost = {
   publishDate?: string | null;
   releaseURL?: string | null;
   releaseId?: string | null;
+  intervalInDays?: number | null;
   state?: string | null;
   error?: string | null;
   note?: string | null;

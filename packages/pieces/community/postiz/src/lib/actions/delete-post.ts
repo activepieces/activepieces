@@ -41,7 +41,7 @@ export const deletePost = createAction({
       return response.body;
     } catch (error) {
       if (readStatus({ error }) === 404 || readVendorMessage({ error }).includes('integrationId')) {
-        throw new Error(`Post "${postId}" was not found in Postiz, so nothing was deleted. It may already be deleted, or the ID is wrong. Postiz answered: ${readVendorMessage({ error })}`);
+        throw new Error(`Post "${postId}" was not found in Postiz, so nothing was deleted. It may already be deleted, or the ID is wrong.`);
       }
       throw error;
     }

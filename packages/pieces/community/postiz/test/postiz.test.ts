@@ -624,12 +624,14 @@ describe('answers that are not the API', () => {
       routes: [
         { method: 'DELETE', path: '/posts/gone', status: 404, body: { message: 'Post not found' } },
         { method: 'DELETE', path: '/posts/boom', status: 500, body: { message: 'db down' } },
+        { method: 'DELETE', path: '/posts/page', body: '<html></html>' },
         { method: 'DELETE', path: '/posts/gone-old', status: 500, body: { message: "Cannot read properties of undefined (reading 'integrationId')" } },
       ],
     });
     await expect(deletePost.run(actionContext({ propsValue: { postId: 'gone' } }))).rejects.toThrow('nothing was deleted');
     await expect(deletePost.run(actionContext({ propsValue: { postId: 'gone-old' } }))).rejects.toThrow('nothing was deleted');
     await expect(deletePost.run(actionContext({ propsValue: { postId: 'boom' } }))).rejects.toThrow('db down');
+    await expect(deletePost.run(actionContext({ propsValue: { postId: 'page' } }))).rejects.toThrow('did not confirm');
   });
 
   test('upload returns every documented field', async () => {
@@ -650,6 +652,10 @@ describe('new published post keeps its place', () => {
   const first = post({ id: 'a', state: 'PUBLISHED', publishDate: '2026-11-18T10:00:00.000Z' });
   const second = post({ id: 'b', state: 'PUBLISHED', publishDate: '2026-11-19T10:00:00.000Z' });
 
+  function minutesAgo(minutes: number) {
+    return new Date(Date.now() - minutes * 60 * 1000).toISOString();
+  }
+
   function serve({ posts }: { posts: unknown }) {
     vi.restoreAllMocks();
     return stubPostiz({ routes: [{ method: 'GET', path: '/posts', body: { posts } }] });
@@ -667,8 +673,8 @@ describe('new published post keeps its place', () => {
 
   test('a repetition is sent when Postiz has published it, not when its date passes', async () => {
     const store = memoryStore();
-    const week1 = { ...first, releaseId: 'rel-1' };
-    const week2 = { ...week1, publishDate: '2026-11-25T10:00:00.000Z' };
+    const week1 = { ...first, releaseId: 'rel-1', intervalInDays: 7 };
+    const week2 = { ...week1, publishDate: minutesAgo(2) };
     await enable({ store, posts: [] });
     expect(await poll({ store, posts: [week1] })).toHaveLength(1);
     expect(await poll({ store, posts: [week1, week2] })).toEqual([]);
@@ -679,11 +685,20 @@ describe('new published post keeps its place', () => {
 
   test('a repetition without a release ID waits until Postiz had time to publish it', async () => {
     const store = memoryStore();
-    const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60 * 1000).toISOString();
-    const earlier = { ...first, releaseId: 'missing' };
+    const earlier = { ...first, releaseId: 'missing', intervalInDays: 30 };
     await enable({ store, posts: [earlier] });
+    expect(await poll({ store, posts: [{ ...earlier, publishDate: minutesAgo(15) }] })).toEqual([]);
     expect(await poll({ store, posts: [earlier, { ...earlier, publishDate: minutesAgo(1) }] })).toEqual([]);
-    expect(await poll({ store, posts: [earlier, { ...earlier, publishDate: minutesAgo(11) }] })).toHaveLength(1);
+    expect(await poll({ store, posts: [earlier, { ...earlier, publishDate: minutesAgo(41) }] })).toHaveLength(1);
+  });
+
+  test('a repetition that is still publishing when the flow is turned on is sent afterwards', async () => {
+    const store = memoryStore();
+    const running = { ...first, releaseId: 'rel-1', intervalInDays: 7, publishDate: minutesAgo(1) };
+    await enable({ store, posts: [first, running] });
+    expect(await poll({ store, posts: [first, running] })).toEqual([]);
+    expect(await poll({ store, posts: [first, { ...running, releaseId: 'rel-2' }] })).toHaveLength(1);
+    expect(await poll({ store, posts: [first, { ...running, releaseId: 'rel-2', publishDate: minutesAgo(50) }] })).toEqual([]);
   });
 
   test('a post that leaves the list and comes back is not sent again', async () => {
@@ -733,7 +748,7 @@ describe('new published post keeps its place', () => {
   test('an overdue post stuck in the queue is scheduled again', async () => {
     const seen = stubPostiz({
       routes: [
-        { method: 'GET', path: '/posts', body: { posts: [{ ...first, state: 'QUEUE', publishDate: new Date(Date.now() - 60 * 60 * 1000).toISOString() }] } },
+        { method: 'GET', path: '/posts', body: { posts: [{ ...first, state: 'QUEUE', publishDate: minutesAgo(60) }, { ...first, state: 'QUEUE', publishDate: '2099-01-01T09:00:00.000Z' }] } },
         { method: 'PUT', path: '/posts/a/status', body: { id: 'a', state: 'QUEUE' } },
       ],
     });
@@ -741,8 +756,8 @@ describe('new published post keeps its place', () => {
     expect(seen.filter((request) => request.method === 'PUT')).toHaveLength(1);
   });
 
-  test('scheduling a queued post again changes nothing', async () => {
-    const seen = stubPostiz({ routes: [{ method: 'GET', path: '/posts', body: { posts: [{ ...first, state: 'QUEUE', publishDate: '2099-01-01T09:00:00.000Z' }] } }] });
+  test.each(['2099-01-01T09:00:00.000Z', minutesAgo(30)])('scheduling a post that waits or is being published (%s) changes nothing', async (publishDate) => {
+    const seen = stubPostiz({ routes: [{ method: 'GET', path: '/posts', body: { posts: [{ ...first, state: 'QUEUE', publishDate }] } }] });
     expect(await changePostStatus.run(actionContext({ propsValue: { post_id: 'a', status: 'schedule' } }))).toEqual({ id: 'a', state: 'QUEUE' });
     expect(seen).toHaveLength(1);
   });

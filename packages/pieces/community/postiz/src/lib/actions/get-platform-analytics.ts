@@ -9,10 +9,10 @@ export const getPlatformAnalytics = createAction({
   classification: 'READ',
   displayName: 'Get Platform Analytics',
   description:
-    'Retrieve analytics (followers, impressions, engagement) for a connected channel',
+    'Retrieve analytics (followers, impressions, engagement) for a connected channel, on platforms that offer them',
   audience: 'both',
   aiMetadata: {
-    description: 'Retrieves channel-level analytics (followers, impressions, engagement and their change) for a connected channel over a configurable lookback window in days. Use to report on overall account performance rather than a single post. Requires the channel integration id (resolve via List Channels). Some platforms have no channel analytics and return an empty list. Idempotent — a read-only lookup.',
+    description: 'Retrieves channel-level analytics (followers, impressions, engagement and their change) for a connected channel over a configurable lookback window in days. Use to report on overall account performance rather than a single post. Requires the channel integration id (resolve via List Channels). An empty list means the platform has no channel analytics, the channel must be reconnected in Postiz, or there is no data yet. Idempotent — a read-only lookup.',
     idempotent: true,
   },
   outputSchema: analyticsOutputSchema,

@@ -11,7 +11,7 @@ export const aiSchedulePost = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Schedules a post on one connected Postiz channel; Postiz publishes it automatically at the given date. Use when the user wants content to go out later; use Find Available Slot to pick a free time. The publish date must be an ISO 8601 date in the future; without an offset it is read as UTC. Needs a channel ID from List Channels; media must be IDs or paths from Upload File from URL or List Media; settings follow Get Channel Settings and the platform type is filled in automatically. Not idempotent: each call schedules a new post.',
+      'Schedules a post on one connected Postiz channel; Postiz publishes it automatically at the given date. Use when the user wants content to go out later; use Find Available Slot to pick a free time. The publish date must be an ISO 8601 date in the future; without an offset it is read as UTC. Needs a channel ID from List Channels; media must be IDs or paths from Upload File from URL or List Media; settings follow Get Channel Settings and the platform type is filled in automatically. With content_posting_method UPLOAD, TikTok only receives the media in its inbox. Not idempotent: each call schedules a new post.',
     idempotent: false,
   },
   outputSchema: aiCreatedPostOutputSchema,
