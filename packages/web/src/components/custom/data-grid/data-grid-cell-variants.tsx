@@ -122,7 +122,7 @@ export function LongTextCell<TData extends RowData>(
         onOpenFocus={onOpenFocus}
         onEscapeKeyDown={onEscapeKeyDown}
         overlap
-        pinned
+        anchorAtEditStart
       >
         <Textarea
           aria-label={dataGridColumnLayout.getColumnLabel(cell.column)}
