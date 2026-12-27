@@ -155,11 +155,15 @@ export function NumberCell<TData extends RowData>(
   );
   const { value, setDraftValue, clearDraft } = cellEditor.useCellDraft({
     key: initialValue,
-    fallback: dataGridCellValues.formatNumberForEditing(initialValue),
-    editStartValue: dataGridCellValues.getNumberEditStartText({
-      value: initialValue,
-      pendingChar: cellEditor.getPendingChar(cell),
-    }),
+    fallback: isEditing
+      ? dataGridCellValues.formatNumberForEditing(initialValue)
+      : '',
+    editStartValue: isEditing
+      ? dataGridCellValues.getNumberEditStartText({
+          value: initialValue,
+          pendingChar: cellEditor.getPendingChar(cell),
+        })
+      : undefined,
     enabled: isEditing,
   });
 
@@ -193,6 +197,21 @@ export function NumberCell<TData extends RowData>(
     [setDraftValue],
   );
 
+  const valueBeforeCompositionRef = React.useRef(value);
+
+  const onCompositionStart = React.useCallback(() => {
+    valueBeforeCompositionRef.current = value;
+  }, [value]);
+
+  const onCompositionEnd = React.useCallback(
+    (event: React.CompositionEvent<HTMLInputElement>) => {
+      if (!dataGridCellValues.getIsNumberText(event.currentTarget.value)) {
+        setDraftValue(valueBeforeCompositionRef.current);
+      }
+    },
+    [setDraftValue],
+  );
+
   const focusInputAtEnd = React.useCallback(
     (input: HTMLInputElement | null) => {
       if (!input) return;
@@ -217,6 +236,8 @@ export function NumberCell<TData extends RowData>(
           className="w-full border-none bg-transparent p-0 outline-none"
           value={value}
           onChange={onChange}
+          onCompositionStart={onCompositionStart}
+          onCompositionEnd={onCompositionEnd}
           onBlur={onBlur}
         />
       ) : (
