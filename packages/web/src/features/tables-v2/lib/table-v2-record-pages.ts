@@ -60,11 +60,13 @@ function findChangedRecordIds({
 
 function moveEditedRecordsToSortedPlace({
   recordPages,
+  recordPagesBeforeEdit,
   editedRecordIds,
   sort,
   fields,
 }: {
   recordPages: RecordPages;
+  recordPagesBeforeEdit: RecordPages;
   editedRecordIds: Set<string>;
   sort: TableV2SortKey[];
   fields: TableV2FieldResponse[];
@@ -75,7 +77,7 @@ function moveEditedRecordsToSortedPlace({
     editedRecordIds,
     sort,
     fields,
-    hasLoadedAllRecordsFromServer: isNil(pages.at(-1)?.next),
+    nextPageStartsAfter: findLastRecordBeforeNextPage(recordPagesBeforeEdit),
   });
   const pageEnds = pages.map((_page, index) =>
     pages
@@ -92,6 +94,15 @@ function moveEditedRecordsToSortedPlace({
       ),
     })),
   };
+}
+
+function findLastRecordBeforeNextPage(
+  recordPages: RecordPages,
+): TableV2Record | null {
+  if (isNil(recordPages.pages.at(-1)?.next)) {
+    return null;
+  }
+  return recordPages.pages.flatMap((page) => page.data).at(-1) ?? null;
 }
 
 function toUpdatedRecords(changes: CellChange[]): UpdatedRecord[] {
