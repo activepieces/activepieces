@@ -1,3 +1,4 @@
+import { LocalesEnum } from '@activepieces/core-utils';
 import i18next from 'i18next';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -50,16 +51,27 @@ describe('parseNumberText', () => {
     { language: 'en', text: '-1,234.5', parsed: -1234.5 },
     { language: 'en', text: '１２．５', parsed: 12.5 },
     { language: 'en', text: '١٢٣', parsed: 123 },
-    { language: 'en', text: '1,5', parsed: undefined },
-    { language: 'en', text: '1,0000', parsed: undefined },
+    { language: 'en', text: '1,5', parsed: 1.5 },
+    { language: 'en', text: '0,500', parsed: 0.5 },
+    { language: 'en', text: '00,250', parsed: 0.25 },
+    { language: 'en', text: '1234,567', parsed: 1234.567 },
+    { language: 'en', text: '1,2,3', parsed: undefined },
     { language: 'en', text: '1_000', parsed: undefined },
+    { language: 'en', text: '10²', parsed: undefined },
+    { language: 'en', text: '①②', parsed: undefined },
     { language: 'en', text: '-', parsed: undefined },
     { language: 'en', text: '.', parsed: undefined },
     { language: 'en', text: 'abc', parsed: undefined },
     { language: 'de', text: '0,25', parsed: 0.25 },
     { language: 'de', text: '1.234,5', parsed: 1234.5 },
     { language: 'de', text: '-,5', parsed: -0.5 },
-    { language: 'de', text: '1.5', parsed: undefined },
+    { language: 'de', text: '1.000', parsed: 1000 },
+    { language: 'de', text: '1.5', parsed: 1.5 },
+    { language: 'de', text: '0.500', parsed: 0.5 },
+    { language: 'de', text: '1.2.3', parsed: undefined },
+    { language: 'es', text: '1234.5', parsed: 1234.5 },
+    { language: 'ar', text: '١٫٥', parsed: 1.5 },
+    { language: 'ar', text: '١٬٢٣٤', parsed: 1234 },
     { language: 'fr', text: '1 234,5', parsed: 1234.5 },
     { language: 'fr', text: '1\u202f234,5', parsed: 1234.5 },
     { language: 'fr', text: '0.25', parsed: 0.25 },
@@ -69,7 +81,7 @@ describe('parseNumberText', () => {
     expect(dataGridCellValues.parseNumberText(text)).toBe(parsed);
   });
 
-  it.each(APP_LANGUAGES)(
+  it.each([...Object.values(LocalesEnum), ARABIC_WITH_ARABIC_INDIC_DIGITS])(
     'reads back every number the grid shows or edits in %s',
     (language) => {
       i18next.language = language;
@@ -102,8 +114,14 @@ describe('getIsNumberText', () => {
     { language: 'en', text: '-', allowed: true },
     { language: 'en', text: '1.2.3', allowed: false },
     { language: 'en', text: '12a', allowed: false },
+    { language: 'en', text: '1,234.', allowed: true },
+    { language: 'en', text: '１２', allowed: true },
+    { language: 'en', text: '10²', allowed: false },
+    { language: 'en', text: '1_0', allowed: false },
     { language: 'de', text: '1.2', allowed: true },
     { language: 'de', text: '1,2,3', allowed: false },
+    { language: 'fr', text: '1 234', allowed: true },
+    { language: 'ar', text: '١٫', allowed: true },
   ])(
     'lets "$text" be typed in $language: $allowed',
     ({ language, text, allowed }) => {
@@ -124,7 +142,6 @@ describe('formatNumberForEditing', () => {
   it.each([
     { language: 'en', value: -1234.5, text: '-1234.5' },
     { language: 'de', value: -1234.5, text: '-1234,5' },
-    { language: 'ar', value: -1234.5, text: '-1234.5' },
     { language: 'en', value: 1.5e-25, text: '1.5E-25' },
     { language: 'en', value: null, text: '' },
   ])(
@@ -135,18 +152,19 @@ describe('formatNumberForEditing', () => {
       expect(dataGridCellValues.formatNumberForEditing(value)).toBe(text);
     },
   );
+
+  it.each(['ar', ARABIC_WITH_ARABIC_INDIC_DIGITS])(
+    'writes no direction marks in %s',
+    (language) => {
+      i18next.language = language;
+
+      for (const value of [-1234.5, -1.5e-25]) {
+        expect(dataGridCellValues.formatNumberForEditing(value)).not.toMatch(
+          /[\u200e\u200f\u061c]/,
+        );
+      }
+    },
+  );
 });
 
-const APP_LANGUAGES = [
-  'ar',
-  'de',
-  'en',
-  'es',
-  'fr',
-  'ja',
-  'nl',
-  'pt',
-  'ru',
-  'zh',
-  'zh-TW',
-];
+const ARABIC_WITH_ARABIC_INDIC_DIGITS = 'ar-EG';
