@@ -18,6 +18,20 @@ describe('parseClipboardRows', () => {
     expect(rows).toEqual(values);
   });
 
+  it('reads back a quoted value that starts a later row', () => {
+    const values = [
+      ['a', 'b'],
+      ['x  y\nz', 'c'],
+    ];
+
+    const rows = dataGridClipboardText.parseClipboardRows({
+      ...dataGridClipboardText.toClipboardContent(values),
+      fallbackColumnCount: 2,
+    });
+
+    expect(rows).toEqual(values);
+  });
+
   it('reads the HTML table when the plain text splits the cells differently', () => {
     const rows = dataGridClipboardText.parseClipboardRows({
       text: 'first line\nsecond line\tB',
