@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import {
   ColorName,
   FieldType,
@@ -7,6 +8,7 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import { tableV2FieldUpdates } from '@/features/tables-v2/lib/table-v2-field-updates';
+import { tablesV2QueryKeys } from '@/features/tables-v2/lib/tables-v2-query-keys';
 
 describe('tableV2FieldUpdates.isSortedBy', () => {
   const sortedByName = [
@@ -32,6 +34,19 @@ describe('tableV2FieldUpdates.isSortedBy', () => {
         fieldExternalId: 'age',
       }),
     ).toBe(false);
+  });
+
+  it('reads the sort of a view records key', () => {
+    expect(
+      tableV2FieldUpdates.isSortedBy({
+        queryKey: tablesV2QueryKeys.viewRecords({
+          tableExternalId: 'table',
+          sort: [{ fieldExternalId: 'name', order: TableV2SortOrder.ASC }],
+          filters: undefined,
+        }),
+        fieldExternalId: 'name',
+      }),
+    ).toBe(true);
   });
 
   it('is false when the key has no view object', () => {
