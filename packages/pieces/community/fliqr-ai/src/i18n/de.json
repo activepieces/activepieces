@@ -1,5 +1,6 @@
 {
   "Omnichannel AI chatbot enhancing customer interactions across WhatsApp, Facebook, Instagram, Telegram, and 6 other platforms.": "Omnichannel AI Chatbot verbessert die Kundeninteraktionen zwischen WhatsApp, Facebook, Instagram, Telegramm und 6 anderen Plattformen.",
+  "Fliqr API Access Token": "Fliqr API-Zugriffstoken",
   "\n      To obtain your Fliqr API access token, follow these steps:\n\n      1. Log in to your Fliqr account.\n      2. Navigate to Fliqr API Access Token Settings.\n      3. Under the Integrations section, find the Fliqr API Access Token.\n      4. Click on Copy Token to copy your existing token or click on Generate Token to create a new one.\n      5. Copy the token and paste it below in \"Fliqr API Access Token\".\n    ": "\n      Um dein Fliqr API Zugangs-Token zu erhalten, folgen Sie diesen Schritten:\n\n      1. Melden Sie sich bei Ihrem Fliqr Konto an.\n      2. Navigieren Sie zu den Fliqr API Access Token Einstellungen.\n      3. Unter Integrationen finden Sie das Fliqr API Access Token.\n      Klicken Sie auf Token kopieren, um Ihr bestehendes Token zu kopieren oder klicken Sie auf Token generieren, um ein neues zu erstellen.\n      Kopieren Sie das Token und fügen Sie es unten in \"Fliqr API Access Token\" ein.\n    ",
   "Get Business Account details": "Details des Geschäftskontos erhalten",
   "Get Account Flows": "Erhalte Kontoflüsse",
@@ -13,8 +14,8 @@
   "Body Type": "Körpertyp",
   "Body": "Körper",
   "Response is Binary": "Antwort ist binär?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Fehler als Ausgabe zurückgeben",
+  "Timeout": "Zeitüberschreitung",
   "Follow redirects": "Weiterleitungen folgen",
   "Authorization headers are injected automatically from your connection.": "Autorisierungs-Header werden automatisch von Ihrer Verbindung injiziert.",
   "Appended to the URL as ?key=value.": "Wird als ?key=value an die URL angehängt.",
@@ -28,6 +29,6 @@
   "PUT": "PUT",
   "DELETE": "LÖSCHEN",
   "HEAD": "HEAD",
-  "Request": "Request",
-  "Data to send": "Data to send"
+  "Request": "Anfrage",
+  "Data to send": "Zu sendende Daten"
 }

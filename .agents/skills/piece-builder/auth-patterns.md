@@ -176,6 +176,8 @@ Inside `validate`, the callback receives the flat shape — `auth.base_url`, `au
 
 **Allowed prop types in CustomAuth:** ShortText, LongText, SecretText, Number, Checkbox, StaticDropdown, StaticMultiSelectDropdown, MarkDown.
 
+**Every secret prop must be `PieceAuth.SecretText`, never `Property.ShortText` or `Property.LongText`.** That covers API keys, tokens, passwords, client secrets, signing keys, and also multi-line values that carry a credential: service-account JSON, connection strings with a password, custom header blobs. `SecretText` masks the field in the connection form, and it is how the platform knows which connection fields are secret. Multi-line values are safe: all three text types use the same single-line input in the connection form. Keep `Property.ShortText` for non-secrets: URLs, hosts, usernames, emails, client ids, key ids, the public half of a key pair.
+
 **Real example:** `packages/pieces/community/wordpress/src/index.ts`, `packages/pieces/community/mattermost/src/index.ts`
 
 ---

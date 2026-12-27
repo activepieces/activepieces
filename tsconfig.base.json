@@ -195,6 +195,7 @@
       "@activepieces/piece-binance": [
         "packages/pieces/community/binance/src/index.ts"
       ],
+      "@activepieces/piece-bird": ["packages/pieces/community/bird/src/index.ts"],
       "@activepieces/piece-bitly": [
         "packages/pieces/community/bitly/src/index.ts"
       ],
@@ -520,6 +521,9 @@
       ],
       "@activepieces/piece-fireflies-ai": [
         "packages/pieces/community/fireflies-ai/src/index.ts"
+      ],
+      "@activepieces/piece-fleet": [
+        "packages/pieces/community/fleet/src/index.ts"
       ],
       "@activepieces/piece-fliqr-ai": [
         "packages/pieces/community/fliqr-ai/src/index.ts"
@@ -1202,6 +1206,9 @@
       ],
       "@activepieces/piece-sage-accounting": [
         "packages/pieces/community/sage-accounting/src/index.ts"
+      ],
+      "@activepieces/piece-sage-intacct": [
+        "packages/pieces/community/sage-intacct/src/index.ts"
       ],
       "@activepieces/piece-saleor": [
         "packages/pieces/community/saleor/src/index.ts"

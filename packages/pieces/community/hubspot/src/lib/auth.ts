@@ -1,6 +1,19 @@
 import { AppConnectionType, AppConnectionValueForAuthProperty, PieceAuth } from '@activepieces/pieces-framework';
 import { AuthenticationType, HttpMethod, httpClient } from '@activepieces/pieces-common';
 
+const INVALID_TOKEN_STATUSES = [400, 401, 403];
+
+function isInvalidTokenError(error: unknown): boolean {
+	if (typeof error !== 'object' || error === null || !('response' in error)) {
+		return false;
+	}
+	const response = error.response;
+	if (typeof response !== 'object' || response === null || !('status' in response)) {
+		return false;
+	}
+	return typeof response.status === 'number' && INVALID_TOKEN_STATUSES.includes(response.status);
+}
+
 export const hubspotAuth = [
 	PieceAuth.OAuth2({
 		authUrl: 'https://app.hubspot.com/oauth/authorize',
@@ -70,8 +83,11 @@ Then copy the **Access Token** from the **Auth** tab and paste it below. Private
 					},
 				});
 				return { valid: true };
-			} catch {
-				return { valid: false, error: 'Invalid Private App Access Token.' };
+			} catch (error) {
+				if (isInvalidTokenError(error)) {
+					return { valid: false, error: 'Invalid Private App Access Token.' };
+				}
+				throw error;
 			}
 		},
 	}),

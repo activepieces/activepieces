@@ -1,5 +1,6 @@
 {
   "Affiliate marketing platform integrated with Stripe.": "Affiliate marketing platform integrated with Stripe.",
+  "API Key": "API Key",
   "To get your API key:\n1. Log in to your PromoteKit dashboard.\n2. Go to **Settings > API Keys**.\n3. Click **Create API Key**.\n4. Copy the key and paste it here.\n": "To get your API key:\n1. Log in to your PromoteKit dashboard.\n2. Go to **Settings > API Keys**.\n3. Click **Create API Key**.\n4. Copy the key and paste it here.\n",
   "List Affiliates": "List Affiliates",
   "Find Affiliate": "Find Affiliate",

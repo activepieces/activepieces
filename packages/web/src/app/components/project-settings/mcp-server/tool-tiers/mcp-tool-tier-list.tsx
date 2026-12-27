@@ -8,6 +8,7 @@ import {
   Pencil,
   Play,
   Trash2,
+  ShieldCheck,
 } from 'lucide-react';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useDebouncedCallback } from 'use-debounce';
@@ -31,6 +32,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { useAgentsAvailable } from '@/features/agents/hooks/agents-hooks';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
@@ -53,12 +55,17 @@ export function McpToolTierList({
   const { data: toolSearchEnabled } = flagsHooks.useFlag<boolean>(
     ApFlagId.TOOL_SEARCH_ENABLED,
   );
+  const agentsEnabled = useAgentsAvailable();
   const tiers = useMemo(
     () =>
       mcpToolTiers.groupByTier(
-        getToolCategories({ toolSearchEnabled: toolSearchEnabled ?? false }),
+        getToolCategories({
+          toolSearchEnabled: toolSearchEnabled ?? false,
+          agentsEnabled,
+          scope,
+        }),
       ),
-    [toolSearchEnabled],
+    [toolSearchEnabled, scope, agentsEnabled],
   );
   const [pendingDisabledTools, setPendingDisabledTools] = useState<
     string[] | null
@@ -260,6 +267,7 @@ function TierRow({
           className={cn('text-gray-11', someOff && 'text-gray-12')}
           onClick={onOpenTools}
           {...adminControl(AdminControl.MCP_TIER_TOOLS_OPEN)}
+          data-testid={`mcp-tool-tier-${tier.id}-tools`}
           aria-label={t('{tier}: {status}', {
             tier: copy.label,
             status: countLabel,
@@ -313,6 +321,7 @@ const TIER_ICON: Record<McpToolTier, LucideIcon> = {
   draft: Pencil,
   live: Play,
   delete: Trash2,
+  admin: ShieldCheck,
 };
 
 type McpToolTierListProps = {

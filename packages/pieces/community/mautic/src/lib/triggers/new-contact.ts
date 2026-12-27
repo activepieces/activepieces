@@ -23,7 +23,8 @@ export const newContactTrigger = createTrigger({
 			'Fires when a new contact (lead) is created in Mautic, representing a freshly added person. Use to react to contact creation; for changes to existing contacts use the Contact Updated trigger.',
 	},
 	props: {
-		name: mauticProps.webhookName({ required: true }),
+		info: mauticProps.webhookInfo(),
+		name: mauticProps.webhookName({ required: true, placeholder: 'New Mautic contacts' }),
 		description: mauticProps.webhookDescription({ required: true }),
 	},
 	sampleData: mauticUtils.contactSampleData({ eventType: EVENT_TYPE }),

@@ -19,8 +19,8 @@ export const getOpportunityAction = createAction({
   props: {
     opportunity_id: Property.ShortText({
       displayName: 'Opportunity ID',
-      description:
-        'Numeric opportunity ID, such as "42". Map it from an earlier step or from Find Opportunities.',
+      description: 'Numeric ID, from Find Opportunities.',
+      placeholder: '42',
       required: true,
     }),
   },

@@ -23,6 +23,7 @@ type FriendlyErrorViewProps = {
   error: FriendlyPieceError;
   explanationContext?: ErrorExplanationContext;
   pieceDisplayName?: string;
+  summary?: ErrorSummary;
   className?: string;
 };
 
@@ -30,10 +31,13 @@ const FriendlyErrorView = ({
   error,
   explanationContext,
   pieceDisplayName,
+  summary,
   className,
 }: FriendlyErrorViewProps) => {
   const { status } = error;
-  const { Icon, headline, hint, tone } = getStatusPresentation(status);
+  const presentation = getStatusPresentation(status);
+  const { Icon, tone } = presentation;
+  const { headline, hint } = summary ?? presentation;
   const isHttpError = !isNil(status);
   const messageText = pickDisplayMessage(error);
   const showMessage = !isNil(messageText) && messageText.length > 0;
@@ -108,10 +112,13 @@ const pickDisplayMessage = (error: FriendlyPieceError): string | undefined => {
   return undefined;
 };
 
-type StatusPresentation = {
-  Icon: LucideIcon;
+type ErrorSummary = {
   headline: string;
   hint: string;
+};
+
+type StatusPresentation = ErrorSummary & {
+  Icon: LucideIcon;
   tone: StatusTone;
 };
 

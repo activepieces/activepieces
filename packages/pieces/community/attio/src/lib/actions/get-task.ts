@@ -11,13 +11,12 @@ export const getTaskAction = createAction({
 	outputSchema: createTaskOutputSchema,
 	classification: 'READ',
 	displayName: 'Get Task',
-	description: 'Fetch a single task by its ID.',
+	description: 'Gets a task with its deadline, assignees and linked records.',
 	audience: 'human',
 	aiMetadata: { description: 'Fetches a single task by its ID and returns its details. Choose this when you already have the task ID; use List Tasks to find a task by its attributes. Read-only and idempotent.', idempotent: true },
 	props: {
 		task_id: taskIdDropdown({
 			displayName: 'Task',
-			description: 'The task to retrieve.',
 			required: true,
 		}),
 	},

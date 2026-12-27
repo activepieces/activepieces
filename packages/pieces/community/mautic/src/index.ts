@@ -33,6 +33,12 @@ export const mautic = createPiece({
     ...mauticAiActions,
     createCustomApiCallAction({
       auth: mauticAuth,
+      props: {
+        url: {
+          description: 'Full URL, or a path after /api/ on your Mautic site.',
+          placeholder: '/contacts',
+        },
+      },
       baseUrl: (auth) => (auth ? mauticClient.baseUrl({ auth }) : ''),
       authMapping: async (auth) => {
         const { username, password } = auth.props;

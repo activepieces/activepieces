@@ -66,8 +66,8 @@
   "Body Type": "Type lichaam",
   "Body": "Lichaam",
   "Response is Binary": "Antwoord is binair?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Retourfout als uitvoer",
+  "Timeout": "Time-out",
   "Follow redirects": "Volg omleidingen",
   "Select a parent folder": "Selecteer een bovenliggende map",
   "Select a Contact": "Selecteer een contactpersoon",
@@ -84,8 +84,8 @@
   "PUT": "PUT",
   "DELETE": "VERWIJDEREN",
   "HEAD": "HOOFD",
-  "Request": "Request",
-  "Data to send": "Data to send",
+  "Request": "Verzoek",
+  "Data to send": "Gegevens om te verzenden",
   "New or Updated Contact": "Nieuw of bijgewerkt contact",
   "Triggers when a contact is created or updated in Microsoft 365 People.": "Triggert wanneer een contact wordt aangemaakt of bijgewerkt in Microsoft 365 mensen."
 }

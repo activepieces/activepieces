@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { nuelinkAuths } from '../auth';
 import { nuelinkClient } from '../common/client';
 import { nuelinkPosts } from '../common/operations';
@@ -17,89 +17,108 @@ export const createCollectionPost = createAction({
       'Creates a post in a Nuelink collection; it goes to every channel connected to that collection. DRAFT (the default) saves without publishing, QUEUE takes the collection\'s next time slot, SCHEDULE needs scheduledAt at least 10 minutes ahead, and IMMEDIATE publishes now. Use IMMEDIATE only when the user explicitly asks to post now. Each call creates a new post, so do not retry after a timeout without checking List Posts first.',
     idempotent: false,
   },
+  propertyGroups: [
+    { key: 'destination', display: 'section', label: 'Post to', icon: 'send', props: ['postToInfo', 'brand', 'collection'] },
+    { key: 'timing', display: 'section', label: 'When to publish', icon: 'calendar', props: ['publishMode', 'scheduledAt'] },
+    { key: 'content', display: 'section', label: 'Content', icon: 'text', props: ['caption', 'title', 'media', 'alt', 'link'] },
+    { key: 'first_comment', display: 'section', label: 'First comment', icon: 'reply', props: ['firstComment', 'firstCommentDelaySeconds'] },
+    { key: 'networks', display: 'section', label: 'Network options', icon: 'tag', props: ['instagramShareToFeed', 'instagramCollab', 'tiktokAutoAddMusic', 'youtubeTags'] },
+  ],
   props: {
+    postToInfo: Property.MarkDown({
+      value: 'The post goes to every channel connected to the collection.',
+      variant: MarkdownVariant.INFO,
+    }),
     brand: nuelinkProps.brand(),
-    collection: nuelinkProps.collection({ required: true, description: 'The collection to add the post to. The post is published to every channel connected to it.' }),
+    collection: nuelinkProps.collection({ required: true, description: 'The collection to add the post to.' }),
     publishMode: Property.StaticDropdown({
       displayName: 'Publish Mode',
-      description: 'Draft saves the post without publishing it. Queue gives it the collection\'s next free time slot. Schedule publishes it at Scheduled Time. Publish Now sends it to every channel immediately.',
+      description: 'What happens to the post once it is created.',
+      display: 'cards',
       required: true,
       defaultValue: 'DRAFT',
       options: {
         options: [
-          { label: 'Draft (do not publish)', value: 'DRAFT' },
-          { label: 'Add to Queue', value: 'QUEUE' },
-          { label: 'Schedule', value: 'SCHEDULE' },
-          { label: 'Publish Now', value: 'IMMEDIATE' },
+          { label: 'Draft', value: 'DRAFT', description: 'Save only', icon: 'file' },
+          { label: 'Queue', value: 'QUEUE', description: 'Next free slot', icon: 'inbox' },
+          { label: 'Schedule', value: 'SCHEDULE', description: 'At a set time', icon: 'calendar' },
+          { label: 'Publish Now', value: 'IMMEDIATE', description: 'Right away', icon: 'send' },
         ],
       },
     }),
     scheduledAt: Property.DateTime({
       displayName: 'Scheduled Time',
-      description: 'Only for Publish Mode = Schedule, at least 10 minutes ahead. Include a timezone offset; it is converted to the brand\'s timezone for Nuelink.',
+      description: 'Only for Schedule, at least 10 min ahead. Include a timezone offset.',
       required: false,
     }),
     caption: Property.LongText({
       displayName: 'Caption',
-      description: 'The text of the post, up to 3,000 characters. Separating parts with two empty lines turns it into a thread (up to 10 parts).',
+      description: 'Up to 3,000 characters. Two empty lines between parts make a thread.',
       required: true,
     }),
     title: Property.ShortText({
       displayName: 'Title',
-      description: 'Title used for videos, Reels and Pinterest pins (up to 255 characters).',
+      description: 'Used for videos, Reels and Pinterest pins (up to 255 characters).',
       required: false,
     }),
     media: Property.Array({
       displayName: 'Media',
-      description: 'Up to 10 images or videos. Each entry is a public http(s) URL that Nuelink downloads (it must open without a login), or a media ID from Upload Media.',
+      description: 'Up to 10 public image or video URLs, or media IDs from Upload Media.',
       required: false,
     }),
     alt: Property.ShortText({
       displayName: 'Alt Text',
-      description: 'Describes the image or video for screen readers (up to 255 characters).',
+      description: 'Describes the image or video for screen readers.',
+      placeholder: 'A red bike on a hill',
+      width: 'half',
       required: false,
     }),
     link: Property.ShortText({
       displayName: 'Link',
-      description: 'Destination link for Pinterest pins and the Google Business "Learn more" button.',
+      description: 'For Pinterest pins and the Google Business "Learn more" button.',
+      placeholder: 'https://example.com',
+      width: 'half',
       required: false,
     }),
     postAsStory: Property.Checkbox({
       displayName: 'Post as Story',
       description: 'Publish as a story on channels that support stories.',
+      advanced: true,
       required: false,
       defaultValue: false,
     }),
     autoThreadText: Property.Checkbox({
       displayName: 'Split Long Text into a Thread',
       description: 'Let Nuelink split text that is too long for a channel into a thread.',
+      advanced: true,
       required: false,
       defaultValue: false,
     }),
     firstComment: Property.LongText({
       displayName: 'First Comment',
-      description: 'A comment Nuelink adds under the post after it is published (up to 1,000 characters). Set First Comment Delay too.',
+      description: 'Posted under the post once it is live (up to 1,000 characters).',
       required: false,
     }),
     firstCommentDelaySeconds: Property.Number({
-      displayName: 'First Comment Delay (seconds)',
-      description: 'How many seconds after publishing to post the first comment. Required when First Comment is set.',
+      displayName: 'First Comment Delay',
+      description: 'Seconds after publishing. Needed when First Comment is set.',
       required: false,
     }),
     instagramShareToFeed: Property.Checkbox({
       displayName: 'Instagram: Share Reel to Feed',
-      description: 'When on, Instagram Reels also appear in the feed. When off, Nuelink\'s default applies.',
+      description: 'Reels also show in the feed. Off: Nuelink\'s default.',
       required: false,
       defaultValue: false,
     }),
     instagramCollab: Property.ShortText({
       displayName: 'Instagram: Collaborator',
       description: 'Instagram username to invite as a collaborator.',
+      placeholder: 'username',
       required: false,
     }),
     tiktokAutoAddMusic: Property.Checkbox({
       displayName: 'TikTok: Add Music Automatically',
-      description: 'When on, TikTok adds music to photo posts. When off, Nuelink\'s default applies.',
+      description: 'Adds music to photo posts. Off: Nuelink\'s default.',
       required: false,
       defaultValue: false,
     }),

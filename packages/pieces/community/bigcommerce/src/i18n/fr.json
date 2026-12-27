@@ -1,5 +1,6 @@
 {
   "BigCommerce is a leading e-commerce platform that enables businesses to create and manage online stores.": "BigCommerce est une plateforme de commerce électronique de premier plan qui permet aux entreprises de créer et de gérer des magasins en ligne.",
+  "Connection": "Connexion",
   "Markdown": "Markdown",
   "Store Hash": "Stocker le hachage",
   "Access Token": "Jeton d'accès",
@@ -81,8 +82,8 @@
   "Query Parameters": "Paramètres de requête",
   "Body Type": "Body Type",
   "Response is Binary": "La réponse est Binaire ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Renvoyer l'erreur comme sortie",
+  "Timeout": "Délai d'expiration",
   "Follow redirects": "Suivre les redirections",
   "Customer email address": "Adresse e-mail du client",
   "Customer first name": "Prénom du client",

@@ -1,5 +1,6 @@
 import { FieldControlMode } from '@activepieces/core-piece-types'
 import { PiecePropertyMap, PropertyType } from '@activepieces/pieces-framework'
+import { zodSchema } from 'ai'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { ActivepiecesError } from '@activepieces/core-utils'
@@ -146,6 +147,22 @@ describe('pieceInputPlan.schemaForWave', () => {
         expect(parsed.data?.rows).toEqual([{ name: 'a', extra: 'kept' }])
     })
 
+    it('asks for Object and JSON inputs as JSON text, since providers close every object, and parses the answer', async () => {
+        const properties = props({
+            headers: prop({ type: PropertyType.OBJECT, required: false }),
+            body: prop({ type: PropertyType.JSON, required: true }),
+        })
+        const schema = await schemaFor(properties, ['headers', 'body'])
+
+        expect(await zodSchema(schema).jsonSchema).toMatchObject({
+            required: ['headers', 'body'],
+            properties: { headers: { anyOf: [{ type: 'string' }, { type: 'null' }] }, body: { type: 'string' } },
+        })
+        expect(schema.parse({ headers: '{"X-Team":"sales"}', body: '[{"a":1}]' })).toStrictEqual({ headers: { 'X-Team': 'sales' }, body: [{ a: 1 }] })
+        expect(schema.parse({ headers: null, body: { a: 1 } })).toStrictEqual({ headers: null, body: { a: 1 } })
+        expect(schema.safeParse({ headers: null, body: '"text"' }).success).toBe(false)
+    })
+
     it('makes an optional property nullable and keeps a required one strict', async () => {
         const properties = props({
             wanted: prop({ type: PropertyType.SHORT_TEXT, required: true }),
@@ -182,5 +199,29 @@ describe('pieceInputPlan.schemaForWave', () => {
             resolvedInput: { workspace: 'W1' },
         })
         expect(schema.safeParse({ fields: { label: 'a' } }).success).toBe(true)
+    })
+})
+
+describe('pieceInputPlan.labelChoices', () => {
+    it('makes duplicate and blank labels unique in a stable order', () => {
+        const choices = pieceInputPlan.labelChoices({ options: [
+            { label: 'Main', value: { id: 1 } },
+            { label: 'Main', value: { id: 2 } },
+            { label: '', value: 'v3' },
+            { label: '  ', value: { id: 4 } },
+            { label: 'Main', value: { id: 5 } },
+        ] })
+
+        expect(choices.map((choice) => choice.label)).toEqual(['Main', 'Main (2)', 'v3', 'Option 4', 'Main (3)'])
+    })
+})
+
+describe('pieceInputPlan.chosenValues', () => {
+    it('maps a picked name back to its option value and leaves an unknown answer as written', () => {
+        const choices = { provider: { options: pieceInputPlan.labelChoices({ options: [{ label: 'OpenAI', value: { provider: 'openai' } }] }), open: false } }
+
+        expect(pieceInputPlan.chosenValues({ filled: { provider: 'OpenAI' }, choices })).toEqual({ provider: { provider: 'openai' } })
+        expect(pieceInputPlan.chosenValues({ filled: { provider: 'openai' }, choices })).toEqual({ provider: 'openai' })
+        expect(pieceInputPlan.chosenValues({ filled: { provider: null }, choices })).toEqual({})
     })
 })

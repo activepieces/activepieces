@@ -2,16 +2,18 @@ import { DynamicPropsValue, MarkdownVariant, Property, createAction } from '@act
 import { JiraAuth, jiraCloudAuth } from '../../auth';
 import {
 	createPropertyDefinition,
+	lazyUserFieldOptions,
 	formatIssueFields,
 	issueIdOrKeyProp,
 	issueStatusIdProp,
 	transformCustomFields,
+	withUniqueFieldNames,
 	isFieldAdfCompatible,
 } from '../common/props';
 import { jiraApiCall } from '../common';
 import { IssueFieldMetaData, VALID_CUSTOM_FIELD_TYPES } from '../common/types';
 import { HttpMethod } from '@activepieces/pieces-common';
-import { isNil } from '@activepieces/pieces-framework';
+import { isNil, tryCatch } from '@activepieces/pieces-framework';
 
 import { issueOutputSchema } from '../output-schemas';
 async function getFields(auth: JiraAuth, issueId: string): Promise<IssueFieldMetaData[]> {
@@ -87,7 +89,8 @@ export const updateIssueAction = createAction({
 				const authValue = auth as JiraAuth;
 				const issueIdValue = issueId as unknown as string;
 
-				const fields = await getFields(authValue, issueIdValue);
+				const fields = withUniqueFieldNames({ fields: await getFields(authValue, issueIdValue) });
+				const userFieldOptions = lazyUserFieldOptions({ auth: authValue });
 
 				for (const field of fields) {
 					// skip invalid custom fields
@@ -113,7 +116,7 @@ export const updateIssueAction = createAction({
 							},
 						});
 					} else {
-						props[field.key] = await createPropertyDefinition(authValue, field, false);
+						props[field.key] = await createPropertyDefinition({ auth: authValue, field, userFieldOptions });
 					}
 				}
 				// Remove null props
@@ -138,7 +141,7 @@ export const updateIssueAction = createAction({
 				const authValue = auth as JiraAuth;
 				const issueIdValue = issueId as unknown as string;
 
-				const fields = await getFields(authValue, issueIdValue);
+				const fields = withUniqueFieldNames({ fields: await getFields(authValue, issueIdValue) });
 				const adfCompatibleFields = fields.filter(isFieldAdfCompatible);
 				const fieldOptions = adfCompatibleFields.map(field => ({
 					label: field.name,
@@ -153,63 +156,103 @@ export const updateIssueAction = createAction({
 		}),
 	},
 	async run(context) {
-		const { issueId, statusId, adfFields } = context.propsValue;
+		const { issueId, statusId } = context.propsValue;
 		const inputIssueFields = context.propsValue.issueFields ?? {};
+		const adfFields = context.propsValue.adfFields ?? [];
 
 		if (isNil(issueId)) {
 			throw new Error('Issue ID is required');
 		}
 
-		if (!isNil(statusId) && statusId !== '') {
-			await jiraApiCall({
-				auth: context.auth,
-				method: HttpMethod.POST,
-				resourceUri: `/issue/${issueId}/transitions`,
-				body: {
-					transition: {
-						id: statusId,
-					},
-				},
-			});
+		const hasTransition = !isNil(statusId) && statusId !== '';
+		if (hasTransition) {
+			await assertTransitionAvailable({ auth: context.auth, issueId, statusId });
+		}
+		const fieldsNow = await getFields(context.auth, issueId);
+		const fieldValuesNow = formatIssueFields(fieldsNow, inputIssueFields, adfFields);
+		const editableNowKeys = new Set(fieldsNow.map((field) => field.key));
+		const editableNow = Object.keys(inputIssueFields)
+			.filter((key) => hasValue({ value: inputIssueFields[key] }))
+			.every((key) => editableNowKeys.has(key));
+
+		if (!hasTransition || editableNow) {
+			await writeFields({ auth: context.auth, issueId, fields: fieldValuesNow });
+			if (hasTransition) {
+				await transitionIssue({ auth: context.auth, issueId, statusId });
+			}
+			return readIssue({ auth: context.auth, issueId, fieldsMetadata: fieldsNow });
 		}
 
-		const issueTypeFields = await jiraApiCall<{ fields: { [x: string]: IssueFieldMetaData } }>({
-			auth: context.auth,
-			method: HttpMethod.GET,
-			resourceUri: `/issue/${issueId}/editmeta`,
+		await transitionIssue({ auth: context.auth, issueId, statusId });
+		const { data: fieldsAfter, error } = await tryCatch(async () => {
+			const fieldsAfterTransition = await getFields(context.auth, issueId);
+			await writeFields({
+				auth: context.auth,
+				issueId,
+				fields: formatIssueFields(fieldsAfterTransition, inputIssueFields, adfFields),
+			});
+			return fieldsAfterTransition;
 		});
-
-		const flattenedFields = Object.values(issueTypeFields.fields);
-
-		const formattedAdfFields = adfFields || [];
-		const formattedFields = formatIssueFields(flattenedFields, inputIssueFields, formattedAdfFields);
-
-		const response = await jiraApiCall({
-			auth: context.auth,
-			method: HttpMethod.PUT,
-			resourceUri: `/issue/${issueId}`,
-			body: {
-				fields: formattedFields,
-			},
-			query: { returnIssue: 'true' },
-		});
-
-		const issue = await jiraApiCall<{
-			expand: string;
-			id: string;
-			key: string;
-			fields: Record<string, any>;
-		}>({
-			auth: context.auth,
-			method: HttpMethod.GET,
-			resourceUri: `/issue/${issueId}`,
-		});
-
-		const updatedIssueProperties = transformCustomFields(flattenedFields, issue.fields);
-
-		return {
-			...issue,
-			fields: updatedIssueProperties,
-		};
+		if (error) {
+			throw new Error(`Issue ${issueId} was moved to its new status, but the field update failed: ${error.message}`);
+		}
+		return readIssue({ auth: context.auth, issueId, fieldsMetadata: fieldsAfter });
 	},
 });
+
+function hasValue({ value }: { value: unknown }): boolean {
+	if (Array.isArray(value)) {
+		return value.length > 0;
+	}
+	return !isNil(value) && value !== '';
+}
+
+async function assertTransitionAvailable({ auth, issueId, statusId }: { auth: JiraAuth; issueId: string; statusId: string }) {
+	const { transitions } = await jiraApiCall<{ transitions: Array<{ id: string }> }>({
+		auth,
+		method: HttpMethod.GET,
+		resourceUri: `/issue/${issueId}/transitions`,
+	});
+	if (!transitions.some((transition) => transition.id === statusId)) {
+		throw new Error(`Transition ${statusId} is not available for issue ${issueId} in its current status. Nothing was changed.`);
+	}
+}
+
+async function transitionIssue({ auth, issueId, statusId }: { auth: JiraAuth; issueId: string; statusId: string }) {
+	await jiraApiCall({
+		auth,
+		method: HttpMethod.POST,
+		resourceUri: `/issue/${issueId}/transitions`,
+		body: { transition: { id: statusId } },
+	});
+}
+
+async function writeFields({ auth, issueId, fields }: { auth: JiraAuth; issueId: string; fields: Record<string, unknown> }) {
+	if (Object.keys(fields).length === 0) {
+		return;
+	}
+	await jiraApiCall({
+		auth,
+		method: HttpMethod.PUT,
+		resourceUri: `/issue/${issueId}`,
+		body: { fields },
+	});
+}
+
+async function readIssue({ auth, issueId, fieldsMetadata }: { auth: JiraAuth; issueId: string; fieldsMetadata: IssueFieldMetaData[] }) {
+	const issue = await jiraApiCall<{
+		expand: string;
+		id: string;
+		key: string;
+		fields: Record<string, any>;
+	}>({
+		auth,
+		method: HttpMethod.GET,
+		resourceUri: `/issue/${issueId}`,
+	});
+
+	return {
+		...issue,
+		fields: transformCustomFields(fieldsMetadata, issue.fields),
+	};
+}

@@ -1,4 +1,5 @@
 {
+  "API Token": "API Token",
   "You can obtain your API token by navigating to [Developer Settings](https://app.onfragment.com/settings/account/developers).": "U kunt uw API-token verkrijgen door te navigeren naar [Ontwikkelaarsinstellingen](https://app.onfragment.com/settings/account/developers).",
   "Create Task": "Taak maken",
   "Update Task": "Taak bijwerken",
@@ -27,8 +28,8 @@
   "Body Type": "Type lichaam",
   "Body": "Lichaam",
   "Response is Binary": "Antwoord is binair?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Retourfout als uitvoer",
+  "Timeout": "Time-out",
   "Follow redirects": "Volg omleidingen",
   "The title of the task": "De titel van de taak",
   "A URL associated with the task (e.g., link to a ticket or resource)": "Een URL die gekoppeld is aan de taak (bijv. link naar een ticket of bron)",

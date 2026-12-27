@@ -22,6 +22,7 @@ async function sendEmail({
 	toEmails,
 	subject,
 	textPart,
+	htmlPart,
 	templateId,
 	templateVariables,
 }: SendEmailParams): Promise<MailjetMessageResult> {
@@ -36,6 +37,7 @@ async function sendEmail({
 		})),
 		Subject: subject,
 		TextPart: textPart,
+		HTMLPart: htmlPart,
 		TemplateID: templateId,
 		TemplateLanguage: !!templateId,
 		Variables: templateVariables,
@@ -199,6 +201,7 @@ type SendEmailParams = {
 	toEmails: unknown[];
 	subject: string;
 	textPart?: string;
+	htmlPart?: string;
 	templateId?: number;
 	templateVariables?: Record<string, unknown>;
 };

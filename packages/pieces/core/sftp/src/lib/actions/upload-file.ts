@@ -5,13 +5,11 @@ import { Client as FTPClient, FTPError } from 'basic-ftp';
 import { endClient, getClient, getProtocolBackwardCompatibility } from '../common';
 import { sftpAuth } from '../auth';
 import { Readable } from 'stream';
-import { getSftpError } from './common';
+import { getFtpError, uploadToFtpPath } from './common';
 import { uploadFileActionOutputSchema } from '../output-schemas';
 
 async function uploadFileToFTP(client: FTPClient, fileName: string, body: Readable) {
-  const remoteDirectory = fileName.substring(0, fileName.lastIndexOf('/'));
-  await client.ensureDir(remoteDirectory);
-  await client.uploadFrom(body, fileName);
+  await uploadToFtpPath({ client, filePath: fileName, body });
 }
 
 async function uploadFileToSFTP(client: Client, fileName: string, body: Readable) {
@@ -30,17 +28,18 @@ export const uploadFileAction = createAction({
   name: 'upload_file',
   classification: 'WRITE',
   displayName: 'Upload File',
-  description: 'Upload a file to the given path.',
+  description: 'Upload a file, replacing any file already at that path.',
   aiMetadata: { description: 'Uploads a file object, typically one produced by an earlier step, to a given path on the connected FTP, FTPS or SFTP server, creating missing parent directories and overwriting any existing file at that path. Use this instead of Create File from Text whenever you have an actual file rather than a string of text. Requires both the file and the destination remote path (e.g. ./myfolder/test.mp3); idempotent, as repeating the upload converges on the same stored file.', idempotent: true },
   props: {
     fileName: Property.ShortText({
       displayName: 'File Path',
       required: true,
-      description:
-        'The path on the sftp server to store the file. e.g. `./myfolder/test.mp3`',
+      description: 'Where to save the file. Missing folders are created.',
+      placeholder: './uploads/report.pdf',
     }),
     fileContent: Property.File({
-      displayName: 'File content',
+      displayName: 'File',
+      description: 'The file to upload, usually from an earlier step.',
       required: true,
       streaming: true,
     }),
@@ -68,11 +67,11 @@ export const uploadFileAction = createAction({
     } 
     catch (err) {
       if (err instanceof FTPError) {
-        console.error(getSftpError(err.code));
+        console.error(getFtpError(err));
         return {
           status: 'error',
           content: null,
-          error: getSftpError(err.code),
+          error: getFtpError(err),
         };
       } else {
         return {

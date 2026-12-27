@@ -1,6 +1,6 @@
 {
   "AI-powered UX analytics: session recordings, heatmaps, feedback widgets, and surveys for your website.": "AI驱动的 UX 分析：会话录制、 热图、 反馈小部件和您网站的调查。",
-  "To get your UXsniff API key:\n1. Log in to your UXsniff account.\n2. Open the [Account page](https://app.uxsniff.com/login?next=account).\n3. Copy your API Key and paste it below.": "To get your UXsniff API key:\n1. Log in to your UXsniff account.\n2. Open the [Account page](https://app.uxsniff.com/login?next=account).\n3. Copy your API Key and paste it below.",
+  "To get your UXsniff API key:\n1. Log in to your UXsniff account.\n2. Open the [Account page](https://app.uxsniff.com/login?next=account).\n3. Copy your API Key and paste it below.": "获取您的 UXsniff API key：\n1. 登录您的 UXsniff 账户。\n2. 打开 [账户页面](https://app.uxsniff.com/login?next=account)。\n3. 复制您的 API Key 并粘贴到下方。",
   "Custom API Call": "自定义 API 呼叫",
   "Make a custom API call to a specific endpoint": "将一个自定义 API 调用到一个特定的终点",
   "Method": "方法",
@@ -9,8 +9,8 @@
   "Body Type": "正文类型",
   "Body": "正文内容",
   "Response is Binary": "响应是二进制的？",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "将错误作为输出返回",
+  "Timeout": "超时",
   "Follow redirects": "跟随重定向",
   "Authorization headers are injected automatically from your connection.": "授权头自动从您的连接中注入。",
   "Appended to the URL as ?key=value.": "附加到 URL 作为 ?key=value。",

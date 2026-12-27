@@ -16,14 +16,15 @@ export const contactChannelSubscriptionChangedTrigger = createTrigger({
 	name: 'mautic_lead_channel_subscription_changed_trigger',
 	outputSchema: mauticLeadChannelSubscriptionChangedTriggerOutputSchema,
 	classification: 'READ',
-	displayName: 'Contact Channel Subscription Change',
-	description: "Triggers when a contact's channel subscription status changes.",
+	displayName: 'Contact Channel Subscription Changed',
+	description: 'Triggers when a contact opts in or out of a channel, such as email.',
 	aiMetadata: {
 		description:
 			"Fires when a contact's subscription status for a communication channel (such as email) changes in Mautic — for example when they opt in or out of receiving messages. Use to react to contactability/consent changes for a channel.",
 	},
 	props: {
-		name: mauticProps.webhookName({ required: true }),
+		info: mauticProps.webhookInfo(),
+		name: mauticProps.webhookName({ required: true, placeholder: 'Mautic subscription changes' }),
 		description: mauticProps.webhookDescription({ required: true }),
 	},
 	sampleData: mauticUtils.contactSampleData({ eventType: EVENT_TYPE }),

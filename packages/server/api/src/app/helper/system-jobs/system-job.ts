@@ -3,7 +3,7 @@ import { apDayjs, apDayjsDuration, wideEvent } from '@activepieces/server-utils'
 import { DelayedError, Job, JobsOptions, JobState, Queue, Worker } from 'bullmq'
 import { Dayjs } from 'dayjs'
 import { FastifyBaseLogger } from 'fastify'
-import { redisConnections } from '../../database/redis-connections'
+import { redisConnections, redisHelper } from '../../database/redis-connections'
 import { jobFailureLogger } from '../../workers/job-queue/job-failure-logger'
 import { exceptionHandler } from '../exception-handler'
 import { SystemJobData, SystemJobName, SystemJobSchedule, UpsertJobResult } from './common'
@@ -38,6 +38,7 @@ export const systemJobsSchedule = (log: FastifyBaseLogger): SystemJobSchedule =>
         }
 
         systemJobsQueue = new Queue(SYSTEM_JOB_QUEUE, queueConfig)
+        redisHelper.logErrors({ emitter: systemJobsQueue, source: 'system-jobs-queue' })
         await systemJobsQueue.waitUntilReady()
 
         const { error } = await tryCatch(async () => removeDeprecatedJobs(log))
@@ -78,6 +79,7 @@ export const systemJobsSchedule = (log: FastifyBaseLogger): SystemJobSchedule =>
             },
         )
 
+        redisHelper.logErrors({ emitter: systemJobWorker, source: 'system-jobs-worker' })
         systemJobWorker.on('failed', (job, err) => {
             const attemptsUsed = job?.attemptsMade ?? 0
             if (systemJobFailurePager.gaveUp({ attemptsMade: attemptsUsed, attempts: job?.opts?.attempts, error: err })) {

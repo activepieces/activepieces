@@ -1,4 +1,5 @@
 {
+  "Connection": "Connection",
   "API Token": "API Token",
   "Your Respond.io API v2 Token.": "Your Respond.io API v2 Token.",
   "\n  Please follow these steps to get your Respond.io API token:\n  \n  1. Log in to your Respond.io account.\n  2. In the left sidebar, navigate to Settings.\n  3. Under Workspace Settings, click on Integrations.\n  4. Locate and click on the Developer API option.\n  5. Within the Developer API section, find your API key or generate a new one if needed.": "\n  Please follow these steps to get your Respond.io API token:\n  \n  1. Log in to your Respond.io account.\n  2. In the left sidebar, navigate to Settings.\n  3. Under Workspace Settings, click on Integrations.\n  4. Locate and click on the Developer API option.\n  5. Within the Developer API section, find your API key or generate a new one if needed.",
@@ -74,6 +75,12 @@
   "PUT": "PUT",
   "DELETE": "DELETE",
   "HEAD": "HEAD",
+  "Tag Name": "Tag Name",
+  "Field Name": "Field Name",
+  "Field Value": "Field Value",
+  "Name of the tag to add.": "Name of the tag to add.",
+  "Name of the custom field (e.g., \"Company Website\", \"Department\").": "Name of the custom field (e.g., \"Company Website\", \"Department\").",
+  "Value of the custom field. Format based on field type:\n- Text: \"string\" (use quotation marks)\n- Number: 123 (without quotation marks)\n- Email: \"user@domain.com\"\n- URL: \"https://example.com\"\n- Date: \"yyyy-mm-dd\"\n- Time: \"HH:MM\" (24H format)\n- Checkbox: \"true\" or \"false\"": "Value of the custom field. Format based on field type:\n- Text: \"string\" (use quotation marks)\n- Number: 123 (without quotation marks)\n- Email: \"user@domain.com\"\n- URL: \"https://example.com\"\n- Date: \"yyyy-mm-dd\"\n- Time: \"HH:MM\" (24H format)\n- Checkbox: \"true\" or \"false\"",
   "Request": "Request",
   "Data to send": "Data to send",
   "Contact Tag Updated": "Contact Tag Updated",

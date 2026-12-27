@@ -11,7 +11,7 @@ export const listRecentClicksAction = createAction({
   auth: shortIoAuth,
   name: 'list_recent_clicks',
   displayName: 'List Recent Clicks',
-  description: 'List the latest raw clicks on a domain (time, path, country, referrer, browser). Includes visitor IP and user agent.',
+  description: 'List the latest clicks on a domain, with visitor IP and user agent.',
   audience: 'both',
   classification: 'SEARCH',
   aiMetadata: {
@@ -21,11 +21,15 @@ export const listRecentClicksAction = createAction({
   },
   outputSchema: shortIoSchemas.clicks,
   props: {
-    domain: shortIoAiProps.domain(),
+    domain: { ...shortIoAiProps.domain(), placeholder: 'link.example.com' },
     limit: Property.Number({
       displayName: 'Limit',
-      description: 'How many clicks to return (1-1000). Default 30.',
+      description: 'Clicks to return, up to 1000. Empty: 30.',
       required: false,
+      display: 'stepper',
+      min: 1,
+      max: 1000,
+      step: 1,
     }),
     paths: Property.Array({
       displayName: 'Link Paths',

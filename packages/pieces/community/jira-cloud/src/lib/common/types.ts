@@ -61,3 +61,9 @@ export type ChangelogHistory = {
 	created: string;
 	items: ChangelogItem[];
 };
+
+export type JiraUser = {
+	accountId: string;
+	accountType: string;
+	displayName: string;
+};

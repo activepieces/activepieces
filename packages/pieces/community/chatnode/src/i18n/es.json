@@ -1,4 +1,5 @@
 {
+  "API Key": "Clave API",
   "To generate an API key, go to Team Settings and navigate to the API Access tab. There, you’ll find the option to generate a new API key.": "Para generar una clave API, vaya a Configuración del Equipo y vaya a la pestaña Acceso de API. Ahí encontrará la opción de generar una nueva clave API.",
   "Ask Chatbot": "Preguntar a Chatbot",
   "Custom API Call": "Llamada API personalizada",
@@ -13,8 +14,8 @@
   "Body Type": "Tipo de cuerpo",
   "Body": "Cuerpo",
   "Response is Binary": "¿Respuesta es binaria?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Devolver error como salida",
+  "Timeout": "Tiempo agotado",
   "Follow redirects": "Seguir redirecciones",
   "You can obtain Bot ID from bot's settings menu.": "Puedes obtener ID de bot desde el menú de configuración del bot.",
   "The chat session id to keep track of a unique conversation. If not provided, it will default to generate a new one each time.You can obtain it from URL after /chats/.": "El id de sesión de chat para llevar un seguimiento de una conversación única. Si no se proporciona, por defecto generará una nueva cada vez. Puede obtenerla desde la URL después de /chats/.",

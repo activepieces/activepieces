@@ -22,10 +22,15 @@ export const xeroCreateInventoryItem = createAction({
     tenant_id: props.tenant_id,
     code: Property.ShortText({
       displayName: 'Item Code',
+      description: 'Unique code, up to 30 characters.',
+      placeholder: 'WIDGET-01',
+      width: 'half',
       required: true,
     }),
     name: Property.ShortText({
       displayName: 'Name',
+      description: 'Up to 50 characters.',
+      width: 'half',
       required: false,
     }),
     description: Property.LongText({
@@ -38,16 +43,19 @@ export const xeroCreateInventoryItem = createAction({
     }),
     is_sold: Property.Checkbox({
       displayName: 'Is Sold',
+      description: 'The item can be sold.',
       required: false,
       defaultValue: true,
     }),
     is_purchased: Property.Checkbox({
       displayName: 'Is Purchased',
+      description: 'The item can be bought.',
       required: false,
       defaultValue: true,
     }),
     sales_details: Property.Object({
       displayName: 'Sales Details',
+      description: 'UnitPrice and other details as key/value pairs.',
       required: false,
       defaultValue: {
         UnitPrice: 0,
@@ -56,6 +64,7 @@ export const xeroCreateInventoryItem = createAction({
     sales_account_id: props.account_code(['REVENUE'], false),
     purchase_details: Property.Object({
       displayName: 'Purchase Details',
+      description: 'UnitPrice and other details as key/value pairs.',
       required: false,
       defaultValue: {
         UnitPrice: 0,
@@ -65,6 +74,36 @@ export const xeroCreateInventoryItem = createAction({
     cogs_account_id: props.account_code(['COGS'], false),
     inventory_asset_account_id: props.account_code(['INVENTORY'], false),
   },
+  propertyGroups: [
+    {
+      key: 'item',
+      display: 'section',
+      label: 'Item',
+      icon: 'tag',
+      props: ['tenant_id', 'code', 'name', 'description', 'purchase_description', 'is_sold', 'is_purchased'],
+    },
+    {
+      key: 'sales',
+      display: 'section',
+      label: 'Sales',
+      icon: 'send',
+      props: ['sales_details', 'sales_account_id'],
+    },
+    {
+      key: 'purchase',
+      display: 'section',
+      label: 'Purchase',
+      icon: 'inbox',
+      props: ['purchase_details', 'purchase_account_id'],
+    },
+    {
+      key: 'inventory',
+      display: 'section',
+      label: 'Inventory Tracking',
+      icon: 'sliders',
+      props: ['cogs_account_id', 'inventory_asset_account_id'],
+    },
+  ],
   async run(context) {
     const {
       tenant_id,

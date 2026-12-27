@@ -1,5 +1,6 @@
 {
   "BigCommerce is a leading e-commerce platform that enables businesses to create and manage online stores.": "BigCommerceは、企業がオンラインストアを作成および管理できる主要な電子商取引プラットフォームです。",
+  "Connection": "接続",
   "Markdown": "Markdown",
   "Store Hash": "店舗ハッシュ",
   "Access Token": "アクセストークン",
@@ -81,8 +82,8 @@
   "Query Parameters": "クエリパラメータ",
   "Body Type": "ボディタイプ",
   "Response is Binary": "応答はバイナリですか?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "出力としてエラーを返します",
+  "Timeout": "タイムアウト",
   "Follow redirects": "リダイレクトをフォローする",
   "Customer email address": "顧客のメールアドレス",
   "Customer first name": "顧客名",

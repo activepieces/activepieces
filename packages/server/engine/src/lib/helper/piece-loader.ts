@@ -6,6 +6,7 @@ import { Action, Piece, PiecePropertyMap, Trigger } from '@activepieces/pieces-f
 import { EngineGenericError, extractPieceFromModule, getPackageAliasForPiece, getPieceNameFromAlias, RequireError, trimVersionFromAlias } from '@activepieces/shared'
 import { utils } from '../utils'
 import { workerSocket } from '../worker-socket'
+import { pieceMemorySampler } from './piece-memory-sampler'
 
 export const pieceLoader = {
     loadPieceOrThrow: async (
@@ -19,6 +20,7 @@ export const pieceLoader = {
             })
             const piecePath = await pieceLoader.getPiecePath({ packageName, devPieces })
             const module = await requireWithReinstallRetry({ piecePath, pieceName, pieceVersion })
+            pieceMemorySampler.trackPiece({ pieceName, pieceVersion, piecePath })
 
             const piece = extractPieceFromModule<Piece>({
                 module,

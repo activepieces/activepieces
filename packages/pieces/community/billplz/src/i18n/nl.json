@@ -1,5 +1,6 @@
 {
   "Create and manage bills and collections with Billplz API": "Maak en beheer contracten en collecties met de Billplz API",
+  "API Secret Key": "API-geheime sleutel",
   "Enter your Billplz API Secret Key. You can find this in your Billplz account settings.": "Voer uw Billplz API Secret Key in. U kunt dit vinden in uw Billplz account instellingen.",
   "Create Bill": "Rekening aanmaken",
   "Get Bill": "Factuur verkrijgen",

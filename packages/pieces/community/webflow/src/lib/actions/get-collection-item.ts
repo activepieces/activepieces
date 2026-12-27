@@ -10,10 +10,13 @@ export const getCollectionItemAction = createAction({
 	name: 'get_collection_item',
 	outputSchema: getCollectionItemOutputSchema,
 	classification: 'READ',
-	description: 'Get collection item in a collection by ID',
-	displayName: 'Get a Collection Item by ID',
+	description: 'Gets every field of one CMS collection item.',
+	displayName: 'Get Collection Item',
 	audience: 'human',
 	aiMetadata: { description: 'Retrieves a single Webflow CMS collection item by its collection ID and item ID. Use when the agent already knows the item ID and needs its full field data; if the ID is unknown, find it first with Find a Collection Item by Field. Read-only and idempotent.', idempotent: true },
+	propertyGroups: [
+		{ key: 'target', display: 'section', label: 'Item to Look Up', icon: 'inbox', props: ['site_id', 'collection_id', 'collection_item_id'] },
+	],
 	props: {
 		site_id: webflowProps.siteId({ required: true }),
 		collection_id: webflowProps.collectionId({ required: true }),

@@ -7,28 +7,32 @@ export const getPartnership = createAction({
   auth: wedofAuth,
   name: 'getPartnership',
   classification: 'READ',
-  displayName: "Récupération d'un partenariat",
+  displayName: "Récupérer un partenariat",
   description:
-    "Récupération d'un partenariat par le certifInfo de la certification et du siret du partenaire",
+    "Récupère un partenariat à partir de la certification et du SIRET du partenaire.",
   audience: 'both',
   aiMetadata: {
     description:
       'Look up a single certification partnership by the certification certifInfo and the partner SIRET number. Read-only and safe to retry; pick this when you already know both identifiers and need the current partnership record. To remove a partnership use the delete action instead.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'partnership', display: 'section', label: 'Partenariat', icon: 'users', props: ['certifInfo', 'siret'] },
+  ],
   props: {
     certifInfo: Property.ShortText({
       displayName: 'N° certifInfo',
-      description:
-        'Sélectionner le {certifInfo} de la certification considérée',
+      description: 'Identifiant certifInfo de la certification.',
       required: true,
+      width: 'half',
     }),
     siret: Property.ShortText({
-        displayName: 'N° Siret',
-        description:
-          'Sélectionner le {siret} du partenaire',
-        required: true,
-      }),
+      displayName: 'SIRET du partenaire',
+      description: "SIRET à 14 chiffres de l'organisme partenaire.",
+      placeholder: '12345678900012',
+      required: true,
+      width: 'half',
+    }),
   },
   async run(context) {
     return (

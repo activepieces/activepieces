@@ -1,4 +1,5 @@
-import { getHubspotAccessToken, hubspotAuth } from '../auth';
+import { hubspotAuth } from '../auth';
+import { createHubspotClient } from '../common/client';
 import { hubspotPolling } from '../common/polling';
 import {
 	createTrigger,
@@ -8,7 +9,6 @@ import { getDefaultPropertiesForObject, standardObjectPropertiesDropdown } from 
 import { OBJECT_TYPE } from '../common/constants';
 import { DedupeStrategy, Polling, pollingHelper } from '@activepieces/pieces-common';
 
-import { Client } from '@hubspot/api-client';
 import { AppConnectionValueForAuthProperty } from '@activepieces/pieces-framework';
 
 type Props = {
@@ -19,7 +19,7 @@ import { crmObjectOutputSchema } from '../output-schemas';
 const polling = {
 	strategy: DedupeStrategy.TIMEBASED,
 	async items({ auth, propsValue, lastFetchEpochMS, store }) {
-		const client = new Client({ accessToken: getHubspotAccessToken(auth), numberOfApiCallRetries: 3 });
+		const client = createHubspotClient(auth);
 		const propertyToCheck = propsValue.propertyName as string;
 		const propertiesToRetrieve = [...getDefaultPropertiesForObject(OBJECT_TYPE.TICKET), propertyToCheck];
 
@@ -40,10 +40,10 @@ export const newTicketPropertyChangeTrigger = createTrigger({
 	name: 'new-ticket-property-change',
 	classification: 'READ',
 	displayName: 'New Ticket Property Change',
-	description: 'Triggers when a specified property is updated on a ticket.',
+	description: 'Triggers when a specified property is updated on a ticket (not when a record is created with it set).',
 	aiMetadata: {
 		description:
-			'Fires when the chosen property changes on any HubSpot support ticket. Each event represents one ticket whose selected property was modified since the last poll, returning the ticket with its default properties (subject, pipeline, stage, priority, owner, etc.) and the watched property. Clearing the watched property also fires. Use to react to specific field updates rather than every ticket change.',
+			'Fires when the chosen property changes on any HubSpot support ticket. Each event represents one ticket whose selected property was modified since the last poll, returning the ticket with its default properties (subject, pipeline, stage, priority, owner, etc.) and the watched property. Clearing the watched property also fires. A record created with the property already set does not fire; only later edits do. Use to react to specific field updates rather than every ticket change.',
 	},
 	props: {
 		propertyName: standardObjectPropertiesDropdown(
@@ -65,7 +65,7 @@ export const newTicketPropertyChangeTrigger = createTrigger({
 		await pollingHelper.onDisable(polling, context);
 	},
 	async test(context) {
-		return hubspotPolling.sampleOldestToNewest({ items: await pollingHelper.test(polling, context) });
+		return await pollingHelper.test(polling, context);
 	},
 	async run(context) {
 		return await hubspotPolling.poll({ polling, context });

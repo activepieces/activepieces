@@ -38,7 +38,7 @@ const polling: Polling<AppConnectionValueForAuthProperty<typeof microsoftSharePo
 
 		const endpoint =
 			folderId !== 'root'
-				? `/sites/${siteId}/drive/items/${folderId}/children`
+				? `/sites/${siteId}/drives/${driveId}/items/${folderId}/children`
 				: `/sites/${siteId}/drives/${driveId}/items/root/children`;
 
 		let response: PageCollection = await client
@@ -105,14 +105,14 @@ export const newOrUpdatedFileTrigger = createTrigger({
 			auth: microsoftSharePointAuth,
 			displayName: 'Folder to Monitor',	
 			description:
-				'The folder to watch for new or updated files. Select "Root Folder" for the top-level folder of the drive.',
+				'Pick "Root Folder" for the top level of the library.',
 			required: true,
 			refreshers: ['siteId', 'driveId'],
 			options: async ({ auth, siteId, driveId }) => {
 				if (!auth || !siteId || !driveId) {
 					return {
 						disabled: true,
-						placeholder: 'Select a site and drive first.',
+						placeholder: 'Please select a site and library first.',
 						options: [],
 					};
 				}

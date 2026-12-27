@@ -14,7 +14,7 @@ export const xeroCreateRepeatingSalesInvoice = createAction({
   name: 'xero_create_repeating_sales_invoice',
   classification: 'WRITE',
   displayName: 'Create Repeating Sales Invoice',
-  description: 'Creates a repeating sales invoice (Accounts Receivable).',
+  description: 'Creates a sales invoice that Xero repeats on a schedule.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -26,21 +26,22 @@ export const xeroCreateRepeatingSalesInvoice = createAction({
     tenant_id: props.tenant_id,
     contact_id: props.contact_dropdown(true),
     schedule_period: Property.Number({
-      displayName: 'Schedule Period',
-      description: 'Integer period (e.g., 1 every week, 2 every month).',
+      displayName: 'Repeat Every',
+      description: 'How many units between invoices, such as 1 for every week.',
       required: true,
     }),
     schedule_unit: Property.StaticDropdown({
-      displayName: 'Schedule Unit',
+      displayName: 'Unit',
       required: true,
+      display: 'cards',
       options: { options: [
-        { label: 'Weekly', value: 'WEEKLY' },
-        { label: 'Monthly', value: 'MONTHLY' },
+        { label: 'Weekly', value: 'WEEKLY', description: 'Every N weeks', icon: 'calendar' },
+        { label: 'Monthly', value: 'MONTHLY', description: 'Every N months', icon: 'calendar' },
       ]},
     }),
     due_date: Property.Number({
-      displayName: 'Due Date (number)',
-      description: 'Day number used with due date type (e.g., 20, 31).',
+      displayName: 'Due Day',
+      description: 'Day number used with Due Date Type, such as 20.',
       required: true,
     }),
     due_date_type: Property.Dropdown({
@@ -67,41 +68,50 @@ export const xeroCreateRepeatingSalesInvoice = createAction({
       },
     }),
     start_date: Property.ShortText({
-      displayName: 'Start Date (YYYY-MM-DD)',
+      displayName: 'Start Date',
+      description: 'Format YYYY-MM-DD.',
+      placeholder: '2026-01-31',
+      width: 'half',
       required: true,
     }),
     end_date: Property.ShortText({
-      displayName: 'End Date (YYYY-MM-DD)',
+      displayName: 'End Date',
+      description: 'Format YYYY-MM-DD.',
+      placeholder: '2026-12-31',
+      width: 'half',
       required: false,
     }),
     line_amount_types: Property.StaticDropdown({
       displayName: 'Line Amount Types',
+      description: 'Whether unit amounts include tax.',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { label: 'Exclusive', value: 'Exclusive' },
-          { label: 'Inclusive', value: 'Inclusive' },
-          { label: 'NoTax', value: 'NoTax' },
+          { label: 'Tax Exclusive', value: 'Exclusive', description: 'Tax added', icon: 'tag' },
+          { label: 'Tax Inclusive', value: 'Inclusive', description: 'Tax included', icon: 'tag' },
+          { label: 'No Tax', value: 'NoTax', description: 'No tax', icon: 'blank' },
         ],
       },
       defaultValue: 'Exclusive',
     }),
-    currency_code: props.currency_code(true),
+    currency_code: halfWidth({ prop: props.currency_code(true) }),
     status: Property.StaticDropdown({
       displayName: 'Status',
       required: true,
+      display: 'cards',
       options: { options: [
-        { label: 'Draft', value: 'DRAFT' },
-        { label: 'Authorised', value: 'AUTHORISED' },
+        { label: 'Draft', value: 'DRAFT', description: 'Saved only', icon: 'file' },
+        { label: 'Authorised', value: 'AUTHORISED', description: 'Ready to send', icon: 'send' },
       ]},
       defaultValue: 'DRAFT',
     }),
     reference: Property.ShortText({ displayName: 'Reference', required: false }),
-    branding_theme_id: props.branding_theme_id(false),
-    approved_for_sending: Property.Checkbox({ displayName: 'Approved For Sending', required: false, defaultValue: false }),
-    send_copy: Property.Checkbox({ displayName: 'Send Copy', required: false, defaultValue: false }),
-    mark_as_sent: Property.Checkbox({ displayName: 'Mark As Sent', required: false, defaultValue: false }),
-    include_pdf: Property.Checkbox({ displayName: 'Include PDF', required: false, defaultValue: false }),
+    branding_theme_id: halfWidth({ prop: props.branding_theme_id(false) }),
+    approved_for_sending: Property.Checkbox({ displayName: 'Approved For Sending', description: 'Authorised invoices are emailed automatically.', required: false, defaultValue: false }),
+    send_copy: Property.Checkbox({ displayName: 'Send Copy', description: 'Sends you a copy of each email.', required: false, defaultValue: false }),
+    mark_as_sent: Property.Checkbox({ displayName: 'Mark As Sent', description: 'Marks each invoice as sent.', required: false, defaultValue: false }),
+    include_pdf: Property.Checkbox({ displayName: 'Include PDF', description: 'Attaches the invoice PDF to the email.', required: false, defaultValue: false }),
     line_items: Property.Array({
       displayName: 'Line Items',
       required: true,
@@ -112,10 +122,40 @@ export const xeroCreateRepeatingSalesInvoice = createAction({
         AccountCode: Property.ShortText({ displayName: 'Account Code', required: false }),
         ItemCode: Property.ShortText({ displayName: 'Item Code', required: false }),
         TaxType: Property.ShortText({ displayName: 'Tax Type', required: false }),
-        DiscountRate: Property.Number({ displayName: 'Discount %', required: false }),
+        DiscountRate: Property.Number({ displayName: 'Discount', description: 'Percent.', required: false }),
       },
     }),
   },
+  propertyGroups: [
+    {
+      key: 'customer',
+      display: 'section',
+      label: 'Customer',
+      icon: 'user',
+      props: ['tenant_id', 'contact_id', 'currency_code', 'branding_theme_id'],
+    },
+    {
+      key: 'schedule',
+      display: 'section',
+      label: 'Schedule',
+      icon: 'calendar',
+      props: ['schedule_period', 'schedule_unit', 'due_date', 'due_date_type', 'start_date', 'end_date'],
+    },
+    {
+      key: 'invoice',
+      display: 'section',
+      label: 'Invoice',
+      icon: 'file',
+      props: ['status', 'reference', 'line_amount_types', 'line_items'],
+    },
+    {
+      key: 'sending',
+      display: 'section',
+      label: 'Sending',
+      icon: 'send',
+      props: ['approved_for_sending', 'send_copy', 'mark_as_sent', 'include_pdf'],
+    },
+  ],
   async run(context) {
     const {
       tenant_id,
@@ -203,4 +243,6 @@ export const xeroCreateRepeatingSalesInvoice = createAction({
   },
 });
 
-
+function halfWidth<T extends object>({ prop }: { prop: T }): T & { width: 'half' } {
+  return { ...prop, width: 'half' };
+}

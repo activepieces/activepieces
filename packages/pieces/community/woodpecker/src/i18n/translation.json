@@ -1,5 +1,6 @@
 {
   "Cold email automation tool for sales teams to send personalized outreach campaigns": "Cold email automation tool for sales teams to send personalized outreach campaigns",
+  "API Key": "API Key",
   "\nTo obtain your API key:\n1. Log into your Woodpecker account\n2. Go to Marketplace (top-right) → Integrations → API keys\n3. Click **Create a key**\n4. Copy the key and paste it here\n": "\nTo obtain your API key:\n1. Log into your Woodpecker account\n2. Go to Marketplace (top-right) → Integrations → API keys\n3. Click **Create a key**\n4. Copy the key and paste it here\n",
   "Create/Update Prospect in Campaign": "Create/Update Prospect in Campaign",
   "Create/Update Prospect": "Create/Update Prospect",

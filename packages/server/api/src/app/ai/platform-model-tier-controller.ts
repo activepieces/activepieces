@@ -6,10 +6,12 @@ import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
 import { ProjectResourceType } from '../core/security/authorization/common'
 import { securityAccess } from '../core/security/authorization/fastify-security'
+import { platformAdminApi } from '../mcp/platform-admin/platform-admin-api'
 import { aiProviderService } from './ai-provider-service'
 import { platformModelTierService } from './platform-model-tier-service'
 
 export const platformModelTierController: FastifyPluginAsyncZod = async (app) => {
+    app.addHook('onRoute', platformAdminApi.page('admin-guide/guides/ai-tiers'))
     app.get('/', ListPlatformModelTiers, async (request) => {
         return platformModelTierService.listSummaries({ platformId: request.principal.platform.id, scope: { type: 'project', projectId: request.projectId } })
     })
@@ -65,6 +67,7 @@ const ListPlatformModelTiersForAdmin = {
 
 const CreatePlatformModelTier = {
     config: {
+        mcp: { writableFields: ['name', 'emoji', 'description', 'entries', 'thinkingBudget'] },
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
     },
     preHandler: (request: FastifyRequest): Promise<void> => aiProviderService(request.log).assertAiProvidersPlan(request.principal.platform.id),
@@ -81,6 +84,7 @@ const CreatePlatformModelTier = {
 
 const ReorderPlatformModelTiers = {
     config: {
+        mcp: { writableFields: ['tierIds'] },
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
     },
     preHandler: (request: FastifyRequest): Promise<void> => aiProviderService(request.log).assertAiProvidersPlan(request.principal.platform.id),
@@ -97,6 +101,7 @@ const ReorderPlatformModelTiers = {
 
 const UpdatePlatformModelTier = {
     config: {
+        mcp: { writableFields: ['name', 'emoji', 'description', 'entries', 'thinkingBudget', 'isDefault', 'isFast'] },
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
     },
     preHandler: (request: FastifyRequest): Promise<void> => aiProviderService(request.log).assertAiProvidersPlan(request.principal.platform.id),
@@ -114,6 +119,7 @@ const UpdatePlatformModelTier = {
 
 const DeletePlatformModelTier = {
     config: {
+        mcp: { writableFields: ['replacedBy'] },
         security: securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE]),
     },
     schema: {

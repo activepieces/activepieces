@@ -1,4 +1,5 @@
-import { createTrigger, TriggerStrategy, Property } from '@activepieces/pieces-framework';
+import { mailchimpOutputSchemas } from '../common/output-schemas';
+import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
 import { getAccessTokenOrThrow } from '@activepieces/pieces-common';
 import { mailchimpCommon } from '../common';
 import { MailChimpOpenWebhookRequest } from '../common/types';
@@ -101,7 +102,7 @@ export const mailChimpEmailOpenedTrigger = createTrigger({
   name: 'email_opened',
   classification: 'READ',
   displayName: 'Email Opened',
-  description: 'Fires when a recipient opens a an email in a specific campaign',
+  description: 'Fires when a subscriber opens a campaign email sent to this audience',
   aiMetadata: {
     description: 'Fires when a recipient in the selected audience (list) opens a campaign email. The event carries the subscriber email, campaign id, and client/location metadata.',
   },
@@ -109,6 +110,11 @@ export const mailChimpEmailOpenedTrigger = createTrigger({
   props: {
     list_id: mailchimpCommon.mailChimpListIdDropdown,
   },
+  handshakeConfiguration: mailchimpCommon.handshakeConfiguration,
+  async onHandshake(context) {
+    return mailchimpCommon.respondToHandshake({ payload: context.payload });
+  },
+  outputSchema: mailchimpOutputSchemas['triggerOpen'],
   sampleData: {
     type: 'open',
     fired_at: '2024-01-15T10:30:00Z',
@@ -143,7 +149,7 @@ export const mailChimpEmailOpenedTrigger = createTrigger({
         server,
         listId: context.propsValue.list_id as string,
         token: accessToken,
-        webhookUrl: context.webhookUrl!,
+        webhookUrl: mailchimpCommon.withHandshakeMarker(context.webhookUrl),
         events: { 
           open: true,
         },

@@ -44,7 +44,7 @@ export const gmailAuth = [
       'Authenticate via service account from https://console.cloud.google.com/ > IAM & Admin > Service Accounts > Create Service Account > Keys > Add key.  <br> <br> You can optionally use domain-wide delegation (https://support.google.com/a/answer/162106?hl=en#zippy=%2Cset-up-domain-wide-delegation-for-a-client) to access Gmail without adding the service account to each mailbox. <br> <br> **Note:** A user email with domain-wide delegation is required for Gmail service account access.',
     required: true,
     props: {
-      serviceAccount: Property.LongText({
+      serviceAccount: PieceAuth.SecretText({
         displayName: 'Service Account JSON Key',
         required: true,
       }),

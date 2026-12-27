@@ -14,7 +14,7 @@ export const xeroGetInvoiceHistory = createAction({
   name: 'xero_get_invoice_history',
   classification: 'READ',
   displayName: 'Get Invoice History',
-  description: 'Returns a list of history records for a given invoice ID.',
+  description: 'Lists the history and notes of an invoice.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -22,6 +22,15 @@ export const xeroGetInvoiceHistory = createAction({
     idempotent: true,
   },
   outputSchema: xeroOutputSchemas.historyEnvelope,
+  propertyGroups: [
+    {
+      key: 'invoice',
+      display: 'section',
+      label: 'Invoice',
+      icon: 'file',
+      props: ['tenant_id', 'invoice_id'],
+    },
+  ],
   props: {
     tenant_id: props.tenant_id,
     invoice_id: props.invoice_id(true),

@@ -1,8 +1,4 @@
-import {
-  isNil,
-  tryCatchSync,
-  tryParseFriendlyPieceError,
-} from '@activepieces/core-utils';
+import { friendlyPieceErrorMessage, isNil } from '@activepieces/core-utils';
 import {
   BarrierSignalStatus,
   FAILED_STATES,
@@ -237,23 +233,6 @@ function batchStatusBadge(
   }
 }
 
-function failureMessage(message: string | undefined): string | null {
-  if (isNil(message) || message.length === 0) {
-    return null;
-  }
-  const parsed = tryParseFriendlyPieceError(message);
-  if (!isNil(parsed)) {
-    return parsed.message;
-  }
-  const recovered = TRUNCATED_FRIENDLY_ERROR.exec(message);
-  if (isNil(recovered)) {
-    return message;
-  }
-  const [, quoted] = recovered;
-  const { data: unescaped, error } = tryCatchSync(() => JSON.parse(quoted));
-  return isNil(error) && typeof unescaped === 'string' ? unescaped : message;
-}
-
 function missingLogsCopy(
   kind: BatchChildState | 'notInABatch' | 'loading' | 'steps',
 ): { title: string; description: string } | null {
@@ -302,9 +281,6 @@ function missingLogsCopy(
   }
 }
 
-const TRUNCATED_FRIENDLY_ERROR =
-  /^\{\s*"__apErrorVersion"\s*:\s*\d+\s*,\s*"message"\s*:\s*("(?:[^"\\]|\\.)*")/;
-
 const BatchSummaryCounts = z.object({
   succeeded: z.number().int().nonnegative(),
   failed: z.number().int().nonnegative(),
@@ -352,7 +328,7 @@ export const batchUtils = {
   itemRangeLabel,
   parseJumpTarget,
   batchStatusBadge,
-  failureMessage,
+  failureMessage: friendlyPieceErrorMessage,
   missingLogsCopy,
 };
 

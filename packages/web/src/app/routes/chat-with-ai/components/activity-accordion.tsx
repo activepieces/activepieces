@@ -16,7 +16,10 @@ import { chatUtils } from '@/features/chat/lib/chat-utils';
 import { toolIconUtils } from '@/features/chat/lib/tool-icons';
 import { PieceIcon } from '@/features/pieces/components/piece-icon';
 import { piecesHooks } from '@/features/pieces/hooks/pieces-hooks';
+import { MOTION } from '@/features/workspace/lib/chat-layout';
 import { cn } from '@/lib/utils';
+
+import { cardMeta } from './chat-ui/card-meta';
 
 export function ThinkingBlock({
   thinkingSteps,
@@ -45,13 +48,21 @@ export function ThinkingBlock({
 
   const isExpandable = hasSteps;
 
-  const doneLabel = formatThinkingDuration(thinkingDurationMs);
+  const toolCount = thinkingSteps.filter((step) => step.kind === 'tool').length;
+  const doneLabel =
+    toolCount > 0
+      ? t('{count, plural, =1 {Checked 1 thing} other {Checked # things}}', {
+          count: toolCount,
+        })
+      : formatThinkingDuration(thinkingDurationMs);
+  const doneDuration =
+    toolCount > 0 ? formatShortDuration(thinkingDurationMs) : null;
 
   return (
     <motion.div
       initial={isStreaming ? false : { opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, ease: 'easeOut' }}
+      transition={{ duration: MOTION.base, ease: MOTION.easeOut }}
     >
       <Collapsible open={isOpen} onOpenChange={handleOpenChange}>
         <button
@@ -61,7 +72,7 @@ export function ThinkingBlock({
           className={cn(
             'flex items-center gap-1.5 text-sm text-gray-11 text-left w-full',
             isExpandable &&
-              'hover:text-gray-12 transition-colors cursor-pointer',
+              'hover:text-gray-12 transition-colors duration-(--dur-micro) ease-[ease] cursor-pointer',
           )}
         >
           {isStreaming ? (
@@ -69,11 +80,11 @@ export function ThinkingBlock({
               {t('Thinking...')}
             </TextShimmer>
           ) : (
-            <span>{doneLabel}</span>
+            <span>{cardMeta.join([doneLabel, doneDuration])}</span>
           )}
           <ChevronDown
             className={cn(
-              'size-3.5 shrink-0 transition-all duration-300',
+              'size-3.5 shrink-0 transition-[rotate,opacity] duration-(--dur-base) ease-(--ease-ap-out) motion-reduce:transition-none',
               isOpen && 'rotate-180',
               isExpandable ? 'opacity-50 text-gray-11' : 'opacity-0',
             )}
@@ -317,7 +328,7 @@ function ToolStepRow({
           <button
             type="button"
             onClick={() => setCodeOpen(!codeOpen)}
-            className="flex items-center gap-1 text-xs text-gray-11 hover:text-gray-12 transition-colors"
+            className="flex items-center gap-1 text-xs text-gray-11 hover:text-gray-12 transition-colors duration-(--dur-micro) ease-[ease]"
           >
             <Code className="size-3 shrink-0" />
             {codeOpen ? t('Hide code') : t('View code')}
@@ -331,6 +342,19 @@ function ToolStepRow({
       )}
     </div>
   );
+}
+
+function formatShortDuration(ms: number | undefined): string | null {
+  if (ms === undefined) return null;
+  const totalSeconds = Math.round(ms / 1000);
+  if (totalSeconds <= 0) return null;
+  if (totalSeconds < 60) return t('{seconds}s', { seconds: totalSeconds });
+  const minutes = Math.floor(totalSeconds / 60);
+  if (minutes < 60) return t('{minutes}m', { minutes });
+  return t('{hours}h {minutes}m', {
+    hours: Math.floor(minutes / 60),
+    minutes: minutes % 60,
+  });
 }
 
 function formatThinkingDuration(ms: number | undefined): string {

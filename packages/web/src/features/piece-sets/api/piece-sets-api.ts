@@ -17,6 +17,9 @@ export const pieceSetsApi = {
   get(id: string) {
     return api.get<PieceSet>(`/v1/piece-sets/${id}`);
   },
+  getDefault() {
+    return api.get<PieceSet>('/v1/piece-sets/default');
+  },
   getForProject(projectId: string) {
     return api.get<PieceSet>(`/v1/piece-sets/projects/${projectId}`);
   },

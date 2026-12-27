@@ -29,7 +29,7 @@ export const oauth2Util = (log: FastifyBaseLogger) => ({
         ])
         return formattedResponse
     },
-    isExpired: (connection: BaseOAuth2ConnectionValue): boolean => {
+    isExpired: (connection: Partial<BaseOAuth2ConnectionValue>): boolean => {
         const secondsSinceEpoch = Math.round(Date.now() / 1000)
         const grantType = connection.grant_type ?? OAuth2GrantType.AUTHORIZATION_CODE
         if (
@@ -39,12 +39,11 @@ export const oauth2Util = (log: FastifyBaseLogger) => ({
             return false
         }
         const parsedExpiresIn = Number(connection.expires_in)
-        const expiresIn = Number.isFinite(parsedExpiresIn) && parsedExpiresIn > 0 ? parsedExpiresIn : 60 * 60
+        const expiresIn = Number.isFinite(parsedExpiresIn) && parsedExpiresIn > 0 ? parsedExpiresIn : DEFAULT_LIFETIME_SECONDS
         const parsedClaimedAt = Number(connection.claimed_at)
         const claimedAt = Number.isFinite(parsedClaimedAt) && parsedClaimedAt > 0 ? parsedClaimedAt : 0
-        const refreshThreshold = 15 * 60
         return (
-            secondsSinceEpoch + refreshThreshold >= claimedAt + expiresIn
+            secondsSinceEpoch + REFRESH_BUFFER_SECONDS >= claimedAt + expiresIn
         )
     },
     isUserError: (e: unknown): boolean => {
@@ -140,7 +139,7 @@ export const oauth2Util = (log: FastifyBaseLogger) => ({
             authProps: pieceAuth.props,
         })
         const authUrl = resolveValueFromProps(templateProps, pieceAuth.authUrl)
-        const scope = resolveValueFromProps(templateProps, selectedScopes.join(' '))
+        const scope = resolveValueFromProps(templateProps, selectedScopes.join(' ')).trim()
 
         const queryParams: Record<string, string> = {
             response_type: 'code',
@@ -195,14 +194,20 @@ export const oauth2Util = (log: FastifyBaseLogger) => ({
         if (connection.value.type === AppConnectionType.OAUTH2
             || connection.value.type === AppConnectionType.CLOUD_OAUTH2
             || connection.value.type === AppConnectionType.PLATFORM_OAUTH2) {
+            const { data } = connection.value
             connection.value = {
                 ...connection.value,
                 refresh_token: '(REDACTED)',
+                ...(isNil(data?.authed_user?.refresh_token) ? {} : { data: { ...data, authed_user: { ...data.authed_user, refresh_token: '(REDACTED)' } } }),
             }
         }
         return connection
     },
 })
+
+export const REFRESH_BUFFER_SECONDS = 15 * 60
+
+export const DEFAULT_LIFETIME_SECONDS = 60 * 60
 
 type OAuth2TokenUrlParams = {
     platformId: PlatformId

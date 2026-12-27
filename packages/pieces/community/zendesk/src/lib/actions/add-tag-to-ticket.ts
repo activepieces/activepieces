@@ -21,17 +21,18 @@ export const addTagToTicketAction = createAction({
     ticket_id: ticketIdDropdown,
     tags: Property.Array({
       displayName: 'Tags',
-      description: 'Tags to add to the ticket (adds to existing tags)',
+      description: "Added to the ticket's existing tags.",
       required: true,
     }),
     safe_update: Property.Checkbox({
-      displayName: 'Safe Update',
-      description: 'Prevent tag loss from concurrent updates',
+      displayName: 'Check for Conflicts',
+      description: 'Fails if the ticket changed after Last Updated At.',
       required: false,
     }),
     updated_stamp: Property.ShortText({
-      displayName: 'Updated Timestamp',
-      description: 'Ticket timestamp from updated_at field for collision prevention',
+      displayName: 'Last Updated At',
+      description: "The ticket's updated_at value from an earlier step.",
+      placeholder: '2024-01-15T10:30:00Z',
       required: false,
     }),
   },

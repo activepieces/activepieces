@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { firefliesAiAuth } from '../auth';
 import { firefliesClient } from '../common/client';
 import { firefliesInput, YES_NO_OPTIONS } from '../common/props';
@@ -10,7 +10,7 @@ export const uploadAudioAction = createAction({
   name: 'upload_audio',
   classification: 'WRITE',
   displayName: 'Upload Audio',
-  description: 'Creates a new meeting in Fireflies for transcription (requires a publicly accessible URL).',
+  description: "Sends a recording's public link to Fireflies to transcribe.",
   audience: 'both',
   aiMetadata: {
     description:
@@ -19,14 +19,20 @@ export const uploadAudioAction = createAction({
   },
   outputSchema: firefliesOutputSchemas.uploadAudio,
   props: {
+    publicLinkNote: Property.MarkDown({
+      value: 'The link must be public and download the file itself, not a preview page. For a private file, use a signed link with a short expiry.',
+      variant: MarkdownVariant.WARNING,
+    }),
     audioUrl: Property.ShortText({
-      displayName: 'Audio URL',
-      description:
-        'The publicly accessible HTTPS URL of your audio or video file (mp3, mp4, wav, m4a, ogg). Fireflies only accepts URLs, not direct file uploads. For private files, use a signed URL with a short expiry.',
+      displayName: 'Recording URL',
+      description: 'Public HTTPS link to an mp3, mp4, wav, m4a or ogg file.',
+      placeholder: 'https://example.com/meeting.mp3',
       required: true,
     }),
     title: Property.ShortText({
-      displayName: 'Title',
+      displayName: 'Meeting Title',
+      description: 'Name of the new meeting in Fireflies.',
+      placeholder: 'Weekly sync',
       required: true,
     }),
     client_reference_id: Property.ShortText({
@@ -82,8 +88,8 @@ export const uploadAudioAction = createAction({
 
 function buildUploadInput({ audioUrl, title, clientReferenceId, customLanguage, meetingDate, bypassSizeCheck, now }: UploadInputParams): Record<string, unknown> {
   const input: Record<string, unknown> = {
-    url: firefliesInput.requireText({ value: audioUrl, label: 'Audio URL' }),
-    title: firefliesInput.requireText({ value: title, label: 'Title' }),
+    url: firefliesInput.requireText({ value: audioUrl, label: 'Recording URL' }),
+    title: firefliesInput.requireText({ value: title, label: 'Meeting Title' }),
   };
   const reference = firefliesInput.optionalText(clientReferenceId);
   if (reference !== undefined) {

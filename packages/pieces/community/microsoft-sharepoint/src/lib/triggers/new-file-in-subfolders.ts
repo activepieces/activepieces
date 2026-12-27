@@ -4,6 +4,7 @@ import {
   OAuth2PropertyValue,
   TriggerStrategy,
   Property,
+  MarkdownVariant,
   DropdownOption,
   PiecePropValueSchema,
 } from '@activepieces/pieces-framework';
@@ -21,7 +22,7 @@ export const newFileInSubfoldersTrigger = createTrigger({
   outputSchema: newFileInSubfoldersOutputSchema,
   classification: 'READ',
   displayName: 'New File in Subfolders',
-  description: 'Fires when a new file is added anywhere in the first-level subfolders of a folder. Note: This trigger will not monitor subfolders created after the flow is activated.',
+  description: 'Triggers when a file is added to a direct subfolder of a folder.',
   aiMetadata: {
     description: 'Fires when a new file is added to any of the immediate (first-level) subfolders of a chosen parent folder in a SharePoint drive. Each event represents one newly added file. Only subfolders that existed when the flow was activated are monitored; subfolders created later are not watched.',
   },
@@ -31,14 +32,14 @@ export const newFileInSubfoldersTrigger = createTrigger({
     parentFolderId: Property.Dropdown({   
       auth: microsoftSharePointAuth,
       displayName: 'Parent Folder',
-      description: 'The parent folder whose subfolders you want to monitor.',
+      description: 'The folder whose direct subfolders are watched.',
       required: true,
       refreshers: ['siteId', 'driveId'],
       options: async ({ auth, siteId, driveId }) => {
         if (!auth || !siteId || !driveId) {
           return {
             disabled: true,
-            placeholder: 'Select a site and drive first.',
+            placeholder: 'Please select a site and library first.',
             options: [],
           };
         }
@@ -72,6 +73,10 @@ export const newFileInSubfoldersTrigger = createTrigger({
         }
         return { disabled: false, options };
       },
+    }),
+    subfoldersInfo: Property.MarkDown({
+      value: 'Only subfolders that exist when the flow is turned on are watched.',
+      variant: MarkdownVariant.WARNING,
     }),
   },
   type: TriggerStrategy.WEBHOOK,

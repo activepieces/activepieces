@@ -297,15 +297,15 @@ export const flowluSharedProps = {
   page: () =>
     Property.Number({
       displayName: 'Page',
-      description:
-        'Page of results to return, starting at 1. Use with Limit; check has_more in the output to know if another page exists.',
+      description: 'Page of results, starting at 1.',
       required: false,
+      advanced: true,
       defaultValue: 1,
     }),
   limit: () =>
     Property.Number({
       displayName: 'Limit',
-      description: 'How many records to return per page, 1 to 100. Default 50.',
+      description: 'Results per page, 1 to 100.',
       required: false,
       defaultValue: 50,
     }),
@@ -314,6 +314,7 @@ export const flowluSharedProps = {
       displayName: 'Order',
       description: 'Newest first (highest ID first) or oldest first.',
       required: false,
+      advanced: true,
       defaultValue: 'newest',
       options: {
         disabled: false,

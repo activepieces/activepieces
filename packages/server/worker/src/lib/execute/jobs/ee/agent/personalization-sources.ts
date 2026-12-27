@@ -1,5 +1,5 @@
 import { isNil, tryCatch } from '@activepieces/core-utils'
-import { safeHttp } from '@activepieces/server-utils'
+import { AiToolCall, aiToolServices, safeHttp } from '@activepieces/server-utils'
 import { JobContext } from '../../../types'
 
 export async function readHomepage({ domain, log }: { domain: string, log: JobContext['log'] }): Promise<HomepageExtract | null> {
@@ -33,37 +33,23 @@ export function buildHomepageDigest({ domain, homepage }: { domain: string, home
     ].join('\n')
 }
 
-export async function tavilyResearch({ apiKey, queries, log }: {
-    apiKey: string
+export async function webResearch({ webSearch, queries, log }: {
+    webSearch: AiToolCall
     queries: SearchQuery[]
     log: JobContext['log']
 }): Promise<SearchBlock[]> {
     const results = await Promise.all(queries.map(async ({ query, focus }) => {
-        const { data: response, error } = await tryCatch(() => safeHttp.axios.post<Record<string, unknown>>('https://api.tavily.com/search', {
-            query,
-            max_results: SEARCH_RESULTS_PER_QUERY,
-            include_answer: true,
-            search_depth: 'basic',
-        }, {
-            timeout: SEARCH_TIMEOUT_MS,
-            headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        }))
+        const { data: searched, error } = await tryCatch(() => aiToolServices.search({ tool: webSearch, query, maxResults: SEARCH_RESULTS_PER_QUERY, timeoutMs: SEARCH_TIMEOUT_MS }))
         if (error) {
             return null
         }
-        const body = response.data
-        const answer = typeof body['answer'] === 'string' ? body['answer'] : null
-        const rawResults = Array.isArray(body['results']) ? body['results'] : []
-        const lines = rawResults.map((raw) => {
-            const item = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
-            const title = typeof item['title'] === 'string' ? item['title'] : ''
-            const content = typeof item['content'] === 'string' ? item['content'].slice(0, SEARCH_CONTENT_CLIP_CHARS) : ''
-            return content ? `${title}: ${content}` : null
-        }).filter((line): line is string => line !== null)
-        if (isNil(answer) && lines.length === 0) {
+        const lines = searched.results
+            .filter(({ content }) => content !== '')
+            .map(({ title, content }) => `${title}: ${content.slice(0, SEARCH_CONTENT_CLIP_CHARS)}`)
+        if (isNil(searched.answer) && lines.length === 0) {
             return null
         }
-        const block = [`--- SEARCH: ${query} ---`, answer, ...lines].filter((part): part is string => part !== null).join('\n')
+        const block = [`--- SEARCH: ${query} ---`, ...(isNil(searched.answer) ? [] : [searched.answer]), ...lines].join('\n')
         return { query, focus, block }
     }))
     const blocks = results.filter((block): block is SearchBlock => block !== null)
@@ -77,7 +63,7 @@ const HOMEPAGE_MAX_BYTES = 1_000_000
 
 const HOMEPAGE_BODY_EXCERPT_CHARS = 3_000
 
-const SEARCH_TIMEOUT_MS = 6_000
+const SEARCH_TIMEOUT_MS = 10_000
 
 const SEARCH_RESULTS_PER_QUERY = 5
 

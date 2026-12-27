@@ -1,5 +1,6 @@
 {
   "Engage users with targeted announcements": "Envolver usuários com anúncios direcionados",
+  "API Key": "Chave de API",
   "API key acquired from your Beamer settings": "Chave de API adquirida das suas configurações Beamer",
   "Create Beamer Post ": "Criar Postagem de Beamer ",
   "Create New Feature Request ": "Criar nova solicitação de recursos ",
@@ -35,8 +36,8 @@
   "Body Type": "Tipo de Corpo",
   "Body": "Conteúdo",
   "Response is Binary": "A resposta é binária ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Retornar erro como saída",
+  "Timeout": "Tempo esgotado",
   "Follow redirects": "Seguir redirecionamentos",
   "Enter the Title of the post": "Digite o Título da postagem",
   "Enter the description of the post": "Digite a descrição da postagem",

@@ -1,4 +1,4 @@
-import { isObject } from '@activepieces/core-utils'
+import { AdminChangeSummary, isObject } from '@activepieces/core-utils'
 import { SendAgentEventRequest } from '@activepieces/shared'
 import { describe, expect, it, vi } from 'vitest'
 import { agentWorkerTools, GateDecision } from '../../../../../../src/lib/execute/jobs/ee/agent/agent-worker-tools'
@@ -46,6 +46,30 @@ describe('wrapDeleteGate', () => {
     })
 })
 
+describe('neutralizeDiscoveryWrites', () => {
+    it('never runs a platform admin write in a discovery-only eval, even though its gate auto-approves', async () => {
+        const platformWrite = vi.fn(async () => TOOL_RESULT)
+        const listFlows = vi.fn(async () => TOOL_RESULT)
+        const tools = agentWorkerTools.neutralizeDiscoveryWrites({ mcpTools: { ap_platform_write: { execute: platformWrite }, ap_list_flows: { execute: listFlows } }, discoveryOnly: true })
+        const gated = agentWorkerTools.wrapDeleteGate({ mcpTools: tools, waitForApproval: async () => ({ outcome: 'approved' }), storePendingGate: async () => undefined, eventEmitter: agentWorkerTools.createEventEmitter({ sendEvent: async () => undefined, userId: 'user-1', conversationId: 'conv-1' }), describePlatformWrite: async () => ({ summary: PLATFORM_SUMMARY }) })
+
+        const write = gated['ap_platform_write']
+        const read = gated['ap_list_flows']
+        if (!isObject(write) || !toolHasExecute(write) || !isObject(read) || !toolHasExecute(read)) {
+            throw new Error('tools missing')
+        }
+        expect(JSON.stringify(await write.execute({ method: 'POST', path: '/api/v1/platforms/p' }, { toolCallId: 'c1', messages: [] }))).toContain('not executed')
+        await read.execute({}, { toolCallId: 'c2', messages: [] })
+        expect(platformWrite).not.toHaveBeenCalled()
+        expect(listFlows).toHaveBeenCalledTimes(1)
+    })
+
+    it('leaves the write alone outside discovery-only runs', () => {
+        const mcpTools = { ap_platform_write: { execute: vi.fn() } }
+        expect(agentWorkerTools.neutralizeDiscoveryWrites({ mcpTools, discoveryOnly: false })).toBe(mcpTools)
+    })
+})
+
 function setup({ decision }: { decision: GateDecision['outcome'] }): {
     tools: Record<string, { execute: (args: unknown, options: { toolCallId: string }) => Promise<unknown> }>
     deleteRecords: ReturnType<typeof vi.fn>
@@ -80,3 +104,15 @@ function toolsOf(wrapped: Record<string, unknown>): Record<string, { execute: (a
 }
 
 const TOOL_RESULT = { content: [{ type: 'text', text: 'done' }] }
+
+const PLATFORM_SUMMARY: AdminChangeSummary = {
+    v: 1,
+    risk: 'access',
+    headline: { key: 'Rename the platform' },
+    done: { key: 'Renamed the platform' },
+    verb: { key: 'Rename' },
+    consequences: [],
+    warning: false,
+    groups: [],
+    page: '/platform/setup/branding',
+}

@@ -19,13 +19,17 @@ export const splitPdf = createAction({
 		idempotent: false,
 	},
 	outputSchema: pdfCoOutputSchemas.multiFileResult,
+	propertyGroups: [
+		{ key: 'source', display: 'section', label: 'Source', icon: 'file', props: ['sourceUrl', 'sourceFile', 'sourceInfo'] },
+		{ key: 'split', display: 'section', label: 'Split', icon: 'sliders', props: ['pages'] },
+	],
 	props: {
 		sourceUrl: pdfCoProps.sourceUrl(),
 		sourceFile: pdfCoProps.sourceFile(),
+		sourceInfo: pdfCoProps.sourceInfo(),
 		pages: Property.ShortText({
 			displayName: 'Page Ranges',
-			description:
-				'Comma-separated ranges, one output file per range. The first page is 1 (not 0). Example: "1-2,3-" gives pages 1-2 and page 3 to the end. Use "*" for one file per page.',
+			description: 'One file per range, e.g. "1-2,3-"; first page is 1. "*": one per page.',
 			required: true,
 			defaultValue: '*',
 		}),

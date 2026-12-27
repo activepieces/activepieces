@@ -28,7 +28,7 @@ export type WebflowCollectionItemsPage = {
 	pagination: WebflowPagination;
 };
 
-export type WebflowOrder = { orderId: string };
+export type WebflowOrder = { orderId: string; status?: string; customerInfo?: { fullName?: string } };
 
 export type WebflowOrdersPage = { orders: WebflowOrder[]; pagination: WebflowPagination };
 

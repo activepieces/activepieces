@@ -1,12 +1,13 @@
 import { ActivepiecesError, assertNotNullOrUndefined, ErrorCode, isNil, tryCatch } from '@activepieces/core-utils'
 import { apDayjs, wideEvent } from '@activepieces/server-utils'
-import { AiCreditsAutoTopUpState, AppSumoCreditsBillableFeature, AutoTopUpConfig, ConsumableFeatureId, CreditsBillableFeature, FeatureId, isConsumableFeatureId, isEligibleForSelfServeTrial, notStartedSelfServeTrial, PlanName, SeatsBillableFeature, SelfServeTrialDates, SelfServeTrialInfo, SelfServeTrialState, UnconsumableFeatureId } from '@activepieces/shared'
+import { AiCreditsAutoTopUpState, ApEdition, AppSumoCreditsBillableFeature, AutoTopUpConfig, ConsumableFeatureId, CreditsBillableFeature, FeatureId, isConsumableFeatureId, isEligibleForSelfServeTrial, notStartedSelfServeTrial, PlanName, RewardFeatureId, SeatsBillableFeature, SelfServeTrialDates, SelfServeTrialInfo, SelfServeTrialState, UnconsumableFeatureId } from '@activepieces/shared'
 import { AutumnError, type GetCustomerResponse } from 'autumn-js'
 import { FastifyBaseLogger } from 'fastify'
 import { AUTUMN_ENROLL_LOCK_TIMEOUT_SECONDS, getAutumnEnrollLockKey, getBillingEnforcedKey, getBillingOverviewFetchLockKey, getBillingOverviewKey, getCustomerStateFetchLockKey, getCustomerStateMissKey, getCustomerStateRefreshKey, getEntitlementsRefreshKey, getSelfServeTrialEndedRefreshKey, getSelfServeTrialStartLockKey } from '../../../../database/redis/keys'
 import { distributedLock, distributedStore } from '../../../../database/redis-connections'
 import { rejectedPromiseHandler } from '../../../../helper/promise-handler'
-import { ActivateLicenseParams, ApplyAppSumoPlanParams, AppSumoAiCreditsUsage, BillingInfo, BillingOverview, BillingProvider, CreditCheckSpeed, CreditsAndAppSumoState, CreditsGateState, CreditsUsage, emptyBillingOverview, GetSelfServeTrialInfoParams, ShouldBlockOnCreditsParams, TrackFeatureParams } from '../../../../platform/billing-provider'
+import { system } from '../../../../helper/system/system'
+import { ActivateLicenseParams, ApplyAppSumoPlanParams, AppSumoAiCreditsUsage, BillingInfo, BillingOverview, BillingProvider, CreditCheckSpeed, CreditsAndAppSumoState, CreditsGateState, CreditsUsage, emptyBillingOverview, GetSelfServeTrialInfoParams, ShouldBlockOnCreditsParams, TrackFeatureParams, UpdateCustomerEmailParams } from '../../../../platform/billing-provider'
 import { platformPlanTelemetry } from '../platform-plan-telemetry'
 import { assertSeatsNotBelowActiveUsers, platformPlanService } from '../platform-plan.service'
 import { selfServeTrialUtils } from '../self-serve-trial-utils'
@@ -208,6 +209,13 @@ export const autumnBillingProvider = (log: FastifyBaseLogger): BillingProvider =
         }
         return data
     },
+    updateCustomerEmail: async ({ platformId, previousEmail, email }: UpdateCustomerEmailParams) => {
+        const creds = await autumnConsole.getCreds(log, platformId)
+        if (isNil(creds)) {
+            return
+        }
+        await autumnConsole.updateCustomerEmail({ autumnCustomerId: creds.autumnCustomerId, previousEmail, email })
+    },
     startSelfServeTrial: async (platformId: string) => {
         const status = await distributedLock(log).runExclusive({
             key: getSelfServeTrialStartLockKey(platformId),
@@ -219,6 +227,9 @@ export const autumnBillingProvider = (log: FastifyBaseLogger): BillingProvider =
                 const current = await readSelfServeTrialInfo({ log, platformId, bypassCacheAndFetchFromProvider: false })
                 if (current.state !== SelfServeTrialState.ELIGIBLE) {
                     return current
+                }
+                if (await autumnUtils.hasHadSelfServeTrial({ log, platformId })) {
+                    throw new ActivepiecesError({ code: ErrorCode.SELF_SERVE_TRIAL_ALREADY_USED, params: {} })
                 }
                 const outcome = await autumnConsole.startSelfServeTrial(creds)
                 switch (outcome.result) {
@@ -360,6 +371,14 @@ function findPricedFeature<T extends FeatureId>({ items, featureId }: FindPriced
 function toCreditsResetInterval(items: AutumnPlanItems): string | null {
     const creditsItem = items.find((item) => item.featureId === ConsumableFeatureId.AP_CREDITS && isNil(item.price))
     return creditsItem?.reset?.interval ?? null
+}
+
+function toRewardedInvitesLeft(customer: GetCustomerResponse): number | null {
+    const rewardedInvites = customer.balances[RewardFeatureId.REWARDED_INVITES]
+    if (system.getEdition() !== ApEdition.CLOUD || isNil(rewardedInvites)) {
+        return null
+    }
+    return Math.max(0, rewardedInvites.granted - rewardedInvites.usage)
 }
 
 function toSeatBreakdown(customer: GetCustomerResponse): { includedSeats: number | null, additionalSeats: number | null } {
@@ -597,6 +616,7 @@ async function fetchBillingOverview(log: FastifyBaseLogger, platformId: string):
         ...toBillingInfo(customer, monthStart, monthEnd),
         ...toSeatBreakdown(customer),
         ...toBillableFeatures(customer),
+        rewardedInvitesLeft: toRewardedInvitesLeft(customer),
         unavailable: false,
     }
     await distributedStore.put(getBillingOverviewKey(platformId), overview, BILLING_OVERVIEW_TTL_SECONDS)

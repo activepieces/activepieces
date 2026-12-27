@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, isNil, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import dayjs from 'dayjs';
 import { ticktickAuth } from '../auth';
 import { tickTickApiCall } from '../common/client';
@@ -19,43 +19,69 @@ export const updateTaskAction = createAction({
 	outputSchema: updateTaskOutputSchema,
 	classification: 'WRITE',
 	displayName: 'Update Task',
-	description: 'Update an existing task.',
+	description: 'Updates an existing task.',
 	audience: 'human',
 	aiMetadata: {
 		description:
 			'Updates fields (title, content, checklist description, start/due dates, priority) on an existing TickTick task identified by its list and task ID. Only the fields you supply are changed. Use to edit a known task. Idempotent: repeating with the same values leaves the task in the same state.',
 		idempotent: true,
 	},
+	propertyGroups: [
+		{
+			key: 'target',
+			display: 'section',
+			label: 'Task to Update',
+			icon: 'inbox',
+			props: ['projectId', 'taskId'],
+		},
+		{
+			key: 'changes',
+			display: 'section',
+			label: 'Changes',
+			icon: 'sliders',
+			props: ['changesInfo', 'title', 'content', 'desc', 'startDate', 'dueDate', 'priority'],
+		},
+	],
 	props: {
 		projectId: projectId({
 			displayName: 'List',
-			description: 'The list to update the task in.',
+			description: 'The list that holds the task.',
 			required: true,
 		}),
 		taskId: taskId({
-			displayName: 'Task ID',
-			description: 'The ID of the task to update.',
+			displayName: 'Task',
+			description: 'Shows the open tasks in the chosen list.',
 			required: true,
+		}),
+		changesInfo: Property.MarkDown({
+			value: 'Fields left empty keep their current value.',
+			variant: MarkdownVariant.INFO,
 		}),
 		title: Property.ShortText({
 			displayName: 'Title',
+			placeholder: 'e.g. Call the dentist',
 			required: false,
 		}),
 		content: Property.LongText({
-			displayName: 'Content',
+			displayName: 'Notes',
+			description: 'Text shown under the task title.',
 			required: false,
 		}),
 		desc: Property.LongText({
-			displayName: 'Description (Checklist)',
-			description: 'New description of the checklist items. Replaces existing.',
+			displayName: 'Checklist Description',
+			description: 'Replaces the current checklist description.',
 			required: false,
 		}),
 		startDate: Property.DateTime({
 			displayName: 'Start Date',
+			placeholder: '2026-12-01T09:00',
+			width: 'half',
 			required: false,
 		}),
 		dueDate: Property.DateTime({
 			displayName: 'Due Date',
+			placeholder: '2026-12-01T09:00',
+			width: 'half',
 			required: false,
 		}),
 		priority: Property.StaticDropdown({
@@ -86,7 +112,7 @@ export const updateTaskAction = createAction({
 		if (startDate)
 			updateTaskParams['startDate'] = dayjs(startDate).format('YYYY-MM-DDTHH:mm:ssZZ');
 		if (dueDate) updateTaskParams['dueDate'] = dayjs(dueDate).format('YYYY-MM-DDTHH:mm:ssZZ');
-		if (priority) updateTaskParams['priority'] = priority;
+		if (!isNil(priority) && String(priority) !== '') updateTaskParams['priority'] = priority;
 
 		const response = await tickTickApiCall({
 			accessToken: context.auth.access_token,

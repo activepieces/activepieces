@@ -1,5 +1,6 @@
 {
   "Sell products beautifully": "Verkoop producten mooi",
+  "Connection": "Koppeling",
   "Cartloom Domain": "Cartloom Domein",
   "API Key": "API Sleutel",
   "Your cartloom domain will be the subdomain part of your Cartloom URL. Example: https://<strong>mycompany</strong>.cartloom.com": "Uw cartloom domein zal het subdomein van uw Cartloom URL zijn. Voorbeeld: https://<strong>mycompany</strong>.cartloom.com",
@@ -48,8 +49,8 @@
   "Body Type": "Type lichaam",
   "Body": "Lichaam",
   "Response is Binary": "Antwoord is binair?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Retourfout als uitvoer",
+  "Timeout": "Time-out",
   "Follow redirects": "Volg omleidingen",
   "The invoice ID for the order you want to retrieve": "Het factuur-ID voor de bestelling die u wilt ophalen",
   "Enter the title of the discount": "Voer de titel van de korting in",
