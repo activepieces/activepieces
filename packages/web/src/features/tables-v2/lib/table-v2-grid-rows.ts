@@ -57,15 +57,15 @@ function parseCellValueForGrid({
 
 function findRecordTitle({
   fields,
-  hiddenFieldIds,
+  hiddenFieldExternalIds,
   values,
 }: {
   fields: Pick<TableV2FieldResponse, 'externalId' | 'type'>[];
-  hiddenFieldIds: string[];
+  hiddenFieldExternalIds: string[];
   values: Record<string, unknown>;
 }): string | null {
   const titleField = fields.find(
-    (field) => !hiddenFieldIds.includes(field.externalId),
+    (field) => !hiddenFieldExternalIds.includes(field.externalId),
   );
   const value = isNil(titleField) ? null : values[titleField.externalId];
   if (isNil(titleField) || isNil(value) || value === '') {

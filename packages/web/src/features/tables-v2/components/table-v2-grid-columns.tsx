@@ -429,10 +429,11 @@ function ExpandRecordButton({
   onExpandRecord: (recordId: string) => void;
 }) {
   const gridFields = useGridFields();
-  const { hiddenFieldIds } = tablesV2UiHooks.useHiddenFieldIds();
+  const { hiddenFieldExternalIds } =
+    tablesV2UiHooks.useHiddenFieldExternalIds();
   const recordTitle = tableV2GridRows.findRecordTitle({
     fields: gridFields,
-    hiddenFieldIds,
+    hiddenFieldExternalIds,
     values: row.original,
   });
   return (
