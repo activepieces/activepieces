@@ -1,6 +1,7 @@
 import {
   FieldType,
   isNil,
+  omit,
   TableV2FieldResponse,
   TableV2Record,
   tableV2Values,
@@ -19,9 +20,7 @@ function toGridRow(record: TableV2Record): GridRow {
 }
 
 function toRecordFields(row: GridRow): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.entries(row).filter(([key]) => key !== RECORD_ID_KEY),
-  );
+  return omit(row, [RECORD_ID_KEY]);
 }
 
 function readRecordId(row: GridRow): string {

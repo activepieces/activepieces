@@ -1,4 +1,4 @@
-import { CreateTableV2FieldRequest, FieldType } from '@activepieces/shared';
+import { FieldType } from '@activepieces/shared';
 import { t } from 'i18next';
 import {
   CalendarClockIcon,
@@ -39,28 +39,7 @@ function findFieldTypeLabel(type: FieldType): string {
   }
 }
 
-function buildCreateFieldRequest({
-  type,
-  name,
-}: {
-  type: FieldType;
-  name: string;
-}): CreateTableV2FieldRequest {
-  switch (type) {
-    case FieldType.TEXT:
-      return { type, name };
-    case FieldType.NUMBER:
-      return { type, name };
-    case FieldType.DATE:
-      return { type, name };
-    case FieldType.DATETIME:
-      return { type, name };
-    case FieldType.STATIC_DROPDOWN:
-      return { type, name };
-  }
-}
-
-function sortDirectionLabels(type: FieldType): {
+function findSortDirectionLabels(type: FieldType): {
   asc: string;
   desc: string;
 } {
@@ -71,16 +50,16 @@ function sortDirectionLabels(type: FieldType): {
       return { asc: t('Sort low → high'), desc: t('Sort high → low') };
     case FieldType.DATE:
     case FieldType.DATETIME:
-    case FieldType.STATIC_DROPDOWN:
       return { asc: t('Sort ascending'), desc: t('Sort descending') };
+    case FieldType.STATIC_DROPDOWN:
+      return { asc: t('Sort first → last'), desc: t('Sort last → first') };
   }
 }
 
 export const tableV2FieldType = {
-  sortDirectionLabels,
+  findSortDirectionLabels,
   findFieldTypeIcon,
   findFieldTypeLabel,
-  buildCreateFieldRequest,
   types: [
     FieldType.TEXT,
     FieldType.NUMBER,
