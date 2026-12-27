@@ -1,22 +1,28 @@
 import { TableV2FilterGroup, TableV2SortKey } from '@activepieces/shared';
 
+import { authenticationSession } from '@/lib/authentication-session';
+
 export const tablesV2QueryKeys = {
   table: ({ tableExternalId }: { tableExternalId: string }) => [
     'tables-v2',
+    authenticationSession.getProjectId(),
     tableExternalId,
   ],
   fields: ({ tableExternalId }: { tableExternalId: string }) => [
     'tables-v2',
+    authenticationSession.getProjectId(),
     tableExternalId,
     'fields',
   ],
   records: ({ tableExternalId }: { tableExternalId: string }) => [
     'tables-v2',
+    authenticationSession.getProjectId(),
     tableExternalId,
     'records',
   ],
   viewRecords: ({ tableExternalId, sort, filters }: ViewQueryParams) => [
     'tables-v2',
+    authenticationSession.getProjectId(),
     tableExternalId,
     'records',
     { sort, filters },
@@ -32,15 +38,24 @@ export const tablesV2QueryKeys = {
   ],
   pendingChanges: ({ tableExternalId }: { tableExternalId: string }) => [
     'tables-v2',
+    authenticationSession.getProjectId(),
     tableExternalId,
     'pending-changes',
   ],
   pendingChangesQueue: ({ tableExternalId }: { tableExternalId: string }) => ({
-    scope: { id: `tables-v2-pending-changes-${tableExternalId}` },
-    mutationKey: ['tables-v2', tableExternalId, 'pending-changes'],
+    scope: {
+      id: `tables-v2-pending-changes-${authenticationSession.getProjectId()}-${tableExternalId}`,
+    },
+    mutationKey: [
+      'tables-v2',
+      authenticationSession.getProjectId(),
+      tableExternalId,
+      'pending-changes',
+    ],
   }),
   saveCells: ({ tableExternalId }: { tableExternalId: string }) => [
     'tables-v2',
+    authenticationSession.getProjectId(),
     tableExternalId,
     'pending-changes',
     'save-cells',
