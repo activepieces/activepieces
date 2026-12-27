@@ -1,4 +1,4 @@
-<p align="center">[English](README.md) | [简体中文](README.zh-CN.md)</p>
+[English](README.md) | [简体中文](README.zh-CN.md)
 
 <h1 align="center">
   <a
