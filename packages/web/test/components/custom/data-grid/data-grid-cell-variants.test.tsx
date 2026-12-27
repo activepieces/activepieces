@@ -124,11 +124,23 @@ describe('number cell', () => {
     expect(cell.getValue()).toBe(1000);
   });
 
-  it('keeps the saved number when the separators do not read as one number', () => {
+  it('reads a lone separator that cannot group thousands as the decimal point', () => {
     const cell = startEditing({ columnId: 'amount', pendingChar: '1' });
     render(<NumberCell {...toCellProps(cell)} />);
 
     fireEvent.change(screen.getByRole('textbox'), { target: { value: '1,5' } });
+    fireEvent.blur(screen.getByRole('textbox'));
+
+    expect(cell.getValue()).toBe(1.5);
+  });
+
+  it('keeps the saved number when the separators do not read as one number', () => {
+    const cell = startEditing({ columnId: 'amount', pendingChar: '1' });
+    render(<NumberCell {...toCellProps(cell)} />);
+
+    fireEvent.change(screen.getByRole('textbox'), {
+      target: { value: '1,2,3' },
+    });
     fireEvent.blur(screen.getByRole('textbox'));
 
     expect(cell.getValue()).toBe(42);
@@ -136,17 +148,18 @@ describe('number cell', () => {
 
   it('starts the edit with the number written in the app language', () => {
     i18next.language = 'de';
-    const cell = startEditing({ columnId: 'amount', pendingChar: ',' });
+    const cell = startEditing({
+      columnId: 'amount',
+      pendingChar: '6',
+      rowId: 'r3',
+    });
     render(<NumberCell {...toCellProps(cell)} />);
 
-    expect(readTextboxValue(screen.getByRole('textbox'))).toBe('42,');
+    expect(readTextboxValue(screen.getByRole('textbox'))).toBe('1234,56');
 
-    fireEvent.change(screen.getByRole('textbox'), {
-      target: { value: '42,5' },
-    });
     fireEvent.blur(screen.getByRole('textbox'));
 
-    expect(cell.getValue()).toBe(42.5);
+    expect(cell.getValue()).toBe(1234.56);
   });
 
   it('reads full-width digits typed with an input method', () => {
@@ -164,6 +177,56 @@ describe('number cell', () => {
 
     expect(cell.getValue()).toBe(12);
   });
+
+  it('keeps what an input method is composing, and drops it if it is not a number', () => {
+    const cell = startEditing({ columnId: 'amount', pendingChar: '1' });
+    render(<NumberCell {...toCellProps(cell)} />);
+    const textbox = screen.getByRole('textbox');
+
+    fireEvent.compositionStart(textbox);
+    fireEvent.input(textbox, { target: { value: '421ｋ' }, isComposing: true });
+
+    expect(readTextboxValue(textbox)).toBe('421ｋ');
+
+    fireEvent.compositionEnd(textbox);
+
+    expect(readTextboxValue(textbox)).toBe('421');
+  });
+
+  it('keeps a composed full-width number', () => {
+    const cell = startEditing({
+      columnId: 'amount',
+      pendingChar: '1',
+      rowId: 'r2',
+    });
+    render(<NumberCell {...toCellProps(cell)} />);
+    const textbox = screen.getByRole('textbox');
+
+    fireEvent.compositionStart(textbox);
+    fireEvent.input(textbox, { target: { value: '１２' }, isComposing: true });
+    fireEvent.compositionEnd(textbox);
+    fireEvent.blur(textbox);
+
+    expect(cell.getValue()).toBe(12);
+  });
+
+  it('does not save on the Enter that confirms an input method composition', () => {
+    const cell = startEditing({
+      columnId: 'amount',
+      pendingChar: '7',
+      rowId: 'r2',
+    });
+    render(<NumberCell {...toCellProps(cell)} />);
+    const textbox = screen.getByRole('textbox');
+
+    fireEvent.keyDown(textbox, { key: 'Enter', isComposing: true });
+
+    expect(cell.getValue()).toBeNull();
+
+    fireEvent.keyDown(textbox, { key: 'Enter' });
+
+    expect(cell.getValue()).toBe(7);
+  });
 });
 
 function startEditing({
@@ -180,6 +243,7 @@ function startEditing({
       data: [
         { id: 'r1', name: 'Alpha', amount: 42 },
         { id: 'r2', name: '', amount: null },
+        { id: 'r3', name: 'Gamma', amount: 1234.5 },
       ],
       columns: [
         { id: 'name', accessorKey: 'name' },
