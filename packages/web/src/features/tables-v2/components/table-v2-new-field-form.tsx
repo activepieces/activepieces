@@ -119,11 +119,11 @@ export function TableV2NewFieldPopover({
   function create(type: FieldType) {
     const trimmed = name.trim();
     createField({
-      request: tableV2FieldType.buildCreateFieldRequest({
+      request: {
         type,
         name:
           trimmed === '' ? tableV2FieldType.findFieldTypeLabel(type) : trimmed,
-      }),
+      },
       position,
     });
     setIsOpen(false);
@@ -204,10 +204,7 @@ function InsertFieldHeaderInput({ fieldInsert }: InsertFieldHeaderInputProps) {
     setName(fieldName);
     createField(
       {
-        request: tableV2FieldType.buildCreateFieldRequest({
-          type,
-          name: fieldName,
-        }),
+        request: { type, name: fieldName },
         position: fieldInsert.position,
       },
       {
