@@ -237,7 +237,7 @@ describe('create post body', () => {
       ],
     });
     const result = await createPost.run(actionContext({
-      propsValue: { type: 'draft', integration: CHANNEL.id, content: 'Hi', shortLink: false },
+      propsValue: { type: 'draft', date: '2099-01-01T09:00:00.000Z', integration: CHANNEL.id, content: 'Hi', shortLink: false },
     }));
     expect(typeof bodyOf({ request: seen[1] })['date']).toBe('string');
     expect(result).toEqual({ postId: 'post-4', integration: CHANNEL.id });
@@ -491,6 +491,12 @@ describe('create guards', () => {
     const seen = stubPostiz({ routes });
     await aiPublishPostNow.run(actionContext({ propsValue: { channel_id: CHANNEL.id, content: 'Hi', settings: { __type: type } } }));
     expect(firstPostItem({ request: seen[1] })['settings']).toEqual({ __type: 'bluesky' });
+  });
+
+  test('create post refuses a draft whose date is empty or unreadable', async () => {
+    const seen = stubPostiz({ routes });
+    await expect(createPost.run(actionContext({ propsValue: { type: 'draft', integration: CHANNEL.id, content: 'Hi', date: undefined } }))).rejects.toThrow('A draft needs one');
+    expect(seen).toHaveLength(0);
   });
 
   test('an answer without the created post fails', async () => {

@@ -12,7 +12,7 @@ export const uploadFileFromUrl = createAction({
     'Upload a media file from a URL to Postiz. Returns the file path to use when creating posts.',
   audience: 'both',
   aiMetadata: {
-    description: 'Downloads an image or video from a public URL and uploads it into Postiz media storage, returning the media ID and path to attach to a post. Use this first whenever a post needs media. Requires a publicly reachable file URL whose path ends in png, jpg, jpeg, gif, webp or mp4. Not idempotent — each call uploads a new media file.',
+    description: 'Downloads an image or video from a public URL and uploads it into Postiz media storage, returning the media ID and path to attach to a post. Use this first whenever a post needs media. Requires a publicly reachable file URL whose path ends in .png, .jpg, .jpeg, .gif, .webp or .mp4; Postiz refuses other links. Not idempotent — each call uploads a new media file.',
     idempotent: false,
   },
   outputSchema: {

@@ -32,7 +32,7 @@ export const createPost = createAction({
     }),
     date: Property.DateTime({
       displayName: 'Publish Date',
-      description: 'Required for scheduled posts. A draft without a date gets the current time.',
+      description: 'Required for scheduled posts and drafts.',
       required: false,
     }),
     integration: postizCommon.integrationDropdown,
@@ -64,6 +64,9 @@ export const createPost = createAction({
     const publishDate = parseDate({ value: date, label: 'Publish Date' });
     if (type === 'schedule' && publishDate === undefined) {
       throw new Error('A Publish Date is required when Post Type is "Schedule for later".');
+    }
+    if (type === 'draft' && publishDate === undefined) {
+      throw new Error('Publish Date is empty or is not a date. A draft needs one, because Change Post Status schedules it at that date.');
     }
     if (type === 'schedule' && publishDate !== undefined && new Date(publishDate).getTime() <= Date.now()) {
       throw new Error(`Publish Date must be in the future when Post Type is "Schedule for later", got ${publishDate}.`);
