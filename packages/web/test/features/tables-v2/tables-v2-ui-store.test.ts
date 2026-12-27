@@ -17,7 +17,7 @@ describe('Tables v2 Table view store view changes', () => {
 
     changeViewSettings({ sort: [AMOUNT_DESC] });
     changeViewSettings({ filters: { simple: [NAME_FILTER], advanced: null } });
-    changeViewSettings({ hiddenFieldIds: ['notes'] });
+    changeViewSettings({ hiddenFieldExternalIds: ['notes'] });
 
     expect(store.getState().undoEntries).toEqual([
       {
@@ -32,8 +32,8 @@ describe('Tables v2 Table view store view changes', () => {
       },
       {
         kind: HistoryEntryKind.VIEW_SETTINGS,
-        settingsBefore: { hiddenFieldIds: [] },
-        settingsAfter: { hiddenFieldIds: ['notes'] },
+        settingsBefore: { hiddenFieldExternalIds: [] },
+        settingsAfter: { hiddenFieldExternalIds: ['notes'] },
       },
     ]);
   });
@@ -53,12 +53,12 @@ describe('Tables v2 Table view store view changes', () => {
 
     store
       .getState()
-      .applyViewSettingsWithoutHistoryEntry({ hiddenFieldIds: ['notes'] });
+      .applyViewSettingsWithoutHistoryEntry({ hiddenFieldExternalIds: ['notes'] });
 
     expect(store.getState().undoEntries).toHaveLength(0);
     expect(
       createTableViewStore({ tableExternalId: 't1' }).getState().viewSettings
-        .hiddenFieldIds,
+        .hiddenFieldExternalIds,
     ).toEqual(['notes']);
   });
 
@@ -92,7 +92,7 @@ describe('Tables v2 Table view store view changes', () => {
     store.getState().changeViewSettings({ sort: [AMOUNT_DESC] });
     store.getState().takeHistoryEntry(HistoryDirection.UNDO);
 
-    store.getState().changeViewSettings({ hiddenFieldIds: ['notes'] });
+    store.getState().changeViewSettings({ hiddenFieldExternalIds: ['notes'] });
 
     expect(store.getState().redoEntries).toHaveLength(0);
   });

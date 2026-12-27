@@ -55,46 +55,51 @@ function useColumnLayout({
   });
   const [
     fieldInsert,
-    pinnedFieldIds,
-    unwrappedFieldIds,
+    pinnedFieldExternalIds,
+    unwrappedFieldExternalIds,
     fieldWidths,
     changeViewSettings,
   ] = tablesV2UiHooks.useTableViewStateContext((state) => [
     state.fieldInsert,
-    state.viewSettings.pinnedFieldIds,
-    state.viewSettings.unwrappedFieldIds,
+    state.viewSettings.pinnedFieldExternalIds,
+    state.viewSettings.unwrappedFieldExternalIds,
     state.viewSettings.fieldWidths,
     state.changeViewSettings,
   ]);
   const { sort } = tablesV2UiHooks.useSort();
   const sorting: SortingState = useMemo(() => sort.map(toGridSort), [sort]);
-  const { hiddenFieldIds, setHiddenFieldIds } =
-    tablesV2UiHooks.useHiddenFieldIds();
+  const { hiddenFieldExternalIds, setHiddenFieldExternalIds } =
+    tablesV2UiHooks.useHiddenFieldExternalIds();
   const columnVisibility: ColumnVisibilityState = useMemo(
-    () => Object.fromEntries(hiddenFieldIds.map((fieldId) => [fieldId, false])),
-    [hiddenFieldIds],
+    () =>
+      Object.fromEntries(
+        hiddenFieldExternalIds.map((fieldId) => [fieldId, false]),
+      ),
+    [hiddenFieldExternalIds],
   );
   const columnPinning: ColumnPinningState = useMemo(() => {
     const knownFieldIds = new Set(gridFields.map((field) => field.externalId));
-    const endPinnedFieldIds = pinnedFieldIds.end.filter((fieldId) =>
-      knownFieldIds.has(fieldId),
+    const endPinnedFieldExternalIds = pinnedFieldExternalIds.end.filter(
+      (fieldId) => knownFieldIds.has(fieldId),
     );
     return {
       start: [
         SELECT_COLUMN_ID,
-        ...pinnedFieldIds.start.filter((fieldId) => knownFieldIds.has(fieldId)),
+        ...pinnedFieldExternalIds.start.filter((fieldId) =>
+          knownFieldIds.has(fieldId),
+        ),
       ],
       end:
-        endPinnedFieldIds.length > 0
-          ? [...endPinnedFieldIds, ADD_FIELD_COLUMN_ID]
+        endPinnedFieldExternalIds.length > 0
+          ? [...endPinnedFieldExternalIds, ADD_FIELD_COLUMN_ID]
           : [],
     };
-  }, [gridFields, pinnedFieldIds]);
+  }, [gridFields, pinnedFieldExternalIds]);
   const columns = useMemo(() => {
     const fieldColumns = gridFields.map((field) =>
       toGridColumn({
         field,
-        wrap: !unwrappedFieldIds.includes(field.externalId),
+        wrap: !unwrappedFieldExternalIds.includes(field.externalId),
         canEditTable,
         queryClient,
         tableExternalId,
@@ -116,7 +121,7 @@ function useColumnLayout({
   }, [
     gridFields,
     fieldInsert,
-    unwrappedFieldIds,
+    unwrappedFieldExternalIds,
     canEditTable,
     queryClient,
     tableExternalId,
@@ -160,7 +165,7 @@ function useColumnLayout({
       visibilityOrUpdater,
       columnVisibility,
     );
-    setHiddenFieldIds(
+    setHiddenFieldExternalIds(
       Object.entries(nextVisibility)
         .filter(([, isVisible]) => !isVisible)
         .map(([fieldId]) => fieldId),
@@ -172,7 +177,7 @@ function useColumnLayout({
   ) {
     const nextPinning = functionalUpdate(pinningOrUpdater, columnPinning);
     changeViewSettings({
-      pinnedFieldIds: {
+      pinnedFieldExternalIds: {
         start: (nextPinning.start ?? []).filter(
           (columnId) => columnId !== SELECT_COLUMN_ID,
         ),

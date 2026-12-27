@@ -36,7 +36,8 @@ import { TableV2SortList } from './table-v2-sort-list';
 
 export function TableV2ViewBar({ heading }: TableV2ViewBarProps) {
   const fields = tablesV2UiHooks.useLoadedFields();
-  const { hiddenFieldIds } = tablesV2UiHooks.useHiddenFieldIds();
+  const { hiddenFieldExternalIds } =
+    tablesV2UiHooks.useHiddenFieldExternalIds();
   const [
     viewFilters,
     changeViewSettings,
@@ -188,7 +189,9 @@ export function TableV2ViewBar({ heading }: TableV2ViewBarProps) {
               <TooltipTrigger asChild>
                 <PopoverTrigger asChild>
                   <Button
-                    variant={hiddenFieldIds.length > 0 ? 'basic' : 'ghost'}
+                    variant={
+                      hiddenFieldExternalIds.length > 0 ? 'basic' : 'ghost'
+                    }
                     size="icon-sm"
                     aria-label={t('Field visibility')}
                     data-testid="table-v2-field-visibility-button"
