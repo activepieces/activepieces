@@ -16,7 +16,7 @@ export const simplybookAuth = PieceAuth.CustomAuth({
       description: 'Your admin user login associated with the company',
       required: true
     }),
-    userPassword: Property.ShortText({
+    userPassword: PieceAuth.SecretText({
       displayName: 'User Password',
       description: 'Your admin user password',
       required: true

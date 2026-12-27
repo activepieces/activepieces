@@ -1,11 +1,11 @@
-import { AppConnectionType, PieceAuth, Property, tryCatch } from '@activepieces/pieces-framework';
+import { AppConnectionType, PieceAuth, tryCatch } from '@activepieces/pieces-framework';
 import { pineconeClient } from './common/client';
 
 export const pineconeAuth = PieceAuth.CustomAuth({
   description: 'Configure your Pinecone API key',
   required: true,
   props: {
-    apiKey: Property.LongText({
+    apiKey: PieceAuth.SecretText({
       displayName: 'API Key',
       description: 'Enter your Pinecone API key. You can create a new API key in the Pinecone console for your target project.',
       required: true,

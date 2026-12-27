@@ -4,7 +4,7 @@ import { Client as FTPClient, FTPError } from 'basic-ftp';
 import { endClient, getClient, getProtocolBackwardCompatibility } from '../common';
 import { sftpAuth } from '../auth';
 import { Readable } from 'stream';
-import { getSftpError } from './common';
+import { getFtpError, uploadToFtpPath } from './common';
 import { createFileActionOutputSchema } from '../output-schemas';
 
 async function createFileWithSFTP(client: Client, fileName: string, fileContent: string) {
@@ -19,13 +19,7 @@ async function createFileWithSFTP(client: Client, fileName: string, fileContent:
 }
 
 async function createFileWithFTP(client: FTPClient, fileName: string, fileContent: string) {
-    // Extract the directory path from the fileName
-    const remoteDirectory = fileName.substring(0, fileName.lastIndexOf('/'));
-    // Create the directory if it doesn't exist
-    await client.ensureDir(remoteDirectory);
-    // Upload the file content
-    const buffer = Buffer.from(fileContent);
-    await client.uploadFrom(Readable.from(buffer), fileName);
+    await uploadToFtpPath({ client, filePath: fileName, body: Readable.from(Buffer.from(fileContent)) });
 }
 
 export const createFile = createAction({
@@ -73,10 +67,10 @@ export const createFile = createAction({
             };
         } catch (err) {
             if (err instanceof FTPError) {
-                console.error(getSftpError(err.code));
+                console.error(getFtpError(err));
                 return {
                     status: 'error',
-                    error: getSftpError(err.code),
+                    error: getFtpError(err),
                 };
             } else {
                 return {

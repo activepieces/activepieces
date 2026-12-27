@@ -233,7 +233,8 @@ A new action or trigger without these is a regression. Writing rules, `idempoten
 
 ## Gotchas that survive the workflow
 
-Two things the step-by-step won't catch:
+Three things the step-by-step won't catch:
 
 1. **Action/trigger `name` fields are permanent** — never change them after publishing; flows store them by name.
 2. **Auth stays imported, never re-exported** — actions/triggers do `import { myAppAuth } from '../auth'`; the auth object itself never appears in `index.ts` exports.
+3. **Secrets in `CustomAuth` props are always `PieceAuth.SecretText`** — never `Property.ShortText`/`LongText` for an API key, token, password, service-account JSON or connection string. See [auth-patterns.md](auth-patterns.md).

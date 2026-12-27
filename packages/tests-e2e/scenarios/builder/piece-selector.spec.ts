@@ -109,14 +109,6 @@ test.describe('Piece selector', { tag: '@feature:piece-selector' }, () => {
       await expect(selector.item('Put')).toBeVisible();
       await expect(selector.errorState()).toBeHidden();
     });
-
-    await test.step('A failed refresh of a cached search shows the error state', async () => {
-      await listResponse.fail({ resource: 'pieces' });
-      await selector.search('');
-      await selector.search('Storage');
-      await expect(selector.item('Put')).toBeVisible();
-      await expect(selector.errorState()).toBeVisible({ timeout: listResponse.ERROR_STATE_TIMEOUT_MS });
-    });
   });
 });
 

@@ -48,7 +48,7 @@ import {
 } from '@/components/ui/tooltip';
 import {
   EditGlobalConnectionDialog,
-  RenameConnectionDialog,
+  RenameConnectionButton,
   RevalidateConnectionButton,
   appConnectionsHooks,
   appConnectionsMutations,
@@ -62,6 +62,7 @@ import { ownerColumnHooks } from '@/hooks/owner-column-hooks';
 import { userHooks } from '@/hooks/user-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
 import { formatUtils } from '@/lib/format-utils';
+import { connectionHealthUtils } from '@/lib/statuses';
 
 function AppConnectionsPage() {
   const dockShown = useDockShown();
@@ -243,7 +244,7 @@ function AppConnectionsPage() {
           return (
             <div className="text-left">
               <StatusBadge
-                status={status}
+                status={connectionHealthUtils.ofConnection(status)}
                 icon={appConnectionUtils.getStatusIcon(status)}
                 text={formatUtils.convertEnumToHumanReadable(status)}
               />
@@ -311,10 +312,9 @@ function AppConnectionsPage() {
                 <RevalidateConnectionButton connectionId={row.original.id} />
               )}
               {row.original.scope === AppConnectionScope.PROJECT ? (
-                <RenameConnectionDialog
-                  connectionId={row.original.id}
-                  currentName={row.original.displayName}
-                  onRename={() => {
+                <RenameConnectionButton
+                  connection={row.original}
+                  onRenamed={() => {
                     refetch();
                   }}
                   userHasPermissionToRename={userHasPermissionToRename}

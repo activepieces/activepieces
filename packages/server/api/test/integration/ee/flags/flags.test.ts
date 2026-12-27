@@ -3,6 +3,7 @@ import { ApFlagId, EmbedSubdomainStatus } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
 import { databaseConnection } from '../../../../src/app/database/database-connection'
+import { domainHelper } from '../../../../src/app/helper/domain-helper'
 import { createTestContext } from '../../../helpers/test-context'
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
 
@@ -180,7 +181,7 @@ describe('Flags API', () => {
             })
 
             it('should return the active embed subdomain url and keep the public url on the instance', async () => {
-                const ctx = await createTestContext(app!)
+                const ctx = await createTestContext(app!, { plan: { embeddingEnabled: true } })
                 const publicUrlBefore = (await ctx.get('/v1/flags')).json()[ApFlagId.PUBLIC_URL]
                 const hostname = await saveEmbedSubdomain({ platformId: ctx.platform.id, status: EmbedSubdomainStatus.ACTIVE })
 
@@ -194,7 +195,7 @@ describe('Flags API', () => {
             })
 
             it('should not return another platform\'s embed subdomain url', async () => {
-                const platformWithSubdomain = await createTestContext(app!)
+                const platformWithSubdomain = await createTestContext(app!, { plan: { embeddingEnabled: true } })
                 await saveEmbedSubdomain({ platformId: platformWithSubdomain.platform.id, status: EmbedSubdomainStatus.ACTIVE })
                 const otherPlatform = await createTestContext(app!)
 
@@ -203,9 +204,38 @@ describe('Flags API', () => {
                 expect(response.statusCode).toBe(StatusCodes.OK)
                 expect(response.json()).not.toHaveProperty(ApFlagId.EMBED_SUBDOMAIN_URL)
             })
+
+            it('should fall back to the default webhook url when the plan no longer includes embedding', async () => {
+                const ctx = await createTestContext(app!, { plan: { embeddingEnabled: true } })
+                await saveEmbedSubdomain({ platformId: ctx.platform.id, status: EmbedSubdomainStatus.ACTIVE })
+                await setEmbeddingEnabled({ platformId: ctx.platform.id, embeddingEnabled: false })
+
+                const response = await ctx.get('/v1/flags')
+
+                expect(response.statusCode).toBe(StatusCodes.OK)
+                const body = response.json()
+                expect(body).not.toHaveProperty(ApFlagId.EMBED_SUBDOMAIN_URL)
+                expect(body[ApFlagId.WEBHOOK_URL_PREFIX]).toBe(await domainHelper.getPublicApiUrl({ path: '/v1/webhooks' }))
+            })
+
+            it('should bring the embed subdomain url back when the plan includes embedding again', async () => {
+                const ctx = await createTestContext(app!, { plan: { embeddingEnabled: true } })
+                const hostname = await saveEmbedSubdomain({ platformId: ctx.platform.id, status: EmbedSubdomainStatus.ACTIVE })
+                await setEmbeddingEnabled({ platformId: ctx.platform.id, embeddingEnabled: false })
+                await setEmbeddingEnabled({ platformId: ctx.platform.id, embeddingEnabled: true })
+
+                const response = await ctx.get('/v1/flags')
+
+                expect(response.statusCode).toBe(StatusCodes.OK)
+                expect(response.json()[ApFlagId.WEBHOOK_URL_PREFIX]).toBe(`https://${hostname}/api/v1/webhooks`)
+            })
         })
     })
 })
+
+async function setEmbeddingEnabled({ platformId, embeddingEnabled }: { platformId: string, embeddingEnabled: boolean }): Promise<void> {
+    await databaseConnection().getRepository('platform_plan').update({ platformId }, { embeddingEnabled })
+}
 
 async function saveEmbedSubdomain({ platformId, status }: { platformId: string, status: EmbedSubdomainStatus }): Promise<string> {
     const hostname = `test-${apId().slice(0, 8).toLowerCase()}.example.com`

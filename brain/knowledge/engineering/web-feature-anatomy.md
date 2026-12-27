@@ -79,6 +79,7 @@ every one it touches. One such run reformatted 84 files that the change had neve
 way back was to stash the handful of intended edits, `git checkout` the package, and restore them.
 
 ## Gotchas
+- **On a cross-project list, check permissions against each row's project, not the current one.** `useAuthorization()` with no argument reads the role in the session's current project, so a row from another project shows actions the server will refuse. Pass the row's project, `useAuthorization(row.projectId)`, as `features/agents/agent-actions-menu.tsx` does; the role is cached per project, so it costs one request per project, not per row.
 
 - **`ConfirmationDeleteDialog`'s `mutationFn` must return the request's promise (`mutateAsync`), never call `mutate`.** The dialog runs its own mutation: with `mutate` it resolves at once, closes before the request ends, shows no loading and cannot learn of a failure. It also shows no error toast of its own; a failure reaches only its `onError` prop, so the caller's hook must toast it (AI Center capability Reset was silent on both success and failure this way).
 - **To style one word inside a translated sentence, translate the whole sentence and split it around a sentinel; nothing in the app uses `Trans`.** Call `t('Type {text} to confirm', { text: SLOT })`, `split(SLOT)`, and render `before`, the styled word, `after`, so translators can still move the word (see `TypeToConfirm` in `components/custom`). Concatenating two separately translated halves fixes the word order to English.
