@@ -12,7 +12,7 @@ export const changePostStatus = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Moves a Postiz post between draft and scheduled. "schedule" queues it to publish at its stored date (immediately if that date has passed); "draft" stops it from publishing. The date is not changed. Published or unknown posts are refused, except that "draft" stops a repeating post from going out again. Needs a post ID from List Posts or a create action, for a post dated within the last year or next two years. Scheduling a post that already waits in the queue changes nothing; scheduling one that is overdue by more than 40 minutes starts publishing again. A repeating post moved to draft and back is queued again and may wait for its next date.',
+      'Moves a Postiz post between draft and scheduled. "schedule" queues it to publish at its stored date (a draft whose date has passed is published right away); "draft" stops it from publishing. The date is not changed. Published or unknown posts are refused, except that "draft" stops a repeating post from going out again. Needs a post ID from List Posts or a create action, for a post dated within the last year or next two years. Scheduling a post that already waits in the queue changes nothing; scheduling one that is overdue by more than 40 minutes starts publishing again. A repeating post moved to draft and back is queued again and may wait for its next date.',
     idempotent: false,
   },
   outputSchema: {
@@ -29,7 +29,7 @@ export const changePostStatus = createAction({
     }),
     status: Property.StaticDropdown<string>({
       displayName: 'Status',
-      description: 'Draft stops publishing. Scheduled publishes at the stored date, or at once if it has passed; a repeating post may wait for its next date.',
+      description: 'Draft stops publishing. Scheduled publishes at the stored date. A draft whose date has passed is published right away, except that a repeating post may wait for its next date.',
       required: true,
       options: {
         options: [
