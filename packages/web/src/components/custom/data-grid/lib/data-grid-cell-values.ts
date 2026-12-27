@@ -30,35 +30,55 @@ function getNumberCellValue(value: unknown): number | null {
 }
 
 function formatNumberForDisplay(value: number): string {
+  return formatNumber({ value, useGrouping: true });
+}
+
+function formatNumberForEditing(value: number | null): string {
+  return value === null
+    ? ''
+    : formatNumber({ value, useGrouping: false }).replace(BIDI_MARKS, '');
+}
+
+function formatNumber({
+  value,
+  useGrouping,
+}: {
+  value: number;
+  useGrouping: boolean;
+}): string {
   return getNumberFormatter({
     language: i18next.language,
     fractionDigits: getFractionDigitCount(value),
+    useGrouping,
   }).format(value);
 }
 
 function getFractionDigitCount(value: number): number {
   const [mantissa = '', exponent = '0'] = String(Math.abs(value)).split('e');
   const mantissaFractionDigits = mantissa.split('.')[1]?.length ?? 0;
-  return Math.min(
-    Math.max(mantissaFractionDigits - Number(exponent), 0),
-    MAX_FRACTION_DIGITS,
-  );
+  return Math.max(mantissaFractionDigits - Number(exponent), 0);
 }
 
 function getNumberFormatter({
   language,
   fractionDigits,
+  useGrouping,
 }: {
   language: string | undefined;
   fractionDigits: number;
+  useGrouping: boolean;
 }): Intl.NumberFormat {
-  const key = `${language}|${fractionDigits}`;
+  const isScientific = fractionDigits > MAX_FRACTION_DIGITS;
+  const maximumFractionDigits = Math.min(fractionDigits, MAX_FRACTION_DIGITS);
+  const key = `${language}|${maximumFractionDigits}|${isScientific}|${useGrouping}`;
   const cached = numberFormatterByKey.get(key);
   if (cached) {
     return cached;
   }
   const formatter = new Intl.NumberFormat(language, {
-    maximumFractionDigits: fractionDigits,
+    maximumFractionDigits,
+    useGrouping,
+    ...(isScientific ? { notation: 'scientific' } : {}),
   });
   numberFormatterByKey.set(key, formatter);
   return formatter;
@@ -149,7 +169,7 @@ function applyTimeToDay({ day, time }: { day: Date; time: Date }): Date {
 }
 
 function getIsNumberText(text: string): boolean {
-  return NUMBER_TEXT_PATTERN.test(text.trim());
+  return PARTIAL_NUMBER_TEXT_PATTERN.test(toCanonicalNumberText(text));
 }
 
 function getNumberEditStartText({
@@ -159,24 +179,82 @@ function getNumberEditStartText({
   value: number | null;
   pendingChar: string | null;
 }): string {
-  const text = String(value ?? '');
+  const text = formatNumberForEditing(value);
   const typedText = `${text}${pendingChar ?? ''}`;
   return getIsNumberText(typedText) ? typedText : text;
 }
 
 function parseNumberText(text: string): number | null | undefined {
-  const trimmed = text.trim();
-  if (trimmed === '') return null;
-  const num = Number(trimmed.replace(',', '.'));
+  const canonicalText = toCanonicalNumberText(text);
+  if (canonicalText === '') return null;
+  const match = NUMBER_TEXT_PATTERN.exec(canonicalText);
+  if (!match) return undefined;
+  const [, sign = '', integerPart = '', fractionPart, exponent] = match;
+  if (`${integerPart}${fractionPart ?? ''}`.replace(/_/g, '') === '') {
+    return undefined;
+  }
+  const num = Number(
+    [
+      sign,
+      integerPart.replace(/_/g, ''),
+      fractionPart === undefined ? '' : `.${fractionPart}`,
+      exponent === undefined ? '' : `e${exponent}`,
+    ].join(''),
+  );
   return Number.isFinite(num) ? num : undefined;
 }
 
-const NUMBER_TEXT_PATTERN = /^[-+]?\d*(?:[.,]\d*)?(?:[eE][-+]?\d*)?$/;
+function toCanonicalNumberText(text: string): string {
+  const { groupSeparator, decimalSeparators } = getNumberSeparators();
+  return Array.from(
+    formatUtils
+      .toAsciiDigits(text.normalize('NFKC'))
+      .replace(BIDI_MARKS, '')
+      .trim(),
+  )
+    .map((char) => {
+      if (char === groupSeparator) return '_';
+      if (decimalSeparators.includes(char)) return '.';
+      return char === '_' ? '?' : char;
+    })
+    .join('');
+}
+
+function getNumberSeparators(): NumberSeparators {
+  const language = i18next.language;
+  const cached = numberSeparatorsByLanguage.get(language);
+  if (cached) {
+    return cached;
+  }
+  const parts = new Intl.NumberFormat(language).formatToParts(12345.6);
+  const readPart = ({ type, fallback }: { type: string; fallback: string }) =>
+    (parts.find((part) => part.type === type)?.value ?? fallback).normalize(
+      'NFKC',
+    );
+  const groupSeparator = readPart({ type: 'group', fallback: ',' });
+  const decimalSeparator = readPart({ type: 'decimal', fallback: '.' });
+  const separators = {
+    groupSeparator,
+    decimalSeparators:
+      decimalSeparator === '.' || groupSeparator === '.'
+        ? [decimalSeparator]
+        : [decimalSeparator, '.'],
+  };
+  numberSeparatorsByLanguage.set(language, separators);
+  return separators;
+}
+
+const numberSeparatorsByLanguage = new Map<string, NumberSeparators>();
+const BIDI_MARKS = /[\u200e\u200f\u061c]/g;
+const PARTIAL_NUMBER_TEXT_PATTERN = /^[-+]?[\d_]*(?:\.\d*)?(?:[eE][-+]?\d*)?$/;
+const NUMBER_TEXT_PATTERN =
+  /^([-+]?)(\d{1,3}(?:_\d{3})+|\d*)(?:\.(\d*))?(?:[eE]([-+]?\d+))?$/;
 
 export const dataGridCellValues = {
   getTextCellValue,
   getNumberCellValue,
   formatNumberForDisplay,
+  formatNumberForEditing,
   getDateCellValue,
   getOptionCellValue,
   getEmptyCellValue,
@@ -189,4 +267,9 @@ export const dataGridCellValues = {
   getIsNumberText,
   getNumberEditStartText,
   parseNumberText,
+};
+
+type NumberSeparators = {
+  groupSeparator: string;
+  decimalSeparators: string[];
 };
