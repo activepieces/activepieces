@@ -26,7 +26,7 @@ export const postiz = createPiece({
   logoUrl: 'https://cdn.activepieces.com/pieces/postiz.png',
   categories: [PieceCategory.MARKETING],
   auth: postizAuth,
-  authors: ['bst1n', 'onyedikachi-david'],
+  authors: ['bst1n', 'onyedikachi-david', 'OdaiAhmed99'],
   actions: [
     createPost,
     aiCreateDraftPost,

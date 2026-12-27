@@ -1,18 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { postizAuth } from '../common/auth';
-import { postizApiCall } from '../common';
-
-function toPage({ value }: { value: unknown }): number {
-  if (value === undefined || value === null || value === '') {
-    return 1;
-  }
-  const page = Number(value);
-  if (!Number.isInteger(page) || page < 1) {
-    throw new Error('Page must be a whole number of 1 or more.');
-  }
-  return page;
-}
+import { postizApiCall, requireList } from '../common';
 
 export const listMedia = createAction({
   auth: postizAuth,
@@ -66,7 +55,7 @@ export const listMedia = createAction({
     }
     const response = await postizApiCall<{
       pages?: number;
-      results?: { id: string; name?: string; originalName?: string; path: string; createdAt?: string }[];
+      results?: PostizMedia[];
     }>({
       auth,
       method: HttpMethod.GET,
@@ -76,7 +65,7 @@ export const listMedia = createAction({
     return {
       page,
       pages: response.body?.pages ?? 0,
-      results: (response.body?.results ?? []).map((item) => ({
+      results: requireList<PostizMedia>({ value: response.body?.results, label: 'media files' }).map((item) => ({
         id: item.id,
         name: item.name ?? null,
         original_name: item.originalName ?? null,
@@ -86,3 +75,16 @@ export const listMedia = createAction({
     };
   },
 });
+
+function toPage({ value }: { value: unknown }): number {
+  if (value === undefined || value === null || value === '') {
+    return 1;
+  }
+  const page = Number(value);
+  if (!Number.isInteger(page) || page < 1) {
+    throw new Error('Page must be a whole number of 1 or more.');
+  }
+  return page;
+}
+
+type PostizMedia = { id: string; name?: string; originalName?: string; path: string; createdAt?: string };

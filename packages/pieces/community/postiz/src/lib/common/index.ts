@@ -5,7 +5,7 @@ import {
   HttpResponse,
 } from '@activepieces/pieces-common';
 import { OutputSchemaField, Property } from '@activepieces/pieces-framework';
-import { normalizeBaseUrl, postizAuth, PostizAuth } from './auth';
+import { BASE_URL_HINT, describeConnectionError, normalizeBaseUrl, postizAuth, PostizAuth } from './auth';
 
 async function postizApiCall<T extends HttpMessageBody>({
   auth,
@@ -38,10 +38,40 @@ function postizPath({ segments }: { segments: string[] }): string {
 
 function requireText({ value, label }: { value: unknown; label: string }): string {
   const text = typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '';
+  if (typeof value === 'object' && value !== null) {
+    throw new Error(`${label} must be text.`);
+  }
   if (text.length === 0) {
     throw new Error(`${label} is required.`);
   }
   return text;
+}
+
+function requireList<T>({ value, label }: { value: unknown; label: string }): T[] {
+  if (!Array.isArray(value)) {
+    throw new Error(`Postiz did not return a list of ${label}. ${BASE_URL_HINT}`);
+  }
+  return value;
+}
+
+async function fetchPosts({
+  auth,
+  startDate,
+  endDate,
+  customer,
+}: {
+  auth: PostizAuth;
+  startDate: string;
+  endDate: string;
+  customer?: string;
+}): Promise<PostizPost[]> {
+  const response = await postizApiCall<{ posts?: PostizPost[] }>({
+    auth,
+    method: HttpMethod.GET,
+    path: '/posts',
+    queryParams: { startDate, endDate, ...(customer ? { customer } : {}) },
+  });
+  return requireList<PostizPost>({ value: response.body?.posts, label: 'posts' });
 }
 
 async function listIntegrations({ auth }: { auth: PostizAuth }): Promise<PostizIntegration[]> {
@@ -50,7 +80,7 @@ async function listIntegrations({ auth }: { auth: PostizAuth }): Promise<PostizI
     method: HttpMethod.GET,
     path: '/integrations',
   });
-  return Array.isArray(response.body) ? response.body : [];
+  return requireList<PostizIntegration>({ value: response.body, label: 'channels' });
 }
 
 function mapPost({ post }: { post: PostizPost }): MappedPostizPost {
@@ -61,6 +91,7 @@ function mapPost({ post }: { post: PostizPost }): MappedPostizPost {
     release_url: post.releaseURL ?? null,
     state: post.state ?? null,
     error: post.error ?? null,
+    note: post.note ?? null,
     integration_id: post.integration?.id ?? null,
     integration_provider: post.integration?.providerIdentifier ?? null,
     integration_name: post.integration?.name ?? null,
@@ -74,6 +105,7 @@ const postOutputFields: OutputSchemaField[] = [
   { key: 'release_url', label: 'Release URL', format: 'url' },
   { key: 'state', label: 'State' },
   { key: 'error', label: 'Error' },
+  { key: 'note', label: 'Note' },
   { key: 'integration_id', label: 'Channel ID' },
   { key: 'integration_provider', label: 'Channel Provider' },
   { key: 'integration_name', label: 'Channel Name' },
@@ -81,10 +113,8 @@ const postOutputFields: OutputSchemaField[] = [
 
 function withUtcOffset({ value }: { value: string }): string {
   const trimmed = value.trim();
-  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(trimmed)) {
-    return `${trimmed}Z`;
-  }
-  return trimmed;
+  const isoForm = trimmed.replace(/^(\d{4}-\d{2}-\d{2})\s+(?=\d{2}:)/, '$1T');
+  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(isoForm) ? `${isoForm}Z` : isoForm;
 }
 
 function requirePositiveInteger({ value, label }: { value: unknown; label: string }): number {
@@ -115,22 +145,22 @@ const postizCommon = {
         return {
           disabled: false,
           options: integrations.map((integration) => ({
-            label: `${integration.name} (${integration.identifier})`,
+            label: `${integration.name} (${integration.identifier})${integration.disabled ? ' - disabled' : ''}`,
             value: integration.id,
           })),
         };
-      } catch {
+      } catch (error) {
         return {
           disabled: true,
           options: [],
-          placeholder: 'Could not load channels. Check your connection.',
+          placeholder: `Could not load channels. ${describeConnectionError({ error })}`,
         };
       }
     },
   }),
 };
 
-export { postizApiCall, postizPath, requireText, withUtcOffset, requirePositiveInteger, listIntegrations, mapPost, postOutputFields, postizCommon };
+export { postizApiCall, postizPath, requireText, requireList, fetchPosts, withUtcOffset, requirePositiveInteger, listIntegrations, mapPost, postOutputFields, postizCommon };
 
 export type PostizIntegration = {
   id: string;
@@ -149,6 +179,7 @@ export type PostizPost = {
   releaseURL?: string | null;
   state?: string | null;
   error?: string | null;
+  note?: string | null;
   integration?: {
     id?: string;
     providerIdentifier?: string;
@@ -164,6 +195,7 @@ export type MappedPostizPost = {
   release_url: string | null;
   state: string | null;
   error: string | null;
+  note: string | null;
   integration_id: string | null;
   integration_provider: string | null;
   integration_name: string | null;

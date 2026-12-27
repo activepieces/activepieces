@@ -18,6 +18,7 @@ import { findAvailableSlot } from '../src/lib/actions/find-available-slot';
 import { getPlatformAnalytics } from '../src/lib/actions/get-platform-analytics';
 import { uploadFileFromUrl } from '../src/lib/actions/upload-file-from-url';
 import { listPosts } from '../src/lib/actions/list-posts';
+import { listIntegrations } from '../src/lib/actions/list-integrations';
 import { parseDate } from '../src/lib/common/post-body';
 
 afterEach(() => vi.restoreAllMocks());
@@ -34,7 +35,8 @@ function stubPostiz({ routes }: { routes: Route[] }): HttpRequest[] {
   const seen: HttpRequest[] = [];
   vi.spyOn(httpClient, 'sendRequest').mockImplementation(async (request) => {
     seen.push(request);
-    const route = routes.find((candidate) => candidate.method === request.method && request.url.endsWith(candidate.path));
+    const route = routes.find((candidate) => candidate.method === request.method && request.url.endsWith(candidate.path)
+      && (candidate.page === undefined || candidate.page === request.queryParams?.['page']));
     if (!route) {
       throw new Error(`unexpected ${request.method} ${request.url}`);
     }
@@ -54,8 +56,8 @@ function actionContext({ propsValue }: { propsValue: Record<string, unknown> }) 
   return { ...createMockActionContext({ propsValue }), auth: AUTH };
 }
 
-function triggerContext({ store }: { store: Store }) {
-  return { ...createMockPollingTriggerContext({ propsValue: {} }), auth: AUTH, store };
+function triggerContext({ store, isRepublish }: { store: Store; isRepublish?: boolean }) {
+  return { ...createMockPollingTriggerContext({ propsValue: {} }), auth: AUTH, store, isRepublish };
 }
 
 function memoryStore(): Store & { data: Map<string, unknown> } {
@@ -354,7 +356,7 @@ describe('new published post trigger', () => {
     const store = memoryStore();
     stubPostiz({ routes: [{ method: 'GET', path: '/posts', body: { posts: [post({ id: 'a', state: 'PUBLISHED', publishDate: '2026-11-18T10:00:00.000Z' })] } }] });
     expect(await newPost.run(triggerContext({ store }))).toEqual([]);
-    expect([...store.data.values()]).toEqual([['a']]);
+    expect([...store.data.values()]).toEqual([[expect.stringMatching(/^a@/)]]);
   });
 
   test('a failed request leaves stored state untouched', async () => {
@@ -430,10 +432,246 @@ describe('bug hunt fixes', () => {
   });
 });
 
+describe('media on posts', () => {
+  const createRoutes: Route[] = [
+    { method: 'GET', path: '/integrations', body: [CHANNEL] },
+    { method: 'POST', path: '/posts', body: [{ postId: 'post-1', integration: CHANNEL.id }] },
+  ];
+
+  async function sentImages({ media, routes = [], content = 'Hi' }: { media: unknown[]; routes?: Route[]; content?: string }) {
+    const seen = stubPostiz({ routes: [...routes, ...createRoutes] });
+    await aiPublishPostNow.run(actionContext({ propsValue: { channel_id: CHANNEL.id, content, media } }));
+    const value = firstPostItem({ request: seen.find((request) => request.method === 'POST') })['value'];
+    return { value, lookups: seen.filter((request) => request.url.endsWith('/media')).length };
+  }
+
+  test('a whole media item is attached without a lookup', async () => {
+    const { value, lookups } = await sentImages({ media: [MEDIA] });
+    expect(value).toEqual([{ content: 'Hi', image: [{ id: MEDIA.id, path: MEDIA.path }] }]);
+    expect(lookups).toBe(0);
+  });
+
+  test.each([{ media: [''] }, { media: [{ name: 'a.png' }] }, { media: [null] }])('unusable media %j fails instead of posting without it', async ({ media }) => {
+    const seen = stubPostiz({ routes: createRoutes });
+    await expect(aiPublishPostNow.run(actionContext({ propsValue: { channel_id: CHANNEL.id, content: 'Hi', media } }))).rejects.toThrow('Media item 1 is empty');
+    expect(seen.some((request) => request.method === 'POST')).toBe(false);
+  });
+
+  test('media is found by ID past page 20', async () => {
+    const pages: Route[] = Array.from({ length: 21 }, (_, index) => ({
+      method: 'GET',
+      path: '/media',
+      page: String(index + 1),
+      body: { pages: 21, results: [{ id: `m${index + 1}`, path: `https://uploads.postiz.com/${index + 1}.png` }] },
+    }));
+    const { value, lookups } = await sentImages({ media: ['m21'], routes: pages });
+    expect(value).toMatchObject([{ image: [{ id: 'm21' }] }]);
+    expect(lookups).toBe(21);
+  });
+
+  test('the ID and path of one file attach it once', async () => {
+    const { value } = await sentImages({ media: [MEDIA.id, MEDIA.path], routes: [{ method: 'GET', path: '/media', body: { pages: 1, results: [MEDIA] } }] });
+    expect(value).toHaveProperty('0.image.length', 1);
+  });
+
+  test('a post with media can have empty content, a post with neither is refused', async () => {
+    expect((await sentImages({ media: [MEDIA], content: '' })).value).toMatchObject([{ content: '' }]);
+    vi.restoreAllMocks();
+    await expect(sentImages({ media: [], content: ' ' })).rejects.toThrow('Content is required');
+  });
+});
+
+describe('create guards', () => {
+  const routes: Route[] = [
+    { method: 'GET', path: '/integrations', body: [CHANNEL] },
+    { method: 'POST', path: '/posts', body: [{ postId: 'post-1', integration: CHANNEL.id }] },
+  ];
+
+  test.each(['', null])('a blank __type %j is filled in from the channel', async (type) => {
+    const seen = stubPostiz({ routes });
+    await aiPublishPostNow.run(actionContext({ propsValue: { channel_id: CHANNEL.id, content: 'Hi', settings: { __type: type } } }));
+    expect(firstPostItem({ request: seen[1] })['settings']).toEqual({ __type: 'bluesky' });
+  });
+
+  test('an answer without the created post fails', async () => {
+    stubPostiz({ routes: [routes[0], { method: 'POST', path: '/posts', body: '<html></html>' }] });
+    await expect(createPost.run(actionContext({ propsValue: { type: 'now', integration: CHANNEL.id, content: 'Hi' } }))).rejects.toThrow('did not return the created post');
+  });
+
+  test('a disabled channel is refused for publishing but not for drafts', async () => {
+    stubPostiz({ routes: [{ method: 'GET', path: '/integrations', body: [{ ...CHANNEL, disabled: true }] }, routes[1]] });
+    const propsValue = { channel_id: CHANNEL.id, content: 'Hi' };
+    await expect(aiPublishPostNow.run(actionContext({ propsValue }))).rejects.toThrow('is disabled in Postiz');
+    await expect(aiCreateDraftPost.run(actionContext({ propsValue }))).resolves.toMatchObject({ type: 'draft' });
+  });
+
+  test('a draft keeps the given publish date', async () => {
+    const seen = stubPostiz({ routes });
+    await aiCreateDraftPost.run(actionContext({ propsValue: { channel_id: CHANNEL.id, content: 'Hi', publish_date: '2099-01-01 09:00' } }));
+    expect(bodyOf({ request: seen[1] })).toMatchObject({ type: 'draft', date: '2099-01-01T09:00:00.000Z' });
+  });
+
+  test.each(['2027-02-30T09:00:00Z', '12/05/2027', 'next week 2027', '2027-13-01'])('parseDate refuses %s', (value) => {
+    expect(() => parseDate({ value, label: 'Date' })).toThrow('must be an ISO 8601 date');
+  });
+
+  test('parseDate reads a space like a T', () => {
+    expect(parseDate({ value: '2099-01-01 09:00:00', label: 'Date' })).toBe('2099-01-01T09:00:00.000Z');
+  });
+});
+
+describe('answers that are not the API', () => {
+  const html = '<html>sign in</html>';
+
+  test('list channels, list posts and list media name the Base URL', async () => {
+    stubPostiz({ routes: ['/integrations', '/posts', '/media'].map((path) => ({ method: 'GET', path, body: html })) });
+    await expect(listIntegrations.run(actionContext({ propsValue: {} }))).rejects.toThrow('Base URL');
+    await expect(listPosts.run(actionContext({ propsValue: { startDate: '2026-11-01', endDate: '2026-12-01' } }))).rejects.toThrow('Base URL');
+    await expect(listMedia.run(actionContext({ propsValue: {} }))).rejects.toThrow('Base URL');
+  });
+
+  test('list posts refuses a range without length and says how to read one day', async () => {
+    const seen = stubPostiz({ routes: [{ method: 'GET', path: '/posts', body: { posts: [] } }] });
+    const day = '2026-12-01T00:00:00.000Z';
+    await expect(listPosts.run(actionContext({ propsValue: { startDate: day, endDate: day } }))).rejects.toThrow('next day');
+    expect(seen).toHaveLength(0);
+  });
+
+  test('validate refuses a page that is not the API', async () => {
+    stubPostiz({ routes: [{ method: 'GET', path: '/is-connected', body: html }] });
+    expect(await validate({ baseUrl: 'https://example.com' })).toMatchObject({ valid: false, error: expect.stringContaining('Base URL') });
+  });
+
+  test('validate shows a missing subscription', async () => {
+    stubPostiz({ routes: [{ method: 'GET', path: '/is-connected', status: 401, body: { msg: 'No subscription found' } }] });
+    expect(await validate({ baseUrl: 'https://api.postiz.com/public/v1' })).toMatchObject({ valid: false, error: expect.stringContaining('No subscription found') });
+  });
+
+  test('post analytics without a platform link fails with the reason', async () => {
+    stubPostiz({ routes: [{ method: 'GET', path: '/analytics/post/p1', body: { missing: true } }] });
+    await expect(getPostAnalytics.run(actionContext({ propsValue: { postId: 'p1', days: 7 } }))).rejects.toThrow('connect it to the published post');
+  });
+
+  test('analytics maps metrics', async () => {
+    stubPostiz({ routes: [{ method: 'GET', path: '/analytics/chan-1', body: [{ label: 'Likes', percentageChange: 5, data: [{ date: '2026-11-01', total: '3' }] }] }] });
+    expect(await getPlatformAnalytics.run(actionContext({ propsValue: { integration: 'chan-1', days: 7 } }))).toEqual([
+      { metric: 'Likes', total: null, percentage_change: 5, daily_data: '2026-11-01:3' },
+    ]);
+  });
+
+  test('deleting a post that is already gone succeeds, other errors do not', async () => {
+    stubPostiz({
+      routes: [
+        { method: 'DELETE', path: '/posts/gone', status: 404, body: { message: 'Post not found' } },
+        { method: 'DELETE', path: '/posts/boom', status: 500, body: {} },
+      ],
+    });
+    expect(await deletePost.run(actionContext({ propsValue: { postId: 'gone' } }))).toEqual({ id: 'gone' });
+    await expect(deletePost.run(actionContext({ propsValue: { postId: 'boom' } }))).rejects.toThrow();
+  });
+
+  test('upload returns every documented field', async () => {
+    const body = { id: 'm1', name: 'a.png', path: MEDIA.path, organizationId: 'org-1', createdAt: '2026-11-01T00:00:00.000Z', updatedAt: '2026-11-02T00:00:00.000Z' };
+    stubPostiz({ routes: [{ method: 'POST', path: '/upload-from-url', body }] });
+    expect(await uploadFileFromUrl.run(actionContext({ propsValue: { url: 'https://example.com/a.png' } }))).toEqual({
+      id: 'm1',
+      name: 'a.png',
+      path: MEDIA.path,
+      organization_id: 'org-1',
+      created_at: body.createdAt,
+      updated_at: body.updatedAt,
+    });
+  });
+});
+
+describe('new published post keeps its place', () => {
+  const first = post({ id: 'a', state: 'PUBLISHED', publishDate: '2026-11-18T10:00:00.000Z' });
+  const second = post({ id: 'b', state: 'PUBLISHED', publishDate: '2026-11-19T10:00:00.000Z' });
+
+  function serve({ posts }: { posts: unknown }) {
+    vi.restoreAllMocks();
+    return stubPostiz({ routes: [{ method: 'GET', path: '/posts', body: { posts } }] });
+  }
+
+  async function poll({ store, posts }: { store: Store; posts: unknown }) {
+    serve({ posts });
+    return newPost.run(triggerContext({ store }));
+  }
+
+  async function enable({ store, posts, isRepublish }: { store: Store; posts: unknown; isRepublish?: boolean }) {
+    serve({ posts });
+    await newPost.onEnable(triggerContext({ store, isRepublish }));
+  }
+
+  test('every repetition of a repeating post is sent once', async () => {
+    const store = memoryStore();
+    const nextWeek = { ...first, publishDate: '2026-11-25T10:00:00.000Z' };
+    await enable({ store, posts: [] });
+    expect(await poll({ store, posts: [first] })).toHaveLength(1);
+    expect(await poll({ store, posts: [first, nextWeek] })).toEqual([expect.objectContaining({ id: 'a', publish_date: nextWeek.publishDate })]);
+    expect(await poll({ store, posts: [first, nextWeek] })).toEqual([]);
+  });
+
+  test('the poll window ends now, so later repetitions are not sent early', async () => {
+    const seen = serve({ posts: [] });
+    await newPost.run(triggerContext({ store: memoryStore() }));
+    expect(new Date(String(seen[0].queryParams?.['endDate'])).getTime()).toBeLessThanOrEqual(Date.now());
+  });
+
+  test('a republish keeps posts that are still waiting', async () => {
+    const store = memoryStore();
+    await enable({ store, posts: [first] });
+    await newPost.onDisable(triggerContext({ store }));
+    await enable({ store, posts: [first, second], isRepublish: true });
+    expect(await poll({ store, posts: [first, second] })).toEqual([expect.objectContaining({ id: 'b' })]);
+  });
+
+  test('turning the flow off and on starts from now', async () => {
+    const store = memoryStore();
+    await enable({ store, posts: [first] });
+    await enable({ store, posts: [first, second] });
+    expect(await poll({ store, posts: [first, second] })).toEqual([]);
+  });
+
+  test('an upgrade from 0.1.x continues from its last poll', async () => {
+    const store = memoryStore();
+    await store.put('lastPoll', new Date(first.publishDate).getTime());
+    await enable({ store, posts: [first, second], isRepublish: true });
+    expect(await poll({ store, posts: [first, second] })).toEqual([expect.objectContaining({ id: 'b' })]);
+  });
+
+  test('an answer without posts fails and keeps the stored state', async () => {
+    const store = memoryStore();
+    await enable({ store, posts: [first] });
+    await expect(poll({ store, posts: undefined })).rejects.toThrow('Base URL');
+    expect(await poll({ store, posts: [first] })).toEqual([]);
+  });
+
+  test('more posts than the old 5000 cap are not sent again', async () => {
+    const store = memoryStore();
+    const posts = Array.from({ length: 5001 }, (_, index) => post({ id: `p${index}`, state: 'PUBLISHED', publishDate: new Date(Date.UTC(2026, 10, 1) + index * 1000).toISOString() }));
+    await enable({ store, posts });
+    expect(await poll({ store, posts })).toEqual([]);
+  });
+
+  test('a repeating post can be moved to draft but not scheduled', async () => {
+    const seen = stubPostiz({
+      routes: [
+        { method: 'GET', path: '/posts', body: { posts: [first, { ...first, publishDate: second.publishDate }] } },
+        { method: 'PUT', path: '/posts/a/status', body: { id: 'a', state: 'DRAFT' } },
+      ],
+    });
+    expect(await changePostStatus.run(actionContext({ propsValue: { post_id: 'a', status: 'draft' } }))).toEqual({ id: 'a', state: 'DRAFT' });
+    await expect(changePostStatus.run(actionContext({ propsValue: { post_id: 'a', status: 'schedule' } }))).rejects.toThrow('already published');
+    expect(seen.filter((request) => request.method === 'PUT')).toHaveLength(1);
+  });
+});
+
 type Route = {
   method: string;
   path: string;
   status?: number;
   body?: unknown;
   networkError?: boolean;
+  page?: string;
 };

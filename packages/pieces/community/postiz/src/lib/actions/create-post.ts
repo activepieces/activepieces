@@ -3,19 +3,12 @@ import { postizAuth } from '../common/auth';
 import { postizCommon, requireText } from '../common';
 import { createPostizPost, parseDate, PostizPostType } from '../common/post-body';
 
-function toPostType({ value }: { value: unknown }): PostizPostType {
-  if (value === 'now' || value === 'schedule' || value === 'draft') {
-    return value;
-  }
-  throw new Error('Post Type must be "schedule", "now" or "draft".');
-}
-
 export const createPost = createAction({
   auth: postizAuth,
   name: 'create_post',
   classification: 'WRITE',
   displayName: 'Create Post',
-  description: 'Create or schedule a post on one or more connected channels',
+  description: 'Create or schedule a post on a connected channel',
   audience: 'human',
   outputSchema: {
     fields: [
@@ -39,18 +32,18 @@ export const createPost = createAction({
     }),
     date: Property.DateTime({
       displayName: 'Publish Date',
-      description: 'When to publish, required for scheduled posts.',
+      description: 'Required for scheduled posts. A draft without a date gets the current time.',
       required: false,
     }),
     integration: postizCommon.integrationDropdown,
     content: Property.LongText({
       displayName: 'Content',
-      description: 'The text content of the post',
+      description: 'The text content of the post. Can be empty when media is attached.',
       required: true,
     }),
     media: Property.Array({
       displayName: 'Media Paths',
-      description: 'Media IDs or paths from Upload File from URL or List Media.',
+      description: 'Media IDs, paths or whole items from Upload File from URL or List Media.',
       required: false,
     }),
     shortLink: Property.Checkbox({
@@ -61,7 +54,7 @@ export const createPost = createAction({
     }),
     settings: Property.Json({
       displayName: 'Settings',
-      description: 'Optional platform-specific settings for the post.',
+      description: 'Settings of the channel as JSON. Some channels, such as X or YouTube, need them.',
       required: false,
     }),
   },
@@ -76,20 +69,22 @@ export const createPost = createAction({
       throw new Error(`Publish Date must be in the future when Post Type is "Schedule for later", got ${publishDate}.`);
     }
 
-    const results = await createPostizPost({
+    return createPostizPost({
       auth: context.auth,
       type,
       date: publishDate,
       integrationId: requireText({ value: integration, label: 'Channel' }),
-      content: requireText({ value: content, label: 'Content' }),
+      content,
       media,
       shortLink: shortLink ?? false,
       settings,
     });
-
-    if (results.length === 1) {
-      return results[0];
-    }
-    return results;
   },
 });
+
+function toPostType({ value }: { value: unknown }): PostizPostType {
+  if (value === 'now' || value === 'schedule' || value === 'draft') {
+    return value;
+  }
+  throw new Error('Post Type must be "schedule", "now" or "draft".');
+}

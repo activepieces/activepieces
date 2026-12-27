@@ -1,6 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
-import { postizAuth } from '../common/auth';
+import { postizAuth, readStatus } from '../common/auth';
 import { postizApiCall, postizPath, requireText } from '../common';
 
 export const deletePost = createAction({
@@ -27,12 +27,20 @@ export const deletePost = createAction({
   async run(context) {
     const auth = context.auth;
 
-    const response = await postizApiCall<{ id: string }>({
-      auth,
-      method: HttpMethod.DELETE,
-      path: postizPath({ segments: ['posts', requireText({ value: context.propsValue.postId, label: 'Post ID' })] }),
-    });
+    const postId = requireText({ value: context.propsValue.postId, label: 'Post ID' });
 
-    return response.body;
+    try {
+      const response = await postizApiCall<{ id: string }>({
+        auth,
+        method: HttpMethod.DELETE,
+        path: postizPath({ segments: ['posts', postId] }),
+      });
+      return response.body;
+    } catch (error) {
+      if (readStatus({ error }) === 404) {
+        return { id: postId };
+      }
+      throw error;
+    }
   },
 });

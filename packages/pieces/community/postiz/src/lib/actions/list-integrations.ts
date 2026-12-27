@@ -1,7 +1,6 @@
 import { createAction } from '@activepieces/pieces-framework';
-import { HttpMethod } from '@activepieces/pieces-common';
 import { postizAuth } from '../common/auth';
-import { postizApiCall } from '../common';
+import { listIntegrations as fetchIntegrations } from '../common';
 
 export const listIntegrations = createAction({
   auth: postizAuth,
@@ -37,30 +36,13 @@ export const listIntegrations = createAction({
   },
   props: {},
   async run(context) {
-    const auth = context.auth;
-
-    const response = await postizApiCall<
-      {
-        id: string;
-        name: string;
-        identifier: string;
-        picture: string;
-        disabled: boolean;
-        profile: string;
-        customer: { id: string; name: string } | null;
-      }[]
-    >({
-      auth,
-      method: HttpMethod.GET,
-      path: '/integrations',
-    });
-
-    return (Array.isArray(response.body) ? response.body : []).map((integration) => ({
+    const integrations = await fetchIntegrations({ auth: context.auth });
+    return integrations.map((integration) => ({
       id: integration.id,
       name: integration.name,
       provider: integration.identifier,
       picture: integration.picture ?? null,
-      disabled: integration.disabled,
+      disabled: integration.disabled ?? null,
       profile: integration.profile ?? null,
       customer_id: integration.customer?.id ?? null,
       customer_name: integration.customer?.name ?? null,

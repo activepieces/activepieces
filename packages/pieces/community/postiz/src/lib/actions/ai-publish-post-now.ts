@@ -11,7 +11,7 @@ export const aiPublishPostNow = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Publishes a post publicly on one connected Postiz channel immediately; it cannot be unpublished from here. Only use when the user clearly asked to post now; otherwise prefer Create Draft Post or Schedule Post. Needs a channel ID from List Channels; media must be IDs or paths from Upload File from URL or List Media; settings follow Get Channel Settings and the platform type is filled in automatically. Not idempotent: each call publishes a new post.',
+      'Publishes a post publicly on one connected Postiz channel immediately; it cannot be unpublished from here. Only use when the user clearly asked to post now; otherwise prefer Create Draft Post or Schedule Post. Needs a channel ID from List Channels; media must be IDs or paths from Upload File from URL or List Media; settings follow Get Channel Settings and the platform type is filled in automatically. Returns once Postiz has queued the post; read its final state and any error with List Posts. Not idempotent: each call publishes a new post.',
     idempotent: false,
   },
   outputSchema: aiCreatedPostOutputSchema,

@@ -1,19 +1,101 @@
 import { HttpMethod } from '@activepieces/pieces-common';
 import { OutputSchema, Property } from '@activepieces/pieces-framework';
-import { listIntegrations, postizApiCall, PostizAuth, requireText, withUtcOffset } from './index';
+import { listIntegrations, postizApiCall, PostizAuth, requireList, requireText, withUtcOffset } from './index';
 
 function parseDate({ value, label }: { value: unknown; label: string }): string | undefined {
   if (value === undefined || value === null || value === '') {
     return undefined;
   }
-  if (typeof value !== 'string' && typeof value !== 'number') {
-    throw new Error(`${label} must be an ISO 8601 date.`);
+  if (typeof value === 'number') {
+    const fromEpoch = new Date(value);
+    if (!Number.isNaN(fromEpoch.getTime())) {
+      return fromEpoch.toISOString();
+    }
   }
-  const parsed = new Date(typeof value === 'string' ? withUtcOffset({ value }) : value);
-  if (Number.isNaN(parsed.getTime())) {
-    throw new Error(`${label} must be an ISO 8601 date, got "${String(value)}".`);
+  if (typeof value === 'string') {
+    const text = withUtcOffset({ value });
+    const parsed = new Date(text);
+    const match = ISO_DATE.exec(text);
+    if (match && !Number.isNaN(parsed.getTime()) && dayExists({ year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) })) {
+      return parsed.toISOString();
+    }
   }
-  return parsed.toISOString();
+  throw new Error(`${label} must be an ISO 8601 date such as 2027-01-31T09:00:00Z, got "${String(value)}".`);
+}
+
+function dayExists({ year, month, day }: { year: number; month: number; day: number }): boolean {
+  return new Date(Date.UTC(year, month - 1, day)).getUTCDate() === day;
+}
+
+function parseMediaEntries({ value }: { value: unknown }): PostizMediaEntry[] {
+  if (value === undefined || value === null) {
+    return [];
+  }
+  const items = Array.isArray(value) ? value.flat() : [value];
+  return items.map((item, index) => toMediaEntry({ item, position: index + 1 }));
+}
+
+function toMediaEntry({ item, position }: { item: unknown; position: number }): PostizMediaEntry {
+  const id = readText({ value: item instanceof Object ? Reflect.get(item, 'id') : undefined });
+  const path = readText({ value: item instanceof Object ? Reflect.get(item, 'path') : undefined });
+  if (id && path) {
+    return { id, path };
+  }
+  const reference = id || path || readText({ value: item });
+  if (reference.length === 0) {
+    throw new Error(`Media item ${position} is empty or has no media ID or path. Remove it, or use the output of Upload File from URL or List Media.`);
+  }
+  return { reference };
+}
+
+function readText({ value }: { value: unknown }): string {
+  return typeof value === 'string' ? value.trim() : typeof value === 'number' ? String(value) : '';
+}
+
+async function resolveMedia({
+  auth,
+  entries,
+}: {
+  auth: PostizAuth;
+  entries: PostizMediaEntry[];
+}): Promise<PostizMediaRef[]> {
+  const wanted = new Set(entries.flatMap((entry) => ('reference' in entry ? [entry.reference] : [])));
+  const found = await findMedia({ auth, wanted });
+  const missing = [...wanted].filter((reference) => !found.has(reference));
+  if (missing.length > 0) {
+    throw new Error(
+      `Media not found among the newest ${MAX_MEDIA_PAGES * MEDIA_PAGE_SIZE} files of the Postiz media library: ${missing.join(', ')}. For an older file, map the whole item from List Media, which has both its ID and path.`,
+    );
+  }
+  const refs = entries.flatMap((entry) => {
+    const ref = 'reference' in entry ? found.get(entry.reference) : entry;
+    return ref ? [ref] : [];
+  });
+  return refs.filter((ref, index) => refs.findIndex((other) => other.id === ref.id) === index);
+}
+
+async function findMedia({ auth, wanted }: { auth: PostizAuth; wanted: Set<string> }): Promise<Map<string, PostizMediaRef>> {
+  const found = new Map<string, PostizMediaRef>();
+  for (let page = 1; page <= MAX_MEDIA_PAGES && found.size < wanted.size; page++) {
+    const response = await postizApiCall<{ pages?: number; results?: PostizMediaRef[] }>({
+      auth,
+      method: HttpMethod.GET,
+      path: '/media',
+      queryParams: { page: String(page) },
+    });
+    const results = requireList<PostizMediaRef>({ value: response.body?.results, label: 'media files' });
+    for (const { id, path } of results) {
+      for (const reference of [id, path]) {
+        if (wanted.has(reference)) {
+          found.set(reference, { id, path });
+        }
+      }
+    }
+    if (page >= (response.body?.pages ?? 1) || results.length === 0) {
+      break;
+    }
+  }
+  return found;
 }
 
 function parseSettings({ value }: { value: unknown }): Record<string, unknown> {
@@ -24,7 +106,9 @@ function parseSettings({ value }: { value: unknown }): Record<string, unknown> {
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
     throw new Error('Settings must be a JSON object.');
   }
-  return { ...parsed };
+  const settings: Record<string, unknown> = { ...parsed };
+  const { __type: channelType, ...rest } = settings;
+  return channelType === undefined || channelType === null || channelType === '' ? rest : settings;
 }
 
 function parseJson({ text }: { text: string }): unknown {
@@ -35,74 +119,22 @@ function parseJson({ text }: { text: string }): unknown {
   }
 }
 
-function parseMediaEntries({ value }: { value: unknown }): string[] {
-  if (value === undefined || value === null) {
-    return [];
-  }
-  const items = Array.isArray(value) ? value : [value];
-  return items
-    .map((item) => (typeof item === 'string' ? item.trim() : typeof item === 'number' ? String(item) : ''))
-    .filter((item) => item.length > 0);
-}
-
-async function resolveMedia({
-  auth,
-  entries,
-}: {
-  auth: PostizAuth;
-  entries: string[];
-}): Promise<PostizMediaRef[]> {
-  if (entries.length === 0) {
-    return [];
-  }
-  const found = new Map<string, PostizMediaRef>();
-  const wanted = new Set(entries);
-  for (let page = 1; page <= MAX_MEDIA_PAGES; page++) {
-    const response = await postizApiCall<{ pages?: number; results?: { id: string; path: string }[] }>({
-      auth,
-      method: HttpMethod.GET,
-      path: '/media',
-      queryParams: { page: String(page) },
-    });
-    const results = response.body.results ?? [];
-    for (const item of results) {
-      const ref = { id: item.id, path: item.path };
-      if (wanted.has(item.id)) {
-        found.set(item.id, ref);
-      }
-      if (wanted.has(item.path)) {
-        found.set(item.path, ref);
-      }
-    }
-    const allFound = entries.every((entry) => found.has(entry));
-    const totalPages = response.body.pages ?? 1;
-    if (allFound || page >= totalPages || results.length === 0) {
-      break;
-    }
-  }
-  const missing = entries.filter((entry) => !found.has(entry));
-  if (missing.length > 0) {
-    throw new Error(
-      `Media not found in the Postiz media library: ${missing.join(', ')}. Use the ID or path returned by Upload File from URL or List Media.`,
-    );
-  }
-  return entries.flatMap((entry) => {
-    const ref = found.get(entry);
-    return ref ? [ref] : [];
-  });
-}
-
 async function resolveProviderType({
   auth,
   integrationId,
+  type,
 }: {
   auth: PostizAuth;
   integrationId: string;
+  type: PostizPostType;
 }): Promise<string> {
   const integrations = await listIntegrations({ auth });
   const match = integrations.find((integration) => integration.id === integrationId);
   if (!match) {
     throw new Error(`Channel "${integrationId}" was not found. Use List Channels to get a valid channel ID.`);
+  }
+  if (match.disabled && type !== 'draft') {
+    throw new Error(`Channel "${match.name}" is disabled in Postiz, so the post would not go out. Enable it in Postiz first.`);
   }
   return match.identifier;
 }
@@ -158,22 +190,26 @@ async function createPostizPost({
   type: PostizPostType;
   date: string | undefined;
   integrationId: string;
-  content: string;
+  content: unknown;
   media: unknown;
   shortLink: boolean;
   settings: unknown;
-}): Promise<PostizCreatedPost[]> {
+}): Promise<PostizCreatedPost> {
+  const text = readContent({ value: content });
   const parsedSettings = parseSettings({ value: settings });
   const mediaRefs = await resolveMedia({ auth, entries: parseMediaEntries({ value: media }) });
+  if (text.trim().length === 0 && mediaRefs.length === 0) {
+    throw new Error('Content is required when no media is attached.');
+  }
   const providerType = parsedSettings['__type'] === undefined
-    ? await resolveProviderType({ auth, integrationId })
+    ? await resolveProviderType({ auth, integrationId, type })
     : undefined;
   const body = buildCreatePostBody({
     type,
     date: date ?? new Date().toISOString(),
     integrationId,
     providerType,
-    content,
+    content: text,
     media: mediaRefs,
     shortLink,
     settings: parsedSettings,
@@ -184,7 +220,21 @@ async function createPostizPost({
     path: '/posts',
     body,
   });
-  return Array.isArray(response.body) ? response.body : [];
+  const created = Array.isArray(response.body) ? response.body[0] : undefined;
+  if (!created) {
+    throw new Error('Postiz did not return the created post. Check in Postiz whether it exists before you run this step again.');
+  }
+  return created;
+}
+
+function readContent({ value }: { value: unknown }): string {
+  if (value === undefined || value === null) {
+    return '';
+  }
+  if (typeof value !== 'string' && typeof value !== 'number') {
+    throw new Error('Content must be text.');
+  }
+  return String(value);
 }
 
 async function createAiPost({
@@ -199,20 +249,16 @@ async function createAiPost({
   propsValue: { channel_id?: unknown; content?: unknown; media?: unknown; settings?: unknown };
 }): Promise<AiCreatedPost> {
   const integrationId = requireText({ value: propsValue.channel_id, label: 'Channel ID' });
-  const results = await createPostizPost({
+  const created = await createPostizPost({
     auth,
     type,
     date,
     integrationId,
-    content: requireText({ value: propsValue.content, label: 'Content' }),
+    content: propsValue.content,
     media: propsValue.media,
     shortLink: false,
     settings: propsValue.settings,
   });
-  const created = results[0];
-  if (!created) {
-    throw new Error('Postiz did not return the created post.');
-  }
   return {
     post_id: created.postId,
     integration_id: created.integration ?? integrationId,
@@ -230,17 +276,17 @@ function aiPostProps() {
     }),
     content: Property.LongText({
       displayName: 'Content',
-      description: 'Text of the post.',
+      description: 'Text of the post. Send an empty text for a post with only media.',
       required: true,
     }),
     media: Property.Array({
       displayName: 'Media',
-      description: 'Media IDs or paths from Upload File from URL or List Media.',
+      description: 'Media IDs, paths or whole items from Upload File from URL or List Media.',
       required: false,
     }),
     settings: Property.Json({
       displayName: 'Settings',
-      description: 'Optional channel settings, see Get Channel Settings.',
+      description: 'Channel settings, see Get Channel Settings. Some channels, such as X or YouTube, need them.',
       required: false,
     }),
   };
@@ -255,24 +301,17 @@ const aiCreatedPostOutputSchema: OutputSchema = {
   ],
 };
 
-const MAX_MEDIA_PAGES = 20;
+const MAX_MEDIA_PAGES = 100;
+const MEDIA_PAGE_SIZE = 18;
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2}))?$/i;
 
-export {
-  parseDate,
-  parseSettings,
-  parseMediaEntries,
-  resolveMedia,
-  buildCreatePostBody,
-  createPostizPost,
-  createAiPost,
-  aiPostProps,
-  aiCreatedPostOutputSchema,
-  MAX_MEDIA_PAGES,
-};
+export { parseDate, createPostizPost, createAiPost, aiPostProps, aiCreatedPostOutputSchema };
 
 export type PostizPostType = 'now' | 'schedule' | 'draft';
 
 export type PostizMediaRef = { id: string; path: string };
+
+type PostizMediaEntry = PostizMediaRef | { reference: string };
 
 export type PostizCreatedPost = { postId: string; integration: string };
 
