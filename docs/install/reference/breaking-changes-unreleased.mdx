@@ -23,11 +23,10 @@ Existing steps keep their version and do not change until you upgrade them. Afte
 - **Set Public Access** succeeds when the file is shared but the copy for **Download URL** fails. **Download URL** is then empty and **Download Error** says why. The step used to fail.
 - **Move File** fails when the destination is empty. It used to move the file to the root of My Drive.
 - Every step that saves, copies or moves into a folder fails when that folder is in the bin. The file used to land there and was deleted with the folder. These steps also fail, before they save anything, when a time-out, a rate limit or a Google Drive outage stops the check of that folder.
-- Steps that save, copy or move into a folder now stop before writing when Google Drive cannot check that folder (a timeout, a network error, too many requests or a Google outage).
 - **New File** no longer fires for shortcuts.
 - **New or Updated File** reads several file types typed in one value with commas. Such a value used to match nothing, so the trigger can start to fire.
 - **New File**, **New Folder** and **New or Updated File** cannot be tested or turned on when the chosen folder is in a shared drive and **Include Team Drives** is off. They used to stay silent.
-- The same triggers cannot be tested or turned on when the chosen folder is in the bin, or when Google Drive cannot look it up. They used to stay silent. With **Include Team Drives** on, "not found" and "no access" do not stop them. When you publish again with the same trigger settings, a passing error does not stop them.
+- The same triggers cannot be tested or turned on when the chosen folder is in the bin, or when Google Drive cannot look it up. They used to stay silent. With **Include Team Drives** on, "not found" and "no access" do not stop them. When you publish again without changing the trigger, the folder is not checked. After an upgrade with the same settings it is, but a passing error does not stop them.
 - **Download File** and the list steps name files differently: `.mp3` instead of `.mpga`, `.mov` instead of `.qt`, `.md` instead of `.markdown`, and the extension from the Drive name when it fits the file type (`.jpg` stays `.jpg`) or when Google Drive reports no type, or one we do not recognise (`.dwg` is no longer `.bin`).
 - **Export Google Doc/Sheet/Slides/Drawing** saves Markdown as `.md` instead of `.markdown`.
 
