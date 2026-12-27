@@ -236,15 +236,17 @@ function DatePartInput({
   }
 
   function apply(): boolean {
+    if (text === initialText) {
+      onInvalidChange(false);
+      return true;
+    }
     const parsed = text.trim() === '' ? null : parse(text);
     if (parsed === undefined) {
       onInvalidChange(true);
       return false;
     }
     onInvalidChange(false);
-    if (text !== initialText) {
-      onChange(parsed);
-    }
+    onChange(parsed);
     return true;
   }
 
