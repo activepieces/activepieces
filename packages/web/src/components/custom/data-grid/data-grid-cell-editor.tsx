@@ -74,7 +74,7 @@ export function EditorCell<TData extends RowData>({
           open={isEditing}
           readOnly={readOnly}
           containerRef={containerRef}
-          pinned
+          anchorAtEditStart
           className="min-w-(--radix-popover-trigger-width)"
           onEscapeKeyDown={onEscapeKeyDown}
           onKeyDown={onCellEditorKeyDown}
@@ -109,7 +109,7 @@ interface CellEditorPopoverProps<TData extends RowData>
   onOpenChange?: (open: boolean) => void;
   onOpenFocus?: () => void;
   overlap?: boolean;
-  pinned?: boolean;
+  anchorAtEditStart?: boolean;
 }
 
 export function CellEditorPopover<TData extends RowData>({
@@ -120,11 +120,11 @@ export function CellEditorPopover<TData extends RowData>({
   onOpenChange,
   onOpenFocus,
   overlap,
-  pinned,
+  anchorAtEditStart,
   className,
   ...props
 }: CellEditorPopoverProps<TData>) {
-  const pinnedAnchorRef = usePinnedAnchorRef({
+  const editStartAnchorRef = useEditStartAnchorRef({
     cell,
     containerRef,
     overlap: overlap ?? false,
@@ -153,8 +153,8 @@ export function CellEditorPopover<TData extends RowData>({
 
   return (
     <Popover open={open} onOpenChange={onEditorOpenChange}>
-      {pinned ? (
-        <PopoverAnchor virtualRef={pinnedAnchorRef} />
+      {anchorAtEditStart ? (
+        <PopoverAnchor virtualRef={editStartAnchorRef} />
       ) : (
         <PopoverAnchor asChild>
           <div
@@ -177,7 +177,7 @@ export function CellEditorPopover<TData extends RowData>({
   );
 }
 
-function usePinnedAnchorRef<TData extends RowData>({
+function useEditStartAnchorRef<TData extends RowData>({
   cell,
   containerRef,
   overlap,
@@ -191,11 +191,11 @@ function usePinnedAnchorRef<TData extends RowData>({
       current: {
         getBoundingClientRect: () => {
           const editingSession = cell.table.getEditingCell();
-          const pinnedRect = editingSession
-            ? pinnedEditorRects.get(editingSession)
+          const editStartRect = editingSession
+            ? editStartAnchorRects.get(editingSession)
             : undefined;
-          if (pinnedRect) {
-            return pinnedRect;
+          if (editStartRect) {
+            return editStartRect;
           }
           const cellRect =
             containerRef.current?.getBoundingClientRect() ?? new DOMRect();
@@ -203,7 +203,7 @@ function usePinnedAnchorRef<TData extends RowData>({
             ? new DOMRect(cellRect.x, cellRect.y, cellRect.width, 0)
             : cellRect;
           if (editingSession && containerRef.current) {
-            pinnedEditorRects.set(editingSession, rect);
+            editStartAnchorRects.set(editingSession, rect);
           }
           return rect;
         },
@@ -213,25 +213,39 @@ function usePinnedAnchorRef<TData extends RowData>({
   );
 }
 
-const pinnedEditorRects = new WeakMap<object, DOMRect>();
+const editStartAnchorRects = new WeakMap<object, DOMRect>();
 
 interface UseCellDraftOptions<TValue> {
   key: unknown;
   fallback: TValue;
+  editStartValue?: TValue;
   enabled?: boolean;
 }
 
 function useCellDraft<TValue>({
   key,
   fallback,
+  editStartValue,
   enabled = true,
 }: UseCellDraftOptions<TValue>) {
   const [draft, setDraft] = React.useState<{
     key: unknown;
     value: TValue;
   } | null>(null);
-  const value =
-    enabled && draft !== null && draft.key === key ? draft.value : fallback;
+
+  React.useEffect(() => {
+    if (!enabled) {
+      setDraft(null);
+    }
+  }, [enabled]);
+
+  const value = getDraftValue({
+    draft,
+    key,
+    fallback,
+    editStartValue,
+    enabled,
+  });
 
   const setDraftValue = React.useCallback(
     (newValue: TValue) => setDraft({ key, value: newValue }),
@@ -241,6 +255,28 @@ function useCellDraft<TValue>({
   const clearDraft = React.useCallback(() => setDraft(null), []);
 
   return { value, setDraftValue, clearDraft };
+}
+
+function getDraftValue<TValue>({
+  draft,
+  key,
+  fallback,
+  editStartValue,
+  enabled,
+}: {
+  draft: { key: unknown; value: TValue } | null;
+  key: unknown;
+  fallback: TValue;
+  editStartValue: TValue | undefined;
+  enabled: boolean;
+}): TValue {
+  if (!enabled) {
+    return fallback;
+  }
+  if (draft === null) {
+    return editStartValue ?? fallback;
+  }
+  return draft.key === key ? draft.value : fallback;
 }
 
 function useCellEditorDismiss(
