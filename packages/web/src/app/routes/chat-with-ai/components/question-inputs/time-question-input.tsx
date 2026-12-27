@@ -9,9 +9,8 @@ import {
   PopoverContent,
 } from '@/components/ui/popover';
 import { chatDom } from '@/features/chat/lib/chat-dom';
+import { formatUtils } from '@/lib/format-utils';
 import { cn } from '@/lib/utils';
-
-import { parseTime } from '../../lib/parse-time';
 
 import { InputHint } from './input-hint';
 
@@ -42,7 +41,10 @@ export function TimeQuestionInput({
   }, []);
   const text = draft ?? (value ? formatTime(value) : '');
   const invalid =
-    checked && draft !== undefined && draft.trim() !== '' && !parseTime(draft);
+    checked &&
+    draft !== undefined &&
+    draft.trim() !== '' &&
+    !formatUtils.parseTime(draft);
   const listId = `${fieldId}-times`;
   const selectedIndex = TIME_SLOTS.indexOf(value);
 
@@ -62,7 +64,7 @@ export function TimeQuestionInput({
     setDraft(next);
     setChecked(false);
     setActive(null);
-    const parsed = parseTime(next) ?? '';
+    const parsed = formatUtils.parseTime(next) ?? '';
     onChange({ display: timeAnswer(parsed), value: parsed });
   }
 
@@ -125,7 +127,7 @@ export function TimeQuestionInput({
               onChange={(e) => type(e.target.value)}
               onKeyDown={handleKeyDown}
               onBlur={() => {
-                if (draft !== undefined && parseTime(draft))
+                if (draft !== undefined && formatUtils.parseTime(draft))
                   setDraft(undefined);
                 else setChecked(true);
               }}

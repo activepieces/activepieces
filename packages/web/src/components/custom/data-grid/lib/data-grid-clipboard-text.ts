@@ -19,9 +19,37 @@ function parseClipboardRows({
   html: string;
   fallbackColumnCount: number;
 }): string[][] {
+  const textRows = text ? parseTsv(text, fallbackColumnCount) : [];
   const htmlRows = html ? parseHtmlTable(html) : [];
-  if (htmlRows.length > 0) return htmlRows;
-  return text ? parseTsv(text, fallbackColumnCount) : [];
+  if (htmlRows.length === 0) return textRows;
+  return isSameTable({ htmlRows, textRows }) ? textRows : htmlRows;
+}
+
+function isSameTable({
+  htmlRows,
+  textRows,
+}: {
+  htmlRows: string[][];
+  textRows: string[][];
+}): boolean {
+  return (
+    htmlRows.length === textRows.length &&
+    htmlRows.every((htmlRow, rowIndex) => {
+      const textRow = textRows[rowIndex] ?? [];
+      return (
+        htmlRow.length === textRow.length &&
+        htmlRow.every(
+          (htmlCell, columnIndex) =>
+            collapseWhitespace(htmlCell) ===
+            collapseWhitespace(textRow[columnIndex] ?? ''),
+        )
+      );
+    })
+  );
+}
+
+function collapseWhitespace(text: string): string {
+  return text.replace(/\s+/g, ' ').trim();
 }
 
 function toClipboardContent(values: string[][]) {
