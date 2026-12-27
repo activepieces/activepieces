@@ -1,21 +1,8 @@
+import { LocalesEnum } from '@activepieces/core-utils';
 import i18next from 'i18next';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { formatUtils } from '@/lib/format-utils';
-
-const APP_LANGUAGES = [
-  'ar',
-  'de',
-  'en',
-  'es',
-  'fr',
-  'ja',
-  'nl',
-  'pt',
-  'ru',
-  'zh',
-  'zh-TW',
-];
 
 describe('parseDateOnly', () => {
   const languageBefore = i18next.language;
@@ -24,7 +11,7 @@ describe('parseDateOnly', () => {
     i18next.language = languageBefore;
   });
 
-  it.each(APP_LANGUAGES)(
+  it.each(Object.values(LocalesEnum))(
     'reads back the date formatDateOnly shows in %s',
     (language) => {
       i18next.language = language;
@@ -49,6 +36,8 @@ describe('parseDateOnly', () => {
     { language: 'en', text: '1/1/49', parsed: new Date(2049, 0, 1) },
     { language: 'en', text: '1/1/05', parsed: new Date(2005, 0, 1) },
     { language: 'en', text: '1/1/0085', parsed: null },
+    { language: 'en', text: '12/28/202', parsed: null },
+    { language: 'en', text: '1/1/12026', parsed: null },
     { language: 'en', text: '12/28/2026', parsed: new Date(2026, 11, 28) },
     { language: 'en', text: '2026/12/28', parsed: new Date(2026, 11, 28) },
     { language: 'fr', text: '02/01/2026', parsed: new Date(2026, 0, 2) },
@@ -70,7 +59,7 @@ describe('formatTimeOnly and parseTime', () => {
     i18next.language = languageBefore;
   });
 
-  it.each(APP_LANGUAGES)(
+  it.each(Object.values(LocalesEnum))(
     'reads back every time formatTimeOnly shows in %s',
     (language) => {
       i18next.language = language;
