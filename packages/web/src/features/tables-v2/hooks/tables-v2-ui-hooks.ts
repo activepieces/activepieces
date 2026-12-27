@@ -175,37 +175,47 @@ function useViewSortAndFilters(): ViewQueryParams {
     tableExternalId,
     sort: tableV2ViewSettings.toValidSort({
       sort: storedSort,
-      fieldIds: fields.map((field) => field.externalId),
+      fieldExternalIds: fields.map((field) => field.externalId),
     }),
     filters: tableV2Filters.toRequestFilters({ filters: viewFilters, fields }),
   };
 }
 
-function useHiddenFieldIds() {
+function useHiddenFieldExternalIds() {
   const fields = useLoadedFields();
-  const [storedHiddenFieldIds, changeViewSettings] = useTableViewStateContext(
-    (state) => [state.viewSettings.hiddenFieldIds, state.changeViewSettings],
-  );
-  const fieldIds = fields.map((field) => field.externalId);
-  const fieldIdsKey = fieldIds.join(',');
-  const hiddenFieldIds = useMemo(
+  const [storedHiddenFieldExternalIds, changeViewSettings] =
+    useTableViewStateContext((state) => [
+      state.viewSettings.hiddenFieldExternalIds,
+      state.changeViewSettings,
+    ]);
+  const fieldExternalIds = fields.map((field) => field.externalId);
+  const fieldExternalIdsKey = fieldExternalIds.join(',');
+  const hiddenFieldExternalIds = useMemo(
     () =>
       tableV2ViewSettings.withOneFieldShown({
-        hiddenFieldIds: storedHiddenFieldIds,
-        fieldIds: fieldIdsKey === '' ? [] : fieldIdsKey.split(','),
+        hiddenFieldExternalIds: storedHiddenFieldExternalIds,
+        fieldExternalIds:
+          fieldExternalIdsKey === '' ? [] : fieldExternalIdsKey.split(','),
       }),
-    [storedHiddenFieldIds, fieldIdsKey],
+    [storedHiddenFieldExternalIds, fieldExternalIdsKey],
   );
   return {
-    hiddenFieldIds,
+    hiddenFieldExternalIds,
     canHideField:
-      fieldIds.filter((fieldId) => !hiddenFieldIds.includes(fieldId)).length >
-      1,
-    setHiddenFieldIds: (nextHiddenFieldIds: string[]) => {
-      if (fieldIds.every((fieldId) => nextHiddenFieldIds.includes(fieldId))) {
+      fieldExternalIds.filter(
+        (fieldExternalId) => !hiddenFieldExternalIds.includes(fieldExternalId),
+      ).length > 1,
+    setHiddenFieldExternalIds: (nextHiddenFieldExternalIds: string[]) => {
+      if (
+        fieldExternalIds.every((fieldExternalId) =>
+          nextHiddenFieldExternalIds.includes(fieldExternalId),
+        )
+      ) {
         return;
       }
-      changeViewSettings({ hiddenFieldIds: nextHiddenFieldIds });
+      changeViewSettings({
+        hiddenFieldExternalIds: nextHiddenFieldExternalIds,
+      });
     },
   };
 }
@@ -216,14 +226,15 @@ function useSort() {
     state.viewSettings.sort,
     state.changeViewSettings,
   ]);
-  const fieldIdsKey = fields.map((field) => field.externalId).join(',');
+  const fieldExternalIdsKey = fields.map((field) => field.externalId).join(',');
   const sort = useMemo(
     () =>
       tableV2ViewSettings.toValidSort({
         sort: storedSort,
-        fieldIds: fieldIdsKey === '' ? [] : fieldIdsKey.split(','),
+        fieldExternalIds:
+          fieldExternalIdsKey === '' ? [] : fieldExternalIdsKey.split(','),
       }),
-    [storedSort, fieldIdsKey],
+    [storedSort, fieldExternalIdsKey],
   );
   return {
     sort,
@@ -242,7 +253,7 @@ export const tablesV2UiHooks = {
   useLoadedFields,
   useLoadedField,
   useViewSortAndFilters,
-  useHiddenFieldIds,
+  useHiddenFieldExternalIds,
   useSort,
 };
 

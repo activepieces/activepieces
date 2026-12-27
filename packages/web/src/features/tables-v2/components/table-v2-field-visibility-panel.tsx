@@ -21,8 +21,8 @@ export function TableV2FieldVisibilityPanel({
   showTitle = true,
 }: TableV2FieldVisibilityPanelProps) {
   const fields = tablesV2UiHooks.useLoadedFields();
-  const { hiddenFieldIds, canHideField, setHiddenFieldIds } =
-    tablesV2UiHooks.useHiddenFieldIds();
+  const { hiddenFieldExternalIds, canHideField, setHiddenFieldExternalIds } =
+    tablesV2UiHooks.useHiddenFieldExternalIds();
   const [search, setSearch] = useState('');
   const { mutate: moveField } = tablesV2FieldHooks.useMoveField();
   const canEditTable = tablesV2Hooks.useCanEditTable();
@@ -30,10 +30,10 @@ export function TableV2FieldVisibilityPanel({
     field.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
   );
   const shownFields = matchingFields.filter(
-    (field) => !hiddenFieldIds.includes(field.externalId),
+    (field) => !hiddenFieldExternalIds.includes(field.externalId),
   );
   const hiddenFields = matchingFields.filter((field) =>
-    hiddenFieldIds.includes(field.externalId),
+    hiddenFieldExternalIds.includes(field.externalId),
   );
 
   function reorderFields({ draggedField, dropTargetField }: FieldDrop) {
@@ -68,10 +68,15 @@ export function TableV2FieldVisibilityPanel({
           canReorder={canEditTable}
           onReorder={reorderFields}
           onAction={() =>
-            setHiddenFieldIds(fields.slice(1).map((field) => field.externalId))
+            setHiddenFieldExternalIds(
+              fields.slice(1).map((field) => field.externalId),
+            )
           }
           onToggle={(field) =>
-            setHiddenFieldIds([...hiddenFieldIds, field.externalId])
+            setHiddenFieldExternalIds([
+              ...hiddenFieldExternalIds,
+              field.externalId,
+            ])
           }
         />
         <FieldGroup
@@ -82,10 +87,12 @@ export function TableV2FieldVisibilityPanel({
           canToggle
           canReorder={canEditTable}
           onReorder={reorderFields}
-          onAction={() => setHiddenFieldIds([])}
+          onAction={() => setHiddenFieldExternalIds([])}
           onToggle={(field) =>
-            setHiddenFieldIds(
-              hiddenFieldIds.filter((fieldId) => fieldId !== field.externalId),
+            setHiddenFieldExternalIds(
+              hiddenFieldExternalIds.filter(
+                (fieldId) => fieldId !== field.externalId,
+              ),
             )
           }
         />
