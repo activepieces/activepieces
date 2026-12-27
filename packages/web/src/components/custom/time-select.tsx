@@ -1,3 +1,5 @@
+import { t } from 'i18next';
+
 import {
   Select,
   SelectContent,
@@ -6,7 +8,12 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 
-export function TimeSelect({ date, disabled, onChange }: TimeSelectProps) {
+export function TimeSelect({
+  date,
+  fallbackDate,
+  disabled,
+  onChange,
+}: TimeSelectProps) {
   const hours = date?.getHours();
   const period =
     hours === undefined ? undefined : hours >= 12 ? DayPeriod.PM : DayPeriod.AM;
@@ -21,7 +28,7 @@ export function TimeSelect({ date, disabled, onChange }: TimeSelectProps) {
     nextPeriod?: DayPeriod;
     nextMinute?: number;
   }) => {
-    const next = new Date(date ?? new Date());
+    const next = new Date(date ?? fallbackDate);
     next.setHours(
       (nextHour12 % 12) + (nextPeriod === DayPeriod.PM ? 12 : 0),
       nextMinute,
@@ -77,8 +84,8 @@ export function TimeSelect({ date, disabled, onChange }: TimeSelectProps) {
           <SelectValue placeholder="--" />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={DayPeriod.AM}>{DayPeriod.AM}</SelectItem>
-          <SelectItem value={DayPeriod.PM}>{DayPeriod.PM}</SelectItem>
+          <SelectItem value={DayPeriod.AM}>{t('AM')}</SelectItem>
+          <SelectItem value={DayPeriod.PM}>{t('PM')}</SelectItem>
         </SelectContent>
       </Select>
     </div>
@@ -99,6 +106,7 @@ enum DayPeriod {
 
 type TimeSelectProps = {
   date: Date | undefined;
+  fallbackDate: Date;
   disabled?: boolean;
   onChange: (date: Date) => void;
 };
