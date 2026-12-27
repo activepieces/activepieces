@@ -6,6 +6,8 @@ import {
 } from '@activepieces/pieces-framework';
 import { notionClient } from '../common/client';
 import { notionProps } from '../common/props';
+import { notionUtils } from '../common/utils';
+import type { QueryDatabaseResponse } from '@notionhq/client/build/src/api-endpoints';
 import { notionFindDatabaseItemActionOutputSchema } from '../output-schemas';
 
 export const findDatabaseItemAction = createAction({
@@ -40,7 +42,7 @@ export const findDatabaseItemAction = createAction({
     database_id: notionProps.databaseId({ required: true }),
     filter_hint: Property.MarkDown({
       value:
-        'Pick a database, then fill one or more of its fields. Items must match every value exactly.',
+        'Pick a database, then fill one or more of its fields. Items must match every filled value exactly; an unticked checkbox (false) adds no filter.',
       variant: MarkdownVariant.INFO,
     }),
     filterDatabaseFields: notionProps.filterDatabaseFields({ required: true }),
@@ -48,7 +50,7 @@ export const findDatabaseItemAction = createAction({
   outputSchema: notionFindDatabaseItemActionOutputSchema,
   async run(context) {
     const databaseId = context.propsValue.database_id;
-    const filterFields = context.propsValue.filterDatabaseFields;
+    const filterFields = context.propsValue.filterDatabaseFields ?? {};
 
     const client = notionClient.create({ auth: context.auth });
 
@@ -58,17 +60,11 @@ export const findDatabaseItemAction = createAction({
 
     const filterArray = [];
 
-    for (const fieldKey in filterFields) {
-      const fieldValue = filterFields[fieldKey];
-      const fieldType = properties[fieldKey].type;
-      if (
-        fieldValue === '' ||
-        fieldValue === undefined ||
-        fieldValue === null ||
-        (Array.isArray(fieldValue) && fieldValue.length === 0)
-      ) {
-        continue;
-      }
+    for (const {
+      key: fieldKey,
+      value: fieldValue,
+      type: fieldType,
+    } of notionUtils.toActiveFilters({ filterFields, properties })) {
       switch (fieldType) {
         case 'number':
           filterArray.push({
@@ -118,7 +114,12 @@ export const findDatabaseItemAction = createAction({
         case 'checkbox':
           filterArray.push({
             property: fieldKey,
-            checkbox: { equals: Boolean(fieldValue) },
+            checkbox: {
+              equals: notionUtils.isCheckedFilter({
+                key: fieldKey,
+                value: fieldValue,
+              }),
+            },
           });
           break;
         case 'status':
@@ -146,12 +147,35 @@ export const findDatabaseItemAction = createAction({
       }
     }
 
-    const { results } = await client.databases.query({
-      database_id: databaseId,
-      filter: {
-        and: filterArray,
-      },
-    });
+    if (filterArray.length === 0) {
+      throw new Error(
+        'None of the filters has a value for this run. Empty mapped values and unticked checkboxes (false) are skipped, so fill in at least one filter.'
+      );
+    }
+
+    const results: QueryDatabaseResponse['results'] = [];
+    let cursor: string | undefined;
+    let hasMore = true;
+    while (hasMore && results.length < MAX_RESULTS) {
+      const response: QueryDatabaseResponse = await client.databases.query({
+        database_id: databaseId,
+        start_cursor: cursor,
+        page_size: 100,
+        filter: {
+          and: filterArray,
+        },
+      });
+      results.push(...response.results);
+      hasMore = response.has_more;
+      cursor = response.next_cursor ?? undefined;
+    }
+    if (hasMore) {
+      throw new Error(
+        `More than ${MAX_RESULTS.toLocaleString(
+          'en-US'
+        )} items match. Narrow the filters, or use List Pages to go through them page by page.`
+      );
+    }
 
     return {
       success: results.length > 0,
@@ -159,3 +183,5 @@ export const findDatabaseItemAction = createAction({
     };
   },
 });
+
+const MAX_RESULTS = 1000;

@@ -1,115 +1,108 @@
-import { googleDocsAuth, createGoogleClient } from '../auth';
-import { DropdownOption, isNil, Property } from '@activepieces/pieces-framework';
-import { drive as googleDrive, drive_v3 } from '@googleapis/drive';
-import { driveQuery } from './drive-query';
+import { DropdownOption, DropdownState, isNil, Property } from '@activepieces/pieces-framework';
+import { googleDocsAuth } from '../auth';
+import { googleDocsClient } from './client';
+import { googleDocsUtils } from './utils';
+import type { drive_v3, GoogleDocsAuthValue } from './types';
 
-export const folderIdPropWith = ({ description }: { description: string }) => Property.Dropdown({
-	displayName: 'Folder',
-	description,
-	refreshers: [],
-	refreshOnSearch: true,
-	auth: googleDocsAuth,
-	required: false,
-	options: async ({ auth }, { searchValue }) => {
-		if (!auth) {
-			return {
-				disabled: true,
-				placeholder: 'Connect your account first',
-				options: [],
-			};
-		}
+function folderId<R extends boolean>({
+	required,
+	displayName = 'Folder',
+	description = 'Leave empty to include all of Drive.',
+}: PropParams<R>) {
+	return Property.Dropdown({
+		displayName,
+		description,
+		refreshers: [],
+		refreshOnSearch: true,
+		auth: googleDocsAuth,
+		required,
+		options: async ({ auth }, { searchValue }) => {
+			if (!auth) {
+				return disabledOptions({ placeholder: 'Connect your account first' });
+			}
+			return await listFileOptions({
+				auth,
+				searchValue,
+				mimeType: 'application/vnd.google-apps.folder',
+				noun: 'folders',
+			});
+		},
+	});
+}
 
-		const authClient = await createGoogleClient(auth);
-
-		const drive = googleDrive({ version: 'v3', auth: authClient });
-
-		const trimmedSearchValue = searchValue?.trim() ?? '';
-		const q = ["mimeType='application/vnd.google-apps.folder'", 'trashed = false'];
-
-		if (trimmedSearchValue.length > 0) {
-			q.push(`name contains '${driveQuery.escapeLiteral(trimmedSearchValue)}'`);
-		}
-
-		const response = await drive.files.list({
-			q: q.join(' and '),
-			pageSize: DROPDOWN_PAGE_SIZE,
-			orderBy: 'createdTime desc',
-			fields: 'nextPageToken, files(id, name)',
-			supportsAllDrives: true,
-			includeItemsFromAllDrives: true,
-			corpora: 'allDrives',
-		});
-
-		const fileList: drive_v3.Schema$FileList = response.data;
-
-		const options: DropdownOption<string>[] = (fileList.files ?? []).flatMap((file) =>
-			isNil(file.id) || isNil(file.name) ? [] : [{ label: file.name, value: file.id }],
-		);
-
-		return {
-			disabled: false,
-			placeholder: isNil(fileList.nextPageToken)
-				? undefined
-				: `Showing the first ${options.length} folders. Type to narrow the list.`,
-			options,
-		};
-	},
-});
-
-export const folderIdProp = folderIdPropWith({ description: 'Leave empty to include all of Drive.' });
-
-export const documentIdProp = ({ displayName, description }: { displayName?: string; description?: string } = {}) =>
-	Property.Dropdown({
-		displayName: displayName ?? 'Document',
+function documentId<R extends boolean>({ required, displayName = 'Document', description }: PropParams<R>) {
+	return Property.Dropdown({
+		displayName,
 		description,
 		auth: googleDocsAuth,
-		required: true,
+		required,
 		refreshers: [],
 		refreshOnSearch: true,
 		options: async ({ auth }, { searchValue }) => {
 			if (!auth) {
-				return {
-					disabled: true,
-					placeholder: 'Connect your account first',
-					options: [],
-				};
+				return disabledOptions({ placeholder: 'Connect your account first' });
 			}
-
-			const authClient = await createGoogleClient(auth);
-
-			const drive = googleDrive({ version: 'v3', auth: authClient });
-
-			const trimmedSearchValue = searchValue?.trim() ?? '';
-			const q = ["mimeType='application/vnd.google-apps.document'", 'trashed = false'];
-
-			if (trimmedSearchValue.length > 0) {
-				q.push(`name contains '${driveQuery.escapeLiteral(trimmedSearchValue)}'`);
-			}
-
-			const response = await drive.files.list({
-				q: q.join(' and '),
-				pageSize: DROPDOWN_PAGE_SIZE,
-				orderBy: 'createdTime desc',
-				fields: 'nextPageToken, files(id, name)',
-				supportsAllDrives: true,
-				includeItemsFromAllDrives: true,
-				corpora: 'allDrives',
+			return await listFileOptions({
+				auth,
+				searchValue,
+				mimeType: 'application/vnd.google-apps.document',
+				noun: 'documents',
 			});
-
-			const fileList: drive_v3.Schema$FileList = response.data;
-
-			const options: DropdownOption<string>[] = (fileList.files ?? []).flatMap((file) =>
-				isNil(file.id) || isNil(file.name) ? [] : [{ label: file.name, value: file.id }],
-			);
-
-			return {
-				disabled: false,
-				placeholder: isNil(fileList.nextPageToken)
-					? undefined
-					: `Showing the first ${options.length} documents. Type to narrow the list.`,
-				options,
-			};
 		},
 	});
+}
+
+async function listFileOptions({
+	auth,
+	searchValue,
+	mimeType,
+	noun,
+}: {
+	auth: GoogleDocsAuthValue;
+	searchValue: string | undefined;
+	mimeType: string;
+	noun: string;
+}): Promise<DropdownState<string>> {
+	const { drive } = await googleDocsClient.create({ auth });
+
+	const trimmedSearchValue = searchValue?.trim() ?? '';
+	const q = [`mimeType='${mimeType}'`, 'trashed = false'];
+
+	if (trimmedSearchValue.length > 0) {
+		q.push(`name contains '${googleDocsUtils.escapeDriveQueryLiteral(trimmedSearchValue)}'`);
+	}
+
+	const response = await drive.files.list({
+		q: q.join(' and '),
+		pageSize: DROPDOWN_PAGE_SIZE,
+		orderBy: 'createdTime desc',
+		fields: 'nextPageToken, files(id, name)',
+		supportsAllDrives: true,
+		includeItemsFromAllDrives: true,
+		corpora: 'allDrives',
+	});
+
+	const fileList: drive_v3.Schema$FileList = response.data;
+
+	const options: DropdownOption<string>[] = (fileList.files ?? []).flatMap((file) =>
+		isNil(file.id) || isNil(file.name) ? [] : [{ label: file.name, value: file.id }],
+	);
+
+	return {
+		disabled: false,
+		placeholder: isNil(fileList.nextPageToken)
+			? undefined
+			: `Showing the first ${options.length} ${noun}. Type to narrow the list.`,
+		options,
+	};
+}
+
+function disabledOptions({ placeholder }: { placeholder: string }): DropdownState<never> {
+	return { disabled: true, options: [], placeholder };
+}
+
+export const googleDocsProps = { folderId, documentId };
 
 const DROPDOWN_PAGE_SIZE = 1000;
+
+export type PropParams<R extends boolean> = { required: R; displayName?: string; description?: string };

@@ -140,6 +140,7 @@ function extractionPrompt({ instruction, propertyNames, decided, choices }: {
         'RULES:',
         '- Every required input must be present. Infer a sensible value from the instruction rather than leaving it out.',
         '- Leave an optional input null when the instruction says nothing about it. Do not invent values.',
+        '- Write an object or JSON input as JSON text, for example {"key": "value"}.',
         '- Dates and times are ISO 8601, for example 2026-08-04T09:00:00.000Z.',
     ].join('\n')
 }
@@ -172,7 +173,7 @@ function modelCompleter(model: LanguageModel): CompleteObject {
             prompt,
             temperature: 0,
             output: Output.object({ schema: zodSchema(schema) }),
-        }).catch(recoverFencedJson)
+        }).catch((error) => recoverFencedJson({ error, schema }))
 
         if (!isObject(output)) {
             throw pieceInputPlan.unresolvable('The model did not return an object for the action inputs')
@@ -181,12 +182,12 @@ function modelCompleter(model: LanguageModel): CompleteObject {
     }
 }
 
-function recoverFencedJson(error: unknown): { output: unknown } {
+function recoverFencedJson({ error, schema }: { error: unknown, schema: z.ZodObject }): { output: unknown } {
     const text = NoObjectGeneratedError.isInstance(error) && JSONParseError.isInstance(error.cause) ? error.text : undefined
     if (isNil(text) || !text.startsWith('```json') || !text.endsWith('```')) {
         throw error
     }
-    return { output: JSON.parse(text.slice('```json'.length, -'```'.length)) }
+    return { output: schema.parse(JSON.parse(text.slice('```json'.length, -'```'.length))) }
 }
 
 export const pieceInputFiller = {

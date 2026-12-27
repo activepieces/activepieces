@@ -112,6 +112,9 @@ function databaseFields<R extends boolean>({
   description,
   checkboxAsChoice = false,
 }: PropParams<R> & { checkboxAsChoice?: boolean }) {
+  const checkboxChoices = checkboxAsChoice
+    ? CHECKBOX_UPDATE_CHOICES
+    : undefined;
   return Property.DynamicProperties({
     auth: notionAuth,
     displayName,
@@ -125,7 +128,7 @@ function databaseFields<R extends boolean>({
       return await loadDatabaseFields({
         auth,
         databaseId: String(database_id),
-        checkboxAsChoice,
+        checkboxChoices,
         buildPeopleField: ({ name, options }) =>
           Property.StaticMultiSelectDropdown({
             displayName: name,
@@ -155,6 +158,7 @@ function filterDatabaseFields<R extends boolean>({
       return await loadDatabaseFields({
         auth,
         databaseId: String(database_id),
+        checkboxChoices: CHECKBOX_FILTER_CHOICES,
         buildPeopleField: ({ name, options }) =>
           Property.StaticDropdown({
             displayName: name,
@@ -204,11 +208,11 @@ async function loadDatabaseFields({
   auth,
   databaseId,
   buildPeopleField,
-  checkboxAsChoice = false,
+  checkboxChoices,
 }: {
   auth: NotionAuthValue;
   databaseId: string;
-  checkboxAsChoice?: boolean;
+  checkboxChoices?: { label: string; value: boolean | string }[];
   buildPeopleField: (params: {
     name: string;
     options: DropdownState<string>;
@@ -230,16 +234,13 @@ async function loadDatabaseFields({
         name: property.name,
         options: peopleOptions,
       });
-    } else if (property.type === 'checkbox' && checkboxAsChoice) {
+    } else if (property.type === 'checkbox' && checkboxChoices) {
       fields[property.name] = Property.StaticDropdown({
         displayName: property.name,
         required: false,
         options: {
           disabled: false,
-          options: [
-            { label: 'Checked', value: true },
-            { label: 'Unchecked', value: false },
-          ],
+          options: checkboxChoices,
         },
       });
     } else if (property.type in fieldBuilders) {
@@ -324,6 +325,16 @@ function disabledOptions({
 }
 
 const MAX_PEOPLE_OPTIONS = 1000;
+
+const CHECKBOX_UPDATE_CHOICES = [
+  { label: 'Checked', value: true },
+  { label: 'Unchecked', value: false },
+];
+
+const CHECKBOX_FILTER_CHOICES = [
+  { label: 'Checked', value: true },
+  { label: 'Unchecked', value: 'unchecked' },
+];
 
 const fieldBuilders: Record<
   string,
