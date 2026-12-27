@@ -11,7 +11,7 @@ export const listPosts = createAction({
   description: 'Retrieve posts within a date range',
   audience: 'both',
   aiMetadata: {
-    description: 'Retrieves posts scheduled, drafted or published within a given date range across all connected channels, optionally for one customer. Use to inspect what is on the calendar or to obtain post IDs for analytics, status changes or deletion. Both start and end dates are required (ISO 8601). A date without a time means 00:00 UTC, so to include a whole last day set the end date to the day after. A repeating post is listed once per repetition, with the same ID. Idempotent: a read-only lookup.',
+    description: 'Retrieves posts scheduled, drafted or published within a given date range across all connected channels, optionally for one customer. Use to inspect what is on the calendar or to obtain post IDs for analytics, status changes or deletion. Both start and end dates are required (ISO 8601). A date without a time means 00:00 UTC, so to include a whole last day set the end date to the day after. A repeating post is listed once per repetition, with the same ID, and future repetitions show the state and release URL of the last one published. Idempotent: a read-only lookup.',
     idempotent: true,
   },
   outputSchema: {

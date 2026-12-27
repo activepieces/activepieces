@@ -49,6 +49,9 @@ export const changePostStatus = createAction({
     if (post.state === 'PUBLISHED' && !(post.repeats && status === 'draft')) {
       throw new Error(`Post "${postId}" is already published, so its status cannot be changed.`);
     }
+    if (post.state === 'QUEUE' && status === 'schedule') {
+      return { id: postId, state: post.state };
+    }
     const response = await postizApiCall<{ id?: string; state?: string }>({
       auth,
       method: HttpMethod.PUT,

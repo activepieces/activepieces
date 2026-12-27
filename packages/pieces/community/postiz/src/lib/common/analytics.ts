@@ -25,7 +25,9 @@ async function fetchAnalytics({
   return requireList<PostizMetric>({ value: response.body, label: 'metrics' }).map((metric) => ({
     metric: metric.label,
     total: metric.total ?? null,
+    ratio: metric.ratio ?? false,
     percentage_change: metric.percentageChange ?? null,
+    not_daily: metric.notDaily ?? false,
     daily_data: metric.data?.map((point) => `${point.date}:${point.total}`).join(', ') ?? null,
   }));
 }
@@ -41,8 +43,10 @@ const analyticsOutputSchema: OutputSchema = {
       listItems: [
         { key: 'metric', label: 'Metric' },
         { key: 'total', label: 'Total', format: 'number' },
+        { key: 'ratio', label: 'Total Is a 0-1 Ratio', format: 'boolean' },
         { key: 'percentage_change', label: 'Percentage Change', format: 'number' },
         { key: 'daily_data', label: 'Daily Data' },
+        { key: 'not_daily', label: 'Data Is Not One Point per Day', format: 'boolean' },
       ],
     },
   ],
@@ -53,6 +57,8 @@ export { fetchAnalytics, analyticsOutputSchema };
 type PostizMetric = {
   label: string;
   total?: number;
+  ratio?: boolean;
+  notDaily?: boolean;
   percentageChange?: number;
   data?: { date: string; total: number | string }[];
 };
@@ -60,6 +66,8 @@ type PostizMetric = {
 type MappedMetric = {
   metric: string;
   total: number | null;
+  ratio: boolean;
   percentage_change: number | null;
   daily_data: string | null;
+  not_daily: boolean;
 };

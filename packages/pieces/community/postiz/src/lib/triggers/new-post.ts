@@ -3,8 +3,8 @@ import { postizAuth } from '../common/auth';
 import {
   fetchPosts,
   mapPost,
-  MappedPostizPost,
   PostizAuth,
+  PostizPost,
   postOutputFields,
 } from '../common';
 
@@ -29,7 +29,7 @@ export const newPost = createTrigger({
   description: 'Triggers when a post dated in the last 30 days is published in Postiz',
   aiMetadata: {
     description:
-      'Fires when a post reaches the published state in Postiz, emitting the published post with its id, content, publish date, release URL, and the channel it went out on. Use to react to content going live (e.g. to log, notify, or fetch post analytics). Polls posts dated in the last 30 days and emits each published post once, even when publishing finished after an earlier poll. A repeating post is emitted once per repetition, with the same id and a new publish date.',
+      'Fires when a post reaches the published state in Postiz, emitting the published post with its id, content, publish date, release URL, and the channel it went out on. Use to react to content going live (e.g. to log, notify, or fetch post analytics). Polls posts dated in the last 30 days and emits each published post once, even when publishing finished after an earlier poll. A repeating post is emitted once per repetition, with the same id and a new publish date and release URL.',
   },
   props: {},
   outputSchema: {
@@ -39,7 +39,7 @@ export const newPost = createTrigger({
   type: TriggerStrategy.POLLING,
   async test(context) {
     const posts = await fetchPublishedPosts({ auth: context.auth, now: Date.now() });
-    return posts.length === 0 ? [NEW_POST_SAMPLE] : posts.slice(-5).reverse();
+    return posts.length === 0 ? [NEW_POST_SAMPLE] : posts.slice(-5).reverse().map((post) => mapPost({ post }));
   },
   async onEnable(context) {
     if (context.isRepublish && (await readSeenKeys({ store: context.store })) !== null) {
@@ -48,7 +48,7 @@ export const newPost = createTrigger({
     const posts = await fetchPublishedPosts({ auth: context.auth, now: Date.now() });
     const lastPoll = context.isRepublish ? await context.store.get<number>(PREVIOUS_VERSION_KEY) : null;
     const baseline = typeof lastPoll === 'number'
-      ? posts.filter((post) => toEpoch({ date: post.publish_date }) <= lastPoll)
+      ? posts.filter((post) => toEpoch({ date: post.publishDate }) <= lastPoll)
       : posts;
     await context.store.put(SEEN_KEYS_KEY, baseline.map((post) => postKey({ post })));
   },
@@ -60,7 +60,7 @@ export const newPost = createTrigger({
     const posts = await fetchPublishedPosts({ auth: context.auth, now: Date.now() });
     const { newPosts, nextSeenKeys } = selectNewPosts({ posts, seenKeys: seenKeys ?? [] });
     await context.store.put(SEEN_KEYS_KEY, nextSeenKeys);
-    return seenKeys === null ? [] : newPosts;
+    return seenKeys === null ? [] : newPosts.map((post) => mapPost({ post }));
   },
 });
 
@@ -70,38 +70,49 @@ async function fetchPublishedPosts({
 }: {
   auth: PostizAuth;
   now: number;
-}): Promise<MappedPostizPost[]> {
+}): Promise<PostizPost[]> {
   const posts = await fetchPosts({
     auth,
     startDate: new Date(now - LOOKBACK_MS).toISOString(),
     endDate: new Date(now).toISOString(),
   });
-  return posts
+  const published = posts
     .filter((post) => post.state === 'PUBLISHED')
-    .map((post) => mapPost({ post }))
-    .sort((a, b) => toEpoch({ date: a.publish_date }) - toEpoch({ date: b.publish_date }))
-    .slice(-MAX_TRACKED_POSTS);
+    .sort((a, b) => toEpoch({ date: a.publishDate }) - toEpoch({ date: b.publishDate }));
+  const latestPerId = new Map<string, PostizPost>();
+  for (const post of published) {
+    latestPerId.delete(post.id);
+    latestPerId.set(post.id, post);
+  }
+  return [...latestPerId.values()].slice(-MAX_TRACKED_POSTS);
 }
 
 function selectNewPosts({
   posts,
   seenKeys,
 }: {
-  posts: MappedPostizPost[];
+  posts: PostizPost[];
   seenKeys: string[];
-}): { newPosts: MappedPostizPost[]; nextSeenKeys: string[] } {
+}): { newPosts: PostizPost[]; nextSeenKeys: string[] } {
   const seen = new Set(seenKeys);
+  const currentKeys = posts.map((post) => postKey({ post }));
   return {
-    newPosts: posts.filter((post) => !seen.has(postKey({ post }))),
-    nextSeenKeys: posts.map((post) => postKey({ post })),
+    newPosts: posts.filter((post) => !seen.has(postKey({ post })) && !seen.has(dateKey({ post }))),
+    nextSeenKeys: [...new Set([...currentKeys, ...seenKeys])].slice(0, MAX_SEEN_KEYS),
   };
 }
 
-function postKey({ post }: { post: MappedPostizPost }): string {
-  return `${post.id}@${toEpoch({ date: post.publish_date }).toString(36)}`;
+function postKey({ post }: { post: PostizPost }): string {
+  return post.releaseId && post.releaseId !== 'missing'
+    ? `${post.id}#${post.releaseId.slice(-24)}`
+    : dateKey({ post });
 }
 
-function toEpoch({ date }: { date: string | null }): number {
+function dateKey({ post }: { post: PostizPost }): string {
+  return `${post.id}@${toEpoch({ date: post.publishDate }).toString(36)}`;
+}
+
+function toEpoch({ date }: { date: string | null | undefined }): number {
   const epoch = date ? new Date(date).getTime() : 0;
   return Number.isNaN(epoch) ? 0 : epoch;
 }
@@ -112,6 +123,7 @@ async function readSeenKeys({ store }: { store: Store }): Promise<string[] | nul
 }
 
 const LOOKBACK_MS = 30 * 24 * 60 * 60 * 1000;
-const MAX_TRACKED_POSTS = 10000;
+const MAX_TRACKED_POSTS = 5000;
+const MAX_SEEN_KEYS = 7000;
 const SEEN_KEYS_KEY = 'postiz_new_post_seen_ids';
 const PREVIOUS_VERSION_KEY = 'lastPoll';

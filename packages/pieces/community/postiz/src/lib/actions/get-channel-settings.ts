@@ -1,6 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
-import { postizAuth } from '../common/auth';
+import { BASE_URL_HINT, postizAuth } from '../common/auth';
 import { postizApiCall, postizPath, requireText } from '../common';
 
 export const getChannelSettings = createAction({
@@ -53,7 +53,10 @@ export const getChannelSettings = createAction({
       method: HttpMethod.GET,
       path: postizPath({ segments: ['integration-settings', channelId] }),
     });
-    const output = response.body?.output ?? {};
+    const output = response.body?.output;
+    if (!output) {
+      throw new Error(`Postiz did not return settings for this channel. ${BASE_URL_HINT}`);
+    }
     return {
       channel_id: channelId,
       rules: output.rules ?? null,

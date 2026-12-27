@@ -1,6 +1,6 @@
 import { createAction } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
-import { postizAuth } from '../common/auth';
+import { BASE_URL_HINT, postizAuth } from '../common/auth';
 import { postizApiCall, postizCommon, postizPath, requireText, withUtcOffset } from '../common';
 
 export const findAvailableSlot = createAction({
@@ -30,8 +30,11 @@ export const findAvailableSlot = createAction({
       path: postizPath({ segments: ['find-slot', requireText({ value: context.propsValue.integration, label: 'Channel' })] }),
     });
 
+    if (typeof response.body?.date !== 'string') {
+      throw new Error(`Postiz did not return a free time. ${BASE_URL_HINT}`);
+    }
     return {
-      next_available_date: typeof response.body?.date === 'string' ? withUtcOffset({ value: response.body.date }) : null,
+      next_available_date: withUtcOffset({ value: response.body.date }),
     };
   },
 });

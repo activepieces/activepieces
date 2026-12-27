@@ -1,6 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
-import { postizAuth } from '../common/auth';
+import { BASE_URL_HINT, postizAuth } from '../common/auth';
 import { postizApiCall, requireText } from '../common';
 
 export const uploadFileFromUrl = createAction({
@@ -52,6 +52,9 @@ export const uploadFileFromUrl = createAction({
     });
 
     const file = response.body;
+    if (!file?.id || !file.path) {
+      throw new Error(`Postiz did not return the uploaded file. ${BASE_URL_HINT}`);
+    }
     return {
       id: file.id,
       name: file.name,

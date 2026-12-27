@@ -76,14 +76,14 @@ function readVendorMessage({ error }: { error: unknown }): string {
   if (readStatus({ error }) !== undefined || !(error instanceof Error)) {
     return 'no details given';
   }
-  const cause = error.cause instanceof Error ? error.cause.message : '';
+  const cause = error.cause instanceof Error ? error.cause.message || String(Reflect.get(error.cause, 'code') ?? '') : '';
   return [error.message, cause].filter((text) => text.length > 0).join(': ').slice(0, 300) || 'no details given';
 }
 
 function describeConnectionError({ error }: { error: unknown }): string {
   const status = readStatus({ error });
   const message = readVendorMessage({ error });
-  if (status === 401 || status === 403) {
+  if (status === 401) {
     return /subscription/i.test(message) ? `Postiz refused the API key: ${message}` : 'Invalid API key';
   }
   if (status === 404) {
@@ -99,7 +99,7 @@ const DEFAULT_BASE_URL = 'https://api.postiz.com/public/v1';
 const BASE_URL_HINT = 'Check that the Base URL ends with /public/v1, or /api/public/v1 when self-hosted.';
 const NOT_A_LIST = 'Postiz did not return a list';
 
-export { normalizeBaseUrl, describeConnectionError, readStatus, BASE_URL_HINT };
+export { normalizeBaseUrl, describeConnectionError, readStatus, readVendorMessage, BASE_URL_HINT, NOT_A_LIST };
 
 export type PostizAuth = {
   props: {

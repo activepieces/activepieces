@@ -1,6 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
-import { postizAuth, readStatus } from '../common/auth';
+import { postizAuth, readStatus, readVendorMessage } from '../common/auth';
 import { postizApiCall, postizPath, requireText } from '../common';
 
 export const deletePost = createAction({
@@ -11,7 +11,7 @@ export const deletePost = createAction({
   description: 'Delete a post and all other posts in the same group',
   audience: 'both',
   aiMetadata: {
-    description: 'Deletes a post by its ID, along with every other post in the same group (a post fanned out to multiple channels). Use to cancel or remove a scheduled or published post. Requires a post ID, obtainable from List Posts or the New Published Post trigger. Effectively idempotent — re-deleting an already-removed post has no further effect.',
+    description: 'Deletes a post by its ID, along with every other post in the same group (a post fanned out to multiple channels). Use to cancel a scheduled post or to remove a published one from Postiz; a post that is already live stays on the social network. Requires a post ID, obtainable from List Posts or the New Published Post trigger. Repeating it is safe: a post that is already gone fails with a not-found message and nothing changes.',
     idempotent: true,
   },
   outputSchema: {
@@ -37,8 +37,8 @@ export const deletePost = createAction({
       });
       return response.body;
     } catch (error) {
-      if (readStatus({ error }) === 404) {
-        return { id: postId };
+      if (readStatus({ error }) === 404 || readVendorMessage({ error }).includes('integrationId')) {
+        throw new Error(`Post "${postId}" was not found in Postiz, so nothing was deleted. It may already be deleted, or the ID is wrong.`);
       }
       throw error;
     }

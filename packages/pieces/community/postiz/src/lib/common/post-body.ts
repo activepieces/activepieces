@@ -32,18 +32,19 @@ function parseMediaEntries({ value }: { value: unknown }): PostizMediaEntry[] {
     return [];
   }
   const items = Array.isArray(value) ? value.flat() : [value];
-  return items.map((item, index) => toMediaEntry({ item, position: index + 1 }));
+  return items.map((item) => toMediaEntry({ item }));
 }
 
-function toMediaEntry({ item, position }: { item: unknown; position: number }): PostizMediaEntry {
+function toMediaEntry({ item }: { item: unknown }): PostizMediaEntry {
   const id = readText({ value: item instanceof Object ? Reflect.get(item, 'id') : undefined });
   const path = readText({ value: item instanceof Object ? Reflect.get(item, 'path') : undefined });
   if (id && path) {
-    return { id, path };
+    const alt = readText({ value: item instanceof Object ? Reflect.get(item, 'alt') : undefined });
+    return alt ? { id, path, alt } : { id, path };
   }
   const reference = id || path || readText({ value: item });
   if (reference.length === 0) {
-    throw new Error(`Media item ${position} is empty or has no media ID or path. Remove it, or use the output of Upload File from URL or List Media.`);
+    throw new Error('A media item is empty or has no media ID or path. Remove it, or use the output of Upload File from URL or List Media.');
   }
   return { reference };
 }
@@ -64,7 +65,7 @@ async function resolveMedia({
   const missing = [...wanted].filter((reference) => !found.has(reference));
   if (missing.length > 0) {
     throw new Error(
-      `Media not found among the newest ${MAX_MEDIA_PAGES * MEDIA_PAGE_SIZE} files of the Postiz media library: ${missing.join(', ')}. For an older file, map the whole item from List Media, which has both its ID and path.`,
+      `Media not found among the newest ${MAX_MEDIA_PAGES * MEDIA_PAGE_SIZE} files of the Postiz media library: ${missing.join(', ')}. Use an ID or path from Upload File from URL or List Media; upload an external link first. For an older file, map the whole item from List Media.`,
     );
   }
   const refs = entries.flatMap((entry) => {
@@ -152,13 +153,13 @@ function buildCreatePostBody({
   type: PostizPostType;
   date: string;
   integrationId: string;
-  providerType: string | undefined;
+  providerType: string;
   content: string;
   media: PostizMediaRef[];
   shortLink: boolean;
   settings: Record<string, unknown>;
 }): Record<string, unknown> {
-  const finalSettings = settings['__type'] === undefined && providerType
+  const finalSettings = settings['__type'] === undefined
     ? { ...settings, __type: providerType }
     : settings;
   return {
@@ -201,9 +202,7 @@ async function createPostizPost({
   if (text.trim().length === 0 && mediaRefs.length === 0) {
     throw new Error('Content is required when no media is attached.');
   }
-  const providerType = parsedSettings['__type'] === undefined
-    ? await resolveProviderType({ auth, integrationId, type })
-    : undefined;
+  const providerType = await resolveProviderType({ auth, integrationId, type });
   const body = buildCreatePostBody({
     type,
     date: date ?? new Date().toISOString(),
@@ -276,12 +275,12 @@ function aiPostProps() {
     }),
     content: Property.LongText({
       displayName: 'Content',
-      description: 'Text of the post. Send an empty text for a post with only media.',
-      required: true,
+      description: 'Text of the post. Leave out only when media is attached.',
+      required: false,
     }),
     media: Property.Array({
       displayName: 'Media',
-      description: 'Media IDs, paths or whole items from Upload File from URL or List Media.',
+      description: 'Media IDs or paths from Upload File from URL or List Media.',
       required: false,
     }),
     settings: Property.Json({
@@ -309,7 +308,7 @@ export { parseDate, createPostizPost, createAiPost, aiPostProps, aiCreatedPostOu
 
 export type PostizPostType = 'now' | 'schedule' | 'draft';
 
-export type PostizMediaRef = { id: string; path: string };
+export type PostizMediaRef = { id: string; path: string; alt?: string };
 
 type PostizMediaEntry = PostizMediaRef | { reference: string };
 

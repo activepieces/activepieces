@@ -16,7 +16,7 @@ After you upgrade:
 
 - **Create Post** with **Schedule for later** fails the step when the date is not in the future. Before, Postiz published such a post immediately.
 - The **New Published Post** trigger keeps track of the posts it already sent and only looks at posts dated in the last 30 days. A repeating post now starts the flow once per repetition. Republishing the flow with the new version continues from the last check.
-- **Create Post** fails for a channel that is disabled in Postiz, unless you save a draft or set `__type` in Settings yourself.
+- **Create Post** fails for a channel that is disabled in Postiz, unless you save a draft.
 - **List Posts** fails when Start Date is not before End Date. Before, it returned an empty list.
 - The piece needs Activepieces 0.88.2 or later.
 

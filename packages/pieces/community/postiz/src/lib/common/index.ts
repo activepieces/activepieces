@@ -5,7 +5,7 @@ import {
   HttpResponse,
 } from '@activepieces/pieces-common';
 import { OutputSchemaField, Property } from '@activepieces/pieces-framework';
-import { BASE_URL_HINT, describeConnectionError, normalizeBaseUrl, postizAuth, PostizAuth } from './auth';
+import { BASE_URL_HINT, describeConnectionError, NOT_A_LIST, normalizeBaseUrl, postizAuth, PostizAuth } from './auth';
 
 async function postizApiCall<T extends HttpMessageBody>({
   auth,
@@ -49,7 +49,7 @@ function requireText({ value, label }: { value: unknown; label: string }): strin
 
 function requireList<T>({ value, label }: { value: unknown; label: string }): T[] {
   if (!Array.isArray(value)) {
-    throw new Error(`Postiz did not return a list of ${label}. ${BASE_URL_HINT}`);
+    throw new Error(`${NOT_A_LIST} of ${label}. ${BASE_URL_HINT}`);
   }
   return value;
 }
@@ -113,7 +113,9 @@ const postOutputFields: OutputSchemaField[] = [
 
 function withUtcOffset({ value }: { value: string }): string {
   const trimmed = value.trim();
-  const isoForm = trimmed.replace(/^(\d{4}-\d{2}-\d{2})\s+(?=\d{2}:)/, '$1T');
+  const isoForm = trimmed
+    .replace(/^(\d{4}-\d{2}-\d{2})\s+(?=\d{2}:)/, '$1T')
+    .replace(/(T.*[+-]\d{2})$/, '$1:00');
   return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(isoForm) ? `${isoForm}Z` : isoForm;
 }
 
@@ -177,6 +179,7 @@ export type PostizPost = {
   content?: string | null;
   publishDate?: string | null;
   releaseURL?: string | null;
+  releaseId?: string | null;
   state?: string | null;
   error?: string | null;
   note?: string | null;
