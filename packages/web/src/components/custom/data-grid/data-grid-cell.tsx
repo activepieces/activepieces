@@ -3,7 +3,6 @@
 import type { Cell, RowData } from '@tanstack/react-table';
 import * as React from 'react';
 
-import { useComposedRefs } from '@/components/custom/data-grid/lib/compose-refs';
 import { dataGridColumnLayout } from '@/components/custom/data-grid/lib/data-grid-column-layout';
 import { dataGridDom } from '@/components/custom/data-grid/lib/data-grid-dom';
 import type { DataGridFeatures } from '@/components/custom/data-grid/lib/data-grid-features';
@@ -11,6 +10,7 @@ import type {
   DataGridCellProps,
   StopEditingOptions,
 } from '@/components/custom/data-grid/lib/data-grid-types';
+import { useComposedRefs } from '@/lib/compose-refs';
 import { cn } from '@/lib/utils';
 
 interface DataGridCellElementProps<TData extends RowData>

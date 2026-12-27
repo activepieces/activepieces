@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { parseHex } from '@/app/routes/chat-with-ai/lib/parse-hex';
-import { parseTime } from '@/app/routes/chat-with-ai/lib/parse-time';
+import { formatUtils } from '@/lib/format-utils';
 
 describe('parseTime', () => {
   it.each([
@@ -13,11 +13,11 @@ describe('parseTime', () => {
     ['12pm', '12:00'],
     ['17.45', '17:45'],
   ])('reads %s as %s', (text, expected) => {
-    expect(parseTime(text)).toBe(expected);
+    expect(formatUtils.parseTime(text)).toBe(expected);
   });
 
   it.each(['24:00', '9:75', '13 pm', 'noon', ''])('rejects %s', (text) => {
-    expect(parseTime(text)).toBeNull();
+    expect(formatUtils.parseTime(text)).toBeNull();
   });
 });
 
