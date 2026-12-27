@@ -210,6 +210,7 @@ function toCellProps(
     isEditing: true,
     isFocused: true,
     isSelected: true,
+    isRowHighlighted: false,
     readOnly: false,
     rowHeight: 'short',
     width: '100px',
