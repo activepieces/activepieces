@@ -54,6 +54,21 @@ function useCardWidth({ folded = false }: { folded?: boolean } = {}): number {
   });
 }
 
+function useOverlay(full: boolean): boolean {
+  const cardWidth = useCardWidth();
+  return (
+    useShellHandle().shell === 'builder' &&
+    !full &&
+    chatLayoutUtils.overlaysPage({ cardWidth })
+  );
+}
+
+export function useShownChatWidth(): ChatWidth {
+  const chatWidth = useChatWidth();
+  const overlay = useOverlay(chatWidth === 'full');
+  return chatWidth === 'right' && overlay ? 'left' : chatWidth;
+}
+
 function useDockWidth({
   dragWidth = null,
   folded = false,
@@ -142,7 +157,6 @@ export function ChatPanel({
   const visible = chatWidth !== 'closed';
   const sheetOpen = chatWidth === 'sheet';
   const phone = windowSizeHooks.useIsPhone() && !full;
-  const side = full ? 'left' : mode;
   const width = useDockWidth({ dragWidth });
   const cardWidth = useCardWidth();
   const overlay = useOverlay(full);
@@ -492,7 +506,7 @@ function FloatResizeHandles({ corner }: { corner: FloatCorner }) {
         <span
           className={cn(
             'absolute size-2.5 border-gray-8 opacity-0 transition-opacity duration-(--dur-micro) ease-[ease] group-hover/float:opacity-100',
-            CORNER_GLYPH[`${x}-${y}`],
+            CORNER_GLYPH[x][y],
           )}
         />
       )}
@@ -704,9 +718,13 @@ const PREWARM_MS = 800;
 const BUILDER_CARD_CHROME = 14;
 const CARD_RADIUS = 12;
 const CORNER_GLYPH = {
-  'left-top': 'top-1.5 left-1.5 rounded-tl-md border-t-2 border-l-2',
-  'right-top': 'top-1.5 right-1.5 rounded-tr-md border-t-2 border-r-2',
-  'left-bottom': 'bottom-1.5 left-1.5 rounded-bl-md border-b-2 border-l-2',
-  'right-bottom': 'right-1.5 bottom-1.5 rounded-br-md border-r-2 border-b-2',
+  left: {
+    top: 'top-1.5 left-1.5 rounded-tl-md border-t-2 border-l-2',
+    bottom: 'bottom-1.5 left-1.5 rounded-bl-md border-b-2 border-l-2',
+  },
+  right: {
+    top: 'top-1.5 right-1.5 rounded-tr-md border-t-2 border-r-2',
+    bottom: 'right-1.5 bottom-1.5 rounded-br-md border-r-2 border-b-2',
+  },
 } as const;
 let pendingCapture: string | null = null;
