@@ -90,7 +90,7 @@ export function TableV2SortList({
             return null;
           }
           const FieldIcon = tableV2FieldType.findFieldTypeIcon(field.type);
-          const directionLabels = tableV2FieldType.sortDirectionLabels(
+          const directionLabels = tableV2FieldType.findSortDirectionLabels(
             field.type,
           );
           return (
