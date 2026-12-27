@@ -1,4 +1,7 @@
+import { HttpHeaders } from './http-headers';
+
 export class HttpError extends Error {
+  readonly #responseHeaders: HttpHeaders;
   private readonly status: number;
   private readonly responseBody: unknown;
 
@@ -20,6 +23,7 @@ export class HttpError extends Error {
 
     this.status = status;
     this.responseBody = responseBody;
+    this.#responseHeaders = params.responseHeaders ?? {};
   }
 
   public errorMessage() {
@@ -39,6 +43,10 @@ export class HttpError extends Error {
       status: this.status,
       body: this.responseBody,
     };
+  }
+
+  get responseHeaders() {
+    return this.#responseHeaders;
   }
 
   get request() {
@@ -78,6 +86,7 @@ function describeError(error: unknown): string {
 export type HttpErrorParams = {
   status: number;
   responseBody: unknown;
+  responseHeaders?: HttpHeaders;
 };
 
 export type FailsafeOutputParams = {

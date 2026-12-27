@@ -26,7 +26,7 @@ beforeAll(async () => {
         contentLength: req.headers['content-length'],
         body,
       });
-      res.writeHead(status, { 'content-type': 'application/json' });
+      res.writeHead(status, { 'content-type': 'application/json', 'retry-after': '0' });
       res.end(JSON.stringify({ ok: status < 400 }));
     });
   });
@@ -188,7 +188,7 @@ describe('failsafe surfaces the real error, never TypeError', () => {
         failureMode,
       }).catch((error: unknown) => error);
 
-      if (failureMode === 'continue_4xx') {
+      if (failureMode !== 'continue_all') {
         expect(result).toBeInstanceOf(Error);
         expect((result as Error).message).not.toMatch(/is not a function/);
         expect((result as Error).message).not.toMatch(/reading 'status'/);
@@ -211,7 +211,7 @@ describe('failsafe surfaces the real error, never TypeError', () => {
   });
 
   test('Send HTTP Request retry_all resends a full multipart body on every attempt', async () => {
-    status = 500;
+    status = 503;
     await runSendHttpRequest({
       method: HttpMethod.POST,
       url: baseUrl,

@@ -1,25 +1,22 @@
 import {
   httpClient,
-  HttpError,
   HttpHeaders,
   HttpMethod,
   HttpRequest,
-  QueryParams,
   AuthenticationType,
   acceptsRequestBody,
-  toFailsafeOutput,
 } from '@activepieces/pieces-common';
 import {
-  ApFile,
   createAction,
   DynamicPropsValue,
   PieceAuth,
   Property,
 } from '@activepieces/pieces-framework';
-import { assertNotNullOrUndefined, isEmpty } from '@activepieces/pieces-framework';
-import FormData from 'form-data';
-import { httpMethodDropdown } from '../common/props';
-import { Agent, Dispatcher, ProxyAgent } from 'undici';
+import { assertNotNullOrUndefined } from '@activepieces/pieces-framework';
+import { httpFailureUtils } from '../common/failure';
+import { httpMethodDropdown, rawContentTypeDropdown } from '../common/props';
+import { httpRequestUtils } from '../common/request';
+import { Agent, Dispatcher, EnvHttpProxyAgent, ProxyAgent } from 'undici';
 
 enum AuthType {
   NONE = 'NONE',
@@ -80,8 +77,8 @@ export const httpSendRequestAction = createAction({
             }),
             password: Property.ShortText({
               displayName: 'Password',
-              description: 'Stored in the flow and visible in exports. Prefer HTTP (OAuth2).',
-              required: true,
+              description: 'Leave empty if the API needs none. Visible in flow exports; prefer HTTP (OAuth2).',
+              required: false,
             }),
           };
         }
@@ -146,6 +143,7 @@ export const httpSendRequestAction = createAction({
               displayName: 'Raw Body',
               required: true,
             }),
+            content_type: rawContentTypeDropdown,
           };
         }
         if (body_type === 'form_data') {
@@ -308,23 +306,25 @@ export const httpSendRequestAction = createAction({
     assertNotNullOrUndefined(method, 'Method');
     assertNotNullOrUndefined(url, 'URL');
 
-    const timeoutMs = timeout ? timeout * 1000 : undefined;
+    const timeoutMs = timeout ? Math.ceil(timeout * 1000) : undefined;
+    const typedHeaders = httpRequestUtils.toSendableHeaders(headers);
     const request: HttpRequest = {
       method,
       url,
-      headers: headers as HttpHeaders,
-      queryParams: queryParams as QueryParams,
+      headers: typedHeaders,
+      queryParams: httpRequestUtils.toSendableQueryParams(queryParams),
       timeout: timeoutMs ?? 0,
       followRedirects,
+      verbatim: true,
     };
-    let dispatcher: Dispatcher | undefined = use_proxy || timeoutMs === undefined ? undefined : new Agent({ connect: { timeout: timeoutMs } });
+    let dispatcher: Dispatcher | undefined;
 
     switch (authType) {
       case AuthType.BASIC:
         if (authFields) {
           request.authentication = {
-            username: authFields['username'],
-            password: authFields['password'],
+            username: authFields['username'] ?? '',
+            password: authFields['password'] ?? '',
             type: AuthenticationType.BASIC,
           };
         }
@@ -343,45 +343,27 @@ export const httpSendRequestAction = createAction({
       request.responseType = 'arraybuffer';
     }
 
-    const formBodyInput =
-      body && body_type === 'form_data' ? ((body['data'] ?? []) as FormDataField[]) : undefined;
-
-    if (body && formBodyInput === undefined) {
-      request.body = body['data'];
-    }
-
     const apiRequest = async () => {
-      if (formBodyInput !== undefined) {
-        const formData = toFormData(formBodyInput);
-        request.body = formData;
-        request.headers = { ...(headers as HttpHeaders), ...formData.getHeaders() };
-      }
-      if (use_proxy) {
-        const proxySettings = context.propsValue.proxy_settings;
-        assertNotNullOrUndefined(proxySettings, 'Proxy Settings');
-        assertNotNullOrUndefined(proxySettings['proxy_host'], 'Proxy Host');
-        assertNotNullOrUndefined(proxySettings['proxy_port'], 'Proxy Port');
-        let proxyUrl;
-
-        if (proxySettings.proxy_username && proxySettings.proxy_password) {
-          proxyUrl = `http://${proxySettings.proxy_username}:${proxySettings.proxy_password}@${proxySettings.proxy_host}:${proxySettings.proxy_port}`;
-        } else {
-          proxyUrl = `http://${proxySettings.proxy_host}:${proxySettings.proxy_port}`;
+      if (body && body_type === 'form_data') {
+        if (acceptsRequestBody(method)) {
+          const formData = httpRequestUtils.toFormData(body);
+          request.body = formData;
+          request.headers = { ...typedHeaders, ...formData.getHeaders() };
         }
-
-        dispatcher ??= new ProxyAgent({
-          uri: proxyUrl,
-          proxyTls: { timeout: timeoutMs },
-          requestTls: { timeout: timeoutMs },
-        });
+      } else if (body) {
+        const sendable = httpRequestUtils.toBody({ method, bodyType: body_type, body, headers: typedHeaders });
+        request.body = sendable.body;
+        request.headers = sendable.headers;
       }
+      dispatcher ??= createDispatcher({
+        timeoutMs,
+        proxySettings: use_proxy ? context.propsValue.proxy_settings ?? {} : undefined,
+      });
       return await httpClient.sendRequest(request, { dispatcher });
     };
 
     try {
-      let attempts = 0;
-
-      while (attempts < 3) {
+      for (let attempt = 1; ; attempt++) {
         try {
           const response = await apiRequest();
           return handleBinaryResponse(
@@ -391,55 +373,51 @@ export const httpSendRequestAction = createAction({
             response_is_binary
           );
         } catch (error) {
-          attempts++;
-          const status = error instanceof HttpError ? error.response.status : 0;
-
-          switch (failureMode) {
-            case 'retry_all': {
-              if (attempts < 3) continue;
-              throw error;
-            }
-            case 'retry_5xx': {
-              if (status >= 500 && status < 600) {
-                if (attempts < 3) continue;
-                throw error;
-              }
-              return toFailsafeOutput({ error, requestBody: request.body });
-            }
-
-            case 'continue_all':
-              return toFailsafeOutput({ error, requestBody: request.body });
-            case 'continue_4xx':
-              if (status >= 400 && status < 500) {
-                return toFailsafeOutput({ error, requestBody: request.body });
-              }
-              if (attempts < 3) continue;
-              throw error;
-            case 'continue_none':
-              throw error;
-            default:
+          switch (httpFailureUtils.nextStep({ error, failureMode, attempt })) {
+            case 'retry':
+              await httpFailureUtils.waitBeforeRetry({ error, attempt });
+              break;
+            case 'continue':
+              return httpFailureUtils.toOutput({ error, requestBody: request.body });
+            case 'throw':
               throw error;
           }
         }
       }
-
-      throw new Error('Unexpected error occured');
     } finally {
       await dispatcher?.close().catch(() => undefined);
     }
   },
 });
 
-const toFormData = (fields: FormDataField[]) => {
-  const formData = new FormData();
-  for (const { fieldName, fieldType, textFieldValue, fileFieldValue } of fields) {
-    if (fieldType === 'text' && !isEmpty(textFieldValue)) {
-      formData.append(fieldName, textFieldValue);
-    } else if (fieldType === 'file' && !isEmpty(fileFieldValue)) {
-      formData.append(fieldName, fileFieldValue!.data, { filename: fileFieldValue?.filename });
-    }
+const createDispatcher = ({
+  timeoutMs,
+  proxySettings,
+}: {
+  timeoutMs: number | undefined;
+  proxySettings: DynamicPropsValue | undefined;
+}): Dispatcher => {
+  const responseTimeouts = { headersTimeout: timeoutMs ?? 0, bodyTimeout: timeoutMs ?? 0 };
+  if (proxySettings === undefined) {
+    const options = {
+      ...responseTimeouts,
+      ...(timeoutMs === undefined ? {} : { connect: { timeout: timeoutMs } }),
+    };
+    const usesEnvProxy = process.env['NODE_USE_ENV_PROXY'] === '1' || process.env['NODE_OPTIONS']?.includes('--use-env-proxy');
+    return usesEnvProxy
+      ? new EnvHttpProxyAgent({ ...options, proxyTls: { timeout: timeoutMs }, requestTls: { timeout: timeoutMs } })
+      : new Agent(options);
   }
-  return formData;
+  const { proxy_host, proxy_port, proxy_username, proxy_password } = proxySettings;
+  assertNotNullOrUndefined(proxy_host, 'Proxy Host');
+  assertNotNullOrUndefined(proxy_port, 'Proxy Port');
+  const credentials = proxy_username && proxy_password ? `${proxy_username}:${proxy_password}@` : '';
+  return new ProxyAgent({
+    ...responseTimeouts,
+    uri: `http://${credentials}${proxy_host}:${proxy_port}`,
+    proxyTls: { timeout: timeoutMs },
+    requestTls: { timeout: timeoutMs },
+  });
 };
 
 const handleBinaryResponse = (
@@ -461,11 +439,4 @@ const handleBinaryResponse = (
 
 const isBinaryBody = (body: string | ArrayBuffer | Buffer) => {
   return body instanceof ArrayBuffer || Buffer.isBuffer(body);
-};
-
-type FormDataField = {
-  fieldName: string;
-  fieldType: 'text' | 'file';
-  textFieldValue?: string;
-  fileFieldValue?: ApFile;
 };

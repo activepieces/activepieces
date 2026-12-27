@@ -14,9 +14,9 @@ Load this when the user wants the automation to react to a step failing instead 
 retry_all   retry_5xx   retry_none
 continue_all   continue_4xx   continue_none  (DEFAULT: stop on error)
 ```
-**Shape-change trap:** in a `continue_*` mode a *failed* request returns a **different output shape** than a success, so `{{step_N['output'].body}}` can silently resolve to empty. (The piece swallows the error into `['output']` — unlike platform `continueOnFailure`, which puts it under `['error']`.) Gate on a success indicator and confirm BOTH shapes with `ap_test_step`:
+**Shape-change trap:** in a `continue_*` mode a *failed* request still fills `['output']`, unlike platform `continueOnFailure`, which puts the error under `['error']`. From version 0.14.0 a failure has `status`, `headers` and `body` like a success (`status` is 0 when no answer arrived), so an existing `body` does NOT mean success. Older versions leave them empty. In every version only a failure has `response`, so gate on that and confirm BOTH shapes with `ap_test_step`:
 ```
-ROUTER: EXISTS {{step_N['output'].body}} → success | Otherwise → failure
+ROUTER: EXISTS {{step_N['output'].response}} → failure | Otherwise → success
 ```
 
 ## Categorize failures — don't blanket-catch

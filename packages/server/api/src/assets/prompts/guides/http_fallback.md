@@ -33,8 +33,8 @@ Load this whenever the work needs a web API and either **no piece exists for tha
 
 **`body` shape depends on `body_type` (this is the #1 thing models get wrong):**
 - `body_type: "json"` → `"body": { "data": { ...your JSON object... } }` — the JSON object is nested under a `data` key.
-- `body_type: "raw"` → `"body": { "data": "<raw string>" }`.
-- `body_type: "form_data"` → `"body": { ...flat key/value pairs... }`.
+- `body_type: "raw"` → `"body": { "data": "<raw string>", "content_type": "text/xml" }`. `content_type` is `application/json` (default), `application/xml`, `text/xml` or `text/plain`; for any other type set a `Content-Type` header.
+- `body_type: "form_data"` → `"body": { "data": [ { "fieldName": "email", "fieldType": "text", "textFieldValue": "jane.doe@example.com" }, { "fieldName": "invoice", "fieldType": "file", "fileFieldValue": "https://example.com/invoice.pdf" } ] }` — a list of rows under `data`, never flat key/value pairs. A `file` row works only in a step of a flow: in a one-time call the link is not turned into a file and the call fails.
 - `body_type: "none"` → omit `body`.
 
 `headers`, `queryParams`, and `authType` are all **required** — always include them (use `{}` / `"NONE"` when empty). Never use a key called `authentication`, `type`, or `json_raw`; they don't exist.

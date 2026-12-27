@@ -74,7 +74,7 @@ const ArrayPieceProperty = React.memo(
 
     const [fields, setFields] = useState<ArrayField[]>(() => {
       const formValues = form.getValues(inputName);
-      if (formValues) {
+      if (Array.isArray(formValues)) {
         return formValues.map((value: string | Record<string, unknown>) => ({
           id: nanoid(),
           value,
@@ -97,9 +97,10 @@ const ArrayPieceProperty = React.memo(
       const value = arrayProperty.properties
         ? getDefaultValuesForInputs(arrayProperty.properties)
         : '';
-      const formValues = form.getValues(inputName) || [];
+      const formValues = form.getValues(inputName);
+      const keptValues = Array.isArray(formValues) ? formValues : [];
       const newFields = [
-        ...formValues.map((value: string | Record<string, unknown>) => ({
+        ...keptValues.map((value: string | Record<string, unknown>) => ({
           id: nanoid(),
           value,
         })),
