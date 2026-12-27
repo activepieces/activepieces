@@ -428,13 +428,16 @@ function updateConditionForOptionNameChanges({
   ) {
     return [condition];
   }
-  if (condition.value.some((name) => changes.deletedOptionNames.has(name))) {
+  const keptNames = condition.value.filter(
+    (name) => !changes.deletedOptionNames.has(name),
+  );
+  if (keptNames.length === 0 && condition.value.length > 0) {
     return [];
   }
   return [
     {
       ...condition,
-      value: condition.value.map(
+      value: keptNames.map(
         (name) => changes.renamedOptionNames.get(name) ?? name,
       ),
     },
