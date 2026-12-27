@@ -155,11 +155,15 @@ export function NumberCell<TData extends RowData>(
   );
   const { value, setDraftValue, clearDraft } = cellEditor.useCellDraft({
     key: initialValue,
-    fallback: dataGridCellValues.formatNumberForEditing(initialValue),
-    editStartValue: dataGridCellValues.getNumberEditStartText({
-      value: initialValue,
-      pendingChar: cellEditor.getPendingChar(cell),
-    }),
+    fallback: isEditing
+      ? dataGridCellValues.formatNumberForEditing(initialValue)
+      : '',
+    editStartValue: isEditing
+      ? dataGridCellValues.getNumberEditStartText({
+          value: initialValue,
+          pendingChar: cellEditor.getPendingChar(cell),
+        })
+      : undefined,
     enabled: isEditing,
   });
 
