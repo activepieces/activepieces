@@ -390,6 +390,33 @@ describe('chatUtils — tool pill active/done labels', () => {
   });
 });
 
+describe('chatUtils — browser step labels', () => {
+  it('shows the hostname of the opened URL', () => {
+    const part = toolPart('browser_navigate', {
+      url: 'https://app.example.com/login?x=1',
+    });
+
+    expect(chatUtils.formatToolLabel({ part })).toBe(
+      'Opening — app.example.com',
+    );
+  });
+
+  it('shows the targeted element', () => {
+    const part = toolPart('browser_click', { element: 'Submit button' });
+
+    expect(chatUtils.formatToolLabel({ part })).toBe(
+      'Clicking — Submit button',
+    );
+  });
+
+  it('uses the generic label for an unknown browser tool', () => {
+    const part = toolPart('browser_future_thing', {});
+
+    expect(chatUtils.formatToolActionName({ part })).toBe('Using the browser');
+    expect(chatUtils.formatToolDoneTitle({ part })).toBe('Used the browser');
+  });
+});
+
 describe('chatUtils.displayTitle', () => {
   it('labels a chat without a usable title as New chat', () => {
     expect(chatUtils.displayTitle(null)).toBe('New chat');

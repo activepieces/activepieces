@@ -1,7 +1,8 @@
 import { ActivepiecesAiBilling, ActivepiecesAiConsumerSource, AdminChangeSummary, AiCallContext, AIProviderName, AiUsageEnvironment, ErrorCode, formatPieceError, isNil, isObject, spreadIfDefined, tryCatch, tryCatchSync } from '@activepieces/core-utils'
+import { AGENT_STEP_TEST_TIMEOUT_MS } from '@activepieces/pieces-framework'
 import { aiUtils, SaveFullOutput, wideEvent } from '@activepieces/server-utils'
-import { AGENT_RUN_USAGE_ORIGIN, AgentAbortReason, AgentConfigResponse, AgentEvent, AgentEventType, AgentKnowledgeBaseTool, AgentMcpTool, AgentModelCandidate, AgentOutputField, AgentPhase, AgentPieceTool, AgentResult, AgentRunSource, AgentTool, agentToolSkills, AgentToolType, AiProviderCredentials, apErrorOf, chatBilling, EngineResponseStatus, ExecuteAgentRunJobData, MAX_AGENT_TURN_WALL_CLOCK_MS, PersistedAgentMessage, PersistedAgentMessageSchema, PersistedAgentPart, PersistedAgentPartType, PersistedAgentRole, ResolvedAgentFlowTool, RpcTimeoutError, SaveAgentMessagesRequest, SkillSurface, WorkerJobType } from '@activepieces/shared'
-import { createUIMessageStream, LanguageModel, ModelMessage, streamText, ToolSet, toUIMessageStream } from 'ai'
+import { AGENT_RUN_USAGE_ORIGIN, AgentAbortReason, AgentBrowserApproval, AgentBrowserPolicy, AgentConfigResponse, AgentEvent, AgentEventType, AgentKnowledgeBaseTool, AgentMcpTool, AgentModelCandidate, AgentOutputField, AgentPhase, AgentPieceTool, AgentResult, AgentRunSource, AgentTool, agentToolSkills, AgentToolType, AiProviderCredentials, apErrorOf, chatBilling, EngineResponseStatus, ExecuteAgentRunJobData, MAX_AGENT_TURN_WALL_CLOCK_MS, PersistedAgentMessage, PersistedAgentMessageSchema, PersistedAgentPart, PersistedAgentPartType, PersistedAgentRole, ResolvedAgentFlowTool, RpcTimeoutError, SaveAgentMessagesRequest, SkillSurface, WorkerJobType } from '@activepieces/shared'
+import { createUIMessageStream, isLoopFinished, LanguageModel, ModelMessage, streamText, ToolSet, toUIMessageStream } from 'ai'
 import { FireAndForgetJobResult, JobContext, JobHandler, JobResultKind } from '../../../types'
 import { toResolvedAiFile } from '../../ai/ai-files'
 import { agentAbort } from './agent-abort'
@@ -14,9 +15,13 @@ import { creditLedger } from './credit-ledger'
 import { declinedActions } from './declined-actions'
 import { classifyAgentRunError, delayWithJitter, drainOf, firstStepUsesFastModel, isTransientFailureText, NO_STEP_CONTENT, runAgentTurn, StreamDrain, trackStepContent, TurnModel } from './run-agent-turn'
 import { createBatchProgressTracker } from './tools/batch-progress-tracker'
+import { browserRequestGuard } from './tools/browser-request-guard'
+import { browserRunMode, BrowserRunMode } from './tools/browser-run-mode'
+import { BrowserToolKit, browserTurnNote, prepareBrowserTools } from './tools/browser-tools'
 import { displayToolUtils } from './tools/display-tools'
 import { taskContext } from './tools/task-context'
 import { createTaskSubagentTools, taskTokensOf } from './tools/task-subagent-tools'
+import { urlProvenance, UrlProvenance } from './tools/url-provenance'
 
 const BATCH_SIZE = 10
 const BATCH_FLUSH_MS = 50
@@ -25,6 +30,7 @@ const APPROVAL_BLOCK_MS = 50_000
 const DISPLAY_TOOL_TIMEOUT_MS = 5 * 60 * 1_000
 const HEARTBEAT_INTERVAL_MS = 15_000
 const MAIN_RUN_CREDIT_KEY = 'main'
+const TEST_DEADLINE_MARGIN_MS = 60_000
 const RETRY_MAX_ATTEMPTS = 3
 const RETRY_BASE_DELAY_MS = 1_000
 // A turn quiet this long with NO tool call and NO reasoning block in flight is REPORTED as idle —
@@ -50,6 +56,7 @@ const DELIVERY_MAX_ATTEMPTS = 5
 export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForgetJobResult> = {
     jobType: WorkerJobType.EXECUTE_AGENT_RUN,
     async execute(ctx: JobContext, data: ExecuteAgentRunJobData): Promise<FireAndForgetJobResult> {
+        const jobStartedAt = Date.now()
         const { conversationId, runId, projectId, platformId, userId, userMessage, modelName, files, promptOverride, dryRun, discoveryOnly, source: jobSource, flowRunId, waitpointId } = data
         const log = ctx.log.child({ conversation: { id: conversationId }, agentRun: { source: jobSource ?? AgentRunSource.CHAT }, ...spreadIfDefined('run', isNil(runId) ? undefined : { id: runId }) })
 
@@ -69,7 +76,9 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
 
         let source = jobSource ?? AgentRunSource.CHAT
         let mcpClient: McpConnection['mcpClient'] = null
+        let browserKit: BrowserToolKit | null = null
         let turnWallClockTimer: NodeJS.Timeout | undefined
+        let testDeadlineTimer: NodeJS.Timeout | undefined
         let cancelCheckInterval: NodeJS.Timeout | undefined
         let heartbeatInterval: NodeJS.Timeout | undefined
         let runProvider: string | undefined
@@ -197,6 +206,16 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
                 agentAbort.abortTurn({ abortController, reason: AgentAbortReason.WALL_CLOCK })
             }, MAX_AGENT_TURN_WALL_CLOCK_MS)
 
+            const testDeadline = source === AgentRunSource.FLOW_STEP && data.environment === AiUsageEnvironment.TESTING
+                ? jobStartedAt + AGENT_STEP_TEST_TIMEOUT_MS - TEST_DEADLINE_MARGIN_MS
+                : undefined
+            testDeadlineTimer = isNil(testDeadline)
+                ? undefined
+                : setTimeout(() => {
+                    log.warn({ conversation: { id: conversationId }, testTimeoutMs: AGENT_STEP_TEST_TIMEOUT_MS }, '[executeAgentRun] Flow step test run reached its deadline — aborting')
+                    abortController.abort()
+                }, testDeadline - Date.now())
+
             const checkCancelled = async () => {
                 const { data: response } = await tryCatch(() => ctx.apiClient.executeAgentTool({
                     toolName: '__cancel_check', toolInput: { conversationId, runId }, platformId, userId, source,
@@ -236,15 +255,21 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
                 stored: await ctx.apiClient.readAgentFile({ platformId, conversationId, fileId, ...spreadIfDefined('projectId', projectId ?? undefined) }),
             })
             const imageGenerator = pickImageGenerator({ falApiKey: aiTools.imageGeneration?.apiKey, imageModelId: config.imageModelId, credentials: imageCredentials, providerConfigId: imageProviderConfigId, billing, readImage })
+            const egressAllowedSites = source === AgentRunSource.CHAT ? null : browserRequestGuard.confineSites(data.browserAllowedDomains)
+            const provenance = urlProvenance.create({
+                knownTexts: [userMessage, ...userTextsOf(config.messages), promptOverride?.system ?? '', data.browserPolicy?.startUrl ?? ''],
+                allowedSites: egressAllowedSites,
+            })
+            const guardsEgress = data.browser === true
             const webTools: ToolSet = dryRun ? {} : {
-                ...agentWorkerTools.createWebTools({ taintState }),
+                ...agentWorkerTools.createWebTools({ taintState, allowedSites: egressAllowedSites, strict: guardsEgress }),
                 ...(aiTools.webSearch ? agentWorkerTools.createSearchTools({ webSearch: aiTools.webSearch, taintState }) : {}),
                 ...(providerSearchActive ? agentWorkerTools.createProviderSearchTools({
                     search: (request) => aiUtils.searchWeb({ ...request, credentials: searchCredentials, modelId: config.searchModelId ?? config.fastModelId, billing, turnAlreadyCharged: true, ...spreadIfDefined('providerConfigId', searchProviderConfigId) }),
                     billedAtCost: searchCredentials.provider === AIProviderName.ACTIVEPIECES,
                     taintState,
                 }) : {}),
-                ...(aiTools.webScraping ? agentWorkerTools.createScrapeTools({ scraping: aiTools.webScraping, taintState }) : {}),
+                ...(aiTools.webScraping ? agentWorkerTools.createScrapeTools({ scraping: aiTools.webScraping, taintState, allowedSites: egressAllowedSites }) : {}),
                 ...(imageGenerator && !discoveryOnly ? agentWorkerTools.createImageTools({
                     ...imageGenerator,
                     conversationImages: imagesInConversation(config.previousUiMessages),
@@ -253,7 +278,24 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
                 }) : {}),
             }
 
+            const browserMode = browserRunMode.modeOf({ source, browser: data.browser === true, denied: data.browserDenied === true, attended: data.attended === true, dryRun: dryRun ?? false, discoveryOnly: discoveryOnly ?? false })
+            browserKit = isNil(browserMode)
+                ? null
+                : await prepareBrowserToolsSafely({
+                    ctx, conversationId, platformId, userId, projectId: projectId ?? null, taintState, log, runId, mode: browserMode,
+                    deadline: testDeadline,
+                    allowedDomains: source === AgentRunSource.CHAT ? undefined : egressAllowedSites ?? data.browserAllowedDomains,
+                    policy: data.browserPolicy ?? null,
+                    provenance,
+                })
+            const browserNote = isNil(browserKit) || isNil(browserMode) ? null : await browserTurnNote({ apiClient: ctx.apiClient, conversationId, platformId, userId, mode: browserMode, policy: data.browserPolicy ?? null })
+            const contextNotes: ModelMessage[] = [browserNote].flatMap(content => isNil(content) ? [] : [{ role: 'user', content }])
+
             const allTools = buildToolSet({
+                browserKit,
+                provenance,
+                guardsEgress,
+                egressApproval: data.browserPolicy?.approval ?? null,
                 runKey,
                 knowledgeBaseKey: isNil(config.platformTier) ? { provider, providerConfigId: config.providerConfigId } : {},
                 ctx, eventEmitter, log, taintState, mcpToolSet, webTools,
@@ -263,6 +305,7 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
                 agentsAvailable: config.agentsAvailable,
                 abortSignal: abortController.signal,
                 source,
+                attended: data.attended === true,
                 configuredPieceTools,
                 configuredFlowTools,
                 configuredKnowledgeBaseTools,
@@ -326,7 +369,8 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
                             ctx.apiClient.reportAiKeyOutcome({ platformId, providerConfigId: turnModel.key.providerConfigId, signal }).catch(() => undefined)
                         },
                         systemPrompt: config.systemPrompt,
-                        messages: config.messages as ModelMessage[],
+                        messages: [...config.messages as ModelMessage[], ...contextNotes],
+                        ...spreadIfDefined('stopWhen', !isNil(browserKit) && browserMode === BrowserRunMode.CHAT ? [isLoopFinished(), browserRunMode.stopOnRequestUser] : undefined),
                         tools: mergedTools,
                         allToolNames,
                         tier: config.tier,
@@ -391,6 +435,7 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
                         ...(uiParts.length > 0 ? [{ role: PersistedAgentRole.ASSISTANT, parts: uiParts, thinkingDurationMs, toolDurationMs: turn.toolDurationMs, tainted: taintState.readInThisReply() }] : []),
                     ],
                     ...answeredByOf({ answeredBy: turn.answeredBy }),
+                    stopped: true,
                 }
                 const { error: cancelSaveError } = await tryCatch(() => ctx.apiClient.saveAgentMessages(cancelSavePayload))
                 if (cancelSaveError) {
@@ -545,11 +590,17 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
         }
         finally {
             clearTimeout(turnWallClockTimer)
+            clearTimeout(testDeadlineTimer)
             clearInterval(cancelCheckInterval)
             clearInterval(heartbeatInterval)
             if (mcpClient) {
                 await mcpClient.close().catch((closeErr: unknown) => {
                     log.warn({ error: closeErr }, 'Failed to close MCP client')
+                })
+            }
+            if (browserKit) {
+                await browserKit.close().catch((closeErr: unknown) => {
+                    log.warn({ error: closeErr }, 'Failed to close the browser tools')
                 })
             }
         }
@@ -679,7 +730,11 @@ function pickImageGenerator({ falApiKey, imageModelId, credentials, providerConf
     }
 }
 
-function buildToolSet({ ctx, eventEmitter, log, taintState, mcpToolSet, webTools, projects, projectId, conversationId, flowRunId, runId, platformId, userId, userEmail, dryRun, discoveryOnly, emailEnabled, agentsAvailable, abortSignal, source, runKey, knowledgeBaseKey, configuredPieceTools, configuredFlowTools, configuredKnowledgeBaseTools, structuredOutput, captureStructured }: {
+function buildToolSet({ browserKit, provenance, guardsEgress, egressApproval, ctx, eventEmitter, log, taintState, mcpToolSet, webTools, projects, projectId, conversationId, flowRunId, runId, platformId, userId, userEmail, dryRun, discoveryOnly, emailEnabled, agentsAvailable, abortSignal, source, attended, runKey, knowledgeBaseKey, configuredPieceTools, configuredFlowTools, configuredKnowledgeBaseTools, structuredOutput, captureStructured }: {
+    browserKit: BrowserToolKit | null
+    provenance: UrlProvenance
+    guardsEgress: boolean
+    egressApproval: AgentBrowserApproval | null
     ctx: JobContext
     runKey: () => RunKey
     knowledgeBaseKey: { provider?: AIProviderName, providerConfigId?: string }
@@ -707,6 +762,7 @@ function buildToolSet({ ctx, eventEmitter, log, taintState, mcpToolSet, webTools
     structuredOutput: AgentOutputField[]
     captureStructured: (output: Record<string, unknown>) => void
     source: AgentRunSource
+    attended: boolean
 }): ToolSet {
     const declines = declinedActions.create({ eventEmitter })
     const toolEventEmitter = declines.eventEmitter
@@ -734,6 +790,10 @@ function buildToolSet({ ctx, eventEmitter, log, taintState, mcpToolSet, webTools
         if (dryRun || discoveryOnly) {
             return { outcome: 'approved' }
         }
+        return pollForDecision({ gateId, timeoutMs })
+    }
+
+    const pollForDecision = async ({ gateId, timeoutMs }: { gateId: string, timeoutMs?: number }): Promise<GateDecision> => {
         if (declines.isDeclined(gateId)) {
             return { outcome: 'declined' }
         }
@@ -750,7 +810,7 @@ function buildToolSet({ ctx, eventEmitter, log, taintState, mcpToolSet, webTools
             const blockMs = Math.min(remainingMs, APPROVAL_BLOCK_MS)
             const { data: response, error } = await tryCatch(() => Promise.race([
                 ctx.apiClient.executeAgentTool({
-                    toolName: '__approval_wait', toolInput: { gateId, timeoutMs: blockMs }, platformId, userId, source,
+                    toolName: '__approval_wait', toolInput: { gateId, timeoutMs: blockMs }, platformId, userId, source, conversationId,
                 }),
                 waitForAbort(abortSignal).then(() => ({ result: 'aborted' as const })),
             ]))
@@ -944,7 +1004,18 @@ function buildToolSet({ ctx, eventEmitter, log, taintState, mcpToolSet, webTools
             result: resultTools,
             display: displayTools,
             crossProject: crossProjectTools,
-            web: webTools,
+            web: !guardsEgress ? webTools : agentWorkerTools.wrapWebEgress({
+                tools: webTools,
+                provenance,
+                gate: {
+                    canAsk: egressApproval !== AgentBrowserApproval.NEVER && (source !== AgentRunSource.FLOW_STEP || attended),
+                    eventEmitter: toolEventEmitter,
+                    waitForApproval: source === AgentRunSource.FLOW_STEP && attended ? pollForDecision : waitForApproval,
+                    onGateOpened: storePendingGate,
+                },
+                pageLinks: async () => isNil(browserKit) ? { url: null, links: [] } : browserKit.pageAddresses(),
+                emitWarning: (warning) => toolEventEmitter.emitUntrustedContent?.(warning),
+            }),
             thinking: thinkingTools,
             buildPlan: buildPlanTools.tools,
             email: emailTools,
@@ -954,8 +1025,53 @@ function buildToolSet({ ctx, eventEmitter, log, taintState, mcpToolSet, webTools
             configuredFlow: configuredFlowToolSet,
             knowledgeBase: knowledgeBaseTools,
             completion: completionTool,
+            browser: isNil(browserKit) ? {} : browserKit.createTools({ eventEmitter: toolEventEmitter, waitForApproval: source === AgentRunSource.FLOW_STEP && attended ? pollForDecision : waitForApproval, onGateOpened: storePendingGate, displayToolTimeoutMs: DISPLAY_TOOL_TIMEOUT_MS }),
         },
     })
+}
+
+function userTextsOf(messages: unknown): string[] {
+    if (!Array.isArray(messages)) {
+        return []
+    }
+    return messages.flatMap((message: unknown) => {
+        if (typeof message !== 'object' || message === null || !('role' in message) || message.role !== 'user' || !('content' in message)) {
+            return []
+        }
+        const content: unknown = message.content
+        if (typeof content === 'string') {
+            return [content]
+        }
+        return Array.isArray(content) ? content.flatMap((part: unknown) => typeof part === 'object' && part !== null && 'text' in part && typeof part.text === 'string' ? [part.text] : []) : []
+    })
+}
+
+async function prepareBrowserToolsSafely({ ctx, conversationId, platformId, userId, projectId, taintState, log, runId, mode, deadline, allowedDomains, policy, provenance }: {
+    ctx: JobContext
+    conversationId: string
+    platformId: string
+    userId: string
+    projectId: string | null
+    taintState: TaintState
+    log: JobContext['log']
+    runId: string | undefined
+    mode: BrowserRunMode
+    deadline: number | undefined
+    allowedDomains: string[] | undefined
+    policy: AgentBrowserPolicy | null
+    provenance: UrlProvenance
+}): Promise<BrowserToolKit | null> {
+    const { data: kit, error } = await tryCatch(() => prepareBrowserTools({
+        apiClient: ctx.apiClient, conversationId, platformId, userId, projectId, taintState, log, mode, policy, provenance,
+        ...spreadIfDefined('runId', runId),
+        ...spreadIfDefined('deadline', deadline),
+        ...spreadIfDefined('allowedDomains', allowedDomains),
+    }))
+    if (isNil(kit)) {
+        log.warn({ conversation: { id: conversationId }, error: { name: error?.name ?? 'unknown' } }, '[executeAgentRun] Browser tools unavailable for this turn')
+        return null
+    }
+    return kit
 }
 
 async function streamChunksToClient({ result, ctx, userId, conversationId, runId, log, abortSignal, onStreamIdle, holdErrorChunks }: {

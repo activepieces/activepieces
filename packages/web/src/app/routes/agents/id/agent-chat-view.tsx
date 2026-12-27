@@ -1,4 +1,4 @@
-import { Agent } from '@activepieces/shared';
+import { Agent, agentBrowserUtils } from '@activepieces/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
 
@@ -65,6 +65,11 @@ export const AgentChatView = ({
           key={chatSessionKey}
           incognito={false}
           agentId={agent.id}
+          browser={agentBrowserUtils.resolve(agent.draft.browser) !== null}
+          browserTakeOver={
+            agentBrowserUtils.resolve(agent.draft.browser)?.handOff.allowed !==
+            false
+          }
           conversationId={openedConversationId ?? null}
           onConversationCreated={onConversationCreated}
           onTurnEnd={() =>

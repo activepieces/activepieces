@@ -150,6 +150,10 @@ export class BuilderPage extends BasePage {
     await this.replaceText({ field: this.sidebar().getByRole('textbox', { name, exact: true }), text: value });
   }
 
+  async expectSwitchProperty(name: string) {
+    await expect(this.sidebar().getByRole('switch', { name, exact: true })).toBeVisible();
+  }
+
   async waitForPropsThatMention(text: string): Promise<void> {
     await this.page.waitForResponse(
       async (response) =>

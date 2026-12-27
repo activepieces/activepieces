@@ -8,6 +8,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const pendingSaves: { onSuccess?: () => void }[] = [];
 
+globalThis.ResizeObserver = class {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+};
+
 vi.mock('i18next', () => ({ t: (key: string) => key }));
 vi.mock('sonner', () => ({ toast: vi.fn() }));
 vi.mock('@/app/routes/chat-with-ai/ai-chat-box', () => ({

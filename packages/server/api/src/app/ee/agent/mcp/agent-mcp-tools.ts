@@ -88,6 +88,7 @@ function runAgentTool({ mcp, userId, log }: ToolParams): McpToolDefinition {
                     content: prompt,
                     runId: apId(),
                     agentVersion: 'published',
+                    browserAllowed: false,
                 }))
                 if (error) {
                     if (isNil(conversationId)) {

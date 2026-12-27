@@ -7,6 +7,7 @@ import { SourceCode } from '../flows/actions/action'
 import { FlowVersion, FlowVersionState } from '../flows/flow-version'
 import { TriggerRunStatus } from '../flows/triggers/trigger-run'
 import { AgentEvent } from './agent-events'
+import { BrowserProvider, BrowserSessionStatus, CloseBrowserSessionRequest, GetBrowserSessionStatusRequest, GetOrCreateBrowserSessionRequest, GetOrCreateBrowserSessionResponse, TouchBrowserSessionRequest } from './browser-session'
 import { AdminPageContext, AgentPromptOverride, ResourcePageContext, AgentRunSource, PersonalizationScope } from './job-data'
 import { ConsumeJobRequest, ConsumeJobResponse, WorkerMachineHealthcheckRequest } from './index'
 
@@ -97,6 +98,10 @@ export type WorkerToApiContract = {
     readAgentFile(input: ReadAgentFileRequest): Promise<ReadFlowStepFileResponse>
     updateAgentProgress(input: UpdateAgentProgressRequest): Promise<void>
     heartbeatAgentConversation(input: HeartbeatAgentConversationRequest): Promise<void>
+    getOrCreateBrowserSession(input: GetOrCreateBrowserSessionRequest): Promise<GetOrCreateBrowserSessionResponse>
+    getBrowserSessionStatus(input: GetBrowserSessionStatusRequest): Promise<BrowserSessionStatus>
+    touchBrowserSession(input: TouchBrowserSessionRequest): Promise<BrowserSessionStatus>
+    closeBrowserSession(input: CloseBrowserSessionRequest): Promise<void>
     agentCreditsLeft(input: AgentCreditsLeftRequest): Promise<number | null>
     updateProjectContext(input: UpdateProjectContextRequest): Promise<void>
     executeAgentTool(input: ExecuteAgentToolRequest): Promise<ExecuteAgentToolResponse>
@@ -210,6 +215,8 @@ export type SaveAgentMessagesRequest = {
     modelName?: string
     answeredBy?: AgentTurnModel
     failure?: { message: string, userMessage?: string }
+    stopped?: boolean
+    stoppedReason?: string
 }
 
 export type BeginAgentTaskRequest = {
@@ -248,6 +255,7 @@ export type SaveAgentFileRequest = {
     data: Buffer
     mediaType: string
     fileName?: string
+    linkTtlSeconds?: number
 }
 
 export type ReadAgentFileRequest = {
@@ -550,7 +558,7 @@ export type SaveFlowStepFileRequest = {
 
 export type ReportAiUsageRequest = {
     billing: ActivepiecesAiBilling
-    provider: AIProviderName
+    provider: AIProviderName | BrowserProvider
     providerConfigId?: string
     modelId: string
     idempotencyKey: string

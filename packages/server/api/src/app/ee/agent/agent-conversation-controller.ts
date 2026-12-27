@@ -1,4 +1,4 @@
-import { apId, connectionTemplate, isNil, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
+import { ActivepiecesError, apId, connectionTemplate, ErrorCode, isNil, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
 import { AgentAbortReason, AgentConversation, AgentConversationStatus, AgentRunSource, AgentToolType, CreateAgentConversationRequest, ImportAgentMemoryRequest, InstructAgentMemoryRequest, MemoryImportNudgeClaimResponse, MemoryImportNudgeResponse, PrincipalType, SendAgentMessageRequest, SERVICE_KEY_SECURITY_OPENAPI, SetAgentMessageFeedbackRequest, UpdateAgentConversationRequest, UpdateAgentMemoryRequest } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
@@ -8,9 +8,12 @@ import { securityAccess } from '../../core/security/authorization/fastify-securi
 import { mcpUtils } from '../../mcp/tools/mcp-utils'
 import { agentApprovalGate } from './agent-approval-gate'
 import { agentConversationService } from './agent-conversation-service'
+import { readConversationFile } from './agent-file-utils'
 import { agentHelpers } from './agent-helpers'
 import { agentMemoryAi } from './agent-memory-ai'
 import { agentService } from './agent-service'
+import { browserAccess } from './browser/browser-access'
+import { flowStepWatcher } from './flow-step-watcher'
 import { findConnectionsForPiece } from './tools/agent-tools'
 
 const CHAT_PRINCIPALS = [PrincipalType.USER] as const
@@ -107,6 +110,7 @@ export const agentConversationController: FastifyPluginAsyncZod = async (app) =>
             messageSource: request.body.messageSource,
             pageContext: request.body.pageContext,
             agentVersion: 'draft',
+            browserAllowed: await browserAccess.isAllowed({ principal: request.principal, log }),
         })
         return reply.status(StatusCodes.OK).send({ conversationId: result.conversationId, runId: result.runId })
     })
@@ -114,13 +118,10 @@ export const agentConversationController: FastifyPluginAsyncZod = async (app) =>
     app.post('/tool-approvals/:gateId', ToolApprovalRoute, async (request, reply) => {
         request.log.info({ gate: { id: request.params.gateId }, approved: request.body.approved }, '[agentConversationController] Tool approval received')
         const gateConversationId = await agentApprovalGate.conversationIdForGate({ gateId: request.params.gateId })
-        if (!isNil(gateConversationId)) {
-            await agentConversationService(request.log).getConversationOrThrow({
-                id: gateConversationId,
-                platformId: request.principal.platform.id,
-                userId: request.principal.id,
-            })
+        if (isNil(gateConversationId)) {
+            throw new ActivepiecesError({ code: ErrorCode.ENTITY_NOT_FOUND, params: { entityId: request.params.gateId, entityType: 'AgentApprovalGate' } })
         }
+        await flowStepWatcher(request.log).conversationForViewerOrThrow({ conversationId: gateConversationId, principal: request.principal })
         await agentApprovalGate.resolveGate({
             gateId: request.params.gateId,
             approved: request.body.approved,
@@ -153,6 +154,26 @@ export const agentConversationController: FastifyPluginAsyncZod = async (app) =>
         const conversation = await agentConversationService(request.log).getConversationOrThrow({ id: conversationId, platformId, userId })
         const gate = await agentApprovalGate.getActiveGate({ conversationId, activeRunId: conversation.activeRunId ?? null })
         return reply.status(StatusCodes.OK).send(gate)
+    })
+
+    app.get('/conversations/:id/pending-gates/:gateId/screenshot', GetGateScreenshotRoute, async (request, reply) => {
+        const conversationId = request.params.id
+        const platformId = request.principal.platform.id
+        const userId = request.principal.id
+        await browserAccess.assertAllowed({ principal: request.principal, log: request.log })
+        await agentConversationService(request.log).getConversationOrThrow({ id: conversationId, platformId, userId })
+        const gate = (await agentApprovalGate.getPendingGates({ conversationId })).find((pending) => pending.gateId === request.params.gateId)
+        const fileId = gate?.toolInput['screenshotFileId']
+        if (typeof fileId !== 'string') {
+            throw new ActivepiecesError({ code: ErrorCode.ENTITY_NOT_FOUND, params: { entityType: 'gate_screenshot', entityId: request.params.gateId } })
+        }
+        const projects = await agentHelpers.getUserProjects({ platformId, userId, log: request.log })
+        const file = await readConversationFile({ platformId, conversationId, userId, accessibleProjectIds: projects.map((project) => project.id), fileId, log: request.log })
+        return reply
+            .header('content-type', 'image/png')
+            .header('cache-control', 'no-store')
+            .header('x-content-type-options', 'nosniff')
+            .send(file.data)
     })
 
     app.get('/conversations/:id/connections', GetPickerConnectionsRoute, async (request, reply) => {
@@ -397,6 +418,17 @@ const GetPendingGateRoute = {
         tags: ['agent'],
         security: [SERVICE_KEY_SECURITY_OPENAPI],
         params: CONVERSATION_PARAMS,
+    },
+}
+
+const GetGateScreenshotRoute = {
+    config: {
+        security: securityAccess.publicPlatform(CHAT_PRINCIPALS),
+    },
+    schema: {
+        tags: ['agent'],
+        security: [SERVICE_KEY_SECURITY_OPENAPI],
+        params: z.object({ id: z.string(), gateId: z.string() }),
     },
 }
 

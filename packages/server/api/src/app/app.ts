@@ -42,6 +42,7 @@ import { agentEvalModule } from './ee/agent/agent-eval-controller'
 import { agentHelpers } from './ee/agent/agent-helpers'
 import { assertAgentsResolveInProject } from './ee/agent/agent-service'
 import { agentModule } from './ee/agent/agent.module'
+import { browserSessionJobs } from './ee/agent/browser/browser-session-jobs'
 import { agentMcpTools } from './ee/agent/mcp/agent-mcp-tools'
 import { alertsModule } from './ee/alerts/alerts-module'
 import { apiKeyModule } from './ee/api-keys/api-key-module'
@@ -428,6 +429,7 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
             publishHooksFactory.set(eeFlowPublishHook)
             billingProvider.set(autumnBillingProvider)
             await aiUsageJobs.register(app.log)
+            await browserSessionJobs.register(app.log)
             await app.register(aiUsageModule)
             resumePageHooks.set((log) => ({
                 getTheme: (params) => appearanceHelper.getTheme({ ...params, log }),
@@ -485,6 +487,7 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
             publishHooksFactory.set(eeFlowPublishHook)
             billingProvider.set(autumnBillingProvider)
             await aiUsageJobs.register(app.log)
+            await browserSessionJobs.register(app.log)
             await app.register(aiUsageModule)
             resumePageHooks.set((log) => ({
                 getTheme: (params) => appearanceHelper.getTheme({ ...params, log }),

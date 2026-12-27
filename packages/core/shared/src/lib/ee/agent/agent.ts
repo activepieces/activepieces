@@ -1,9 +1,10 @@
-import { AgentOutputField, AgentTool } from '@activepieces/core-execution'
+import { AgentBrowserApproval, AgentBrowserPolicy, AgentOutputField, AgentTool, browserSessionUtils } from '@activepieces/core-execution'
 import { AgentToolType } from '@activepieces/core-piece-types'
 import { AIProviderName, ApId, BaseModelSchema, Nullable, OptionalArrayFromQuery } from '@activepieces/core-utils'
 import { z } from 'zod'
 import { formErrors } from '../../form-errors'
 import { ColorName } from '../../management/project/project'
+import { BrowserIdleTimeoutMinutes, BrowserMaxDurationMinutes } from './browser-connection'
 
 const MAX_AGENT_TEXT_LENGTH = 51_200
 const MAX_AGENT_TOOLS = 100
@@ -48,6 +49,38 @@ enum AgentIcon {
     ZAP = 'zap',
 }
 
+const AGENT_BROWSER_LIMITS = {
+    allowedSitesMax: 20,
+    siteMaxLength: 253,
+    startUrlMaxLength: 2_048,
+    handOffWaitMinutes: { min: 1, max: 15, default: 10 },
+} as const
+
+const AgentBrowserConfig = z.object({
+    enabled: z.boolean(),
+    allowedSites: z.array(
+        z.string().trim().toLowerCase().max(AGENT_BROWSER_LIMITS.siteMaxLength, formErrors.browserInvalidSite).refine(isBareHost, formErrors.browserInvalidSite),
+    ).max(AGENT_BROWSER_LIMITS.allowedSitesMax, formErrors.browserTooManySites).default([]),
+    approval: z.enum(AgentBrowserApproval).default(AgentBrowserApproval.BEFORE_SUBMIT),
+    handOff: z.object({
+        allowed: z.boolean(),
+        waitMinutes: z.number({ error: formErrors.browserHandOffWaitRange })
+            .int(formErrors.browserHandOffWaitRange)
+            .min(AGENT_BROWSER_LIMITS.handOffWaitMinutes.min, formErrors.browserHandOffWaitRange)
+            .max(AGENT_BROWSER_LIMITS.handOffWaitMinutes.max, formErrors.browserHandOffWaitRange),
+    }).default({ allowed: true, waitMinutes: AGENT_BROWSER_LIMITS.handOffWaitMinutes.default }),
+    startUrl: z.string().trim().max(AGENT_BROWSER_LIMITS.startUrlMaxLength, formErrors.browserStartUrlInvalid).refine(isHttpUrl, formErrors.browserStartUrlInvalid).nullable().default(null),
+    idleTimeoutMinutes: BrowserIdleTimeoutMinutes.nullable().default(null),
+    maxDurationMinutes: BrowserMaxDurationMinutes.nullable().default(null),
+}).superRefine((config, ctx) => {
+    if (config.idleTimeoutMinutes !== null && config.maxDurationMinutes !== null && config.idleTimeoutMinutes > config.maxDurationMinutes) {
+        ctx.addIssue({ code: 'custom', message: formErrors.browserIdleExceedsMax, path: ['idleTimeoutMinutes'] })
+    }
+    if (config.startUrl !== null && config.allowedSites.length > 0 && isHttpUrl(config.startUrl) && !browserSessionUtils.isHostAllowed({ url: config.startUrl, allowedDomains: config.allowedSites })) {
+        ctx.addIssue({ code: 'custom', message: formErrors.browserStartUrlNotAllowed, path: ['startUrl'] })
+    }
+})
+
 const AgentConfig = z.object({
     instructions: z.string().max(MAX_AGENT_TEXT_LENGTH),
     provider: Nullable(z.enum(AIProviderName)),
@@ -57,6 +90,7 @@ const AgentConfig = z.object({
     maxSteps: z.number().int().positive().max(MAX_AGENT_STEP_BUDGET).default(DEFAULT_AGENT_MAX_STEPS),
     tools: z.array(AgentTool).max(MAX_AGENT_TOOLS).default([]),
     structuredOutput: z.array(AgentOutputField).max(MAX_AGENT_OUTPUT_FIELDS).default([]),
+    browser: z.union([z.boolean(), AgentBrowserConfig]).optional(),
 }).superRefine((config, ctx) => {
     if (JSON.stringify(config).length > MAX_AGENT_CONFIG_BYTES) {
         ctx.addIssue({ code: 'custom', message: formErrors.agentConfigTooLarge })
@@ -166,7 +200,70 @@ const agentUtils = {
     isPublishable: (config: AgentConfig): boolean => (config.instructions ?? '').trim().length > 0,
 }
 
+function toConfig(browser: BrowserSetting): BrowserConfig {
+    if (typeof browser === 'object') {
+        return browser
+    }
+    return AgentBrowserConfig.parse({ enabled: browser === true })
+}
+
+function resolve(browser: BrowserSetting): BrowserConfig | null {
+    const config = toConfig(browser)
+    return config.enabled ? config : null
+}
+
+function policyOf(config: BrowserConfig): AgentBrowserPolicy {
+    return {
+        approval: config.approval,
+        handOff: config.handOff,
+        startUrl: config.startUrl,
+        idleTimeoutMinutes: config.idleTimeoutMinutes,
+        maxDurationMinutes: config.maxDurationMinutes,
+    }
+}
+
+function intersectSites({ agentSites, stepSites }: { agentSites: readonly string[], stepSites: readonly string[] }): string[] | null {
+    if (agentSites.length === 0 || stepSites.length === 0) {
+        return [...agentSites, ...stepSites]
+    }
+    const shared = agentSites.flatMap((agentSite) => stepSites.flatMap((stepSite) => {
+        if (hostCovers({ parent: agentSite, child: stepSite })) {
+            return [stepSite]
+        }
+        return hostCovers({ parent: stepSite, child: agentSite }) ? [agentSite] : []
+    }))
+    return shared.length === 0 ? null : [...new Set(shared)]
+}
+
+function hostCovers({ parent, child }: { parent: string, child: string }): boolean {
+    return child === parent || child.endsWith(`.${parent}`)
+}
+
+function isBareHost(site: string): boolean {
+    return browserSessionUtils.normalizeAllowedSites({ sites: [site] })[0] === site
+}
+
+function isHttpUrl(value: string): boolean {
+    try {
+        const url = new URL(value)
+        return (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname.length > 0
+    }
+    catch {
+        return false
+    }
+}
+
+const agentBrowserUtils = {
+    resolve,
+    toConfig,
+    policyOf,
+    intersectSites,
+}
+
 export {
+    AGENT_BROWSER_LIMITS,
+    AgentBrowserConfig,
+    agentBrowserUtils,
     AgentListSort,
     AgentMoveLoss,
     AgentMoveLossKind,
@@ -207,6 +304,9 @@ export type AgentUsage = z.infer<typeof AgentUsage>
 export type AgentWithUsage = z.infer<typeof AgentWithUsage>
 export type GetAgentRequest = z.infer<typeof GetAgentRequest>
 export type AgentConfig = z.infer<typeof AgentConfig>
+export type AgentBrowserConfig = BrowserConfig
+type BrowserConfig = z.infer<typeof AgentBrowserConfig>
+type BrowserSetting = z.infer<typeof AgentConfig>['browser']
 export type CreateAgentRequest = z.infer<typeof CreateAgentRequest>
 export type AgentMoveLoss = z.infer<typeof AgentMoveLoss>
 export type AgentMovePreview = z.infer<typeof AgentMovePreview>

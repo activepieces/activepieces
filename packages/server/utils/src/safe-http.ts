@@ -45,9 +45,9 @@ function attachSsrfErrorInterceptor(instance: AxiosInstance): AxiosInstance {
     return instance
 }
 
-function createAxios(config?: AxiosRequestConfig, { httpsAgentOptions }: SafeAxiosOptions = {}): AxiosInstance {
+function createAxios(config?: AxiosRequestConfig, { httpsAgentOptions, ignoreAllowList = false }: SafeAxiosOptions = {}): AxiosInstance {
     const { httpAgent, httpsAgent } = buildAgents({
-        allowList: parseAllowListFromEnv(),
+        allowList: ignoreAllowList ? [] : parseAllowListFromEnv(),
         httpsAgentOptions,
     })
     return attachSsrfErrorInterceptor(axios.create({
@@ -134,6 +134,7 @@ function errorCodeOf(error: Error): string {
 
 let lazyDefaultAxios: AxiosInstance | undefined
 let lazyRetryingAxios: AxiosInstance | undefined
+let lazyStrictAxios: AxiosInstance | undefined
 
 const SSRF_FILTER_MESSAGE_REGEX = /(DNS lookup .* not allowed|IP .* is not allowed)/i
 const SSRF_REMEDIATION_HINT = 'the target is blocked by the SSRF filter. If it is a trusted internal host (e.g. a self-hosted Vault, Conjur, or OAuth2 provider), add its IP or CIDR to the AP_SSRF_ALLOW_LIST environment variable (comma-separated) and restart the server.'
@@ -154,6 +155,10 @@ export const safeHttp = {
     get retryingAxios(): AxiosInstance {
         lazyRetryingAxios ??= createRetryingAxios()
         return lazyRetryingAxios
+    },
+    get strictAxios(): AxiosInstance {
+        lazyStrictAxios ??= createAxios(undefined, { ignoreAllowList: true })
+        return lazyStrictAxios
     },
 }
 
@@ -192,6 +197,7 @@ type ToPostFailureParams = {
 
 export type SafeAxiosOptions = {
     httpsAgentOptions?: https.AgentOptions
+    ignoreAllowList?: boolean
 }
 
 type BuildAgentsParams = {

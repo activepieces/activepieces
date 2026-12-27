@@ -46,6 +46,8 @@ import {
   AiToolProviderInfo,
 } from '../../ai-capabilities/catalog';
 
+import { BrowserAutomationSection } from './browser-automation-card';
+
 export function CapabilitiesTab() {
   const {
     data: configs,
@@ -107,6 +109,7 @@ export function CapabilitiesTab() {
           </AdminSection>
         ))
       )}
+      <BrowserAutomationSection />
     </>
   );
 }

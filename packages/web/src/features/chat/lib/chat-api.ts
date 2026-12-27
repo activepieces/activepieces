@@ -112,10 +112,13 @@ async function approveToolCall({
   approved: boolean;
   payload?: Record<string, unknown>;
 }): Promise<void> {
-  return api.post<void>(`/v1/agents/tool-approvals/${gateId}`, {
-    approved,
-    payload,
-  });
+  return api.post<void>(
+    `/v1/agents/tool-approvals/${encodeURIComponent(gateId)}`,
+    {
+      approved,
+      payload,
+    },
+  );
 }
 
 async function cancelConversation(conversationId: string): Promise<void> {

@@ -6,6 +6,7 @@ import { embed, LanguageModel } from 'ai'
 import { FastifyBaseLogger } from 'fastify'
 import { agentApprovalGate } from '.././agent-approval-gate'
 import { agentHelpers } from '.././agent-helpers'
+import { flowStepWatcher } from '.././flow-step-watcher'
 import { executeCrossProjectTool } from '.././tools/agent-tools'
 import { pieceToolRunner } from '.././tools/piece-tool-runner'
 import { aiModelCandidates } from '../../../ai/ai-model-candidates'
@@ -163,7 +164,10 @@ export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
     },
 
     async executeAgentTool(input: ExecuteAgentToolRequest & { confineToConversationProject?: boolean }): Promise<ExecuteAgentToolResponse> {
-        if (ATTENDED_STATE_TOOLS.includes(input.toolName) && input.source === AgentRunSource.FLOW_STEP) {
+        const watchedGateTool = WATCHED_FLOW_STEP_TOOLS.includes(input.toolName)
+            && typeof input.conversationId === 'string'
+            && await flowStepWatcher(log).isWatched({ conversationId: input.conversationId, platformId: input.platformId })
+        if (ATTENDED_STATE_TOOLS.includes(input.toolName) && input.source === AgentRunSource.FLOW_STEP && !watchedGateTool) {
             log.error({ tool: { name: input.toolName }, source: input.source }, '[agentRpc#executeAgentTool] Rejected an attended-only tool for an unattended run — the worker should not have called it')
             throw new ActivepiecesError({
                 code: ErrorCode.AUTHORIZATION,
@@ -346,6 +350,7 @@ async function approvedByHuman({ toolName, toolInput, conversationId, runId }: {
 
 const APPROVED_GATE_KEY = 'approvedGateId'
 const ATTENDED_STATE_TOOLS = ['__cancel_check', '__approval_wait', '__store_pending_gate', '__store_selected_connection', '__get_selected_connection']
+const WATCHED_FLOW_STEP_TOOLS = ['__approval_wait', '__store_pending_gate']
 const SOURCE_EXTRA_TOOLS: Partial<Record<AgentRunSource, readonly string[]>> = {
     [AgentRunSource.AGENT_BUILDER]: AGENT_SURFACE_TOOLS,
     [AgentRunSource.AGENT]: AGENT_SELF_EDIT_TOOLS,

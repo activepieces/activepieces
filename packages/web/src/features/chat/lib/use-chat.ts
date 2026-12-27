@@ -16,6 +16,7 @@ import {
   SubagentActivity,
   subagentProgressId,
   SubagentProgressEvent,
+  agentGateIds,
 } from '@activepieces/shared';
 import { t } from 'i18next';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -120,6 +121,8 @@ function buildToolCallMetaFromGate(
   if (chatPartUtils.isDisplayTool(gate.toolName)) {
     return {};
   }
+  const toolCallId = agentGateIds.toolCallIdOfGate(gate.gateId);
+  const gateIdField = toolCallId === gate.gateId ? {} : { gateId: gate.gateId };
   const gateInput = gate.toolInput ?? {};
   const pieceName =
     typeof gateInput.pieceName === 'string' ? gateInput.pieceName : '';
@@ -128,7 +131,8 @@ function buildToolCallMetaFromGate(
   let actionPreview: ActionPreviewEvent | null = null;
   if (pieceName && actionName) {
     actionPreview = {
-      toolCallId: gate.gateId,
+      toolCallId,
+      ...gateIdField,
       pieceName,
       actionName,
       actionDisplayName: gate.displayName,
@@ -152,7 +156,8 @@ function buildToolCallMetaFromGate(
     };
   } else if (TOOL_GATES_WITHOUT_A_PIECE.has(gate.toolName)) {
     actionPreview = {
-      toolCallId: gate.gateId,
+      toolCallId,
+      ...gateIdField,
       pieceName: '',
       actionName: gate.toolName,
       actionDisplayName: gate.displayName,
@@ -163,7 +168,7 @@ function buildToolCallMetaFromGate(
   }
   if (!actionPreview || !canAsk(actionPreview)) return {};
   return {
-    [gate.gateId]: {
+    [toolCallId]: {
       actionPreview: gate.taskTitle
         ? { ...actionPreview, taskTitle: gate.taskTitle }
         : actionPreview,
@@ -176,7 +181,7 @@ function buildToolCallMetaFromGate(
 function buildGatePart(gate: PendingGate) {
   return {
     type: 'dynamic-tool' as const,
-    toolCallId: gate.gateId,
+    toolCallId: agentGateIds.toolCallIdOfGate(gate.gateId),
     toolName: gate.toolName,
     title: gate.displayName,
     state: 'input-available' as const,

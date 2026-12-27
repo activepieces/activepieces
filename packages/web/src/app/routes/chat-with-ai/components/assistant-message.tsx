@@ -48,6 +48,7 @@ import { ActionPreviewCard } from './action-preview-card';
 import { ActionReceiptCard } from './action-receipt-card';
 import { ThinkingBlock } from './activity-accordion';
 import { BatchProgressCard } from './batch-progress-card';
+import { BrowserRequestUserCard } from './browser-cards';
 import { CardSkeleton } from './card-skeletons';
 import { AnsweredCard } from './chat-ui/answered-card';
 import { cardMeta } from './chat-ui/card-meta';
@@ -466,6 +467,12 @@ function MessageBlocks({
             }
             return null;
           }
+          case 'browser-request-user':
+            return (
+              <div key={`browser-request-${block.toolCallId}`} className="py-2">
+                <BrowserRequestUserCard reason={block.reason} />
+              </div>
+            );
           case 'tasks':
             return (
               <SubagentGroup
@@ -756,6 +763,10 @@ function DisplayToolCard({
           isInteractive={isInteractive}
         />
       );
+    }
+    case 'ap_show_browser_connect': {
+      if (toolOutput?.['connected'] !== true) return null;
+      return <p className="text-xs text-gray-11">{t('Browser connected')}</p>;
     }
     case 'ap_show_project_picker': {
       const selectedProjectId =

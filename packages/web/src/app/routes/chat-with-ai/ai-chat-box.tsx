@@ -29,6 +29,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ModelPicker, modelPickerUtils } from '@/features/agents';
 import { aiModelHooks } from '@/features/agents/ai-model/hooks';
 import { ChatCreditsAlert } from '@/features/billing';
+import { browserQueries } from '@/features/browser/hooks/browser-hooks';
+import { browserUtils } from '@/features/browser/lib/browser-utils';
 import { useHasConversations } from '@/features/chat/lib/chat-conversations';
 import { chatDom } from '@/features/chat/lib/chat-dom';
 import { chatStoreSelectors } from '@/features/chat/lib/chat-store';
@@ -51,6 +53,11 @@ import { cn } from '@/lib/utils';
 
 import { AdminLimitStrip } from './components/admin-limit-strip';
 import { AssistantMessage } from './components/assistant-message';
+import {
+  BrowserComposerButton,
+  BrowserEndedNotice,
+  BrowserPanelHost,
+} from './components/browser-panel';
 import { ChatBottomBar } from './components/chat-bottom-bar';
 import {
   ChatEmptyState,
@@ -94,6 +101,8 @@ function ChatBoxContent({
   initialPrompt,
   agentId,
   builder,
+  browser,
+  browserTakeOver,
   onTurnEnd,
   emptyState,
   footerNote,
@@ -314,6 +323,23 @@ function ChatBoxContent({
     () => messages.findLast((m) => m.role === 'assistant'),
     [messages],
   );
+  const showsBrowser =
+    (isNil(agentId) || browser === true) && !builder && !incognito;
+  const hasBrowserActivity = useMemo(
+    () => browserUtils.hasBrowserToolPart({ messages }),
+    [messages],
+  );
+  const { data: browserStatus } = browserQueries.useSessionStatus({
+    conversationId: showsBrowser ? conversationId ?? null : null,
+    isStreaming,
+    hasBrowserActivity,
+  });
+  const browserHelpRequested =
+    lastMessage?.role === 'assistant' &&
+    chatPartUtils.findLastToolPart({
+      message: lastMessage,
+      predicate: (name) => name === 'browser_request_user',
+    }) !== null;
 
   const claimedBuildIdsByMessage = useMemo(
     () => computeClaimedBuildIds(messages),
@@ -554,6 +580,8 @@ function ChatBoxContent({
 
                 {wasCancelled && <ReplyStoppedLine />}
 
+                <BrowserEndedNotice status={browserStatus} />
+
                 {failed && (
                   <motion.div
                     className="pt-1 pb-2"
@@ -622,17 +650,22 @@ function ChatBoxContent({
             autoFocus={autoFocusComposer}
             recede={showOnboardingCard}
             modelPicker={
-              showsPicker && awaitingSavedPick ? (
-                <Skeleton className="h-8 w-24 rounded-full bg-gray-4" />
-              ) : showsPicker && !isNil(chatProjectId) ? (
-                <ModelPicker
-                  variant="pill"
-                  surface="chat"
-                  projectId={chatProjectId}
-                  value={shownChoice}
-                  onChange={pickModel}
-                />
-              ) : null
+              <>
+                {showsBrowser && (
+                  <BrowserComposerButton status={browserStatus} />
+                )}
+                {showsPicker && awaitingSavedPick ? (
+                  <Skeleton className="h-8 w-24 rounded-full bg-gray-4" />
+                ) : showsPicker && !isNil(chatProjectId) ? (
+                  <ModelPicker
+                    variant="pill"
+                    surface="chat"
+                    projectId={chatProjectId}
+                    value={shownChoice}
+                    onChange={pickModel}
+                  />
+                ) : null}
+              </>
             }
             blockedNote={sendBlock.note}
             sendBlockedReason={sendBlock.reason}
@@ -666,6 +699,17 @@ function ChatBoxContent({
           )}
         </div>
       </div>
+      {showsBrowser && (
+        <BrowserPanelHost
+          conversationId={conversationId ?? null}
+          status={browserStatus}
+          helpRequested={browserHelpRequested}
+          takeOverAllowed={browserTakeOver !== false}
+          onSend={(text) => {
+            handleSend(text).catch(() => undefined);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -780,6 +824,8 @@ type AIChatBoxProps = {
   initialPrompt?: string;
   agentId?: string;
   builder?: boolean;
+  browser?: boolean;
+  browserTakeOver?: boolean;
   onTurnEnd?: () => void;
   emptyState?: React.ReactNode;
   footerNote?: string;

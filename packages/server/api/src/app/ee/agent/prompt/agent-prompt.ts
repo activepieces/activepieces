@@ -22,6 +22,7 @@ const GUIDES: Record<string, string> = Object.fromEntries(
 
 const TASK_TEMPLATE = loadPromptTemplate('task-subagent-prompt.md')
 
+
 const SUBAGENTS_NOTE = loadPromptTemplate('chat-subagents-note.md').trim()
 const RESEARCH_NOTE = loadPromptTemplate('chat-research-note.md').trim()
 

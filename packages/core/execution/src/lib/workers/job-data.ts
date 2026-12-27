@@ -10,6 +10,7 @@ import { FlowTriggerType } from '../flows/triggers/trigger'
 import { AppConnectionType, AppConnectionValue, PiecePackage } from '@activepieces/core-piece-types'
 import { AgentTool } from '../agents/tools'
 import { AgentOutputField } from '../agents'
+import { AgentBrowserPolicy } from './browser-session'
 
 export const LATEST_JOB_DATA_SCHEMA_VERSION = 10
 
@@ -359,6 +360,11 @@ export const ExecuteAgentRunJobData = z.object({
     flowRunId: z.string().optional(),
     environment: z.enum(AiUsageEnvironment).optional(),
     waitpointId: z.string().optional(),
+    browser: z.boolean().optional(),
+    browserDenied: z.boolean().optional(),
+    attended: z.boolean().optional(),
+    browserAllowedDomains: z.array(z.string()).optional(),
+    browserPolicy: AgentBrowserPolicy.optional(),
     tools: z.array(AgentTool).optional(),
     flowTools: z.array(ResolvedAgentFlowTool).optional(),
     structuredOutput: z.array(AgentOutputField).optional(),

@@ -262,6 +262,15 @@ export function buildMessageBlocks({
         }
         continue;
       }
+      if (toolName === 'browser_request_user') {
+        endSegment();
+        result.push({
+          kind: 'browser-request-user',
+          toolCallId: chatPartUtils.getToolCallId(p),
+          reason: browserRequestReason(p),
+        });
+        continue;
+      }
       if (toolName === 'ap_remember') {
         const memory = (
           p.input as { memory?: string } | undefined
@@ -328,6 +337,11 @@ export function buildMessageBlocks({
     sources,
     approvalShowingId,
   };
+}
+
+function browserRequestReason(part: AnyToolPart): string {
+  const input = isObject(part.input) ? part.input : {};
+  return typeof input['reason'] === 'string' ? input['reason'] : '';
 }
 
 export function findShowingApprovalId({
@@ -630,6 +644,7 @@ export type MessageBlock =
   | { kind: 'text'; text: string }
   | { kind: 'display-tool'; part: AnyToolPart }
   | { kind: 'memory-saved'; memory: string }
+  | { kind: 'browser-request-user'; toolCallId: string; reason: string }
   | {
       kind: 'batch-progress';
       data: BatchProgressData;

@@ -1,6 +1,6 @@
 import { createHash } from 'crypto'
 import { ActivepiecesAiConsumerSource, AiChargeBasis, AIProviderName, AiUsageEnvironment, AiUsageOrigin, isNil } from '@activepieces/core-utils'
-import { ReportAiUsageRequest } from '@activepieces/shared'
+import { BrowserProvider, ReportAiUsageRequest } from '@activepieces/shared'
 import { chargeFor, dollarsPerCredit } from '../ai-credits'
 import { aiCallContext } from './ai-call-context'
 import { AiUsageBlock } from './ai-usage-block'
@@ -60,8 +60,16 @@ async function usageOnlyCostsOf({ input, reported }: { input: ReportAiUsageReque
 }
 
 async function estimatedCosts(input: ReportAiUsageRequest): Promise<Omit<AiUsageCosts, 'managedCredits'>> {
-    const estimated = await aiUsagePrice.estimateUsd({ provider: input.provider, modelId: input.modelId, tokens: input })
+    const provider = input.provider
+    if (!isModelProvider(provider)) {
+        return { reportedCostUsd: 0, estimatedCostUsd: 0, unpriced: true }
+    }
+    const estimated = await aiUsagePrice.estimateUsd({ provider, modelId: input.modelId, tokens: input })
     return { reportedCostUsd: 0, estimatedCostUsd: estimated ?? 0, unpriced: isNil(estimated) }
+}
+
+function isModelProvider(provider: AIProviderName | BrowserProvider): provider is AIProviderName {
+    return MODEL_PROVIDERS.has(provider)
 }
 
 function runIdOf({ input, origin }: { input: ReportAiUsageRequest, origin: AiUsageOrigin }): string | null {
@@ -74,6 +82,7 @@ function runIdOf({ input, origin }: { input: ReportAiUsageRequest, origin: AiUsa
 }
 
 const SERIES_ID_LENGTH = 32
+const MODEL_PROVIDERS: ReadonlySet<string> = new Set(Object.values(AIProviderName))
 const PER_USER_ORIGINS = [AiUsageOrigin.CHAT, AiUsageOrigin.AGENT, AiUsageOrigin.AGENT_BUILDER]
 const RUN_COUNTING_ORIGINS = [AiUsageOrigin.FLOW_STEP, AiUsageOrigin.FLOW_AGENT_STEP]
 export const aiUsageEvent = {

@@ -1,6 +1,6 @@
 import { AGENT_STEP_TIMEOUT_MS } from '@activepieces/core-piece-types'
 import { AIProviderName, apId } from '@activepieces/core-utils'
-import { AgentIcon, AgentRunSource, AgentToolType, AgentVisibility, ColorName, DefaultProjectRole, FlowActionType, FlowTriggerType, McpAuthType, McpProtocol, PauseType, WorkerJobType } from '@activepieces/shared'
+import { AgentIcon, AgentRunSource, AgentToolType, AgentVisibility, ColorName, DefaultProjectRole, FlowActionType, FlowTriggerType, McpAuthType, McpProtocol, PauseType, RunEnvironment, WorkerJobType } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -428,6 +428,86 @@ describe('what the linked run actually sends to the worker', () => {
         expect(job.data.maxSteps).toBe(7)
         expect(job.data.tools.map((tool: { toolName: string }) => tool.toolName)).toEqual(['read_inbox'])
         expect(job.data.source).toBe(AgentRunSource.FLOW_STEP)
+    })
+
+    it('marks a browser step as watched only for a test run someone started', async () => {
+        const ctx = await context()
+        const agent = await createAgent(ctx)
+        await ctx.post(`/v1/agents/${agent.id}/publish`)
+        const watched = await flowRunNaming({ ctx, agentIds: [agent.externalId] })
+        await db.update('flow_run', watched.flowRunId, { environment: RunEnvironment.TESTING, triggeredBy: ctx.user.id })
+        const fromChat = await flowRunNaming({ ctx, agentIds: [agent.externalId] })
+        await db.update('flow_run', fromChat.flowRunId, { environment: RunEnvironment.TESTING })
+        const published = await flowRunNaming({ ctx, agentIds: [agent.externalId] })
+        const withoutBrowser = await flowRunNaming({ ctx, agentIds: [agent.externalId] })
+
+        await startRun(ctx, { agentId: agent.externalId, browser: true }, watched)
+        await startRun(ctx, { agentId: agent.externalId, browser: true }, fromChat)
+        await startRun(ctx, { agentId: agent.externalId, browser: true }, published)
+        await startRun(ctx, { agentId: agent.externalId }, withoutBrowser)
+
+        const jobs = addSpy.mock.calls.map(([call]) => call.data).filter((data) => data.jobType === WorkerJobType.EXECUTE_AGENT_RUN)
+        const jobFor = (flowRunId: string) => jobs.find((data) => data.flowRunId === flowRunId)
+        expect(jobFor(watched.flowRunId)).toMatchObject({ browser: true, attended: true })
+        expect(jobFor(fromChat.flowRunId)).toMatchObject({ browser: true, attended: false })
+        expect(jobFor(published.flowRunId)).toMatchObject({ browser: true, attended: false })
+        expect(jobFor(withoutBrowser.flowRunId)?.browser).toBeUndefined()
+        expect(jobFor(withoutBrowser.flowRunId)?.attended).toBeUndefined()
+    })
+
+    it('runs a browser step on the sites both the step and the agent allow, with the agent\'s browser settings', async () => {
+        const ctx = await context()
+        const agent = await createAgent(ctx, { browser: { enabled: true, allowedSites: ['example.com', 'partner.io'], approval: 'EVERY_ACTION', handOff: { allowed: false, waitMinutes: 4 }, startUrl: 'https://partner.io/login', idleTimeoutMinutes: 3, maxDurationMinutes: 30 } })
+        await ctx.post(`/v1/agents/${agent.id}/publish`)
+        const narrowed = await flowRunNaming({ ctx, agentIds: [agent.externalId] })
+        const agentOnly = await flowRunNaming({ ctx, agentIds: [agent.externalId] })
+        const disjoint = await flowRunNaming({ ctx, agentIds: [agent.externalId] })
+
+        await startRun(ctx, { agentId: agent.externalId, browser: true, browserAllowedSites: ['https://portal.example.com/x', 'elsewhere.org'] }, narrowed)
+        await startRun(ctx, { agentId: agent.externalId, browser: true }, agentOnly)
+        const refused = await startRun(ctx, { agentId: agent.externalId, browser: true, browserAllowedSites: ['elsewhere.org'] }, disjoint)
+
+        const jobs = addSpy.mock.calls.map(([call]) => call.data).filter((data) => data.jobType === WorkerJobType.EXECUTE_AGENT_RUN)
+        const jobFor = (flowRunId: string) => jobs.find((data) => data.flowRunId === flowRunId)
+        expect(jobFor(narrowed.flowRunId)).toMatchObject({
+            browser: true,
+            browserAllowedDomains: ['portal.example.com'],
+            browserPolicy: { approval: 'EVERY_ACTION', handOff: { allowed: false, waitMinutes: 4 }, startUrl: null, idleTimeoutMinutes: 3, maxDurationMinutes: 30 },
+        })
+        expect(jobFor(agentOnly.flowRunId)).toMatchObject({ browserAllowedDomains: ['example.com', 'partner.io'], browserPolicy: { startUrl: 'https://partner.io/login' } })
+        expect(refused.statusCode).toBe(StatusCodes.CONFLICT)
+        expect(jobFor(disjoint.flowRunId)).toBeUndefined()
+    })
+
+    it('refuses a browser step whose allowed sites are not host names instead of allowing every site', async () => {
+        const ctx = await context()
+        const agent = await createAgent(ctx, { browser: { enabled: true } })
+        await ctx.post(`/v1/agents/${agent.id}/publish`)
+        const bound = await flowRunNaming({ ctx, agentIds: [agent.externalId] })
+
+        const refused = await startRun(ctx, { agentId: agent.externalId, browser: true, browserAllowedSites: ['localhost'] }, bound)
+
+        const jobs = addSpy.mock.calls.map(([call]) => call.data).filter((data) => data.jobType === WorkerJobType.EXECUTE_AGENT_RUN)
+        expect(refused.statusCode).toBe(StatusCodes.BAD_REQUEST)
+        expect(jobs.find((data) => data.flowRunId === bound.flowRunId)).toBeUndefined()
+    })
+
+    it('gives an inline step its own browser approval, and a linked agent keeps its own', async () => {
+        const ctx = await context()
+        const inline = { provider: AIProviderName.OPENAI, modelName: 'gpt-5', tools: [], browser: true }
+        const never = await startRun(ctx, { ...inline, browserApproval: 'NEVER' })
+        const asking = await startRun(ctx, { ...inline })
+        const agent = await createAgent(ctx, { browser: { enabled: true, approval: 'BEFORE_SUBMIT' } })
+        await ctx.post(`/v1/agents/${agent.id}/publish`)
+        const bound = await flowRunNaming({ ctx, agentIds: [agent.externalId] })
+        const linked = await startRun(ctx, { agentId: agent.externalId, browser: true, browserApproval: 'NEVER' }, bound)
+        expect([never.statusCode, asking.statusCode, linked.statusCode]).toEqual([StatusCodes.OK, StatusCodes.OK, StatusCodes.OK])
+
+        const jobs = addSpy.mock.calls.map(([call]) => call.data).filter((data) => data.jobType === WorkerJobType.EXECUTE_AGENT_RUN)
+        const jobOf = (response: { json: () => { conversationId: string } }) => jobs.find((data) => data.conversationId === response.json().conversationId)
+        expect(jobOf(never)).toMatchObject({ browser: true, browserPolicy: { approval: 'NEVER', handOff: { allowed: true, waitMinutes: 10 }, startUrl: null } })
+        expect(jobOf(asking)?.browserPolicy).toBeUndefined()
+        expect(jobOf(linked)?.browserPolicy).toMatchObject({ approval: 'BEFORE_SUBMIT' })
     })
 
     it('gives each start its own job id, so a step retry is never swallowed by the queue', async () => {

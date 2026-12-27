@@ -84,7 +84,7 @@ function createSkillTools({ registry, surface, guides, loadedSkills, onSkillLoad
     onLazyCallOutcome: (outcome: LazyCallOutcome) => void
 }): ToolSet {
     const core = new Set(agentToolSkills.coreToolNames({ surface }))
-    const loadableSkills = AGENT_SKILLS.filter((skill) => skill.toolNames.some((name) => name in registry) || (skill.guideTopic !== undefined && skill.guideTopic in guides))
+    const loadableSkills = AGENT_SKILLS.filter((skill) => skill.toolNames.some((name) => name in registry) || (skill.requiresTools !== true && skill.guideTopic !== undefined && skill.guideTopic in guides))
     const [firstSkill, ...otherSkills] = loadableSkills.map((skill) => skill.name)
 
     const loadSkillTool: ToolSet = firstSkill === undefined ? {} : {

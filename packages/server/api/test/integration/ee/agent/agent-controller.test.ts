@@ -103,6 +103,28 @@ describe('agent crud', () => {
         }
     })
 
+    it('stores a partial browser setting as the full object, on create and on update', async () => {
+        const ctx = await context()
+        const full = { enabled: true, allowedSites: [], approval: 'BEFORE_SUBMIT', handOff: { allowed: true, waitMinutes: 10 }, startUrl: null, idleTimeoutMinutes: null, maxDurationMinutes: null }
+        const agent = await createAgent(ctx, { draft: { ...agentBody(ctx.project.id).draft, browser: { enabled: true } } })
+        expect(agent.draft.browser).toEqual(full)
+
+        const read = await ctx.get(`/v1/agents/${agent.id}`)
+        expect(read.json().draft.browser).toEqual(full)
+
+        const updated = await ctx.post(`/v1/agents/${agent.id}`, { draft: { ...agentBody(ctx.project.id).draft, browser: { enabled: true, approval: 'NEVER' } } })
+        expect(updated.statusCode).toBe(StatusCodes.OK)
+        const reread = await ctx.get(`/v1/agents/${agent.id}`)
+        expect(reread.json().draft.browser).toEqual({ ...full, approval: 'NEVER' })
+    })
+
+    it('keeps the legacy boolean browser setting as stored', async () => {
+        const ctx = await context()
+        const agent = await createAgent(ctx, { draft: { ...agentBody(ctx.project.id).draft, browser: true } })
+        const read = await ctx.get(`/v1/agents/${agent.id}`)
+        expect(read.json().draft.browser).toBe(true)
+    })
+
     it('keeps a model the request did name, even where a default was available', async () => {
         const ctx = await context()
         await mockAndSaveAIProvider({ platformId: ctx.platform.id, provider: AIProviderName.OPENROUTER, enabledForChat: true })

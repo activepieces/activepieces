@@ -9,6 +9,8 @@ import { httpClient, HttpMethod, AuthenticationType } from '@activepieces/pieces
 import { isNil } from '@activepieces/pieces-framework';
 import { AGENT_STEP_TEST_TIMEOUT_MS, AGENT_STEP_TIMEOUT_MS, AgentPieceProps, AgentResult, spreadIfDefined } from '@activepieces/pieces-framework';
 
+const BROWSER_APPROVAL = { beforeSubmit: 'BEFORE_SUBMIT', never: 'NEVER' } as const;
+
 const agentToolArrayItems: ArraySubProps<boolean> = {
   type: Property.ShortText({
     displayName: 'Tool Type',
@@ -63,7 +65,7 @@ export const runAgent = createAction({
   classification: 'WRITE',
   displayName: 'Run Agent',
   description: 'Let an agent use tools and work step by step until the task is done.',
-  aiMetadata: { description: 'Runs an agent that reasons over your prompt and calls the piece actions you attach to this step, iterating until the task is done. Pick it when the work needs tool use or an unknown number of steps; prefer askAi for a single prompt-in/answer-out call, or classifyText and extractStructuredData for one narrow analysis. Sub-flow, MCP and knowledge-base tools are not supported on this step. Requires a prompt and an AI Model; not idempotent, as the agent performs side effects through its tools.', idempotent: false },
+  aiMetadata: { description: 'Runs an agent that reasons over your prompt and calls the piece actions you attach to this step, iterating until the task is done. Pick it when the work needs tool use or an unknown number of steps; prefer askAi for a single prompt-in/answer-out call, or classifyText and extractStructuredData for one narrow analysis. Sub-flow, MCP and knowledge-base tools are not supported on this step. Turn on useBrowser when the task needs a website with no piece; the platform must have a browser key connected. Requires a prompt and an AI Model; not idempotent, as the agent performs side effects through its tools.', idempotent: false },
   auth: PieceAuth.None(),
   props: {
     [AgentPieceProps.AGENT_ID]: Property.ShortText({
@@ -91,6 +93,30 @@ export const runAgent = createAction({
       description: 'Maximum number of steps before the agent stops.',
       required: false,
       defaultValue: 20,
+    }),
+    useBrowser: Property.Checkbox({
+      displayName: 'Use a browser',
+      description: 'Let the agent drive a live cloud browser. Needs a platform browser key (Settings, Browser). While you test this step you can watch the browser beside the flow, take over and approve submits. In published runs no one is watching, so a submit fails unless Browser approval is set to never ask.',
+      required: false,
+      defaultValue: false,
+    }),
+    allowedSites: Property.Array({
+      displayName: 'Allowed sites',
+      description: 'With a browser, the agent can only open these sites and their subdomains, for example portal.example.com. Leave empty to allow any site.',
+      required: false,
+    }),
+    browserApproval: Property.StaticDropdown({
+      displayName: 'Browser approval',
+      description: 'Whether a person must approve each form submit in the browser. In published runs no one is watching, so pick never ask for a flow that has to submit on its own. A linked agent uses its own setting instead.',
+      required: false,
+      defaultValue: BROWSER_APPROVAL.beforeSubmit,
+      options: {
+        disabled: false,
+        options: [
+          { label: 'Ask before submitting', value: BROWSER_APPROVAL.beforeSubmit },
+          { label: 'Never ask (unattended submits allowed)', value: BROWSER_APPROVAL.never },
+        ],
+      },
     }),
     [AgentPieceProps.STRUCTURED_OUTPUT]: Property.Array({
       displayName: 'Structured Output',
@@ -140,6 +166,11 @@ export const runAgent = createAction({
         instruction: context.propsValue.prompt,
         flowRunId: context.run.id,
         waitpointId: waitpoint.id,
+        ...(context.propsValue.useBrowser ? {
+          browser: true,
+          browserAllowedSites: stringsOf(context.propsValue.allowedSites),
+          browserApproval: context.propsValue.browserApproval ?? BROWSER_APPROVAL.beforeSubmit,
+        } : {}),
         ...(agentId ? { agentId } : {
           ...modelFieldsOf(context.propsValue.aiProviderModel),
           tools: toolsWithoutResolvedAuth(context.propsValue.agentTools ?? []),
@@ -167,6 +198,10 @@ function modelFieldsOf(pick: Record<string, unknown> | undefined): Record<string
     ...spreadIfDefined('provider', stringOf(pick['provider'])),
     ...spreadIfDefined('providerConfigId', stringOf(pick['configId'])),
   };
+}
+
+function stringsOf(values: unknown[] | undefined): string[] {
+  return (values ?? []).filter((value): value is string => typeof value === 'string' && value.trim().length > 0);
 }
 
 function stringOf(value: unknown): string | undefined {

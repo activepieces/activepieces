@@ -8,10 +8,10 @@ import { redisMetadataKey, RunsMetadataUpsertData } from '../../workers/job'
 async function lookUpRun({ flowRunId, projectId }: FlowRunRef): Promise<RunInfo> {
     const queued = await distributedStore.hgetJson<RunsMetadataUpsertData>(redisMetadataKey({ projectId, runId: flowRunId }))
     if (!isNil(queued) && !isNil(queued.environment)) {
-        return { flowId: queued.flowId, environment: aiCallContext.environmentOf(queued.environment) }
+        return { flowId: queued.flowId, environment: aiCallContext.environmentOf(queued.environment), triggeredBy: queued.triggeredBy }
     }
-    const saved = await flowRunRepo().findOne({ where: { id: flowRunId, projectId }, select: { flowId: true, environment: true } })
-    return { flowId: saved?.flowId, environment: aiCallContext.environmentOf(saved?.environment) }
+    const saved = await flowRunRepo().findOne({ where: { id: flowRunId, projectId }, select: { flowId: true, environment: true, triggeredBy: true } })
+    return { flowId: saved?.flowId, environment: aiCallContext.environmentOf(saved?.environment), triggeredBy: saved?.triggeredBy ?? undefined }
 }
 
 const AP_ID_LENGTH = 21
@@ -59,4 +59,5 @@ type FlowRunRef = {
 type RunInfo = {
     flowId: string | undefined
     environment: AiUsageEnvironment
+    triggeredBy: string | undefined
 }

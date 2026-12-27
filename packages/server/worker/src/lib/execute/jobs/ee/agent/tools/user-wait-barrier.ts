@@ -1,5 +1,5 @@
 import { partition } from '@activepieces/core-utils'
-import { agentApprovalRules } from '@activepieces/shared'
+import { agentApprovalRules, BROWSER_PLATFORM_TOOLS } from '@activepieces/shared'
 import { ToolExecutionOptions, ToolSet } from 'ai'
 import { toolHasExecute } from './tool-primitives'
 
@@ -68,6 +68,7 @@ const ASKS_USER_TOOLS = new Set([
     'ap_show_connection_picker',
     'ap_show_project_picker',
     'ap_show_mcp_reconnect',
+    BROWSER_PLATFORM_TOOLS.showConnect,
 ])
 
 const GATED_TOOLS_NOT_HELD_AS_GATES = new Set(['ap_platform_write'])

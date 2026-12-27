@@ -158,6 +158,7 @@ export const selectGenericFormComponentForProperty = ({
           <FormControl>
             <Switch
               id={propertyName}
+              aria-label={property.displayName}
               checked={parseToJsonIfPossible(field.value) === true}
               disabled={disabled}
               onCheckedChange={field.onChange}

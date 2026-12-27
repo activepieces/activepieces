@@ -1,6 +1,6 @@
 import { isNil, isObject, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
 import { largeResultUtils } from '@activepieces/server-utils'
-import { ActionPreviewEvent, agentApprovalRules, agentReceiptTitle, agentToolClassification } from '@activepieces/shared'
+import { ActionPreviewEvent, agentApprovalRules, agentReceiptTitle, agentToolClassification, BROWSER_PLATFORM_TOOLS, BROWSER_REOPEN_ACTION_NAME } from '@activepieces/shared'
 import { tool, ToolExecutionOptions, ToolSet } from 'ai'
 import { z } from 'zod'
 import { executeBatchAction, MAX_BATCH_SIZE, MAX_IDENTICAL_ACTION_FAILURES } from './configured-tools'
@@ -127,6 +127,9 @@ export function createCrossProjectTools({ executeTool, eventEmitter, waitForAppr
                 needsConfirmation: z.boolean().optional().describe('Set to true for write/destructive/external actions that should be confirmed by the user before execution. Always true for: send, post, delete, create, update, forward, reply actions.'),
             }),
             execute: async (toolInput, options) => {
+                if (RESERVED_ACTION_NAMES.includes(toolInput.actionName)) {
+                    return { content: [{ type: 'text', text: `"${toolInput.actionName}" is not a piece action. Use the browser tools for the browser.` }] }
+                }
                 const isBatch = toolInput.items && toolInput.items.length > 0
                 const connectionBreaker = await connectionBreakerFor({ pieceName: toolInput.pieceName, actionName: toolInput.actionName, inputs: isBatch ? toolInput.items! : [toolInput.input ?? {}] })
                 if (connectionBreaker) {
@@ -357,6 +360,7 @@ function hasAuthInput(input: Record<string, unknown>): boolean {
 
 const MAX_MISSING_CONNECTION_FAILURES = 2
 const MAX_PREVIEW_SAMPLES = 50
+const RESERVED_ACTION_NAMES: readonly string[] = [BROWSER_PLATFORM_TOOLS.requestApproval, BROWSER_REOPEN_ACTION_NAME]
 
 export type ProgressGuard = ReturnType<typeof createProgressGuard>
 

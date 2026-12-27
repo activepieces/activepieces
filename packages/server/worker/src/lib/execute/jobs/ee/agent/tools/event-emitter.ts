@@ -1,5 +1,5 @@
 import { isNil, tryCatch } from '@activepieces/core-utils'
-import { ActionPreviewEvent, ActionReceiptEvent, AgentEventType, BuildPlanEvent, FileProducedEvent, ImageGeneratedEvent, SendAgentEventRequest, SubagentProgressEvent, ToolProgressEvent } from '@activepieces/shared'
+import { ActionPreviewEvent, ActionReceiptEvent, AgentEventType, BuildPlanEvent, FileProducedEvent, ImageGeneratedEvent, SendAgentEventRequest, SubagentProgressEvent, ToolProgressEvent, UntrustedContentEvent } from '@activepieces/shared'
 import { taskContext } from './task-context'
 import { AgentEventEmitter } from './tool-primitives'
 
@@ -64,6 +64,12 @@ export function createEventEmitter({ sendEvent, userId, conversationId, log }: {
         emitSubagentProgress(data: SubagentProgressEvent): void {
             sendWithRetry({
                 event: { type: AgentEventType.SUBAGENT_PROGRESS, data },
+                maxAttempts: 2,
+            }).catch(() => undefined)
+        },
+        emitUntrustedContent(data: UntrustedContentEvent): void {
+            sendWithRetry({
+                event: { type: AgentEventType.UNTRUSTED_CONTENT, data },
                 maxAttempts: 2,
             }).catch(() => undefined)
         },

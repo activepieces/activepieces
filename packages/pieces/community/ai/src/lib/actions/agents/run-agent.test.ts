@@ -51,3 +51,17 @@ describe('the model a Run Agent step sends', () => {
     expect(body).not.toHaveProperty('modelName');
   });
 });
+
+describe('the browser a Run Agent step asks for', () => {
+  it('asks before submitting unless the step says never', async () => {
+    expect(await bodyFor({ useBrowser: true })).toMatchObject({ browser: true, browserApproval: 'BEFORE_SUBMIT' });
+    sendRequest.mockClear();
+    expect(await bodyFor({ useBrowser: true, browserApproval: 'NEVER' })).toMatchObject({ browser: true, browserApproval: 'NEVER' });
+  });
+
+  it('sends no browser fields when the step has no browser', async () => {
+    const body = await bodyFor({ browserApproval: 'NEVER' });
+    expect(body).not.toHaveProperty('browser');
+    expect(body).not.toHaveProperty('browserApproval');
+  });
+});

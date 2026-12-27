@@ -107,6 +107,14 @@ export const agentService = (log: FastifyBaseLogger) => ({
         return agent
     },
 
+    async getOneInProjectOrThrow({ id, projectId }: { id: string, projectId: string }): Promise<Agent> {
+        const agent = await agentRepo().findOneBy({ id, projectId })
+        if (isNil(agent)) {
+            throw agentNotFound(id)
+        }
+        return agent
+    },
+
     async getOneOrThrowByPlatform({ id, platformId, userId }: GetByPlatformParams): Promise<Agent> {
         const readableProjectIds = (await resolveReadableProjects({ platformId, userId, log })).map((project) => project.id)
         if (readableProjectIds.length === 0) {

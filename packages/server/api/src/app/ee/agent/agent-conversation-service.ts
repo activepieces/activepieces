@@ -1,5 +1,5 @@
 import { ActivepiecesError, apId, ErrorCode, isNil, sanitizeObjectForPostgresql, SeekPage, spreadIfDefined, unique } from '@activepieces/core-utils'
-import { AdminPageContext, Agent, AgentAbortReason, AgentConfig, AgentConversation, AgentConversationStatus, AgentHistoryMessage, AgentPageContext, AgentRunFlowReference, AgentRunListItem, AgentRunSource, CreateAgentConversationRequest, LATEST_JOB_DATA_SCHEMA_VERSION, PersistedAgentMessage, PersistedAgentPartType, PersistedAgentRole, PLATFORM_ADMIN_PAGE_KIND, ResourcePageContext, SendAgentMessageRequest, SetAgentMessageFeedbackRequest, UpdateAgentConversationRequest, WorkerJobType } from '@activepieces/shared'
+import { AdminPageContext, Agent, AgentAbortReason, AgentBrowserConfig, AgentBrowserPolicy, agentBrowserUtils, AgentConfig, AgentConversation, AgentConversationStatus, AgentHistoryMessage, AgentPageContext, AgentRunFlowReference, AgentRunListItem, AgentRunSource, CreateAgentConversationRequest, LATEST_JOB_DATA_SCHEMA_VERSION, PersistedAgentMessage, PersistedAgentPartType, PersistedAgentRole, PLATFORM_ADMIN_PAGE_KIND, ResourcePageContext, SendAgentMessageRequest, SetAgentMessageFeedbackRequest, UpdateAgentConversationRequest, WorkerJobType } from '@activepieces/shared'
 import { ModelMessage } from 'ai'
 import { FastifyBaseLogger } from 'fastify'
 import { EntityManager, In } from 'typeorm'
@@ -19,6 +19,8 @@ import { AgentEntity } from './agent-entity'
 import { agentHelpers, EVAL_CONVERSATION_ID_PREFIX, isEvalConversationId } from './agent-helpers'
 import { agentModelTier } from './agent-model-tier'
 import { agentService } from './agent-service'
+import { browserConnectionService } from './browser/browser-connection-service'
+import { browserSessionService } from './browser/browser-session-service'
 import { agentHistory } from './history/agent-history'
 import { agentPrompt } from './prompt/agent-prompt'
 import { updateConversationForRun } from './rpc/rpc-shared'
@@ -301,7 +303,7 @@ export const agentConversationService = (log: FastifyBaseLogger) => ({
         log.info({ conversation: { id }, messageIndex, rating: request.rating }, '[agentConversationService] Message feedback recorded')
     },
 
-    async sendMessage({ conversation, platformId, userId, content, runId, files, messageSource, pageContext, agentVersion }: SendMessageParams): Promise<{ conversationId: string, runId: string, priorMessages: number }> {
+    async sendMessage({ conversation, platformId, userId, content, runId, files, messageSource, pageContext, agentVersion, browserAllowed }: SendMessageParams): Promise<{ conversationId: string, runId: string, priorMessages: number }> {
         const conversationId = conversation.id
         await assertAgentMessageRateLimitNotExceeded({ platformId, userId, log })
         const runLog = log.child({ run: { id: runId } })
@@ -360,6 +362,9 @@ export const agentConversationService = (log: FastifyBaseLogger) => ({
             }
         }
 
+        await browserSessionService(runLog).handBackIfUserInControl({ conversationId })
+        const browserUsable = browserAllowed && await browserConnectionService(runLog).hasConnection({ platformId, userId })
+
         await jobQueue(runLog).add({
             id: apId(),
             type: JobType.ONE_TIME,
@@ -380,6 +385,8 @@ export const agentConversationService = (log: FastifyBaseLogger) => ({
                 ...pageContextFieldsForRun({ pageContext, runProjectId, log: runLog }),
                 ...(isBuilder ? { promptOverride: { system: agentPrompt.buildBuilderSystemPrompt({ agent }) } } : {}),
                 ...(carriesConfiguredTools ? agentHelpers.jobFieldsFromConfig({ config: agentConfig }) : {}),
+                ...savedAgentBrowserFields({ source: conversation.source, browser: agentBrowserUtils.resolve(agentConfig?.browser) }),
+                ...(browserUsable ? {} : { browserDenied: true }),
             },
         })
         runLog.info({ job: { type: WorkerJobType.EXECUTE_AGENT_RUN } }, '[agentConversationService] Enqueued chat agent job')
@@ -460,6 +467,13 @@ async function assertAgentMessageRateLimitNotExceeded({ platformId, userId, log 
             params: { limit: CHAT_MESSAGES_PER_WINDOW, windowSeconds: CHAT_MESSAGE_RATE_WINDOW_SECONDS },
         })
     }
+}
+
+function savedAgentBrowserFields({ source, browser }: { source: AgentRunSource, browser: AgentBrowserConfig | null }): { browser?: true, browserAllowedDomains?: string[], browserPolicy?: AgentBrowserPolicy } {
+    if (source !== AgentRunSource.AGENT || isNil(browser)) {
+        return {}
+    }
+    return { browser: true, browserAllowedDomains: browser.allowedSites, browserPolicy: agentBrowserUtils.policyOf(browser) }
 }
 
 function configForVersion({ agent, agentVersion }: { agent: Agent, agentVersion: AgentVersion }): AgentConfig {
@@ -557,6 +571,7 @@ type SendMessageParams = Pick<SendAgentMessageRequest, 'content' | 'files' | 'me
     userId: string
     runId: string
     agentVersion: AgentVersion
+    browserAllowed: boolean
 }
 
 type ReadTurnParams = {

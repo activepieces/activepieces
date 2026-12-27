@@ -33,6 +33,7 @@ vi.mock('@/app/routes/chat-with-ai/lib/use-conversation-id', () => ({
 
 vi.mock('@/features/chat/lib/chat-api', () => ({
   chatApi: {
+    getConversation: vi.fn(async () => ({ projectId: null })),
     getPickerConnections: vi.fn(async () => {
       if (!server.pickerConnections) throw new Error('down');
       return server.pickerConnections;

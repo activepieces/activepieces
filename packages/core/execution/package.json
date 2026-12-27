@@ -1,6 +1,6 @@
 {
   "name": "@activepieces/core-execution",
-  "version": "0.36.1",
+  "version": "0.37.0",
   "type": "commonjs",
   "main": "./dist/src/index.js",
   "scripts": {
@@ -14,6 +14,7 @@
     "dayjs": "1.11.9",
     "semver": "7.6.0",
     "socket.io-client": "4.8.1",
+    "tldts": "6.1.86",
     "tslib": "2.6.2",
     "zod": "4.3.6"
   },

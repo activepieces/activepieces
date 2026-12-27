@@ -80,6 +80,8 @@ describe('agentApprovalRules.toolsThatMayAsk', () => {
             'ap_send_email',
             'ap_test_flow',
             'ap_update_agent',
+            'browser_reopen',
+            'browser_request_approval',
         ])
     })
 })

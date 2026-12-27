@@ -52,6 +52,8 @@ const AGENT_APPROVAL_RULES: Readonly<Record<string, AgentApprovalRule>> = {
     ap_execute_action: 'byActionClassification',
     ap_test_flow: 'whenFlowHasWriteSteps',
     ap_send_email: 'whenExternalRecipient',
+    browser_request_approval: 'always',
+    browser_reopen: 'always',
 }
 
 export const agentApprovalRules = {

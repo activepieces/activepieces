@@ -349,6 +349,18 @@ export function createHandlers(log: FastifyBaseLogger, assignment: WorkerGroupAs
         async heartbeatAgentConversation(input) {
             return agentRpcHandlers(agentRpcLog(log, input)).heartbeatAgentConversation(input)
         },
+        async getOrCreateBrowserSession(input) {
+            return agentRpcHandlers(agentRpcLog(log, input)).getOrCreateBrowserSession(input)
+        },
+        async getBrowserSessionStatus(input) {
+            return agentRpcHandlers(agentRpcLog(log, input)).getBrowserSessionStatus(input)
+        },
+        async touchBrowserSession(input) {
+            return agentRpcHandlers(agentRpcLog(log, input)).touchBrowserSession(input)
+        },
+        async closeBrowserSession(input) {
+            return agentRpcHandlers(agentRpcLog(log, input)).closeBrowserSession(input)
+        },
         async agentCreditsLeft(input) {
             return agentRpcHandlers(agentRpcLog(log, input)).agentCreditsLeft(input)
         },

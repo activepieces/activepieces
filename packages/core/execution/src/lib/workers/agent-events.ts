@@ -12,6 +12,7 @@ export enum AgentEventType {
     FILE = 'FILE',
     BUILD_PLAN = 'BUILD_PLAN',
     SUBAGENT_PROGRESS = 'SUBAGENT_PROGRESS',
+    UNTRUSTED_CONTENT = 'UNTRUSTED_CONTENT',
 }
 
 export type ToolProgressEvent = {
@@ -29,6 +30,7 @@ export type ToolProgressEvent = {
 
 export type ActionPreviewEvent = {
     toolCallId: string
+    gateId?: string
     pieceName: string
     actionName: string
     actionDisplayName: string
@@ -135,6 +137,15 @@ export type SubagentProgressEvent = {
     data: SubagentActivity
 }
 
+export type UntrustedContentEvent = {
+    toolCallId: string
+    toolName: string
+    url: string | null
+    host: string | null
+    signals: string[]
+    excerpt: string
+}
+
 export type AgentEvent =
     | { type: AgentEventType.CHUNK, data: unknown }
     | { type: AgentEventType.FINISHED, data: { conversationId: string } }
@@ -147,3 +158,20 @@ export type AgentEvent =
     | { type: AgentEventType.FILE, data: FileProducedEvent }
     | { type: AgentEventType.BUILD_PLAN, data: BuildPlanEvent }
     | { type: AgentEventType.SUBAGENT_PROGRESS, data: SubagentProgressEvent }
+    | { type: AgentEventType.UNTRUSTED_CONTENT, data: UntrustedContentEvent }
+
+function cardGateId({ toolCallId, index }: { toolCallId: string, index: number }): string {
+    return index === 0 ? toolCallId : `${toolCallId}${GATE_CARD_SEPARATOR}${index}`
+}
+
+function toolCallIdOfGate(gateId: string): string {
+    const separator = gateId.lastIndexOf(GATE_CARD_SEPARATOR)
+    return separator < 0 || !/^\d+$/.test(gateId.slice(separator + GATE_CARD_SEPARATOR.length)) ? gateId : gateId.slice(0, separator)
+}
+
+const GATE_CARD_SEPARATOR = '#card-'
+
+export const agentGateIds = {
+    cardGateId,
+    toolCallIdOfGate,
+}
