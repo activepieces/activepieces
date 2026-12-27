@@ -83,7 +83,7 @@ export function TableV2FieldMenu({ field, onClose }: TableV2FieldMenuProps) {
   );
   const isAtSortLimit =
     isNil(fieldSortKey) && sort.length >= TABLE_V2_SORT_LIMITS.maxKeys;
-  const directionLabels = tableV2FieldType.sortDirectionLabels(field.type);
+  const directionLabels = tableV2FieldType.findSortDirectionLabels(field.type);
   const fieldIndex = fields.findIndex((other) => other.id === field.id);
 
   function saveName(name: string) {
