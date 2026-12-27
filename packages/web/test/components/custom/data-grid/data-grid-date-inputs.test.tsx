@@ -56,6 +56,19 @@ describe('DateTimeTextInputs', () => {
     expect(readSavedValue()).toBe(new Date(2026, 11, 28, 21, 45).toISOString());
   });
 
+  it('leaves a stored date alone when its text is not changed, even if it cannot be typed', () => {
+    const initial = new Date(800, 0, 1, 9, 30);
+    render(<EditableDateTime initial={initial} />);
+    const dateInput = screen.getByLabelText('Date');
+
+    expect(readInputValue(dateInput)).toBe('1/1/800');
+
+    fireEvent.blur(dateInput);
+
+    expect(readAriaInvalid(dateInput)).toBeNull();
+    expect(readSavedValue()).toBe(initial.toISOString());
+  });
+
   it('marks text it cannot read as invalid, and clears the mark when the value changes', () => {
     render(<EditableDateTime initial={new Date(2026, 11, 28, 9, 30)} />);
     const dateInput = screen.getByLabelText('Date');

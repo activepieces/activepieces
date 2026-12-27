@@ -75,6 +75,11 @@ describe('parseNumberText', () => {
     { language: 'fr', text: '1 234,5', parsed: 1234.5 },
     { language: 'fr', text: '1\u202f234,5', parsed: 1234.5 },
     { language: 'fr', text: '0.25', parsed: 0.25 },
+    { language: 'fr', text: '1 500', parsed: 1500 },
+    { language: 'fr', text: '1 5', parsed: undefined },
+    { language: 'fr', text: '- 5', parsed: undefined },
+    { language: 'ja', text: '１２。５', parsed: 12.5 },
+    { language: 'ja', text: 'ー５', parsed: -5 },
   ])('reads "$text" in $language as $parsed', ({ language, text, parsed }) => {
     i18next.language = language;
 
@@ -152,6 +157,17 @@ describe('formatNumberForEditing', () => {
       expect(dataGridCellValues.formatNumberForEditing(value)).toBe(text);
     },
   );
+
+  it('writes the exponent with a letter, so the text can be typed and deleted one character at a time', () => {
+    i18next.language = ARABIC_WITH_ARABIC_INDIC_DIGITS;
+
+    const text = dataGridCellValues.formatNumberForEditing(1.5e-25);
+
+    expect(text).toBe('١٫٥E-٢٥');
+    for (let end = 1; end <= text.length; end++) {
+      expect(dataGridCellValues.getIsNumberText(text.slice(0, end))).toBe(true);
+    }
+  });
 
   it.each(['ar', ARABIC_WITH_ARABIC_INDIC_DIGITS])(
     'writes no direction marks in %s',
