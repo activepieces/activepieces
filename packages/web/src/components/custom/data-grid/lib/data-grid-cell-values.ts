@@ -187,6 +187,13 @@ function getNumberEditStartText({
 function parseNumberText(text: string): number | null | undefined {
   const canonicalText = toCanonicalNumberText(text);
   if (canonicalText === '') return null;
+  return (
+    readCanonicalNumber(canonicalText) ??
+    readCanonicalNumber(readLoneGroupSeparatorAsDecimalPoint(canonicalText))
+  );
+}
+
+function readCanonicalNumber(canonicalText: string): number | undefined {
   const match = NUMBER_TEXT_PATTERN.exec(canonicalText);
   if (!match) return undefined;
   const [, sign = '', integerPart = '', fractionPart, exponent] = match;
@@ -204,20 +211,47 @@ function parseNumberText(text: string): number | null | undefined {
   return Number.isFinite(num) ? num : undefined;
 }
 
+function readLoneGroupSeparatorAsDecimalPoint(canonicalText: string): string {
+  const hasLoneGroupSeparator =
+    !canonicalText.includes('.') && canonicalText.split('_').length === 2;
+  return hasLoneGroupSeparator
+    ? canonicalText.replace('_', '.')
+    : canonicalText;
+}
+
 function toCanonicalNumberText(text: string): string {
-  const { groupSeparator, decimalSeparators } = getNumberSeparators();
+  const { groupSeparator, decimalSeparators, exponentSeparator } =
+    getNumberSeparators();
   return Array.from(
     formatUtils
-      .toAsciiDigits(text.normalize('NFKC'))
-      .replace(BIDI_MARKS, '')
+      .toAsciiDigits(
+        foldNumberText(text)
+          .replace(BIDI_MARKS, '')
+          .replaceAll(exponentSeparator, 'E'),
+      )
       .trim(),
   )
     .map((char) => {
-      if (char === groupSeparator) return '_';
-      if (decimalSeparators.includes(char)) return '.';
+      if (char === groupSeparator || char === ARABIC_THOUSANDS_SEPARATOR) {
+        return '_';
+      }
+      if (
+        decimalSeparators.includes(char) ||
+        char === ARABIC_DECIMAL_SEPARATOR
+      ) {
+        return '.';
+      }
       return char === '_' ? '?' : char;
     })
     .join('');
+}
+
+function foldNumberText(text: string): string {
+  return text
+    .replace(/[\uff01-\uff5e]/g, (char) =>
+      String.fromCharCode(char.charCodeAt(0) - FULL_WIDTH_OFFSET),
+    )
+    .replace(/[\u00a0\u202f\u3000]/g, ' ');
 }
 
 function getNumberSeparators(): NumberSeparators {
@@ -226,15 +260,29 @@ function getNumberSeparators(): NumberSeparators {
   if (cached) {
     return cached;
   }
-  const parts = new Intl.NumberFormat(language).formatToParts(12345.6);
-  const readPart = ({ type, fallback }: { type: string; fallback: string }) =>
-    (parts.find((part) => part.type === type)?.value ?? fallback).normalize(
-      'NFKC',
-    );
-  const groupSeparator = readPart({ type: 'group', fallback: ',' });
-  const decimalSeparator = readPart({ type: 'decimal', fallback: '.' });
+  const parts = [
+    ...new Intl.NumberFormat(language).formatToParts(12345.6),
+    ...new Intl.NumberFormat(language, {
+      notation: 'scientific',
+    }).formatToParts(1.5),
+  ];
+  const groupSeparator = readNumberPart({
+    parts,
+    type: 'group',
+    fallback: ',',
+  });
+  const decimalSeparator = readNumberPart({
+    parts,
+    type: 'decimal',
+    fallback: '.',
+  });
   const separators = {
     groupSeparator,
+    exponentSeparator: readNumberPart({
+      parts,
+      type: 'exponentSeparator',
+      fallback: 'E',
+    }),
     decimalSeparators:
       decimalSeparator === '.' || groupSeparator === '.'
         ? [decimalSeparator]
@@ -244,11 +292,28 @@ function getNumberSeparators(): NumberSeparators {
   return separators;
 }
 
+function readNumberPart({
+  parts,
+  type,
+  fallback,
+}: {
+  parts: Intl.NumberFormatPart[];
+  type: Intl.NumberFormatPartTypes;
+  fallback: string;
+}): string {
+  return foldNumberText(
+    parts.find((part) => part.type === type)?.value ?? fallback,
+  ).replace(BIDI_MARKS, '');
+}
+
 const numberSeparatorsByLanguage = new Map<string, NumberSeparators>();
 const BIDI_MARKS = /[\u200e\u200f\u061c]/g;
 const PARTIAL_NUMBER_TEXT_PATTERN = /^[-+]?[\d_]*(?:\.\d*)?(?:[eE][-+]?\d*)?$/;
+const ARABIC_DECIMAL_SEPARATOR = '\u066b';
+const ARABIC_THOUSANDS_SEPARATOR = '\u066c';
+const FULL_WIDTH_OFFSET = 0xfee0;
 const NUMBER_TEXT_PATTERN =
-  /^([-+]?)(\d{1,3}(?:_\d{3})+|\d*)(?:\.(\d*))?(?:[eE]([-+]?\d+))?$/;
+  /^([-+]?)([1-9]\d{0,2}(?:_\d{3})+|\d*)(?:\.(\d*))?(?:[eE]([-+]?\d+))?$/;
 
 export const dataGridCellValues = {
   getTextCellValue,
@@ -271,5 +336,6 @@ export const dataGridCellValues = {
 
 type NumberSeparators = {
   groupSeparator: string;
+  exponentSeparator: string;
   decimalSeparators: string[];
 };

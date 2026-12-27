@@ -71,7 +71,6 @@ function parseTsv(text: string, fallbackColumnCount: number): string[][] {
     const rows: string[][] = [];
     let currentRow: string[] = [];
     let currentField = '';
-    let inQuotes = false;
     let i = 0;
     const pushRow = () => {
       currentRow.push(currentField);
@@ -85,36 +84,29 @@ function parseTsv(text: string, fallbackColumnCount: number): string[][] {
     while (i < text.length) {
       const char = text[i];
       const nextChar = text[i + 1];
+      const closingQuoteIndex =
+        char === '"' && currentField === ''
+          ? findClosingQuoteIndex({ text, openingQuoteIndex: i })
+          : -1;
 
-      if (inQuotes) {
-        if (char === '"' && nextChar === '"') {
-          currentField += '"';
-          i += 2;
-        } else if (char === '"') {
-          inQuotes = false;
-          i++;
-        } else {
-          currentField += char;
-          i++;
-        }
+      if (closingQuoteIndex !== -1) {
+        currentField = text
+          .slice(i + 1, closingQuoteIndex)
+          .replaceAll('""', '"');
+        i = closingQuoteIndex + 1;
+      } else if (char === '\t') {
+        currentRow.push(currentField);
+        currentField = '';
+        i++;
+      } else if (char === '\n') {
+        pushRow();
+        i++;
+      } else if (char === '\r' && nextChar === '\n') {
+        pushRow();
+        i += 2;
       } else {
-        if (char === '"' && currentField === '') {
-          inQuotes = true;
-          i++;
-        } else if (char === '\t') {
-          currentRow.push(currentField);
-          currentField = '';
-          i++;
-        } else if (char === '\n') {
-          pushRow();
-          i++;
-        } else if (char === '\r' && nextChar === '\n') {
-          pushRow();
-          i += 2;
-        } else {
-          currentField += char;
-          i++;
-        }
+        currentField += char;
+        i++;
       }
     }
 
@@ -186,6 +178,41 @@ function readHtmlCellText(cell: HTMLTableCellElement) {
     .replace(/[ \t\r\n]+/g, ' ')
     .trim()
     .replaceAll(HTML_LINE_BREAK_MARK, '\n');
+}
+
+function findClosingQuoteIndex({
+  text,
+  openingQuoteIndex,
+}: {
+  text: string;
+  openingQuoteIndex: number;
+}): number {
+  let index = openingQuoteIndex + 1;
+  while (index < text.length) {
+    if (text[index] !== '"') {
+      index++;
+    } else if (text[index + 1] === '"') {
+      index += 2;
+    } else {
+      return isTsvFieldEnd({ text, index: index + 1 }) ? index : -1;
+    }
+  }
+  return -1;
+}
+
+function isTsvFieldEnd({
+  text,
+  index,
+}: {
+  text: string;
+  index: number;
+}): boolean {
+  return (
+    index >= text.length ||
+    text[index] === '\t' ||
+    text[index] === '\n' ||
+    (text[index] === '\r' && text[index + 1] === '\n')
+  );
 }
 
 function toHtmlCellText(value: string) {
