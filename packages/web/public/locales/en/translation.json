@@ -4767,6 +4767,8 @@
   "Failed to paste. Please try again.": "Failed to paste. Please try again.",
   "Sort ascending": "Sort ascending",
   "Sort descending": "Sort descending",
+  "Sort first → last": "Sort first → last",
+  "Sort last → first": "Sort last → first",
   "Date and time": "Date and time",
   "Dropdown": "Dropdown",
   "Sort A → Z": "Sort A → Z",
