@@ -54,7 +54,7 @@ function reordersOptions(fieldUpdate: FieldUpdate): boolean {
 }
 
 function isSortedBy({ queryKey, fieldExternalId }: IsSortedByParams): boolean {
-  const view = SortedView.safeParse(queryKey[3]);
+  const view = SortedView.safeParse(queryKey.at(-1));
   return (
     view.success &&
     view.data.sort.some(
