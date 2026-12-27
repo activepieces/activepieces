@@ -16,4 +16,5 @@ export type HttpRequest<RequestBody extends HttpRequestBody = any> = {
   responseType?: 'arraybuffer' | 'json' | 'blob' | 'text' | 'stream';
   followRedirects?: boolean;
   redactBodyInErrors?: boolean;
+  verbatim?: boolean;
 };

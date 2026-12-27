@@ -29,17 +29,15 @@ export class FetchHttpClient extends BaseHttpClient {
   ): Promise<HttpResponse<ResponseBody>> {
     process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = '0';
 
-    const { urlWithoutQueryParams, queryParams: urlQueryParams } = this.getUrl(request);
+    const { urlWithoutQueryParams, query } = this.getUrl(request);
     const requestHeaders = this.getHeaders(request);
     const headers = isNativeFormData(request.body) ? withoutContentType(requestHeaders) : requestHeaders;
-    const queryParams = request.queryParams ?? {};
-    for (const [key, value] of Object.entries(queryParams)) {
-      urlQueryParams.append(key, value);
-    }
-    const queryString = urlQueryParams.toString();
+    const addedQuery = new URLSearchParams(Object.entries(request.queryParams ?? {})).toString();
+    const queryString = [query, addedQuery].filter((part) => part.length > 0).join('&');
     const finalUrl = queryString ? `${urlWithoutQueryParams}?${queryString}` : urlWithoutQueryParams;
 
     const responseType = request.responseType ?? 'json';
+    const verbatim = request.verbatim === true;
     const followRedirects = request.followRedirects ?? true;
     const retries = request.retries ?? 0;
 
@@ -79,16 +77,16 @@ export class FetchHttpClient extends BaseHttpClient {
     const successCeiling = followRedirects ? 300 : 400;
     if (response.status < 200 || response.status >= successCeiling) {
       // A stream response can't carry an error message usefully; read the error body as text.
-      const errorBody = await parseResponseBody(response, responseType === 'stream' ? 'text' : responseType);
-      const httpError = new HttpError(request.redactBodyInErrors === true ? REDACTED_BODY : request.body, { status: response.status, responseBody: errorBody });
+      const errorBody = await parseResponseBody({ response, responseType: responseType === 'stream' ? 'text' : responseType, verbatim });
+      const httpError = new HttpError(request.redactBodyInErrors === true ? REDACTED_BODY : request.body, { status: response.status, responseBody: errorBody, responseHeaders: toHttpHeaders({ headers: response.headers, verbatim }) });
       console.error('[HttpClient#(sanitized error message)] Request failed:', httpError);
       throw httpError;
     }
 
-    const responseBody = await parseResponseBody(response, responseType);
+    const responseBody = await parseResponseBody({ response, responseType, verbatim });
     return {
       status: response.status,
-      headers: toHttpHeaders(response.headers),
+      headers: toHttpHeaders({ headers: response.headers, verbatim }),
       body: responseBody as ResponseBody,
     };
   }
@@ -142,7 +140,7 @@ function serializeBody(
   return { body: JSON.stringify(body), extraHeaders: {}, isStream: false };
 }
 
-async function parseResponseBody(response: Response, responseType: ResponseType): Promise<unknown> {
+async function parseResponseBody({ response, responseType, verbatim }: ParseResponseBodyParams): Promise<unknown> {
   switch (responseType) {
     case 'arraybuffer':
       return Buffer.from(await response.arrayBuffer());
@@ -152,10 +150,10 @@ async function parseResponseBody(response: Response, responseType: ResponseType)
     case 'blob':
       return await response.blob();
     case 'text':
-      return await response.text();
+      return verbatim ? await readDeclaredText(response) : await response.text();
     case 'json':
     default: {
-      const text = await response.text();
+      const text = verbatim ? await readDeclaredText(response) : await response.text();
       if (text.length === 0) {
         return undefined;
       }
@@ -166,6 +164,23 @@ async function parseResponseBody(response: Response, responseType: ResponseType)
       }
     }
   }
+}
+
+async function readDeclaredText(response: Response): Promise<string> {
+  const contentType = response.headers.get('content-type');
+  const charset = /charset\s*=\s*["']?([^\s;"']+)/i.exec(String(contentType ?? ''))?.[1];
+  if (isNil(charset) || /^utf-?8$/i.test(charset)) {
+    return await response.text();
+  }
+  const bytes = await response.arrayBuffer();
+  if (/[/+]json/i.test(String(contentType)) && !/^(utf-?16|iso-2022)/i.test(charset)) {
+    const { data: utf8Text } = tryCatchSync(() => new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    if (!isNil(utf8Text)) {
+      return utf8Text;
+    }
+  }
+  const { data: text } = tryCatchSync(() => new TextDecoder(charset).decode(bytes));
+  return text ?? new TextDecoder().decode(bytes);
 }
 
 async function sendWithRetries(fn: () => Promise<Response>, retries: number): Promise<Response> {
@@ -206,12 +221,16 @@ function normalizeHeaders(headers: HttpHeaders): Record<string, string> {
   return Object.fromEntries(entriesByLowerCaseKey.values());
 }
 
-function toHttpHeaders(headers: Headers): HttpHeaders {
+function toHttpHeaders({ headers, verbatim }: { headers: Headers; verbatim: boolean }): HttpHeaders {
   const result: Record<string, string> = {};
+  const cookies: string[] = [];
   headers.forEach((value, key) => {
     result[key] = value;
+    if (key === 'set-cookie') {
+      cookies.push(value);
+    }
   });
-  return result;
+  return verbatim && cookies.length > 1 ? { ...result, 'set-cookie': cookies } : result;
 }
 
 function bufferFormDataIfSafe(body: NodeFormData): Buffer | null {
@@ -265,3 +284,9 @@ export type SendRequestOptions = {
 };
 
 export { FetchHttpClient as AxiosHttpClient };
+
+type ParseResponseBodyParams = {
+  response: Response;
+  responseType: ResponseType;
+  verbatim: boolean;
+};

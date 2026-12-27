@@ -42,7 +42,7 @@ const ArrayInput = React.memo(
     const form = useFormContext();
     const [fields, setFields] = useState<ArrayField[]>(() => {
       const formValues = form.getValues(inputName);
-      if (formValues) {
+      if (Array.isArray(formValues)) {
         return formValues.map((value: string) => ({
           id: nanoid(),
           value,

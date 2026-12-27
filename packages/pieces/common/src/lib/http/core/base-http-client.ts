@@ -24,18 +24,15 @@ export abstract class BaseHttpClient implements HttpClient {
     request: HttpRequest<RequestBody>
   ): {
     urlWithoutQueryParams: string;
-    queryParams: URLSearchParams;
+    query: string;
   } {
     const url = new URL(`${this.baseUrl}${request.url}`);
     const urlWithoutQueryParams = `${url.origin}${url.pathname}`;
-    const queryParams = new URLSearchParams();
-    // Extract query parameters
-    url.searchParams.forEach((value, key) => {
-      queryParams.append(key, value);
-    });
     return {
       urlWithoutQueryParams,
-      queryParams,
+      query: request.verbatim === true
+        ? url.search.slice(1).replace(NOT_ALLOWED_IN_QUERY, encodeURIComponent)
+        : new URLSearchParams(url.searchParams).toString(),
     };
   }
 
@@ -74,3 +71,5 @@ export abstract class BaseHttpClient implements HttpClient {
     this.authenticationConverter.convert(authentication, headers);
   }
 }
+
+const NOT_ALLOWED_IN_QUERY = /%(?![0-9a-f]{2})|[[\]{}|\\^`]/gi;
