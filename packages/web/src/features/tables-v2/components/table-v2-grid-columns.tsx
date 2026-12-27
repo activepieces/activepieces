@@ -48,26 +48,33 @@ function useColumnLayout({
     refetchOnMount: false,
     select: (fields) => fields.map(toGridField),
   });
-  const [fieldInsert, unwrappedFieldIds, fieldWidths, changeViewSettings] =
-    tablesV2UiHooks.useTableViewStateContext((state) => [
-      state.fieldInsert,
-      state.viewSettings.unwrappedFieldIds,
-      state.viewSettings.fieldWidths,
-      state.changeViewSettings,
-    ]);
+  const [
+    fieldInsert,
+    unwrappedFieldExternalIds,
+    fieldWidths,
+    changeViewSettings,
+  ] = tablesV2UiHooks.useTableViewStateContext((state) => [
+    state.fieldInsert,
+    state.viewSettings.unwrappedFieldExternalIds,
+    state.viewSettings.fieldWidths,
+    state.changeViewSettings,
+  ]);
   const { sort } = tablesV2UiHooks.useSort();
   const sorting: SortingState = useMemo(() => sort.map(toGridSort), [sort]);
-  const { hiddenFieldIds, setHiddenFieldIds } =
-    tablesV2UiHooks.useHiddenFieldIds();
+  const { hiddenFieldExternalIds, setHiddenFieldExternalIds } =
+    tablesV2UiHooks.useHiddenFieldExternalIds();
   const columnVisibility: ColumnVisibilityState = useMemo(
-    () => Object.fromEntries(hiddenFieldIds.map((fieldId) => [fieldId, false])),
-    [hiddenFieldIds],
+    () =>
+      Object.fromEntries(
+        hiddenFieldExternalIds.map((fieldId) => [fieldId, false]),
+      ),
+    [hiddenFieldExternalIds],
   );
   const columns = useMemo(() => {
     const fieldColumns = gridFields.map((field) =>
       toGridColumn({
         field,
-        wrap: !unwrappedFieldIds.includes(field.externalId),
+        wrap: !unwrappedFieldExternalIds.includes(field.externalId),
         canEditTable,
         queryClient,
         tableExternalId,
@@ -88,7 +95,7 @@ function useColumnLayout({
   }, [
     gridFields,
     fieldInsert,
-    unwrappedFieldIds,
+    unwrappedFieldExternalIds,
     canEditTable,
     queryClient,
     tableExternalId,
@@ -132,7 +139,7 @@ function useColumnLayout({
       visibilityOrUpdater,
       columnVisibility,
     );
-    setHiddenFieldIds(
+    setHiddenFieldExternalIds(
       Object.entries(nextVisibility)
         .filter(([, isVisible]) => !isVisible)
         .map(([fieldId]) => fieldId),

@@ -175,7 +175,7 @@ function useViewSortAndFilters(): ViewQueryParams {
     tableExternalId,
     sort: tableV2ViewSettings.toValidSort({
       sort: storedSort,
-      fieldIds: fields.map((field) => field.externalId),
+      fieldExternalIds: fields.map((field) => field.externalId),
     }),
     filters: tableV2Filters.toRequestFilters({ filters: viewFilters, fields }),
   };
@@ -216,14 +216,15 @@ function useSort() {
     state.viewSettings.sort,
     state.changeViewSettings,
   ]);
-  const fieldIdsKey = fields.map((field) => field.externalId).join(',');
+  const fieldExternalIdsKey = fields.map((field) => field.externalId).join(',');
   const sort = useMemo(
     () =>
       tableV2ViewSettings.toValidSort({
         sort: storedSort,
-        fieldIds: fieldIdsKey === '' ? [] : fieldIdsKey.split(','),
+        fieldExternalIds:
+          fieldExternalIdsKey === '' ? [] : fieldExternalIdsKey.split(','),
       }),
-    [storedSort, fieldIdsKey],
+    [storedSort, fieldExternalIdsKey],
   );
   return {
     sort,
