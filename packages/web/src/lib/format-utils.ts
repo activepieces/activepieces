@@ -52,6 +52,9 @@ export const formatUtils = {
   parseTime(text: string): string | null {
     return parseTimeText(text);
   },
+  toAsciiDigits(text: string): string {
+    return toAsciiDigits(text);
+  },
   formatDateTime(date: Date) {
     return getDateFormatter({
       month: 'numeric',
