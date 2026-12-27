@@ -28,7 +28,7 @@ describe('tableV2ViewSettings sort', () => {
     expect(
       tableV2ViewSettings.toValidSort({
         sort: readSettings().sort,
-        fieldIds: ['name', 'amount'],
+        fieldExternalIds: ['name', 'amount'],
       }),
     ).toEqual([
       { fieldExternalId: 'amount', order: TableV2SortOrder.DESC },
@@ -37,14 +37,14 @@ describe('tableV2ViewSettings sort', () => {
   });
 
   it('keeps one sort per Field and at most the sort key limit', () => {
-    const fieldIds = Array.from(
+    const fieldExternalIds = Array.from(
       { length: TABLE_V2_SORT_LIMITS.maxKeys + 2 },
       (_, index) => `f${index}`,
     );
     saveSettings({
       sort: [
         { fieldExternalId: 'f0', order: TableV2SortOrder.ASC },
-        ...fieldIds.map((fieldExternalId) => ({
+        ...fieldExternalIds.map((fieldExternalId) => ({
           fieldExternalId,
           order: TableV2SortOrder.DESC,
         })),
@@ -158,27 +158,27 @@ describe('tableV2ViewSettings', () => {
       findStorageKey(),
       JSON.stringify({
         filters: 'not filters',
-        hiddenFieldIds: ['notes'],
-        pinnedFieldIds: { start: ['name'] },
+        hiddenFieldExternalIds: ['notes'],
+        pinnedFieldExternalIds: { start: ['name'] },
         fieldWidths: { name: 240 },
       }),
     );
 
     expect(readSettings()).toEqual({
       ...NO_VIEW_SETTINGS,
-      hiddenFieldIds: ['notes'],
-      pinnedFieldIds: { start: ['name'], end: [] },
+      hiddenFieldExternalIds: ['notes'],
+      pinnedFieldExternalIds: { start: ['name'], end: [] },
       fieldWidths: { name: 240 },
     });
   });
 
   it('keeps all settings of a Table under one key', () => {
-    saveSettings({ hiddenFieldIds: ['notes'], fieldWidths: { name: 240 } });
+    saveSettings({ hiddenFieldExternalIds: ['notes'], fieldWidths: { name: 240 } });
 
     expect(Object.keys(localStorage)).toHaveLength(1);
     expect(readSettings()).toEqual({
       ...NO_VIEW_SETTINGS,
-      hiddenFieldIds: ['notes'],
+      hiddenFieldExternalIds: ['notes'],
       fieldWidths: { name: 240 },
     });
   });
@@ -204,8 +204,8 @@ function findStorageKey(): string {
 const NO_VIEW_SETTINGS: TableV2ViewSettings = {
   sort: [],
   filters: { simple: [], advanced: null },
-  hiddenFieldIds: [],
-  pinnedFieldIds: { start: [], end: [] },
-  unwrappedFieldIds: [],
+  hiddenFieldExternalIds: [],
+  pinnedFieldExternalIds: { start: [], end: [] },
+  unwrappedFieldExternalIds: [],
   fieldWidths: {},
 };

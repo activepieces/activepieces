@@ -193,18 +193,19 @@ const FIELDS: TableV2FieldResponse[] = [
 ];
 
 describe('tableV2Filters.updateFiltersForOptionNameChanges', () => {
-  it('renames option names and removes filters that use a removed option', () => {
-    const changes = {
-      fieldExternalId: 'status',
-      renamedOptionNames: new Map([['Open', 'New']]),
-      deletedOptionNames: new Set(['Done']),
-    };
-    const keptFilter = {
+  const changes = {
+    fieldExternalId: 'status',
+    renamedOptionNames: new Map([['Open', 'New']]),
+    deletedOptionNames: new Set(['Done']),
+  };
+
+  it('renames option names and takes deleted options out of a filter', () => {
+    const openFilter = {
       fieldExternalId: 'status',
       operator: TableV2FilterOperator.ANY_OF,
       value: ['Open'],
     };
-    const removedFilter = {
+    const openOrDoneFilter = {
       fieldExternalId: 'status',
       operator: TableV2FilterOperator.NONE_OF,
       value: ['Open', 'Done'],
@@ -213,20 +214,50 @@ describe('tableV2Filters.updateFiltersForOptionNameChanges', () => {
     expect(
       tableV2Filters.updateFiltersForOptionNameChanges({
         filters: {
-          simple: [keptFilter, removedFilter],
+          simple: [openFilter, openOrDoneFilter],
           advanced: {
             operator: TableV2FilterGroupOperator.AND,
-            items: [removedFilter, keptFilter],
+            items: [openOrDoneFilter, openFilter],
           },
         },
         changes,
       }),
     ).toEqual({
-      simple: [{ ...keptFilter, value: ['New'] }],
+      simple: [
+        { ...openFilter, value: ['New'] },
+        { ...openOrDoneFilter, value: ['New'] },
+      ],
       advanced: {
         operator: TableV2FilterGroupOperator.AND,
-        items: [{ ...keptFilter, value: ['New'] }],
+        items: [
+          { ...openOrDoneFilter, value: ['New'] },
+          { ...openFilter, value: ['New'] },
+        ],
       },
+    });
+  });
+
+  it('removes a filter when all of its options were deleted', () => {
+    const doneFilter = {
+      fieldExternalId: 'status',
+      operator: TableV2FilterOperator.ANY_OF,
+      value: ['Done'],
+    };
+
+    expect(
+      tableV2Filters.updateFiltersForOptionNameChanges({
+        filters: {
+          simple: [doneFilter],
+          advanced: {
+            operator: TableV2FilterGroupOperator.AND,
+            items: [doneFilter],
+          },
+        },
+        changes,
+      }),
+    ).toEqual({
+      simple: [],
+      advanced: { operator: TableV2FilterGroupOperator.AND, items: [] },
     });
   });
 });
