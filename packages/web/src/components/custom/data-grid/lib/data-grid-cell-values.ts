@@ -116,16 +116,30 @@ function applyTimeToDay({ day, time }: { day: Date; time: Date }): Date {
     .toDate();
 }
 
-function appendEditStartKey({
-  value,
-  editStartKey,
-}: {
-  value: string;
-  editStartKey: string | null;
-}): string {
-  const typedValue = `${value}${editStartKey ?? ''}`;
-  return Number.isNaN(Number(typedValue)) ? value : typedValue;
+function getIsNumberText(text: string): boolean {
+  return NUMBER_TEXT_PATTERN.test(text.trim());
 }
+
+function getNumberEditStartText({
+  value,
+  pendingChar,
+}: {
+  value: number | null;
+  pendingChar: string | null;
+}): string {
+  const text = String(value ?? '');
+  const typedText = `${text}${pendingChar ?? ''}`;
+  return getIsNumberText(typedText) ? typedText : text;
+}
+
+function parseNumberText(text: string): number | null | undefined {
+  const trimmed = text.trim();
+  if (trimmed === '') return null;
+  const num = Number(trimmed.replace(',', '.'));
+  return Number.isFinite(num) ? num : undefined;
+}
+
+const NUMBER_TEXT_PATTERN = /^[-+]?\d*(?:[.,]\d*)?(?:[eE][-+]?\d*)?$/;
 
 export const dataGridCellValues = {
   getTextCellValue,
@@ -140,5 +154,7 @@ export const dataGridCellValues = {
   formatDateTimeForDisplay,
   formatDateForDisplay,
   applyTimeToDay,
-  appendEditStartKey,
+  getIsNumberText,
+  getNumberEditStartText,
+  parseNumberText,
 };

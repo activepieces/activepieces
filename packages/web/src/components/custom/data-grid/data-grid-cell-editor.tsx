@@ -218,20 +218,34 @@ const pinnedEditorRects = new WeakMap<object, DOMRect>();
 interface UseCellDraftOptions<TValue> {
   key: unknown;
   fallback: TValue;
+  editStartValue?: TValue;
   enabled?: boolean;
 }
 
 function useCellDraft<TValue>({
   key,
   fallback,
+  editStartValue,
   enabled = true,
 }: UseCellDraftOptions<TValue>) {
   const [draft, setDraft] = React.useState<{
     key: unknown;
     value: TValue;
   } | null>(null);
-  const value =
-    enabled && draft !== null && draft.key === key ? draft.value : fallback;
+
+  React.useEffect(() => {
+    if (!enabled) {
+      setDraft(null);
+    }
+  }, [enabled]);
+
+  const value = getDraftValue({
+    draft,
+    key,
+    fallback,
+    editStartValue,
+    enabled,
+  });
 
   const setDraftValue = React.useCallback(
     (newValue: TValue) => setDraft({ key, value: newValue }),
@@ -241,6 +255,28 @@ function useCellDraft<TValue>({
   const clearDraft = React.useCallback(() => setDraft(null), []);
 
   return { value, setDraftValue, clearDraft };
+}
+
+function getDraftValue<TValue>({
+  draft,
+  key,
+  fallback,
+  editStartValue,
+  enabled,
+}: {
+  draft: { key: unknown; value: TValue } | null;
+  key: unknown;
+  fallback: TValue;
+  editStartValue: TValue | undefined;
+  enabled: boolean;
+}): TValue {
+  if (!enabled) {
+    return fallback;
+  }
+  if (draft === null) {
+    return editStartValue ?? fallback;
+  }
+  return draft.key === key ? draft.value : fallback;
 }
 
 function useCellEditorDismiss(
