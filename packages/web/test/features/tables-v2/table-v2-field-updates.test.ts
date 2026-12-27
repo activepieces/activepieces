@@ -96,6 +96,52 @@ describe('tableV2FieldUpdates.buildUndoFieldUpdateRequest', () => {
   });
 });
 
+describe('tableV2FieldUpdates.applyFieldUpdateRequest', () => {
+  it('keeps an option color the request leaves out', () => {
+    const field = tableV2FieldUpdates.applyFieldUpdateRequest({
+      field: DROPDOWN_FIELD,
+      request: {
+        type: FieldType.STATIC_DROPDOWN,
+        settings: {
+          options: [
+            { id: 'opt_open', value: 'Opened' },
+            DROPDOWN_FIELD.options[1],
+          ],
+        },
+      },
+    });
+
+    expect(field).toMatchObject({
+      options: [
+        { id: 'opt_open', value: 'Opened', color: ColorName.BLUE },
+        DROPDOWN_FIELD.options[1],
+      ],
+    });
+  });
+
+  it('clears an option color the request sets to null', () => {
+    const field = tableV2FieldUpdates.applyFieldUpdateRequest({
+      field: DROPDOWN_FIELD,
+      request: {
+        type: FieldType.STATIC_DROPDOWN,
+        settings: {
+          options: [
+            { id: 'opt_open', value: 'Open', color: null },
+            DROPDOWN_FIELD.options[1],
+          ],
+        },
+      },
+    });
+
+    expect(field).toMatchObject({
+      options: [
+        { id: 'opt_open', value: 'Open', color: null },
+        DROPDOWN_FIELD.options[1],
+      ],
+    });
+  });
+});
+
 describe('tableV2FieldUpdates.didOptionsGetAddedDeletedOrRenamed', () => {
   it('is true when undo of a delete brings an option back', () => {
     const fieldAfterDelete: DropdownField = {
