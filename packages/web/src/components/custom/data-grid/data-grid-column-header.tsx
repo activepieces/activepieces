@@ -1,12 +1,14 @@
 'use client';
 
 import {
+  type ColumnPinningPosition,
   type Header,
   type ReactTable,
   type RowData,
   Subscribe,
   type Table,
 } from '@tanstack/react-table';
+import { t } from 'i18next';
 import { ChevronDownIcon } from 'lucide-react';
 import * as React from 'react';
 
@@ -65,23 +67,25 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
   const ColumnIcon = meta?.icon;
   const columnIconLabel = meta?.iconLabel;
   const canDrag = column.getCanOrder();
+  const pinnedPosition = column.getIsPinned();
+  const columnAreaDragType = getColumnAreaDragType(pinnedPosition);
   const [isMenuOpen, setIsMenuOpen] = React.useState(false);
   const [isDragging, setIsDragging] = React.useState(false);
   const [dropSide, setDropSide] = React.useState<DropSide | null>(null);
 
   const onDragStart = React.useCallback(
     (event: React.DragEvent<HTMLElement>) => {
-      event.dataTransfer.setData(COLUMN_DRAG_TYPE, column.id);
+      event.dataTransfer.setData(columnAreaDragType, column.id);
       event.dataTransfer.effectAllowed = 'move';
       setIsMenuOpen(false);
       setIsDragging(true);
     },
-    [column.id],
+    [column.id, columnAreaDragType],
   );
 
   const onDragOver = React.useCallback(
     (event: React.DragEvent<HTMLElement>) => {
-      if (!canDrag || !event.dataTransfer.types.includes(COLUMN_DRAG_TYPE)) {
+      if (!canDrag || !event.dataTransfer.types.includes(columnAreaDragType)) {
         return;
       }
       event.preventDefault();
@@ -94,7 +98,7 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
         event.clientX < left + width / 2 ? DropSide.BEFORE : DropSide.AFTER,
       );
     },
-    [canDrag, isDragging],
+    [canDrag, isDragging, columnAreaDragType],
   );
 
   const onDragLeave = React.useCallback(
@@ -113,11 +117,23 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
   const onDrop = React.useCallback(
     (event: React.DragEvent<HTMLElement>) => {
       setDropSide(null);
-      const draggedColumnId = event.dataTransfer.getData(COLUMN_DRAG_TYPE);
+      const draggedColumnId = event.dataTransfer.getData(columnAreaDragType);
       if (!draggedColumnId || draggedColumnId === column.id || !dropSide) {
         return;
       }
       event.preventDefault();
+      if (pinnedPosition) {
+        table.setColumnPinning((previous) => ({
+          ...previous,
+          [pinnedPosition]: moveColumnTo({
+            columnIds: previous[pinnedPosition] ?? [],
+            draggedColumnId,
+            targetColumnId: column.id,
+            side: dropSide,
+          }),
+        }));
+        return;
+      }
       table.setColumnOrder((previous) =>
         moveColumnTo({
           columnIds: getOrderedLeafColumnIds({ table, previous }),
@@ -127,7 +143,7 @@ function DataGridColumnHeaderContent<TData extends RowData, TValue>({
         }),
       );
     },
-    [table, column.id, dropSide],
+    [table, column.id, dropSide, columnAreaDragType, pinnedPosition],
   );
 
   const onTriggerPointerDown = React.useCallback(
@@ -330,7 +346,7 @@ function DataGridColumnResizerImpl<TData extends RowData, TValue>({
     <div
       role="separator"
       aria-orientation="vertical"
-      aria-label={`Resize ${label} column`}
+      aria-label={t('Resize {label} column', { label })}
       aria-valuenow={header.column.getSize()}
       aria-valuemin={minSize}
       aria-valuemax={Number.isFinite(maxSize) ? maxSize : undefined}
@@ -383,6 +399,10 @@ function moveColumnTo({
     draggedColumnId,
     ...others.slice(insertIndex),
   ];
+}
+
+function getColumnAreaDragType(pinnedPosition: ColumnPinningPosition): string {
+  return `${COLUMN_DRAG_TYPE}-${pinnedPosition || 'center'}`;
 }
 
 enum DropSide {
