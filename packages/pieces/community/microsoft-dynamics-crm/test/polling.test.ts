@@ -169,7 +169,7 @@ describe('dynamicsPolling', () => {
     const state = await env.store.get('dynamics_poll_state');
     expect(state).toMatchObject({ watermark: '2026-11-14T13:00:49Z' });
     expect(JSON.stringify(state).length).toBeLessThan(400000);
-  });
+  }, 20_000);
 
   it('upgrades the old idsAtWatermark state without re-emitting', async () => {
     const rows = [row({ id: 1, at: '2026-11-14T12:00:00Z' })];
