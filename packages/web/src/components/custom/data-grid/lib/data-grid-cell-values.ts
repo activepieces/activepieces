@@ -36,7 +36,9 @@ function formatNumberForDisplay(value: number): string {
 function formatNumberForEditing(value: number | null): string {
   return value === null
     ? ''
-    : formatNumber({ value, useGrouping: false }).replace(BIDI_MARKS, '');
+    : formatNumber({ value, useGrouping: false })
+        .replace(BIDI_MARKS, '')
+        .replaceAll(getNumberSeparators().exponentSeparator, 'E');
 }
 
 function formatNumber({
@@ -213,7 +215,11 @@ function readCanonicalNumber(canonicalText: string): number | undefined {
 
 function readLoneGroupSeparatorAsDecimalPoint(canonicalText: string): string {
   const hasLoneGroupSeparator =
-    !canonicalText.includes('.') && canonicalText.split('_').length === 2;
+    PUNCTUATION_GROUP_SEPARATORS.includes(
+      getNumberSeparators().groupSeparator,
+    ) &&
+    !canonicalText.includes('.') &&
+    canonicalText.split('_').length === 2;
   return hasLoneGroupSeparator
     ? canonicalText.replace('_', '.')
     : canonicalText;
@@ -251,7 +257,9 @@ function foldNumberText(text: string): string {
     .replace(/[\uff01-\uff5e]/g, (char) =>
       String.fromCharCode(char.charCodeAt(0) - FULL_WIDTH_OFFSET),
     )
-    .replace(/[\u00a0\u202f\u3000]/g, ' ');
+    .replace(/[\u00a0\u202f\u3000]/g, ' ')
+    .replace(/[\u3002\uff61]/g, '.')
+    .replace(/\u30fc/g, '-');
 }
 
 function getNumberSeparators(): NumberSeparators {
@@ -312,6 +320,7 @@ const PARTIAL_NUMBER_TEXT_PATTERN = /^[-+]?[\d_]*(?:\.\d*)?(?:[eE][-+]?\d*)?$/;
 const ARABIC_DECIMAL_SEPARATOR = '\u066b';
 const ARABIC_THOUSANDS_SEPARATOR = '\u066c';
 const FULL_WIDTH_OFFSET = 0xfee0;
+const PUNCTUATION_GROUP_SEPARATORS = ['.', ','];
 const NUMBER_TEXT_PATTERN =
   /^([-+]?)([1-9]\d{0,2}(?:_\d{3})+|\d*)(?:\.(\d*))?(?:[eE]([-+]?\d+))?$/;
 
