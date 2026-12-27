@@ -49,7 +49,7 @@ export const PiecesCardList: React.FC<PiecesCardListProps> = ({
     ]);
   const {
     isLoading: isLoadingPieces,
-    isError,
+    isLoadingError,
     refetch,
     data: categories,
   } = piecesHooks.usePiecesSearch({
@@ -92,7 +92,7 @@ export const PiecesCardList: React.FC<PiecesCardListProps> = ({
   ) {
     return null;
   }
-  if (isError) {
+  if (isLoadingError) {
     return (
       <ScrollArea className="h-full w-full">
         <DataFetchErrorState

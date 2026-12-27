@@ -10,7 +10,7 @@ export const mssqlAuth = PieceAuth.CustomAuth({
 
 **Microsoft Entra ID (service principal):** leave Username and Password empty, and fill in Tenant ID, Client ID and Client Secret from an app registration instead. See [Create Microsoft Entra Users Using Service Principals](https://learn.microsoft.com/en-us/azure/azure-sql/database/authentication-aad-service-principal?view=azuresql) for how to register the app and grant it a database user.`,
   props: {
-    connection_string: Property.LongText({
+    connection_string: PieceAuth.SecretText({
       displayName: 'Connection String',
       description:
         'Azure SQL only. When set, the fields below are ignored except CA Certificate and Minimum TLS Version.',

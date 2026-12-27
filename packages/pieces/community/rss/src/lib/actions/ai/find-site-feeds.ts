@@ -1,6 +1,7 @@
 import { createAction, PieceAuth, Property, tryCatch } from '@activepieces/pieces-framework';
 
 import { rssFeedClient } from '../../common/feed-client';
+import { htmlText } from '../../common/html-text';
 import { rssFindSiteFeedsOutputSchema } from '../../output-schemas';
 
 export const rssFindSiteFeedsAction = createAction({
@@ -27,18 +28,21 @@ export const rssFindSiteFeedsAction = createAction({
 	async run({ propsValue }) {
 		const url = propsValue.site_url.trim();
 		const page = await rssFeedClient.fetchPage({ url });
-
-		if (!page.contentType.includes('html')) {
-			const { data } = await tryCatch(() => rssFeedClient.parseFeed({ body: page.body, url }));
-			if (data) {
-				const feeds = [
-					{ url: data.feed.feed_url, title: data.feed.title, format: data.feed.format },
-				];
-				return { feeds, count: feeds.length };
-			}
+		const isHtml = page.contentType.includes('html');
+		const advertised = isHtml ? findAdvertisedFeeds({ html: page.body, baseUrl: page.finalUrl }) : [];
+		if (advertised.length > 0) {
+			return { feeds: advertised, count: advertised.length };
 		}
 
-		const feeds = findAdvertisedFeeds({ html: page.body, baseUrl: url });
+		const { data } = await tryCatch(() =>
+			rssFeedClient.parseFeed({ body: page.body, url: page.finalUrl }),
+		);
+		if (data) {
+			const feeds = [{ url: data.feed.feed_url, title: data.feed.title, format: data.feed.format }];
+			return { feeds, count: feeds.length };
+		}
+
+		const feeds = isHtml ? advertised : findAdvertisedFeeds({ html: page.body, baseUrl: page.finalUrl });
 		return { feeds, count: feeds.length };
 	},
 });
@@ -80,20 +84,9 @@ function parseAttributes({ tag }: { tag: string }): Record<string, string> {
 	return Object.fromEntries(
 		[...tag.matchAll(/([a-zA-Z:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g)].map((match) => [
 			match[1].toLowerCase(),
-			decodeEntities({ text: match[2] ?? match[3] ?? match[4] ?? '' }),
+			htmlText.decodeEntities({ text: match[2] ?? match[3] ?? match[4] ?? '' }),
 		]),
 	);
-}
-
-function decodeEntities({ text }: { text: string }): string {
-	return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (entity, name: string) => {
-		if (name.startsWith('#')) {
-			const isHex = name[1] === 'x' || name[1] === 'X';
-			const codePoint = Number.parseInt(name.slice(isHex ? 2 : 1), isHex ? 16 : 10);
-			return codePoint > 0 && codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : entity;
-		}
-		return NAMED_ENTITIES[name.toLowerCase()] ?? entity;
-	});
 }
 
 function resolveUrl({ href, baseUrl }: { href: string; baseUrl: string }): string | null {
@@ -107,24 +100,6 @@ function resolveUrl({ href, baseUrl }: { href: string; baseUrl: string }): strin
 const NON_MARKUP = /<!--[\s\S]*?-->|<(script|style|template)\b[\s\S]*?<\/\1\s*>/gi;
 const LINK_TAG = /<link\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
 const BASE_TAG = /<base\b(?:[^>"']|"[^"]*"|'[^']*')*>/i;
-
-const NAMED_ENTITIES: Record<string, string | undefined> = {
-	amp: '&',
-	lt: '<',
-	gt: '>',
-	quot: '"',
-	apos: "'",
-	nbsp: ' ',
-	raquo: '»',
-	laquo: '«',
-	ndash: '–',
-	mdash: '—',
-	hellip: '…',
-	rsquo: '’',
-	lsquo: '‘',
-	rdquo: '”',
-	ldquo: '“',
-};
 
 const FEED_FORMATS: Record<string, 'rss' | 'atom' | 'rdf' | undefined> = {
 	'application/rss+xml': 'rss',

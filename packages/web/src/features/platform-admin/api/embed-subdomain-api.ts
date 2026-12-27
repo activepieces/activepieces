@@ -12,4 +12,7 @@ export const embedSubdomainApi = {
   upsert(request: GenerateEmbedSubdomainRequest) {
     return api.post<EmbedSubdomain>('/v1/embed-subdomain', request);
   },
+  remove() {
+    return api.delete<void>('/v1/embed-subdomain');
+  },
 };
