@@ -28,7 +28,7 @@ export const uploadFileFromUrl = createAction({
   props: {
     url: Property.ShortText({
       displayName: 'File URL',
-      description: 'The public URL of the image or video to upload',
+      description: 'The public URL of the image or video to upload. Postiz accepts images up to 10 MB and videos up to 1 GB.',
       required: true,
     }),
   },
