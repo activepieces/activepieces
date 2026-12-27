@@ -1,7 +1,8 @@
 import {
-  ColorName,
   FieldType,
   isNil,
+  spreadIfDefined,
+  spreadIfNotUndefined,
   TableV2FieldResponse,
   TableV2SortKey,
   UpdateTableV2FieldRequest,
@@ -23,9 +24,9 @@ function reorderFields({
   );
 }
 
-function isStaticDropdownFieldRequest(
+function sendsDropdownOptions(
   fieldUpdate: FieldUpdate,
-): fieldUpdate is StaticDropdownFieldUpdate {
+): fieldUpdate is DropdownOptionsUpdate {
   const { field, request } = fieldUpdate;
   return (
     field.type === FieldType.STATIC_DROPDOWN &&
@@ -35,7 +36,7 @@ function isStaticDropdownFieldRequest(
 }
 
 function reordersOptions(fieldUpdate: FieldUpdate): boolean {
-  if (!isStaticDropdownFieldRequest(fieldUpdate)) {
+  if (!sendsDropdownOptions(fieldUpdate)) {
     return false;
   }
   const { field, request } = fieldUpdate;
@@ -64,7 +65,7 @@ function isSortedBy({ queryKey, fieldExternalId }: IsSortedByParams): boolean {
 }
 
 function didOptionsGetAddedDeletedOrRenamed(fieldUpdate: FieldUpdate): boolean {
-  if (!isStaticDropdownFieldRequest(fieldUpdate)) {
+  if (!sendsDropdownOptions(fieldUpdate)) {
     return false;
   }
   const { field, request } = fieldUpdate;
@@ -83,7 +84,7 @@ function didOptionsGetAddedDeletedOrRenamed(fieldUpdate: FieldUpdate): boolean {
 function findRenamedOrDeletedOptionNames(
   fieldUpdate: FieldUpdate,
 ): OptionNameChanges | null {
-  if (!isStaticDropdownFieldRequest(fieldUpdate)) {
+  if (!sendsDropdownOptions(fieldUpdate)) {
     return null;
   }
   const { field, request } = fieldUpdate;
@@ -119,14 +120,10 @@ function applyFieldUpdateRequest(
   fieldUpdate: FieldUpdate,
 ): TableV2FieldResponse {
   const nameAndDescription = {
-    ...(isNil(fieldUpdate.request.name)
-      ? {}
-      : { name: fieldUpdate.request.name }),
-    ...(fieldUpdate.request.description === undefined
-      ? {}
-      : { description: fieldUpdate.request.description }),
+    ...spreadIfDefined('name', fieldUpdate.request.name),
+    ...spreadIfNotUndefined('description', fieldUpdate.request.description),
   };
-  if (!isStaticDropdownFieldRequest(fieldUpdate)) {
+  if (!sendsDropdownOptions(fieldUpdate)) {
     return { ...fieldUpdate.field, ...nameAndDescription };
   }
   const { field, request } = fieldUpdate;
@@ -164,11 +161,9 @@ function buildUndoFieldUpdateRequest({
       : { description: field.description ?? null };
   switch (field.type) {
     case FieldType.STATIC_DROPDOWN: {
-      const settings =
-        request.type === FieldType.STATIC_DROPDOWN &&
-        !isNil(request.settings?.options)
-          ? { settings: { options: field.options } }
-          : {};
+      const settings = sendsDropdownOptions({ field, request })
+        ? { settings: { options: field.options } }
+        : {};
       return { type: field.type, ...name, ...description, ...settings };
     }
     case FieldType.TEXT:
@@ -189,12 +184,6 @@ export const tableV2FieldUpdates = {
   buildUndoFieldUpdateRequest,
 };
 
-export type OptionDraft = {
-  id: string;
-  value: string;
-  color?: ColorName | null;
-};
-
 export type FieldUpdate = {
   field: TableV2FieldResponse;
   request: UpdateTableV2FieldRequest;
@@ -205,18 +194,18 @@ export type FieldMove = {
   position: number;
 };
 
-type StaticDropdownFieldUpdate = {
+type DropdownOptionsUpdate = {
   field: Extract<TableV2FieldResponse, { type: FieldType.STATIC_DROPDOWN }>;
-  request: StaticDropdownFieldUpdateRequest & {
+  request: DropdownFieldUpdateRequest & {
     settings: {
       options: NonNullable<
-        NonNullable<StaticDropdownFieldUpdateRequest['settings']>['options']
+        NonNullable<DropdownFieldUpdateRequest['settings']>['options']
       >;
     };
   };
 };
 
-type StaticDropdownFieldUpdateRequest = Extract<
+type DropdownFieldUpdateRequest = Extract<
   UpdateTableV2FieldRequest,
   { type: FieldType.STATIC_DROPDOWN }
 >;

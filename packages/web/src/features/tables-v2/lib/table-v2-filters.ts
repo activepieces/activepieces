@@ -364,12 +364,6 @@ const OFFERED_OPERATORS: Record<FieldType, TableV2FilterOperator[]> = {
   ],
 };
 
-export enum FilterValueKind {
-  NONE = 'NONE',
-  SINGLE = 'SINGLE',
-  LIST = 'LIST',
-}
-
 function updateFiltersForOptionNameChanges({
   filters,
   changes,
@@ -458,6 +452,12 @@ export const tableV2Filters = {
   filterOperatorLabel,
   updateFiltersForOptionNameChanges,
 };
+
+export enum FilterValueKind {
+  NONE = 'NONE',
+  SINGLE = 'SINGLE',
+  LIST = 'LIST',
+}
 
 export type TableV2ViewFilter = z.infer<typeof TableV2ViewFilter>;
 export const TableV2ViewFilter = z.object({
