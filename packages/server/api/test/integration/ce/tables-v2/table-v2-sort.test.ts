@@ -323,7 +323,7 @@ async function expectSameOrderAsServer({ ctx, sorts }: { ctx: TestContext, sorts
             editedRecordIds: new Set(unsorted.map((record) => record.id)),
             sort,
             fields,
-            hasLoadedAllRecordsFromServer: true,
+            nextPageStartsAfter: null,
         }).map(nameOf)
         expect({ sort, order: browserOrder }).toEqual({ sort, order: serverOrder })
     }
