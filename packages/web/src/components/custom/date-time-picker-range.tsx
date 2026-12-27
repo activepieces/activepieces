@@ -305,6 +305,7 @@ export function DateTimePickerWithRange({
           <div className="flex gap-3 items-center px-2 mb-2">
             <TimeSelect
               date={timeDate.from}
+              fallbackDate={getDayBoundaries().from}
               onChange={(fromTime) => {
                 const fromWithTime = applyTimeToDate(
                   fromTime,
@@ -320,6 +321,7 @@ export function DateTimePickerWithRange({
             {t('to')}
             <TimeSelect
               date={timeDate.to}
+              fallbackDate={getDayBoundaries().to}
               onChange={(toTime) => {
                 const toWithTime = applyTimeToDate(
                   toTime,
