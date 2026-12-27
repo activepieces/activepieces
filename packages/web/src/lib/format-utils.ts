@@ -52,6 +52,9 @@ export const formatUtils = {
   parseTime(text: string): string | null {
     return parseTimeText(text);
   },
+  toAsciiDigits(text: string): string {
+    return toAsciiDigits(text);
+  },
   formatDateTime(date: Date) {
     return getDateFormatter({
       month: 'numeric',
@@ -262,17 +265,22 @@ function parseDateOnlyText(text: string): Date | null {
   }
   const order =
     numbers[0]?.length === 4 ? YEAR_MONTH_DAY_ORDER : getDateOnlyPartOrder();
-  const readPart = (type: DatePartType) => Number(numbers[order.indexOf(type)]);
-  const twoDigitYear = readPart('year');
-  const year = twoDigitYear < 100 ? 2000 + twoDigitYear : twoDigitYear;
-  const month = readPart('month');
-  const day = readPart('day');
+  const readPart = (type: DatePartType) => numbers[order.indexOf(type)] ?? '';
+  const year = toFullYear(readPart('year'));
+  const month = Number(readPart('month'));
+  const day = Number(readPart('day'));
   const date = new Date(year, month - 1, day);
   const isSameDay =
     date.getFullYear() === year &&
     date.getMonth() === month - 1 &&
     date.getDate() === day;
   return isSameDay ? date : null;
+}
+
+function toFullYear(yearText: string): number {
+  const year = Number(yearText);
+  if (yearText.length > 2) return year;
+  return year < TWO_DIGIT_YEAR_PIVOT ? 2000 + year : 1900 + year;
 }
 
 function getDateOnlyPartOrder(): DatePartType[] {
@@ -384,6 +392,7 @@ const TIME_ONLY_OPTIONS: Intl.DateTimeFormatOptions = {
   hour12: true,
 };
 const DATE_ORDER_SAMPLE = new Date(2000, 11, 31);
+const TWO_DIGIT_YEAR_PIVOT = 50;
 const YEAR_MONTH_DAY_ORDER: DatePartType[] = ['year', 'month', 'day'];
 const HOURS_OF_DAY = Array.from({ length: 24 }, (_, hour) => hour);
 
