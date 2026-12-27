@@ -63,6 +63,7 @@ export function DataGridCell<TData extends RowData>({
   const onKeyDown = React.useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
       if (isEditing) {
+        if (event.nativeEvent.isComposing) return;
         const commit = (options?: StopEditingOptions) => {
           event.preventDefault();
           event.stopPropagation();

@@ -279,7 +279,8 @@ function parseDateOnlyText(text: string): Date | null {
 
 function toFullYear(yearText: string): number {
   const year = Number(yearText);
-  if (yearText.length > 2) return year;
+  if (yearText.length === 4) return year;
+  if (yearText.length > 2) return Number.NaN;
   return year < TWO_DIGIT_YEAR_PIVOT ? 2000 + year : 1900 + year;
 }
 
