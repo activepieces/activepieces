@@ -42,9 +42,9 @@ function useColumnLayout({
     refetchOnMount: false,
     select: (fields) => fields.map(toGridField),
   });
-  const [unwrappedFieldIds, fieldWidths, changeViewSettings] =
+  const [unwrappedFieldExternalIds, fieldWidths, changeViewSettings] =
     tablesV2UiHooks.useTableViewStateContext((state) => [
-      state.viewSettings.unwrappedFieldIds,
+      state.viewSettings.unwrappedFieldExternalIds,
       state.viewSettings.fieldWidths,
       state.changeViewSettings,
     ]);
@@ -55,13 +55,19 @@ function useColumnLayout({
       gridFields.map((field) =>
         toGridColumn({
           field,
-          wrap: !unwrappedFieldIds.includes(field.externalId),
+          wrap: !unwrappedFieldExternalIds.includes(field.externalId),
           canEditTable,
           queryClient,
           tableExternalId,
         }),
       ),
-    [gridFields, unwrappedFieldIds, canEditTable, queryClient, tableExternalId],
+    [
+      gridFields,
+      unwrappedFieldExternalIds,
+      canEditTable,
+      queryClient,
+      tableExternalId,
+    ],
   );
   const [draggedColumnWidths, setDraggedColumnWidths] =
     useState<ColumnSizingState | null>(null);
