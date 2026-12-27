@@ -8,6 +8,23 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Postiz 0.2.0: Create Post is no longer an AI agent tool
+
+**Create Post** is now shown only in the flow builder. AI agents and MCP clients get three single-purpose actions instead: Create Draft Post, Schedule Post and Publish Post Now, plus Get Channel Settings to read each channel's posting rules.
+
+After you upgrade:
+
+- **Create Post** with **Schedule for later** fails the step when the date is not in the future.
+- The **New Published Post** trigger keeps track of the posts it already sent and only looks at posts dated in the last 30 days. Republishing the flow with the new version continues from the last check.
+- **Create Post** fails for a channel that is disabled in Postiz, unless you save a draft.
+- **List Posts** fails when Start Date is not before End Date.
+- The piece needs Activepieces 0.88.2 or later.
+
+#### What you need to do
+
+- Agents that used Create Post as a tool: switch to Create Draft Post, Schedule Post or Publish Post Now.
+- Create Post steps that map a schedule date: make sure the mapped date is in the future.
+
 #### BigCommerce 0.3.0: four actions are no longer available to AI agents, and three steps match differently
 Create Blog Post, Create Customer Address, Search Customer Address and Find or Create Customer's Address are now shown only in the flow builder. AI agents and MCP clients get new AI versions instead: Create Blog Post (AI), Create Customer Address (AI), Search Customer Address (AI) and Find or Create Customer Address (AI). They take customer IDs as text (comma-separated for several), dates as ISO 8601, tags as a comma-separated string, and Is Published as `yes`/`no`. Point agents and MCP tool configurations at the new actions.
 
