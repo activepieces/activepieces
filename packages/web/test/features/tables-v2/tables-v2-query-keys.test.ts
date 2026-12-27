@@ -47,6 +47,7 @@ function buildEveryKey(): unknown[] {
       sort: SORT,
       filters: undefined,
     }),
+    tablesV2QueryKeys.viewRecordCount({ tableExternalId, filters: undefined }),
     tablesV2QueryKeys.pendingChanges({ tableExternalId }),
     tablesV2QueryKeys.pendingChangesQueue({ tableExternalId }),
     tablesV2QueryKeys.saveCells({ tableExternalId }),

@@ -32,6 +32,7 @@ export const tablesV2QueryKeys = {
     filters,
   }: Omit<ViewQueryParams, 'sort'>) => [
     'tables-v2',
+    authenticationSession.getProjectId(),
     tableExternalId,
     'record-count',
     { filters },
