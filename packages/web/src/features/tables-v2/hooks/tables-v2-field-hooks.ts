@@ -23,7 +23,6 @@ import { tablesV2Api } from '../api/tables-v2-api';
 import {
   FieldMove,
   FieldUpdate,
-  OptionDraft,
   tableV2FieldUpdates,
 } from '../lib/table-v2-field-updates';
 import { HistoryEntryKind } from '../lib/table-v2-history';
@@ -274,7 +273,9 @@ export const tablesV2FieldHooks = {
     const { mutate: updateField } = tablesV2FieldHooks.useUpdateField();
 
     function saveOptions(
-      buildOptions: (options: TableV2FieldOptionResponse[]) => OptionDraft[],
+      buildOptions: (
+        options: TableV2FieldOptionResponse[],
+      ) => TableV2FieldOptionResponse[],
     ): boolean {
       const field = queryClient
         .getQueryData<TableV2FieldResponse[]>(
