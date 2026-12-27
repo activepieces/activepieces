@@ -31,6 +31,7 @@ describe('tableV2RecordPages', () => {
     const filtered = tableV2RecordPages.filterOutRecords({ recordPages, recordIds: new Set(['r1']) });
     const moved = tableV2RecordPages.moveEditedRecordsToSortedPlace({
       recordPages,
+      recordPagesBeforeEdit: recordPages,
       editedRecordIds: new Set(['r1']),
       sort: [{ fieldExternalId: 'amount', order: TableV2SortOrder.DESC }],
       fields: [amountField()],
@@ -42,6 +43,31 @@ describe('tableV2RecordPages', () => {
     expect(filtered.pages[0].data[0]).toBe(second);
     expect(moved.pages[0].data[0]).toBe(second);
     expect(moved.pages[0].data[1]).toBe(first);
+  });
+
+  it('moveEditedRecordsToSortedPlace keeps every edited record that still sorts before the next page', () => {
+    const recordPagesBeforeEdit = deepFreeze({
+      ...frozenRecordPages(),
+      pages: [{ ...frozenRecordPages().pages[0], next: 'next-page-cursor' }],
+    });
+    const recordPages = tableV2RecordPages.applyCellChanges({
+      recordPages: recordPagesBeforeEdit,
+      changes: [
+        { rowId: 'r1', columnId: 'amount', previousValue: 1, newValue: 2 },
+        { rowId: 'r2', columnId: 'amount', previousValue: 2, newValue: 1 },
+      ],
+      pickValue: (change) => change.newValue,
+    });
+
+    const moved = tableV2RecordPages.moveEditedRecordsToSortedPlace({
+      recordPages,
+      recordPagesBeforeEdit,
+      editedRecordIds: new Set(['r1', 'r2']),
+      sort: [{ fieldExternalId: 'amount', order: TableV2SortOrder.ASC }],
+      fields: [amountField()],
+    });
+
+    expect(moved.pages[0].data.map((movedRecord) => movedRecord.id)).toEqual(['r2', 'r1']);
   });
 
   it('toGridRow gives the same row for the same record object and a new row for an edited copy', () => {
