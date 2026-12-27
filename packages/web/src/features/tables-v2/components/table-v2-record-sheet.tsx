@@ -92,7 +92,8 @@ export function TableV2RecordSheet({
 
 function RecordForm({ record, onClose, onDone, ref }: RecordFormProps) {
   const fields = tablesV2UiHooks.useLoadedFields();
-  const { hiddenFieldIds } = tablesV2UiHooks.useHiddenFieldIds();
+  const { hiddenFieldExternalIds } =
+    tablesV2UiHooks.useHiddenFieldExternalIds();
   const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
   const form = useForm<FormValues>({
     resolver: zodResolver(z.record(z.string(), z.string())),
@@ -162,7 +163,7 @@ function RecordForm({ record, onClose, onDone, ref }: RecordFormProps) {
                 <SheetTitle className="truncate">
                   {tableV2GridRows.findRecordTitle({
                     fields,
-                    hiddenFieldIds,
+                    hiddenFieldExternalIds,
                     values: record.values,
                   }) ??
                     t('Editing record {recordNumber}', {

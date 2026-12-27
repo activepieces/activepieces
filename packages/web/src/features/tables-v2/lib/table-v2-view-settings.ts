@@ -1,9 +1,9 @@
-import { isNil, tryCatchSync } from '@activepieces/core-utils';
+import { isNil } from '@activepieces/core-utils';
 import { TABLE_V2_SORT_LIMITS, TableV2SortKey } from '@activepieces/shared';
 import { z } from 'zod';
 
-import { ApStorage } from '@/lib/ap-browser-storage';
 import { authenticationSession } from '@/lib/authentication-session';
+import { safeStorage } from '@/lib/safe-storage';
 
 import { TableV2ViewFilters } from './table-v2-filters';
 
@@ -12,13 +12,12 @@ function readViewSettings({
 }: {
   tableExternalId: string;
 }): TableV2ViewSettings {
-  const { data } = tryCatchSync(() =>
-    JSON.parse(
-      ApStorage.getInstance().getItem(storageKey({ tableExternalId })) ??
-        'null',
-    ),
+  const viewSettings = TableV2ViewSettings.parse(
+    safeStorage.readJson({
+      area: 'local',
+      key: storageKey({ tableExternalId }),
+    }) ?? {},
   );
-  const viewSettings = TableV2ViewSettings.parse(data ?? {});
   return { ...viewSettings, sort: toValidSort({ sort: viewSettings.sort }) };
 }
 
@@ -29,12 +28,11 @@ function saveViewSettings({
   tableExternalId: string;
   viewSettings: TableV2ViewSettings;
 }): void {
-  tryCatchSync(() =>
-    ApStorage.getInstance().setItem(
-      storageKey({ tableExternalId }),
-      JSON.stringify(viewSettings),
-    ),
-  );
+  safeStorage.writeJson({
+    area: 'local',
+    key: storageKey({ tableExternalId }),
+    value: viewSettings,
+  });
 }
 
 function pickChangedSettings({
@@ -47,14 +45,14 @@ function pickChangedSettings({
   return {
     ...(changes.sort !== undefined && { sort: viewSettings.sort }),
     ...(changes.filters !== undefined && { filters: viewSettings.filters }),
-    ...(changes.hiddenFieldIds !== undefined && {
-      hiddenFieldIds: viewSettings.hiddenFieldIds,
+    ...(changes.hiddenFieldExternalIds !== undefined && {
+      hiddenFieldExternalIds: viewSettings.hiddenFieldExternalIds,
     }),
-    ...(changes.pinnedFieldIds !== undefined && {
-      pinnedFieldIds: viewSettings.pinnedFieldIds,
+    ...(changes.pinnedFieldExternalIds !== undefined && {
+      pinnedFieldExternalIds: viewSettings.pinnedFieldExternalIds,
     }),
-    ...(changes.unwrappedFieldIds !== undefined && {
-      unwrappedFieldIds: viewSettings.unwrappedFieldIds,
+    ...(changes.unwrappedFieldExternalIds !== undefined && {
+      unwrappedFieldExternalIds: viewSettings.unwrappedFieldExternalIds,
     }),
     ...(changes.fieldWidths !== undefined && {
       fieldWidths: viewSettings.fieldWidths,
@@ -64,36 +62,42 @@ function pickChangedSettings({
 
 function toValidSort({
   sort,
-  fieldIds,
+  fieldExternalIds,
 }: {
   sort: TableV2SortKey[];
-  fieldIds?: string[];
+  fieldExternalIds?: string[];
 }): TableV2SortKey[] {
-  const sortOnFields = isNil(fieldIds)
+  const sortOnFields = isNil(fieldExternalIds)
     ? sort
-    : sort.filter((sortKey) => fieldIds.includes(sortKey.fieldExternalId));
-  const uniqueSortByFieldId = new Map(
+    : sort.filter((sortKey) =>
+        fieldExternalIds.includes(sortKey.fieldExternalId),
+      );
+  const uniqueSortByFieldExternalId = new Map(
     sortOnFields.map((sortKey) => [sortKey.fieldExternalId, sortKey]),
   );
-  return [...uniqueSortByFieldId.values()].slice(
+  return [...uniqueSortByFieldExternalId.values()].slice(
     0,
     TABLE_V2_SORT_LIMITS.maxKeys,
   );
 }
 
 function withOneFieldShown({
-  hiddenFieldIds,
-  fieldIds,
+  hiddenFieldExternalIds,
+  fieldExternalIds,
 }: {
-  hiddenFieldIds: string[];
-  fieldIds: string[];
+  hiddenFieldExternalIds: string[];
+  fieldExternalIds: string[];
 }): string[] {
   const isEveryFieldHidden =
-    fieldIds.length > 0 &&
-    fieldIds.every((fieldId) => hiddenFieldIds.includes(fieldId));
+    fieldExternalIds.length > 0 &&
+    fieldExternalIds.every((fieldExternalId) =>
+      hiddenFieldExternalIds.includes(fieldExternalId),
+    );
   return isEveryFieldHidden
-    ? hiddenFieldIds.filter((fieldId) => fieldId !== fieldIds[0])
-    : hiddenFieldIds;
+    ? hiddenFieldExternalIds.filter(
+        (fieldExternalId) => fieldExternalId !== fieldExternalIds[0],
+      )
+    : hiddenFieldExternalIds;
 }
 
 function storageKey({ tableExternalId }: { tableExternalId: string }): string {
@@ -113,7 +117,7 @@ export const tableV2ViewSettings = {
   withOneFieldShown,
 };
 
-const PinnedFieldIds = z.object({
+const PinnedFieldExternalIds = z.object({
   start: z.array(z.string()).catch([]),
   end: z.array(z.string()).catch([]),
 });
@@ -123,16 +127,19 @@ export const TableV2ViewSettings = z
   .object({
     sort: z.array(TableV2SortKey).catch([]),
     filters: TableV2ViewFilters.catch({ simple: [], advanced: null }),
-    hiddenFieldIds: z.array(z.string()).catch([]),
-    pinnedFieldIds: PinnedFieldIds.catch({ start: [], end: [] }),
-    unwrappedFieldIds: z.array(z.string()).catch([]),
+    hiddenFieldExternalIds: z.array(z.string()).catch([]),
+    pinnedFieldExternalIds: PinnedFieldExternalIds.catch({
+      start: [],
+      end: [],
+    }),
+    unwrappedFieldExternalIds: z.array(z.string()).catch([]),
     fieldWidths: z.record(z.string(), z.number()).catch({}),
   })
   .catch({
     sort: [],
     filters: { simple: [], advanced: null },
-    hiddenFieldIds: [],
-    pinnedFieldIds: { start: [], end: [] },
-    unwrappedFieldIds: [],
+    hiddenFieldExternalIds: [],
+    pinnedFieldExternalIds: { start: [], end: [] },
+    unwrappedFieldExternalIds: [],
     fieldWidths: {},
   });

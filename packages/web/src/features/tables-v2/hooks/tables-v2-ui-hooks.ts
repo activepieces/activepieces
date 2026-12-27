@@ -150,13 +150,14 @@ function useLoadedFields(): TableV2FieldResponse[] {
   return fields ?? NO_FIELDS;
 }
 
-function useLoadedFieldIds(): string[] {
-  const { data: fieldIds = NO_FIELD_IDS } = tablesV2Hooks.useFields({
-    tableExternalId: useTableExternalId(),
-    refetchOnMount: false,
-    select: (fields) => fields.map((field) => field.externalId),
-  });
-  return fieldIds;
+function useLoadedFieldExternalIds(): string[] {
+  const { data: fieldExternalIds = NO_FIELD_EXTERNAL_IDS } =
+    tablesV2Hooks.useFields({
+      tableExternalId: useTableExternalId(),
+      refetchOnMount: false,
+      select: (fields) => fields.map((field) => field.externalId),
+    });
+  return fieldExternalIds;
 }
 
 function useLoadedField(
@@ -184,41 +185,50 @@ function useViewSortAndFilters(): ViewQueryParams {
     tableExternalId,
     sort: tableV2ViewSettings.toValidSort({
       sort: storedSort,
-      fieldIds: fields.map((field) => field.externalId),
+      fieldExternalIds: fields.map((field) => field.externalId),
     }),
     filters: tableV2Filters.toRequestFilters({ filters: viewFilters, fields }),
   };
 }
 
-function useHiddenFieldIds() {
-  const fieldIds = useLoadedFieldIds();
-  const [storedHiddenFieldIds, changeViewSettings] = useTableViewStateContext(
-    (state) => [state.viewSettings.hiddenFieldIds, state.changeViewSettings],
-  );
-  const hiddenFieldIds = useMemo(
+function useHiddenFieldExternalIds() {
+  const fieldExternalIds = useLoadedFieldExternalIds();
+  const [storedHiddenFieldExternalIds, changeViewSettings] =
+    useTableViewStateContext((state) => [
+      state.viewSettings.hiddenFieldExternalIds,
+      state.changeViewSettings,
+    ]);
+  const hiddenFieldExternalIds = useMemo(
     () =>
       tableV2ViewSettings.withOneFieldShown({
-        hiddenFieldIds: storedHiddenFieldIds,
-        fieldIds,
+        hiddenFieldExternalIds: storedHiddenFieldExternalIds,
+        fieldExternalIds,
       }),
-    [storedHiddenFieldIds, fieldIds],
+    [storedHiddenFieldExternalIds, fieldExternalIds],
   );
   return {
-    hiddenFieldIds,
+    hiddenFieldExternalIds,
     canHideField:
-      fieldIds.filter((fieldId) => !hiddenFieldIds.includes(fieldId)).length >
-      1,
-    setHiddenFieldIds: (nextHiddenFieldIds: string[]) => {
-      if (fieldIds.every((fieldId) => nextHiddenFieldIds.includes(fieldId))) {
+      fieldExternalIds.filter(
+        (fieldExternalId) => !hiddenFieldExternalIds.includes(fieldExternalId),
+      ).length > 1,
+    setHiddenFieldExternalIds: (nextHiddenFieldExternalIds: string[]) => {
+      if (
+        fieldExternalIds.every((fieldExternalId) =>
+          nextHiddenFieldExternalIds.includes(fieldExternalId),
+        )
+      ) {
         return;
       }
-      changeViewSettings({ hiddenFieldIds: nextHiddenFieldIds });
+      changeViewSettings({
+        hiddenFieldExternalIds: nextHiddenFieldExternalIds,
+      });
     },
   };
 }
 
 function useSort() {
-  const fieldIds = useLoadedFieldIds();
+  const fieldExternalIds = useLoadedFieldExternalIds();
   const [storedSort, changeViewSettings] = useTableViewStateContext((state) => [
     state.viewSettings.sort,
     state.changeViewSettings,
@@ -227,9 +237,9 @@ function useSort() {
     () =>
       tableV2ViewSettings.toValidSort({
         sort: storedSort,
-        fieldIds,
+        fieldExternalIds,
       }),
-    [storedSort, fieldIds],
+    [storedSort, fieldExternalIds],
   );
   return {
     sort,
@@ -248,12 +258,12 @@ export const tablesV2UiHooks = {
   useLoadedFields,
   useLoadedField,
   useViewSortAndFilters,
-  useHiddenFieldIds,
+  useHiddenFieldExternalIds,
   useSort,
 };
 
 const NO_FIELDS: TableV2FieldResponse[] = [];
-const NO_FIELD_IDS: string[] = [];
+const NO_FIELD_EXTERNAL_IDS: string[] = [];
 
 export enum ViewPopover {
   FILTER_PICKER = 'FILTER_PICKER',
