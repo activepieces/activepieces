@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import i18next from 'i18next';
 
 import type { DataGridColumnMeta } from '@/components/custom/data-grid/lib/data-grid-types';
 import { formatUtils } from '@/lib/format-utils';
@@ -28,12 +29,43 @@ function getNumberCellValue(value: unknown): number | null {
   return Number.isFinite(num) ? num : null;
 }
 
-let defaultNumberFormat: Intl.NumberFormat | null = null;
-
 function formatNumberForDisplay(value: number): string {
-  defaultNumberFormat ??= new Intl.NumberFormat();
-  return defaultNumberFormat.format(value);
+  return getNumberFormatter({
+    language: i18next.language,
+    fractionDigits: getFractionDigitCount(value),
+  }).format(value);
 }
+
+function getFractionDigitCount(value: number): number {
+  const [mantissa = '', exponent = '0'] = String(Math.abs(value)).split('e');
+  const mantissaFractionDigits = mantissa.split('.')[1]?.length ?? 0;
+  return Math.min(
+    Math.max(mantissaFractionDigits - Number(exponent), 0),
+    MAX_FRACTION_DIGITS,
+  );
+}
+
+function getNumberFormatter({
+  language,
+  fractionDigits,
+}: {
+  language: string | undefined;
+  fractionDigits: number;
+}): Intl.NumberFormat {
+  const key = `${language}|${fractionDigits}`;
+  const cached = numberFormatterByKey.get(key);
+  if (cached) {
+    return cached;
+  }
+  const formatter = new Intl.NumberFormat(language, {
+    maximumFractionDigits: fractionDigits,
+  });
+  numberFormatterByKey.set(key, formatter);
+  return formatter;
+}
+
+const numberFormatterByKey = new Map<string, Intl.NumberFormat>();
+const MAX_FRACTION_DIGITS = 20;
 
 function getDateCellValue(value: unknown): string {
   if (typeof value === 'string') return value;
