@@ -62,6 +62,11 @@ function toastPlacementFor(
     case 'sheet':
       return { position: 'top-center', offset: undefined };
     case 'right':
+      return {
+        position: 'bottom-left',
+        offset:
+          cardLeft === null ? undefined : { left: cardLeft + TOAST_CARD_INSET },
+      };
     case 'floating':
       return { position: 'bottom-left', offset: undefined };
     default:
