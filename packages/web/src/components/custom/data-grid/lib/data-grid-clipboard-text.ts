@@ -67,7 +67,7 @@ function toClipboardContent(values: string[][]) {
 }
 
 function parseTsv(text: string, fallbackColumnCount: number): string[][] {
-  if (text.startsWith('"') || text.includes('\t"')) {
+  if (text.startsWith('"') || text.includes('\t"') || text.includes('\n"')) {
     const rows: string[][] = [];
     let currentRow: string[] = [];
     let currentField = '';
