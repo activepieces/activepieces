@@ -160,7 +160,7 @@ function useDataGridKeyboard<TData extends RowData>({
 
       if (isCtrlPressed && !shiftKey && key === 'c' && canCopyCells) {
         event.preventDefault();
-        void currentTable.copySelectedCells();
+        currentTable.copySelectedCells().catch(() => undefined);
         return;
       }
 
