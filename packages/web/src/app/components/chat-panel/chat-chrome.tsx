@@ -2,7 +2,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
 import {
   ArrowLeft,
-  GripVertical,
   History,
   PanelLeft,
   PanelRight,
@@ -43,6 +42,7 @@ import {
   useChatSheet,
   useChatWidth,
   useFloating,
+  useOverlay,
 } from './chat-window';
 import { floatMove } from './use-float-move';
 
@@ -197,10 +197,26 @@ function ChatPane({
     <>
       <div
         data-chat-header
+        {...(movable && {
+          role: 'group',
+          tabIndex: 0,
+          'aria-label': t('Chat header'),
+          'aria-description': t(
+            'Press arrow keys to move, Alt+Left or Alt+Right to dock',
+          ),
+          'aria-keyshortcuts':
+            'ArrowLeft ArrowRight ArrowUp ArrowDown Alt+ArrowLeft Alt+ArrowRight',
+          onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
+            if (event.target === event.currentTarget)
+              floatMove.moveByKey(event);
+          },
+        })}
         className={cn(
-          'relative flex h-14 shrink-0 items-center gap-2 pr-3 pl-1 @chat-sm/chat:pl-4',
+          'relative flex h-14 shrink-0 items-center gap-2 @chat-sm/chat:pl-4',
+          movable ? 'px-4' : 'pr-3 pl-1',
           sheet && 'touch-none select-none',
-          movable && 'cursor-grab touch-none select-none',
+          movable &&
+            'cursor-grab touch-none outline-none in-data-floating:rounded-t-[11px] select-none focus-visible:ring-2 focus-visible:ring-gray-8 focus-visible:ring-inset [&_button]:cursor-pointer',
         )}
       >
         {sheet && (
@@ -210,7 +226,6 @@ function ChatPane({
           />
         )}
         <div className="flex min-w-0 flex-1 items-center gap-1">
-          {placed && <MoveGrip draggable={canFloat} />}
           {historyOpen ? (
             <motion.div
               key="history"
@@ -364,37 +379,34 @@ const ChatBody = memo(function ChatBody({
 function FloatToggle() {
   const layout = useChatWidth();
   const mode = useChatPanel((s) => s.mode);
-  const { canFloat, floating } = useFloating();
+  const { canFloat } = useFloating();
+  const overlay = useOverlay({ full: layout === 'full', folded: true });
   const floatsLeft = useChatPanel((s) =>
     chatLayoutUtils.cornerIsLeft(s.floatAnchor?.corner ?? 'bottom-right'),
   );
-  if (layout === 'full') {
-    return (
-      <HeaderButton
-        label={t('Dock to the side')}
-        onClick={() => chatPanelUtils.collapse(floating ? 'floating' : mode)}
-      >
-        {mode === 'left' ? <PanelLeft /> : <PanelRight />}
-      </HeaderButton>
-    );
-  }
+  if (layout === 'full') return null;
   if (layout === 'floating') {
     return (
       <HeaderButton
         label={t('Dock to the side')}
-        onClick={() => useChatPanel.getState().dock(nearestSide() ?? mode)}
+        onClick={() =>
+          useChatPanel.getState().dock(overlay ? 'left' : nearestSide() ?? mode)
+        }
       >
-        {floatsLeft ? <PanelLeft /> : <PanelRight />}
+        {overlay || floatsLeft ? <PanelLeft /> : <PanelRight />}
       </HeaderButton>
     );
   }
   if (!canFloat) {
+    if (overlay) return null;
     const other = mode === 'left' ? 'right' : 'left';
     return (
       <HeaderButton
         label={
           other === 'left' ? t('Move to the left') : t('Move to the right')
         }
+        aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
+        onKeyDown={floatMove.moveByKey}
         onClick={() => useChatPanel.getState().dock(other)}
       >
         {other === 'left' ? <PanelLeft /> : <PanelRight />}
@@ -420,30 +432,6 @@ function nearestSide(): 'left' | 'right' | null {
   return own.left + own.width / 2 < page.left + page.width / 2
     ? 'left'
     : 'right';
-}
-
-function MoveGrip({ draggable }: { draggable: boolean }) {
-  return (
-    <HeaderButton
-      label={t('Move chat')}
-      tooltip={
-        draggable
-          ? t('Drag to move · Alt+← / Alt+→ to dock')
-          : t('Alt+← / Alt+→ to move')
-      }
-      aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
-      aria-description={
-        draggable
-          ? t('Drag to move · Alt+← / Alt+→ to dock')
-          : t('Alt+← / Alt+→ to move')
-      }
-      data-chat-grip
-      onKeyDown={floatMove.moveByKey}
-      className={cn('w-5 shrink-0 text-gray-9', draggable && 'cursor-grab')}
-    >
-      <GripVertical />
-    </HeaderButton>
-  );
 }
 
 function focusRailSearch() {

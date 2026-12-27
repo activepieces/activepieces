@@ -6,6 +6,7 @@ import {
   chatPanelUtils,
   useChatPanel,
 } from '@/features/workspace/lib/chat-panel-open';
+import { layoutMove } from '@/features/workspace/lib/layout-move';
 
 vi.mock('i18next', () => ({ t: (key: string) => key }));
 
@@ -22,6 +23,16 @@ function bind({ fullPage }: { fullPage: boolean }) {
     isFullPage: () => fullPage,
   });
   return { navigations, unbind };
+}
+
+function leaveFullPage({ navigations }: { navigations: ChatNavTarget[] }) {
+  layoutMove.run({
+    waitForRoute: true,
+    update: () => {
+      useChatPanel.getState().dock('right');
+      navigations.push({ to: '/flows', replace: false });
+    },
+  });
 }
 
 function stubViewTransitions() {
@@ -58,7 +69,7 @@ describe('dock and full page moves', () => {
 
   it('switches at once when the browser has no View Transitions', () => {
     const collapsing = bind({ fullPage: true });
-    chatPanelUtils.collapse('right');
+    leaveFullPage(collapsing);
     collapsing.unbind();
 
     expect(collapsing.navigations).toEqual([{ to: '/flows', replace: false }]);
@@ -68,11 +79,11 @@ describe('dock and full page moves', () => {
     });
   });
 
-  it('runs collapse inside a View Transition when there is one', async () => {
+  it('runs a full page move inside a View Transition when there is one', async () => {
     const start = stubViewTransitions();
 
     const collapsing = bind({ fullPage: true });
-    chatPanelUtils.collapse('right');
+    leaveFullPage(collapsing);
     expect(document.documentElement.dataset.chatMove).toBe('');
     chatPanelUtils.routeCommitted();
     await start.mock.results[0].value.finished;
@@ -97,5 +108,19 @@ describe('dock and full page moves', () => {
     await start.mock.results[1].value.finished;
 
     expect(document.documentElement.dataset.chatMove).toBeUndefined();
+  });
+
+  it('marks a floating open and close apart from docked ones', async () => {
+    const start = stubViewTransitions();
+    window.innerHeight = 900;
+    useChatPanel.setState({ open: false, floating: true });
+
+    useChatPanel.getState().setOpen(true);
+    expect(document.documentElement.dataset.chatMove).toBe('float-open');
+    await start.mock.results[0].value.finished;
+
+    useChatPanel.getState().setOpen(false);
+    expect(document.documentElement.dataset.chatMove).toBe('float-close');
+    await start.mock.results[1].value.finished;
   });
 });

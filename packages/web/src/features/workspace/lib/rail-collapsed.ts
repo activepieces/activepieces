@@ -5,13 +5,14 @@ import { create } from 'zustand';
 import { routesThatRequireProjectId } from '@/lib/route-utils';
 import { safeStorage } from '@/lib/safe-storage';
 
-import { chatLayoutUtils } from './chat-layout';
+import { MOTION, chatLayoutUtils } from './chat-layout';
 import { useChatPanel } from './chat-panel-open';
 import { layoutMove } from './layout-move';
 import { useChatOn } from './use-chat-on';
 import { windowSizeHooks } from './window-size-hooks';
 
 const PREFERENCE_KEY = 'primary-rail-collapsed';
+const SLIDE_SLACK_MS = 50;
 const FOLDED_FOR_CHAT_KEY = 'primary-rail-folded-for-chat';
 
 const AGENT_ROUTES = [
@@ -126,7 +127,31 @@ function foldForDock() {
   }
 }
 
+let foldedForPreview = false;
+let slideTimer = 0;
+
+function slideRail() {
+  const root = document.documentElement;
+  root.dataset.railSlide = '';
+  clearTimeout(slideTimer);
+  slideTimer = window.setTimeout(
+    () => delete root.dataset.railSlide,
+    MOTION.fast * 1000 + SLIDE_SLACK_MS,
+  );
+}
+
 useChatPanel.subscribe((chat, prev) => {
+  if (chat.dockPreview && !prev.dockPreview && desktop() && railOpenNow()) {
+    foldedForPreview = true;
+    slideRail();
+    update({ foldedForChat: true });
+  } else if (!chat.dockPreview && prev.dockPreview && foldedForPreview) {
+    foldedForPreview = false;
+    if (!chatLayoutUtils.isDocked(chat)) {
+      slideRail();
+      update({ foldedForChat: false });
+    }
+  }
   if (
     chatLayoutUtils.isDocked(chat) &&
     (!chatLayoutUtils.isDocked(prev) || chat.docks !== prev.docks)

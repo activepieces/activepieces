@@ -78,6 +78,7 @@ describe('chat scroll sync', () => {
   afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it('scrolls to the bottom when the footer grows while at the bottom', () => {
@@ -123,11 +124,17 @@ describe('chat scroll sync', () => {
     expect(scrollToBottomRef.current).toBeNull();
   });
 
-  it('gives the footer the transcript scrollbar gutter', () => {
-    const scroller = document.createElement('div');
-    setSize({ element: scroller, name: 'offsetWidth', value: 320 });
-    setSize({ element: scroller, name: 'clientWidth', value: 309 });
-    mocks.scroller.current = scroller;
+  it('gives the footer the scrollbar gutter before any message scrolls', () => {
+    const probe = (value: number) =>
+      function (this: HTMLElement) {
+        return this.hasAttribute('data-chat-gutter-probe') ? value : 0;
+      };
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(
+      probe(40),
+    );
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(
+      probe(29),
+    );
     const { getByTestId, unmount } = render(<Harness withGutter />);
     const footer = getByTestId('footer');
     expect(footer.style.getPropertyValue('--chat-scroll-gutter')).toBe('11px');
