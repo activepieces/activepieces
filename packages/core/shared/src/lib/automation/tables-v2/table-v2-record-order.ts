@@ -3,14 +3,17 @@ import { FieldType } from '../tables/field'
 import { TableV2FieldResponse, TableV2Record, TableV2SortOrder } from './table-v2'
 import { TableV2SortKey } from './table-v2-requests'
 
-function moveEditedRecordsToSortedPlace({ loadedRecordsFromServer, editedRecordIds, sort, fields, hasLoadedAllRecordsFromServer }: MoveEditedRecordsToSortedPlaceParams): TableV2Record[] {
+function moveEditedRecordsToSortedPlace({ loadedRecordsFromServer, editedRecordIds, sort, fields, nextPageStartsAfter }: MoveEditedRecordsToSortedPlaceParams): TableV2Record[] {
     const fieldById = new Map(fields.map((field) => [field.externalId, field]))
     const editedRecords = loadedRecordsFromServer.filter((record) => editedRecordIds.has(record.id))
     const otherRecords = loadedRecordsFromServer.filter((record) => !editedRecordIds.has(record.id))
-    return editedRecords.reduce((placedRecords, editedRecord) => {
+    const editedRecordsOnLoadedPages = isNil(nextPageStartsAfter)
+        ? editedRecords
+        : editedRecords.filter((record) => compareRecords({ record, other: nextPageStartsAfter, sort, fieldById }) <= 0)
+    return editedRecordsOnLoadedPages.reduce((placedRecords, editedRecord) => {
         const index = placedRecords.findIndex((other) => compareRecords({ record: editedRecord, other, sort, fieldById }) < 0)
         if (index === -1) {
-            return hasLoadedAllRecordsFromServer ? [...placedRecords, editedRecord] : placedRecords
+            return [...placedRecords, editedRecord]
         }
         return [...placedRecords.slice(0, index), editedRecord, ...placedRecords.slice(index)]
     }, otherRecords)
@@ -90,7 +93,7 @@ type MoveEditedRecordsToSortedPlaceParams = {
     editedRecordIds: Set<string>
     sort: TableV2SortKey[]
     fields: TableV2FieldResponse[]
-    hasLoadedAllRecordsFromServer: boolean
+    nextPageStartsAfter: TableV2Record | null
 }
 
 type CompareRecordsParams = {

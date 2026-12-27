@@ -347,17 +347,20 @@ export const tablesV2RecordHooks = {
           fieldIds: sortedFieldIds,
         });
         await restartRunningReloads({ queryClient, tableExternalId });
+        const recordPagesBeforeEdit =
+          queryClient.getQueryData<RecordPages>(viewRecordsQueryKey);
         writeCellValuesToQueryData({
           changes,
           pickValue: (change) => change.newValue,
         });
-        if (editedRecordIds.size > 0) {
+        if (editedRecordIds.size > 0 && recordPagesBeforeEdit) {
           queryClient.setQueryData<RecordPages>(
             viewRecordsQueryKey,
             (recordPages) =>
               recordPages
                 ? tableV2RecordPages.moveEditedRecordsToSortedPlace({
                     recordPages,
+                    recordPagesBeforeEdit,
                     editedRecordIds,
                     sort,
                     fields,
