@@ -1,5 +1,4 @@
 import dayjs from 'dayjs';
-import customParseFormat from 'dayjs/plugin/customParseFormat';
 import { t } from 'i18next';
 import {
   ChevronLeftIcon,
@@ -14,9 +13,8 @@ import { dataGridCellValues } from '@/components/custom/data-grid/lib/data-grid-
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { inputClass } from '@/components/ui/input';
+import { formatUtils } from '@/lib/format-utils';
 import { cn } from '@/lib/utils';
-
-dayjs.extend(customParseFormat);
 
 export function DataGridDateEditor({
   value,
@@ -154,6 +152,12 @@ export function DateTimeTextInputs({
 }: DateTimeTextInputsProps) {
   const valueKey = value?.getTime() ?? 'empty';
   const [invalidParts, setInvalidParts] = React.useState<DatePart[]>([]);
+  const [invalidPartsValueKey, setInvalidPartsValueKey] =
+    React.useState(valueKey);
+  if (invalidPartsValueKey !== valueKey) {
+    setInvalidPartsValueKey(valueKey);
+    setInvalidParts([]);
+  }
 
   function setPartInvalid({
     part,
@@ -179,10 +183,11 @@ export function DateTimeTextInputs({
         )}
       >
         <DatePartInput
-          key={`date-${valueKey}`}
           autoFocus
           ariaLabel={t('Date')}
-          text={value ? dayjs(value).format(DATE_DISPLAY_FORMAT) : ''}
+          text={value ? formatUtils.formatDateOnly(value) : ''}
+          resetKey={valueKey}
+          isInvalid={invalidParts.includes(DatePart.DATE)}
           parse={(text) => parseDateText({ text, current: value })}
           onChange={onChange}
           onEnter={onEnter}
@@ -194,9 +199,10 @@ export function DateTimeTextInputs({
           <>
             <div aria-hidden="true" className="h-4 w-px shrink-0 bg-gray-6" />
             <DatePartInput
-              key={`time-${valueKey}`}
               ariaLabel={t('Time')}
-              text={value ? dayjs(value).format(TIME_DISPLAY_FORMAT) : ''}
+              text={value ? formatUtils.formatTimeOnly(value) : ''}
+              resetKey={valueKey}
+              isInvalid={invalidParts.includes(DatePart.TIME)}
               parse={(text) => parseTimeText({ text, current: value })}
               onChange={onChange}
               onEnter={onEnter}
@@ -215,26 +221,27 @@ function DatePartInput({
   autoFocus,
   ariaLabel,
   text: initialText,
+  resetKey,
+  isInvalid,
   parse,
   onChange,
   onEnter,
   onInvalidChange,
 }: DatePartInputProps) {
   const [text, setText] = React.useState(initialText);
-  const [isInvalid, setIsInvalid] = React.useState(false);
-
-  function markInvalid(nextIsInvalid: boolean) {
-    setIsInvalid(nextIsInvalid);
-    onInvalidChange(nextIsInvalid);
+  const [textResetKey, setTextResetKey] = React.useState(resetKey);
+  if (textResetKey !== resetKey) {
+    setTextResetKey(resetKey);
+    setText(initialText);
   }
 
   function apply(): boolean {
     const parsed = text.trim() === '' ? null : parse(text);
     if (parsed === undefined) {
-      markInvalid(true);
+      onInvalidChange(true);
       return false;
     }
-    markInvalid(false);
+    onInvalidChange(false);
     if (text !== initialText) {
       onChange(parsed);
     }
@@ -252,7 +259,7 @@ function DatePartInput({
       onChange={(event) => {
         setText(event.target.value);
         if (isInvalid) {
-          markInvalid(false);
+          onInvalidChange(false);
         }
       }}
       onBlur={apply}
@@ -278,8 +285,11 @@ function parseDateText({
   current: Date | undefined;
 }): Date | undefined {
   const trimmed = text.trim();
-  const day = dataGridCellValues.parseLocalDate(trimmed) ?? new Date(trimmed);
-  if (Number.isNaN(day.getTime())) {
+  const day =
+    dataGridCellValues.parseLocalDate(trimmed) ??
+    formatUtils.parseDateOnly(trimmed) ??
+    parseDateWithMonthName(trimmed);
+  if (day === null) {
     return undefined;
   }
   return dayjs(day)
@@ -297,43 +307,31 @@ function parseTimeText({
   text: string;
   current: Date | undefined;
 }): Date | undefined {
-  const time = dayjs(text.trim(), TIME_INPUT_FORMATS, true);
-  if (!time.isValid()) {
+  const time = formatUtils.parseTime(text);
+  if (time === null) {
     return undefined;
   }
+  const [hours = 0, minutes = 0] = time.split(':').map(Number);
   return dayjs(current ?? new Date())
-    .hour(time.hour())
-    .minute(time.minute())
+    .hour(hours)
+    .minute(minutes)
     .second(0)
     .millisecond(0)
     .toDate();
+}
+
+function parseDateWithMonthName(text: string): Date | null {
+  if (!/\p{L}/u.test(text)) {
+    return null;
+  }
+  const date = new Date(text);
+  return Number.isNaN(date.getTime()) ? null : date;
 }
 
 enum DatePart {
   DATE = 'DATE',
   TIME = 'TIME',
 }
-
-const DATE_DISPLAY_FORMAT = 'MMM D, YYYY';
-const TIME_DISPLAY_FORMAT = 'h:mm A';
-const TIME_INPUT_FORMATS = [
-  'H',
-  'HH',
-  'H:mm',
-  'HH:mm',
-  'H.mm',
-  'HH.mm',
-  'h A',
-  'hh A',
-  'hA',
-  'h:mm A',
-  'hh:mm A',
-  'h:mmA',
-  'h a',
-  'ha',
-  'h:mm a',
-  'h:mma',
-];
 
 type DataGridDateEditorProps = {
   value: Date | undefined;
@@ -354,6 +352,8 @@ type DatePartInputProps = {
   autoFocus?: boolean;
   ariaLabel: string;
   text: string;
+  resetKey: number | string;
+  isInvalid: boolean;
   parse: (text: string) => Date | undefined;
   onChange: (date: Date | null) => void;
   onEnter: () => void;

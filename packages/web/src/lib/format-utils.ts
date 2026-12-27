@@ -41,11 +41,16 @@ export const formatUtils = {
     }
   },
   formatDateOnly(date: Date) {
-    return getDateFormatter({
-      month: 'numeric',
-      day: 'numeric',
-      year: 'numeric',
-    }).format(date);
+    return getDateFormatter(DATE_ONLY_OPTIONS).format(date);
+  },
+  parseDateOnly(text: string): Date | null {
+    return parseDateOnlyText(text);
+  },
+  formatTimeOnly(date: Date) {
+    return getDateFormatter(TIME_ONLY_OPTIONS).format(date);
+  },
+  parseTime(text: string): string | null {
+    return parseTimeText(text);
   },
   formatDateTime(date: Date) {
     return getDateFormatter({
@@ -249,6 +254,110 @@ function isPrivateIpv4(hostname: string): boolean {
   );
 }
 
+function parseDateOnlyText(text: string): Date | null {
+  const asciiText = toAsciiDigits(text);
+  const numbers = asciiText.match(/\d+/g);
+  if (/\p{L}/u.test(asciiText) || numbers === null || numbers.length !== 3) {
+    return null;
+  }
+  const order =
+    numbers[0]?.length === 4 ? YEAR_MONTH_DAY_ORDER : getDateOnlyPartOrder();
+  const readPart = (type: DatePartType) => Number(numbers[order.indexOf(type)]);
+  const twoDigitYear = readPart('year');
+  const year = twoDigitYear < 100 ? 2000 + twoDigitYear : twoDigitYear;
+  const month = readPart('month');
+  const day = readPart('day');
+  const date = new Date(year, month - 1, day);
+  const isSameDay =
+    date.getFullYear() === year &&
+    date.getMonth() === month - 1 &&
+    date.getDate() === day;
+  return isSameDay ? date : null;
+}
+
+function getDateOnlyPartOrder(): DatePartType[] {
+  return getDateFormatter(DATE_ONLY_OPTIONS)
+    .formatToParts(DATE_ORDER_SAMPLE)
+    .map((part) => part.type)
+    .filter(isDatePartType);
+}
+
+function isDatePartType(type: string): type is DatePartType {
+  return type === 'year' || type === 'month' || type === 'day';
+}
+
+function parseTimeText(text: string): string | null {
+  const match =
+    /^(?:([^\d\s][^\d]*?)\s*)?(\d{1,2})(?:[:.]?(\d{2}))?\s*([^\d\s].*)?$/.exec(
+      toAsciiDigits(text.trim()),
+    );
+  if (!match) return null;
+  const [, prefix, hourText, minuteText, trailing] = match;
+  if (prefix !== undefined && trailing !== undefined) return null;
+  const suffix = prefix ?? trailing;
+  const hours = Number(hourText);
+  const minutes = Number(minuteText ?? 0);
+  if (minutes > 59) return null;
+  let resolved = hours;
+  if (suffix !== undefined) {
+    const period = getDayPeriod(suffix);
+    if (period === null || hours < 1 || hours > 12) return null;
+    resolved = (hours % 12) + (period === 'pm' ? 12 : 0);
+  } else if (hours > 23) {
+    return null;
+  }
+  return `${String(resolved).padStart(2, '0')}:${String(minutes).padStart(
+    2,
+    '0',
+  )}`;
+}
+
+function getDayPeriod(text: string): DayPeriod | null {
+  const key = toDayPeriodKey(text);
+  if (key === 'am' || key === 'pm') return key;
+  return (
+    [undefined, i18next.language]
+      .map((locale) => getDayPeriodsByKey(locale).get(key))
+      .find((period) => period !== undefined) ?? null
+  );
+}
+
+function getDayPeriodsByKey(locale: string | undefined) {
+  const cacheKey = locale ?? '';
+  const cached = dayPeriodsByLocale.get(cacheKey);
+  if (cached) {
+    return cached;
+  }
+  const formatter = new Intl.DateTimeFormat(locale, {
+    hour: 'numeric',
+    hour12: true,
+  });
+  const periods = new Map<string, DayPeriod>();
+  for (const hour of [9, 21, ...HOURS_OF_DAY]) {
+    const period = formatter
+      .formatToParts(new Date(2000, 0, 1, hour))
+      .find((part) => part.type === 'dayPeriod')?.value;
+    const key = period === undefined ? undefined : toDayPeriodKey(period);
+    if (key !== undefined && !periods.has(key)) {
+      periods.set(key, hour < 12 ? 'am' : 'pm');
+    }
+  }
+  dayPeriodsByLocale.set(cacheKey, periods);
+  return periods;
+}
+
+function toDayPeriodKey(text: string): string {
+  return text.toLowerCase().replace(/[\s.]/g, '');
+}
+
+function toAsciiDigits(text: string): string {
+  return text.replace(/\p{Nd}/gu, (char) => {
+    let start = char.codePointAt(0) ?? 0;
+    while (/^\p{Nd}$/u.test(String.fromCodePoint(start - 1))) start -= 1;
+    return String(((char.codePointAt(0) ?? 0) - start) % 10);
+  });
+}
+
 function getDateFormatter(options: Intl.DateTimeFormatOptions) {
   const language = i18next.language;
   const key = `${language}|${JSON.stringify(options)}`;
@@ -262,3 +371,21 @@ function getDateFormatter(options: Intl.DateTimeFormatOptions) {
 }
 
 const dateFormatterByKey = new Map<string, Intl.DateTimeFormat>();
+const dayPeriodsByLocale = new Map<string, Map<string, DayPeriod>>();
+
+const DATE_ONLY_OPTIONS: Intl.DateTimeFormatOptions = {
+  month: 'numeric',
+  day: 'numeric',
+  year: 'numeric',
+};
+const TIME_ONLY_OPTIONS: Intl.DateTimeFormatOptions = {
+  hour: 'numeric',
+  minute: 'numeric',
+  hour12: true,
+};
+const DATE_ORDER_SAMPLE = new Date(2000, 11, 31);
+const YEAR_MONTH_DAY_ORDER: DatePartType[] = ['year', 'month', 'day'];
+const HOURS_OF_DAY = Array.from({ length: 24 }, (_, hour) => hour);
+
+type DatePartType = 'year' | 'month' | 'day';
+type DayPeriod = 'am' | 'pm';
