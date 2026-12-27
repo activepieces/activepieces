@@ -24,7 +24,7 @@ export const getPostAnalytics = createAction({
     }),
     days: Property.Number({
       displayName: 'Lookback Days',
-      description: 'How many days back to read. Channels support 7, 30 or 90 days; a longer range can come back empty.',
+      description: '7, 30 or 90, depending on the platform. Other values can come back empty.',
       required: true,
       defaultValue: 30,
     }),

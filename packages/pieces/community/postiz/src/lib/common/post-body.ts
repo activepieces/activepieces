@@ -31,22 +31,23 @@ function parseMediaEntries({ value }: { value: unknown }): PostizMediaEntry[] {
   if (value === undefined || value === null) {
     return [];
   }
-  const items = Array.isArray(value) ? value.flat() : [value];
-  return items.map((item) => toMediaEntry({ item }));
+  const rows = Array.isArray(value) ? value : [value];
+  return rows.flatMap((row, index) => (Array.isArray(row) ? row : [row]).map((item) => toMediaEntry({ item, position: index + 1 })));
 }
 
-function toMediaEntry({ item }: { item: unknown }): PostizMediaEntry {
+function toMediaEntry({ item, position }: { item: unknown; position: number }): PostizMediaEntry {
   const id = readText({ value: item instanceof Object ? Reflect.get(item, 'id') : undefined });
   const path = readText({ value: item instanceof Object ? Reflect.get(item, 'path') : undefined });
+  const alt = readText({ value: item instanceof Object ? Reflect.get(item, 'alt') : undefined });
+  const extra = alt ? { alt } : {};
   if (id && path) {
-    const alt = readText({ value: item instanceof Object ? Reflect.get(item, 'alt') : undefined });
-    return alt ? { id, path, alt } : { id, path };
+    return { id, path, ...extra };
   }
   const reference = id || path || readText({ value: item });
   if (reference.length === 0) {
-    throw new Error('A media item is empty or has no media ID or path. Remove it, or use the output of Upload File from URL or List Media.');
+    throw new Error(`Media item ${position} is empty or has no media ID or path. Remove it, or use the output of Upload File from URL or List Media.`);
   }
-  return { reference };
+  return { reference, ...extra };
 }
 
 function readText({ value }: { value: unknown }): string {
@@ -69,8 +70,12 @@ async function resolveMedia({
     );
   }
   const refs = entries.flatMap((entry) => {
-    const ref = 'reference' in entry ? found.get(entry.reference) : entry;
-    return ref ? [ref] : [];
+    if (!('reference' in entry)) {
+      return [entry];
+    }
+    const { reference, ...extra } = entry;
+    const ref = found.get(reference);
+    return ref ? [{ ...ref, ...extra }] : [];
   });
   return refs.filter((ref, index) => refs.findIndex((other) => other.id === ref.id) === index);
 }
@@ -310,7 +315,7 @@ export type PostizPostType = 'now' | 'schedule' | 'draft';
 
 export type PostizMediaRef = { id: string; path: string; alt?: string };
 
-type PostizMediaEntry = PostizMediaRef | { reference: string };
+type PostizMediaEntry = PostizMediaRef | { reference: string; alt?: string };
 
 export type PostizCreatedPost = { postId: string; integration: string };
 

@@ -1,6 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
-import { postizAuth, readStatus, readVendorMessage } from '../common/auth';
+import { BASE_URL_HINT, postizAuth, readStatus, readVendorMessage } from '../common/auth';
 import { postizApiCall, postizPath, requireText } from '../common';
 
 export const deletePost = createAction({
@@ -35,10 +35,13 @@ export const deletePost = createAction({
         method: HttpMethod.DELETE,
         path: postizPath({ segments: ['posts', postId] }),
       });
+      if (!response.body?.id) {
+        throw new Error(`Postiz did not confirm that the post was deleted. ${BASE_URL_HINT}`);
+      }
       return response.body;
     } catch (error) {
       if (readStatus({ error }) === 404 || readVendorMessage({ error }).includes('integrationId')) {
-        throw new Error(`Post "${postId}" was not found in Postiz, so nothing was deleted. It may already be deleted, or the ID is wrong.`);
+        throw new Error(`Post "${postId}" was not found in Postiz, so nothing was deleted. It may already be deleted, or the ID is wrong. Postiz answered: ${readVendorMessage({ error })}`);
       }
       throw error;
     }

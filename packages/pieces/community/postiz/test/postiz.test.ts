@@ -127,6 +127,12 @@ describe('auth', () => {
     expect(await validate({ baseUrl: 'https://api.postiz.com/public/v1' })).toEqual({ valid: false, error: 'Postiz returned 403: blocked by proxy' });
   });
 
+  test('a refused connection shows its code', async () => {
+    const cause = Object.assign(new AggregateError([]), { code: 'ECONNREFUSED' });
+    vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(new TypeError('fetch failed', { cause }));
+    expect(await validate({ baseUrl: 'https://example.com' })).toEqual({ valid: false, error: 'Could not reach Postiz: fetch failed: ECONNREFUSED' });
+  });
+
   test('401 is an invalid API key', async () => {
     stubPostiz({ routes: [{ method: 'GET', path: '/is-connected', status: 401, body: { message: 'nope' } }] });
     expect(await validate({ baseUrl: 'https://api.postiz.com/public/v1' })).toEqual({ valid: false, error: 'Invalid API key' });
@@ -453,6 +459,9 @@ describe('media on posts', () => {
   test('alt text of a media item is kept', async () => {
     const { value } = await sentImages({ media: [{ ...MEDIA, alt: 'A red bike' }] });
     expect(value).toMatchObject([{ image: [{ id: MEDIA.id, path: MEDIA.path, alt: 'A red bike' }] }]);
+    vi.restoreAllMocks();
+    const byId = await sentImages({ media: [{ id: MEDIA.id, alt: 'A red bike' }], routes: [{ method: 'GET', path: '/media', body: { pages: 1, results: [MEDIA] } }] });
+    expect(byId.value).toMatchObject([{ image: [{ path: MEDIA.path, alt: 'A red bike' }] }]);
   });
 
   test('a whole media item is attached without a lookup', async () => {
@@ -463,7 +472,7 @@ describe('media on posts', () => {
 
   test.each([{ media: [''] }, { media: [{ name: 'a.png' }] }, { media: [null] }])('unusable media %j fails instead of posting without it', async ({ media }) => {
     const seen = stubPostiz({ routes: createRoutes });
-    await expect(aiPublishPostNow.run(actionContext({ propsValue: { channel_id: CHANNEL.id, content: 'Hi', media } }))).rejects.toThrow('A media item is empty');
+    await expect(aiPublishPostNow.run(actionContext({ propsValue: { channel_id: CHANNEL.id, content: 'Hi', media } }))).rejects.toThrow('Media item 1 is empty');
     expect(seen.some((request) => request.method === 'POST')).toBe(false);
   });
 
@@ -668,6 +677,15 @@ describe('new published post keeps its place', () => {
     expect(await poll({ store, posts: published })).toEqual([]);
   });
 
+  test('a repetition without a release ID waits until Postiz had time to publish it', async () => {
+    const store = memoryStore();
+    const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60 * 1000).toISOString();
+    const earlier = { ...first, releaseId: 'missing' };
+    await enable({ store, posts: [earlier] });
+    expect(await poll({ store, posts: [earlier, { ...earlier, publishDate: minutesAgo(1) }] })).toEqual([]);
+    expect(await poll({ store, posts: [earlier, { ...earlier, publishDate: minutesAgo(11) }] })).toHaveLength(1);
+  });
+
   test('a post that leaves the list and comes back is not sent again', async () => {
     const store = memoryStore();
     const posts = [{ ...first, releaseId: 'rel-1' }, second];
@@ -681,7 +699,7 @@ describe('new published post keeps its place', () => {
     const moved = { ...first, releaseId: 'rel-1', publishDate: '2026-11-20T10:00:00.000Z' };
     await enable({ store, posts: [{ ...first, releaseId: 'rel-1' }] });
     expect(await poll({ store, posts: [moved] })).toEqual([]);
-    expect(await poll({ store, posts: [{ ...moved, releaseId: 'rel-2' }] })).toHaveLength(1);
+    expect(await poll({ store, posts: [{ ...moved, publishDate: '2026-11-22T10:00:00.000Z', releaseId: 'rel-2' }] })).toHaveLength(1);
   });
 
   test('a post that gets its platform ID later is not sent again', async () => {
@@ -692,8 +710,39 @@ describe('new published post keeps its place', () => {
     expect(await poll({ store, posts: [{ ...first, releaseId: 'rel-1' }] })).toEqual([]);
   });
 
+  test('a release ID that Postiz rewrites after publishing does not send the post again', async () => {
+    const store = memoryStore();
+    await enable({ store, posts: [{ ...first, releaseId: 'publish-1' }] });
+    expect(await poll({ store, posts: [{ ...first, releaseId: 'publish-1' }, { ...second, releaseId: 'publish-2' }] })).toHaveLength(1);
+    expect(await poll({ store, posts: [{ ...first, releaseId: 'real-1' }, { ...second, releaseId: 'real-2' }] })).toEqual([]);
+    expect(await poll({ store, posts: [{ ...first, releaseId: 'real-1' }, { ...second, releaseId: 'real-2' }] })).toEqual([]);
+  });
+
+  test('the stored list stays under the store limit of 512 KB', async () => {
+    const store = memoryStore();
+    const month = (offset: number) => Array.from({ length: 6000 }, (_, index) => ({
+      ...post({ id: `post0000000000000${offset}${String(index).padStart(7, '0')}`, state: 'PUBLISHED', publishDate: new Date(Date.UTC(2026, 10, 1) + index * 1000).toISOString() }),
+      releaseId: `7400000000${offset}${String(index).padStart(8, '0')}`,
+    }));
+    await enable({ store, posts: month(1) });
+    await poll({ store, posts: month(2) });
+    await poll({ store, posts: month(3) });
+    expect(JSON.stringify([...store.data.values()]).length).toBeLessThan(512 * 1024);
+  });
+
+  test('an overdue post stuck in the queue is scheduled again', async () => {
+    const seen = stubPostiz({
+      routes: [
+        { method: 'GET', path: '/posts', body: { posts: [{ ...first, state: 'QUEUE', publishDate: new Date(Date.now() - 60 * 60 * 1000).toISOString() }] } },
+        { method: 'PUT', path: '/posts/a/status', body: { id: 'a', state: 'QUEUE' } },
+      ],
+    });
+    await changePostStatus.run(actionContext({ propsValue: { post_id: 'a', status: 'schedule' } }));
+    expect(seen.filter((request) => request.method === 'PUT')).toHaveLength(1);
+  });
+
   test('scheduling a queued post again changes nothing', async () => {
-    const seen = stubPostiz({ routes: [{ method: 'GET', path: '/posts', body: { posts: [{ ...first, state: 'QUEUE' }] } }] });
+    const seen = stubPostiz({ routes: [{ method: 'GET', path: '/posts', body: { posts: [{ ...first, state: 'QUEUE', publishDate: '2099-01-01T09:00:00.000Z' }] } }] });
     expect(await changePostStatus.run(actionContext({ propsValue: { post_id: 'a', status: 'schedule' } }))).toEqual({ id: 'a', state: 'QUEUE' });
     expect(seen).toHaveLength(1);
   });

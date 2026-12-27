@@ -12,7 +12,7 @@ export const getPlatformAnalytics = createAction({
     'Retrieve analytics (followers, impressions, engagement) for a connected channel',
   audience: 'both',
   aiMetadata: {
-    description: 'Retrieves channel-level analytics (followers, impressions, engagement and their change) for a connected channel over a configurable lookback window in days. Use to report on overall account performance rather than a single post. Requires the channel integration id (resolve via List Channels). Idempotent — a read-only lookup.',
+    description: 'Retrieves channel-level analytics (followers, impressions, engagement and their change) for a connected channel over a configurable lookback window in days. Use to report on overall account performance rather than a single post. Requires the channel integration id (resolve via List Channels). Some platforms have no channel analytics and return an empty list. Idempotent — a read-only lookup.',
     idempotent: true,
   },
   outputSchema: analyticsOutputSchema,
@@ -20,7 +20,7 @@ export const getPlatformAnalytics = createAction({
     integration: postizCommon.integrationDropdown,
     days: Property.Number({
       displayName: 'Lookback Days',
-      description: 'How many days back to read. Channels support 7, 30 or 90 days; a longer range can come back empty.',
+      description: '7, 30 or 90, depending on the platform. Other values can come back empty.',
       required: true,
       defaultValue: 30,
     }),

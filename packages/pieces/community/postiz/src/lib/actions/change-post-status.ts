@@ -12,7 +12,7 @@ export const changePostStatus = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Moves a Postiz post between draft and scheduled. "schedule" queues it to publish at its stored date (immediately if that date has passed); "draft" stops it from publishing. The date is not changed. Published or unknown posts are refused, except that "draft" stops a repeating post from going out again. Needs a post ID from List Posts or a create action, for a post dated within the last year or next two years. Not idempotent: scheduling again restarts the publishing workflow.',
+      'Moves a Postiz post between draft and scheduled. "schedule" queues it to publish at its stored date (immediately if that date has passed); "draft" stops it from publishing. The date is not changed. Published or unknown posts are refused, except that "draft" stops a repeating post from going out again. Needs a post ID from List Posts or a create action, for a post dated within the last year or next two years. Scheduling a post that already waits in the queue changes nothing; scheduling an overdue one publishes it. Moving a repeating post to draft and back to scheduled publishes it again.',
     idempotent: false,
   },
   outputSchema: {
@@ -49,7 +49,7 @@ export const changePostStatus = createAction({
     if (post.state === 'PUBLISHED' && !(post.repeats && status === 'draft')) {
       throw new Error(`Post "${postId}" is already published, so its status cannot be changed.`);
     }
-    if (post.state === 'QUEUE' && status === 'schedule') {
+    if (post.state === 'QUEUE' && status === 'schedule' && post.latestDate > Date.now() - PUBLISHING_MS) {
       return { id: postId, state: post.state };
     }
     const response = await postizApiCall<{ id?: string; state?: string }>({
@@ -72,7 +72,7 @@ function toStatus({ value }: { value: unknown }): 'draft' | 'schedule' {
   throw new Error('Status must be "draft" or "schedule".');
 }
 
-async function findPost({ auth, postId }: { auth: PostizAuth; postId: string }): Promise<{ state: string | null; repeats: boolean } | undefined> {
+async function findPost({ auth, postId }: { auth: PostizAuth; postId: string }): Promise<{ state: string | null; repeats: boolean; latestDate: number } | undefined> {
   const now = Date.now();
   const posts = await fetchPosts({
     auth,
@@ -80,8 +80,15 @@ async function findPost({ auth, postId }: { auth: PostizAuth; postId: string }):
     endDate: new Date(now + LOOKUP_FUTURE_MS).toISOString(),
   });
   const matches = posts.filter((post) => post.id === postId);
-  return matches.length === 0 ? undefined : { state: matches[0].state ?? null, repeats: matches.length > 1 };
+  return matches.length === 0
+    ? undefined
+    : {
+        state: matches[0].state ?? null,
+        repeats: matches.length > 1,
+        latestDate: Math.max(...matches.map((post) => new Date(post.publishDate ?? 0).getTime())),
+      };
 }
 
+const PUBLISHING_MS = 10 * 60 * 1000;
 const LOOKUP_PAST_MS = 365 * 24 * 60 * 60 * 1000;
 const LOOKUP_FUTURE_MS = 2 * 365 * 24 * 60 * 60 * 1000;

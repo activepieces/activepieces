@@ -14,7 +14,7 @@ export const postizAuth = PieceAuth.CustomAuth({
     }),
     api_key: PieceAuth.SecretText({
       displayName: 'API Key',
-      description: 'In Postiz, open Settings, then Public API, and copy your API key. Postiz Cloud needs the Standard plan or above.',
+      description: 'In Postiz, open Settings, Developers, Public API and copy your API key. Postiz Cloud needs the Standard plan or above.',
       required: true,
     }),
   },

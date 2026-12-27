@@ -50,7 +50,7 @@ export const newPost = createTrigger({
     const baseline = typeof lastPoll === 'number'
       ? posts.filter((post) => toEpoch({ date: post.publishDate }) <= lastPoll)
       : posts;
-    await context.store.put(SEEN_KEYS_KEY, baseline.map((post) => postKey({ post })));
+    await context.store.put(SEEN_KEYS_KEY, baseline.flatMap((post) => postKeys({ post })));
   },
   async onDisable() {
     return;
@@ -81,6 +81,10 @@ async function fetchPublishedPosts({
     .sort((a, b) => toEpoch({ date: a.publishDate }) - toEpoch({ date: b.publishDate }));
   const latestPerId = new Map<string, PostizPost>();
   for (const post of published) {
+    const mayStillBePublishing = !hasRelease({ post }) && latestPerId.has(post.id) && toEpoch({ date: post.publishDate }) > now - PUBLISHING_MS;
+    if (mayStillBePublishing) {
+      continue;
+    }
     latestPerId.delete(post.id);
     latestPerId.set(post.id, post);
   }
@@ -95,21 +99,24 @@ function selectNewPosts({
   seenKeys: string[];
 }): { newPosts: PostizPost[]; nextSeenKeys: string[] } {
   const seen = new Set(seenKeys);
-  const currentKeys = posts.map((post) => postKey({ post }));
+  const isNew = (post: PostizPost) => postKeys({ post }).every((key) => !seen.has(key));
+  const currentKeys = posts.flatMap((post) => {
+    const [dateKey, ...releaseKeys] = postKeys({ post });
+    return isNew(post) || seen.has(dateKey) ? [dateKey, ...releaseKeys] : releaseKeys;
+  });
   return {
-    newPosts: posts.filter((post) => !seen.has(postKey({ post })) && !seen.has(dateKey({ post }))),
-    nextSeenKeys: [...new Set([...currentKeys, ...seenKeys])].slice(0, MAX_SEEN_KEYS),
+    newPosts: posts.filter(isNew),
+    nextSeenKeys: [...new Set([...currentKeys.reverse(), ...seenKeys])].slice(0, MAX_SEEN_KEYS),
   };
 }
 
-function postKey({ post }: { post: PostizPost }): string {
-  return post.releaseId && post.releaseId !== 'missing'
-    ? `${post.id}#${post.releaseId.slice(-24)}`
-    : dateKey({ post });
+function postKeys({ post }: { post: PostizPost }): string[] {
+  const dateKey = `${post.id}@${toEpoch({ date: post.publishDate }).toString(36)}`;
+  return hasRelease({ post }) ? [dateKey, `${post.id}#${post.releaseId?.slice(-12)}`] : [dateKey];
 }
 
-function dateKey({ post }: { post: PostizPost }): string {
-  return `${post.id}@${toEpoch({ date: post.publishDate }).toString(36)}`;
+function hasRelease({ post }: { post: PostizPost }): boolean {
+  return Boolean(post.releaseId) && post.releaseId !== 'missing';
 }
 
 function toEpoch({ date }: { date: string | null | undefined }): number {
@@ -123,7 +130,8 @@ async function readSeenKeys({ store }: { store: Store }): Promise<string[] | nul
 }
 
 const LOOKBACK_MS = 30 * 24 * 60 * 60 * 1000;
+const PUBLISHING_MS = 10 * 60 * 1000;
 const MAX_TRACKED_POSTS = 5000;
-const MAX_SEEN_KEYS = 7000;
+const MAX_SEEN_KEYS = 10000;
 const SEEN_KEYS_KEY = 'postiz_new_post_seen_ids';
 const PREVIOUS_VERSION_KEY = 'lastPoll';
