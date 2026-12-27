@@ -5,7 +5,6 @@ import {
   Updater,
 } from '@tanstack/react-table';
 import { t } from 'i18next';
-import { RefreshCw } from 'lucide-react';
 import { ReactNode, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -18,7 +17,6 @@ import {
   CreateRowsDetails,
   DataChangeDetails,
 } from '@/components/custom/data-grid/lib/data-grid-types';
-import { Button } from '@/components/ui/button';
 import { useElementSize } from '@/hooks/use-element-size';
 
 import { tablesV2FieldHooks } from '../hooks/tables-v2-field-hooks';
@@ -353,21 +351,11 @@ function LoadedRecordsGrid({ recordPages, footerEnd }: LoadedRecordsGridProps) {
         }
         loadMoreError={
           isFetchNextPageError ? (
-            <div
-              className="flex items-center gap-3 text-sm text-gray-11"
-              data-testid="table-v2-load-more-error"
-            >
-              {t('Trouble loading more records')}
-              <Button
-                variant="outline"
-                size="sm"
-                loading={isFetchingNextPage}
-                onClick={() => fetchNextPage().catch(() => undefined)}
-              >
-                <RefreshCw className="size-4" />
-                {t('Try again')}
-              </Button>
-            </div>
+            <DataFetchErrorState
+              variant="inline"
+              entity={t('more records')}
+              onRetry={() => fetchNextPage()}
+            />
           ) : null
         }
         emptyState={

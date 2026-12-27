@@ -89,17 +89,24 @@ function mergeCellChanges({
   earlierChanges,
   laterChanges,
 }: MergeCellChangesParams): CellChange[] {
-  const changeByCellKey = laterChanges.reduce((merged, change) => {
-    const key = dataGridSelection.getCellKey(change.rowId, change.columnId);
-    const earlierChange = merged.get(key);
-    return new Map(merged).set(
+  const changeByCellKey = new Map(
+    earlierChanges.map((change) => [getChangeCellKey(change), change]),
+  );
+  for (const change of laterChanges) {
+    const key = getChangeCellKey(change);
+    const earlierChange = changeByCellKey.get(key);
+    changeByCellKey.set(
       key,
       earlierChange ? { ...earlierChange, newValue: change.newValue } : change,
     );
-  }, new Map(earlierChanges.map((change) => [dataGridSelection.getCellKey(change.rowId, change.columnId), change])));
+  }
   return [...changeByCellKey.values()].filter(
     (change) => !Object.is(change.previousValue, change.newValue),
   );
+}
+
+function getChangeCellKey(change: CellChange): string {
+  return dataGridSelection.getCellKey(change.rowId, change.columnId);
 }
 
 export const dataGridHistoryEntries = {
