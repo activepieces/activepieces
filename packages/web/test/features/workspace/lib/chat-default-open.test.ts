@@ -52,6 +52,20 @@ describe('side chat open by default, remembered per user', () => {
     expect(useChatPanel.getState().floating).toBe(true);
   });
 
+  it('keeps an auto-opened chat open across a page outside every area', async () => {
+    signIn('alice');
+    await visit('flows');
+    expect(useChatPanel.getState().open).toBe(true);
+
+    await chatPanelUtils.applyDefault({
+      page: { area: null, minWidth: 0 },
+      railOpen: false,
+      canAnswer: async () => true,
+    });
+    await visit('flows');
+    expect(useChatPanel.getState().open).toBe(true);
+  });
+
   it('keeps a close in one area to that area and that user', async () => {
     signIn('alice');
     await visit('flows');
