@@ -28,11 +28,17 @@ function widthFor({
 }
 
 function canFloat(): boolean {
-  const card = document.getElementById(PANEL_ID)?.parentElement;
-  const height = card?.clientHeight ?? window.innerHeight - DOCK_INSET_Y * 2;
+  const card = document
+    .getElementById(PANEL_ID)
+    ?.parentElement?.getBoundingClientRect();
+  const width = card?.width ?? window.innerWidth;
+  const height =
+    card?.height ?? window.innerHeight - SHELL_HEADER_HEIGHT - DOCK_INSET_Y;
+  const chrome = FLOAT_INSET * 2 + CARD_BORDER * 2;
   return (
     window.innerWidth >= FLOAT_MIN_VIEWPORT_WIDTH &&
-    height >= FLOAT_MIN_HEIGHT + FLOAT_INSET * 2
+    width >= FLOAT_MIN_WIDTH + chrome &&
+    height >= FLOAT_MIN_HEIGHT + chrome
   );
 }
 
@@ -201,27 +207,6 @@ function overlaysPage({ cardWidth }: { cardWidth: number }): boolean {
   return cardWidth - DOCK_MIN_WIDTH < PAGE_COMFORT_WIDTH;
 }
 
-function dockedBox({
-  box,
-  railOpen,
-  tight,
-}: {
-  box: { left: number; top: number; width: number; height: number };
-  railOpen: boolean;
-  tight: boolean;
-}): { left: number; top: number; right: number; bottom: number } {
-  const y = tight ? DOCK_INSET_Y - TIGHT_INSET : 0;
-  return {
-    left:
-      box.left -
-      (tight ? TIGHT_INSET : 0) -
-      (sidebarWidth(railOpen) - sidebarWidth(false)),
-    top: box.top + y,
-    right: box.left + box.width - (tight ? DOCK_INSET_RIGHT - TIGHT_INSET : 0),
-    bottom: box.top + box.height - y,
-  };
-}
-
 function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
@@ -237,9 +222,8 @@ const PAGE_COMFORT_WIDTH = 760;
 const SIDEBAR_WIDTH_REM = 15.5;
 const RAIL_WIDTH_REM = 3;
 const CARD_CHROME = 10;
-const TIGHT_INSET = 6;
+const CARD_BORDER = 1;
 const DOCK_INSET_Y = 12;
-const DOCK_INSET_RIGHT = 8;
 const FLOAT_MIN_WIDTH = 340;
 const FLOAT_MAX_WIDTH = 560;
 const FLOAT_MIN_HEIGHT = 420;
@@ -323,7 +307,6 @@ const chatLayoutUtils = {
   dockWidthFor,
   cardInnerWidth,
   shownDockWidth,
-  dockedBox,
   overlaysPage,
   prefersReducedMotion,
   toastPlacementFor,

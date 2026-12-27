@@ -118,4 +118,40 @@ describe('folding the rail for the dock', () => {
     useChatPanel.getState().setOpen(false);
     expect(railUtils.store.getState().foldedForChat).toBe(false);
   });
+
+  it('folds live while a floating chat previews a dock, and unfolds on pull back', () => {
+    window.innerWidth = 1440;
+    useChatPanel.setState({ floating: true, dockPreview: null });
+    useChatPanel.getState().setOpen(true);
+    useChatPanel.getState().previewDock('left');
+    expect(railUtils.store.getState().foldedForChat).toBe(true);
+    expect(document.documentElement.dataset.railSlide).toBe('');
+    useChatPanel.getState().previewDock('right');
+    expect(railUtils.store.getState().foldedForChat).toBe(true);
+    useChatPanel.getState().previewDock(null);
+    expect(railUtils.store.getState().foldedForChat).toBe(false);
+  });
+
+  it('keeps the rail folded when the previewed dock lands', () => {
+    window.innerWidth = 1440;
+    useChatPanel.setState({ floating: true, dockPreview: null });
+    useChatPanel.getState().setOpen(true);
+    useChatPanel.getState().previewDock('left');
+    useChatPanel.getState().dock('left');
+    useChatPanel.getState().previewDock(null);
+    expect(railUtils.store.getState().foldedForChat).toBe(true);
+  });
+
+  it('does not unfold a rail the user had already collapsed', () => {
+    window.innerWidth = 1440;
+    railUtils.store.setState({ preference: true });
+    useChatPanel.setState({ floating: true, dockPreview: null });
+    useChatPanel.getState().setOpen(true);
+    useChatPanel.getState().previewDock('left');
+    useChatPanel.getState().previewDock(null);
+    expect(railUtils.store.getState()).toMatchObject({
+      preference: true,
+      foldedForChat: false,
+    });
+  });
 });

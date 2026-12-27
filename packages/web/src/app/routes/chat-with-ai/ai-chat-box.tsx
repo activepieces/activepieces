@@ -569,7 +569,6 @@ function ChatBoxContent({
               </ChatContainerContent>
               <ScrollButton className="absolute bottom-4 right-1/2 translate-x-1/2" />
               <ScrolledEdge />
-              <MatchScrollGutter footerRef={footerRef} />
               <KeepBottomOnFooterGrowth footerRef={footerRef} />
               <ReportScrolledUp />
               <ExposeScrollToBottom scrollToBottomRef={scrollToBottomRef} />
@@ -580,8 +579,9 @@ function ChatBoxContent({
 
       <div
         ref={footerRef}
-        className="pl-3 pr-[calc(0.75rem+var(--chat-scroll-gutter,0px))] @chat-sm/chat:pl-6 @chat-sm/chat:pr-[calc(1.5rem+var(--chat-scroll-gutter,0px))] pb-[max(1rem,env(safe-area-inset-bottom))]"
+        className="px-[calc(0.75rem+var(--chat-scroll-gutter,0px)/2)] @chat-sm/chat:px-[calc(1.5rem+var(--chat-scroll-gutter,0px)/2)] pb-[max(1rem,env(safe-area-inset-bottom))]"
       >
+        <MatchScrollGutter footerRef={footerRef} />
         <div className="max-w-3xl mx-auto relative">
           {showOnboardingCard && (
             <div className="mb-3">

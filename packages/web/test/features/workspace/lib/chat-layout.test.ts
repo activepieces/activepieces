@@ -94,25 +94,18 @@ describe('floating chat placement', () => {
   });
 });
 
-describe('chatLayoutUtils.dockedBox', () => {
-  it('lands left of the sidebar that folds when the chat docks', () => {
-    expect(
-      chatLayoutUtils.dockedBox({
-        box: { left: 249, top: 13, width: 1000, height: 800 },
-        railOpen: true,
-        tight: false,
-      }),
-    ).toEqual({ left: 49, top: 13, right: 1249, bottom: 813 });
-  });
-
-  it('uses the docked inset when the builder card is tight', () => {
-    expect(
-      chatLayoutUtils.dockedBox({
-        box: { left: 55, top: 7, width: 1000, height: 880 },
-        railOpen: false,
-        tight: true,
-      }),
-    ).toEqual({ left: 49, top: 13, right: 1053, bottom: 881 });
+describe('chatLayoutUtils.canFloat', () => {
+  it.each([
+    [454, true],
+    [453, false],
+  ])('floats only when the page card is %ipx tall or more', (height, fits) => {
+    window.innerWidth = 1440;
+    document.body.innerHTML = `<div id="card"><div id="${chatLayoutUtils.PANEL_ID}"></div></div>`;
+    const card = document.getElementById('card');
+    if (card)
+      card.getBoundingClientRect = () => new DOMRect(0, 0, 1000, height);
+    expect(chatLayoutUtils.canFloat()).toBe(fits);
+    document.body.innerHTML = '';
   });
 });
 
@@ -124,10 +117,11 @@ describe('chatLayoutUtils.toastPlacementFor', () => {
     });
   });
 
-  it('moves toasts away from a chat docked on the right', () => {
-    expect(chatLayoutUtils.toastPlacementFor('right').position).toBe(
-      'bottom-left',
-    );
+  it('moves toasts away from a chat docked on the right, inside the page card', () => {
+    expect(chatLayoutUtils.toastPlacementFor('right', 248)).toEqual({
+      position: 'bottom-left',
+      offset: { left: 264 },
+    });
   });
 
   it('keeps toasts off the composer of a full-page chat', () => {

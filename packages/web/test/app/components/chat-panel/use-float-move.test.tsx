@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { useRef } from 'react';
 import {
   afterEach,
@@ -22,11 +22,24 @@ vi.mock('i18next', () => ({ t: (key: string) => key }));
 
 const bounds = { width: 1000, height: 800 };
 const panelBox = { left: 0, top: 0, width: 0, height: 0 };
+const cardBox = { left: 0, width: bounds.width };
+const observers: ResizeObserverCallback[] = [];
 let drag: ReturnType<typeof floatMove.useFloatMove>['drag'] = null;
 
-function Harness({ chatWidth }: { chatWidth: ChatWidth }) {
+function Harness({
+  chatWidth,
+  overlay = false,
+}: {
+  chatWidth: ChatWidth;
+  overlay?: boolean;
+}) {
   const panelRef = useRef<HTMLDivElement>(null);
-  const move = floatMove.useFloatMove({ panelRef, chatWidth, canFloat: true });
+  const move = floatMove.useFloatMove({
+    panelRef,
+    chatWidth,
+    canFloat: true,
+    overlay,
+  });
   drag = move.drag;
   return (
     <div data-testid="card">
@@ -42,7 +55,12 @@ function Harness({ chatWidth }: { chatWidth: ChatWidth }) {
         <div data-chat-header>
           <span data-testid="header" />
         </div>
-        <div data-testid="corner" data-float-resize data-x="left" data-y="top" />
+        <div
+          data-testid="corner"
+          data-float-resize
+          data-x="left"
+          data-y="top"
+        />
       </div>
     </div>
   );
@@ -51,16 +69,20 @@ function Harness({ chatWidth }: { chatWidth: ChatWidth }) {
 function setup({
   chatWidth,
   panel,
+  overlay = false,
 }: {
   chatWidth: ChatWidth;
   panel: typeof panelBox;
+  overlay?: boolean;
 }) {
   Object.assign(panelBox, panel);
-  const view = render(<Harness chatWidth={chatWidth} />);
+  const view = render(<Harness chatWidth={chatWidth} overlay={overlay} />);
   const card = view.getByTestId('card');
-  Object.defineProperty(card, 'clientWidth', { value: bounds.width });
+  Object.assign(cardBox, { left: 0, width: bounds.width });
+  Object.defineProperty(card, 'clientWidth', { get: () => cardBox.width });
   Object.defineProperty(card, 'clientHeight', { value: bounds.height });
-  card.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 800);
+  card.getBoundingClientRect = () =>
+    new DOMRect(cardBox.left, 0, cardBox.width, bounds.height);
   view.getByTestId('panel').getBoundingClientRect = () =>
     new DOMRect(panelBox.left, panelBox.top, panelBox.width, panelBox.height);
   return view;
@@ -111,6 +133,16 @@ beforeAll(() => {
     value: TestPointerEvent,
     configurable: true,
   });
+  Object.defineProperty(window, 'ResizeObserver', {
+    value: class {
+      constructor(callback: ResizeObserverCallback) {
+        observers.push(callback);
+      }
+      observe() {}
+      disconnect() {}
+    },
+    configurable: true,
+  });
 });
 
 describe('moving the floating chat', () => {
@@ -131,7 +163,9 @@ describe('moving the floating chat', () => {
       floating: true,
       floatAnchor: { corner: 'top-left', dx: 400, dy: 100 },
       floatSize: { w: 372, h: 600 },
+      dockPreview: null,
     });
+    observers.length = 0;
   });
 
   afterEach(() => {
@@ -167,7 +201,20 @@ describe('moving the floating chat', () => {
     fireEvent.pointerMove(corner, pointer({ x: 402, y: 102 }));
     expect(drag?.rect).toEqual({ x: 399, y: 99, w: 373, h: 601 });
     fireEvent.pointerUp(corner, pointer({ x: 402, y: 102 }));
-    expect(useChatPanel.getState().floatAnchor?.corner).toBe('bottom-right');
+    expect(savedRect()).toEqual({ x: 399, y: 99, w: 373, h: 601 });
+  });
+
+  it('stops a resize at the minimum size and the page inset, without a jump', () => {
+    const view = setup({
+      chatWidth: 'floating',
+      panel: { left: 400, top: 100, width: 372, height: 600 },
+    });
+    const corner = view.getByTestId('corner');
+    fireEvent.pointerDown(corner, pointer({ x: 400, y: 100 }));
+    fireEvent.pointerMove(corner, pointer({ x: 900, y: 900 }));
+    expect(drag?.rect).toEqual({ x: 432, y: 280, w: 340, h: 420 });
+    fireEvent.pointerMove(corner, pointer({ x: -500, y: -500 }));
+    expect(drag?.rect).toEqual({ x: 212, y: 16, w: 560, h: 684 });
   });
 
   it('drops an undocked chat exactly where it was dragged', () => {
@@ -203,6 +250,55 @@ describe('moving the floating chat', () => {
     });
   });
 
+  it('pins the chat to the wall while the page card widens for the dock preview', () => {
+    const view = setup({
+      chatWidth: 'floating',
+      panel: { left: 400, top: 100, width: 372, height: 600 },
+    });
+    const header = view.getByTestId('header');
+    fireEvent.pointerDown(header, pointer({ x: 500, y: 120 }));
+    fireEvent.pointerMove(header, pointer({ x: 30, y: 120 }));
+    expect(useChatPanel.getState().dockPreview).toBe('left');
+    Object.assign(cardBox, { left: -192, width: bounds.width + 192 });
+    act(() => observers.forEach((run) => run([], {} as ResizeObserver)));
+    expect(drag?.rect.x).toBe(chatLayoutUtils.FLOAT_INSET);
+    expect(drag?.side).toBe('left');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(drag).toBeNull();
+    expect(useChatPanel.getState().dockPreview).toBeNull();
+  });
+
+  it('cancels a drag when the page card resizes without a dock preview', () => {
+    const view = setup({
+      chatWidth: 'floating',
+      panel: { left: 400, top: 100, width: 372, height: 600 },
+    });
+    const header = view.getByTestId('header');
+    fireEvent.pointerDown(header, pointer({ x: 500, y: 120 }));
+    fireEvent.pointerMove(header, pointer({ x: 450, y: 170 }));
+    Object.assign(cardBox, { width: bounds.width - 192 });
+    act(() => observers.forEach((run) => run([], {} as ResizeObserver)));
+    expect(drag).toBeNull();
+  });
+
+  it('never previews the right wall when the chat overlays a narrow builder', () => {
+    const view = setup({
+      chatWidth: 'floating',
+      panel: { left: 400, top: 100, width: 372, height: 600 },
+      overlay: true,
+    });
+    const header = view.getByTestId('header');
+    fireEvent.pointerDown(header, pointer({ x: 500, y: 120 }));
+    fireEvent.pointerMove(header, pointer({ x: 990, y: 120 }));
+    expect(drag?.side).toBeNull();
+    fireEvent.pointerMove(header, pointer({ x: 30, y: 120 }));
+    expect(drag?.side).toBe('left');
+    fireEvent.pointerMove(header, pointer({ x: 990, y: 120 }));
+    fireEvent.pointerUp(header, pointer({ x: 990, y: 120 }));
+    expect(useChatPanel.getState()).toMatchObject({ floating: true });
+    expect(savedRect().x).toBe(bounds.width - 16 - 372);
+  });
+
   it('cleans up the page when the chat unmounts mid-drag', () => {
     const view = setup({
       chatWidth: 'floating',
@@ -218,6 +314,39 @@ describe('moving the floating chat', () => {
     const before = useChatPanel.getState();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(useChatPanel.getState()).toBe(before);
+  });
+
+  it('cancels a drag when the chat closes under it and never reopens it', () => {
+    const view = setup({
+      chatWidth: 'floating',
+      panel: { left: 400, top: 100, width: 372, height: 600 },
+    });
+    const header = view.getByTestId('header');
+    fireEvent.pointerDown(header, pointer({ x: 500, y: 120 }));
+    fireEvent.pointerMove(header, pointer({ x: 450, y: 170 }));
+    act(() => useChatPanel.getState().setOpen(false));
+    expect(drag).toBeNull();
+    fireEvent.pointerUp(header, pointer({ x: 450, y: 170 }));
+    expect(useChatPanel.getState()).toMatchObject({
+      open: false,
+      floatAnchor: { corner: 'top-left', dx: 400, dy: 100 },
+    });
+  });
+
+  it('cancels a drag when the window resizes', () => {
+    const view = setup({
+      chatWidth: 'floating',
+      panel: { left: 400, top: 100, width: 372, height: 600 },
+    });
+    const header = view.getByTestId('header');
+    fireEvent.pointerDown(header, pointer({ x: 500, y: 120 }));
+    fireEvent.pointerMove(header, pointer({ x: 450, y: 170 }));
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    expect(drag).toBeNull();
+    fireEvent.pointerUp(header, pointer({ x: 450, y: 170 }));
+    expect(savedRect()).toMatchObject({ x: 400, y: 100 });
   });
 
   it('does not dock on the way out of the dock it was pulled from', () => {
@@ -241,6 +370,7 @@ describe('moving the chat from the keyboard', () => {
     const card = document.getElementById('card');
     Object.defineProperty(card, 'clientWidth', { value: bounds.width });
     Object.defineProperty(card, 'clientHeight', { value: bounds.height });
+    if (card) card.getBoundingClientRect = () => new DOMRect(0, 0, 1000, 800);
   });
 
   function press(init: { key: string; altKey?: boolean; shiftKey?: boolean }) {
@@ -264,6 +394,26 @@ describe('moving the chat from the keyboard', () => {
     expect(useChatPanel.getState().floating).toBe(false);
   });
 
+  it('only switches sides below 1024px and keeps the floating choice', () => {
+    window.innerWidth = 1000;
+    useChatPanel.setState({ open: true, mode: 'left', floating: true });
+    press({ key: 'ArrowRight', altKey: true });
+    expect(useChatPanel.getState()).toMatchObject({
+      mode: 'right',
+      floating: true,
+    });
+  });
+
+  it('never docks right from the keyboard when the chat overlays a narrow builder', () => {
+    document
+      .getElementById(chatLayoutUtils.PANEL_ID)
+      ?.setAttribute('data-overlay', 'true');
+    useChatPanel.setState({ open: true, mode: 'left', floating: true });
+    const docks = useChatPanel.getState().docks;
+    press({ key: 'ArrowRight', altKey: true });
+    expect(useChatPanel.getState()).toMatchObject({ docks, floating: true });
+  });
+
   it('does nothing when docking to the side the chat is already on', () => {
     useChatPanel.setState({
       open: true,
@@ -273,7 +423,10 @@ describe('moving the chat from the keyboard', () => {
     });
     const docks = useChatPanel.getState().docks;
     press({ key: 'ArrowRight', altKey: true });
-    expect(useChatPanel.getState()).toMatchObject({ docks, announcement: null });
+    expect(useChatPanel.getState()).toMatchObject({
+      docks,
+      announcement: null,
+    });
   });
 
   it('moves a floating chat by 16px, or 64px with Shift', () => {
@@ -289,3 +442,31 @@ describe('moving the chat from the keyboard', () => {
     expect(savedRect()).toMatchObject({ x: 384, y: 164 });
   });
 });
+
+describe('resize hit zones', () => {
+  it('puts every corner after every edge, so a corner wins where they meet', () => {
+    const kinds = floatMove.RESIZE_HANDLES.map(({ x, y }) =>
+      x && y ? 'corner' : 'edge',
+    );
+    expect(kinds).toEqual([...Array(4).fill('edge'), ...Array(4).fill('corner')]);
+  });
+
+  it.each([
+    [{ x: 'left', y: 'top' }, 'bottom-right'],
+    [{ x: 'right', y: 'bottom' }, 'top-left'],
+    [{ x: null, y: 'top' }, 'bottom-left'],
+    [{ x: 'left', y: null }, 'top-right'],
+  ] as const)('a %j handle keeps the %s corner still', (handle, corner) => {
+    expect(floatMove.keepFor(handle)).toBe(corner);
+  });
+
+  it.each([
+    [{ x: 'left', y: 'top' }, 'nwse-resize'],
+    [{ x: 'right', y: 'top' }, 'nesw-resize'],
+    [{ x: 'left', y: null }, 'ew-resize'],
+    [{ x: null, y: 'bottom' }, 'ns-resize'],
+  ] as const)('a %j handle shows %s', (handle, cursor) => {
+    expect(floatMove.handleCursor(handle)).toBe(cursor);
+  });
+});
+
