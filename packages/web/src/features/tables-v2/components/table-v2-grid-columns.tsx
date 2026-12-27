@@ -29,9 +29,9 @@ function useColumnLayout({
   getIsColumnResizing: () => boolean;
 }) {
   const fields = tablesV2UiHooks.useLoadedFields();
-  const [unwrappedFieldIds, fieldWidths, changeViewSettings] =
+  const [unwrappedFieldExternalIds, fieldWidths, changeViewSettings] =
     tablesV2UiHooks.useTableViewStateContext((state) => [
-      state.viewSettings.unwrappedFieldIds,
+      state.viewSettings.unwrappedFieldExternalIds,
       state.viewSettings.fieldWidths,
       state.changeViewSettings,
     ]);
@@ -42,11 +42,11 @@ function useColumnLayout({
       fields.map((field) =>
         toColumn({
           field,
-          wrap: !unwrappedFieldIds.includes(field.externalId),
+          wrap: !unwrappedFieldExternalIds.includes(field.externalId),
           canEditTable,
         }),
       ),
-    [fields, unwrappedFieldIds, canEditTable],
+    [fields, unwrappedFieldExternalIds, canEditTable],
   );
   const [draggedColumnWidths, setDraggedColumnWidths] =
     useState<ColumnSizingState | null>(null);
