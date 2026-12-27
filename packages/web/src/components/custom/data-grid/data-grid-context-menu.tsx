@@ -171,7 +171,7 @@ function ContextMenuImpl<TData extends RowData>({
           {t('Clear')}
           <Shortcut
             variant="compact"
-            shortcutKey={t('Delete')}
+            shortcutKey="Delete"
             className="ms-auto"
           />
         </DropdownMenuItem>
