@@ -130,13 +130,25 @@ function applyFieldUpdateRequest(
     return { ...fieldUpdate.field, ...nameAndDescription };
   }
   const { field, request } = fieldUpdate;
+  const currentColorById = new Map(
+    field.options.map((option) => [option.id, option.color]),
+  );
   return {
     ...field,
     ...nameAndDescription,
     options: request.settings.options.flatMap((option) =>
       isNil(option.id)
         ? []
-        : [{ id: option.id, value: option.value, color: option.color ?? null }],
+        : [
+            {
+              id: option.id,
+              value: option.value,
+              color:
+                option.color === undefined
+                  ? currentColorById.get(option.id) ?? null
+                  : option.color,
+            },
+          ],
     ),
   };
 }
