@@ -7,6 +7,7 @@ import {
   Subscribe,
   type Table,
 } from '@tanstack/react-table';
+import { t } from 'i18next';
 import { ChevronDownIcon } from 'lucide-react';
 import * as React from 'react';
 
@@ -330,7 +331,7 @@ function DataGridColumnResizerImpl<TData extends RowData, TValue>({
     <div
       role="separator"
       aria-orientation="vertical"
-      aria-label={`Resize ${label} column`}
+      aria-label={t('Resize {label} column', { label })}
       aria-valuenow={header.column.getSize()}
       aria-valuemin={minSize}
       aria-valuemax={Number.isFinite(maxSize) ? maxSize : undefined}

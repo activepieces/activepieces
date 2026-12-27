@@ -1,6 +1,7 @@
 'use client';
 
 import type { RowData } from '@tanstack/react-table';
+import { t } from 'i18next';
 import * as React from 'react';
 
 import {
@@ -125,7 +126,7 @@ export function LongTextCell<TData extends RowData>(
       >
         <Textarea
           aria-label={dataGridColumnLayout.getColumnLabel(cell.column)}
-          placeholder="Enter text..."
+          placeholder={t('Enter text...')}
           maxRows={Infinity}
           className="max-h-75 min-h-9 resize-none overflow-y-auto rounded-none border-0 px-2 pt-1.75 pb-2 shadow-none focus-visible:ring-1 focus-visible:ring-gray-8 focus-visible:ring-inset dark:bg-transparent"
           ref={textareaRef}

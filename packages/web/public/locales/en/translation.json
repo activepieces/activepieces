@@ -4743,6 +4743,8 @@
   "Your browser blocked Paste from the menu. Press Ctrl+V (⌘+V on Mac) to paste.": "Your browser blocked Paste from the menu. Press Ctrl+V (⌘+V on Mac) to paste.",
   "Trouble loading more records": "Trouble loading more records",
   "Data grid": "Data grid",
+  "Resize {label} column": "Resize {label} column",
+  "Enter text...": "Enter text...",
   "Row {rowNumber} selected": "Row {rowNumber} selected",
   "Row {rowNumber} deselected": "Row {rowNumber} deselected",
   "No rows selected": "No rows selected",
