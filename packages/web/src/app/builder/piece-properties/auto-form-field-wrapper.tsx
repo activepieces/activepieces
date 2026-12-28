@@ -13,8 +13,8 @@ import { Calendar, File } from 'lucide-react';
 import React from 'react';
 import { ErrorBoundary } from 'react-error-boundary';
 import { ControllerRenderProps, useFormContext } from 'react-hook-form';
-import { toast } from 'sonner';
 
+import { clipboardUtils } from '@/components/custom/clipboard/use-copy-to-clipboard';
 import { ReadMoreDescription } from '@/components/custom/read-more-description';
 import { Button } from '@/components/ui/button';
 import { FormItem, FormLabel } from '@/components/ui/form';
@@ -30,6 +30,7 @@ import { cn } from '@/lib/utils';
 import { ArrayPiecePropertyInInlineItemMode } from './array-property-in-inline-item-mode';
 import { DynamicValueToggleButton } from './dynamic-value-toggle-button';
 import { FormFieldMentionInput } from './text-input-with-mentions';
+import { VersionChangeNote } from './version-change-note';
 
 function AutoFormFieldWrapper({
   placeBeforeLabelText = false,
@@ -111,6 +112,7 @@ function AutoFormFieldWrapper({
           property.description && (
             <ReadMoreDescription text={property.description} />
           )}
+        <VersionChangeNote inputName={inputName} />
       </FormItem>
     </AutoFormFielWrapperErrorBoundary>
   );
@@ -132,19 +134,16 @@ function AutoFormFielWrapperErrorBoundary({
           <Button
             variant="outline"
             size="sm"
-            onClick={() => {
-              navigator.clipboard.writeText(
-                JSON.stringify({
+            onClick={() =>
+              clipboardUtils.copy({
+                value: {
                   stringifiedValue: stringifyValue(field.value),
                   property,
                   dynamicInputModeToggled,
                   disabled: field.disabled,
-                }),
-              );
-              toast(t('Info copied to clipboard, please send it to support'), {
-                duration: 3000,
-              });
-            }}
+                },
+              })
+            }
           >
             {t('Info')}
           </Button>

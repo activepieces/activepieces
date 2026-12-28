@@ -97,6 +97,15 @@ export const platformConfigurationService = (log: FastifyBaseLogger) => ({
         return platformIds.filter((platformId) => !optedOutIds.has(platformId))
     },
 
+    async assertCanUpdate({ platformId, aiSpecificModelsVisible, defaultChatModel }: Pick<UpdateParams, 'platformId' | 'aiSpecificModelsVisible' | 'defaultChatModel'>): Promise<void> {
+        if (!isNil(defaultChatModel)) {
+            await offeredChatModelOrThrow({ platformId, choice: defaultChatModel, log })
+        }
+        if (!isNil(aiSpecificModelsVisible)) {
+            await transaction((manager) => platformModelTierService.assertSpecificModelsVisibilityAllowed({ manager, platformId, visible: aiSpecificModelsVisible }))
+        }
+    },
+
     async update({ platformId, isProductTelemetryEnabled, isInfraSetupTelemetryEnabled, maxBarrierSignals, aiSpecificModelsVisible, defaultChatModel }: UpdateParams): Promise<PlatformConfiguration> {
         await this.getOrCreateForPlatform({ platformId })
         const chatModel = isNil(defaultChatModel) ? defaultChatModel : await offeredChatModelOrThrow({ platformId, choice: defaultChatModel, log })

@@ -467,10 +467,20 @@ import { AddIsDefaultToProject1877000000000 } from './migration/postgres/1877000
 import { AddAiUsageTables1878000000000 } from './migration/postgres/1878000000000-AddAiUsageTables'
 import { AddReplaceAppConnectionPermission1879000000000 } from './migration/postgres/1879000000000-AddReplaceAppConnectionPermission'
 import { AddImportNudgeShownAtToUserMemory1880000000000 } from './migration/postgres/1880000000000-AddImportNudgeShownAtToUserMemory'
+import { ClearAiUsageCopiedFromSharedCustomers1881000000000 } from './migration/postgres/1881000000000-ClearAiUsageCopiedFromSharedCustomers'
+import { AddCustomPiecesEnabledToPlatformPlan1882000000000 } from './migration/postgres/1882000000000-AddCustomPiecesEnabledToPlatformPlan'
+import { AddEmailDomainAndSsoProviderTables1883000000000 } from './migration/postgres/1883000000000-AddEmailDomainAndSsoProviderTables'
+import { BackfillEmailDomainFromPlatform1884000000000 } from './migration/postgres/1884000000000-BackfillEmailDomainFromPlatform'
+import { AddMultipleEmailDomainsEnabledToPlatformPlan1885000000000 } from './migration/postgres/1885000000000-AddMultipleEmailDomainsEnabledToPlatformPlan'
+import { TurnOffPlatformAdminWriteForMcpClients1886000000000 } from './migration/postgres/1886000000000-TurnOffPlatformAdminWriteForMcpClients'
+import { BackfillSsoProviderFromPlatform1887000000000 } from './migration/postgres/1887000000000-BackfillSsoProviderFromPlatform'
+import { AddEmbeddedWithToKnowledgeBaseChunk1888000000000 } from './migration/postgres/1888000000000-AddEmbeddedWithToKnowledgeBaseChunk'
+import { AddRefreshTokenHashesToAppConnection1889000000000 } from './migration/postgres/1889000000000-AddRefreshTokenHashesToAppConnection'
 import { AddAgentConversationProviderConfigIdIndex1869000000000 } from './migration/postgres/background/1869000000000-AddAgentConversationProviderConfigIdIndex'
 import { ReshapeFlowRunListIndexesForBarrierChildren1871000000000 } from './migration/postgres/background/1871000000000-ReshapeFlowRunListIndexesForBarrierChildren'
 import { BackfillPieceTranslation1874000000000 } from './migration/postgres/background/1874000000000-BackfillPieceTranslation'
 import { RefetchMissingPieceTranslations1879000000000 } from './migration/postgres/background/1879000000000-RefetchMissingPieceTranslations'
+import { BackfillRefreshTokenHashes1889000000000 } from './migration/postgres/background/1889000000000-BackfillRefreshTokenHashes'
 
 const getSslConfig = (): boolean | TlsOptions => {
     const useSsl = system.get(AppSystemProp.POSTGRES_USE_SSL)
@@ -486,6 +496,7 @@ export const getBackgroundMigrations = (): (new () => BackgroundMigration)[] => 
     return [
         AddAgentConversationProviderConfigIdIndex1869000000000,
         BackfillPieceTranslation1874000000000,
+        BackfillRefreshTokenHashes1889000000000,
         RefetchMissingPieceTranslations1879000000000,
         ReshapeFlowRunListIndexesForBarrierChildren1871000000000,
     ]
@@ -961,6 +972,15 @@ export const getMigrations = (): (new () => Migration)[] => {
         AddAiUsageTables1878000000000,
         AddReplaceAppConnectionPermission1879000000000,
         AddImportNudgeShownAtToUserMemory1880000000000,
+        ClearAiUsageCopiedFromSharedCustomers1881000000000,
+        AddCustomPiecesEnabledToPlatformPlan1882000000000,
+        AddEmailDomainAndSsoProviderTables1883000000000,
+        BackfillEmailDomainFromPlatform1884000000000,
+        AddMultipleEmailDomainsEnabledToPlatformPlan1885000000000,
+        TurnOffPlatformAdminWriteForMcpClients1886000000000,
+        BackfillSsoProviderFromPlatform1887000000000,
+        AddEmbeddedWithToKnowledgeBaseChunk1888000000000,
+        AddRefreshTokenHashesToAppConnection1889000000000,
     ]
     return migrations
 }
@@ -981,7 +1001,7 @@ export const createPostgresDataSource = (): DataSource => {
             type: 'postgres',
             url,
             ssl: getSslConfig(),
-            ...spreadIfDefined('poolSize', system.get(AppSystemProp.POSTGRES_POOL_SIZE)),
+            ...spreadIfDefined('poolSize', system.getNumber(AppSystemProp.POSTGRES_POOL_SIZE)),
             ...migrationConfig,
             ...commonProperties,
         })
@@ -1003,7 +1023,7 @@ export const createPostgresDataSource = (): DataSource => {
         password,
         database,
         ssl: getSslConfig(),
-        ...spreadIfDefined('poolSize', system.get(AppSystemProp.POSTGRES_POOL_SIZE)),
+        ...spreadIfDefined('poolSize', system.getNumber(AppSystemProp.POSTGRES_POOL_SIZE)),
         ...commonProperties,
         ...migrationConfig,
         extra: {

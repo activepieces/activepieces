@@ -1,16 +1,19 @@
 import { ActivepiecesError, assertNotNullOrUndefined, ErrorCode, isNil, Permission, ProjectRole, RoleType, SeekPage } from '@activepieces/core-utils'
-import { ApplicationEventName, InvitationStatus, InvitationType, ListUserInvitationsRequest, PlatformRole, Principal, PrincipalType, ProjectType, RemoveProjectFromInvitationResponse, SendUserInvitationRequest, SERVICE_KEY_SECURITY_OPENAPI, TelemetryEvent, TelemetryEventName, UserInvitation, UserInvitationEvent, UserInvitationWithLink } from '@activepieces/shared'
+import { ApplicationEventName, CaptchaToken, INVITATION_EXPIRY_SECONDS, InvitationStatus, InvitationType, ListUserInvitationsRequest, PlatformRole, Principal, PrincipalType, ProjectType, RemoveProjectFromInvitationResponse, SendUserInvitationRequest, SERVICE_KEY_SECURITY_OPENAPI, ServicePrincipal, TelemetryEvent, TelemetryEventName, UserInvitation, UserInvitationEvent, UserInvitationPreview, UserInvitationWithLink, UserPrincipal } from '@activepieces/shared'
 import { FastifyBaseLogger, FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
+import { turnstile } from '../authentication/lib/turnstile'
 import { userIdentityService } from '../authentication/user-identity/user-identity-service'
 import { transaction } from '../core/db/transaction'
 import { ProjectResourceType } from '../core/security/authorization/common'
 import { securityAccess } from '../core/security/authorization/fastify-security'
+import { authnRateLimit } from '../core/security/rate-limit'
 import { distributedLock } from '../database/redis-connections'
 import { platformMustBeOwnedByCurrentUser, platformMustHaveFeatureEnabled, projectMustBeTeamType } from '../ee/authentication/ee-authorization'
 import { assertRoleHasPermission } from '../ee/authentication/project-role/rbac-middleware'
+import { rbacService } from '../ee/authentication/project-role/rbac-service'
 import { platformPlanService } from '../ee/platform/platform-plan/platform-plan.service'
 import { projectRoleRepo, projectRoleService } from '../ee/projects/project-role/project-role.service'
 import { applicationEvents, MetaInformation } from '../helper/application-events'
@@ -19,7 +22,7 @@ import { rejectedPromiseHandler } from '../helper/promise-handler'
 import { telemetry } from '../helper/telemetry.utils'
 import { projectService } from '../project/project-service'
 import { userService } from '../user/user-service'
-import { INVITATION_EXPIRY_SECONDS, userInvitationsService } from './user-invitation.service'
+import { userInvitationsService } from './user-invitation.service'
 
 export const invitationModule: FastifyPluginAsyncZod = async (app) => {
     await app.register(invitationController, { prefix: '/v1/user-invitations' })
@@ -116,7 +119,13 @@ const invitationController: FastifyPluginAsyncZod = async (app) => {
         await reply.status(StatusCodes.OK).send(invitations)
     })
 
+    app.get('/preview', PreviewUserInvitationRequestParams, async (request, reply) => {
+        const preview = await userInvitationsService(request.log).getPreviewByInvitationToken(request.query.token)
+        await reply.status(StatusCodes.OK).send(preview)
+    })
+
     app.post('/accept', AcceptUserInvitationRequestParams, async (request, reply) => {
+        await turnstile.assertSolved({ token: request.body.captchaToken, remoteIp: networkUtils.clientIp(request), log: request.log })
         const invitation = await userInvitationsService(request.log).getOneByInvitationTokenOrThrow(request.body.invitationToken)
         const { registered, firstAcceptance } = await userInvitationsService(request.log).accept({
             invitationId: invitation.id,
@@ -160,7 +169,10 @@ const invitationController: FastifyPluginAsyncZod = async (app) => {
         switch (invitation.type) {
             case InvitationType.PROJECT: {
                 assertNotNullOrUndefined(invitation.projectId, 'projectId')
-                await assertPrincipalHasPermissionToProject(app, request, reply, request.principal, invitation.projectId, Permission.WRITE_INVITATION)
+                const platformAdmin = await isPlatformAdmin({ principal: request.principal, log: request.log })
+                if (!platformAdmin) {
+                    await assertPrincipalHasPermissionToProject(app, request, reply, request.principal, invitation.projectId, Permission.WRITE_INVITATION)
+                }
                 break
             }
             case InvitationType.PLATFORM:
@@ -246,7 +258,12 @@ async function getProjectIdAndAssertPermission<R extends Principal>(
         await assertPrincipalHasPermissionToProject(app, request, reply, principal, requestQuery.projectId, Permission.READ_INVITATION)
         return requestQuery.projectId
     }
-    return requestQuery.projectId ?? null
+    if (isNil(requestQuery.projectId)) {
+        await platformMustBeOwnedByCurrentUser.call(app, request, reply)
+        return null
+    }
+    await rbacService(request.log).assertPrinicpalAccessToProject({ principal, permission: Permission.READ_INVITATION, projectId: requestQuery.projectId })
+    return requestQuery.projectId
 }
 
 async function shouldAutoAcceptInvitation(principal: Principal, request: SendUserInvitationRequest, platformId: string, log: FastifyBaseLogger): Promise<boolean> {
@@ -285,6 +302,14 @@ async function assertPrincipalHasPermissionToProject<R extends Principal & { pla
     }
     await platformMustHaveFeatureEnabled((platform) => platform.plan.projectRolesEnabled).call(fastify, request, reply)
     await assertRoleHasPermission(request.principal, projectId, permission, request.log)
+}
+
+async function isPlatformAdmin({ principal, log }: IsPlatformAdminParams): Promise<boolean> {
+    if (principal.type === PrincipalType.SERVICE) {
+        return true
+    }
+    const user = await userService(log).getOneOrFail({ id: principal.id })
+    return user.platformRole === PlatformRole.ADMIN && user.platformId === principal.platform.id
 }
 
 
@@ -344,13 +369,30 @@ const ListUserInvitationsRequestParams = {
     },
 }
 
+const PreviewUserInvitationRequestParams = {
+    config: {
+        security: securityAccess.public(),
+        rateLimit: authnRateLimit,
+    },
+    schema: {
+        querystring: z.object({
+            token: z.string(),
+        }),
+        response: {
+            [StatusCodes.OK]: UserInvitationPreview,
+        },
+    },
+}
+
 const AcceptUserInvitationRequestParams = {
     config: {
         security: securityAccess.public(),
+        rateLimit: authnRateLimit,
     },
     schema: {
         body: z.object({
             invitationToken: z.string(),
+            captchaToken: CaptchaToken,
         }),
     },
 }
@@ -433,4 +475,9 @@ type InvitationEventSourceParams = {
     request: FastifyRequest
     invitation: UserInvitation
     userId: string | null
+}
+
+type IsPlatformAdminParams = {
+    principal: UserPrincipal | ServicePrincipal
+    log: FastifyBaseLogger
 }

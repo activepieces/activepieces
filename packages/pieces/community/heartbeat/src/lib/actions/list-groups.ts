@@ -16,7 +16,7 @@ export const listGroupsAction = createAction({
     idempotent: true,
   },
   props: {
-    includeArchived: Property.Checkbox({ displayName: 'Include Archived', required: false, defaultValue: false }),
+    includeArchived: Property.Checkbox({ displayName: 'Include Archived', description: 'Also return archived groups.', required: false, defaultValue: false }),
     includeMembers: Property.Checkbox({ displayName: 'Include Members', description: 'Also return each group member (ID, name, email).', required: false, defaultValue: false }),
   },
   outputSchema: heartbeatOutputSchemas.groupList,

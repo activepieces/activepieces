@@ -1,5 +1,6 @@
 {
   "CustomGPT allows you to create and deploy custom AI chatbots tailored to your specific needs.": "CustomGPT le permite crear e implementar chatbots de IA personalizados adaptados a sus necesidades específicas.",
+  "API Key": "Clave API",
   "\nTo get your CustomGPT API Key:\n\n1. Log in to [CustomGPT](https://app.customgpt.ai/login)\n2. Click the circle in the top right corner of the page and select **My Profile**\n3. Select the **API** tab\n4. Click the **Create API Key** button at the bottom of the page\n5. Copy your API key and paste it below\n\nFor more details, visit the [API Keys and Authentication guide](https://docs.customgpt.ai/reference/api-keys-and-authentication).\n": "\nTo get your CustomGPT API Key:\n\n1. Log in to [CustomGPT](https://app.customgpt.ai/login)\n2. Click the circle in the top right corner of the page and select **My Profile**\n3. Select the **API** tab\n4. Click the **Create API Key** button at the bottom of the page\n5. Copy your API key and paste it below\n\nFor more details, visit the [API Keys and Authentication guide](https://docs.customgpt.ai/reference/api-keys-and-authentication).\n",
   "Create Agent": "Crear agente",
   "Create Conversation": "Crear conversación",

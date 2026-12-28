@@ -14,7 +14,8 @@ export const contactUpdatedTrigger = createTrigger({
 	},
 	props: {
 		type: Property.StaticDropdown({
-			displayName: 'Type',
+			displayName: 'Contact Type',
+			display: 'cards',
 			required: true,
 			defaultValue: 'user',
 			options: {

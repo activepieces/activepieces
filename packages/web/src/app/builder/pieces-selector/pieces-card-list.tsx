@@ -3,9 +3,12 @@ import {
   FlowOperationType,
   FlowTriggerType,
 } from '@activepieces/shared';
+import { t } from 'i18next';
 import React, { useState } from 'react';
 
 import { CardListItemSkeleton } from '@/components/custom/card-list';
+import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { VirtualizedScrollArea } from '@/components/ui/virtualized-scroll-area';
 import {
@@ -39,18 +42,28 @@ export const PiecesCardList: React.FC<PiecesCardListProps> = ({
   stepToReplacePieceDisplayName,
 }) => {
   const isMobile = useIsMobile();
-  const [selectedPieceMetadataInPieceSelector] = useBuilderStateContext(
-    (state) => [state.selectedPieceMetadataInPieceSelector],
-  );
-  const { isLoading: isLoadingPieces, data: categories } =
-    piecesHooks.usePiecesSearch({
-      shouldCaptureEvent: true,
-      searchQuery,
-      type:
-        operation.type === FlowOperationType.UPDATE_TRIGGER
-          ? 'trigger'
-          : 'action',
-    });
+  const [selectedPieceMetadataInPieceSelector, flowVersion] =
+    useBuilderStateContext((state) => [
+      state.selectedPieceMetadataInPieceSelector,
+      state.flowVersion,
+    ]);
+  const {
+    isLoading: isLoadingPieces,
+    isLoadingError,
+    refetch,
+    data: categories,
+  } = piecesHooks.usePiecesSearch({
+    shouldCaptureEvent: true,
+    searchQuery,
+    type:
+      operation.type === FlowOperationType.UPDATE_TRIGGER
+        ? 'trigger'
+        : 'action',
+    hiddenStepTypes: pieceSelectorUtils.getHiddenStepTypes({
+      operation,
+      flowVersion,
+    }),
+  });
 
   const noResultsFound = !isLoadingPieces && categories.length === 0;
   const [mouseMoved, setMouseMoved] = useState(false);
@@ -78,6 +91,17 @@ export const PiecesCardList: React.FC<PiecesCardListProps> = ({
     ].includes(selectedTab)
   ) {
     return null;
+  }
+  if (isLoadingError) {
+    return (
+      <ScrollArea className="h-full w-full">
+        <DataFetchErrorState
+          entity={t('pieces')}
+          onRetry={refetch}
+          className="py-6"
+        />
+      </ScrollArea>
+    );
   }
   return (
     <>
@@ -218,6 +242,7 @@ const getItemHeight = (
   const isCoreAction =
     pieceMetadata.type === FlowActionType.CODE ||
     pieceMetadata.type === FlowActionType.LOOP_ON_ITEMS ||
+    pieceMetadata.type === FlowActionType.PROCESS_IN_BATCHES ||
     pieceMetadata.type === FlowActionType.ROUTER ||
     pieceMetadata.type === FlowActionType.AI_ROUTER;
   if (isCoreAction && showActionsOrTriggersInsidePiecesList) {

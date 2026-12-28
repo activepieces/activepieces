@@ -1,5 +1,6 @@
 {
   "Dato is a modern headless CMS": "Dato es un CMS moderno sin cabeza",
+  "Connection": "Conexión",
   "API key": "Clave API",
   "Environment": "Entorno",
   "Optional sandbox environment": "Entorno opcional sandbox",
@@ -11,8 +12,8 @@
   "Body Type": "Tipo de cuerpo",
   "Body": "Cuerpo",
   "Response is Binary": "¿Respuesta es binaria?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Devolver error como salida",
+  "Timeout": "Tiempo de espera",
   "Follow redirects": "Seguir redirecciones",
   "Authorization headers are injected automatically from your connection.": "Las cabeceras de autorización se inyectan automáticamente desde tu conexión.",
   "Appended to the URL as ?key=value.": "Se añade a la URL como ?key=value.",
@@ -26,6 +27,6 @@
   "PUT": "PUT",
   "DELETE": "BORRAR",
   "HEAD": "LIMPIO",
-  "Request": "Request",
-  "Data to send": "Data to send"
+  "Request": "Solicitud",
+  "Data to send": "Datos a enviar"
 }

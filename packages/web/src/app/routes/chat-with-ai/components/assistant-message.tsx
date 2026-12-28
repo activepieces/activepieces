@@ -3,16 +3,19 @@ import { Brain, ChevronDown, Volume2, VolumeOff } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { memo, useMemo, useState } from 'react';
 
-import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
+import { CopyButton } from '@/components/custom/clipboard/copy-button';
 import { Markdown } from '@/components/prompt-kit/markdown';
 import {
   Message,
   MessageAction,
   MessageActions,
 } from '@/components/prompt-kit/message';
-import { Source } from '@/components/prompt-kit/source';
 import { StreamingText } from '@/components/prompt-kit/streaming-text';
-import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible';
 import { ToolCallMeta } from '@/features/chat/lib/chat-store';
 import { useChatStoreContext } from '@/features/chat/lib/chat-store-context';
 import {
@@ -21,11 +24,16 @@ import {
   chatPartUtils,
 } from '@/features/chat/lib/chat-types';
 import { useTts } from '@/features/chat/lib/use-tts';
+import { MOTION } from '@/features/workspace/lib/chat-layout';
+import { ChatStatus } from '@/lib/statuses';
 import { cn } from '@/lib/utils';
 
 import {
   buildMessageBlocks,
+  countFailedReceipts,
   getLastThinkingSegment,
+  isLiveThinking,
+  isCardGroupOpenByDefault,
   MessageBlock,
   OutcomeCardBlock,
 } from '../lib/message-blocks';
@@ -36,21 +44,31 @@ import {
   ProjectPickerData,
 } from '../lib/message-parsers';
 
+import { ActionPreviewCard } from './action-preview-card';
 import { ActionReceiptCard } from './action-receipt-card';
 import { ThinkingBlock } from './activity-accordion';
 import { BatchProgressCard } from './batch-progress-card';
 import { CardSkeleton } from './card-skeletons';
+import { AnsweredCard } from './chat-ui/answered-card';
+import { cardMeta } from './chat-ui/card-meta';
+import { ChatLine } from './chat-ui/chat-line';
+import { ChatStatusIcon } from './chat-ui/chat-status';
 import { ConnectionPickerCard } from './connection-picker-card';
-import { CopyIconButton } from './copy-icon-button';
+import { ExpiredGateCard, hasExpiredGate } from './expired-gate-card';
 import { FeedbackButtons } from './feedback-buttons';
 import { FlowBuildCard } from './flow-build-card';
 import { GeneratedImageCard } from './generated-image-card';
 import { LiveReasoning } from './live-reasoning';
 import { McpReconnectCard, McpReconnectData } from './mcp-reconnect-card';
+import { MessageSources } from './message-sources';
+import { PlatformWriteResult } from './platform-write-result';
 import { DocumentPreview } from './previews/document-preview';
-import { markdownPreviewComponents } from './previews/markdown-preview-components';
+import {
+  markdownPreviewComponents,
+  streamingPreviewComponents,
+} from './previews/markdown-preview-components';
 import { previewUtils } from './previews/preview-utils';
-import { ProducedFileCard } from './produced-file-card';
+import { ProducedFiles } from './produced-file-card';
 import { ProjectPickerCard } from './project-picker-card';
 import { ShowcaseCard } from './showcase-card/showcase-card';
 import { ShowcaseTileData } from './showcase-card/showcase-tile';
@@ -60,15 +78,19 @@ import { ToolShimmerPills } from './tool-shimmer-pills';
 const PROSE_CLASSES = 'max-w-none break-words';
 
 const ACTION_BUTTON_CLASS =
-  'flex h-6 w-6 items-center justify-center rounded-md text-gray-11 transition-colors hover:bg-gray-3 hover:text-gray-12 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gray-8';
+  'flex h-6 w-6 items-center justify-center rounded-md text-gray-11 transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3 hover:text-gray-12 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-gray-8';
 
 const EMPTY_BUILD_IDS: ReadonlySet<string> = new Set();
+const RISE_PX = 4;
+const MIN_SHOWN_TOOL_MS = 1000;
 
 export const AssistantMessage = memo(function AssistantMessage({
   message,
   isStreaming,
   isLastMessage = false,
   onSendPrompt,
+  chatBusy,
+  chatFailed,
   claimedBuildIds = EMPTY_BUILD_IDS,
   isResumed = false,
   conversationId,
@@ -77,7 +99,9 @@ export const AssistantMessage = memo(function AssistantMessage({
   message: ChatUIMessage;
   isStreaming: boolean;
   isLastMessage?: boolean;
-  onSendPrompt?: (text: string) => void;
+  onSendPrompt?: (text: string) => void | Promise<boolean>;
+  chatBusy?: boolean | undefined;
+  chatFailed?: boolean | undefined;
   claimedBuildIds?: ReadonlySet<string>;
   isResumed?: boolean;
   conversationId?: string | null;
@@ -85,8 +109,9 @@ export const AssistantMessage = memo(function AssistantMessage({
 }) {
   const approveGate = useChatStoreContext((s) => s.approveGate);
   const toolCallMeta = useChatStoreContext((s) => s.toolCallMeta);
+  const reduced = useReducedMotion();
 
-  const { blocks, hasContent, sources } = useMemo(
+  const { blocks, hasContent, sources, approvalShowingId } = useMemo(
     () =>
       buildMessageBlocks({
         parts: message.parts,
@@ -104,6 +129,10 @@ export const AssistantMessage = memo(function AssistantMessage({
 
   const { isSpeaking, isSupported: isTtsSupported, speak, stop } = useTts();
   const [isAccordionOpen, setIsAccordionOpen] = useState(false);
+  const expired = useMemo(
+    () => !isStreaming && hasExpiredGate(message.parts),
+    [isStreaming, message.parts],
+  );
 
   const hasRenderedContent = blocks.some((b) => b.kind !== 'thinking');
   const hasThinkingContent = blocks.some((b) => b.kind === 'thinking');
@@ -112,7 +141,8 @@ export const AssistantMessage = memo(function AssistantMessage({
     !hasContent &&
     !hasRenderedContent &&
     !isStreaming &&
-    !hasThinkingContent
+    !hasThinkingContent &&
+    !expired
   ) {
     return null;
   }
@@ -123,60 +153,44 @@ export const AssistantMessage = memo(function AssistantMessage({
   return (
     <motion.div
       className="py-3 group/msg"
-      initial={isFromHistory || isStreaming ? false : { opacity: 0, y: 10 }}
+      initial={
+        isFromHistory || isStreaming
+          ? false
+          : { opacity: 0, y: reduced ? 0 : RISE_PX }
+      }
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
+      transition={{ duration: MOTION.base, ease: MOTION.easeOut }}
     >
       <Message>
         <div className="min-w-0 flex-1">
           <MessageBlocks
             blocks={blocks}
+            approvalShowingId={approvalShowingId}
             isStreaming={isStreaming}
             message={message}
             toolCallMeta={toolCallMeta}
             approveGate={approveGate}
             onSendPrompt={onSendPrompt}
+            chatBusy={chatBusy}
+            chatFailed={chatFailed}
             isAccordionOpen={isAccordionOpen}
             setIsAccordionOpen={setIsAccordionOpen}
             isResumed={isResumed}
           />
 
+          {expired && (
+            <ExpiredGateCard
+              onSendPrompt={isLastMessage ? onSendPrompt : undefined}
+            />
+          )}
+
           {!isStreaming && sources.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 pt-2">
-              <motion.span
-                className="text-xs text-gray-11"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.2 }}
-              >
-                {t('Sources')}
-              </motion.span>
-              {sources.map((source, i) => {
-                if (!source.href && !source.title) return null;
-                return (
-                  <motion.span
-                    key={source.key}
-                    className="inline-flex"
-                    initial={{ opacity: 0, y: 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.25, delay: 0.1 + i * 0.06 }}
-                  >
-                    {source.href ? (
-                      <Source href={source.href} title={source.title} />
-                    ) : (
-                      <span className="inline-flex items-center rounded-full border bg-gray-3/50 px-2.5 py-1 text-xs text-gray-12/80">
-                        {source.title}
-                      </span>
-                    )}
-                  </motion.span>
-                );
-              })}
-            </div>
+            <MessageSources sources={sources} />
           )}
 
           <MessageActions
             className={cn(
-              'gap-1 transition-opacity',
+              'gap-1 pt-2 transition-opacity duration-(--dur-micro) ease-[ease]',
               isLastMessage
                 ? 'opacity-100'
                 : 'opacity-0 group-hover/msg:opacity-100 focus-within:opacity-100',
@@ -185,7 +199,13 @@ export const AssistantMessage = memo(function AssistantMessage({
             {hasContent && !isStreaming && (
               <>
                 <MessageAction tooltip={t('Copy')}>
-                  <CopyIconButton textToCopy={fullText} className="h-6 w-6" />
+                  <CopyButton
+                    value={fullText}
+                    variant="ghost"
+                    size="icon-xs"
+                    withoutTooltip
+                    className="h-6 w-6"
+                  />
                 </MessageAction>
                 {isTtsSupported && (
                   <MessageAction
@@ -216,6 +236,14 @@ export const AssistantMessage = memo(function AssistantMessage({
                 )}
               </>
             )}
+            {!isStreaming && message.thinkingDurationMs !== undefined && (
+              <span className="ml-1 text-xs tabular-nums text-gray-11">
+                {formatTurnDuration({
+                  totalMs: message.thinkingDurationMs,
+                  toolMs: message.toolDurationMs,
+                })}
+              </span>
+            )}
           </MessageActions>
         </div>
       </Message>
@@ -223,28 +251,67 @@ export const AssistantMessage = memo(function AssistantMessage({
   );
 });
 
+function formatTurnDuration({
+  totalMs,
+  toolMs,
+}: {
+  totalMs: number;
+  toolMs: number | undefined;
+}): string {
+  const duration = formatDuration(totalMs);
+  if (toolMs === undefined || toolMs < MIN_SHOWN_TOOL_MS) {
+    return t('Took {duration}', { duration });
+  }
+  return t('Took {duration} ({tools} in tools)', {
+    duration,
+    tools: formatDuration(toolMs),
+  });
+}
+
+function formatDuration(ms: number): string {
+  const totalSeconds = ms / 1000;
+  const rounded = Math.round(totalSeconds);
+  if (rounded < 60) {
+    return t('{seconds} sec', {
+      seconds:
+        totalSeconds < 10
+          ? (Math.round(totalSeconds * 10) / 10).toString()
+          : rounded.toString(),
+    });
+  }
+  return t('{minutes} min {seconds} sec', {
+    minutes: Math.floor(rounded / 60),
+    seconds: rounded % 60,
+  });
+}
+
 function MessageBlocks({
   blocks,
+  approvalShowingId,
   isStreaming,
   message,
   toolCallMeta,
   approveGate,
   onSendPrompt,
+  chatBusy,
+  chatFailed,
   isAccordionOpen,
   setIsAccordionOpen,
   isResumed = false,
 }: {
   blocks: MessageBlock[];
+  approvalShowingId: string | undefined;
   isStreaming: boolean;
   message: ChatUIMessage;
   toolCallMeta: Record<string, ToolCallMeta>;
   approveGate: (gateId: string, payload?: Record<string, unknown>) => void;
-  onSendPrompt?: (text: string) => void;
+  onSendPrompt?: (text: string) => void | Promise<boolean>;
+  chatBusy?: boolean | undefined;
+  chatFailed?: boolean | undefined;
   isAccordionOpen: boolean;
   setIsAccordionOpen: (open: boolean) => void;
   isResumed?: boolean;
 }) {
-  const prefersReducedMotion = useReducedMotion();
   const lastThinkingIdx = blocks.findLastIndex((b) => b.kind === 'thinking');
   const lastTextIdx = blocks.findLastIndex((b) => b.kind === 'text');
   const hasActiveDisplayCard = blocks.some(
@@ -290,17 +357,20 @@ function MessageBlocks({
             // The thought MUST come from this round's own block — never borrow
             // a previous round's thought (the segments are isolated by text).
             const lastSegment = getLastThinkingSegment(block.steps);
-            const lastSegmentToolSteps = lastSegment.toolSteps;
+            const lastSegmentToolSteps = lastSegment.toolSteps.filter(
+              (step) => step.part.toolCallId !== approvalShowingId,
+            );
             const lastThinkingStatus = lastSegment.thought;
-            // One stable identity per thought group: constant while a segment
-            // streams in more tools, changes on a new thought. When it changes
-            // (or the live phase ends) AnimatePresence swings the OLD group up
-            // into the title to hide it; the new group quietly fades in.
             const segmentKey =
               lastThinkingStatus ??
               lastSegmentToolSteps[0]?.part.toolCallId ??
               'segment';
-            const isLive = isMessageStreaming && !isAccordionOpen;
+            const isLive = isLiveThinking({
+              blockIndex: i,
+              blockCount: blocks.length,
+              isStreaming: isMessageStreaming,
+              isOpen: isAccordionOpen,
+            });
             const showLiveReasoning =
               isLive && block.trailingReasoningText.length > 0;
             const showLiveGroup =
@@ -315,11 +385,7 @@ function MessageBlocks({
                   isStreaming={isMessageStreaming}
                   thinkingDurationMs={
                     i === lastThinkingIdx
-                      ? (
-                          message as ChatUIMessage & {
-                            thinkingDurationMs?: number;
-                          }
-                        ).thinkingDurationMs
+                      ? message.thinkingDurationMs
                       : undefined
                   }
                   onOpenChange={setIsAccordionOpen}
@@ -328,21 +394,14 @@ function MessageBlocks({
                   {showLiveGroup && (
                     <motion.div
                       key={segmentKey}
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: 'auto', opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={
-                        prefersReducedMotion
-                          ? { duration: 0.12 }
-                          : {
-                              height: {
-                                duration: 0.3,
-                                ease: [0.32, 0.72, 0, 1],
-                              },
-                              opacity: { duration: 0.2, ease: 'easeOut' },
-                            }
-                      }
-                      style={{ overflow: 'hidden' }}
+                      initial={{ opacity: 0 }}
+                      animate={{
+                        opacity: 1,
+                        transition: {
+                          duration: MOTION.base,
+                          ease: MOTION.easeOut,
+                        },
+                      }}
                     >
                       <ToolShimmerPills
                         toolSteps={lastSegmentToolSteps}
@@ -379,7 +438,7 @@ function MessageBlocks({
                 {isActiveText && !isResumed ? (
                   <StreamingText
                     text={block.text}
-                    components={markdownPreviewComponents}
+                    components={streamingPreviewComponents}
                   />
                 ) : (
                   <Markdown components={markdownPreviewComponents}>
@@ -418,23 +477,24 @@ function MessageBlocks({
             );
           case 'batch-progress':
             return (
-              <div key={`batch-${i}`} className="py-2">
-                <BatchProgressCard progress={block.data} />
+              <div key={`batch-${block.toolCallId ?? i}`} className="py-2">
+                <BatchProgressCard
+                  progress={block.data}
+                  pieceName={block.pieceName}
+                  animate={isStreaming}
+                  stopped={block.stopped}
+                />
               </div>
             );
           case 'memory-saved':
             return (
-              <div
+              <ChatLine
                 key={`memory-${i}`}
-                className="flex items-center gap-1.5 py-1 text-xs text-gray-11"
+                tone="muted"
+                icon={<Brain className="size-4 text-gray-9" />}
               >
-                <Brain className="h-3.5 w-3.5 shrink-0" />
-                <span className="shrink-0">{t('Memory updated')}</span>
-                <span className="shrink-0 opacity-50">·</span>
-                <TextWithTooltip tooltipMessage={block.memory}>
-                  <span className="min-w-0 flex-1">{block.memory}</span>
-                </TextWithTooltip>
-              </div>
+                {t('Memory updated · {memory}', { memory: block.memory })}
+              </ChatLine>
             );
           case 'action-receipt':
           case 'image':
@@ -444,39 +504,80 @@ function MessageBlocks({
                 key={`card-${block.kind}-${block.toolCallId}`}
                 className="py-2"
               >
-                <OutcomeCard block={block} toolCallMeta={toolCallMeta} />
+                <OutcomeCard
+                  block={block}
+                  toolCallMeta={toolCallMeta}
+                  animate={isStreaming}
+                />
+              </div>
+            );
+          case 'platform-write':
+            return (
+              <div key={`platform-write-${i}`} className="py-2">
+                <PlatformWriteResult outcome={block.outcome} />
               </div>
             );
           case 'card-group':
             return (
               <CardGroup
-                key={`card-group-${i}`}
+                key={`card-group-${block.cards[0]?.toolCallId ?? i}`}
                 cards={block.cards}
                 toolCallMeta={toolCallMeta}
+                animate={isStreaming}
               />
             );
           case 'card-skeleton':
             return (
               <div key={`skeleton-${block.toolCallId}`} className="py-2">
-                <CardSkeleton
-                  cardKind={block.cardKind}
-                  phase={block.phase}
-                  part={block.part}
-                  description={block.description}
-                />
+                {block.preview ? (
+                  <ActionPreviewCard
+                    preview={block.preview}
+                    running
+                    onRun={noop}
+                    onCancel={noop}
+                  />
+                ) : (
+                  <CardSkeleton
+                    cardKind={block.cardKind}
+                    phase={block.phase}
+                    part={block.part}
+                    description={block.description}
+                  />
+                )}
               </div>
             );
           case 'build-plan': {
             const children = block.children ?? [];
+            const resultBlocks = children.filter((b) => b.kind !== 'thinking');
             return (
               <div key={`build-${block.buildId}`} className="py-2">
                 <FlowBuildCard
                   buildId={block.buildId}
                   onSendPrompt={onSendPrompt}
+                  chatBusy={chatBusy}
+                  chatFailed={chatFailed}
+                  isStreaming={isStreaming}
+                  activityBlocks={children}
+                  results={
+                    resultBlocks.length > 0 ? (
+                      <MessageBlocks
+                        blocks={resultBlocks}
+                        approvalShowingId={approvalShowingId}
+                        isStreaming={isStreaming}
+                        message={message}
+                        toolCallMeta={toolCallMeta}
+                        approveGate={approveGate}
+                        onSendPrompt={onSendPrompt}
+                        isAccordionOpen={isAccordionOpen}
+                        setIsAccordionOpen={setIsAccordionOpen}
+                      />
+                    ) : null
+                  }
                   activity={
                     children.length > 0 ? (
                       <MessageBlocks
                         blocks={children}
+                        approvalShowingId={approvalShowingId}
                         isStreaming={isStreaming}
                         message={message}
                         toolCallMeta={toolCallMeta}
@@ -502,15 +603,17 @@ function MessageBlocks({
 function OutcomeCard({
   block,
   toolCallMeta,
+  animate,
 }: {
   block: OutcomeCardBlock;
   toolCallMeta: Record<string, ToolCallMeta>;
+  animate?: boolean;
 }) {
   switch (block.kind) {
     case 'action-receipt': {
       const receipt = toolCallMeta[block.toolCallId]?.actionReceipt;
       if (!receipt) return null;
-      return <ActionReceiptCard receipt={receipt} />;
+      return <ActionReceiptCard receipt={receipt} animate={animate} />;
     }
     case 'image': {
       const image = toolCallMeta[block.toolCallId]?.image;
@@ -520,53 +623,80 @@ function OutcomeCard({
     case 'files': {
       const files = toolCallMeta[block.toolCallId]?.files;
       if (!files || files.length === 0) return null;
-      return (
-        <div className="flex flex-col gap-2">
-          {files.map((file) => (
-            <ProducedFileCard key={file.fileId} file={file} />
-          ))}
-        </div>
-      );
+      return <ProducedFiles files={files} />;
     }
     default:
       return null;
   }
 }
 
-// A run of adjacent outcome cards collapses into one quiet, expandable group so
-// a batch of writes doesn't flood the timeline. Collapsed by default — the count
-// header tells the user how many landed; expanding reveals each card.
 function CardGroup({
   cards,
   toolCallMeta,
+  animate,
 }: {
   cards: OutcomeCardBlock[];
   toolCallMeta: Record<string, ToolCallMeta>;
+  animate: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const failed = countFailedReceipts({ cards, toolCallMeta });
+  const receiptsOnly = cards.every((card) => card.kind === 'action-receipt');
+  const [userOpen, setUserOpen] = useState<boolean | null>(null);
+  const open = userOpen ?? isCardGroupOpenByDefault({ cards, toolCallMeta });
+  const summary = cardMeta.join([
+    cards.length - failed > 0 &&
+      t('{count} done', { count: cards.length - failed }),
+    failed > 0 && t('{count} failed', { count: failed }),
+  ]);
   return (
     <div className="py-2">
-      <Collapsible open={open} onOpenChange={setOpen}>
-        <button
-          type="button"
-          onClick={() => setOpen(!open)}
-          className="flex w-full items-center gap-1.5 text-left text-sm text-gray-11 transition-colors hover:text-gray-12"
-        >
-          <span>{t('chatOutcomeCount', { count: cards.length })}</span>
-          <ChevronDown
+      <Collapsible open={open} onOpenChange={setUserOpen}>
+        <CollapsibleTrigger asChild>
+          <button
+            type="button"
             className={cn(
-              'size-3.5 shrink-0 opacity-50 transition-transform duration-300',
-              open && 'rotate-180',
+              'flex w-full items-center rounded-md text-start outline-none focus-visible:ring-1 focus-visible:ring-gray-8',
+              receiptsOnly
+                ? 'gap-2'
+                : 'gap-1.5 text-sm text-gray-11 transition-colors duration-(--dur-micro) ease-[ease] hover:text-gray-12',
             )}
-          />
-        </button>
-        <CollapsibleContent className="data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down overflow-hidden">
-          <div className="mt-2 flex flex-col gap-2">
+          >
+            {receiptsOnly && (
+              <ChatStatusIcon
+                status={failed > 0 ? ChatStatus.FAILED : ChatStatus.DONE}
+              />
+            )}
+            <span className={cn(receiptsOnly && 'text-sm text-gray-12')}>
+              {t('chatOutcomeCount', { count: cards.length })}
+            </span>
+            {receiptsOnly && (
+              <span className="min-w-0 truncate text-[13px] leading-5 text-gray-9">
+                {summary}
+              </span>
+            )}
+            <ChevronDown
+              aria-hidden
+              className={cn(
+                'size-3.5 shrink-0 transition-[rotate] duration-(--dur-base) ease-(--ease-ap-out) motion-reduce:transition-none',
+                receiptsOnly ? 'text-gray-9' : 'opacity-50',
+                open && 'rotate-180',
+              )}
+            />
+          </button>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down overflow-hidden motion-reduce:data-[state=closed]:animate-none motion-reduce:data-[state=open]:animate-none">
+          <div
+            className={cn(
+              'flex flex-col gap-2',
+              receiptsOnly ? 'mt-3' : 'mt-2',
+            )}
+          >
             {cards.map((card, idx) => (
               <OutcomeCard
                 key={`${card.kind}-${card.toolCallId}-${idx}`}
                 block={card}
                 toolCallMeta={toolCallMeta}
+                animate={animate}
               />
             ))}
           </div>
@@ -667,39 +797,11 @@ function DisplayToolCard({
           ? (toolOutput['answers'] as string)
           : undefined;
       if (!answersText) return null;
-      return <AnsweredQuestionsCard answersText={answersText} />;
+      return <AnsweredCard pairs={parseAnswerPairs(answersText)} />;
     }
     default:
       return null;
   }
 }
 
-function AnsweredQuestionsCard({ answersText }: { answersText: string }) {
-  const pairs = useMemo(() => parseAnswerPairs(answersText), [answersText]);
-  if (pairs.length === 0) return null;
-
-  return (
-    <motion.div
-      className="flex justify-end my-2"
-      initial={{ opacity: 0, x: 16 }}
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ duration: 0.25 }}
-    >
-      <div className="max-w-[80%] bg-gray-3 rounded-xl rounded-br-md px-4 py-3 space-y-3">
-        {pairs.map((pair, i) => (
-          <div key={i} className="space-y-0.5">
-            <p className="text-sm font-semibold">
-              {t('Q{number}. {question}', {
-                number: i + 1,
-                question: pair.question,
-              })}
-            </p>
-            <p className="text-sm">
-              {t('→ {answer}', { answer: pair.answer })}
-            </p>
-          </div>
-        ))}
-      </div>
-    </motion.div>
-  );
-}
+const noop = () => undefined;

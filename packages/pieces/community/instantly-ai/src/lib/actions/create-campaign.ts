@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { makeRequest } from '../common/client';
 import { instantlyAiAuth } from '../auth';
@@ -8,140 +8,195 @@ export const createCampaignAction = createAction({
   name: 'create_campaign',
   classification: 'WRITE',
   displayName: 'Create Campaign',
-  description: 'Create a new cold email campaign in Instantly',
+  description: 'Creates a cold email campaign with a sending schedule.',
   audience: 'both',
   aiMetadata: { description: 'Creates a new cold email outreach campaign in Instantly with a sending schedule (time window, weekday/weekend days, timezone) and optional delivery settings such as daily limits, tracking, and stop-on-reply rules. Use this to set up a fresh campaign before adding leads; requires a name and schedule start/end times and timezone. Not idempotent — each call creates a separate campaign.', idempotent: false },
   props: {
     name: Property.ShortText({
       displayName: 'Campaign Name',
-      description: 'Name of the campaign',
       required: true,
-    }),
-    schedule_time_from: Property.ShortText({
-      displayName: 'Schedule Time From',
-      description: 'Start time in 24-hour format (e.g., "09:00")',
-      required: true,
-      defaultValue: '09:00',
-    }),
-    schedule_time_to: Property.ShortText({
-      displayName: 'Schedule Time To',
-      description: 'End time in 24-hour format (e.g., "17:00")',
-      required: true,
-      defaultValue: '17:00',
-    }),
-    schedule_timezone: Property.ShortText({
-      displayName: 'Schedule Timezone',
-      description: 'Timezone for the schedule i.e. "America/Dawson".',
-      required: true,
-    }),
-    weekday_sending: Property.Checkbox({
-      displayName: 'Send on Weekdays',
-      description: 'Whether to send emails Monday-Friday',
-      required: false,
-      defaultValue: true,
-    }),
-    weekend_sending: Property.Checkbox({
-      displayName: 'Send on Weekends',
-      description: 'Whether to send emails Saturday-Sunday',
-      required: false,
-      defaultValue: false,
+      placeholder: 'Q3 outreach',
     }),
     start_date: Property.DateTime({
       displayName: 'Start Date',
-      description: 'Date to start the campaign',
+      description: 'Day the campaign starts sending.',
       required: false,
+      width: 'half',
     }),
     end_date: Property.DateTime({
       displayName: 'End Date',
-      description: 'Date to end the campaign',
+      description: 'Day the campaign stops sending.',
       required: false,
+      width: 'half',
     }),
-    pl_value: Property.Number({
-      displayName: 'Positive Lead Value',
-      description: 'Value of every positive lead',
-      required: false,
+    schedule_info: Property.MarkDown({
+      value: 'Emails go out only between Send From and Send Until, in the timezone below, on the days switched on.',
+      variant: MarkdownVariant.INFO,
     }),
-    is_evergreen: Property.Checkbox({
-      displayName: 'Is Evergreen',
-      description: 'Whether the campaign is evergreen',
-      required: false,
+    schedule_time_from: Property.ShortText({
+      displayName: 'Send From',
+      description: '24-hour time to start sending.',
+      required: true,
+      defaultValue: '09:00',
+      placeholder: '09:00',
+      width: 'half',
     }),
-    email_gap: Property.Number({
-      displayName: 'Email Gap',
-      description: 'Gap between emails in minutes',
-      required: false,
+    schedule_time_to: Property.ShortText({
+      displayName: 'Send Until',
+      description: '24-hour time to stop sending.',
+      required: true,
+      defaultValue: '17:00',
+      placeholder: '17:00',
+      width: 'half',
     }),
-    random_wait_max: Property.Number({
-      displayName: 'Maximum Random Wait Time',
-      description: 'Maximum random wait time in minutes',
-      required: false,
+    schedule_timezone: Property.ShortText({
+      displayName: 'Timezone',
+      description: "From Instantly's timezone list, e.g. America/Detroit for US Eastern.",
+      required: true,
+      placeholder: 'America/Chicago',
     }),
-    text_only: Property.Checkbox({
-      displayName: 'Text Only',
-      description: 'Whether the campaign is text-only',
+    weekday_sending: Property.Checkbox({
+      displayName: 'Weekdays',
+      description: 'Send Monday to Friday.',
       required: false,
+      defaultValue: true,
+      width: 'half',
+    }),
+    weekend_sending: Property.Checkbox({
+      displayName: 'Weekends',
+      description: 'Send Saturday and Sunday.',
+      required: false,
+      defaultValue: false,
+      width: 'half',
     }),
     daily_limit: Property.Number({
       displayName: 'Daily Limit',
-      description: 'Daily limit for sending emails',
+      description: 'Maximum emails sent per day.',
       required: false,
+      width: 'half',
+    }),
+    daily_max_leads: Property.Number({
+      displayName: 'Daily New Leads',
+      description: 'Maximum new leads contacted per day.',
+      required: false,
+      width: 'half',
+    }),
+    email_gap: Property.Number({
+      displayName: 'Email Gap',
+      description: 'Minutes between emails.',
+      required: false,
+      width: 'half',
+    }),
+    random_wait_max: Property.Number({
+      displayName: 'Max Random Wait',
+      description: 'Extra random delay, in minutes.',
+      required: false,
+      width: 'half',
     }),
     stop_on_reply: Property.Checkbox({
       displayName: 'Stop on Reply',
-      description: 'Whether to stop campaign on reply',
-      required: false,
-    }),
-    link_tracking: Property.Checkbox({
-      displayName: 'Link Tracking',
-      description: 'Whether to track links in emails',
-      required: false,
-    }),
-    open_tracking: Property.Checkbox({
-      displayName: 'Open Tracking',
-      description: 'Whether to track opens in emails',
+      description: 'Stops emailing a lead who replies.',
       required: false,
     }),
     stop_on_auto_reply: Property.Checkbox({
       displayName: 'Stop on Auto Reply',
-      description: 'Whether to stop campaign on auto-reply',
-      required: false,
-    }),
-    daily_max_leads: Property.Number({
-      displayName: 'Daily Maximum Leads',
-      description: 'Maximum daily new leads to contact',
-      required: false,
-    }),
-    prioritize_new_leads: Property.Checkbox({
-      displayName: 'Prioritize New Leads',
-      description: 'Whether to prioritize new leads',
-      required: false,
-    }),
-    match_lead_esp: Property.Checkbox({
-      displayName: 'Match Lead ESP',
-      description: 'Whether to match leads by ESP',
+      description: 'Also stops on an automatic reply.',
       required: false,
     }),
     stop_for_company: Property.Checkbox({
       displayName: 'Stop for Company',
-      description: 'Stop campaign for the company (domain) when a lead replies',
+      description: 'Stops emailing everyone at a company once one lead replies.',
       required: false,
     }),
-    insert_unsubscribe_header: Property.Checkbox({
-      displayName: 'Insert Unsubscribe Header',
-      description: 'Insert unsubscribe header in emails',
+    open_tracking: Property.Checkbox({
+      displayName: 'Open Tracking',
+      description: 'Tracks when leads open your emails.',
       required: false,
+    }),
+    link_tracking: Property.Checkbox({
+      displayName: 'Link Tracking',
+      description: 'Tracks clicks on links in your emails.',
+      required: false,
+    }),
+    pl_value: Property.Number({
+      displayName: 'Positive Lead Value',
+      description: 'Value you give each interested lead, for reports.',
+      required: false,
+      advanced: true,
+    }),
+    is_evergreen: Property.Checkbox({
+      displayName: 'Evergreen Campaign',
+      description: 'Keeps the campaign running as new leads arrive.',
+      required: false,
+      advanced: true,
+    }),
+    text_only: Property.Checkbox({
+      displayName: 'Text Only',
+      description: 'Sends plain-text emails with no HTML.',
+      required: false,
+      advanced: true,
+    }),
+    prioritize_new_leads: Property.Checkbox({
+      displayName: 'Prioritize New Leads',
+      description: 'Contacts new leads before sending follow-ups.',
+      required: false,
+      advanced: true,
+    }),
+    match_lead_esp: Property.Checkbox({
+      displayName: 'Match Email Provider',
+      description: "Sends from an account on the lead's email provider.",
+      required: false,
+      advanced: true,
+    }),
+    insert_unsubscribe_header: Property.Checkbox({
+      displayName: 'Add Unsubscribe Header',
+      description: 'Adds a one-click unsubscribe header to emails.',
+      required: false,
+      advanced: true,
     }),
     allow_risky_contacts: Property.Checkbox({
       displayName: 'Allow Risky Contacts',
-      description: 'Allow risky contacts',
+      description: 'Also emails leads whose address is marked risky.',
       required: false,
+      advanced: true,
     }),
     disable_bounce_protect: Property.Checkbox({
       displayName: 'Disable Bounce Protection',
-      description: 'Disable bounce protection',
+      description: 'Keeps sending even when bounce rates are high.',
       required: false,
+      advanced: true,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'campaign',
+      display: 'section',
+      label: 'Campaign',
+      icon: 'tag',
+      props: ['name', 'start_date', 'end_date'],
+    },
+    {
+      key: 'schedule',
+      display: 'section',
+      label: 'Sending Schedule',
+      icon: 'calendar',
+      props: ['schedule_info', 'schedule_time_from', 'schedule_time_to', 'schedule_timezone', 'weekday_sending', 'weekend_sending'],
+    },
+    {
+      key: 'limits',
+      display: 'section',
+      label: 'Sending Limits',
+      icon: 'sliders',
+      props: ['daily_limit', 'daily_max_leads', 'email_gap', 'random_wait_max'],
+    },
+    {
+      key: 'replies',
+      display: 'section',
+      label: 'Replies and Tracking',
+      icon: 'reply',
+      props: ['stop_on_reply', 'stop_on_auto_reply', 'stop_for_company', 'open_tracking', 'link_tracking'],
+    },
+  ],
   async run(context) {
     const {
       name,
@@ -172,7 +227,6 @@ export const createCampaignAction = createAction({
     } = context.propsValue;
     const { auth: apiKey } = context;
 
-    // Build the campaign schedule according to API requirements
     const campaignSchedule: Record<string, any> = {
       schedules: [
         {
@@ -182,20 +236,19 @@ export const createCampaignAction = createAction({
             to: schedule_time_to,
           },
           days: {
-            0: weekday_sending, // Monday
-            1: weekday_sending, // Tuesday
-            2: weekday_sending, // Wednesday
-            3: weekday_sending, // Thursday
-            4: weekday_sending, // Friday
-            5: weekend_sending, // Saturday
-            6: weekend_sending, // Sunday
+            0: weekday_sending,
+            1: weekday_sending,
+            2: weekday_sending,
+            3: weekday_sending,
+            4: weekday_sending,
+            5: weekend_sending,
+            6: weekend_sending,
           },
           timezone: schedule_timezone,
         }
       ],
     };
 
-    // Add optional start and end dates if provided
     if (start_date) {
       campaignSchedule['start_date'] = start_date;
     }
@@ -204,13 +257,11 @@ export const createCampaignAction = createAction({
       campaignSchedule['end_date'] = end_date;
     }
 
-    // Build the payload with required fields
     const payload: Record<string, unknown> = {
       name,
       campaign_schedule: campaignSchedule,
     };
 
-    // Add optional fields if provided
     if (pl_value !== undefined) {
       payload['pl_value'] = pl_value;
     }

@@ -12,6 +12,17 @@ export interface AirtableRecord {
   createdTime: Date;
   id: string;
 }
+export interface AirtableRawRecord {
+  id: string;
+  createdTime: string;
+  fields: Record<string, unknown>;
+}
+
+export interface ResolvedField {
+  id?: string;
+  name: string;
+}
+
 export interface AirtableField {
   id: string;
   name: string;
@@ -86,11 +97,11 @@ export type AirtableFieldType =
   | 'button'
   | 'createdBy'
   | 'lastModifiedBy'
-  | 'externalSyncSource';
+  | 'externalSyncSource'
+  | 'singleCollaborator'
+  | 'multipleCollaborators';
 
 export const AirtableEnterpriseFields = [
-  'singleCollaborator',
-  'multipleCollaborators',
   'aiText',
 ];
 

@@ -1,5 +1,6 @@
 {
   "Workforce management platform for scheduling and forecasting": "Werknemersbeheer platform voor planning en voorspellingen",
+  "API Key": "API Sleutel",
   "You can obtain API key by navigating to [Settings->API](https://app.assembledhq.com/settings/api) page.": "U kunt API-sleutel verkrijgen door te navigeren naar de [Instellingen->API](https://app.assembledhq.com/settings/api) pagina.",
   "Custom API Call": "Custom API Call",
   "Custom GraphQL": "Aangepaste GraphQL",
@@ -19,8 +20,8 @@
   "Body Type": "Type lichaam",
   "Body": "Lichaam",
   "Response is Binary": "Antwoord is binair?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Retourfout als uitvoer",
+  "Timeout": "Time-out",
   "Follow redirects": "Volg omleidingen",
   "Query": "Zoekopdracht",
   "Parameters": "Parameters",

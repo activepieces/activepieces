@@ -1,7 +1,43 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { OutputSchema, createAction, Property } from '@activepieces/pieces-framework';
 import { enrichlayerAuth } from '../auth';
-import { enrichlayerApiCall } from '../common/client';
+import { enrichlayerApiCall, parsePageSize } from '../common/client';
 import { ENDPOINTS } from '../common/constants';
+
+const outputSchema: OutputSchema = {
+  "fields": [
+    {
+      "key": "results",
+      "label": "Results",
+      "labelKey": "linkedin_profile_url",
+      "listItems": [
+        {
+          "key": "linkedin_profile_url",
+          "label": "Profile URL",
+          "format": "url"
+        },
+        {
+          "key": "last_updated",
+          "label": "Last Updated",
+          "format": "datetime"
+        },
+        {
+          "key": "profile",
+          "label": "Profile"
+        }
+      ]
+    },
+    {
+      "key": "next_page",
+      "label": "Next Page URL",
+      "format": "url"
+    },
+    {
+      "key": "total_result_count",
+      "label": "Total Result Count",
+      "format": "number"
+    }
+  ]
+};
 
 export const getPersonSearch = createAction({
   name: 'get_person_search',
@@ -10,6 +46,8 @@ export const getPersonSearch = createAction({
   description:
     'Search for people matching a set of criteria across an exhaustive dataset (3 credits per profile URL returned)',
   audience: 'both',
+  classification: 'SEARCH',
+  outputSchema,
   aiMetadata: {
     description:
       'Find people by querying a large professional dataset on attributes like name, location, current/past role and company, education, skills, languages, and follower counts. Pick this for discovery when you do not already have a specific profile URL; read-only and idempotent, but billed per result so narrow filters before running. Set Enrich Profiles to return full profile records instead of just URLs (costs extra credits each).',
@@ -159,7 +197,7 @@ export const getPersonSearch = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Custom (default)', value: 'custom' },
+          { label: 'Custom', value: 'custom' },
           { label: 'Startup (1-10)', value: 'startup' },
           { label: 'Small (11-50)', value: 'small' },
           { label: 'Medium (51-250)', value: 'medium' },
@@ -303,7 +341,8 @@ export const getPersonSearch = createAction({
     }),
     page_size: Property.ShortText({
       displayName: 'Page Size',
-      description: 'Maximum results per call (1-100, default: 100)',
+      description:
+        'Maximum results per call; Enrich Layer charges 3 credits per profile URL returned. Enrich Layer accepts 1-100 (at most 10 when Enrich Profiles is Enrich); values outside are rejected by Enrich Layer.',
       required: false,
     }),
     enrich_profiles: Property.StaticDropdown({
@@ -312,28 +351,29 @@ export const getPersonSearch = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Skip (default)', value: 'skip' },
+          { label: 'Skip', value: 'skip' },
           { label: 'Enrich (+1 credit each)', value: 'enrich' },
         ],
       },
     }),
     use_cache: Property.StaticDropdown({
       displayName: 'Cache Strategy',
-      description: 'Control how cached data is used',
+      description: "Leave empty to use Enrich Layer's default cache behaviour.",
       required: false,
       options: {
         options: [
-          { label: 'If Present (default)', value: 'if-present' },
-          { label: 'If Recent (+1-2 credits per result)', value: 'if-recent' },
+          { label: 'If Present', value: 'if-present' },
+          { label: 'If Recent (+1 credit)', value: 'if-recent' },
         ],
       },
     }),
   },
   async run(context) {
-    return await enrichlayerApiCall(
-      context.auth.secret_text as string,
-      ENDPOINTS.PERSON_SEARCH,
-      {
+    const pageSize = parsePageSize({ value: context.propsValue.page_size });
+    return await enrichlayerApiCall({
+      apiKey: context.auth.secret_text,
+      path: ENDPOINTS.PERSON_SEARCH,
+      queryParams: {
         country: context.propsValue.country,
         region: context.propsValue.region,
         city: context.propsValue.city,
@@ -410,10 +450,10 @@ export const getPersonSearch = createAction({
           context.propsValue.public_identifier_in_list,
         public_identifier_not_in_list:
           context.propsValue.public_identifier_not_in_list,
-        page_size: context.propsValue.page_size,
+        page_size: pageSize,
         enrich_profiles: context.propsValue.enrich_profiles,
         use_cache: context.propsValue.use_cache,
       },
-    );
+    });
   },
 });

@@ -1,4 +1,5 @@
 {
+  "API Key": "Chave de API",
   "\n    To get your API Key:\n    1. Log in to your Aidbase dashboard.\n    2. Navigate to **Settings** in the sidebar.\n    3. Click on the **API** section.\n    4. Generate and copy your new API Key.\n    ": "\n    To get your API Key:\n    1. Log in to your Aidbase dashboard.\n    2. Navigate to **Settings** in the sidebar.\n    3. Click on the **API** section.\n    4. Generate and copy your new API Key.\n    ",
   "Add Video": "Adicionar vídeo",
   "Add Website": "Adicionar Site",
@@ -33,8 +34,8 @@
   "Body Type": "Tipo de Corpo",
   "Body": "Conteúdo",
   "Response is Binary": "A resposta é binária ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Retornar erro como saída",
+  "Timeout": "Tempo esgotado",
   "Follow redirects": "Seguir redirecionamentos",
   "The URL of the YouTube video to add as a knowledge source.": "O URL do vídeo do YouTube para adicionar como fonte de conhecimento.",
   "The URL of the website to add as a knowledge source (e.g., https://www.example.com).": "A URL do site para adicionar como fonte de conhecimento (por exemplo, https://www.exemplo.com).",

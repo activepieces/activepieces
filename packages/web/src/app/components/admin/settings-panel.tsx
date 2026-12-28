@@ -9,6 +9,7 @@ export function SettingsPanel({
   title,
   description,
   action,
+  meta,
   flush = false,
   className,
   children,
@@ -29,7 +30,12 @@ export function SettingsPanel({
         >
           <div className="flex min-w-0 flex-col gap-1">
             {title && (
-              <h2 className="text-sm font-semibold text-gray-12">{title}</h2>
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <h2 className="min-w-0 text-sm font-semibold text-gray-12">
+                  {title}
+                </h2>
+                {meta}
+              </div>
             )}
             {description && (
               <p className="text-sm text-gray-11">{description}</p>
@@ -63,6 +69,7 @@ export function SettingsRow({
   media,
   title,
   description,
+  value,
   children,
   below,
   className,
@@ -77,13 +84,17 @@ export function SettingsRow({
       role="group"
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
-      className={cn('flex flex-col gap-4 px-5 py-4', className)}
+      className={cn(
+        'flex flex-col gap-4 px-5 py-4 has-data-[slot=settings-row-button]:relative has-data-[slot=settings-row-button]:cursor-pointer has-data-[slot=settings-row-button]:hover:bg-gray-3/50 has-data-[slot=settings-row-button]:has-focus-visible:bg-gray-3',
+        className,
+      )}
       {...rest}
     >
       <div className="flex flex-wrap items-center gap-4">
         <div
           className={cn(
-            'flex min-w-0 flex-1 items-center gap-4',
+            'flex min-w-0 items-center gap-4',
+            value !== undefined ? 'w-56 max-w-full flex-none' : 'flex-1',
             media || icon ? 'basis-68' : 'basis-56',
           )}
         >
@@ -107,6 +118,11 @@ export function SettingsRow({
             )}
           </div>
         </div>
+        {value !== undefined && (
+          <div className="min-w-0 flex-1 truncate text-sm text-gray-11">
+            {value}
+          </div>
+        )}
         {children && (
           <div className="ml-auto flex max-w-full shrink-0 items-center gap-2">
             {children}
@@ -115,6 +131,23 @@ export function SettingsRow({
       </div>
       {below}
     </div>
+  );
+}
+
+export function SettingsRowButton({
+  className,
+  ...props
+}: React.ComponentProps<'button'>) {
+  return (
+    <button
+      type="button"
+      className={cn(
+        "min-w-0 text-left focus-visible:outline-none after:absolute after:inset-0 after:content-[''] disabled:cursor-not-allowed",
+        className,
+      )}
+      {...props}
+      data-slot="settings-row-button"
+    />
   );
 }
 
@@ -130,6 +163,7 @@ type SettingsPanelProps = {
   title?: ReactNode;
   description?: ReactNode;
   action?: ReactNode;
+  meta?: ReactNode;
   flush?: boolean;
   className?: string;
   children: ReactNode;
@@ -140,5 +174,6 @@ type SettingsRowProps = Omit<React.ComponentProps<'div'>, 'title'> & {
   media?: ReactNode;
   title: ReactNode;
   description?: ReactNode;
+  value?: ReactNode;
   below?: ReactNode;
 };

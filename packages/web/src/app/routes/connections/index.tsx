@@ -36,7 +36,7 @@ import {
 import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { FormattedDate } from '@/components/custom/formatted-date';
 import { PermissionNeededTooltip } from '@/components/custom/permission-needed-tooltip';
-import { StatusIconWithText } from '@/components/custom/status-icon-with-text';
+import { StatusBadge } from '@/components/custom/status-badge';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { PlusIcon } from '@/components/icons/plus';
 import { ReplaceIcon } from '@/components/icons/replace';
@@ -48,7 +48,7 @@ import {
 } from '@/components/ui/tooltip';
 import {
   EditGlobalConnectionDialog,
-  RenameConnectionDialog,
+  RenameConnectionButton,
   RevalidateConnectionButton,
   appConnectionsHooks,
   appConnectionsMutations,
@@ -61,6 +61,7 @@ import { ownerColumnHooks } from '@/hooks/owner-column-hooks';
 import { userHooks } from '@/hooks/user-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
 import { formatUtils } from '@/lib/format-utils';
+import { connectionHealthUtils } from '@/lib/statuses';
 
 function AppConnectionsPage() {
   const navigate = useNavigate();
@@ -85,7 +86,7 @@ function AppConnectionsPage() {
     ? parseInt(searchParams.get(LIMIT_QUERY_PARAM)!)
     : 10;
   const status = (searchParams.getAll('status') as AppConnectionStatus[]) ?? [];
-  const pieceName = searchParams.get('pieceName') ?? undefined;
+  const pieceNames = searchParams.getAll('pieceName');
   const displayName = searchParams.get('displayName') ?? undefined;
 
   const {
@@ -99,7 +100,7 @@ function AppConnectionsPage() {
       cursor,
       limit,
       status,
-      pieceName,
+      pieceName: pieceNames.length > 0 ? pieceNames : undefined,
       displayName,
     },
     extraKeys: [location.search, projectId],
@@ -238,14 +239,12 @@ function AppConnectionsPage() {
         ),
         cell: ({ row }) => {
           const status = row.original.status;
-          const { variant, icon: Icon } =
-            appConnectionUtils.getStatusIcon(status);
           return (
             <div className="text-left">
-              <StatusIconWithText
-                icon={Icon}
+              <StatusBadge
+                status={connectionHealthUtils.ofConnection(status)}
+                icon={appConnectionUtils.getStatusIcon(status)}
                 text={formatUtils.convertEnumToHumanReadable(status)}
-                variant={variant}
               />
             </div>
           );
@@ -311,10 +310,9 @@ function AppConnectionsPage() {
                 <RevalidateConnectionButton connectionId={row.original.id} />
               )}
               {row.original.scope === AppConnectionScope.PROJECT ? (
-                <RenameConnectionDialog
-                  connectionId={row.original.id}
-                  currentName={row.original.displayName}
-                  onRename={() => {
+                <RenameConnectionButton
+                  connection={row.original}
+                  onRenamed={() => {
                     refetch();
                   }}
                   userHasPermissionToRename={userHasPermissionToRename}

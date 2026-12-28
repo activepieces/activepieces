@@ -22,12 +22,14 @@ export const createPresentation = createAction({
   props: {
     title: Property.ShortText({
       displayName: 'Title',
-      description: 'Name of the new presentation, e.g. "Q3 Business Review".',
+      description: 'Name of the new presentation.',
+      placeholder: 'Q3 Business Review',
       required: true,
     }),
-    folder_id: slidesProps.folderIdProp(
-      'Optional Drive folder: its ID or URL (https://drive.google.com/drive/folders/<id>). Leave empty for My Drive. A service account needs a folder in a Shared Drive here.'
-    ),
+    folder_id: slidesProps.folderIdProp({
+      description: 'Empty: My Drive. Service accounts need a Shared Drive folder.',
+      advanced: true,
+    }),
   },
   async run(context) {
     const title = context.propsValue.title?.trim();

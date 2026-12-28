@@ -134,7 +134,7 @@ describe('unsubscribe / remove from email series / subscriptions', () => {
     await run(removeFromCampaignAction)({ accountId: A, subscriber: SUB.id });
     expect(seen[0].query.get('campaign_id')).toBe('123');
     expect(seen[1].query.has('campaign_id')).toBe(false);
-    await expect(run(removeFromCampaignAction)({ accountId: A, subscriber: SUB.id, campaignId: 'abc' })).rejects.toThrow('Campaign ID');
+    await expect(run(removeFromCampaignAction)({ accountId: A, subscriber: SUB.id, campaignId: 'abc' })).rejects.toThrow('Email Series ID');
   });
   test('list subscriber campaigns pages', async () => {
     const seen = stubFetch(() => ({ body: { campaign_subscriptions: [{ id: '1', campaign_id: '9' }], meta: { total_pages: 1, total_count: 1 } } }));

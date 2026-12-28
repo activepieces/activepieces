@@ -11,7 +11,7 @@ export const createProject = createAction({
   classification: 'WRITE',
   auth: activePieceAuth,
   displayName: 'Create Project',
-  description: 'Create a new project',
+  description: 'Creates a new project on your platform.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -20,8 +20,9 @@ export const createProject = createAction({
   },
   props: {
     display_name: Property.ShortText({
-      displayName: 'Display Name',
-      description: undefined,
+      displayName: 'Project Name',
+      description: "Shown in the project list. Can't contain . or /.",
+      placeholder: 'Marketing Team',
       required: true,
     }),
   },

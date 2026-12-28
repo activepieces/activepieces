@@ -1,4 +1,5 @@
 {
+  "API Key": "Clé API",
   "\n\t\tEnter your Airtop API key. You can get your API key from the [Airtop Dashboard](https://portal.airtop.ai/api-keys).\n\t\t\n\t\t**How to get your API key:**\n\t\t1. Go to the [Airtop Dashboard](https://portal.airtop.ai/api-keys)\n\t\t2. Sign in to your account\n\t\t3. Navigate to API Keys section\n\t\t4. Create a new API key or copy an existing one\n\t\t5. Paste the key here\n\t": "\n\t\tEnter your Airtop API key. You can get your API key from the [Airtop Dashboard](https://portal.airtop.ai/api-keys).\n\t\t\n\t\t**How to get your API key:**\n\t\t1. Go to the [Airtop Dashboard](https://portal.airtop.ai/api-keys)\n\t\t2. Sign in to your account\n\t\t3. Navigate to API Keys section\n\t\t4. Create a new API key or copy an existing one\n\t\t5. Paste the key here\n\t",
   "Create Session": "Créer une session",
   "Terminate Session": "Terminer la session",
@@ -87,8 +88,8 @@
   "Body Type": "Body Type",
   "Body": "Corps",
   "Response is Binary": "La réponse est Binaire ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Renvoyer l'erreur comme sortie",
+  "Timeout": "Délai d'expiration",
   "Follow redirects": "Suivre les redirections",
   "Name of a profile to load into the session.": "Nom du profil à charger dans la session.",
   "List of Chrome extension IDs from Google Web Store.": "Liste des ID d'extension Chrome de Google Web Store.",

@@ -5,7 +5,7 @@ import { FastifyBaseLogger } from 'fastify'
 import pLimit from 'p-limit'
 import { ArrayContains, In, IsNull, Not, Repository, SelectQueryBuilder } from 'typeorm'
 import { repoFactory } from '../../core/db/repo-factory'
-import { distributedLock } from '../../database/redis-connections'
+import { distributedLock, distributedStore } from '../../database/redis-connections'
 import { fileCompressor } from '../../file/file-compressor'
 import { fileService, getEffectiveExecutionDataRetentionDays } from '../../file/file.service'
 import { buildPaginator } from '../../helper/pagination/build-paginator'
@@ -16,6 +16,7 @@ import { AppSystemProp } from '../../helper/system/system-props'
 import { assertRunCreditsNotExceeded, CreditCheckSpeed, shouldBlockRunOnCredits } from '../../platform/billing-provider'
 import { projectService } from '../../project/project-service'
 import { waitpointService } from '../../waitpoints/waitpoint-service'
+import { redisMetadataKey, RunsMetadataUpsertData } from '../../workers/job'
 import { jobQueue, JobType } from '../../workers/job-queue/job-queue'
 import { payloadOffloader } from '../../workers/payload-offloader'
 import { flowService } from '../flow/flow.service'
@@ -24,6 +25,7 @@ import { sampleDataService } from '../step-run/sample-data.service'
 import { FlowRunEntity } from './flow-run-entity'
 import { flowRunSideEffects } from './flow-run-side-effects'
 import { runsMetadataQueue } from './flow-runs-queue'
+import { streamStepProgressUtils } from './stream-step-progress'
 
 const CANCELLABLE_STATUSES: FlowRunStatus[] = [FlowRunStatus.PAUSED, FlowRunStatus.QUEUED]
 const RETRYABLE_FROM_FAILED_STEP_STATUSES: FlowRunStatus[] = [...FAILED_STATES, FlowRunStatus.QUEUED, FlowRunStatus.RUNNING]
@@ -73,7 +75,7 @@ export const flowRunService = (log: FastifyBaseLogger) => ({
             .andWhere({ parentWaitpointId: params.parentWaitpointId ?? IsNull() })
 
         if (!isNil(params.parentWaitpointId)) {
-            query = query.andWhere({ dispatchIndex: Not(IsNull()) })
+            query = query.andWhere({ dispatchIndex: params.dispatchIndex ?? Not(IsNull()) })
         }
 
         if (!params.includeArchived) {
@@ -255,14 +257,15 @@ export const flowRunService = (log: FastifyBaseLogger) => ({
             createdBefore,
             excludeFlowRunIds,
         })
-        const cancelParentFlowRuns = await Promise.allSettled(flowRuns.map(flowRun => cancelSingleRun(log, flowRun, platformId)))
+        const limit = pLimit(10)
+        const cancelParentFlowRuns = await Promise.allSettled(flowRuns.map(flowRun => limit(() => cancelSingleRun(log, flowRun, platformId))))
         const childFlows = await getAllChildRuns(flowRuns.map(flowRun => flowRun.id))
         log.info({
             flowRunsCount: flowRuns.length,
             childFlowCount: childFlows.length,
         }, 'Found cancellable descendant flows')
 
-        const canceChildlPromises = await Promise.allSettled(childFlows.map(flowRun => cancelSingleRun(log, flowRun, platformId)))
+        const canceChildlPromises = await Promise.allSettled(childFlows.map(flowRun => limit(() => cancelSingleRun(log, flowRun, platformId))))
         if (cancelParentFlowRuns.some(r => r.status === 'rejected')) {
             throw cancelParentFlowRuns.find(r => r.status === 'rejected')!.reason
         }
@@ -272,6 +275,14 @@ export const flowRunService = (log: FastifyBaseLogger) => ({
     },
     async existsBy(runId: FlowRunId): Promise<boolean> {
         return flowRunRepo().existsBy({ id: runId })
+    },
+    async getLatestStatus({ id, projectId }: GetLatestStatusParams): Promise<FlowRunStatus | null> {
+        const pendingMetadata = await distributedStore.hgetJson<RunsMetadataUpsertData>(redisMetadataKey({ projectId, runId: id }))
+        if (!isNil(pendingMetadata?.status)) {
+            return pendingMetadata.status
+        }
+        const flowRun = await flowRunRepo().findOne({ where: { id, projectId }, select: { status: true } })
+        return flowRun?.status ?? null
     },
     async bulkArchive(params: BulkArchiveActionParams): Promise<void> {
         const filteredFlowRuns = await filterFlowRunsAndApplyFilters(params)
@@ -310,6 +321,7 @@ export const flowRunService = (log: FastifyBaseLogger) => ({
         })
     },
     async start({
+        id,
         flowId,
         payload,
         executeTrigger,
@@ -326,6 +338,7 @@ export const flowRunService = (log: FastifyBaseLogger) => ({
         environment,
     }: StartParams): Promise<FlowRun> {
         const newFlowRun = await queueOrCreateInstantly({
+            id,
             projectId,
             flowVersionId,
             parentRunId,
@@ -360,12 +373,12 @@ export const flowRunService = (log: FastifyBaseLogger) => ({
         return newFlowRun
     },
 
-    async createQuotaExceededRun({ flowVersion, payload, projectId, environment, parentRunId, failParentOnFailure, triggeredBy, shouldExecuteTriggerOnRetry }: CreateQuotaExceededRunParams): Promise<FlowRun> {
+    async createQuotaExceededRun({ id, flowVersion, payload, projectId, environment, parentRunId, failParentOnFailure, triggeredBy, shouldExecuteTriggerOnRetry }: CreateQuotaExceededRunParams): Promise<FlowRun> {
         const now = new Date().toISOString()
         const logsFileId = apId()
         await persistQuotaExceededTriggerLog({ log, flowVersion, projectId, payload, logsFileId, shouldExecuteTriggerOnRetry })
         const flowRun: FlowRun = {
-            id: apId(),
+            id: id ?? apId(),
             projectId,
             flowId: flowVersion.flowId,
             flowVersionId: flowVersion.id,
@@ -415,7 +428,7 @@ export const flowRunService = (log: FastifyBaseLogger) => ({
             httpRequestId: undefined,
             platformId: await projectService(log).getPlatformId(projectId),
             executeTrigger: false,
-            streamStepProgress: StreamStepProgress.WEBSOCKET,
+            streamStepProgress: streamStepProgressUtils.forRun({ flowRun, flowVersion }),
             sampleData: !isNil(stepNameToTest) ? await sampleDataService(log).getSampleDataForFlow({
                 projectId,
                 flowVersion,
@@ -427,6 +440,13 @@ export const flowRunService = (log: FastifyBaseLogger) => ({
     async startManualTrigger({ projectId, flowVersionId, triggeredBy }: StartManualTriggerParams): Promise<FlowRun> {
         const flowVersion = await flowVersionService(log).getOneOrThrow(flowVersionId)
         await flowService(log).getOneOrThrow({ id: flowVersion.flowId, projectId })
+        if (!streamStepProgressUtils.hasManualTrigger({ flowVersion })) {
+            const message = `Flow version ${flowVersionId} is not started by a manual trigger, so it cannot be run manually.`
+            throw new ActivepiecesError({
+                code: ErrorCode.VALIDATION,
+                params: { message },
+            }, message)
+        }
         const triggerPayload = {}
         const platformId = await projectService(log).getPlatformId(projectId)
 
@@ -467,7 +487,7 @@ export const flowRunService = (log: FastifyBaseLogger) => ({
             httpRequestId: undefined,
             platformId,
             executeTrigger: false,
-            streamStepProgress: StreamStepProgress.WEBSOCKET,
+            streamStepProgress: streamStepProgressUtils.forRun({ flowRun, flowVersion }),
             sampleData: undefined,
         }, log)
     },
@@ -813,7 +833,7 @@ async function persistQuotaExceededTriggerLog({ log, flowVersion, projectId, pay
 async function queueOrCreateInstantly(params: CreateParams, log: FastifyBaseLogger): Promise<FlowRun> {
     const now = new Date().toISOString()
     const flowRun: FlowRun = {
-        id: apId(),
+        id: params.id ?? apId(),
         projectId: params.projectId,
         flowId: params.flowId,
         flowVersionId: params.flowVersionId,
@@ -856,6 +876,7 @@ type SettingsOfStepUnderTestParams = {
 }
 
 type CreateParams = {
+    id?: FlowRunId
     projectId: ProjectId
     flowVersionId: FlowVersionId
     triggeredBy?: string
@@ -881,6 +902,7 @@ type ListParams = {
     includeArchived?: boolean
     environment?: RunEnvironment
     parentWaitpointId?: ApId
+    dispatchIndex?: number
 }
 
 type GetOneParams = {
@@ -913,6 +935,7 @@ export type AddToQueueParams = AddToQueueParamsCommon & (
 
 
 type CreateQuotaExceededRunParams = {
+    id?: FlowRunId
     flowVersion: FlowVersion
     payload: unknown
     projectId: ProjectId
@@ -933,6 +956,7 @@ type PersistQuotaExceededTriggerLogParams = {
 }
 
 type StartParams = {
+    id?: FlowRunId
     flowId: FlowId
     payload: unknown
     platformId: PlatformId
@@ -951,6 +975,11 @@ type StartParams = {
 }
 
 
+
+type GetLatestStatusParams = {
+    id: FlowRunId
+    projectId: ProjectId
+}
 
 type TestParams = {
     projectId: ProjectId

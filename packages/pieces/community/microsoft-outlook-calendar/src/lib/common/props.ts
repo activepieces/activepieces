@@ -3,7 +3,12 @@ import { DropdownState, Property } from '@activepieces/pieces-framework';
 import { outlookCalendarAuth } from '../auth';
 import { outlookCalendarClient } from './client';
 
-import type { Calendar, OutlookCalendarPage, TimeZoneInformation } from './types';
+import type {
+  Calendar,
+  OutlookCalendarAuthValue,
+  OutlookCalendarPage,
+  TimeZoneInformation,
+} from './types';
 
 function calendarId<R extends boolean>({
   required,
@@ -18,15 +23,12 @@ function calendarId<R extends boolean>({
     refreshers: [],
     options: async ({ auth }) => {
       if (!auth) {
-        return disabledOptions({ placeholder: 'Please authenticate first' });
+        return disabledOptions({ placeholder: NO_AUTH_PLACEHOLDER });
       }
-      const response: OutlookCalendarPage<Calendar> = await outlookCalendarClient
-        .create({ auth })
-        .api('/me/calendars')
-        .get();
+      const calendars = await listAllCalendars({ auth });
       return {
         disabled: false,
-        options: response.value.map((calendar) => ({
+        options: calendars.map((calendar) => ({
           label: calendar.name ?? '',
           value: calendar.id ?? '',
         })),
@@ -37,7 +39,7 @@ function calendarId<R extends boolean>({
 
 function timezone<R extends boolean>({
   required,
-  displayName = 'Timezone',
+  displayName = 'Time Zone',
   description,
 }: PropParams<R>) {
   return Property.Dropdown({
@@ -48,7 +50,7 @@ function timezone<R extends boolean>({
     refreshers: [],
     options: async ({ auth }) => {
       if (!auth) {
-        return disabledOptions({ placeholder: 'Please authenticate first' });
+        return disabledOptions({ placeholder: NO_AUTH_PLACEHOLDER });
       }
       const response: OutlookCalendarPage<TimeZoneInformation> = await outlookCalendarClient
         .create({ auth })
@@ -65,11 +67,26 @@ function timezone<R extends boolean>({
   });
 }
 
+async function listAllCalendars({ auth }: { auth: OutlookCalendarAuthValue }): Promise<Calendar[]> {
+  const calendars: Calendar[] = [];
+  let pageUrl: string | undefined = undefined;
+  do {
+    const page: OutlookCalendarPage<Calendar> = await outlookCalendarClient
+      .list({ auth, path: '/me/calendars', pageUrl })
+      .get();
+    calendars.push(...page.value);
+    pageUrl = page['@odata.nextLink'];
+  } while (pageUrl);
+  return calendars;
+}
+
 function disabledOptions({ placeholder }: { placeholder: string }): DropdownState<never> {
   return { disabled: true, options: [], placeholder };
 }
 
 export const outlookCalendarProps = { calendarId, timezone };
+
+const NO_AUTH_PLACEHOLDER = 'Connect your Microsoft account first.';
 
 export type PropParams<R extends boolean> = {
   required: R;

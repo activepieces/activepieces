@@ -13,6 +13,7 @@ import { assertSafeCodeNamespace, assertSafePathSegment } from '../utils/path-sa
 import { Sandbox, SandboxInitOptions, SandboxLogger, SandboxMount, SandboxOptions, SandboxProcessMaker, SandboxResult } from './types'
 
 const PING_INTERVAL_MS = 25_000
+const MEMORY_USAGE_RPC_TIMEOUT_MS = 2_000
 const MAX_NODE_TIMER_MS = 2 ** 31 - 1
 
 function heartbeatTimeoutMs(timeLimitSeconds: number): number {
@@ -74,6 +75,7 @@ export function createSandbox(
     let wsRpcToken: string | null = null
     let busy = false
     let killedByShutdown = false
+    let shutdownCount = 0
     let nativeStdOut = ''
     let nativeStdError = ''
 
@@ -149,6 +151,25 @@ export function createSandbox(
         })
     }
 
+    async function abortStartIfShutDown({ shutdownCountAtStart, createdProcess }: { shutdownCountAtStart: number, createdProcess?: ChildProcess }): Promise<void> {
+        if (shutdownCount === shutdownCountAtStart) {
+            return
+        }
+        if (!isNil(createdProcess)) {
+            await killProcess(createdProcess, log)
+        }
+        if (io) {
+            // eslint-disable-next-line @typescript-eslint/await-thenable
+            await io.close()
+            io = null
+        }
+        const reason = `Sandbox ${sandboxId} was shut down while starting`
+        throw new ActivepiecesError({
+            code: ErrorCode.SANDBOX_INTERNAL_ERROR,
+            params: { reason, standardOutput: '', standardError: '' },
+        }, reason)
+    }
+
     function isReady(): boolean {
         return !isNil(connectedSocket) && connectedSocket.connected && !isNil(childProcess) && childProcess.exitCode === null
     }
@@ -166,7 +187,9 @@ export function createSandbox(
             }, 'Starting sandbox')
 
             wsRpcToken = randomBytes(32).toString('hex')
+            const shutdownCountAtStart = shutdownCount
             const port = await createSocketServer()
+            await abortStartIfShutDown({ shutdownCountAtStart })
 
             const codeMount = buildCodeMount({ flowVersionId, reusable: options.reusable, basePath: options.basePath })
             const denoCacheMount = buildDenoCacheMount({ flowVersionId, reusable: options.reusable, basePath: options.basePath })
@@ -196,7 +219,7 @@ export function createSandbox(
                 assertSandboxPathUnderRoot(mount)
             }
 
-            childProcess = await processMaker.create({
+            const createdProcess = await processMaker.create({
                 sandboxId,
                 command: options.command ?? [],
                 mounts: allMounts,
@@ -215,6 +238,8 @@ export function createSandbox(
                     timeLimitSeconds: options.timeLimitSeconds,
                 },
             })
+            await abortStartIfShutDown({ shutdownCountAtStart, createdProcess })
+            childProcess = createdProcess
 
             nativeStdOut = ''
             nativeStdError = ''
@@ -336,7 +361,14 @@ export function createSandbox(
         isReady,
         getPid: () => childProcess?.pid ?? null,
         isBusy: () => busy,
+        getMemoryUsage: async () => {
+            if (!isReady() || isNil(connectedSocket)) {
+                return null
+            }
+            return createRpcClient<EngineContract>(connectedSocket, MEMORY_USAGE_RPC_TIMEOUT_MS).getMemoryUsage()
+        },
         shutdown: async () => {
+            shutdownCount++
             if (!isNil(childProcess)) {
                 killedByShutdown = true
                 log.debug({ sandbox: { id: sandboxId } }, 'Shutting down sandbox')

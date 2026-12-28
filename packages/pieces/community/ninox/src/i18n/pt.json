@@ -31,8 +31,8 @@
   "Body Type": "Tipo de Corpo",
   "Body": "Conteúdo",
   "Response is Binary": "A resposta é binária ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Retornar erro como saída",
+  "Timeout": "Tempo esgotado",
   "Follow redirects": "Seguir redirecionamentos",
   "Select the team containing the database.": "Selecionar a equipe que contém o banco de dados.",
   "Select the database containing the table.": "Selecione o banco de dados que contém a tabela.",
@@ -51,8 +51,8 @@
   "PUT": "COLOCAR",
   "DELETE": "EXCLUIR",
   "HEAD": "CABEÇA",
-  "Request": "Request",
-  "Data to send": "Data to send",
+  "Request": "Solicitação",
+  "Data to send": "Dados para enviar",
   "New Record": "Novo Registro",
   "Triggers when a new record is created in a table.": "Dispara quando um novo registro é criado em uma tabela."
 }

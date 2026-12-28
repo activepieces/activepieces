@@ -1,5 +1,5 @@
 import { AIProviderName, isNil, spreadIfDefined } from '@activepieces/core-utils'
-import { AgentPhase, PersistedAgentPartType, PersistedToolCallStatus } from '@activepieces/shared'
+import { AgentPhase, PersistedAgentPartType } from '@activepieces/shared'
 import { tool } from 'ai'
 import { convertArrayToReadableStream, MockLanguageModelV3 } from 'ai/test'
 import { describe, expect, it, vi } from 'vitest'
@@ -25,19 +25,15 @@ describe('a turn that runs out of credits', () => {
         expect(creditsLeft.mock.calls).toEqual([[2], [3]])
     })
 
-    it('lets the agent answer on an exact balance, but without the paid tools', async () => {
+    it('stops on an exact balance, since the balance never goes below zero', async () => {
+        const search = vi.fn(async () => SEARCH_RESULT)
         const model = alwaysSearchingModel()
 
-        const turn = await runTurn({ search: async () => SEARCH_RESULT, creditsLeft: async () => 0, stepCeiling: 2, model })
+        const turn = await runTurn({ search, creditsLeft: async () => 0, model })
 
-        const [firstStep, ...laterSteps] = model.doStreamCalls.map((call) => call.tools?.map((t) => t.name))
-        expect(firstStep).toEqual(['ap_web_search', 'ap_fetch_url'])
-        expect(laterSteps.length).toBeGreaterThan(0)
-        expect(laterSteps.every((names) => names?.join() === 'ap_fetch_url')).toBe(true)
-        expect(turn.creditsExhausted).toBe(false)
-        const searchStatuses = turn.uiParts.flatMap((part) => part.type === PersistedAgentPartType.TOOL_CALL ? [part.status] : [])
-        expect(searchStatuses[0]).toBe(PersistedToolCallStatus.COMPLETED)
-        expect(searchStatuses.slice(1).every((status) => status === PersistedToolCallStatus.ERROR)).toBe(true)
+        expect(model.doStreamCalls).toHaveLength(1)
+        expect(search).toHaveBeenCalledTimes(1)
+        expect(turn.creditsExhausted).toBe(true)
     })
 
     it('keeps going when the credit check itself fails', async () => {
@@ -64,7 +60,7 @@ describe('a turn with many steps', () => {
         expect(turn.uiParts.at(-1)?.type).toBe(PersistedAgentPartType.TEXT)
     })
 
-    it('makes a flow-step agent report its structured output on the last step, so the flow still gets a result', async () => {
+    it('makes a flow-step agent report its structured output on the last step without forcing the tool, which Sonnet and Opus 5.5 reject', async () => {
         const capture = vi.fn()
         const model = searchUntilToldToAnswer({ searches: 10 })
 
@@ -72,10 +68,33 @@ describe('a turn with many steps', () => {
 
         const thinkingPerCall = model.doStreamCalls.map((call) => JSON.stringify(call.providerOptions).includes('"enabled"'))
         const lastCall = model.doStreamCalls.at(-1)
-        expect(lastCall?.toolChoice).toEqual({ type: 'tool', toolName: 'updateTaskStatus' })
+        expect(lastCall?.toolChoice?.type).not.toBe('tool')
+        expect(lastCall?.tools?.map((t) => t.name)).toEqual(['updateTaskStatus'])
+        expect(JSON.stringify(lastCall?.prompt)).toContain('Call updateTaskStatus now')
         expect(thinkingPerCall.slice(1, -1).every(Boolean)).toBe(true)
         expect(thinkingPerCall.at(-1)).toBe(false)
         expect(capture).toHaveBeenCalledWith({ output: { summary: 'partial' } })
+    })
+
+    it('asks a flow-step agent to report once more when it answers without reporting, so its output fields are not left empty', async () => {
+        const capture = vi.fn()
+        const model = searchUntilToldToAnswer({ searches: 1 })
+
+        await runTurn({ search: async () => SEARCH_RESULT, creditsLeft: async () => 100, stepCeiling: null, model, drainsStream: true, completion: capture, phase: 'build' })
+
+        const reportCall = model.doStreamCalls.at(-1)
+        expect(model.doStreamCalls).toHaveLength(3)
+        expect(reportCall?.tools?.map((t) => t.name)).toEqual(['updateTaskStatus'])
+        expect(JSON.stringify(reportCall?.prompt)).toContain('Call updateTaskStatus now')
+        expect(capture).toHaveBeenCalledWith({ output: { summary: 'partial' } })
+    })
+
+    it('does not ask for a report when the agent has no output fields to report', async () => {
+        const model = searchUntilToldToAnswer({ searches: 1 })
+
+        await runTurn({ search: async () => SEARCH_RESULT, creditsLeft: async () => 100, stepCeiling: null, model, drainsStream: true, phase: 'build' })
+
+        expect(model.doStreamCalls).toHaveLength(2)
     })
 
     it('lets chat finish a long job, since credits, time and context already bound the turn', async () => {
@@ -154,14 +173,15 @@ function alwaysSearchingModel({ usage = USAGE }: { usage?: typeof USAGE } = {}):
 function searchUntilToldToAnswer({ searches }: { searches: number }): MockLanguageModelV3 {
     let calls = 0
     return new MockLanguageModelV3({
-        doStream: async ({ toolChoice }) => {
+        doStream: async ({ toolChoice, tools }) => {
             calls++
             const answers = toolChoice?.type === 'none' || calls > searches
-            if (toolChoice?.type === 'tool') {
+            const onlyTool = tools?.length === 1 ? tools[0] : undefined
+            if (!isNil(onlyTool) && onlyTool.name !== 'ap_web_search') {
                 return {
                     stream: convertArrayToReadableStream([
                         { type: 'stream-start' as const, warnings: [] },
-                        { type: 'tool-call' as const, toolCallId: `call-${calls}`, toolName: toolChoice.toolName, input: '{"output":{"summary":"partial"}}' },
+                        { type: 'tool-call' as const, toolCallId: `call-${calls}`, toolName: onlyTool.name, input: '{"output":{"summary":"partial"}}' },
                         { type: 'finish' as const, finishReason: 'tool-calls' as const, usage: USAGE },
                     ]),
                 }

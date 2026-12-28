@@ -23,20 +23,6 @@ export const DownloadButton = ({
   extension = 'txt',
   ...props
 }: DownloadButtonProps) => {
-  const downloadFile = () => {
-    const blob = new Blob([textToDownload], {
-      type: mimeType,
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${fileName}.${extension}`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
-
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -44,7 +30,14 @@ export const DownloadButton = ({
           variant="outline"
           size="icon"
           className={className}
-          onClick={() => downloadFile()}
+          onClick={() =>
+            downloadText({
+              fileName,
+              text: textToDownload,
+              mimeType,
+              extension,
+            })
+          }
           {...props}
         >
           <Download className="h-4 w-4"></Download>
@@ -53,4 +46,30 @@ export const DownloadButton = ({
       <TooltipContent side={tooltipSide}>{t('Download')}</TooltipContent>
     </Tooltip>
   );
+};
+
+function downloadText({
+  fileName,
+  text,
+  mimeType = 'text/plain',
+  extension = 'txt',
+}: DownloadTextParams) {
+  const blob = new Blob([text], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `${fileName}.${extension}`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+export const downloadUtils = { downloadText };
+
+export type DownloadTextParams = {
+  fileName: string;
+  text: string;
+  mimeType?: string;
+  extension?: string;
 };

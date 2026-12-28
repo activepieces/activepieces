@@ -1,24 +1,43 @@
 import { isNil } from '@activepieces/core-utils';
-import { InvitationType, UserInvitation } from '@activepieces/shared';
+import {
+  InvitationType,
+  UserInvitation,
+  UserInvitationPreview,
+} from '@activepieces/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 
-import { userInvitationApi } from '../api/user-invitation';
+import {
+  AcceptInvitationRequest,
+  userInvitationApi,
+} from '../api/user-invitation';
 
 const userInvitationsQueryKey = 'user-invitations';
 
 export const userInvitationsHooks = {
-  useInvitations: () => {
+  useInvitationPreview: (token: string) => {
+    return useQuery<UserInvitationPreview>({
+      queryKey: [userInvitationsQueryKey, 'preview', token],
+      queryFn: () => userInvitationApi.preview(token),
+      enabled: token.length > 0,
+      retry: false,
+    });
+  },
+  useInvitations: ({ projectId }: { projectId: string | null }) => {
     const query = useQuery<UserInvitation[]>({
       queryFn: () => {
+        if (isNil(projectId)) {
+          return [];
+        }
         return userInvitationApi
           .list({
             type: InvitationType.PROJECT,
+            projectId,
             cursor: undefined,
             limit: 100,
           })
           .then((res) => res.data);
       },
-      queryKey: [userInvitationsQueryKey],
+      queryKey: [userInvitationsQueryKey, 'project', projectId],
       staleTime: 0,
     });
     return {
@@ -57,8 +76,8 @@ export const userInvitationMutations = {
     onError: (error: unknown) => void;
   }) => {
     return useMutation({
-      mutationFn: async (token: string) => {
-        const { registered } = await userInvitationApi.accept(token);
+      mutationFn: async (request: AcceptInvitationRequest) => {
+        const { registered } = await userInvitationApi.accept(request);
         return registered;
       },
       onSuccess,

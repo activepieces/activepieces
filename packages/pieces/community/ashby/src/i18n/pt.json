@@ -1,4 +1,5 @@
 {
+  "Connection": "Conexão",
   "API key": "Chave da API",
   "Custom API Call": "Chamada de API personalizada",
   "Make a custom API call to a specific endpoint": "Faça uma chamada de API personalizada para um ponto de extremidade específico",
@@ -8,8 +9,8 @@
   "Body Type": "Tipo de Corpo",
   "Body": "Conteúdo",
   "Response is Binary": "A resposta é binária ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Retornar erro como saída",
+  "Timeout": "Tempo esgotado",
   "Follow redirects": "Seguir redirecionamentos",
   "Authorization headers are injected automatically from your connection.": "Os cabeçalhos de autorização são inseridos automaticamente a partir da sua conexão.",
   "Appended to the URL as ?key=value.": "Adicionado à URL como ?key=value.",

@@ -1,5 +1,6 @@
 {
   "Privacy-friendly website analytics": "Privacy-friendly website analytics",
+  "API Key": "API Key",
   "To get your API key:\n1. Log in to your Plausible Analytics account\n2. Click your account name in the top-right menu and go to **Settings**\n3. Go to **API Keys** in the left sidebar\n4. Click **New API Key**, choose **Stats API** or **Sites API**, and save the key": "To get your API key:\n1. Log in to your Plausible Analytics account\n2. Click your account name in the top-right menu and go to **Settings**\n3. Go to **API Keys** in the left sidebar\n4. Click **New API Key**, choose **Stats API** or **Sites API**, and save the key",
   "Get Realtime Visitors": "Get Realtime Visitors",
   "Get Aggregate Stats": "Get Aggregate Stats",

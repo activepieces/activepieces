@@ -1,7 +1,43 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { OutputSchema, createAction, Property } from '@activepieces/pieces-framework';
 import { enrichlayerAuth } from '../auth';
-import { enrichlayerApiCall } from '../common/client';
+import { enrichlayerApiCall, parsePageSize } from '../common/client';
 import { ENDPOINTS } from '../common/constants';
+
+const outputSchema: OutputSchema = {
+  "fields": [
+    {
+      "key": "employees",
+      "label": "Employees",
+      "labelKey": "profile_url",
+      "listItems": [
+        {
+          "key": "profile_url",
+          "label": "Profile URL",
+          "format": "url"
+        },
+        {
+          "key": "last_updated",
+          "label": "Last Updated",
+          "format": "datetime"
+        },
+        {
+          "key": "profile",
+          "label": "Profile"
+        }
+      ]
+    },
+    {
+      "key": "next_page",
+      "label": "Next Page URL",
+      "format": "url"
+    },
+    {
+      "key": "enriched_employee_count",
+      "label": "Enriched Employee Count",
+      "format": "number"
+    }
+  ]
+};
 
 export const getEmployeeSearch = createAction({
   name: 'get_employee_search',
@@ -10,6 +46,8 @@ export const getEmployeeSearch = createAction({
   description:
     'Search employees of a company by job title using boolean or regex keywords (10 credits base + 3 per match)',
   audience: 'both',
+  classification: 'SEARCH',
+  outputSchema,
   aiMetadata: {
     description:
       'Find employees of a company whose job title matches a boolean (or legacy regex) keyword, given the company URL. Read-only and safe to retry. Use this when you need people in specific roles (e.g. "ceo OR cto"); to list all employees without a title filter use List Company Employees. Carries a base cost plus per-match credits, and country filtering or profile enrichment add more.',
@@ -36,7 +74,8 @@ export const getEmployeeSearch = createAction({
     }),
     page_size: Property.ShortText({
       displayName: 'Page Size',
-      description: 'Maximum results per call (1-9999, default: 10)',
+      description:
+        'Maximum results per call. Enrich Layer accepts 1-9999 (at most 10 when Enrich Profiles is Enrich); values outside are rejected by Enrich Layer.',
       required: false,
     }),
     country: Property.ShortText({
@@ -51,7 +90,7 @@ export const getEmployeeSearch = createAction({
       required: false,
       options: {
         options: [
-          { label: 'Skip (default)', value: 'skip' },
+          { label: 'Skip', value: 'skip' },
           { label: 'Enrich (+1 credit each)', value: 'enrich' },
         ],
       },
@@ -63,25 +102,26 @@ export const getEmployeeSearch = createAction({
       required: false,
       options: {
         options: [
-          { label: 'False (default)', value: 'false' },
+          { label: 'False', value: 'false' },
           { label: 'True (+2 credits)', value: 'true' },
         ],
       },
     }),
   },
   async run(context) {
-    return await enrichlayerApiCall(
-      context.auth.secret_text as string,
-      ENDPOINTS.EMPLOYEE_SEARCH,
-      {
+    const pageSize = parsePageSize({ value: context.propsValue.page_size });
+    return await enrichlayerApiCall({
+      apiKey: context.auth.secret_text,
+      path: ENDPOINTS.EMPLOYEE_SEARCH,
+      queryParams: {
         company_profile_url: context.propsValue.company_profile_url,
         keyword_boolean: context.propsValue.keyword_boolean,
         keyword_regex: context.propsValue.keyword_regex,
-        page_size: context.propsValue.page_size,
+        page_size: pageSize,
         country: context.propsValue.country,
         enrich_profiles: context.propsValue.enrich_profiles,
         resolve_numeric_id: context.propsValue.resolve_numeric_id,
       },
-    );
+    });
   },
 });

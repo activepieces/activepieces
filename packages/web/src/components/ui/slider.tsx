@@ -10,6 +10,9 @@ function Slider({
   min = 0,
   max = 100,
   orientation = 'horizontal',
+  'aria-labelledby': ariaLabelledBy,
+  'aria-describedby': ariaDescribedBy,
+  'aria-valuetext': ariaValueText,
   ...props
 }: React.ComponentProps<typeof SliderPrimitive.Root>) {
   const isVertical = orientation === 'vertical';
@@ -57,6 +60,9 @@ function Slider({
         <SliderPrimitive.Thumb
           data-slot="slider-thumb"
           key={index}
+          aria-labelledby={ariaLabelledBy}
+          aria-describedby={ariaDescribedBy}
+          aria-valuetext={ariaValueText}
           className="block size-4 shrink-0 rounded-full border border-accent-9 bg-panel shadow-sm ring-gray-8/50 transition-[color,box-shadow] hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
         />
       ))}

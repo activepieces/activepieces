@@ -20,10 +20,13 @@ export const searchCatalogItemsAction = createAction({
       'Searches the Square item catalog by text (name, SKU, description), category ID and/or location ID, and returns one page of items with their variations (variation IDs, SKUs and prices). Use it to find the variation ID needed by Create Order, inventory and price updates. Read-only and safe to retry.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['text', 'category_id', 'location_id'] },
+  ],
   props: {
-    text: Property.ShortText({ displayName: 'Search Text', description: 'Words to match in the item name, SKU or description. Leave empty to list items.', required: false }),
-    category_id: Property.ShortText({ displayName: 'Category ID', required: false }),
-    location_id: Property.ShortText({ displayName: 'Location ID', description: 'Only items enabled at this location.', required: false }),
+    text: Property.ShortText({ displayName: 'Search Text', description: 'Matches name, SKU or description. Empty lists all items.', placeholder: 'Latte', required: false }),
+    category_id: Property.ShortText({ displayName: 'Category ID', width: 'half', required: false }),
+    location_id: Property.ShortText({ displayName: 'Location ID', description: 'Only items enabled at this location.', width: 'half', required: false }),
     limit: squareProps.limitProp({ max: 100, fallback: 25 }),
     cursor: squareProps.cursorProp(),
   },

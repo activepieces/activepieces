@@ -3,6 +3,7 @@ import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { entitiesMustBeOwnedByCurrentProject } from '../authentication/authorization'
 import { agentRetention } from '../ee/agent/agent-retention'
 import { flowBackgroundJobs } from '../flows/flow/flow.jobs'
+import { flowVersionBackupService } from '../flows/flow-version/flow-version-backup.service'
 import { SystemJobName } from '../helper/system-jobs/common'
 import { systemJobHandlers } from '../helper/system-jobs/job-handlers'
 import { systemJobsSchedule } from '../helper/system-jobs/system-job'
@@ -27,6 +28,20 @@ export const fileModule: FastifyPluginAsyncZod = async (app) => {
         schedule: {
             type: 'repeated',
             cron: '30 */1 * * *',
+        },
+    })
+    systemJobHandlers.registerJobHandler(SystemJobName.FLOW_VERSION_BACKUP_SWEEP, async () => {
+        await flowVersionBackupService(app.log).sweep()
+    })
+    await systemJobsSchedule(app.log).upsertJob({
+        job: {
+            name: SystemJobName.FLOW_VERSION_BACKUP_SWEEP,
+            data: {},
+            jobId: SystemJobName.FLOW_VERSION_BACKUP_SWEEP,
+        },
+        schedule: {
+            type: 'repeated',
+            cron: '45 * * * *',
         },
     })
     await app.register(filesController, { prefix: '/v1/files' })

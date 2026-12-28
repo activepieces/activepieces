@@ -1,5 +1,6 @@
 {
   "Sell products beautifully": "商品を美しく販売",
+  "Connection": "接続",
   "Cartloom Domain": "カートルームドメイン",
   "API Key": "API キー",
   "Your cartloom domain will be the subdomain part of your Cartloom URL. Example: https://<strong>mycompany</strong>.cartloom.com": "あなたのカートルームドメインはカートルームURLのサブドメインになります。例: https://<strong>mycompany</strong>.cartloom.com",
@@ -48,8 +49,8 @@
   "Body Type": "ボディタイプ",
   "Body": "本文",
   "Response is Binary": "応答はバイナリですか?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "出力としてエラーを返します",
+  "Timeout": "タイムアウト",
   "Follow redirects": "リダイレクトをフォローする",
   "The invoice ID for the order you want to retrieve": "取得したい注文の請求書ID",
   "Enter the title of the discount": "ディスカウントのタイトルを入力してください",

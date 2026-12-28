@@ -42,6 +42,7 @@ import { CodeSettings } from './code-settings';
 import EditableStepName from './editable-step-name';
 import { LoopsSettings } from './loops-settings';
 import { PieceSettings } from './piece-settings';
+import { ProcessInBatchesSettings } from './process-in-batches-settings';
 import { RouterSettings } from './router-settings';
 import { StepNavigationButtons } from './step-navigation-buttons';
 import { useStepSettingsContext } from './step-settings-context';
@@ -61,6 +62,7 @@ const StepSettingsContainer = () => {
     run,
     stepDataPanelView,
     isStepDataPanelOpen,
+    clearVersionChangeMarks,
   ] = useBuilderStateContext((state) => [
     state.readonly,
     state.exitStepSettings,
@@ -72,6 +74,7 @@ const StepSettingsContainer = () => {
     state.run,
     state.stepDataPanelView,
     state.isStepDataPanelOpen,
+    state.clearVersionChangeMarks,
   ]);
 
   const { stepMetadata } = stepsHooks.useStepMetadata({
@@ -118,6 +121,12 @@ const StepSettingsContainer = () => {
       ) {
         return result;
       }
+      clearVersionChangeMarks(
+        getChangedInputNames({
+          newStep: cleanedNewValues,
+          oldStep: cleanedCurrentValues,
+        }),
+      );
       //We need to copy the object because the form is using the same object reference
       currentValuesRef.current = JSON.parse(JSON.stringify(cleanedNewValues));
       if (cleanedNewValues.type === FlowTriggerType.PIECE) {
@@ -183,6 +192,11 @@ const StepSettingsContainer = () => {
       >
         {modifiedStep.type === FlowActionType.LOOP_ON_ITEMS && (
           <LoopsSettings readonly={readonly}></LoopsSettings>
+        )}
+        {modifiedStep.type === FlowActionType.PROCESS_IN_BATCHES && (
+          <ProcessInBatchesSettings
+            readonly={readonly}
+          ></ProcessInBatchesSettings>
         )}
         {modifiedStep.type === FlowActionType.CODE && (
           <CodeSettings readonly={readonly}></CodeSettings>
@@ -488,3 +502,29 @@ const isPieceMetadata = (
 ): metadata is PieceStepMetadata =>
   metadata?.type === FlowActionType.PIECE ||
   metadata?.type === FlowTriggerType.PIECE;
+
+function getChangedInputNames({
+  newStep,
+  oldStep,
+}: {
+  newStep: FlowAction | FlowTrigger;
+  oldStep: FlowAction | FlowTrigger;
+}): string[] {
+  const newInput = getPieceInput(newStep);
+  const oldInput = getPieceInput(oldStep);
+  return Object.keys({ ...oldInput, ...newInput }).filter(
+    (name) => !deepEqual(newInput[name], oldInput[name]),
+  );
+}
+
+function getPieceInput(
+  step: FlowAction | FlowTrigger,
+): Record<string, unknown> {
+  if (
+    step.type === FlowActionType.PIECE ||
+    step.type === FlowTriggerType.PIECE
+  ) {
+    return step.settings.input;
+  }
+  return {};
+}

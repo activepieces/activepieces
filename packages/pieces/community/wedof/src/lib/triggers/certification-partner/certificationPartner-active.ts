@@ -6,8 +6,8 @@ export const certificationPartnerActive = createTrigger({
   auth: wedofAuth,
   name: 'certificationPartnerActive',
   classification: 'READ',
-  displayName: 'Partenariat actif',
-  description: "Se déclenche Lorsqu'une demande de partenariat est actif",
+  displayName: 'Partenariat devenu actif',
+  description: 'Se déclenche quand un partenariat devient actif.',
   aiMetadata: {
     description:
       "Fires when a certification partnership (partenariat) becomes active in Wedof, meaning the partner organisation is now approved to manage certification folders for the certifier. The payload describes the partnership webhook event and links to the organisation involved.",

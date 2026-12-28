@@ -1,11 +1,20 @@
+import { isNil } from '@activepieces/core-utils';
 import {
   ApEdition,
   ApFlagId,
   EmbedSubdomainStatus,
   SigningKey,
 } from '@activepieces/shared';
+import dayjs from 'dayjs';
 import { t } from 'i18next';
-import { Globe, Key, ListChecks, ShieldCheck } from 'lucide-react';
+import {
+  Globe,
+  Key,
+  ListChecks,
+  ShieldCheck,
+  Sparkles,
+  TriangleAlert,
+} from 'lucide-react';
 import { useState } from 'react';
 
 import {
@@ -14,6 +23,13 @@ import {
   adminPageResources,
 } from '@/app/components/admin';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
+import { RefreshFailedNote } from '@/components/custom/refresh-failed-note';
+import {
+  Alert,
+  AlertAction,
+  AlertDescription,
+  AlertTitle,
+} from '@/components/ui/alert';
 import { SkeletonList } from '@/components/ui/skeleton';
 import {
   embedSubdomainQueries,
@@ -28,7 +44,7 @@ import { sampleData } from '../../sample-data';
 import { Stepper, StepKind, StepDef } from './stepper';
 import { AllowedDomainsStep } from './steps/allowed-domains-step';
 import { DnsStep } from './steps/dns-step';
-import { HostnameStep } from './steps/hostname-step';
+import { HostnameStep, RemoveEmbedDomainButton } from './steps/hostname-step';
 import { SigningKeysStep } from './steps/signing-keys-step';
 
 const EmbedPage = () => {
@@ -39,12 +55,15 @@ const EmbedPage = () => {
   const {
     subdomain,
     isLoading: isSubdomainLoading,
-    isError: isSubdomainError,
+    isLoadingError: isSubdomainError,
+    isRefetchError: isSubdomainRefetchError,
+    dataUpdatedAt: subdomainUpdatedAt,
     refetch: refetchSubdomain,
   } = embedSubdomainQueries.useCurrentEmbedSubdomain();
   const {
     data,
     isLoading: isKeysLoading,
+    isLoadingError: isKeysError,
     refetch,
   } = signingKeyQueries.useSigningKeys();
   const isSample = !platform.plan.embeddingEnabled;
@@ -55,6 +74,9 @@ const EmbedPage = () => {
   const isLoading = (isCloud && isSubdomainLoading) || isKeysLoading;
 
   const allowedEmbedOrigins = platform.allowedEmbedOrigins ?? [];
+  const trialEndsAt = platform.selfServeTrial?.endsAt;
+  const showActivepiecesAiTrialNote =
+    isCloud && !isNil(trialEndsAt) && dayjs(trialEndsAt).isAfter(dayjs());
 
   const allSteps: Record<StepKind, StepDef> = {
     hostname: {
@@ -128,7 +150,30 @@ const EmbedPage = () => {
     (displayedStep?.kind === 'hostname' || displayedStep?.kind === 'dns');
 
   return (
-    <AdminPage width="content">
+    <AdminPage
+      width="content"
+      lockedNotice={
+        isSample && isCloud && subdomain ? (
+          <Alert
+            variant="warning"
+            className="has-data-[slot=alert-action]:pr-40"
+          >
+            <TriangleAlert className="size-4" />
+            <AlertTitle>
+              {t('{hostname} is still set as your embed domain', {
+                hostname: subdomain.hostname,
+              })}
+            </AlertTitle>
+            <AlertDescription>
+              {t('Links already use the default domain.')}
+            </AlertDescription>
+            <AlertAction className="top-1/2 right-4 -translate-y-1/2">
+              <RemoveEmbedDomainButton hostname={subdomain.hostname} />
+            </AlertAction>
+          </Alert>
+        ) : undefined
+      }
+    >
       <AdminPageHeader
         title={t('Embed Onboarding')}
         description={
@@ -148,6 +193,18 @@ const EmbedPage = () => {
         resources={adminPageResources.embedding}
       />
 
+      {showActivepiecesAiTrialNote && (
+        <Alert>
+          <Sparkles className="size-4" />
+          <AlertTitle>{t('Activepieces AI is on for your trial')}</AlertTitle>
+          <AlertDescription>
+            {t(
+              "Plans that include Embedding don't usually come with the Activepieces AI provider. You can use both together only during the trial.",
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
+
       <div className="grid grid-cols-1 gap-6 md:grid-cols-[14rem_1fr]">
         <Stepper
           steps={steps}
@@ -157,7 +214,10 @@ const EmbedPage = () => {
           onStepClick={handleStepClick}
         />
 
-        <div className="min-w-0">
+        <div className="min-w-0 space-y-4">
+          {isSubdomainRefetchError && (
+            <RefreshFailedNote updatedAt={subdomainUpdatedAt} />
+          )}
           {isLoading ? (
             <SkeletonList numberOfItems={3} className="w-full h-[72px]" />
           ) : subdomainStepFailed ? (
@@ -175,6 +235,7 @@ const EmbedPage = () => {
             <SigningKeysStep
               signingKeys={signingKeys}
               isLoading={isKeysLoading}
+              isError={isKeysError}
               refetch={refetch}
             />
           ) : null}

@@ -1,5 +1,6 @@
 {
   "AI-powered meeting intelligence – be the brightest person in the room.": "Inteligência de reunião com o poder IA — seja a pessoa mais brilhante na sala.",
+  "Connection": "Conexão",
   "API Key": "Chave de API",
   "Region": "Região",
   "Generate an API key from your Hedy dashboard under Settings → API, then paste the key here (it begins with `hedy_live_`).": "Gerar uma chave de API a partir do seu painel Hedy em Configurações → API, e então cole a chave aqui (ele começa com `hedy_live_`).",

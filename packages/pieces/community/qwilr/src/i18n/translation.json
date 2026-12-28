@@ -1,5 +1,6 @@
 {
   "Create beautiful, interactive sales documents and proposals with Qwilr. Automate page creation, track views, and handle acceptance events.": "Create beautiful, interactive sales documents and proposals with Qwilr. Automate page creation, track views, and handle acceptance events.",
+  "API Key": "API Key",
   "\n    1. Go to your Qwilr account settings.\n    2. Navigate to API Settings.\n    3. Copy your access token.": "\n    1. Go to your Qwilr account settings.\n    2. Navigate to API Settings.\n    3. Copy your access token.",
   "Create Page": "Create Page",
   "Custom API Call": "Custom API Call",

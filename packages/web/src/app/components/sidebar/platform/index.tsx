@@ -1,11 +1,15 @@
 import { ApEdition, ApFlagId } from '@activepieces/shared';
 import { t } from 'i18next';
+import { LayoutListIcon } from 'lucide-react';
+import { matchPath } from 'react-router-dom';
 
 import { McpSvg } from '@/assets/img/custom/mcp';
-import { ChartLineIcon } from '@/components/icons/chart-line';
+import { BoxIcon } from '@/components/icons/box';
+import { ChartColumnBigIcon } from '@/components/icons/chart-column-big';
 import { FileHeartIcon } from '@/components/icons/file-heart';
 import { FileJson2Icon } from '@/components/icons/file-json2';
 import { FrameIcon } from '@/components/icons/frame';
+import { GaugeIcon } from '@/components/icons/gauge';
 import { KeyRoundIcon } from '@/components/icons/key-round';
 import { LayoutGridIcon } from '@/components/icons/layout-grid';
 import { LogInIcon } from '@/components/icons/log-in';
@@ -55,68 +59,74 @@ export function PlatformNav() {
               to: '/platform/users/roles',
               label: t('Roles & Access'),
               locked: !platform.plan.projectRolesEnabled,
-              tier: PLATFORM_FEATURES.projectRoles.tier,
+              featureKey: PLATFORM_FEATURES.projectRoles.featureKey,
             },
           ],
         },
         {
-          to: '/platform/connections',
-          label: t('Connections'),
-          icon: UnplugIcon,
-          subItems: [
-            { to: '/platform/connections', label: t('All'), end: true },
-            {
-              to: '/platform/connections/global',
-              label: t('Global Connections'),
-              locked: !platform.plan.globalConnectionsEnabled,
-              tier: PLATFORM_FEATURES.globalConnections.tier,
-            },
-          ],
+          to: '/platform/analytics',
+          label: t('Analytics'),
+          icon: ChartColumnBigIcon,
         },
       ],
     },
     {
-      label: t('Catalogue'),
+      label: t('Integrations'),
       items: [
         {
           to: '/platform/pieces',
           label: t('Pieces'),
           icon: PuzzleIcon,
-          subItems: [
-            { to: '/platform/pieces', label: t('Pieces'), end: true },
-            {
-              to: '/platform/pieces/piece-sets',
-              label: t('Piece Sets'),
-              locked: !platform.plan.managePiecesEnabled,
-              tier: PLATFORM_FEATURES.pieces.tier,
-            },
-          ],
+          isActive: isPiecesListOrPiecePage,
         },
+        {
+          to: '/platform/pieces/selector',
+          label: t('Piece selector'),
+          icon: LayoutListIcon,
+          locked: !platform.plan.managePiecesEnabled,
+          featureKey: PLATFORM_FEATURES.pieces.featureKey,
+        },
+        {
+          to: '/platform/pieces/piece-sets',
+          label: t('Piece sets'),
+          icon: BoxIcon,
+          locked: !platform.plan.managePiecesEnabled,
+          featureKey: PLATFORM_FEATURES.pieces.featureKey,
+        },
+        {
+          to: '/platform/connections',
+          label: t('Connections'),
+          icon: UnplugIcon,
+        },
+      ],
+    },
+    {
+      label: t('Resources'),
+      items: [
         {
           to: '/platform/templates',
           label: t('Templates'),
           icon: LayoutGridIcon,
           locked: !platform.plan.manageTemplatesEnabled,
-          tier: PLATFORM_FEATURES.templates.tier,
+          featureKey: PLATFORM_FEATURES.templates.featureKey,
         },
         {
           to: '/platform/ai',
           label: t('AI Center'),
           icon: SparklesIcon,
           locked: !platform.plan.aiProvidersEnabled,
-          tier: PLATFORM_FEATURES.aiProviders.tier,
+          featureKey: PLATFORM_FEATURES.aiProviders.featureKey,
           subItems:
             edition === ApEdition.COMMUNITY
               ? undefined
               : [
                   { to: '/platform/ai', label: t('Providers'), end: true },
-                  ...(edition === ApEdition.CLOUD
-                    ? [{ to: '/platform/ai/tiers', label: t('Tiers') }]
-                    : []),
+                  { to: '/platform/ai/tiers', label: t('Tiers') },
                   {
                     to: '/platform/ai/capabilities',
                     label: t('Capabilities'),
                   },
+                  { to: '/platform/ai/usage', label: t('Usage') },
                 ],
         },
       ],
@@ -129,14 +139,14 @@ export function PlatformNav() {
           label: t('Authentication'),
           icon: LogInIcon,
           locked: !platform.plan.ssoEnabled,
-          tier: PLATFORM_FEATURES.sso.tier,
+          featureKey: PLATFORM_FEATURES.sso.featureKey,
         },
         {
           to: '/platform/secret-managers',
           label: t('Secret Managers'),
           icon: KeyRoundIcon,
           locked: !platform.plan.secretManagersEnabled,
-          tier: PLATFORM_FEATURES.secretManagers.tier,
+          featureKey: PLATFORM_FEATURES.secretManagers.featureKey,
         },
         {
           to: '/platform/audit-log',
@@ -148,13 +158,13 @@ export function PlatformNav() {
               label: t('Events'),
               end: true,
               locked: !platform.plan.auditLogEnabled,
-              tier: PLATFORM_FEATURES.auditLogs.tier,
+              featureKey: PLATFORM_FEATURES.auditLogs.featureKey,
             },
             {
               to: '/platform/audit-log/streaming',
               label: t('Event Streaming'),
               locked: !platform.plan.eventStreamingEnabled,
-              tier: PLATFORM_FEATURES.eventStreaming.tier,
+              featureKey: PLATFORM_FEATURES.eventStreaming.featureKey,
             },
           ],
         },
@@ -168,14 +178,14 @@ export function PlatformNav() {
           label: t('API Keys'),
           icon: FileJson2Icon,
           locked: !platform.plan.apiKeysEnabled,
-          tier: PLATFORM_FEATURES.apiKeys.tier,
+          featureKey: PLATFORM_FEATURES.apiKeys.featureKey,
         },
         {
           to: '/platform/embedding',
           label: t('Embedding'),
           icon: FrameIcon,
           locked: !platform.plan.embeddingEnabled,
-          tier: PLATFORM_FEATURES.embedding.tier,
+          featureKey: PLATFORM_FEATURES.embedding.featureKey,
         },
         {
           to: '/platform/mcp',
@@ -254,7 +264,7 @@ export function PlatformNav() {
         {
           to: '/platform/usage',
           label: t('Usage'),
-          icon: ChartLineIcon,
+          icon: GaugeIcon,
           locked: edition === ApEdition.COMMUNITY,
         },
         ...(edition === ApEdition.CLOUD
@@ -285,7 +295,8 @@ export function PlatformNav() {
                   label={item.label}
                   icon={item.icon}
                   locked={item.locked}
-                  tier={item.tier}
+                  featureKey={item.featureKey}
+                  isActive={item.isActive}
                   subItems={item.subItems}
                 />
               ))}
@@ -297,7 +308,23 @@ export function PlatformNav() {
   );
 }
 
+function isPiecesListOrPiecePage(pathname: string): boolean {
+  if (matchPath({ path: '/platform/pieces', end: true }, pathname)) {
+    return true;
+  }
+  const match = matchPath(
+    { path: '/platform/pieces/:pieceName', end: true },
+    pathname,
+  );
+  return (
+    match !== null &&
+    !PIECES_SECTION_PAGES.includes(match.params.pieceName ?? '')
+  );
+}
+
+const PIECES_SECTION_PAGES = ['piece-sets', 'selector'];
+
 type PlatformNavItem = Pick<
   SidebarItemType,
-  'to' | 'label' | 'icon' | 'locked' | 'tier' | 'subItems'
+  'to' | 'label' | 'icon' | 'locked' | 'featureKey' | 'isActive' | 'subItems'
 >;

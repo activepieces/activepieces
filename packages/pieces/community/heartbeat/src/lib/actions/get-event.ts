@@ -19,7 +19,7 @@ export const getEventAction = createAction({
   },
   props: {
     eventId: heartbeatProps.id({ displayName: 'Event ID', description: 'Use List Events to find the ID.', required: true }),
-    includeInstances: Property.Checkbox({ displayName: 'Include Occurrences', description: 'Also list the start and end time of each occurrence (for recurring events).', required: false, defaultValue: false }),
+    includeInstances: Property.Checkbox({ displayName: 'Include Occurrences', description: "Also list each occurrence's start and end, for recurring events.", required: false, defaultValue: false }),
   },
   outputSchema: heartbeatOutputSchemas.eventWithInstances,
   async run({ auth, propsValue }) {

@@ -10,7 +10,7 @@ export const newGroupTrigger = createTrigger({
   name: 'new_group',
   classification: 'READ',
   displayName: 'New Group',
-  description: 'Fires when a new group/list is created',
+  description: 'Fires when a group is created',
   aiMetadata: {
     description: 'Fires when a new subscriber group/list is created in the connected Sender account, representing the newly created group.',
   },

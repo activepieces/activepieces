@@ -1,6 +1,6 @@
 import path from 'path'
 import { apId, isNil, spreadIfDefined } from '@activepieces/core-utils'
-import { apLogger, evlogFastify, POSTHOG_HOST, useWideEventLogger, wideEvent } from '@activepieces/server-utils'
+import { apLogger, evlogFastify, posthogConfig, useWideEventLogger, wideEvent } from '@activepieces/server-utils'
 import { ApEnvironment, maxSocketHttpBufferSizeBytes } from '@activepieces/shared'
 import cors from '@fastify/cors'
 import formBody from '@fastify/formbody'
@@ -26,6 +26,7 @@ import { system } from './helper/system/system'
 import { AppSystemProp } from './helper/system/system-props'
 import { mcpOAuthHttpController, mcpPlatformHttpController } from './mcp/oauth/mcp-oauth.controller'
 import { mcpOAuthRootModule } from './mcp/oauth/mcp-oauth.module'
+import { platformAdminApi } from './mcp/platform-admin/platform-admin-api'
 
 
 export let app: FastifyInstance | undefined = undefined
@@ -43,6 +44,7 @@ export const setupServer = async (): Promise<FastifyInstance> => {
     }
 
     await app.register(async (apiApp) => {
+        platformAdminApi.collectRoutes(apiApp)
         await apiApp.register(healthModule)
         if (system.isApp()) {
             await setupApp(apiApp)
@@ -67,7 +69,7 @@ export const setupServer = async (): Promise<FastifyInstance> => {
     }
 
     if (system.isApp()) {
-        const posthogIngestionHost = POSTHOG_HOST
+        const posthogIngestionHost = posthogConfig.host
         const posthogAssetsHost = 'https://us-assets.i.posthog.com'
         await app.register(async (ingestScope) => {
             ingestScope.removeAllContentTypeParsers()
@@ -212,7 +214,7 @@ async function setupBaseApp(): Promise<FastifyInstance> {
     app.addContentTypeParser(
         'application/vnd.surveymonkey.response.v1+json',
         { parseAs: 'string' },
-        app.getDefaultJsonParser('ignore', 'ignore'),
+        app.getDefaultJsonParser('error', 'ignore'),
     )
 
     // Forward the generated request id (req_<apId>) into the header the evlog plugin reads.

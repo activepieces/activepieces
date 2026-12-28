@@ -59,6 +59,7 @@ export const listChannelsAction = createAction({
         is_archived: channel.is_archived,
         is_member: channel.is_member,
         num_members: channel.num_members,
+        user: channel.user,
       })),
       count: channels.length,
     };

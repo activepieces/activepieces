@@ -1,5 +1,6 @@
 {
   "Schedule, manage and publish social media content with FeedHive.": "Programar, administrar y publicar contenido de las redes sociales con FeedHive.",
+  "API Key": "Clave API",
   "To get your FeedHive API key:\n1. Log in to your FeedHive account.\n2. Go to **Settings** → **Account** (or **Workspace**).\n3. Find the **API Key** section and copy your key.\n\nYour key starts with `fh_`.": "Para obtener tu clave API de FeedHive:\n1. Inicia sesión en tu cuenta de FeedHive.\n2. Ve a **Configuración** → **Cuenta** (o **Espacio de trabajo**).\n3. Busca la sección **Clave API** y copia tu clave.\n\nTu clave empieza con `fh_`.",
   "Create Post": "Crear publicación",
   "Update Post": "Actualizar Post",
@@ -41,8 +42,8 @@
   "Body Type": "Tipo de cuerpo",
   "Body": "Cuerpo",
   "Response is Binary": "¿Respuesta es binaria?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Devolver error como salida",
+  "Timeout": "Tiempo agotado",
   "Follow redirects": "Seguir redirecciones",
   "The main content of your post.": "El contenido principal de tu publicación.",
   "Choose \"Draft\" to save without scheduling, or \"Scheduled\" to set a publish date.": "Seleccione \"Borrador\" para guardar sin programar, o \"Programado\" para establecer una fecha de publicación.",

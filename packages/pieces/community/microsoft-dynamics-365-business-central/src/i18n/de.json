@@ -31,8 +31,8 @@
   "Body Type": "Körpertyp",
   "Body": "Körper",
   "Response is Binary": "Antwort ist binär?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Fehler als Ausgabe zurückgeben",
+  "Timeout": "Zeitüberschreitung",
   "Follow redirects": "Weiterleitungen folgen",
   "You can search on any and all of the property fields below. We'll return only exact matches (capitalization matters!) on all values provided.": "Sie können nach allen Objektfeldern unten suchen. Wir liefern nur exakte Übereinstimmungen (Großschreibung ist wichtig!) auf alle angegebenen Werte.",
   "Authorization headers are injected automatically from your connection.": "Autorisierungs-Header werden automatisch von Ihrer Verbindung injiziert.",
@@ -69,8 +69,8 @@
   "PUT": "PUT",
   "DELETE": "LÖSCHEN",
   "HEAD": "HEAD",
-  "Request": "Request",
-  "Data to send": "Data to send",
+  "Request": "Anforderung",
+  "Data to send": "Zu sendende Daten",
   "New or Updated Record": "Neuer oder aktualisierter Datensatz",
   "Triggers when a new record is added or modified.": "Wird ausgelöst, wenn ein neuer Datensatz hinzugefügt oder geändert wird."
 }

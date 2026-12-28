@@ -4,11 +4,13 @@ import { StatusCodes } from 'http-status-codes'
 import { z } from 'zod'
 import { ProjectResourceType } from '../../../core/security/authorization/common'
 import { securityAccess } from '../../../core/security/authorization/fastify-security'
+import { platformAdminApi } from '../../../mcp/platform-admin/platform-admin-api'
 import { pieceSetService } from './piece-set.service'
 
 const platformAdminSecurity = securityAccess.platformAdminOnly([PrincipalType.USER, PrincipalType.SERVICE])
 
 export const pieceSetController: FastifyPluginAsyncZod = async (app) => {
+    app.addHook('onRoute', platformAdminApi.page('admin-guide/guides/manage-pieces'))
     const service = pieceSetService(app.log)
 
     app.get('/', ListPieceSets, async (req) => {
@@ -30,6 +32,10 @@ export const pieceSetController: FastifyPluginAsyncZod = async (app) => {
 
     app.get('/projects/:projectId', GetProjectPieceSet, async (req) => {
         return service.getForProject({ projectId: req.projectId, platformId: req.principal.platform.id })
+    })
+
+    app.get('/default', GetDefaultPieceSet, async (req) => {
+        return service.getOrCreateDefaultPieceSet(req.principal.platform.id)
     })
 
     app.get('/:id', GetPieceSet, async (req) => {
@@ -90,7 +96,7 @@ const ListPieceSets = {
 }
 
 const CreatePieceSet = {
-    config: { security: platformAdminSecurity },
+    config: { security: platformAdminSecurity, mcp: { writableFields: ['name', 'key'] } },
     schema: {
         tags: ['piece-sets'],
         security: [SERVICE_KEY_SECURITY_OPENAPI],
@@ -110,6 +116,15 @@ const GetPieceSet = {
     },
 }
 
+const GetDefaultPieceSet = {
+    config: { security: platformAdminSecurity },
+    schema: {
+        tags: ['piece-sets'],
+        security: [SERVICE_KEY_SECURITY_OPENAPI],
+        summary: 'Get the default piece set of the platform',
+    },
+}
+
 const GetProjectPieceSet = {
     config: {
         security: securityAccess.project([PrincipalType.USER, PrincipalType.SERVICE], undefined, {
@@ -125,7 +140,7 @@ const GetProjectPieceSet = {
 }
 
 const UpdatePieceSet = {
-    config: { security: platformAdminSecurity },
+    config: { security: platformAdminSecurity, mcp: { writableFields: ['name', 'key', 'pieces', 'actions', 'triggers', 'requiredActions'] } },
     schema: {
         tags: ['piece-sets'],
         security: [SERVICE_KEY_SECURITY_OPENAPI],
@@ -136,7 +151,7 @@ const UpdatePieceSet = {
 }
 
 const DeletePieceSet = {
-    config: { security: platformAdminSecurity },
+    config: { security: platformAdminSecurity, mcp: { writableFields: [] } },
     schema: {
         tags: ['piece-sets'],
         security: [SERVICE_KEY_SECURITY_OPENAPI],
@@ -147,7 +162,7 @@ const DeletePieceSet = {
 }
 
 const DuplicatePieceSet = {
-    config: { security: platformAdminSecurity },
+    config: { security: platformAdminSecurity, mcp: { writableFields: ['name'] } },
     schema: {
         tags: ['piece-sets'],
         security: [SERVICE_KEY_SECURITY_OPENAPI],
@@ -159,7 +174,7 @@ const DuplicatePieceSet = {
 }
 
 const AssignProjects = {
-    config: { security: platformAdminSecurity },
+    config: { security: platformAdminSecurity, mcp: { writableFields: ['projectIds'] } },
     schema: {
         tags: ['piece-sets'],
         security: [SERVICE_KEY_SECURITY_OPENAPI],
@@ -171,7 +186,7 @@ const AssignProjects = {
 }
 
 const RemoveProjectAssignment = {
-    config: { security: platformAdminSecurity },
+    config: { security: platformAdminSecurity, mcp: { writableFields: [] } },
     schema: {
         tags: ['piece-sets'],
         security: [SERVICE_KEY_SECURITY_OPENAPI],

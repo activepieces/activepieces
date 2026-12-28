@@ -111,6 +111,12 @@ export const microsoftTodo = createPiece({
         return getGraphBaseUrl(cloud) + '/v1.0/me/todo';
       },
       auth: microsoftToDoAuth,
+      props: {
+        url: {
+          description: 'Full URL, or a path relative to /v1.0/me/todo.',
+          placeholder: '/lists',
+        },
+      },
       authMapping: async (auth) => ({
         Authorization: `Bearer ${(auth as OAuth2PropertyValue).access_token}`,
       }),

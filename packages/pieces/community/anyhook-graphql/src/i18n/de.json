@@ -1,5 +1,6 @@
 {
   "AnyHook GraphQL enables real-time communication through AnyHook proxy server by allowing you to subscribe and listen to GraphQL subscription events": "AnyHook GraphQL ermöglicht die Echtzeit-Kommunikation über den AnyHook Proxy-Server, indem Sie es Ihnen erlauben sich zu abonnieren und auf GraphQL Abonnement-Events zu hören",
+  "Connection": "Verbindung",
   "AnyHook Server URL": "AnyHook Server URL",
   "The URL of your AnyHook server": "Die URL deines AnyHook Servers",
   "New GraphQL Subscription Event": "Neues GraphQL-Abonnement Ereignis",

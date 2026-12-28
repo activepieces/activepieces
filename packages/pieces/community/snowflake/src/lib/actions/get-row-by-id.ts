@@ -13,8 +13,7 @@ export const getRowByIdAction = createAction({
   name: 'get_row_by_id',
   classification: 'READ',
   displayName: 'Get Row by ID',
-  description:
-    'Retrieve a single row from a Snowflake table by matching a column value.',
+  description: 'Get the first row whose column matches a value.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -23,6 +22,22 @@ export const getRowByIdAction = createAction({
   },
   outputSchema: getRowByIdOutputSchema,
   auth: snowflakeAuth,
+  propertyGroups: [
+    {
+      key: 'table',
+      display: 'section',
+      label: 'Table',
+      icon: 'inbox',
+      props: ['database', 'schema', 'table'],
+    },
+    {
+      key: 'lookup',
+      display: 'section',
+      label: 'Lookup',
+      icon: 'filter',
+      props: ['id_column', 'id_value'],
+    },
+  ],
   props: {
     database: snowflakeCommonProps.database,
     schema: snowflakeCommonProps.schema,
@@ -30,8 +45,8 @@ export const getRowByIdAction = createAction({
     id_column: Property.Dropdown({
       auth: snowflakeAuth,
       displayName: 'ID Column',
-      description:
-        'The column to search in (e.g. the primary key or unique identifier column).',
+      description: 'Usually the primary key.',
+      width: 'half',
       refreshers: ['table'],
       required: true,
       options: async ({ auth, table }) => {
@@ -57,7 +72,8 @@ export const getRowByIdAction = createAction({
     }),
     id_value: Property.ShortText({
       displayName: 'ID Value',
-      description: 'The value to look up in the ID column.',
+      placeholder: '42',
+      width: 'half',
       required: true,
     }),
   },

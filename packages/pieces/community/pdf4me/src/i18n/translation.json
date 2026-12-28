@@ -1,5 +1,6 @@
 {
   "Convert, merge, split, compress, and protect PDF documents.": "Convert, merge, split, compress, and protect PDF documents.",
+  "API Key": "API Key",
   "To get your PDF4me API key:\n1. Go to your [API Keys dashboard](https://dev.pdf4me.com/dashboard/#/api-keys/)\n2. Sign in or create a free account if you don't have one\n3. Copy your API key and paste it here": "To get your PDF4me API key:\n1. Go to your [API Keys dashboard](https://dev.pdf4me.com/dashboard/#/api-keys/)\n2. Sign in or create a free account if you don't have one\n3. Copy your API key and paste it here",
   "Convert File to PDF": "Convert File to PDF",
   "Merge PDF Files": "Merge PDF Files",

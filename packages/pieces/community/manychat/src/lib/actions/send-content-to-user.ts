@@ -1,25 +1,39 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
-import { subscriberId } from '../common/props';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { manychatAuth } from '../auth';
+import { manychatClient, manychatUtils } from '../common/client';
+import { manychatInput, subscriberId } from '../common/props';
+import { manychatOutputSchemas } from '../common/output-schemas';
 
 export const sendContentToUserAction = createAction({
 	auth: manychatAuth,
 	name: 'sendContentToUser',
 	classification: 'WRITE',
-	displayName: 'Send Content to User',
-	description: 'Sends a content to a user.',
+	displayName: 'Send Content to Subscriber',
+	description: 'Sends a text, image, video, audio or file message to a subscriber.',
 	audience: 'both',
-	aiMetadata: { description: 'Sends a message to a Manychat subscriber, identified by subscriber ID, where the content type selects the mode: a text message, or a media message (image, video, audio, or file) referenced by URL. Use to deliver an outbound message to a known contact, optionally targeting a specific platform and applying a message tag. Text content is required for text mode and a media URL for media modes. Not idempotent: each call sends another message.', idempotent: false },
+	aiMetadata: {
+		description:
+			'Sends one message to a ManyChat subscriber by subscriber ID: text, or an image, video, audio or file by public URL. Use for a single ad-hoc message; to run a prepared ManyChat flow use "Send Flow to Subscriber". The subscriber must have interacted in the last 24 hours unless a Message Tag applies (Messenger only), otherwise ManyChat rejects it with code 3011. Each call sends another message.',
+		idempotent: false,
+	},
+	outputSchema: manychatOutputSchemas.sendContent,
+	propertyGroups: [
+		{ key: 'recipient', display: 'section', label: 'Send To', icon: 'send', props: ['window_info', 'subscriber_id', 'platform'] },
+		{ key: 'message', display: 'section', label: 'Message', icon: 'text', props: ['content_type', 'text_content', 'media_url'] },
+	],
 	props: {
+		window_info: Property.MarkDown({
+			value: 'The subscriber must have messaged you in the last 24 hours. On Messenger, a Message Tag under Advanced lifts this.',
+			variant: MarkdownVariant.INFO,
+		}),
 		subscriber_id: subscriberId,
 		platform: Property.StaticDropdown({
 			displayName: 'Platform',
-			description: 'The platform to send the content to.',
+			description: 'Leave empty to send on Messenger.',
 			required: false,
 			options: {
 				options: [
-					{ label: 'Facebook', value: 'facebook' },
+					{ label: 'Messenger', value: 'facebook' },
 					{ label: 'Instagram', value: 'instagram' },
 					{ label: 'WhatsApp', value: 'whatsapp' },
 					{ label: 'Telegram', value: 'telegram' },
@@ -28,7 +42,6 @@ export const sendContentToUserAction = createAction({
 		}),
 		content_type: Property.StaticDropdown({
 			displayName: 'Content Type',
-			description: 'The type of content to send.',
 			required: true,
 			options: {
 				options: [
@@ -41,117 +54,76 @@ export const sendContentToUserAction = createAction({
 			},
 		}),
 		text_content: Property.LongText({
-			displayName: 'Text Content',
-			description: 'The text content to send. Required when content type is Text.',
+			displayName: 'Message Text',
+			description: 'Required when Content Type is Text.',
 			required: false,
 			defaultValue: '',
 		}),
 		media_url: Property.ShortText({
 			displayName: 'Media URL',
-			description:
-				'URL of the media to send (image, video, audio, or file). Required for media content types.',
+			description: 'Public URL of the file. Required for Image, Video, Audio and File.',
+			placeholder: 'https://example.com/photo.jpg',
 			required: false,
 		}),
 		message_tag: Property.StaticDropdown({
 			displayName: 'Message Tag',
-			description: 'The tag to use for the message.',
+			description: 'Lets Messenger deliver outside the 24-hour window. Others ignore it.',
 			required: false,
+			advanced: true,
 			options: {
 				options: [
 					{ label: 'Account Update', value: 'ACCOUNT_UPDATE' },
 					{ label: 'Confirmed Event Update', value: 'CONFIRMED_EVENT_UPDATE' },
 					{ label: 'Human Agent', value: 'HUMAN_AGENT' },
 					{ label: 'Post Purchase Update', value: 'POST_PURCHASE_UPDATE' },
-					{ label: 'Business Productivity', value: 'BUSINESS_PRODUCTIVITY' },
+					{ label: 'Business Productivity (legacy)', value: 'BUSINESS_PRODUCTIVITY' },
 				],
 			},
 		}),
 	},
 	async run({ auth, propsValue }) {
-		const { subscriber_id, platform, content_type, text_content, media_url, message_tag } =
-			propsValue;
-
-		// Validation
-		if (content_type === 'text' && !text_content) {
-			throw new Error('Text content is required when content type is Text');
+		const { subscriber_id, platform, content_type, text_content, media_url, message_tag } = propsValue;
+		const id = manychatInput.subscriberIdText({ value: subscriber_id, label: 'Subscriber ID' });
+		const text = manychatInput.optionalText(text_content);
+		const mediaUrl = manychatInput.optionalText(media_url);
+		if (content_type === 'text' && text === undefined) {
+			throw new Error('Message Text is required when Content Type is Text.');
 		}
-
-		if (['image', 'video', 'audio', 'file'].includes(content_type) && !media_url) {
-			throw new Error(`Media URL is required when content type is ${content_type}`);
+		if (MEDIA_TYPES.includes(content_type) && mediaUrl === undefined) {
+			throw new Error(`Media URL is required when Content Type is ${MEDIA_LABELS[content_type] ?? content_type}.`);
 		}
-
-		// Build the content object based on the content type
-		const messages = [];
-
-		switch (content_type) {
-			case 'text':
-				messages.push({
-					type: 'text',
-					text: text_content,
-				});
-				break;
-			case 'image':
-				messages.push({
-					type: 'image',
-					url: media_url,
-				});
-				break;
-			case 'video':
-				messages.push({
-					type: 'video',
-					url: media_url,
-				});
-				break;
-			case 'audio':
-				messages.push({
-					type: 'audio',
-					url: media_url,
-				});
-				break;
-			case 'file':
-				messages.push({
-					type: 'file',
-					url: media_url,
-				});
-				break;
+		if (content_type !== 'text' && !MEDIA_TYPES.includes(content_type)) {
+			throw new Error(`Unsupported content type "${content_type}".`);
 		}
-
-		// Prepare the content object
-		const content: Record<string, any> = {
-			version: 'v2',
-			content: {
-				messages: messages,
-				actions: [],
-				quick_replies: [],
-			},
+		const message = content_type === 'text' ? { type: 'text', text } : { type: content_type, url: mediaUrl };
+		const content: Record<string, unknown> = {
+			messages: [message],
+			actions: [],
+			quick_replies: [],
 		};
-
-		// Add platform type if specified
 		if (platform && platform !== 'facebook') {
-			content['content']['type'] = platform;
+			content['type'] = platform;
 		}
-
-		// Prepare the request body
-		const requestBody: Record<string, any> = {
-			subscriber_id: subscriber_id,
-			data: content,
-		};
-
-		if (message_tag) {
-			requestBody['message_tag'] = message_tag;
-		}
-
-		const response = await httpClient.sendRequest({
-			method: HttpMethod.POST,
-			url: 'https://api.manychat.com/fb/sending/sendContent',
-			headers: {
-				accept: 'application/json',
-				Authorization: `Bearer ${auth}`,
-				'Content-Type': 'application/json',
+		const body = await manychatClient.request({
+			apiKey: manychatUtils.apiKeyOf(auth),
+			method: 'POST',
+			path: '/sending/sendContent',
+			operation: 'send content',
+			body: {
+				subscriber_id: manychatInput.apiId(id),
+				data: { version: 'v2', content },
+				...(message_tag ? { message_tag } : {}),
 			},
-			body: requestBody,
 		});
-
-		return response.body;
+		return manychatUtils.recordOf(body);
 	},
 });
+
+const MEDIA_TYPES = ['image', 'video', 'audio', 'file'];
+
+const MEDIA_LABELS: Record<string, string> = {
+	image: 'Image',
+	video: 'Video',
+	audio: 'Audio',
+	file: 'File',
+};
