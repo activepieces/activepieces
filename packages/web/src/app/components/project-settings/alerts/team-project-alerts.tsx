@@ -1,25 +1,12 @@
 import { Permission } from '@activepieces/core-utils';
 import { t } from 'i18next';
-import { Bell, Trash, UserRound } from 'lucide-react';
+import { Mail, Trash2 } from 'lucide-react';
 
+import { SettingsRow } from '@/app/components/admin';
+import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { LoadingSpinner } from '@/components/custom/spinner';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemGroup,
-  ItemMedia,
-  ItemTitle,
-} from '@/components/ui/item';
 import { Switch } from '@/components/ui/switch';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
 import { alertMutations, alertQueries } from '@/features/alerts';
 import { projectCollectionUtils } from '@/features/projects';
 import { useAuthorization } from '@/hooks/authorization-hooks';
@@ -33,115 +20,98 @@ export const TeamProjectAlerts = () => {
     data: alertsData,
     isLoading: alertsLoading,
     isError: alertsError,
+    refetch,
   } = alertQueries.useAlertsEmailList();
   const { mutate: deleteAlert } = alertMutations.useDeleteAlert();
 
-  const writeAlertPermission =
-    checkAccess(Permission.WRITE_ALERT) &&
-    checkAccess(Permission.WRITE_PROJECT);
+  const canWriteAlerts = checkAccess(Permission.WRITE_ALERT);
+  const canNotifyOwners =
+    canWriteAlerts && checkAccess(Permission.WRITE_PROJECT);
 
   return (
-    <>
-      <Alert variant="default">
-        <Bell className="inline w-4 h-4 text-warning-11" />
-        <div className="flex flex-col gap-1">
-          <AlertTitle>{t('Frequency')}</AlertTitle>
-          <AlertDescription className="text-sm">
-            {t(
-              'You’ll get an email if any flow fails. Only the first failure per flow each day sends an alert. Other failures are summarized in a daily email.',
-            )}
-          </AlertDescription>
+    <div className="flex flex-col gap-3 pb-6">
+      <p className="text-sm text-gray-11">
+        {t(
+          'When a flow fails, we email the people below. Only the first failure per flow each day sends an email. The rest go in a daily summary.',
+        )}
+      </p>
+      <SettingsRow
+        title={
+          <label htmlFor="notify-flow-owners">{t('Notify flow owners')}</label>
+        }
+        description={t('Also email the owner of the flow that failed.')}
+        className="border-b border-gray-5 px-0 py-4.5"
+      >
+        {canNotifyOwners ? (
+          <Switch
+            id="notify-flow-owners"
+            checked={project.notifyFlowOwnerOnFailure}
+            onCheckedChange={(checked) =>
+              projectCollectionUtils.update(project.id, {
+                notifyFlowOwnerOnFailure: checked,
+              })
+            }
+          />
+        ) : (
+          <span className="text-sm">
+            {project.notifyFlowOwnerOnFailure ? t('On') : t('Off')}
+          </span>
+        )}
+      </SettingsRow>
+      {canWriteAlerts && (
+        <div className="pt-1">
+          <AddAlertEmailForm />
         </div>
-      </Alert>
-      <Item variant="outline" size="sm">
-        <ItemMedia variant="icon">
-          <UserRound />
-        </ItemMedia>
-        <ItemContent>
-          <ItemTitle>{t('Notify flow owners')}</ItemTitle>
-          <ItemDescription>
-            {t(
-              'Also email the flow owner when their flow fails, even if they are not in the list below.',
-            )}
-          </ItemDescription>
-        </ItemContent>
-        <ItemActions>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span>
-                <Switch
-                  checked={project.notifyFlowOwnerOnFailure}
-                  disabled={writeAlertPermission === false}
-                  onCheckedChange={(checked) =>
-                    projectCollectionUtils.update(project.id, {
-                      notifyFlowOwnerOnFailure: checked,
-                    })
-                  }
-                />
-              </span>
-            </TooltipTrigger>
-            {writeAlertPermission === false && (
-              <TooltipContent side="bottom">
-                {t('Only project admins can do this')}
-              </TooltipContent>
-            )}
-          </Tooltip>
-        </ItemActions>
-      </Item>
-      <div>
+      )}
+      <div className="flex flex-col rounded-lg border border-gray-6">
         {alertsLoading && (
           <div className="flex items-center justify-center py-8">
-            <LoadingSpinner className="w-6 h-6" />
+            <LoadingSpinner className="size-5" />
           </div>
         )}
-        {alertsError && (
-          <div className="text-center text-danger-11 py-8 text-sm">
-            {t('Error, please try again.')}
-          </div>
+        {alertsError && !alertsData && (
+          <DataFetchErrorState
+            entity={t('alert emails')}
+            onRetry={refetch}
+            variant="section"
+          />
         )}
         {alertsData && alertsData.length === 0 && (
-          <div className="text-center text-gray-11 py-8 text-sm">
-            {t('No emails added yet.')}
+          <div className="flex flex-col items-center gap-1 py-8 text-center">
+            <p className="text-sm font-medium">{t('No emails added yet')}</p>
+            {canWriteAlerts && (
+              <p className="text-[13px] text-gray-11">
+                {t('Add an email above to get failure alerts.')}
+              </p>
+            )}
           </div>
         )}
-        {Array.isArray(alertsData) && alertsData.length > 0 && (
-          <ItemGroup className="gap-2">
-            {alertsData.map((alert) => (
-              <Item key={alert.id} variant="outline" size="sm">
-                <ItemMedia variant="icon">
-                  <Bell />
-                </ItemMedia>
-                <ItemContent>
-                  <ItemTitle data-testid="alert-email-receiver">
-                    {alert.receiver}
-                  </ItemTitle>
-                </ItemContent>
-                <ItemActions>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        className="hover:bg-danger-3"
-                        onClick={() => deleteAlert(alert)}
-                        disabled={writeAlertPermission === false}
-                      >
-                        <Trash className="size-4 text-danger-11" />
-                      </Button>
-                    </TooltipTrigger>
-                    {writeAlertPermission === false && (
-                      <TooltipContent side="bottom">
-                        {t('Only project admins can do this')}
-                      </TooltipContent>
-                    )}
-                  </Tooltip>
-                </ItemActions>
-              </Item>
-            ))}
-          </ItemGroup>
-        )}
+        {alertsData?.map((alert) => (
+          <div
+            key={alert.id}
+            className="flex h-11 items-center gap-2.5 border-b border-gray-5 px-3.5 last:border-b-0"
+          >
+            <Mail className="size-4 shrink-0 text-gray-10" />
+            <span
+              className="min-w-0 flex-1 truncate text-sm"
+              title={alert.receiver}
+              data-testid="alert-email-receiver"
+            >
+              {alert.receiver}
+            </span>
+            {canWriteAlerts && (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t('Remove')}
+                onClick={() => deleteAlert(alert)}
+              >
+                <Trash2 className="size-4 text-gray-11" />
+              </Button>
+            )}
+          </div>
+        ))}
       </div>
-      <AddAlertEmailForm />
-    </>
+    </div>
   );
 };

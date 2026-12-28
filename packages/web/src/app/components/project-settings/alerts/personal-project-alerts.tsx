@@ -2,7 +2,7 @@ import { isNil, Permission } from '@activepieces/core-utils';
 import { AlertChannel } from '@activepieces/shared';
 import { t } from 'i18next';
 
-import { Label } from '@/components/ui/label';
+import { SettingsRow } from '@/app/components/admin';
 import { Switch } from '@/components/ui/switch';
 import { alertQueries } from '@/features/alerts';
 import { alertMutations } from '@/features/alerts/hooks/alert-hooks';
@@ -50,17 +50,17 @@ export const PersonalProjectAlerts = () => {
   };
 
   return (
-    <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
-      <div className="flex flex-col gap-0.5">
-        <Label htmlFor="personal-alerts-switch" className="text-sm">
+    <SettingsRow
+      title={
+        <label htmlFor="personal-alerts-switch">
           {t('Email me when my flows fail')}
-        </Label>
-        <span className="text-xs text-gray-11">
-          {t(
-            'Turn off to stop receiving emails when flows in this project fail.',
-          )}
-        </span>
-      </div>
+        </label>
+      }
+      description={t(
+        'Only the first failure per flow each day. The rest go in a daily summary.',
+      )}
+      className="px-0 py-4.5"
+    >
       <Switch
         id="personal-alerts-switch"
         checked={isUserSubscribedToAlerts}
@@ -69,6 +69,6 @@ export const PersonalProjectAlerts = () => {
         }
         onCheckedChange={handleToggle}
       />
-    </div>
+    </SettingsRow>
   );
 };

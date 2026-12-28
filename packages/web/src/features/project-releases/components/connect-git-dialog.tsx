@@ -72,6 +72,7 @@ const ConnectGitDialog = ({ open, setOpen, showButton }: ConnectGitProps) => {
     },
     onSuccess: () => {
       refetch();
+      setOpen?.(false);
       toast.success(t('Connected successfully'), {
         duration: 3000,
       });
