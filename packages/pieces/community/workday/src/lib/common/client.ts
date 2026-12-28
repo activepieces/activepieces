@@ -157,6 +157,7 @@ async function soap<T extends WorkdayRecord = WorkdayRecord>({
 			'Content-Type': 'text/xml;charset=UTF-8',
 		},
 		body: envelope,
+		redactBodyInErrors: true,
 	});
 
 	const parser = new XMLParser({

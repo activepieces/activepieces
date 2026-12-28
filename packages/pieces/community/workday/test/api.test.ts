@@ -41,6 +41,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
 });
 
 describe('workdayClient.request', () => {
@@ -266,6 +267,18 @@ describe('workdayApi.findSupplierPayments', () => {
 		);
 	});
 
+	it('joins every WQL page of payments', async () => {
+		const fullPage = Array.from({ length: 1000 }, (_, i) => ({ id: i }));
+		const lastPage = [{ id: 1000 }, { id: 1001 }];
+		sendRequest
+			.mockResolvedValueOnce(resp({ data: [{ company: { id: 'a'.repeat(32) } }] }))
+			.mockResolvedValueOnce(resp({ total: 1002, data: fullPage }))
+			.mockResolvedValueOnce(resp({ total: 1002, data: lastPage }));
+		const page = await workdayApi.findSupplierPayments({ auth: AUTH });
+		expect(page).toEqual({ total: 1002, data: [...fullPage, ...lastPage] });
+		expect(sendRequest).toHaveBeenCalledTimes(3);
+	});
+
 	it('returns an empty page without querying payments when no company is visible', async () => {
 		sendRequest.mockResolvedValueOnce(resp({ data: [] }));
 		const page = await workdayApi.findSupplierPayments({ auth: AUTH });
@@ -314,6 +327,24 @@ describe('Integration System User connection', () => {
 		);
 		expect(String(req.body)).toContain('<wsse:Username>isu_ap@mytenant</wsse:Username>');
 		expect(String(req.body)).toContain('>p&lt;&amp;&gt;&quot;&apos;w</wsse:Password>');
+	});
+
+	it('keeps the ISU password out of the error of a failed SOAP call', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => new Response('server error', { status: 500 })),
+		);
+		const failure = await workdayApi
+			.getServerTimestamp({
+				auth: { ...ISU_AUTH, props: { ...ISU_AUTH.props, password: 'isu-secret-value' } },
+			})
+			.then(
+				() => '',
+				(error: unknown) => String(error),
+			);
+		expect(failure).toContain('[redacted]');
+		expect(failure).not.toContain('isu-secret-value');
 	});
 
 	it('uses the configured WWS version and rejects a malformed one', async () => {
