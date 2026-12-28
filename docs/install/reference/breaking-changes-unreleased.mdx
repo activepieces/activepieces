@@ -37,6 +37,18 @@ Three steps can also give a different result in flows you move to 0.3.0:
 
 To move a live flow back from 0.3.0 to 0.2.8 or older, turn it off first, then publish. BigCommerce allows one webhook per address, and those versions always ask for a new one.
 
+#### YouTube 0.10.0: Update Playlist keeps translations
+
+Existing steps keep their version and do not change until you upgrade them. After you upgrade, **Update Playlist** no longer deletes a playlist's translated titles and descriptions. Three cases behave differently:
+
+- A playlist that has translations but no default language: the step now fails and asks for **Default Language**. Before, it succeeded and the translations were lost.
+- The same playlist, when the step sets **Default Language** but the saved translation in that language differs from the current text: the step now fails and asks for **Title**, **Description** or both. Before, that translation was lost.
+- Changing **Default Language** to a language the playlist is already translated into: that translation becomes the title and description. Before, the old title was kept.
+
+#### What you need to do
+
+- In steps that update such playlists, set **Default Language** to the language the current title is written in. When you change the language, also fill in **Title** and **Description** if you do not want the saved translation.
+
 #### Bokio 0.2.0: five actions are no longer available to AI agents, and invalid enum values are corrected
 Create Invoice, Add Line Item to Invoice, Create an Item, Create a Journal Entry and Update an Invoice are now human-only steps. AI agents use the new tools instead: Create Draft Invoice, Add Invoice Line Item, Create Item, Create Journal Entry and Update Draft Invoice. Product type `service` is now sent as `services`, and item type `text` as `descriptionOnlyItem` (Bokio rejected the old values, so steps that used them were already failing). Update an Invoice now keeps any field you leave blank, including line items, instead of overwriting the whole invoice; it fails when no field is filled in, a currency other than the saved one now also needs a Currency Rate, a draft with a tax reduction can no longer move to another customer, and lines keep their values but no longer point to their saved item. Create Invoice in a currency other than SEK now needs a Currency Rate (it was saved with rate 1). The Invoice Type field on Create Invoice and Update an Invoice now only offers Invoice, because Bokio rejects Cash Invoice on create; an old Cash Invoice value is ignored. Create a Journal Entry now requires a title and balanced lines (Bokio already rejected entries without them). Find Customer now fails when only one of Filter Type and Filter Value is set, instead of listing every customer. Get Draft Invoice by Customer Name now fails when several customers share the name, instead of using the first one. Bokio steps, except Custom API Call, now check the server certificate: if your self-hosted instance reaches Bokio through a proxy that inspects TLS traffic, add the proxy's CA certificate to `NODE_EXTRA_CA_CERTS`, or these steps fail with a certificate error. Custom API Call adds the token only to https addresses on `api.bokio.se`.
 
