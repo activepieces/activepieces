@@ -1,16 +1,17 @@
-import { AppConnectionType } from '@activepieces/pieces-framework';
+import { AppConnectionType, AppConnectionValueForAuthProperty } from '@activepieces/pieces-framework';
 import { describe, expect, test } from 'vitest';
-import { createGoogleClient } from '../src/lib/auth';
+import { googleDocsAuth } from '../src/lib/auth';
+import { googleDocsClient } from '../src/lib/common/client';
 
-describe('createGoogleClient with an OAuth2 connection', () => {
+describe('googleDocsClient.createAuthClient with an OAuth2 connection', () => {
   test('gives the client only the access token', async () => {
-    const client = await createGoogleClient(connection);
+    const client = await googleDocsClient.createAuthClient({ auth: connection });
 
     expect(client.credentials).toEqual({ access_token: ACCESS_TOKEN });
   });
 
   test('surfaces a rejected access token as the 401 Google returned, without a token refresh', async () => {
-    const client = await createGoogleClient(connection);
+    const client = await googleDocsClient.createAuthClient({ auth: connection });
     const requestedUrls: string[] = [];
     client.transporter.defaults.fetchImplementation = async (input) => {
       const url = input instanceof Request ? input.url : String(input);
@@ -53,7 +54,7 @@ const ACCESS_TOKEN = 'access-token';
 const API_URL = 'https://docs.googleapis.com/v1/documents/document-id';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 
-const connection: Parameters<typeof createGoogleClient>[0] = {
+const connection: AppConnectionValueForAuthProperty<typeof googleDocsAuth> = {
   type: AppConnectionType.OAUTH2,
   access_token: ACCESS_TOKEN,
   refresh_token: 'refresh-token',

@@ -19,6 +19,10 @@ import { chatLayoutUtils } from '@/features/workspace/lib/chat-layout';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 
 const mounts = vi.hoisted(() => ({ chatBox: 0 }));
+const shellHandle = vi.hoisted(() => ({
+  shell: 'project',
+  chat: undefined as 'full' | undefined,
+}));
 const toastError = vi.hoisted(() => vi.fn());
 const removeWithUndo = vi.hoisted(() => vi.fn());
 const api = vi.hoisted(() => ({
@@ -36,7 +40,7 @@ vi.mock('i18next', () => {
 vi.mock('sonner', () => ({ toast: { error: toastError } }));
 
 vi.mock('@/lib/shell-handle', () => ({
-  useShellHandle: () => ({ shell: 'project' }),
+  useShellHandle: () => shellHandle,
   CHAT_ALLOWED: { project: true, builder: true, platform: false },
 }));
 
@@ -161,6 +165,7 @@ const updateConversation = api.updateConversation;
 describe('ChatChrome', () => {
   beforeEach(() => {
     window.innerWidth = 1280;
+    shellHandle.chat = undefined;
     mounts.chatBox = 0;
     toastError.mockReset();
     getConversation.mockReset();
@@ -194,6 +199,17 @@ describe('ChatChrome', () => {
     await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
 
     expect(document.activeElement).not.toBe(layoutButton);
+  });
+
+  it('shows the layout button beside the page but not on the full page', async () => {
+    getConversation.mockResolvedValue(conversation({ title: 'Old title' }));
+    renderChrome();
+    expect(screen.getByRole('button', { name: 'Chat layout' })).toBeTruthy();
+    cleanup();
+
+    shellHandle.chat = 'full';
+    renderChrome();
+    expect(screen.queryByRole('button', { name: 'Chat layout' })).toBeNull();
   });
 
   it('starts a fresh chat box for a new chat', async () => {

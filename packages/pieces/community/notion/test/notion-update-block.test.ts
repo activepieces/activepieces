@@ -8,11 +8,11 @@ vi.mock('@notionhq/client', () => ({
   }),
 }));
 
-import { notionUpdateBlock } from '../src/lib/actions/notion-update-block';
+import { updateBlockAction } from '../src/lib/actions/ai/update-block';
 
 async function runWith(props: Record<string, unknown>) {
   update.mockResolvedValue({ id: 'b1' });
-  await Reflect.apply(notionUpdateBlock.run, undefined, [
+  await Reflect.apply(updateBlockAction.run, undefined, [
     {
       auth: { access_token: 'tok' },
       propsValue: { block_id: 'b1', content: 'hello', ...props },

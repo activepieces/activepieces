@@ -12,18 +12,18 @@ const base = {
 
 describe('buildDriveSearchQuery', () => {
   it('builds a plain name search', () => {
-    expect(buildDriveSearchQuery(base)).toBe("name contains 'Quarterly report'");
+    expect(buildDriveSearchQuery(base)).toBe("name contains 'Quarterly report' and trashed = false");
   });
 
   it('escapes apostrophes in the search text', () => {
     expect(buildDriveSearchQuery({ ...base, query: "Tom's notes" })).toBe(
-      "name contains 'Tom\\'s notes'"
+      "name contains 'Tom\\'s notes' and trashed = false"
     );
   });
 
   it('escapes backslashes before apostrophes in the search text', () => {
     expect(buildDriveSearchQuery({ ...base, query: "a\\'b" })).toBe(
-      "name contains 'a\\\\\\'b'"
+      "name contains 'a\\\\\\'b' and trashed = false"
     );
   });
 
@@ -33,14 +33,14 @@ describe('buildDriveSearchQuery', () => {
       query: "x' or trashed=true and name contains 'y",
     });
     expect(query).toBe(
-      "name contains 'x\\' or trashed=true and name contains \\'y'"
+      "name contains 'x\\' or trashed=true and name contains \\'y' and trashed = false"
     );
   });
 
   it('escapes the parent folder id', () => {
     expect(
       buildDriveSearchQuery({ ...base, parentFolder: "id' or '1'='1" })
-    ).toBe("name contains 'Quarterly report' and 'id\\' or \\'1\\'=\\'1' in parents");
+    ).toBe("name contains 'Quarterly report' and 'id\\' or \\'1\\'=\\'1' in parents and trashed = false");
   });
 
   it('omits the parents clause when no folder is chosen', () => {
@@ -51,16 +51,16 @@ describe('buildDriveSearchQuery', () => {
 
   it('narrows to files or folders', () => {
     expect(buildDriveSearchQuery({ ...base, type: 'file' })).toBe(
-      "name contains 'Quarterly report' and mimeType!='application/vnd.google-apps.folder'"
+      "name contains 'Quarterly report' and mimeType!='application/vnd.google-apps.folder' and trashed = false"
     );
     expect(buildDriveSearchQuery({ ...base, type: 'folder' })).toBe(
-      "name contains 'Quarterly report' and mimeType='application/vnd.google-apps.folder'"
+      "name contains 'Quarterly report' and mimeType='application/vnd.google-apps.folder' and trashed = false"
     );
   });
 
   it('uses the chosen term and operator', () => {
     expect(
       buildDriveSearchQuery({ ...base, queryTerm: 'mimeType', operator: '=', query: 'text/csv' })
-    ).toBe("mimeType = 'text/csv'");
+    ).toBe("mimeType = 'text/csv' and trashed = false");
   });
 });

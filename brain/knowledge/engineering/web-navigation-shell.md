@@ -17,9 +17,12 @@ Analytics (formerly Impact) lives in `PlatformNav`, admins only.
 the only nav that understands paid gating. Its groups and items are a literal built inline on every
 render, not a config.
 
-`ap-sidebar-item` is the item primitive, and only the platform nav uses it. `AppNav` does not.
+`ap-sidebar-item` is the item primitive. The platform nav uses it, and so does `AppNav` for its link entries (Chat, MCP, Agents, Workflows, Tables, Explore); the project list is drawn separately.
 
 ## Gotchas
+- **The pieces list is filtered by the current project too.** `piecesHooks.usePieces({})` sends `authenticationSession.getProjectId()`, so a project that hides a piece makes it vanish from icons and step lists for items of other projects. A page that shows items from many projects passes `skipProjectFilter` (to `usePieces` and to `PieceIconList`), which asks for the platform's list instead (ENG-1661).
+- **`RoutePermissionGuard` checks your role in the current project only.** It reads `authenticationSession.getProjectId()`, so on a page that spans projects (`/all/flows`, `/all/tables`) it sends a member to /404 when their current project's role lacks the permission, even if other projects grant it. Cross-project pages skip it and rely on the server, which returns only what the member can read (ENG-1661).
+- **Embeds never show the sidebar, so per-entry embed checks inside it are dead code.** `AppSidebar` returns nothing when `embedState.isEmbedded` or `hideSideNav`. An embed also runs on `memoryRouter` (`ApRouter`), so people cannot type a URL; the only way onto a page is the host calling the SDK's `navigate({ route })`, which accepts any route. Pages are hidden from embeds with the host's feature flags (`hideTables` → `HideTablesGuard`, `hideFolders`, `hideDuplicateFlow`, `hideExportAndImportFlow`), not with a guard per page; `/agents`, `/chat`, `/templates` and `/all/*` have none.
 
 - **`workspace-shell/` does not exist, and anything still referring to it is stale.** PR #14330 reverted
   the four merges that introduced it (#14298, #14303, #14304, #14306) five days after they landed,
@@ -28,8 +31,8 @@ render, not a config.
   so it is not a precedent for admin-nav work; what it does show is why it was unrevertable in pieces,
   since it bundled a navigation model change together with global search and the builder canvas. Keep a
   navigation change scoped to one surface and it stays revertable on its own.
-- **The app nav and the platform admin nav are aligned by hand, not by shared code.** `AppNav` uses
-  none of the `ap-sidebar-item` components, so the two navs only look like one system because PR #15028 tuned their widths and spacing to match. Any
+- **The app nav's project list and the platform admin nav are aligned by hand, not by shared code.** The
+  project list in `AppNav` does not use `ap-sidebar-item`, so it only looks like the rest because PR #15028 tuned widths and spacing to match. Any
   change to admin nav metrics needs re-checking against the rail, and no type error or test will tell you
   it drifted.
 - **Platform admin swaps the nav, it does not add a second column.** On a `platform` shell, `AppSidebar`
@@ -74,8 +77,8 @@ render, not a config.
 - **`SidebarContent` is already a scroll container, so wrapping it in another one gives you two scrollers.** It ships `overflow-auto`, and used to carry a `no-scrollbar` class that was defined nowhere (`styles.css` defines `scrollbar-none`); the dead class has since been removed. Note that the global "6px pill" in `styles.css` is not what Chrome draws: the same block sets the standard `scrollbar-width: thin` on `*`, and from Chrome 121 a standard `scrollbar-width` makes the browser ignore every `::-webkit-scrollbar` rule, so what renders is a ~10px track that takes layout width whenever the box overflows and shows arrow buttons at both ends once `*:hover` colours it. That track is why a scrolling list's right padding reads wider than its left. Reach for `ScrollArea` wherever a thin bar matters; its `type` decides whether it shows always or on hover. The platform rail had a hand-rolled `flex-1 overflow-y-auto` around it: two nested scrollers, wheel events chaining between them, and the visible thumb belonging to the outer box. Have exactly one scroller. The platform rail makes `SidebarContent` `overflow-hidden` and scrolls through `ScrollArea` instead, whose Radix scrollbar is an overlay: it takes no layout width and has no arrow buttons, so it can sit in the rail's right padding without unbalancing it. To say there is more below, pass `showGradient` to `ScrollArea`: it veils the bottom of the list into the sidebar colour only while the viewport can still scroll down, and `gradientClassName` sets its height (the default fifth of the viewport is far too tall for a nav rail).
 - **Chat is off on platform-admin pages by design.** `CHAT_ALLOWED` in `shell-handle.ts` maps each shell to
   whether chat can open, and `useChatOn` reads it. A new shell must add itself there.
-- **Dock ↔ full-page moves are one View Transition** (`layoutMove.run`). The chat, card and the chat
-  notch beside it carry `view-transition-name` (`ap-chat`, `ap-card`, `ap-notch`). The rail does not: a snapshot of it would cross-fade two
+- **Dock ↔ full-page moves are one View Transition** (`layoutMove.run`). The chat and card carry
+  `view-transition-name` (`ap-chat`, `ap-card`). The rail does not: a snapshot of it would cross-fade two
   layouts and show every icon twice. It stays one live tree, and while `data-chat-move` is on `<html>` its
   container animates `width` with the same duration and easing as the card. Rows inside slide with their
   own height transitions, and labels, chevrons and badges keep their expanded width so the rail edge clips

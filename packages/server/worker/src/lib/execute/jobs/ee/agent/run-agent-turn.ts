@@ -125,6 +125,7 @@ export async function runAgentTurn({ models, fastModel, systemPrompt, messages, 
         },
         canAffordPaidTool: () => paidToolsAffordable,
         wasRerouted: (toolCallId) => reroutedCallIds.has(toolCallId),
+        onLazyCallOutcome: ({ tool, outcome, rules, reason, fitCount }) => log.info({ lazyCall: { tool, outcome, rules, reason, fitCount } }, 'Lazy tool call checked'),
     })
     const turnSystemPrompt = systemPrompt + (skillSurface?.catalogNote ?? '')
     const guardedTools = wrapToolsWithFailureGuard({ tools: skillSurface?.tools ?? boundedTools, log })
