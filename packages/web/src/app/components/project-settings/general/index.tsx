@@ -302,6 +302,9 @@ export const GeneralSettings = ({ form }: GeneralSettingsProps) => {
 };
 
 export function projectNameError(name: string): string | undefined {
+  if (name.trim() === '') {
+    return t('Name is required');
+  }
   return new RegExp(SAFE_STRING_PATTERN).test(name)
     ? undefined
     : t("Names can't contain a dot or slash");
