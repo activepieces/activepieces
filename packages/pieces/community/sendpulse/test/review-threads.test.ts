@@ -36,8 +36,14 @@ function enable({ data }: { data: Map<string, unknown> }): Promise<unknown> {
   return Reflect.apply(updatedSubscriberTrigger.onEnable, updatedSubscriberTrigger, [context]);
 }
 
-beforeEach(() => clearSendPulseTokenCache());
-afterEach(() => vi.restoreAllMocks());
+beforeEach(() => {
+  clearSendPulseTokenCache();
+  vi.stubGlobal('setTimeout', (callback: () => void) => queueMicrotask(callback));
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe('Updated Subscriber limit', () => {
   test('a list with exactly 5,000 contacts is tracked', async () => {

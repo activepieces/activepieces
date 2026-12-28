@@ -1,6 +1,6 @@
 import { HttpMethod } from '@activepieces/pieces-common';
 import { createAction, OutputSchema, Property } from '@activepieces/pieces-framework';
-import { isRecord, normalizeEmail, parseMailingListId, sendpulseApiCall, SendPulseAuthProps } from '../common/client';
+import { isRecord, normalizeEmail, parseMailingListId, sendpulseApiCall, SendPulseAuthProps, sendpulseErrorStatus } from '../common/client';
 import { sendpulseAuth } from '../common/auth';
 import { mailingListDropdown } from '../common/props';
 
@@ -8,19 +8,35 @@ function stringifyValue(value: unknown): string {
   return typeof value === 'string' ? value : typeof value === 'number' || typeof value === 'boolean' ? String(value) : JSON.stringify(value);
 }
 
-async function runStep({ call, label }: { call: () => Promise<unknown>; label: string }): Promise<string | null> {
+function mayHaveApplied(error: unknown): boolean {
+  const status = sendpulseErrorStatus(error);
+  return status === null || status === 0 || status === 408 || status >= 500;
+}
+
+async function runStep({ call, label }: { call: () => Promise<unknown>; label: string }): Promise<StepFailure | null> {
   try {
     const result = await call();
     if (isRecord(result) && result['result'] === true) {
       return null;
     }
-    return `${label}: unexpected response ${JSON.stringify(result)}`;
+    const refused = isRecord(result) && result['result'] === false;
+    return { label, message: `unexpected response ${JSON.stringify(result)}`, outcomeUnknown: !refused };
   } catch (error) {
-    return `${label}: ${error instanceof Error ? error.message : String(error)}`;
+    const message = error instanceof Error ? error.message : String(error);
+    return { label, message: message.replace(/\.+$/, ''), outcomeUnknown: mayHaveApplied(error) };
   }
 }
 
-async function updatePhone({ auth, listId, email, phone }: { auth: SendPulseAuthProps; listId: string; email: string; phone: string }): Promise<string | null> {
+function describeOutcome({ applied, failures }: { applied: string[]; failures: StepFailure[] }): string {
+  const unknown = failures.filter((failure) => failure.outcomeUnknown).map((failure) => failure.label);
+  const sentences = [
+    ...(applied.length > 0 ? [`Already applied: ${applied.join(', ')}.`] : []),
+    ...(unknown.length > 0 ? [`It is unknown if this was applied: ${unknown.join(', ')}. Check the contact in SendPulse before retrying.`] : []),
+  ];
+  return sentences.length > 0 ? sentences.join(' ') : 'Nothing was applied.';
+}
+
+async function updatePhone({ auth, listId, email, phone }: { auth: SendPulseAuthProps; listId: string; email: string; phone: string }): Promise<StepFailure | null> {
   return runStep({
     label: 'phone update',
     call: () => sendpulseApiCall<unknown>({
@@ -33,7 +49,7 @@ async function updatePhone({ auth, listId, email, phone }: { auth: SendPulseAuth
   });
 }
 
-async function updateVariables({ auth, listId, email, variables }: { auth: SendPulseAuthProps; listId: string; email: string; variables: { name: string; value: string }[] }): Promise<string | null> {
+async function updateVariables({ auth, listId, email, variables }: { auth: SendPulseAuthProps; listId: string; email: string; variables: { name: string; value: string }[] }): Promise<StepFailure | null> {
   return runStep({
     label: 'variables update',
     call: () => sendpulseApiCall<unknown>({
@@ -112,15 +128,15 @@ export const updateSubscriberAction = createAction({
 
     const phoneError = phone.length > 0 ? await updatePhone({ auth, listId, email, phone }) : null;
     const variablesError = variableUpdates.length > 0 ? await updateVariables({ auth, listId, email, variables: variableUpdates }) : null;
-    const failures = [phoneError, variablesError].filter((item): item is string => item !== null);
+    const failures = [phoneError, variablesError].flatMap((item) => (item === null ? [] : [item]));
 
     if (failures.length > 0) {
       const applied = [
         phone.length > 0 && phoneError === null ? 'phone' : null,
         variableUpdates.length > 0 && variablesError === null ? 'variables' : null,
       ].filter((item): item is string => item !== null);
-      const appliedText = applied.length > 0 ? ` Already applied: ${applied.join(', ')}.` : ' Nothing was applied.';
-      throw new Error(`SendPulse update subscriber failed for ${email}. ${failures.join(' | ')}.${appliedText}`);
+      const reasons = failures.map((failure) => `${failure.label}: ${failure.message}`).join(' | ');
+      throw new Error(`SendPulse update subscriber failed for ${email}. ${reasons}. ${describeOutcome({ applied, failures })}`);
     }
 
     return {
@@ -138,3 +154,9 @@ export const updateSubscriberAction = createAction({
     };
   },
 });
+
+type StepFailure = {
+  label: string;
+  message: string;
+  outcomeUnknown: boolean;
+};

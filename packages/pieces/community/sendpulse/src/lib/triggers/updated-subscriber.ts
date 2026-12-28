@@ -2,7 +2,7 @@ import { createHash } from 'crypto';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { createTrigger, isNil, OutputSchema, TriggerStrategy } from '@activepieces/pieces-framework';
 import { sendpulseAuth } from '../common/auth';
-import { isRecord, parseMailingListId, sendpulseApiCall, SendPulseAuthProps } from '../common/client';
+import { isRecord, parseMailingListId, sendpulseApiCall, SendPulseAuthProps, sendpulseErrorStatus } from '../common/client';
 import { mailingListDropdown } from '../common/props';
 
 function canonicalJson(value: unknown): string {
@@ -19,13 +19,14 @@ function hashOf(value: string): string {
   return createHash('sha256').update(value).digest('hex').slice(0, HASH_LENGTH);
 }
 
-async function fetchPage({ auth, listId, limit, offset }: { auth: SendPulseAuthProps; listId: string; limit: number; offset: number }): Promise<unknown[]> {
+async function fetchPage({ auth, listId, limit, offset, deadline }: PageRequest & { auth: SendPulseAuthProps; listId: string; deadline?: number }): Promise<unknown[]> {
   const response = await sendpulseApiCall<unknown>({
     method: HttpMethod.GET,
     auth,
     resourceUri: `/addressbooks/${listId}/emails`,
     query: { limit, offset },
     operation: 'list mailing list contacts',
+    deadline,
   });
   if (!Array.isArray(response)) {
     throw new Error(`SendPulse list mailing list contacts returned an unexpected response: ${JSON.stringify(response).slice(0, 300)}`);
@@ -33,21 +34,62 @@ async function fetchPage({ auth, listId, limit, offset }: { auth: SendPulseAuthP
   return response;
 }
 
+function isRetryable(error: unknown): boolean {
+  const status = sendpulseErrorStatus(error);
+  return status === 429 || (status !== null && status >= 500);
+}
+
+async function waitForNextBatch({ sentAt }: { sentAt: number }): Promise<void> {
+  const remaining = Math.max(0, sentAt + BATCH_INTERVAL_MS - Date.now());
+  await new Promise((resolve) => setTimeout(resolve, remaining));
+}
+
+async function fetchBatch({ auth, listId, requests, deadline }: { auth: SendPulseAuthProps; listId: string; requests: PageRequest[]; deadline: number }): Promise<{ pages: unknown[][]; sentAt: number }> {
+  const sentAt = Date.now();
+  const settled = await Promise.allSettled(requests.map((request) => fetchPage({ auth, listId, deadline, ...request })));
+  const failures = settled.flatMap((result) => (result.status === 'rejected' ? [result.reason] : []));
+  if (failures.length === 0) {
+    return { pages: settled.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : [])), sentAt };
+  }
+  const fatal = failures.find((reason) => !isRetryable(reason));
+  if (fatal !== undefined) {
+    throw fatal;
+  }
+  await waitForNextBatch({ sentAt: Date.now() });
+  const retriedAt = Date.now();
+  const pages = await Promise.all(settled.map((result, index) => (result.status === 'fulfilled' ? result.value : fetchPage({ auth, listId, deadline, ...requests[index] }))));
+  return { pages, sentAt: retriedAt };
+}
+
+function dedupeByEmail(contacts: Record<string, unknown>[]): Record<string, unknown>[] {
+  const keyed = contacts.map((contact, index): [string, Record<string, unknown>] => {
+    const email = contact['email'];
+    return [typeof email === 'string' ? email.toLowerCase() : `#${index}`, contact];
+  });
+  return [...new Map(keyed).values()];
+}
+
 async function fetchAllContacts({ auth, listId }: { auth: SendPulseAuthProps; listId: string }): Promise<Record<string, unknown>[]> {
-  const contacts: Record<string, unknown>[] = [];
-  for (let page = 0; page < MAX_PAGES; page++) {
-    const response = await fetchPage({ auth, listId, limit: PAGE_SIZE, offset: page * PAGE_SIZE });
-    const items = response.filter(isRecord);
-    contacts.push(...items);
-    if (response.length < PAGE_SIZE) {
-      return contacts;
+  const deadline = Date.now() + READ_BUDGET_MS;
+  let { pages, sentAt } = await fetchBatch({ auth, listId, deadline, requests: [{ limit: PAGE_SIZE, offset: 0 }] });
+  while (pages[pages.length - 1].length === PAGE_SIZE && pages.length < MAX_PAGES) {
+    await waitForNextBatch({ sentAt });
+    const pagesRead = pages.length;
+    const count = Math.min(PAGES_PER_BATCH, MAX_PAGES - pagesRead);
+    const requests = Array.from({ length: count }, (_, index) => ({ limit: PAGE_SIZE, offset: (pagesRead + index) * PAGE_SIZE }));
+    const batch = await fetchBatch({ auth, listId, deadline, requests });
+    const lastPage = batch.pages.findIndex((page) => page.length < PAGE_SIZE);
+    pages = [...pages, ...(lastPage === -1 ? batch.pages : batch.pages.slice(0, lastPage + 1))];
+    sentAt = batch.sentAt;
+  }
+  if (pages[pages.length - 1].length === PAGE_SIZE) {
+    await waitForNextBatch({ sentAt });
+    const beyondLimit = await fetchBatch({ auth, listId, deadline, requests: [{ limit: 1, offset: MAX_PAGES * PAGE_SIZE }] });
+    if (beyondLimit.pages[0].length > 0) {
+      throw new Error(`Mailing list ${listId} has more than ${MAX_PAGES * PAGE_SIZE} contacts, which is more than the Updated Subscriber trigger can track (its snapshot must stay under the ${STORE_LIMIT_KB} KB trigger storage limit).`);
     }
   }
-  const beyondLimit = await fetchPage({ auth, listId, limit: 1, offset: MAX_PAGES * PAGE_SIZE });
-  if (beyondLimit.length === 0) {
-    return contacts;
-  }
-  throw new Error(`Mailing list ${listId} has more than ${MAX_PAGES * PAGE_SIZE} contacts, which is more than the Updated Subscriber trigger can track (its snapshot must stay under the ${STORE_LIMIT_KB} KB trigger storage limit).`);
+  return dedupeByEmail(pages.flat().filter(isRecord));
 }
 
 function buildSnapshot({ listId, contacts }: { listId: string; contacts: Record<string, unknown>[] }): Snapshot {
@@ -68,6 +110,17 @@ function buildSnapshot({ listId, contacts }: { listId: string; contacts: Record<
     throw new Error(`Mailing list ${listId} has too many contacts (${serialized.length}) for the Updated Subscriber trigger: its change snapshot would exceed the ${STORE_LIMIT_KB} KB trigger storage limit. Use a smaller mailing list.`);
   }
   return hashed;
+}
+
+function keepMissingOnce({ previous, current }: { previous: Snapshot; current: Snapshot }): Snapshot {
+  const alreadyKept = new Set(previous.keptMissing ?? []);
+  const missing = Object.keys(previous.entries).filter((email) => current.entries[email] === undefined && !alreadyKept.has(email));
+  if (missing.length === 0 || missing.length > MAX_KEPT_MISSING || previous.mode !== current.mode) {
+    return current;
+  }
+  const kept = Object.fromEntries(missing.map((email) => [email, previous.entries[email]]));
+  const snapshot: Snapshot = { ...current, entries: { ...current.entries, ...kept }, keptMissing: missing };
+  return snapshotBytes(snapshot) <= MAX_SNAPSHOT_BYTES ? snapshot : current;
 }
 
 function snapshotBytes(snapshot: Snapshot): number {
@@ -128,6 +181,10 @@ function diffSnapshots({ previous, contacts, listId }: { previous: Snapshot; con
 
 const PAGE_SIZE = 100;
 const MAX_PAGES = 50;
+const PAGES_PER_BATCH = 5;
+const BATCH_INTERVAL_MS = 1000;
+const READ_BUDGET_MS = 45000;
+const MAX_KEPT_MISSING = 100;
 const HASH_LENGTH = 16;
 const STORE_LIMIT_KB = 512;
 const MAX_SNAPSHOT_BYTES = 400 * 1024;
@@ -216,14 +273,14 @@ export const updatedSubscriberTrigger = createTrigger({
       return [];
     }
     const changes = diffSnapshots({ previous, contacts, listId });
-    await context.store.put(SNAPSHOT_KEY, snapshot);
+    await context.store.put(SNAPSHOT_KEY, keepMissingOnce({ previous, current: snapshot }));
     return changes;
   },
 
   async test(context) {
     const listId = parseMailingListId(context.propsValue.mailingListId);
-    const contacts = await fetchAllContacts({ auth: context.auth.props, listId });
-    const recent = contacts.slice(0, 5).map((contact) => ({
+    const page = await fetchPage({ auth: context.auth.props, listId, limit: 5, offset: 0 });
+    const recent = page.filter(isRecord).map((contact) => ({
       id: `${String(contact['email'])}_test`,
       email: contact['email'],
       mailingListId: listId,
@@ -244,4 +301,10 @@ type Snapshot = {
   listId: string;
   mode: SnapshotMode;
   entries: Record<string, unknown>;
+  keptMissing?: string[];
+};
+
+type PageRequest = {
+  limit: number;
+  offset: number;
 };

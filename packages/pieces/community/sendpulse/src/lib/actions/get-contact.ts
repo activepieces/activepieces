@@ -2,6 +2,7 @@ import { HttpMethod } from '@activepieces/pieces-common';
 import { createAction, OutputSchema, Property } from '@activepieces/pieces-framework';
 import { isRecord, normalizeEmail, sendpulseApiCall, sendpulseErrorStatus } from '../common/client';
 import { sendpulseAuth } from '../common/auth';
+import { toContact } from '../common/contacts';
 
 function isNotFound(error: unknown): boolean {
   const status = sendpulseErrorStatus(error);
@@ -15,11 +16,7 @@ function isNotFound(error: unknown): boolean {
 function toMembership(item: Record<string, unknown>) {
   return {
     book_id: item['book_id'] ?? item['address_book_id'] ?? null,
-    email: item['email'] ?? null,
-    phone: item['phone'] ?? null,
-    status: item['status'] ?? null,
-    status_explain: item['status_explain'] ?? null,
-    variables: item['variables'] ?? {},
+    ...toContact(item),
   };
 }
 

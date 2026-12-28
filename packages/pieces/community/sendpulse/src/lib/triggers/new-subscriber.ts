@@ -1,7 +1,8 @@
 import { createTrigger, OutputSchema, TriggerStrategy } from '@activepieces/pieces-framework';
 import { sendpulseAuth } from '../common/auth';
-import { createWebhook, deleteWebhook, epochToIso, parseMailingListId, readWebhookEvents, readWebhookEmail } from '../common/client';
+import { epochToIso, parseMailingListId, readWebhookEvents, readWebhookEmail } from '../common/client';
 import { mailingListDropdown } from '../common/props';
+import { disableWebhook, enableWebhook } from '../common/webhooks';
 
 const WEBHOOK_ACTION = 'new_emails';
 
@@ -45,17 +46,11 @@ export const newSubscriberTrigger = createTrigger({
   outputSchema,
   async onEnable(context) {
     parseMailingListId(context.propsValue.mailingListId);
-    const webhookId = await createWebhook({ auth: context.auth.props, url: context.webhookUrl, action: WEBHOOK_ACTION });
-    await context.store.put('webhook_id', webhookId);
+    await enableWebhook({ auth: context.auth.props, store: context.store, url: context.webhookUrl, action: WEBHOOK_ACTION });
   },
 
   async onDisable(context) {
-    const webhookId = await context.store.get<string | number>('webhook_id');
-    if (webhookId !== null && webhookId !== undefined) {
-      await deleteWebhook({ auth: context.auth.props, webhookId: String(webhookId) });
-    }
-    await context.store.delete('webhook_id');
-    await context.store.delete('mailing_list_id');
+    await disableWebhook({ auth: context.auth.props, store: context.store });
   },
 
   async run(context) {

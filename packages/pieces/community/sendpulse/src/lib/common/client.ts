@@ -104,7 +104,18 @@ function toSendPulseError({ error, operation, method }: { error: unknown; operat
   });
 }
 
-async function requestAccessToken(auth: SendPulseAuthProps): Promise<CachedToken> {
+function timeoutUntil({ deadline }: { deadline: number | undefined }): number {
+  if (deadline === undefined) {
+    return REQUEST_TIMEOUT_MS;
+  }
+  const remaining = deadline - Date.now();
+  if (remaining <= 0) {
+    throw new Error('the time allowed for this read is used up');
+  }
+  return Math.min(REQUEST_TIMEOUT_MS, remaining);
+}
+
+async function requestAccessToken({ auth, deadline }: { auth: SendPulseAuthProps; deadline?: number }): Promise<CachedToken> {
   try {
     const response = await httpClient.sendRequest<HttpMessageBody>({
       method: HttpMethod.POST,
@@ -115,7 +126,7 @@ async function requestAccessToken(auth: SendPulseAuthProps): Promise<CachedToken
         client_id: auth.clientId.trim(),
         client_secret: auth.clientSecret.trim(),
       },
-      timeout: REQUEST_TIMEOUT_MS,
+      timeout: timeoutUntil({ deadline }),
       redactBodyInErrors: true,
     });
     const body: unknown = response.body;
@@ -135,7 +146,7 @@ async function requestAccessToken(auth: SendPulseAuthProps): Promise<CachedToken
   }
 }
 
-async function getAccessToken({ auth, useCache }: { auth: SendPulseAuthProps; useCache: boolean }): Promise<string> {
+async function getAccessToken({ auth, useCache, deadline }: { auth: SendPulseAuthProps; useCache: boolean; deadline?: number }): Promise<string> {
   const key = cacheKey(auth);
   if (useCache) {
     const cached = tokenCache.get(key);
@@ -143,7 +154,7 @@ async function getAccessToken({ auth, useCache }: { auth: SendPulseAuthProps; us
       return cached.token;
     }
   }
-  const fresh = await requestAccessToken(auth);
+  const fresh = await requestAccessToken({ auth, deadline });
   if (useCache) {
     if (tokenCache.size >= MAX_CACHED_TOKENS) {
       tokenCache.clear();
@@ -174,6 +185,7 @@ async function sendpulseApiCall<T extends HttpMessageBody>({
   auth,
   operation,
   skipTokenCache,
+  deadline,
 }: SendPulseApiCallParams): Promise<T> {
   const label = operation ?? `${method} request`;
   const useCache = skipTokenCache !== true;
@@ -188,11 +200,11 @@ async function sendpulseApiCall<T extends HttpMessageBody>({
       },
       queryParams: toQueryParams(query),
       body,
-      timeout: REQUEST_TIMEOUT_MS,
+      timeout: timeoutUntil({ deadline }),
     });
     return response.body;
   };
-  const token = await getAccessToken({ auth, useCache });
+  const token = await getAccessToken({ auth, useCache, deadline });
   try {
     return await send(token);
   } catch (error) {
@@ -201,7 +213,7 @@ async function sendpulseApiCall<T extends HttpMessageBody>({
     }
   }
   tokenCache.delete(cacheKey(auth));
-  const freshToken = await getAccessToken({ auth, useCache });
+  const freshToken = await getAccessToken({ auth, useCache, deadline });
   try {
     return await send(freshToken);
   } catch (error) {
@@ -332,6 +344,7 @@ export type SendPulseApiCallParams = {
   auth: SendPulseAuthProps;
   operation?: string;
   skipTokenCache?: boolean;
+  deadline?: number;
 };
 
 export {

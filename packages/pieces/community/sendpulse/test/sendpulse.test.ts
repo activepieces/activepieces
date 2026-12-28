@@ -74,8 +74,14 @@ function runTrigger({ method, propsValue, store, body, isRepublish }: { method: 
   return Reflect.apply(method, undefined, [context]);
 }
 
-beforeEach(() => clearSendPulseTokenCache());
-afterEach(() => vi.restoreAllMocks());
+beforeEach(() => {
+  clearSendPulseTokenCache();
+  vi.stubGlobal('setTimeout', (callback: () => void) => queueMicrotask(callback));
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 describe('token cache', () => {
   test('two connections in one process never share a token', async () => {
@@ -121,7 +127,7 @@ describe('update subscriber', () => {
     stubHttp({
       handler: (request) => tokenFor({ request }) ?? (request.url.endsWith('/phone') ? { status: 400, body: { message: 'Invalid phone' } } : { status: 200, body: { result: true } }),
     });
-    const error = await runAction({ action: updateSubscriberAction, propsValue: { mailingListId: 5, email: 'a@b.co', phone: 'x', variables: { name: 'N' } } }).catch((e: unknown) => e);
+    const error = await runAction({ action: updateSubscriberAction, propsValue: { mailingListId: 5, email: 'a@example.com', phone: 'x', variables: { name: 'N' } } }).catch((e: unknown) => e);
     const message = error instanceof Error ? error.message : '';
     expect(message).toContain('Invalid phone');
     expect(message).toContain('Already applied: variables');
@@ -129,7 +135,7 @@ describe('update subscriber', () => {
 
   test('accepts a mapped string mailing list id', async () => {
     const seen = stubHttp({ handler: (request) => tokenFor({ request }) ?? { status: 200, body: { result: true } } });
-    const result = await runAction({ action: updateSubscriberAction, propsValue: { mailingListId: ' 77 ', email: 'a@b.co', variables: { score: 3 } } });
+    const result = await runAction({ action: updateSubscriberAction, propsValue: { mailingListId: ' 77 ', email: 'a@example.com', variables: { score: 3 } } });
     expect(seen.some((request) => request.url.endsWith('/addressbooks/77/emails/variable'))).toBe(true);
     expect(result).toMatchObject({ success: true, variablesUpdated: ['score'] });
   });
@@ -138,16 +144,16 @@ describe('update subscriber', () => {
 describe('new actions', () => {
   test('get contact returns found false on 400 No such email', async () => {
     stubHttp({ handler: (request) => tokenFor({ request }) ?? { status: 400, body: { is_error: true, message: 'No such email' } } });
-    expect(await runAction({ action: getContactAction, propsValue: { email: 'x@y.co' } })).toEqual({ found: false, email: 'x@y.co', lists: [] });
+    expect(await runAction({ action: getContactAction, propsValue: { email: 'x@example.com' } })).toEqual({ found: false, email: 'x@example.com', lists: [] });
   });
 
   test('get contact returns found false on 404', async () => {
     stubHttp({ handler: (request) => tokenFor({ request }) ?? { status: 404, body: { message: 'Not found' } } });
-    expect(await runAction({ action: getContactAction, propsValue: { email: 'x@y.co' } })).toEqual({ found: false, email: 'x@y.co', lists: [] });
+    expect(await runAction({ action: getContactAction, propsValue: { email: 'x@example.com' } })).toEqual({ found: false, email: 'x@example.com', lists: [] });
   });
 
   test('list contacts sends limit/offset and reports has_more', async () => {
-    const seen = stubHttp({ handler: (request) => tokenFor({ request }) ?? { status: 200, body: [{ email: 'a@b.co', status: 0, variables: {} }, { email: 'c@d.co' }] } });
+    const seen = stubHttp({ handler: (request) => tokenFor({ request }) ?? { status: 200, body: [{ email: 'a@example.com', status: 0, variables: {} }, { email: 'c@example.com' }] } });
     const result = await runAction({ action: listMailingListContactsAction, propsValue: { mailingListId: 9, limit: 2, offset: 4 } });
     const call = seen.find((request) => request.url.endsWith('/addressbooks/9/emails'));
     expect(call?.queryParams).toEqual({ limit: '2', offset: '4' });
@@ -158,24 +164,24 @@ describe('new actions', () => {
 describe('webhook triggers', () => {
   test('new subscriber reads the email from variables when the payload has no top-level email', async () => {
     const events = [
-      { event: 'new_emails', book_id: 123456, email: '', timestamp: 1700000000, source: 'address book', variables: { phone: '', Name: 'Jane', email: 'wh@x.co' } },
+      { event: 'new_emails', book_id: 123456, email: '', timestamp: 1700000000, source: 'address book', variables: { phone: '', Name: 'Jane', email: 'wh@example.com' } },
     ];
     const result = await runTrigger({ method: newSubscriberTrigger.run, propsValue: { mailingListId: 123456 }, store: memoryStore(), body: events });
-    expect(result).toEqual([expect.objectContaining({ id: 'wh@x.co_1700000000', email: 'wh@x.co', mailingListId: '123456' })]);
+    expect(result).toEqual([expect.objectContaining({ id: 'wh@example.com_1700000000', email: 'wh@example.com', mailingListId: '123456' })]);
   });
 
   test('numeric list id matches the string book_id and filters other lists', async () => {
     const events = [
-      { event: 'new_emails', book_id: '123', email: 'in@x.co', timestamp: '1496827625', variables: [] },
-      { event: 'new_emails', book_id: '999', email: 'out@x.co', timestamp: '1496827625' },
+      { event: 'new_emails', book_id: '123', email: 'in@example.com', timestamp: '1496827625', variables: [] },
+      { event: 'new_emails', book_id: '999', email: 'out@example.com', timestamp: '1496827625' },
     ];
     const result = await runTrigger({ method: newSubscriberTrigger.run, propsValue: { mailingListId: 123 }, store: memoryStore(), body: events });
-    expect(result).toEqual([expect.objectContaining({ email: 'in@x.co', mailingListId: '123', addedAt: '2017-06-07T09:27:05.000Z' })]);
+    expect(result).toEqual([expect.objectContaining({ email: 'in@example.com', mailingListId: '123', addedAt: '2017-06-07T09:27:05.000Z' })]);
   });
 
   test('unsubscriber filters by list too', async () => {
-    const result = await runTrigger({ method: newUnsubscriberTrigger.run, propsValue: { mailingListId: 5 }, store: memoryStore(), body: { event: 'unsubscribe', book_id: '5', email: 'u@x.co', from_all: '1', timestamp: 'bad' } });
-    expect(result).toEqual([expect.objectContaining({ email: 'u@x.co', fromAll: true, unsubscribedAt: null })]);
+    const result = await runTrigger({ method: newUnsubscriberTrigger.run, propsValue: { mailingListId: 5 }, store: memoryStore(), body: { event: 'unsubscribe', book_id: '5', email: 'u@example.com', from_all: '1', timestamp: 'bad' } });
+    expect(result).toEqual([expect.objectContaining({ email: 'u@example.com', fromAll: true, unsubscribedAt: null })]);
   });
 
   test('onEnable throws when the create response has no webhook id', async () => {
@@ -194,7 +200,7 @@ describe('webhook triggers', () => {
 describe('updated subscriber polling', () => {
   test('pages past 100 contacts and emits only changed contacts', async () => {
     const page = ({ offset, version }: { offset: number; version: number }) =>
-      Array.from({ length: offset === 0 ? 100 : 30 }, (_, i) => ({ email: `u${offset + i}@x.co`, variables: { v: offset + i === 120 ? version : 0 } }));
+      Array.from({ length: offset === 0 ? 100 : 30 }, (_, i) => ({ email: `u${offset + i}@example.com`, variables: { v: offset + i === 120 ? version : 0 } }));
     let version = 1;
     const seen = stubHttp({
       handler: (request) => tokenFor({ request }) ?? { status: 200, body: page({ offset: Number(request.queryParams?.['offset']), version }) },
@@ -204,12 +210,12 @@ describe('updated subscriber polling', () => {
     expect(await runTrigger({ method: updatedSubscriberTrigger.run, propsValue: { mailingListId: 3 }, store })).toEqual([]);
     version = 2;
     const changes = await runTrigger({ method: updatedSubscriberTrigger.run, propsValue: { mailingListId: 3 }, store });
-    expect(changes).toEqual([expect.objectContaining({ email: 'u120@x.co', changes: { variables: { from: { v: 1 }, to: { v: 2 } } } })]);
+    expect(changes).toEqual([expect.objectContaining({ email: 'u120@example.com', changes: { variables: { from: { v: 1 }, to: { v: 2 } } } })]);
     expect(seen.some((request) => request.queryParams?.['offset'] === '100')).toBe(true);
   });
 
   test('a failed poll throws and keeps the previous snapshot', async () => {
-    stubHttp({ handler: (request) => tokenFor({ request }) ?? { status: 200, body: [{ email: 'a@x.co' }] } });
+    stubHttp({ handler: (request) => tokenFor({ request }) ?? { status: 200, body: [{ email: 'a@example.com' }] } });
     const store = memoryStore();
     await runTrigger({ method: updatedSubscriberTrigger.onEnable, propsValue: { mailingListId: 3 }, store });
     const before = JSON.stringify(store.data.get('subscribers_snapshot'));
@@ -250,12 +256,12 @@ describe('qa edge cases', () => {
       }
       throw new Error('socket hang up');
     });
-    await expect(runAction({ action: addSubscriberAction, propsValue: { mailingListId: 3, email: 'a@b.co' } })).rejects.toThrow(/network error or timeout \(socket hang up\)\. The change may still have been applied/);
+    await expect(runAction({ action: addSubscriberAction, propsValue: { mailingListId: 3, email: 'a@example.com' } })).rejects.toThrow(/network error or timeout \(socket hang up\)\. The change may still have been applied/);
   });
 
   test('get contact rethrows non-not-found errors such as 401', async () => {
     stubHttp({ handler: (request) => tokenFor({ request }) ?? { status: 401, body: { error_description: 'bad token' } } });
-    await expect(runAction({ action: getContactAction, propsValue: { email: 'x@y.co' } })).rejects.toThrow('HTTP 401): bad token');
+    await expect(runAction({ action: getContactAction, propsValue: { email: 'x@example.com' } })).rejects.toThrow('HTTP 401): bad token');
   });
 });
 
@@ -302,7 +308,7 @@ describe('bug hunt fixes', () => {
 
   test('A to B and B to A changes get distinct event ids', async () => {
     let value = 'A';
-    stubHttp({ handler: (request) => tokenFor({ request }) ?? { status: 200, body: [{ email: 'a@x.co', variables: { v: value } }] } });
+    stubHttp({ handler: (request) => tokenFor({ request }) ?? { status: 200, body: [{ email: 'a@example.com', variables: { v: value } }] } });
     const store = memoryStore();
     await runTrigger({ method: updatedSubscriberTrigger.onEnable, propsValue: { mailingListId: 3 }, store });
     const ids: unknown[] = [];

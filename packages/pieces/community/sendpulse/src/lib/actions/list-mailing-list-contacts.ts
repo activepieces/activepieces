@@ -2,17 +2,8 @@ import { HttpMethod } from '@activepieces/pieces-common';
 import { createAction, OutputSchema, Property } from '@activepieces/pieces-framework';
 import { isRecord, parseMailingListId, sendpulseApiCall } from '../common/client';
 import { sendpulseAuth } from '../common/auth';
+import { toContact } from '../common/contacts';
 import { mailingListDropdown, readPaging } from '../common/props';
-
-function toContact(item: Record<string, unknown>) {
-  return {
-    email: item['email'] ?? null,
-    phone: item['phone'] === null || item['phone'] === undefined ? null : String(item['phone']),
-    status: item['status'] ?? null,
-    status_explain: item['status_explain'] ?? null,
-    variables: item['variables'] ?? {},
-  };
-}
 
 const outputSchema: OutputSchema = {
   fields: [
