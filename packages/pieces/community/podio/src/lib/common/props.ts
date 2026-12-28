@@ -5,7 +5,7 @@ import { podioApi } from './api';
 import { podioClient } from './client';
 import type { PodioApp, PodioAppField, PodioFile, PodioOrg, PodioSpace, PodioStatusData, PodioStream, PodioStreamObject, PodioTask } from './types';
 
-function orgId<R extends boolean>({ required, displayName = 'Organization', description = 'Select a Podio organization' }: PropParams<R>) {
+function orgId<R extends boolean>({ required, displayName = 'Organization', description }: PropParams<R>) {
   return Property.Dropdown({
     auth: podioAuth,
     displayName,
@@ -14,7 +14,7 @@ function orgId<R extends boolean>({ required, displayName = 'Organization', desc
     refreshers: [],
     options: async ({ auth }) => {
       if (!auth) {
-        return disabledOptions({ placeholder: 'Connect your Podio account first' });
+        return disabledOptions({ placeholder: 'Connect Podio first' });
       }
 
       try {
@@ -38,13 +38,13 @@ function orgId<R extends boolean>({ required, displayName = 'Organization', desc
           })),
         };
       } catch (error) {
-        return disabledOptions({ placeholder: 'Failed to load organizations. Check your connection.' });
+        return disabledOptions({ placeholder: 'Could not load organizations' });
       }
     },
   });
 }
 
-function spaceId<R extends boolean>({ required, displayName = 'Space', description = 'Select a Podio workspace' }: PropParams<R>) {
+function spaceId<R extends boolean>({ required, displayName = 'Workspace', description }: PropParams<R>) {
   return Property.Dropdown({
     auth: podioAuth,
     displayName,
@@ -53,7 +53,7 @@ function spaceId<R extends boolean>({ required, displayName = 'Space', descripti
     refreshers: ['orgId'],
     options: async ({ auth, orgId }) => {
       if (!auth) {
-        return disabledOptions({ placeholder: 'Connect your Podio account first' });
+        return disabledOptions({ placeholder: 'Connect Podio first' });
       }
 
       if (!orgId) {
@@ -70,7 +70,7 @@ function spaceId<R extends boolean>({ required, displayName = 'Space', descripti
         if (!spaces || spaces.length === 0) {
           return {
             options: [],
-            placeholder: 'No spaces found in this organization',
+            placeholder: 'No workspaces found',
           };
         }
 
@@ -81,13 +81,13 @@ function spaceId<R extends boolean>({ required, displayName = 'Space', descripti
           })),
         };
       } catch (error) {
-        return disabledOptions({ placeholder: 'Failed to load spaces. Check your connection.' });
+        return disabledOptions({ placeholder: 'Could not load workspaces' });
       }
     },
   });
 }
 
-function appId<R extends boolean>({ required, displayName = 'App', description = 'Select a Podio app' }: PropParams<R>) {
+function appId<R extends boolean>({ required, displayName = 'App', description }: PropParams<R>) {
   return Property.Dropdown({
     auth: podioAuth,
     displayName,
@@ -96,7 +96,7 @@ function appId<R extends boolean>({ required, displayName = 'App', description =
     refreshers: ['spaceId'],
     options: async ({ auth, spaceId }) => {
       if (!auth) {
-        return disabledOptions({ placeholder: 'Connect your Podio account first' });
+        return disabledOptions({ placeholder: 'Connect Podio first' });
       }
 
       try {
@@ -114,7 +114,7 @@ function appId<R extends boolean>({ required, displayName = 'App', description =
         if (!apps || apps.length === 0) {
           return {
             options: [],
-            placeholder: spaceId ? 'No apps found in this space' : 'No apps found',
+            placeholder: spaceId ? 'No apps in this workspace' : 'No apps found',
           };
         }
 
@@ -125,13 +125,13 @@ function appId<R extends boolean>({ required, displayName = 'App', description =
           })),
         };
       } catch (error) {
-        return disabledOptions({ placeholder: 'Failed to load apps. Check your connection.' });
+        return disabledOptions({ placeholder: 'Could not load apps' });
       }
     },
   });
 }
 
-function itemId<R extends boolean>({ required, displayName = 'Item', description = 'Select a Podio item' }: PropParams<R>) {
+function itemId<R extends boolean>({ required, displayName = 'Item', description = 'Shows up to 50 items. For another one, map its item ID.' }: PropParams<R>) {
   return Property.Dropdown({
     auth: podioAuth,
     displayName,
@@ -140,7 +140,7 @@ function itemId<R extends boolean>({ required, displayName = 'Item', description
     refreshers: ['appId'],
     options: async ({ auth, appId }) => {
       if (!auth || !appId) {
-        return disabledOptions({ placeholder: !auth ? 'Connect your Podio account first' : 'Select an app first' });
+        return disabledOptions({ placeholder: !auth ? 'Connect Podio first' : 'Select an app first' });
       }
 
       try {
@@ -160,13 +160,13 @@ function itemId<R extends boolean>({ required, displayName = 'Item', description
           })),
         };
       } catch (error) {
-        return disabledOptions({ placeholder: 'Failed to load items. Check your permissions.' });
+        return disabledOptions({ placeholder: 'Could not load items' });
       }
     },
   });
 }
 
-function refType<R extends boolean>({ required, displayName = 'Reference Type', description = 'The type of object to reference' }: PropParams<R>) {
+function refType<R extends boolean>({ required, displayName = 'Attach To', description }: PropParams<R>) {
   return Property.Dropdown({
     auth: podioAuth,
     displayName,
@@ -178,16 +178,16 @@ function refType<R extends boolean>({ required, displayName = 'Reference Type', 
         options: [
           { label: 'Item', value: 'item' },
           { label: 'Task', value: 'task' },
-          { label: 'Status', value: 'status' },
+          { label: 'Status Update', value: 'status' },
           { label: 'App', value: 'app' },
-          { label: 'Space', value: 'space' },
+          { label: 'Workspace', value: 'space' },
         ],
       };
     },
   });
 }
 
-function refId<R extends boolean>({ required, displayName = 'Reference Object', description = 'Select the specific object to reference' }: PropParams<R>) {
+function refId<R extends boolean>({ required, displayName = 'Object', description = 'Up to 30 items, tasks or statuses. For another one, map its ID.' }: PropParams<R>) {
   return Property.Dropdown({
     auth: podioAuth,
     displayName,
@@ -196,7 +196,7 @@ function refId<R extends boolean>({ required, displayName = 'Reference Object', 
     refreshers: ['refType', 'appId', 'spaceId', 'orgId'],
     options: async ({ auth, refType, appId, spaceId, orgId }) => {
       if (!auth || !refType) {
-        return disabledOptions({ placeholder: !auth ? 'Connect your Podio account first' : 'Select a reference type first' });
+        return disabledOptions({ placeholder: !auth ? 'Connect Podio first' : 'Choose what to attach to first' });
       }
 
       try {
@@ -205,7 +205,7 @@ function refId<R extends boolean>({ required, displayName = 'Reference Object', 
         switch (refType) {
           case 'item': {
             if (!appId) {
-              return disabledOptions({ placeholder: 'Select an app first to load items' });
+              return disabledOptions({ placeholder: 'Select an app first' });
             }
             const itemResponse = await podioApi.filterItems({ auth, appId, body: { limit: 30 } });
             return {
@@ -217,17 +217,26 @@ function refId<R extends boolean>({ required, displayName = 'Reference Object', 
           }
 
           case 'task': {
+            const taskQuery: Record<string, string> = { limit: '30' };
+
             if (spaceId) {
-              endpoint = `/task/space/${spaceId}/`;
+              taskQuery['space'] = String(spaceId);
             } else {
-              endpoint = '/task/';
+              const userInfo = await podioApi.getUserStatus({ auth });
+              const userId = userInfo?.user?.user_id;
+
+              if (!userId) {
+                return disabledOptions({ placeholder: 'Could not load tasks' });
+              }
+
+              taskQuery['responsible'] = String(userId);
             }
 
             const taskResponse = await podioClient.request<PodioTask[]>({
               auth,
               method: HttpMethod.GET,
-              path: endpoint,
-              query: { limit: '30' },
+              path: '/task/',
+              query: taskQuery,
             });
 
             return {
@@ -240,7 +249,7 @@ function refId<R extends boolean>({ required, displayName = 'Reference Object', 
 
           case 'status':
             if (!spaceId) {
-              return disabledOptions({ placeholder: 'Select a space first to load status updates' });
+              return disabledOptions({ placeholder: 'Select a workspace first' });
             }
 
             try {
@@ -268,12 +277,12 @@ function refId<R extends boolean>({ required, displayName = 'Reference Object', 
 
               return {
                 options: [],
-                placeholder: 'No status updates found in this space',
+                placeholder: 'No status updates found',
               };
             } catch (error) {
               return {
                 options: [],
-                placeholder: 'Enter status ID manually (could not load status updates)',
+                placeholder: 'Could not load status updates',
               };
             }
 
@@ -300,13 +309,13 @@ function refId<R extends boolean>({ required, displayName = 'Reference Object', 
             } catch (error) {
               return {
                 options: [],
-                placeholder: spaceId ? 'No apps found in this space' : 'Failed to load apps',
+                placeholder: 'Could not load apps',
               };
             }
 
           case 'space': {
             if (!orgId) {
-              return disabledOptions({ placeholder: 'Select an organization first to load spaces' });
+              return disabledOptions({ placeholder: 'Select an organization first' });
             }
 
             const spaceResponse = await podioClient.request<PodioSpace[]>({
@@ -323,6 +332,9 @@ function refId<R extends boolean>({ required, displayName = 'Reference Object', 
             };
           }
 
+          case 'comment':
+            return disabledOptions({ placeholder: 'Map a comment ID instead' });
+
           default:
             return {
               options: [],
@@ -330,13 +342,13 @@ function refId<R extends boolean>({ required, displayName = 'Reference Object', 
             };
         }
       } catch (error) {
-        return disabledOptions({ placeholder: `Failed to load ${refType}s. Check your permissions.` });
+        return disabledOptions({ placeholder: `Could not load ${REF_TYPE_PLURALS[String(refType)] ?? 'objects'}` });
       }
     },
   });
 }
 
-function fileId<R extends boolean>({ required, displayName = 'File', description = 'Select a file from the space' }: PropParams<R>) {
+function fileId<R extends boolean>({ required, displayName = 'File', description = 'Shows the 50 newest files. For another one, map its ID.' }: PropParams<R>) {
   return Property.Dropdown({
     auth: podioAuth,
     displayName,
@@ -345,11 +357,11 @@ function fileId<R extends boolean>({ required, displayName = 'File', description
     refreshers: ['spaceId'],
     options: async ({ auth, spaceId }) => {
       if (!auth) {
-        return disabledOptions({ placeholder: 'Connect your Podio account first' });
+        return disabledOptions({ placeholder: 'Connect Podio first' });
       }
 
       if (!spaceId) {
-        return disabledOptions({ placeholder: 'Select a space first to load files' });
+        return disabledOptions({ placeholder: 'Select a workspace first' });
       }
 
       try {
@@ -367,7 +379,7 @@ function fileId<R extends boolean>({ required, displayName = 'File', description
         if (!files || files.length === 0) {
           return {
             options: [],
-            placeholder: 'No files found in this space',
+            placeholder: 'No files in this workspace',
           };
         }
 
@@ -400,13 +412,13 @@ function fileId<R extends boolean>({ required, displayName = 'File', description
           }),
         };
       } catch (error) {
-        return disabledOptions({ placeholder: 'Failed to load files. Check your connection.' });
+        return disabledOptions({ placeholder: 'Could not load files' });
       }
     },
   });
 }
 
-function taskId<R extends boolean>({ required, displayName = 'Task', description = 'Select a Podio task' }: PropParams<R>) {
+function taskId<R extends boolean>({ required, displayName = 'Task', description = 'Shows up to 100 tasks assigned to you. For another one, map its ID.' }: PropParams<R>) {
   return Property.Dropdown({
     auth: podioAuth,
     displayName,
@@ -415,7 +427,7 @@ function taskId<R extends boolean>({ required, displayName = 'Task', description
     refreshers: [],
     options: async ({ auth }) => {
       if (!auth) {
-        return disabledOptions({ placeholder: 'Connect your Podio account first' });
+        return disabledOptions({ placeholder: 'Connect Podio first' });
       }
 
       try {
@@ -424,7 +436,7 @@ function taskId<R extends boolean>({ required, displayName = 'Task', description
         const userId = userInfo?.user?.user_id;
 
         if (!userId) {
-          return disabledOptions({ placeholder: 'Could not determine user ID for task filtering' });
+          return disabledOptions({ placeholder: 'Could not load tasks' });
         }
 
         const tasks = await podioClient.request<PodioTask[]>({
@@ -474,13 +486,13 @@ function taskId<R extends boolean>({ required, displayName = 'Task', description
           }),
         };
       } catch (error) {
-        return disabledOptions({ placeholder: 'Failed to load tasks. Check your connection.' });
+        return disabledOptions({ placeholder: 'Could not load tasks' });
       }
     },
   });
 }
 
-function commentObjectId<R extends boolean>({ required, displayName = 'Object', description = 'Select the specific object to comment on' }: PropParams<R>) {
+function commentObjectId<R extends boolean>({ required, displayName = 'Object', description = 'Up to 30 items, or 30 tasks assigned to you. For another, map its ID.' }: PropParams<R>) {
   return Property.Dropdown({
     auth: podioAuth,
     displayName,
@@ -489,14 +501,14 @@ function commentObjectId<R extends boolean>({ required, displayName = 'Object', 
     refreshers: ['type', 'appId', 'spaceId'],
     options: async ({ auth, type, appId, spaceId }) => {
       if (!auth || !type) {
-        return disabledOptions({ placeholder: !auth ? 'Connect your Podio account first' : 'Select an object type first' });
+        return disabledOptions({ placeholder: !auth ? 'Connect Podio first' : 'Choose Item or Task first' });
       }
 
       try {
         switch (type) {
           case 'item': {
             if (!appId) {
-              return disabledOptions({ placeholder: 'Select an app first to load items' });
+              return disabledOptions({ placeholder: 'Select an app first' });
             }
             const itemResponse = await podioApi.filterItems({ auth, appId, body: { limit: 30 } });
             return {
@@ -512,7 +524,7 @@ function commentObjectId<R extends boolean>({ required, displayName = 'Object', 
             const userId = userInfo?.user?.user_id;
 
             if (!userId) {
-              return disabledOptions({ placeholder: 'Could not determine user ID for task filtering' });
+              return disabledOptions({ placeholder: 'Could not load tasks' });
             }
 
             const taskQueryParams: Record<string, string> = {
@@ -551,17 +563,17 @@ function commentObjectId<R extends boolean>({ required, displayName = 'Object', 
           default:
             return {
               options: [],
-              placeholder: 'Please select Item or Task',
+              placeholder: 'Choose Item or Task first',
             };
         }
       } catch (error) {
-        return disabledOptions({ placeholder: `Failed to load ${type}s. Check your permissions.` });
+        return disabledOptions({ placeholder: `Could not load ${type}s` });
       }
     },
   });
 }
 
-function itemFields<R extends boolean>({ required, displayName = 'App Fields', description = 'Configure values for the fields in the selected app' }: PropParams<R>) {
+function itemFields<R extends boolean>({ required, displayName = 'App Fields', description }: PropParams<R>) {
   return Property.DynamicProperties({
     auth: podioAuth,
     displayName,
@@ -589,7 +601,7 @@ function itemFields<R extends boolean>({ required, displayName = 'App Fields', d
   });
 }
 
-function itemUpdateFields<R extends boolean>({ required, displayName = 'App Fields', description = 'Configure values for the fields you want to update in the selected app' }: PropParams<R>) {
+function itemUpdateFields<R extends boolean>({ required, displayName = 'App Fields', description }: PropParams<R>) {
   return Property.DynamicProperties({
     auth: podioAuth,
     displayName,
@@ -617,21 +629,23 @@ function itemUpdateFields<R extends boolean>({ required, displayName = 'App Fiel
   });
 }
 
-function silent<R extends boolean>({ required, displayName = 'Silent Mode', description = 'If true, notifications will not be triggered and the object will not appear in activity streams' }: PropParams<R>) {
+function silent<R extends boolean>({ required, displayName = 'Silent Mode', description = 'No notifications, and nothing in the activity stream.', advanced }: PropParams<R>) {
   return Property.Checkbox({
     displayName,
     description,
     required,
     defaultValue: false,
+    advanced,
   });
 }
 
-function hook<R extends boolean>({ required, displayName = 'Execute Hooks', description = 'If false, webhooks and integrations will not be triggered for this operation' }: PropParams<R>) {
+function hook<R extends boolean>({ required, displayName = 'Run Webhooks', description = 'Turn off to skip webhooks for this change.', advanced }: PropParams<R>) {
   return Property.Checkbox({
     displayName,
     description,
     required,
     defaultValue: true,
+    advanced,
   });
 }
 
@@ -647,58 +661,37 @@ function buildFieldProps({ fields, forUpdate }: { fields: PodioAppField[]; forUp
 
       const baseProps = {
         displayName: fieldConfig.label,
-        description: fieldConfig.description || `${forUpdate ? 'Update' : 'Enter'} value for ${fieldConfig.label}`,
+        description: fieldDescription({ description: fieldConfig.description, hint: FIELD_HINTS[fieldType] }),
         required: isRequired,
       };
 
       switch (fieldType) {
         case 'text':
-          fieldProperties[fieldKey] = Property.LongText({
-            ...baseProps,
-            description: `${baseProps.description}. Supports plain text, markdown, or HTML.`,
-          });
+          fieldProperties[fieldKey] = Property.LongText(baseProps);
           break;
 
         case 'number':
-          fieldProperties[fieldKey] = Property.Number({
-            ...baseProps,
-            description: `${baseProps.description}. Enter a numeric value.`,
-          });
+          fieldProperties[fieldKey] = Property.Number(baseProps);
           break;
 
         case 'money':
-          fieldProperties[fieldKey] = Property.Object({
-            ...baseProps,
-            description: `${baseProps.description}. Format: {"value": "amount", "currency": "USD"}`,
-          });
+          fieldProperties[fieldKey] = Property.Object(baseProps);
           break;
 
         case 'date':
-          fieldProperties[fieldKey] = Property.Object({
-            ...baseProps,
-            description: `${baseProps.description}. Format: {"start_date": "YYYY-MM-DD", "start_time": "HH:MM:SS", "end_date": "YYYY-MM-DD", "end_time": "HH:MM:SS"}`,
-          });
+          fieldProperties[fieldKey] = Property.Object(baseProps);
           break;
 
         case 'contact':
-          fieldProperties[fieldKey] = Property.Number({
-            ...baseProps,
-            description: `${baseProps.description}. Enter the Podio profile ID of the contact.`,
-          });
+          fieldProperties[fieldKey] = Property.Number(baseProps);
           break;
 
         case 'member':
-          fieldProperties[fieldKey] = Property.Number({
-            ...baseProps,
-            description: `${baseProps.description}. Enter the Podio user ID of the member.`,
-          });
+          fieldProperties[fieldKey] = Property.Number(baseProps);
           break;
 
         case 'app':
-          fieldProperties[fieldKey] = Property.Number({
-            ...baseProps,
-            description: `${baseProps.description}. Enter the ID of the item from the linked app.`,
-          });
+          fieldProperties[fieldKey] = Property.Number(baseProps);
           break;
 
         case 'category':
@@ -722,53 +715,35 @@ function buildFieldProps({ fields, forUpdate }: { fields: PodioAppField[]; forUp
           } else {
             fieldProperties[fieldKey] = Property.Number({
               ...baseProps,
-              description: `${baseProps.description}. Enter the ${fieldType} option ID manually.`,
+              description: fieldDescription({ description: fieldConfig.description, hint: 'The option ID.' }),
             });
           }
           break;
         }
 
         case 'email':
-          fieldProperties[fieldKey] = Property.Object({
-            ...baseProps,
-            description: `${baseProps.description}. Format: {"value": "email@example.com", "type": "work|home|other"}`,
-          });
+          fieldProperties[fieldKey] = Property.Object(baseProps);
           break;
 
         case 'phone':
-          fieldProperties[fieldKey] = Property.Object({
-            ...baseProps,
-            description: `${baseProps.description}. Format: {"value": "phone_number", "type": "mobile|work|home|main|work_fax|private_fax|other"}`,
-          });
+          fieldProperties[fieldKey] = Property.Object(baseProps);
           break;
 
         case 'location':
-          fieldProperties[fieldKey] = Property.ShortText({
-            ...baseProps,
-            description: `${baseProps.description}. Enter a location (address, coordinates, etc.)`,
-          });
+          fieldProperties[fieldKey] = Property.ShortText(baseProps);
           break;
 
         case 'image':
         case 'file':
-          fieldProperties[fieldKey] = Property.Number({
-            ...baseProps,
-            description: `${baseProps.description}. Enter the file ID of the uploaded ${fieldType}.`,
-          });
+          fieldProperties[fieldKey] = Property.Number(baseProps);
           break;
 
         case 'progress':
-          fieldProperties[fieldKey] = Property.Number({
-            ...baseProps,
-            description: `${baseProps.description}. Enter a value between 0 and 100.`,
-          });
+          fieldProperties[fieldKey] = Property.Number(baseProps);
           break;
 
         default:
-          fieldProperties[fieldKey] = Property.ShortText({
-            ...baseProps,
-            description: `${baseProps.description}. Field type: ${fieldType}`,
-          });
+          fieldProperties[fieldKey] = Property.ShortText(baseProps);
       }
     } catch (fieldError) {
       const fieldKey = `field_${field.field_id}`;
@@ -781,6 +756,14 @@ function buildFieldProps({ fields, forUpdate }: { fields: PodioAppField[]; forUp
   }
 
   return fieldProperties;
+}
+
+function fieldDescription({ description, hint }: { description: string | undefined; hint: string | undefined }): string | undefined {
+  if (!description || !hint) {
+    return description || hint || undefined;
+  }
+  const text = description.trimEnd();
+  return `${text}${/[.!?]$/.test(text) ? '' : '.'} ${hint}`;
 }
 
 function appLabel({ app }: { app: PodioApp }): string {
@@ -815,4 +798,28 @@ const FILE_TYPE_ICONS: Record<string, string> = {
   'application': '📁'
 };
 
-export type PropParams<R extends boolean> = { required: R; displayName?: string; description?: string };
+const REF_TYPE_PLURALS: Record<string, string> = {
+  'item': 'items',
+  'task': 'tasks',
+  'status': 'status updates',
+  'app': 'apps',
+  'space': 'workspaces'
+};
+
+const FIELD_HINTS: Record<string, string> = {
+  'text': 'Plain text, Markdown or HTML.',
+  'money': 'Keys: value and currency. Empty currency: USD.',
+  'date': 'Keys: start_date (YYYY-MM-DD), start_time (HH:MM:SS), end_date, end_time.',
+  'contact': 'The contact\'s profile ID.',
+  'member': 'The member\'s user ID.',
+  'app': 'ID of an item in the linked app.',
+  'email': 'Keys: value and type (work, home or other).',
+  'phone': 'Keys: value and type (mobile, work, home, main or other).',
+  'location': 'An address.',
+  'image': 'ID of an uploaded file.',
+  'file': 'ID of an uploaded file.',
+  'progress': 'From 0 to 100.',
+  'embed': 'The ID of a link already added to Podio.'
+};
+
+export type PropParams<R extends boolean> = { required: R; displayName?: string; description?: string; advanced?: boolean };
