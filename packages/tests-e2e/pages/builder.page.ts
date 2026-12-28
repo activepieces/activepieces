@@ -148,6 +148,9 @@ export class BuilderPage extends BasePage {
 
   async setTextInput({ name, value }: { name: string; value: string }) {
     await this.replaceText({ field: this.sidebar().getByRole('textbox', { name, exact: true }), text: value });
+    if (value.startsWith('/')) {
+      await this.closeFunctionList();
+    }
   }
 
   async waitForPropsThatMention(text: string): Promise<void> {
@@ -269,6 +272,13 @@ export class BuilderPage extends BasePage {
     await this.page.keyboard.press('ControlOrMeta+a');
     await this.page.keyboard.insertText(text);
     await this.waitForSaveOfLastEdit();
+  }
+
+  private async closeFunctionList() {
+    const firstFunction = this.page.getByRole('option').first();
+    await firstFunction.waitFor();
+    await this.page.keyboard.press('Escape');
+    await firstFunction.waitFor({ state: 'hidden' });
   }
 
   private async waitForSaveOfLastEdit() {
