@@ -35,6 +35,7 @@ import {
   RoleSelector,
   projectMembersMutations,
 } from '@/features/members';
+import { roleCopy } from '@/features/members/lib/role-copy';
 import { projectRoleQueries } from '@/features/platform-admin';
 import { projectCollectionUtils } from '@/features/projects';
 import { useAuthorization } from '@/hooks/authorization-hooks';
@@ -145,7 +146,7 @@ const MemberSheet = ({
         <DrawerTitle className="truncate">{personOf(row).name}</DrawerTitle>
         <DrawerDescription>{personOf(row).email}</DrawerDescription>
       </div>
-      <div className="flex flex-col px-2 pb-[max(16px,env(safe-area-inset-bottom))]">
+      <div className="flex min-h-0 flex-col overflow-y-auto px-2 pb-[max(16px,env(safe-area-inset-bottom))]">
         {roleChange.canChange && roleChange.rolesLoading && (
           <div className="flex h-12 items-center justify-center">
             <LoadingSpinner className="size-5" />
@@ -156,7 +157,7 @@ const MemberSheet = ({
             <Button
               key={role.id}
               variant="ghost"
-              className="h-12 justify-between px-3 text-base font-normal has-[>svg]:px-3"
+              className="h-auto min-h-15 shrink-0 justify-between gap-3 px-3 py-2 text-left font-normal whitespace-normal has-[>svg]:px-3"
               disabled={roleChange.isPending}
               onClick={() => {
                 if (role.name !== roleNameOf(row)) {
@@ -165,14 +166,22 @@ const MemberSheet = ({
                 onClose();
               }}
             >
-              {role.name}
+              <span className="flex min-w-0 flex-col">
+                <span className="text-base leading-6">{role.name}</span>
+                <span className="text-[13px] leading-[18px] text-gray-11">
+                  {roleCopy.projectRoleSummary({
+                    name: role.name,
+                    permissions: role.permissions,
+                  })}
+                </span>
+              </span>
               {role.name === roleNameOf(row) && <Check className="size-4" />}
             </Button>
           ))}
         {canRemove && (
           <Button
             variant="ghost"
-            className="h-12 justify-start gap-3 px-3 text-base font-normal has-[>svg]:px-3"
+            className="h-12 shrink-0 justify-start gap-3 px-3 text-base font-normal has-[>svg]:px-3"
             onClick={onRemove}
           >
             <Trash2 className="size-4 text-gray-11" />
