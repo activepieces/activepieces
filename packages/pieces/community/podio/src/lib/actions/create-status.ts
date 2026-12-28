@@ -2,6 +2,7 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod, QueryParams } from '@activepieces/pieces-common';
 import { podioClient } from '../common/client';
 import { podioProps } from '../common/props';
+import { podioUtils } from '../common/utils';
 import { podioAuth } from '../auth';
 import { createStatusOutputSchema } from '../output-schemas';
 
@@ -11,46 +12,54 @@ export const createStatusAction = createAction({
   outputSchema: createStatusOutputSchema,
   classification: 'WRITE',
   displayName: 'Create Status Update',
-  description: 'Add a status to an item or workspace stream.',
+  description: 'Post a status update to a workspace.',
   audience: 'human',
   aiMetadata: { description: 'Posts a status update to a Podio workspace (space) stream, optionally with file/embed attachments or an attached poll. Use to share an announcement or post to a space feed; requires the space id and a status message. Not idempotent — each call posts a new status update.', idempotent: false },
+  propertyGroups: [
+    { key: 'where', display: 'section', label: 'Where to post', icon: 'users', props: ['orgId', 'spaceId'] },
+    { key: 'status', display: 'section', label: 'Status update', icon: 'text', props: ['value', 'fileIds', 'embedUrl'] },
+  ],
   props: {
     orgId: podioProps.orgId({ required: true }),
     spaceId: podioProps.spaceId({ required: true }),
 
     value: Property.LongText({
       displayName: 'Status Message',
-      description: 'What would you like to share?',
       required: true,
     }),
 
     fileIds: Property.Array({
       displayName: 'Attach Files',
-      description: 'File IDs to attach to this status update (enter file IDs from the space)',
-      required: false,
-    }),
-    embedId: Property.Number({
-      displayName: 'Embed ID',
-      description: 'ID of a previously created embedded link',
+      description: 'IDs of files already uploaded to Podio.',
       required: false,
     }),
     embedUrl: Property.ShortText({
-      displayName: 'Embed URL',
-      description: 'URL to embed in the status update',
+      displayName: 'Link',
+      description: 'A web page to attach.',
+      placeholder: 'https://example.com',
       required: false,
     }),
 
     question: Property.Object({
-      displayName: 'Add Poll',
-      description: 'Create a poll with your status. Format: {"text": "Question?", "options": ["Option 1", "Option 2"]}',
+      displayName: 'Poll',
+      description: 'Keys: text (the question) and options, such as ["Yes", "No"].',
       required: false,
+      advanced: true,
+    }),
+
+    embedId: Property.Number({
+      displayName: 'Link ID',
+      description: 'ID of a link already added to Podio. Use this or Link.',
+      required: false,
+      advanced: true,
     }),
 
     alertInvite: Property.Checkbox({
       displayName: 'Auto-Invite Mentioned Users',
-      description: 'Automatically invite mentioned users to the workspace if they lack access',
+      description: 'Invites mentioned people who are not in the workspace yet.',
       required: false,
       defaultValue: false,
+      advanced: true,
     }),
   },
   async run(context) {
@@ -65,7 +74,7 @@ export const createStatusAction = createAction({
     } = context.propsValue;
 
     if (!spaceId) {
-      throw new Error('Space selection is required. Please select a workspace to post your status to.');
+      throw new Error('Workspace selection is required. Please select a workspace to post your status to.');
     }
 
     if (!value || typeof value !== 'string' || value.trim().length === 0) {
@@ -73,18 +82,22 @@ export const createStatusAction = createAction({
     }
 
     if (fileIds && !Array.isArray(fileIds)) {
-      throw new Error('File IDs must be provided as an array.');
+      throw new Error('Attach Files must be provided as an array.');
     }
 
     if (embedId && typeof embedId !== 'number') {
-      throw new Error('Embed ID must be a number.');
+      throw new Error('Link ID must be a number.');
     }
 
-    if (question && typeof question === 'object' && Object.keys(question).length > 0) {
-      if (!question['text'] || typeof question['text'] !== 'string') {
+    const poll = question && question['options'] !== undefined
+      ? { ...question, options: podioUtils.parseStructured({ value: question['options'] }) }
+      : question;
+
+    if (poll && typeof poll === 'object' && Object.keys(poll).length > 0) {
+      if (!poll['text'] || typeof poll['text'] !== 'string') {
         throw new Error('Poll question must have a "text" property with the question text.');
       }
-      if (!question['options'] || !Array.isArray(question['options']) || question['options'].length === 0) {
+      if (!poll['options'] || !Array.isArray(poll['options']) || poll['options'].length === 0) {
         throw new Error('Poll question must have an "options" array with at least one choice.');
       }
     }
@@ -105,8 +118,8 @@ export const createStatusAction = createAction({
       body.embed_url = embedUrl.trim();
     }
 
-    if (question && typeof question === 'object' && question['text'] && question['options']) {
-      body.question = question;
+    if (poll && typeof poll === 'object' && poll['text'] && poll['options']) {
+      body.question = poll;
     }
 
     const queryParams: QueryParams = {};

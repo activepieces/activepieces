@@ -9,20 +9,21 @@ export const attachFileAction = createAction({
   name: 'attach_file',
   classification: 'WRITE',
   displayName: 'Attach File',
-  description: 'Upload and attach a file to an item/task/comment.',
+  description: 'Attach a file that is already in Podio to an item, task, comment or workspace.',
   audience: 'human',
   aiMetadata: { description: 'Attaches an already-uploaded Podio file to a target object — an item, task, status update, comment, or space — selected via the reference type and id. Use when linking an existing file to a Podio object; requires the file id, a space, and the target type/id. Not idempotent — each call adds another attachment.', idempotent: false },
+  propertyGroups: [
+    { key: 'file', display: 'section', label: 'File to attach', icon: 'paperclip', props: ['orgId', 'spaceId', 'fileId'] },
+    { key: 'destination', display: 'section', label: 'Destination', icon: 'inbox', props: ['refType', 'appId', 'refId'] },
+  ],
   props: {
     orgId: podioProps.orgId({ required: true }),
     spaceId: podioProps.spaceId({ required: true }),
-    appId: podioProps.appId({ required: true }),
-
     fileId: podioProps.fileId({ required: true }),
-    
+
     refType: Property.Dropdown({
       auth: podioAuth,
       displayName: 'Attach To',
-      description: 'What type of object to attach the file to',
       required: true,
       refreshers: [],
       options: async () => {
@@ -32,20 +33,21 @@ export const attachFileAction = createAction({
             { label: 'Task', value: 'task' },
             { label: 'Status Update', value: 'status' },
             { label: 'Comment', value: 'comment' },
-            { label: 'Space', value: 'space' },
+            { label: 'Workspace', value: 'space' },
           ],
         };
       },
     }),
-    refId: podioProps.refId({ required: false }),
+    appId: podioProps.appId({ required: false, description: 'Only needed to list items to pick from.' }),
+    refId: podioProps.refId({ required: true, description: 'Up to 30 items, tasks or statuses. For others or comments, map the ID.' }),
 
-    silent: podioProps.silent({ required: false }),
+    silent: podioProps.silent({ required: false, advanced: true }),
   },
   async run(context) {
-    const { fileId, orgId, spaceId, appId, refType, refId, silent } = context.propsValue;
+    const { fileId, orgId, spaceId, refType, refId, silent } = context.propsValue;
 
     if (!spaceId) {
-      throw new Error('Space selection is required to load and attach files. Please select a space first.');
+      throw new Error('Workspace selection is required to load and attach files. Please select a workspace first.');
     }
 
     if (!fileId) {
@@ -57,15 +59,11 @@ export const attachFileAction = createAction({
     }
 
     if (!refId) {
-      throw new Error('Reference Object is required. Please select the specific object to attach the file to.');
-    }
-
-    if (refType === 'item' && !appId) {
-      throw new Error('App selection is required when attaching files to items. Please select an app first.');
+      throw new Error('Object is required. Please select the specific object to attach the file to.');
     }
 
     if ((refType === 'status' || refType === 'task') && !spaceId) {
-      throw new Error('Space selection is required when attaching files to status updates or tasks. Please select a space first.');
+      throw new Error('Workspace selection is required when attaching files to status updates or tasks. Please select a workspace first.');
     }
 
     const body = {

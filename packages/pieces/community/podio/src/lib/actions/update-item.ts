@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, Property, MarkdownVariant } from '@activepieces/pieces-framework';
 import { HttpMethod, QueryParams } from '@activepieces/pieces-common';
 import { podioApi } from '../common/api';
 import { podioClient } from '../common/client';
@@ -16,57 +16,71 @@ export const updateItemAction = createAction({
   description: 'Update an existing record in a Podio app with specified field values. Only provided fields will be updated.',
   audience: 'human',
   aiMetadata: { description: 'Updates fields on an existing Podio item identified by item id; only the fields you supply are changed (via structured app-field inputs or a raw legacy-fields JSON map). Use when modifying an existing record rather than creating one; requires the app id and item id. Idempotent — repeating with the same values leaves the item in the same state.', idempotent: true },
+  propertyGroups: [
+    { key: 'item', display: 'section', label: 'Item to update', icon: 'file', props: ['appId', 'itemId'] },
+    { key: 'changes', display: 'section', label: 'Changes', icon: 'text', props: ['changesNote', 'appFields', 'tags', 'fileIds'] },
+  ],
   props: {
     appId: podioProps.appId({ required: true }),
     itemId: podioProps.itemId({ required: true }),
+    changesNote: Property.MarkDown({
+      value: 'Empty fields keep their current value.',
+      variant: MarkdownVariant.INFO,
+    }),
     appFields: podioProps.itemUpdateFields({ required: false }),
-    revision: Property.Number({
-      displayName: 'Revision',
-      description: 'The revision of the item that is being updated. Optional for conflict detection.',
+    tags: Property.Array({
+      displayName: 'Tags',
+      required: false,
+    }),
+    fileIds: Property.Array({
+      displayName: 'Attach Files',
+      description: 'IDs of files already uploaded to Podio.',
       required: false,
     }),
     externalId: Property.ShortText({
       displayName: 'External ID',
-      description: 'The new external_id of the item',
+      description: 'Your own ID for this item, from another system.',
       required: false,
+      advanced: true,
+    }),
+    revision: Property.Number({
+      displayName: 'Revision',
+      description: 'Stops the update if the item has changed since this revision.',
+      required: false,
+      advanced: true,
     }),
     legacyFields: Property.Object({
-      displayName: 'Legacy Fields (Advanced)',
-      description: 'Manual field configuration using field_id or external_id as keys. Use this for advanced scenarios or when dynamic fields are not sufficient.',
+      displayName: 'Fields by ID',
+      description: 'Field ID and value. Replaces the same field filled in above.',
       required: false,
-    }),
-    fileIds: Property.Array({
-      displayName: 'File IDs',
-      description: 'The list of attachments',
-      required: false,
-    }),
-    tags: Property.Array({
-      displayName: 'Tags',
-      description: 'The list of tags',
-      required: false,
+      advanced: true,
     }),
     reminder: Property.Object({
       displayName: 'Reminder',
-      description: 'Optional reminder on this item. Format: {"remind_delta": minutes_before_due_date}',
+      description: 'Key: remind_delta, in minutes before the due date.',
       required: false,
+      advanced: true,
     }),
     recurrence: Property.Object({
       displayName: 'Recurrence',
-      description: 'The recurrence for the task, if any. Format: {"name": "weekly|monthly|yearly", "config": {...}, "step": 1, "until": "date"}',
+      description: 'Keys: name (weekly, monthly or yearly), config such as {"days": ["monday"]}, step and until.',
       required: false,
+      advanced: true,
     }),
     linkedAccountId: Property.Number({
       displayName: 'Linked Account ID',
-      description: 'The linked account to use for meetings',
+      description: 'Used when the item creates a meeting.',
       required: false,
+      advanced: true,
     }),
     ref: Property.Object({
       displayName: 'Reference',
-      description: 'The reference of the item. Format: {"type": "reference_type", "id": reference_id}',
+      description: 'Keys: type (item) and id.',
       required: false,
+      advanced: true,
     }),
-    hook: podioProps.hook({ required: false }),
-    silent: podioProps.silent({ required: false }),
+    hook: podioProps.hook({ required: false, advanced: true }),
+    silent: podioProps.silent({ required: false, advanced: true }),
   },
   async run(context) {    
     const { 
@@ -114,15 +128,16 @@ export const updateItemAction = createAction({
     }
 
     if (fileIds && !Array.isArray(fileIds)) {
-      throw new Error('File IDs must be provided as an array of numbers.');
+      throw new Error('Attach Files must be provided as an array of numbers.');
     }
 
     if (tags && !Array.isArray(tags)) {
       throw new Error('Tags must be provided as an array of strings.');
     }
 
-    if (reminder && reminder['remind_delta'] !== undefined && typeof reminder['remind_delta'] !== 'number') {
-      throw new Error('Reminder remind_delta must be a number representing minutes before due date.');
+    const parsedReminder = podioUtils.reminder({ value: reminder });
+    if (!parsedReminder && String(reminder?.['remind_delta'] ?? '').trim() !== '') {
+      throw new Error('Reminder remind_delta must be a number of minutes before the due date.');
     }
 
     if (linkedAccountId && typeof linkedAccountId !== 'number') {
@@ -158,16 +173,13 @@ export const updateItemAction = createAction({
       body.tags = tags;
     }
 
-    if (reminder && typeof reminder === 'object' && Object.keys(reminder).length > 0) {
-      if (reminder['remind_delta'] && typeof reminder['remind_delta'] === 'number') {
-        body.reminder = reminder;
-      }
+    if (parsedReminder) {
+      body.reminder = parsedReminder;
     }
 
-    if (recurrence && typeof recurrence === 'object' && Object.keys(recurrence).length > 0) {
-      if (recurrence['name'] && recurrence['config']) {
-        body.recurrence = recurrence;
-      }
+    const parsedRecurrence = podioUtils.recurrence({ value: recurrence });
+    if (parsedRecurrence) {
+      body.recurrence = parsedRecurrence;
     }
 
     if (linkedAccountId) {

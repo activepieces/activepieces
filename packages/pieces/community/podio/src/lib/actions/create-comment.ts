@@ -14,15 +14,14 @@ export const createCommentAction = createAction({
   description: 'Post a comment on an item or task.',
   audience: 'human',
   aiMetadata: { description: 'Posts a text comment on a Podio item or task, chosen via the comment-on type and object id, with optional file or embed attachments. Use to add a note or reply to a record; requires the target type/id and comment text. Not idempotent — each call posts a separate comment.', idempotent: false },
+  propertyGroups: [
+    { key: 'target', display: 'section', label: 'What to comment on', icon: 'inbox', props: ['type', 'orgId', 'spaceId', 'appId', 'id'] },
+    { key: 'comment', display: 'section', label: 'Your comment', icon: 'text', props: ['value', 'fileIds', 'embedUrl'] },
+  ],
   props: {
-    orgId: podioProps.orgId({ required: true }),
-    spaceId: podioProps.spaceId({ required: true }),
-    appId: podioProps.appId({ required: true }),
-
     type: Property.Dropdown({
       auth: podioAuth,
       displayName: 'Comment On',
-      description: 'What type of object to comment on',
       required: true,
       refreshers: [],
       options: async () => {
@@ -34,48 +33,51 @@ export const createCommentAction = createAction({
         };
       },
     }),
+    orgId: podioProps.orgId({ required: false }),
+    spaceId: podioProps.spaceId({ required: false, description: 'Narrows the lists below.' }),
+    appId: podioProps.appId({ required: false, description: 'Only needed to list items to pick from.' }),
     id: podioProps.commentObjectId({ required: true }),
 
     value: Property.LongText({
       displayName: 'Comment Text',
-      description: 'The content of your comment',
       required: true,
     }),
-    externalId: Property.ShortText({
-      displayName: 'External ID',
-      description: 'Optional external identifier for the comment',
-      required: false,
-    }),
-
     fileIds: Property.Array({
       displayName: 'Attach Files',
-      description: 'Select files from the space to attach to this comment (enter file IDs from the space)',
-      required: false,
-    }),
-    embedId: Property.Number({
-      displayName: 'Embed ID',
-      description: 'ID of a previously created embedded link',
+      description: 'IDs of files already uploaded to Podio.',
       required: false,
     }),
     embedUrl: Property.ShortText({
-      displayName: 'Embed URL',
-      description: 'URL to embed in the comment',
+      displayName: 'Link',
+      description: 'A web page to attach.',
+      placeholder: 'https://example.com',
       required: false,
     }),
-
+    embedId: Property.Number({
+      displayName: 'Link ID',
+      description: 'ID of a link already added to Podio. Use this or Link.',
+      required: false,
+      advanced: true,
+    }),
+    externalId: Property.ShortText({
+      displayName: 'External ID',
+      description: 'Your own ID for this comment, from another system.',
+      required: false,
+      advanced: true,
+    }),
     alertInvite: Property.Checkbox({
       displayName: 'Auto-Invite Mentioned Users',
-      description: 'Automatically invite mentioned users to the workspace if they lack access',
+      description: 'Invites mentioned people who are not in the workspace yet.',
       required: false,
       defaultValue: false,
+      advanced: true,
     }),
 
-    silent: podioProps.silent({ required: false }),
-    hook: podioProps.hook({ required: false }),
+    hook: podioProps.hook({ required: false, advanced: true }),
+    silent: podioProps.silent({ required: false, advanced: true }),
   },
   async run(context) {
-    const { 
-      appId,
+    const {
       spaceId,
       type, 
       id, 
@@ -94,23 +96,19 @@ export const createCommentAction = createAction({
     }
 
     if (!id) {
-      throw new Error('Target object is required. Please select the specific object to comment on.');
+      throw new Error('Object is required. Please select the specific object to comment on.');
     }
 
     if (!value || typeof value !== 'string' || value.trim().length === 0) {
       throw new Error('Comment text is required and cannot be empty.');
     }
 
-    if (type === 'item' && !appId) {
-      throw new Error('App selection is required when commenting on items. Please select an app first.');
-    }
-
     if (fileIds && !Array.isArray(fileIds)) {
-      throw new Error('File IDs must be provided as an array.');
+      throw new Error('Attach Files must be provided as an array.');
     }
 
     if (embedId && typeof embedId !== 'number') {
-      throw new Error('Embed ID must be a number.');
+      throw new Error('Link ID must be a number.');
     }
 
     const body: CreateCommentBody = {

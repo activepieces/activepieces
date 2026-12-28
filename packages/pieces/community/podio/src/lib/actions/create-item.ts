@@ -16,62 +16,68 @@ export const createItemAction = createAction({
   description: 'Create a new record in a Podio app with specified field values.',
   audience: 'human',
   aiMetadata: { description: 'Creates a new item (record) in a specified Podio app, populating its fields. Field values can be supplied via the structured app-field inputs or, for complex cases, a raw legacy-fields JSON map keyed by field id. Use when adding a record to a Podio app; requires an app id and at least one field value. Not idempotent — each call creates a separate item.', idempotent: false },
+  propertyGroups: [
+    { key: 'where', display: 'section', label: 'Where to create it', icon: 'inbox', props: ['orgId', 'spaceId', 'appId'] },
+    { key: 'details', display: 'section', label: 'Item details', icon: 'text', props: ['appFields', 'tags', 'fileIds'] },
+  ],
   props: {
     orgId: podioProps.orgId({
       required: false,
-      displayName: 'Organization (Optional)',
-      description: 'Select an organization to filter apps by workspace. Leave empty to see all apps.',
+      description: 'Narrows the list of workspaces.',
     }),
     spaceId: podioProps.spaceId({
       required: false,
-      displayName: 'Space (Optional)',
-      description: 'Select a workspace to filter apps. Leave empty to see all apps in the organization.',
+      description: 'Narrows the list of apps. Empty: all your apps.',
     }),
     appId: podioProps.appId({ required: true }),
-    externalId: Property.ShortText({
-      displayName: 'External ID',
-      description: 'The external id of the item. This can be used to hold a reference to the item in an external system.',
-      required: false,
-    }),
-    
     appFields: podioProps.itemFields({ required: true }),
-    legacyFields: Property.Object({
-      displayName: 'Advanced: Custom Fields JSON',
-      description: 'Advanced: Use this for complex field configurations. Format: {"field_id": {"value": "content"}}. Only use if the dynamic fields above don\'t meet your needs.',
+    tags: Property.Array({
+      displayName: 'Tags',
       required: false,
     }),
     fileIds: Property.Array({
-      displayName: 'File IDs',
-      description: 'Temporary files that have been uploaded and should be attached to this item',
+      displayName: 'Attach Files',
+      description: 'IDs of files already uploaded to Podio.',
       required: false,
     }),
-    tags: Property.Array({
-      displayName: 'Tags',
-      description: 'The tags to put on the item',
+    externalId: Property.ShortText({
+      displayName: 'External ID',
+      description: 'Your own ID for this item, from another system.',
       required: false,
+      advanced: true,
+    }),
+    legacyFields: Property.Object({
+      displayName: 'Fields by ID',
+      description: 'Field ID and value. Replaces the same field filled in above.',
+      required: false,
+      advanced: true,
     }),
     reminder: Property.Object({
       displayName: 'Reminder',
-      description: 'Optional reminder on this item. Format: {"remind_delta": minutes_before_due_date}',
+      description: 'Key: remind_delta, in minutes before the due date.',
       required: false,
+      advanced: true,
     }),
     recurrence: Property.Object({
       displayName: 'Recurrence',
-      description: 'The recurrence for the task, if any. Format: {"name": "weekly|monthly|yearly", "config": {...}, "step": 1, "until": "date"}',
+      description: 'Keys: name (weekly, monthly or yearly), config such as {"days": ["monday"]}, step and until.',
       required: false,
+      advanced: true,
     }),
     linkedAccountId: Property.Number({
       displayName: 'Linked Account ID',
-      description: 'The linked account to use for the meeting',
+      description: 'Used when the item creates a meeting.',
       required: false,
+      advanced: true,
     }),
     ref: Property.Object({
       displayName: 'Reference',
-      description: 'The reference for the new item, if any. Format: {"type": "item", "id": reference_id}',
+      description: 'Keys: type (item) and id.',
       required: false,
+      advanced: true,
     }),
-    hook: podioProps.hook({ required: false }),
-    silent: podioProps.silent({ required: false }),
+    hook: podioProps.hook({ required: false, advanced: true }),
+    silent: podioProps.silent({ required: false, advanced: true }),
   },
   async run(context) {
     const { 
@@ -115,11 +121,11 @@ export const createItemAction = createAction({
     }
 
     if (Object.keys(formattedFields).length === 0) {
-      throw new Error('At least one field value is required to create an item. Please configure the app fields or provide legacy field data.');
+      throw new Error('At least one field value is required to create an item. Please configure the App Fields or provide Fields by ID.');
     }
 
     if (fileIds && !Array.isArray(fileIds)) {
-      throw new Error('File IDs must be provided as an array of numbers.');
+      throw new Error('Attach Files must be provided as an array of numbers.');
     }
 
     if (tags && !Array.isArray(tags)) {
@@ -142,16 +148,14 @@ export const createItemAction = createAction({
       body.tags = tags;
     }
 
-    if (reminder && typeof reminder === 'object' && Object.keys(reminder).length > 0) {
-      if (reminder['remind_delta'] && typeof reminder['remind_delta'] === 'number') {
-        body.reminder = reminder;
-      }
+    const parsedReminder = podioUtils.reminder({ value: reminder });
+    if (parsedReminder) {
+      body.reminder = parsedReminder;
     }
 
-    if (recurrence && typeof recurrence === 'object' && Object.keys(recurrence).length > 0) {
-      if (recurrence['name'] && recurrence['config']) {
-        body.recurrence = recurrence;
-      }
+    const parsedRecurrence = podioUtils.recurrence({ value: recurrence });
+    if (parsedRecurrence) {
+      body.recurrence = parsedRecurrence;
     }
 
     if (linkedAccountId) {
