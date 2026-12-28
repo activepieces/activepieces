@@ -1,6 +1,6 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import { createDiscount } from '../api';
-import { CartloomAuthType, cartloomAuth } from '../auth';
+import { cartloomAuth } from '../auth';
 import { buildProductsDropdown } from '../props';
 
 export const createDiscountAction = createAction({
@@ -11,124 +11,149 @@ export const createDiscountAction = createAction({
   description: 'Create a discount in Cartloom',
   audience: 'both',
   aiMetadata: { description: 'Creates a new discount in the connected Cartloom store, as either a fixed-amount or percentage discount applied to all products, selected products, or the order total. Use to set up a promotion or coupon; supply a code for a redeemable coupon or leave it blank for an automatic discount, and provide start/stop dates. Not idempotent — each call creates a separate discount.', idempotent: false },
+  propertyGroups: [
+    {
+      key: 'discount',
+      display: 'section',
+      label: 'Discount',
+      icon: 'tag',
+      props: ['title', 'type', 'amount', 'enabled'],
+    },
+    {
+      key: 'target',
+      display: 'section',
+      label: 'Applies To',
+      icon: 'filter',
+      props: ['target', 'optional', 'targetPids', 'targetAmount', 'targetQuantity'],
+    },
+    {
+      key: 'schedule',
+      display: 'section',
+      label: 'Schedule',
+      icon: 'calendar',
+      props: ['startDate', 'stopDate'],
+    },
+    {
+      key: 'redemption',
+      display: 'section',
+      label: 'Code and Limits',
+      icon: 'sliders',
+      props: ['auto', 'code', 'applyOnce', 'unlimited', 'allowance', 'selfDestruct'],
+    },
+  ],
   props: {
     title: Property.ShortText({
       displayName: 'Title',
-      description: 'Enter the title of the discount',
+      placeholder: 'e.g. Summer Sale',
       required: true,
     }),
     enabled: Property.Checkbox({
       displayName: 'Enabled',
-      description: 'Is this discount enabled?',
-      required: true,
+      description: 'Customers can only use the discount while this is on.',
+      required: false,
       defaultValue: false,
     }),
     auto: Property.Checkbox({
-      displayName: 'Auto',
-      description: 'Is this discount automatically applied?',
-      required: true,
+      displayName: 'Apply Automatically',
+      description: 'Customers get the discount without entering a code.',
+      required: false,
       defaultValue: false,
     }),
     unlimited: Property.Checkbox({
-      displayName: 'Unlimited',
-      description: 'Is this discount unlimited?',
-      required: true,
+      displayName: 'Unlimited Uses',
+      description: 'Turn off to set a Usage Limit.',
+      required: false,
       defaultValue: false,
     }),
     selfDestruct: Property.Checkbox({
-      displayName: 'Self Destruct',
-      description: 'Remove the discount after use',
-      required: true,
+      displayName: 'Remove After Use',
+      description: 'Remove the discount after use. Cartloom calls this Self Destruct.',
+      required: false,
       defaultValue: false,
     }),
     applyOnce: Property.Checkbox({
       displayName: 'Apply Once',
-      description: 'Apply the discount once per order',
-      required: true,
+      description: 'Apply the discount once per order.',
+      required: false,
       defaultValue: false,
     }),
     type: Property.StaticDropdown({
-      displayName: 'Type of Discount',
-      description: 'Select the type of discount',
+      displayName: 'Discount Type',
       defaultValue: 'fixed',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { label: 'Fixed Amount', value: 'fixed' },
-          { label: 'Percentage', value: 'percent' },
+          { label: 'Fixed Amount', value: 'fixed', description: 'Money off' },
+          { label: 'Percentage', value: 'percent', description: 'Percent off' },
         ],
       },
     }),
     amount: Property.Number({
       displayName: 'Amount',
-      description: 'Enter the amount of the discount',
+      description: '10 means 10 off or 10%, depending on Discount Type.',
       required: true,
       defaultValue: 0,
     }),
     target: Property.StaticDropdown({
       displayName: 'Discount Target',
-      description: 'Select the target of the discount',
       defaultValue: 'all',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { label: 'Selected Products', value: 'product' },
-          { label: 'Total', value: 'total' },
           { label: 'All Products', value: 'all' },
+          { label: 'Selected Products', value: 'product' },
+          { label: 'Order Total', value: 'total' },
         ],
       },
     }),
     startDate: Property.DateTime({
       displayName: 'Start Date',
-      description: 'The start date of the discount. YYYY-MM-DD HH:MM:SS',
+      description: 'Uses the UTC date. The time is ignored.',
+      placeholder: '2026-03-10',
+      width: 'half',
       required: true,
     }),
     stopDate: Property.DateTime({
       displayName: 'Stop Date',
-      description: 'The stop date of the discount. YYYY-MM-DD HH:MM:SS',
+      description: 'Uses the UTC date. The time is ignored.',
+      placeholder: '2026-03-20',
+      width: 'half',
       required: true,
     }),
     optional: Property.MarkDown({
-      value: '## Optional Settings based on above settings',
+      value: 'Fill in only the fields that match your **Discount Target**.',
+      variant: MarkdownVariant.INFO,
     }),
     code: Property.ShortText({
       displayName: 'Discount Code',
-      description: 'Enter the discount code. Leave blank for no code.',
+      description: 'What customers enter. Leave blank for no code.',
+      placeholder: 'e.g. SUMMER10',
       required: false,
     }),
     targetPids: Property.MultiSelectDropdown({
       auth: cartloomAuth,
       displayName: 'Target Products',
-      description: 'Select the products to apply the discount to',
+      description: 'For Selected Products: the products the discount applies to.',
       required: false,
       refreshers: [],
-      options: async ({ auth }) =>
-       { if(!auth)
-        {
-           return {
-             options: [],
-             disabled:true,
-             placeholder:"please authenticate"
-           }
-        }
-       return await buildProductsDropdown(auth.props)},
+      options: async ({ auth }) => buildProductsDropdown(auth?.props),
     }),
     targetAmount: Property.Number({
-      displayName: 'Target Amount',
-      description:
-        'The target amount for the discount when the target is set to Total',
+      displayName: 'Minimum Order Amount',
+      description: 'For Order Total: the order amount that triggers the discount.',
       required: false,
     }),
     targetQuantity: Property.Number({
-      displayName: 'Target Quantity',
-      description:
-        'The target quantity for the discount when the target is set to All or Products',
+      displayName: 'Minimum Quantity',
+      description: 'For All or Selected Products: the quantity that triggers it.',
       required: false,
       defaultValue: 0,
     }),
     allowance: Property.Number({
-      displayName: 'Allowance',
-      description: 'The number of times the discount can be used',
+      displayName: 'Usage Limit',
+      description: 'Total times the discount can be used, when Unlimited Uses is off.',
       required: false,
     }),
   },
