@@ -21,6 +21,7 @@ import { system } from '../../../helper/system/system'
 import { AppSystemProp } from '../../../helper/system/system-props'
 import { platformService } from '../../../platform/platform.service'
 import { userService } from '../../../user/user-service'
+import { agentShieldService } from '../../agent-shield/agent-shield.service'
 import { smtpEmailSender } from '../../helper/email/email-sender/smtp-email-sender'
 import { agentTaskService } from '../agent-task-service'
 
@@ -40,11 +41,12 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
         const isBuilder = requestedSource === AgentRunSource.AGENT_BUILDER
         const carriesChatContext = requestedSource !== AgentRunSource.FLOW_STEP && requestedSource !== AgentRunSource.AGENT && !isBuilder
 
-        const [conversation, userProjects, enabledAiTools, providerChoices] = await Promise.all([
+        const [conversation, userProjects, enabledAiTools, providerChoices, shieldRules] = await Promise.all([
             loadOrStartConversation({ conversationId, runId: input.runId, platformId, userId, source: requestedSource, projectId: requestedProjectId, modelName, agentId: linkedAgentId, flowRunId, waitpointId }),
             agentHelpers.getUserProjects({ platformId, userId, log }),
             aiToolConfigService(log).getEnabledTools({ platformId }),
             aiToolConfigService(log).getProviderChoices({ platformId }),
+            agentShieldService(log).getRules({ platformId }),
         ])
 
         const [scopedMcpCredentials, runMemory, runUser, platformResult, identityResult, agentsSurfaceOn] = await Promise.all([
@@ -399,6 +401,7 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
             userEmail: runUserEmail,
             source: conversation.source,
             ...tierFieldsOf({ tierRun }),
+            shieldRules,
         }
     },
 

@@ -19,6 +19,7 @@ import { ReceiptIcon } from '@/components/icons/receipt';
 import { ServerIcon } from '@/components/icons/server';
 import { SettingsIcon } from '@/components/icons/settings';
 import { Settings2Icon } from '@/components/icons/settings2';
+import { ShieldIcon } from '@/components/icons/shield';
 import { SparklesIcon } from '@/components/icons/sparkles';
 import { SquareDashedBottomCodeIcon } from '@/components/icons/square-dashed-bottom-code';
 import { UnplugIcon } from '@/components/icons/unplug';
@@ -147,6 +148,18 @@ export function PlatformNav() {
           icon: KeyRoundIcon,
           locked: !platform.plan.secretManagersEnabled,
           featureKey: PLATFORM_FEATURES.secretManagers.featureKey,
+        },
+        {
+          to: '/platform/agent-shield',
+          label: t('Agent Shield'),
+          icon: ShieldIcon,
+          locked: !platform.plan.agentsEnabled,
+          featureKey: PLATFORM_FEATURES.agentShield.featureKey,
+          subItems: [
+            { to: '/platform/agent-shield', label: t('Policy'), end: true },
+            { to: '/platform/agent-shield/test', label: t('Test') },
+            { to: '/platform/agent-shield/events', label: t('Events') },
+          ],
         },
         {
           to: '/platform/audit-log',

@@ -4,6 +4,7 @@
   "private": true,
   "dependencies": {
     "@activepieces/core-formula": "workspace:*",
+    "@activepieces/core-guardrails": "workspace:*",
     "@activepieces/core-utils": "workspace:*",
     "@activepieces/pieces-framework": "workspace:*",
     "@activepieces/shared": "workspace:*",

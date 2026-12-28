@@ -8,6 +8,15 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Agent Shield guards every agent run by default
+
+On platforms with agents enabled, each agent run now applies the recommended Agent Shield policy until an admin saves their own. Personal, financial and secret values are replaced with tokens before any prompt reaches a model provider, and restored only when a tool runs. A tool result that reads as a prompt injection is withheld from the model. Pages read by the web tools (fetch, scrape, web search, deep research) are also scored by the platform's fast model, one extra call per page. A write to an external destination that carries sensitive data needs a person's approval, and unattended runs refuse it. Restricted values such as SSNs, card and bank numbers are masked in agent replies.
+
+After you upgrade:
+
+- Review the policy under **Security → Agent Shield** in the platform admin. Switch a rule to **Monitor** to log detections without acting on them, or turn it off. See [Agent Shield](/admin-guide/security/agent-shield).
+- Two database tables, `shield_policy` and `shield_event`, are created on upgrade. No setup or environment variable is needed.
+
 #### ClickUp 0.11.0: comments stay unassigned, triggers match differently, and one trigger is removed
 
 These changes apply to steps you move to 0.11.0:

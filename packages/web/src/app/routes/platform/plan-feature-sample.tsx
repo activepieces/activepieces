@@ -50,6 +50,15 @@ export function PlanFeatureGuard({
 }
 
 const PLAN_FEATURE_SAMPLES: Record<PlanFeature, PlanFeatureSampleSpec> = {
+  agentShield: {
+    isLocked: (plan) => !plan.agentsEnabled,
+    teaser: {
+      featureKey: 'AGENTS',
+      title: 'Enable Agent Shield',
+      description:
+        'Guard agents against prompt injection, data leaks and unsafe tool calls, and keep sensitive data away from model providers.',
+    },
+  },
   sso: {
     isLocked: (plan) => !plan.ssoEnabled,
     teaser: {
@@ -160,7 +169,8 @@ type PlanFeature =
   | 'auditLogs'
   | 'eventStreaming'
   | 'pieces'
-  | 'aiProviders';
+  | 'aiProviders'
+  | 'agentShield';
 
 type PlanFeatureSampleSpec = {
   isLocked: (plan: PlatformWithoutSensitiveData['plan']) => boolean;

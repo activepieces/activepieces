@@ -16,6 +16,8 @@ import { AgentEntity } from '../ee/agent/agent-entity'
 import { AgentTaskEntity } from '../ee/agent/agent-task-entity'
 import { ChatPersonalizationEntity } from '../ee/agent/personalization/chat-personalization-entity'
 import { UserMemoryEntity } from '../ee/agent/user-memory-entity'
+import { ShieldEventEntity } from '../ee/agent-shield/shield-event.entity'
+import { ShieldPolicyEntity } from '../ee/agent-shield/shield-policy.entity'
 import { AlertEntity } from '../ee/alerts/alerts-entity'
 import { ApiKeyEntity } from '../ee/api-keys/api-key-entity'
 import { AppSumoEntity } from '../ee/appsumo/appsumo.entity'
@@ -98,6 +100,8 @@ function getEntities(): EntitySchema<unknown>[] {
         PlatformEntity,
         PlatformConfigurationEntity,
         SecretManagerEntity,
+        ShieldPolicyEntity,
+        ShieldEventEntity,
         AlertEntity,
         UserInvitationEntity,
         AIProviderEntity,

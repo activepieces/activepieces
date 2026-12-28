@@ -43,6 +43,7 @@ import { agentHelpers } from './ee/agent/agent-helpers'
 import { assertAgentsResolveInProject } from './ee/agent/agent-service'
 import { agentModule } from './ee/agent/agent.module'
 import { agentMcpTools } from './ee/agent/mcp/agent-mcp-tools'
+import { agentShieldModule } from './ee/agent-shield/agent-shield.module'
 import { alertsModule } from './ee/alerts/alerts-module'
 import { apiKeyModule } from './ee/api-keys/api-key-module'
 import { platformOAuth2Service } from './ee/app-connections/platform-oauth2-service'
@@ -413,6 +414,7 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
             await app.register(projectReplaceModule)
             await app.register(globalConnectionModule)
             await app.register(secretManagersModule)
+            await app.register(agentShieldModule)
             await app.register(scimModule)
             await app.register(flowApprovalModule)
             await app.register(embedSubdomainModule)
@@ -470,6 +472,7 @@ export const setupApp = async (app: FastifyInstance): Promise<FastifyInstance> =
             await app.register(projectReplaceModule)
             await app.register(globalConnectionModule)
             await app.register(secretManagersModule)
+            await app.register(agentShieldModule)
             await app.register(scimModule)
             await app.register(flowApprovalModule)
             await app.register(embedSubdomainModule)

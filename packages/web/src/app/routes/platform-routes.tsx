@@ -56,6 +56,15 @@ const ProjectRolePage = React.lazy(() =>
     default: m.ProjectRolePage,
   })),
 );
+const AgentShieldPolicyPage = React.lazy(
+  () => import('./platform/security/agent-shield'),
+);
+const AgentShieldTestPage = React.lazy(
+  () => import('./platform/security/agent-shield/test'),
+);
+const AgentShieldEventsPage = React.lazy(
+  () => import('./platform/security/agent-shield/events'),
+);
 const SecretManagersPage = React.lazy(
   () => import('./platform/security/secret-managers'),
 );
@@ -500,6 +509,48 @@ export const platformRoutes = [
               <SecretManagersPage />
             </SuspenseWrapper>
           </PlanFeatureSample>
+        </PageTitle>
+      </PlatformAdminGuard>
+    ),
+  },
+  {
+    path: '/platform/agent-shield',
+    element: (
+      <PlatformAdminGuard>
+        <PageTitle title="Agent Shield">
+          <PlanFeatureGuard feature="agentShield">
+            <SuspenseWrapper>
+              <AgentShieldPolicyPage />
+            </SuspenseWrapper>
+          </PlanFeatureGuard>
+        </PageTitle>
+      </PlatformAdminGuard>
+    ),
+  },
+  {
+    path: '/platform/agent-shield/test',
+    element: (
+      <PlatformAdminGuard>
+        <PageTitle title="Test Agent Shield">
+          <PlanFeatureGuard feature="agentShield">
+            <SuspenseWrapper>
+              <AgentShieldTestPage />
+            </SuspenseWrapper>
+          </PlanFeatureGuard>
+        </PageTitle>
+      </PlatformAdminGuard>
+    ),
+  },
+  {
+    path: '/platform/agent-shield/events',
+    element: (
+      <PlatformAdminGuard>
+        <PageTitle title="Agent Shield events">
+          <PlanFeatureGuard feature="agentShield">
+            <SuspenseWrapper>
+              <AgentShieldEventsPage />
+            </SuspenseWrapper>
+          </PlanFeatureGuard>
         </PageTitle>
       </PlatformAdminGuard>
     ),
