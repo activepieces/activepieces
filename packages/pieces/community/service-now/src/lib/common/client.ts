@@ -151,7 +151,7 @@ export class ServiceNowClient {
     if (options?.sysparm_exclude_reference_link !== undefined) {
       queryParams['sysparm_exclude_reference_link'] = options.sysparm_exclude_reference_link.toString();
     }
-    if (options?.sysparm_fields) {
+    if (options?.sysparm_fields?.length) {
       queryParams['sysparm_fields'] = options.sysparm_fields.join(',');
     }
     if (options?.sysparm_query_no_domain !== undefined) {
@@ -190,7 +190,7 @@ export class ServiceNowClient {
     if (options?.sysparm_display_value) {
       queryParams['sysparm_display_value'] = options.sysparm_display_value;
     }
-    if (options?.sysparm_fields) {
+    if (options?.sysparm_fields?.length) {
       queryParams['sysparm_fields'] = options.sysparm_fields.join(',');
     }
     if (options?.sysparm_input_display_value !== undefined) {
@@ -231,7 +231,7 @@ export class ServiceNowClient {
     if (options?.sysparm_display_value) {
       queryParams['sysparm_display_value'] = options.sysparm_display_value;
     }
-    if (options?.sysparm_fields) {
+    if (options?.sysparm_fields?.length) {
       queryParams['sysparm_fields'] = options.sysparm_fields.join(',');
     }
     if (options?.sysparm_input_display_value !== undefined) {
@@ -280,7 +280,7 @@ export class ServiceNowClient {
     if (options?.limit) {
       queryParams['sysparm_limit'] = options.limit.toString();
     }
-    if (options?.fields) {
+    if (options?.fields?.length) {
       queryParams['sysparm_fields'] = options.fields.join(',');
     }
     if (options?.sysparm_display_value) {
@@ -470,9 +470,9 @@ export class ServiceNowClient {
   async getTables(): Promise<Array<{ label: string; value: string }>> {
     const endpoint = '/api/now/table/sys_db_object';
     const queryParams = {
-      sysparm_query: 'nameNOT LIKEts_^nameNOT LIKEv_^nameNOT LIKEpa_^super_class.nameISEMPTY',
+      sysparm_query: 'ORDERBYlabel',
       sysparm_fields: 'name,label',
-      sysparm_limit: '1000',
+      sysparm_limit: '10000',
     };
 
     try {
@@ -486,52 +486,40 @@ export class ServiceNowClient {
       });
 
       const data = response.body as { result: Array<{ name: string; label: string }> };
-      return data.result.map(table => ({
-        label: `${table.label} (${table.name})`,
-        value: table.name,
-      }));
+      return orderTables(data.result);
     } catch {
-      return [
-        { label: 'Incident (incident)', value: 'incident' },
-        { label: 'Change Request (change_request)', value: 'change_request' },
-        { label: 'Problem (problem)', value: 'problem' },
-        { label: 'Service Request (sc_request)', value: 'sc_request' },
-        { label: 'Task (task)', value: 'task' },
-        { label: 'User (sys_user)', value: 'sys_user' },
-        { label: 'Group (sys_user_group)', value: 'sys_user_group' },
-        { label: 'Configuration Item (cmdb_ci)', value: 'cmdb_ci' },
-      ];
+      return COMMON_TABLES;
     }
   }
 
   async getRecordsForDropdown(table: string, limit = 50): Promise<Array<{ label: string; value: string }>> {
     const endpoint = `/api/now/table/${table}`;
     const queryParams = {
+      sysparm_query: 'ORDERBYDESCsys_updated_on',
       sysparm_limit: limit.toString(),
       sysparm_fields: 'sys_id,number,name,short_description,title',
+      sysparm_display_value: 'true',
+      sysparm_exclude_reference_link: 'true',
     };
 
-    try {
-      const response = await httpClient.sendRequest({
-        method: HttpMethod.GET,
-        url: `${this.baseURL}${endpoint}`,
-        headers: this.getHeaders(),
-        queryParams,
-        timeout: 30000,
-        retries: 3,
-      });
+    const response = await httpClient.sendRequest({
+      method: HttpMethod.GET,
+      url: `${this.baseURL}${endpoint}`,
+      headers: this.getHeaders(),
+      queryParams,
+      timeout: 30000,
+      retries: 3,
+    });
 
-      const data = response.body as { result: ServiceNowRecord[] };
-      return data.result.map(record => {
-        const displayName = record['number'] || record['name'] || record['short_description'] || record['title'] || record['sys_id'];
-        return {
-          label: `${displayName} (${record['sys_id']})`,
-          value: record['sys_id'],
-        };
-      });
-    } catch {
-      return [];
-    }
+    const data = response.body as { result: ServiceNowRecord[] };
+    return data.result.map(record => {
+      const title = record['number'] || record['name'] || record['title'] || record['short_description'] || record['sys_id'];
+      const detail = record['short_description'];
+      return {
+        label: detail && detail !== title ? `${title} – ${detail}` : title,
+        value: record['sys_id'],
+      };
+    });
   }
 
   async deleteAttachment({
@@ -594,21 +582,17 @@ export class ServiceNowClient {
       queryParams['sysparm_text'] = query;
     }
 
-    try {
-      const response = await httpClient.sendRequest({
-        method: HttpMethod.GET,
-        url: `${this.baseURL}${endpoint}`,
-        headers: this.getHeaders(),
-        queryParams,
-        timeout: 30000,
-        retries: 3,
-      });
+    const response = await httpClient.sendRequest({
+      method: HttpMethod.GET,
+      url: `${this.baseURL}${endpoint}`,
+      headers: this.getHeaders(),
+      queryParams,
+      timeout: 30000,
+      retries: 3,
+    });
 
-      const data = response.body as { result: CatalogItem[] };
-      return data.result || [];
-    } catch {
-      return [];
-    }
+    const data = response.body as { result: CatalogItem[] };
+    return data.result || [];
   }
 
   async orderCatalogItem({
@@ -723,8 +707,8 @@ export class ServiceNowClient {
   }): Promise<KnowledgeSearchResult> {
     const endpoint = `/api/sn_km_api/knowledge/articles`;
     const queryParams: Record<string, string> = {
-      sysparm_limit: limit.toString(),
-      sysparm_offset: offset.toString(),
+      limit: limit.toString(),
+      offset: offset.toString(),
     };
     if (query) {
       queryParams['query'] = query;
@@ -760,8 +744,8 @@ export class ServiceNowClient {
   }): Promise<KnowledgeArticle> {
     const endpoint = `/api/sn_km_api/knowledge/articles/${article_sys_id}`;
     const queryParams: Record<string, string> = {};
-    if (update_view !== undefined) {
-      queryParams['update_view'] = update_view.toString();
+    if (update_view === true) {
+      queryParams['update_view'] = 'true';
     }
 
     const response = await httpClient.sendRequest({
@@ -794,18 +778,18 @@ export class ServiceNowClient {
   }): Promise<EmailSendResult> {
     const endpoint = `/api/now/v1/email`;
     const payload: Record<string, unknown> = {
-      to: to.join(','),
+      to,
       subject,
-      body,
+      html: body,
     };
     if (from) {
       payload['from'] = from;
     }
     if (cc && cc.length > 0) {
-      payload['cc'] = cc.join(',');
+      payload['cc'] = cc;
     }
     if (bcc && bcc.length > 0) {
-      payload['bcc'] = bcc.join(',');
+      payload['bcc'] = bcc;
     }
 
     const response = await httpClient.sendRequest({
@@ -821,3 +805,44 @@ export class ServiceNowClient {
     return data?.result ?? (response.body as EmailSendResult);
   }
 }
+
+function orderTables(tables: Array<{ name: string; label: string }>): Array<{ label: string; value: string }> {
+  const fetched = tables
+    .filter(table => table.name && !HIDDEN_TABLE_PREFIXES.some(prefix => table.name.startsWith(prefix)))
+    .map(table => ({
+      label: `${table.label} (${table.name})`,
+      value: table.name,
+    }));
+  const custom = fetched.filter(table => isCustomTable(table.value));
+  const standard = fetched.filter(table => !isCustomTable(table.value));
+  const seen = new Set<string>();
+
+  return [...COMMON_TABLES, ...custom, ...standard]
+    .filter(table => {
+      if (seen.has(table.value)) {
+        return false;
+      }
+      seen.add(table.value);
+      return true;
+    })
+    .slice(0, MAX_TABLE_OPTIONS);
+}
+
+function isCustomTable(name: string): boolean {
+  return name.startsWith('u_') || name.startsWith('x_');
+}
+
+const MAX_TABLE_OPTIONS = 2000;
+
+const HIDDEN_TABLE_PREFIXES = ['sys_', 'ts_', 'v_', 'pa_'];
+
+const COMMON_TABLES = [
+  { label: 'Incident (incident)', value: 'incident' },
+  { label: 'Change Request (change_request)', value: 'change_request' },
+  { label: 'Problem (problem)', value: 'problem' },
+  { label: 'Service Request (sc_request)', value: 'sc_request' },
+  { label: 'Task (task)', value: 'task' },
+  { label: 'User (sys_user)', value: 'sys_user' },
+  { label: 'Group (sys_user_group)', value: 'sys_user_group' },
+  { label: 'Configuration Item (cmdb_ci)', value: 'cmdb_ci' },
+];
