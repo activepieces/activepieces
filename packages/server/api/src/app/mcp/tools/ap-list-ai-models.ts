@@ -77,7 +77,7 @@ export const apListAiModelsTool = (mcp: ProjectScopedMcpServer, log: FastifyBase
                 return {
                     content: [{
                         type: 'text',
-                        text: `Configured AI Providers:\n\n${sections.join('\n\n')}\n\nUsage: Set aiProviderModel to {"provider": "<provider>", "model": "<model id>"} when configuring an AI step (Ask AI, Summarize, Classify, Extract or Run Agent).`,
+                        text: `Configured AI Providers:\n\n${sections.join('\n\n')}\n\nUsage: when configuring an AI step (Ask AI, Summarize, Classify, Extract or Run Agent), set aiProviderModel to a provider and model id from the list above, e.g. ${JSON.stringify(mcpUtils.AI_MODEL_PROVIDER_EXAMPLE)}, or to ${JSON.stringify(mcpUtils.AI_MODEL_TIER_EXAMPLE)} to use a model tier.`,
                     }],
                     structuredContent: { providers: structuredProviders },
                 }

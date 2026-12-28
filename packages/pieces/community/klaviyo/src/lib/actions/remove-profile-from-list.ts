@@ -23,7 +23,7 @@ export const removeProfileFromList = createAction({
     profile_ids: profileIdsMultiSelectDropdown,
   },
   async run({ propsValue, auth }) {
-    const listId = klaviyoInputs.requireText({ value: propsValue.list_id, label: 'List Id' });
+    const listId = klaviyoInputs.requireText({ value: propsValue.list_id, label: 'List' });
     const profileIds = normalizeProfileIds(propsValue.profile_ids);
     if (profileIds.length === 0) {
       throw new Error('At least one profile must be selected');

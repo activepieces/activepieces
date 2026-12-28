@@ -27,34 +27,51 @@ export const createTask = createAction({
     name: Property.ShortText({
       displayName: 'Task Name',
       description: 'The name of the new task.',
+      placeholder: 'Design review',
       required: true,
     }),
     estimated_seconds: Property.Number({
-      displayName: 'Estimated Seconds',
-      description:
-        'Estimated time in seconds. Toggl 2.0 stores whole minutes.',
-      required: false,
-    }),
-    external_reference: Property.ShortText({
-      displayName: 'External Reference',
-      description:
-        'External system reference. Toggl Track (Classic) only.',
+      displayName: 'Estimate',
+      description: 'In seconds. Toggl 2.0 rounds it to whole minutes.',
       required: false,
     }),
     active: Property.Checkbox({
       displayName: 'Active',
-      description:
-        'Uncheck to mark the task done. Toggl Track (Classic) only.',
+      description: 'Uncheck to mark the task done. Toggl Track (Classic) only.',
       required: false,
       defaultValue: true,
+    }),
+    external_reference: Property.ShortText({
+      displayName: 'External Reference',
+      description:
+        'An ID from another system. Toggl Track (Classic) only.',
+      required: false,
+      advanced: true,
     }),
     user_id: Property.Number({
       displayName: 'Creator User ID',
       description:
-        'Creator user ID, defaults to yours. Toggl 2.0 assigns them the task.',
+        'Defaults to you. On Toggl 2.0 this user is also the assignee.',
       required: false,
+      advanced: true,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'task',
+      display: 'section',
+      label: 'Task',
+      icon: 'file',
+      props: ['workspace_id', 'project_id', 'name'],
+    },
+    {
+      key: 'details',
+      display: 'section',
+      label: 'Details',
+      icon: 'sliders',
+      props: ['estimated_seconds', 'active'],
+    },
+  ],
   outputSchema: togglOutputSchemas.task,
   async run(context) {
     const { name, estimated_seconds, external_reference, active } =

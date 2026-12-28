@@ -159,8 +159,7 @@ export const newOrUpdatedRecord = createTrigger({
   name: 'new_or_updated_record',
   classification: 'READ',
   displayName: 'New or Updated Record',
-  description:
-    'Triggers when a new record is introduced or a record is updated. Deleted records are not emitted.',
+  description: 'Fires when a record is created or updated. Deletions are not included.',
   aiMetadata: {
     description:
       'Fires when a record in the selected Vtiger module (element type) is created or modified, polling the sync API. Whether new records, updated records, or both fire is governed by the watched timestamp column (created time vs. modified time); the sync scope can be limited to the user, their groups, or the whole application. Deletions are not emitted.',
@@ -168,32 +167,33 @@ export const newOrUpdatedRecord = createTrigger({
   props: {
     elementType: elementTypeProperty,
     watchBy: Property.StaticDropdown({
-      displayName: 'Watch By',
-      description: 'Column to watch for trigger',
+      displayName: 'Trigger On',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { value: 'createdtime', label: 'Created Time' },
-          { value: 'modifiedtime', label: 'Modified Time' },
+          { value: 'createdtime', label: 'New records', description: 'Created only', icon: 'file' },
+          { value: 'modifiedtime', label: 'Any change', description: 'Edits too', icon: 'sliders' },
         ],
       },
     }),
     syncType: Property.StaticDropdown({
-      displayName: 'Sync Scope',
-      description: 'Records visibility scope for sync',
+      displayName: 'Scope',
+      description: 'Whose records count: everyone, your groups or only you.',
       required: false,
+      advanced: true,
       options: {
         options: [
-          { value: 'application', label: 'Application (all records)' },
-          { value: 'userandgroup', label: "User's groups" },
-          { value: 'user', label: 'User only' },
+          { value: 'application', label: 'All records' },
+          { value: 'userandgroup', label: 'Me and my groups' },
+          { value: 'user', label: 'Only my records' },
         ],
       },
       defaultValue: 'application',
     }),
     limit: Property.Number({
-      displayName: 'Limit',
-      description: 'Enter the maximum number of records to return per poll (1 to 1000).',
+      displayName: 'Max Records',
+      description: 'Most records per check, from 1 to 1000.',
       defaultValue: 100,
       required: true,
     }),

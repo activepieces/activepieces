@@ -1,4 +1,4 @@
-import { createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import { constantContactAuth } from '../auth';
 import { ccContacts } from '../common/client';
 import { contactOutputSchema } from '../common/output-schemas';
@@ -17,29 +17,41 @@ export const updateContact = createAction({
     idempotent: true,
   },
   outputSchema: contactOutputSchema,
+  propertyGroups: [
+    { key: 'contact', display: 'section', label: 'Contact to update', icon: 'user', props: ['contact'] },
+    { key: 'changes', display: 'section', label: 'Changes', icon: 'type', props: ['changes_notice', 'first_name', 'last_name', 'job_title', 'company_name', 'phone_number', 'phone_kind'] },
+    { key: 'dates', display: 'section', label: 'Dates', icon: 'calendar', props: ['birthday_month', 'birthday_day', 'anniversary'] },
+    { key: 'address', display: 'section', label: 'Address', icon: 'location', props: ['address_kind', 'street', 'city', 'state', 'postal_code', 'country'] },
+    { key: 'lists', display: 'section', label: 'Lists and custom fields', icon: 'sliders', props: ['add_to_lists', 'custom_fields'] },
+  ],
   props: {
     contact: ccProps.contactRef({
       displayName: 'Contact Email or ID',
-      description: 'The email address of the contact, or its contact ID from an earlier step.',
+      description: 'Email of the contact, or its contact ID from an earlier step.',
+      placeholder: 'jane@example.com',
     }),
-    first_name: ccProps.text({ displayName: 'First Name', description: 'Max 50 characters.' }),
-    last_name: ccProps.text({ displayName: 'Last Name', description: 'Max 50 characters.' }),
-    job_title: ccProps.text({ displayName: 'Job Title', description: 'Max 50 characters.' }),
-    company_name: ccProps.text({ displayName: 'Company Name', description: 'Max 50 characters.' }),
-    phone_number: ccProps.text({ displayName: 'Phone Number', description: 'Replaces the phone number of the same type, or is added as a new one (max 3 per contact).' }),
-    phone_kind: ccProps.phoneKind(),
-    birthday_month: ccProps.birthdayMonth(),
-    birthday_day: ccProps.birthdayDay(),
+    changes_notice: Property.MarkDown({
+      variant: MarkdownVariant.INFO,
+      value: 'Empty fields keep their current value.',
+    }),
+    first_name: ccProps.text({ displayName: 'First Name', description: 'Up to 50 characters.', placeholder: 'Jane', width: 'half' }),
+    last_name: ccProps.text({ displayName: 'Last Name', description: 'Up to 50 characters.', placeholder: 'Doe', width: 'half' }),
+    job_title: ccProps.text({ displayName: 'Job Title', description: 'Up to 50 characters.', placeholder: 'Marketing Manager', width: 'half' }),
+    company_name: ccProps.text({ displayName: 'Company Name', description: 'Up to 50 characters.', placeholder: 'Acme Inc', width: 'half' }),
+    phone_number: ccProps.text({ displayName: 'Phone Number', description: 'Replaces the number of the same type, or adds one (max 3).', placeholder: '+1 555 010 0199', width: 'half' }),
+    phone_kind: ccProps.phoneKind({ width: 'half' }),
+    birthday_month: ccProps.birthdayMonth({ width: 'half' }),
+    birthday_day: ccProps.birthdayDay({ width: 'half' }),
     anniversary: ccProps.anniversary(),
     address_kind: ccProps.addressKind(),
-    street: ccProps.text({ displayName: 'Street', description: 'Updates the address of the selected type, or adds one.' }),
-    city: ccProps.text({ displayName: 'City', description: 'City of the address.' }),
-    state: ccProps.text({ displayName: 'State or Province', description: 'State or province of the address.' }),
-    postal_code: ccProps.text({ displayName: 'Postal Code', description: 'ZIP or postal code of the address.' }),
-    country: ccProps.text({ displayName: 'Country', description: 'Country of the address.' }),
+    street: ccProps.text({ displayName: 'Street', description: 'Updates the address of the selected type, or adds one.', placeholder: '123 Main St' }),
+    city: ccProps.text({ displayName: 'City', placeholder: 'Boston', width: 'half' }),
+    state: ccProps.text({ displayName: 'State or Province', placeholder: 'MA', width: 'half' }),
+    postal_code: ccProps.text({ displayName: 'Postal Code', placeholder: '02108', width: 'half' }),
+    country: ccProps.text({ displayName: 'Country', placeholder: 'United States', width: 'half' }),
     add_to_lists: ccProps.listsMulti({
       displayName: 'Add to Lists',
-      description: 'Lists to add the contact to. The contact stays on its current lists.',
+      description: 'The contact stays on the lists it is already on.',
       required: false,
     }),
     custom_fields: ccProps.customFields(),

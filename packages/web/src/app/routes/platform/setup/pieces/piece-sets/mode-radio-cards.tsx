@@ -7,14 +7,14 @@ export function ModeRadioCards<TValue extends string>({
   options,
   onChange,
 }: {
-  title: string;
+  title?: string;
   value: TValue;
   options: { value: TValue; label: string; description: string }[];
   onChange: (value: TValue) => void;
 }) {
   return (
     <div className="@container flex flex-col gap-2.5">
-      <span className="text-sm font-semibold">{title}</span>
+      {title && <span className="text-sm font-semibold">{title}</span>}
       <RadioGroup
         value={value}
         onValueChange={(newValue) => {

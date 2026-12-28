@@ -65,7 +65,7 @@ function authHeaders(auth: FleetCredentials): Record<string, string> {
   };
 }
 
-async function request<T>({ auth, method, path, queryParams, body, redactBody }: FleetRequestParams): Promise<FleetResponse<T>> {
+async function request<T>({ auth, method, path, queryParams, body, redactBody, timeoutMs = REQUEST_TIMEOUT_MS }: FleetRequestParams): Promise<FleetResponse<T>> {
   const baseUrl = apiBaseUrl(auth);
   assertHttpUrl(baseUrl);
   try {
@@ -74,7 +74,7 @@ async function request<T>({ auth, method, path, queryParams, body, redactBody }:
       url: `${baseUrl}${path}`,
       headers: authHeaders(auth),
       followRedirects: false,
-      timeout: REQUEST_TIMEOUT_MS,
+      timeout: timeoutMs,
       ...(queryParams === undefined ? {} : { queryParams: cleanQuery(queryParams) }),
       ...(body === undefined ? {} : { body }),
       ...(redactBody === true ? { redactBodyInErrors: true } : {}),
@@ -94,12 +94,12 @@ async function request<T>({ auth, method, path, queryParams, body, redactBody }:
     const failure = readHttpFailure(error);
     if (failure !== null) {
       throw new FleetApiError({
-        message: describeError(error),
+        message: describeError({ error, timeoutMs }),
         status: failure.status,
         responseBody: failure.body,
       });
     }
-    throw new Error(describeError(error), { cause: error });
+    throw new Error(describeError({ error, timeoutMs }), { cause: error });
   }
 }
 
@@ -236,10 +236,10 @@ function stripQueryAndFragment(url: string): string {
   return cut === -1 ? url : url.slice(0, cut);
 }
 
-function describeError(error: unknown): string {
+function describeError({ error, timeoutMs }: { error: unknown; timeoutMs: number }): string {
   const failure = readHttpFailure(error);
   if (failure === null) {
-    return describeNonHttpError(error);
+    return describeNonHttpError({ error, timeoutMs });
   }
   const status = failure.status;
   const detail = readErrorMessage(failure.body);
@@ -259,12 +259,12 @@ function readHttpFailure(error: unknown): { status: number; body: unknown } | nu
   return { status: response['status'], body: response['body'] };
 }
 
-function describeNonHttpError(error: unknown): string {
+function describeNonHttpError({ error, timeoutMs }: { error: unknown; timeoutMs: number }): string {
   if (!(error instanceof Error)) {
     return String(error);
   }
   if (error.name === 'AbortError') {
-    return `Fleet did not answer within ${REQUEST_TIMEOUT_MS / 1000} seconds.`;
+    return `Fleet did not answer within ${timeoutMs / 1000} seconds.`;
   }
   const cause = error.cause;
   const code = cause !== null && typeof cause === 'object' && 'code' in cause && typeof cause.code === 'string' ? cause.code : undefined;
@@ -422,4 +422,5 @@ export type FleetRequestParams = {
   queryParams?: Record<string, string | number | boolean | undefined>;
   body?: Record<string, unknown>;
   redactBody?: boolean;
+  timeoutMs?: number;
 };

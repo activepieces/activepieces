@@ -1,4 +1,4 @@
-import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
 import { constantContactAuth } from '../auth';
 import { contactOutputSchema } from '../common/output-schemas';
 import { ContactPollConfig, SAMPLE_CONTACT, contactPolling } from '../common/polling';
@@ -15,7 +15,12 @@ export const newContactTrigger = createTrigger({
       'Fires once per contact created in Constant Contact (any source: forms, imports, the API or this piece), with its lists, tags, phone numbers, addresses and custom fields. Contacts deleted before the next check are not reported.',
   },
   type: TriggerStrategy.POLLING,
-  props: {},
+  props: {
+    notice: Property.MarkDown({
+      variant: MarkdownVariant.INFO,
+      value: 'Checks for new contacts every few minutes. A contact deleted before the next check is skipped.',
+    }),
+  },
   outputSchema: contactOutputSchema,
   sampleData: SAMPLE_CONTACT,
   async onEnable(context) {

@@ -15,35 +15,43 @@ export const listPartnerStats = createAction({
   name: 'listPartnerStats',
   classification: 'SEARCH',
   displayName: 'Lister les statistiques des partenaires',
-  description: 'Récupère les statistiques des partenaires de certification',
+  description: 'Récupère les statistiques des partenaires d\'une certification.',
   audience: 'both',
   aiMetadata: {
     description:
       'Retrieves statistics for the partners of a given certification (identified by certifInfo), filterable by partnership state, sync state, compliance, and connection issues, with paging and sort order. Read-only and safe to repeat. Use to report on or analyze certification partners rather than to modify them.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'partnerships', display: 'section', label: 'Partenariats', icon: 'users', props: ['certifInfo'] },
+    { key: 'filters', display: 'section', label: 'Filtres', icon: 'filter', props: ['state', 'compliance', 'certifierAccessState', 'connectionIssue'] },
+    { key: 'results', display: 'section', label: 'Tri et résultats', icon: 'sliders', props: ['sort', 'order', 'limit', 'page', 'format'] },
+  ],
   props: {
     certifInfo: Property.ShortText({
-      displayName: 'Identifiant de certification',
+      displayName: 'N° certifInfo',
+      description: 'Identifiant certifInfo de la certification.',
       required: true,
     }),
-    certifierAccessState: Property.StaticDropdown({
-      displayName: 'État de synchronisation du partenariat',
+    state: Property.StaticDropdown({
+      displayName: 'État du partenariat',
       required: false,
+      defaultValue: 'all',
       options: {
         options: [
-          { label: 'En attente', value: 'waiting' },
-          { label: 'Accepté', value: 'accepted' },
+          { label: 'Tous', value: 'all' },
+          { label: 'Brouillon', value: 'draft' },
+          { label: 'En cours de traitement', value: 'processing' },
+          { label: 'Actif', value: 'active' },
+          { label: 'Annulé', value: 'aborted' },
           { label: 'Refusé', value: 'refused' },
-          { label: 'Terminé', value: 'terminated' },
-          { label: 'Aucun', value: 'none' },
-          { label: 'Tous les états', value: 'all' },
+          { label: 'Révoqué', value: 'revoked' },
+          { label: 'Suspendu', value: 'suspended' },
         ],
       },
-      defaultValue : 'all',
     }),
     compliance: Property.StaticDropdown({
-      displayName: 'État de conformité',
+      displayName: 'Conformité',
       required: false,
       options: {
         options: [
@@ -55,10 +63,25 @@ export const listPartnerStats = createAction({
           { label: 'En cours', value: 'inProgress' },
         ],
       },
-      defaultValue : 'all',
+      defaultValue: 'all',
+    }),
+    certifierAccessState: Property.StaticDropdown({
+      displayName: "État d'accès du certificateur",
+      required: false,
+      options: {
+        options: [
+          { label: 'En attente', value: 'waiting' },
+          { label: 'Accepté', value: 'accepted' },
+          { label: 'Refusé', value: 'refused' },
+          { label: 'Terminé', value: 'terminated' },
+          { label: 'Aucun', value: 'none' },
+          { label: 'Tous', value: 'all' },
+        ],
+      },
+      defaultValue: 'all',
     }),
     connectionIssue: Property.StaticDropdown({
-      displayName: 'Présence de problème de connexion',
+      displayName: 'Problème de connexion',
       required: false,
       options: {
         options: [
@@ -67,64 +90,53 @@ export const listPartnerStats = createAction({
         ],
       },
     }),
+    sort: Property.StaticDropdown({
+      displayName: 'Critère de tri',
+      required: false,
+      defaultValue: 'stateLastUpdate',
+      width: 'half',
+      options: {
+        options: [
+          { label: "Changement d'état", value: 'stateLastUpdate' },
+          { label: 'Nom', value: 'name' },
+          { label: 'État', value: 'state' },
+        ],
+      },
+    }),
+    order: Property.StaticDropdown({
+      displayName: 'Ordre de tri',
+      required: false,
+      defaultValue: 'desc',
+      width: 'half',
+      options: {
+        options: [
+          { label: 'Croissant', value: 'asc' },
+          { label: 'Décroissant', value: 'desc' },
+        ],
+      },
+    }),
+    limit: Property.Number({
+      displayName: 'Nombre de résultats',
+      description: 'Maximum par page.',
+      required: false,
+      defaultValue: 100,
+      width: 'half',
+    }),
+    page: Property.Number({
+      displayName: 'N° de page',
+      required: false,
+      defaultValue: 1,
+      width: 'half',
+    }),
     format: Property.StaticDropdown({
-      displayName: 'Format de la réponse',
+      displayName: 'Format de sortie',
+      description: 'JSON par défaut. CSV renvoie le fichier en texte brut.',
       required: false,
       defaultValue: 'json',
       options: {
         options: [
           { label: 'JSON', value: 'json' },
           { label: 'CSV', value: 'csv' },
-        ],
-      },
-    }),
-    limit: Property.Number({
-      displayName: 'Nombre de résultats',
-      required: false,
-      defaultValue: 100,
-    }),
-    order: Property.StaticDropdown({
-      displayName: 'Ordre de tri',
-      required: false,
-      defaultValue: 'desc',
-      options: {
-        options: [
-          { label: 'Ascendant', value: 'asc' },
-          { label: 'Descendant', value: 'desc' },
-        ],
-      },
-    }),
-    page: Property.Number({
-      displayName: 'Numéro de page',
-      required: false,
-      defaultValue: 1,
-    }),
-    sort: Property.StaticDropdown({
-      displayName: 'Trier par',
-      required: false,
-      defaultValue: 'stateLastUpdate',
-      options: {
-        options: [
-          { label: 'Dernier changement d’état', value: 'stateLastUpdate' },
-          { label: 'Nom', value: 'name' },
-          { label: 'État', value: 'state' },
-        ],
-      },
-    }),
-    state: Property.StaticDropdown({
-      displayName: 'État du partenariat',
-      required: false,
-      defaultValue: 'all',
-      options: {
-        options: [
-          { label: 'Tous les états', value: 'all' },
-          { label: 'Brouillon', value: 'draft' },
-          { label: 'En cours de traitement', value: 'processing' },
-          { label: 'Actif', value: 'active	' },
-          { label: 'Annulé', value: 'aborted' },
-          { label: 'Refusé', value: 'refused' },
-          { label: 'Révoqué', value: 'revoked' },
-          { label: 'Suspendu', value: 'suspended' },
         ],
       },
     }),

@@ -33,29 +33,38 @@ export const createRowsAction = createAction({
       'Streams a batch of rows into a BigQuery table in one streaming-insert call, taking a JSON array of objects whose keys match the column names. Choose this over Create Row when appending multiple records at once. Optional flags control whether the whole batch fails on a bad row or skips invalid rows / unknown fields. Not idempotent: every call appends the rows again, so repeating it duplicates them.',
     idempotent: false,
   },
+  propertyGroups: [
+    {
+      key: 'table',
+      display: 'section',
+      label: 'Table',
+      icon: 'file',
+      props: ['project_id', 'dataset_id', 'table_id'],
+    },
+  ],
   props: {
     project_id: projectIdProp,
     dataset_id: datasetIdProp,
     table_id: tableIdProp,
     rows: Property.Json({
       displayName: 'Rows',
-      description:
-        'An array of row objects to insert. Keys must match the table column names. Example: `[{"name": "Alice", "age": 30}, {"name": "Bob", "age": 25}]`',
+      description: 'JSON array of rows, e.g. [{"name": "Alice", "age": 30}]',
       required: true,
     }),
     skip_invalid_rows: Property.Checkbox({
       displayName: 'Skip Invalid Rows',
-      description:
-        'If enabled, valid rows are inserted even when some rows in the batch are invalid. If disabled (default), the entire batch fails if any row is invalid.',
+      description: 'Insert the valid rows even when some rows are rejected.',
       required: false,
       defaultValue: false,
+      advanced: true,
     }),
     ignore_unknown_values: Property.Checkbox({
       displayName: 'Ignore Unknown Fields',
       description:
-        'If enabled, fields not in the table schema are silently discarded. If disabled (default), unknown fields cause the row to fail.',
+        'Drop fields that are not table columns instead of rejecting the row.',
       required: false,
       defaultValue: false,
+      advanced: true,
     }),
   },
   async run(context) {

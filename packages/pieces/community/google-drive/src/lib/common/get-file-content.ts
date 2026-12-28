@@ -1,12 +1,13 @@
 import { Readable } from 'node:stream';
 import { FilesService } from '@activepieces/pieces-framework';
 import { drive as googleDrive } from '@googleapis/drive';
-import { extension } from 'mime-types';
 import {
   GoogleDriveAuthValue,
   createGoogleClient,
   getAccessToken,
 } from '../auth';
+import { driveError } from './drive-error';
+import { fileNaming } from './file-name';
 
 export async function downloadFileFromDrive({
   auth,
@@ -21,9 +22,9 @@ export async function downloadFileFromDrive({
   fileName: string | undefined;
   signal?: AbortSignal;
 }): Promise<string> {
-  const driveMimeType = await lookUpMimeType({ auth, fileId, signal });
-  const exportMimeType = GOOGLE_EXPORT_TYPES[driveMimeType];
-  const encodedId = encodeURIComponent(fileId);
+  const source = await resolveSource({ auth, fileId, signal });
+  const exportMimeType = GOOGLE_EXPORT_TYPES[source.mimeType];
+  const encodedId = encodeURIComponent(source.fileId);
   const url = exportMimeType
     ? `https://www.googleapis.com/drive/v3/files/${encodedId}/export?mimeType=${encodeURIComponent(
         exportMimeType
@@ -36,14 +37,14 @@ export async function downloadFileFromDrive({
     fileName: downloadName({
       fileId,
       fileName,
-      finalMimeType: exportMimeType ?? driveMimeType,
-      exported: exportMimeType !== undefined,
+      source,
+      exportMimeType,
     }),
     signal,
   });
 }
 
-async function lookUpMimeType({
+async function resolveSource({
   auth,
   fileId,
   signal,
@@ -51,14 +52,45 @@ async function lookUpMimeType({
   auth: GoogleDriveAuthValue;
   fileId: string;
   signal: AbortSignal | undefined;
-}): Promise<string> {
+}): Promise<DownloadSource> {
+  const item = await lookUpItem({ auth, fileId, signal });
+  if (item.mimeType !== SHORTCUT_MIME_TYPE) {
+    return item;
+  }
+  if (!item.targetId) {
+    throw new Error(
+      `Google Drive could not read file ${fileId}: the shortcut has no target.`
+    );
+  }
+  const target = await lookUpItem({ auth, fileId: item.targetId, signal });
+  if (target.mimeType === FOLDER_MIME_TYPE) {
+    throw new Error(
+      `The shortcut ${fileId} points to a folder. Only files can be downloaded.`
+    );
+  }
+  return target;
+}
+
+async function lookUpItem({
+  auth,
+  fileId,
+  signal,
+}: {
+  auth: GoogleDriveAuthValue;
+  fileId: string;
+  signal: AbortSignal | undefined;
+}): Promise<DownloadSource & { targetId: string | undefined }> {
   const drive = googleDrive({
     version: 'v3',
     auth: await createGoogleClient(auth),
   });
   const response = await drive.files
     .get(
-      { fileId, fields: 'mimeType, name', supportsAllDrives: true },
+      {
+        fileId,
+        fields: 'mimeType, name, shortcutDetails',
+        supportsAllDrives: true,
+      },
       { signal }
     )
     .catch((error: unknown) => {
@@ -66,13 +98,18 @@ async function lookUpMimeType({
         `Google Drive could not read file ${fileId}: ${driveErrorText(error)}`
       );
     });
-  const mimeType = response.data.mimeType;
+  const { mimeType, name, shortcutDetails } = response.data;
   if (!mimeType) {
     throw new Error(
       `Google Drive could not read file ${fileId}: no file type was returned.`
     );
   }
-  return mimeType;
+  return {
+    fileId,
+    mimeType,
+    name: name ?? '',
+    targetId: shortcutDetails?.targetId ?? undefined,
+  };
 }
 
 function driveErrorText(error: unknown): string {
@@ -90,19 +127,21 @@ function driveErrorText(error: unknown): string {
 function downloadName({
   fileId,
   fileName,
-  finalMimeType,
-  exported,
+  source,
+  exportMimeType,
 }: {
   fileId: string;
   fileName: string | undefined;
-  finalMimeType: string;
-  exported: boolean;
+  source: DownloadSource;
+  exportMimeType: string | undefined;
 }): string {
-  const ext = extension(finalMimeType);
+  const ext = exportMimeType
+    ? fileNaming.extensionFor({ name: '', mimeType: exportMimeType })
+    : fileNaming.extensionFor(source);
   if (!fileName) {
     return ext ? `${fileId}.${ext}` : fileId;
   }
-  if (!exported || !ext) {
+  if (!exportMimeType || !ext) {
     return fileName;
   }
   return fileName.toLowerCase().endsWith(`.${ext}`)
@@ -141,8 +180,11 @@ async function googledlCall({
   );
 
   if (!response.ok || !response.body) {
+    const reason = await driveError.messageOfResponse(response);
     throw new Error(
-      `Error when download file:\n\tDownload file response: ${response.status} ${response.statusText}`
+      `Error when download file:\n\tDownload file response: ${response.status} ${response.statusText}${
+        reason ? `: ${reason}` : ''
+      }`
     );
   }
 
@@ -162,4 +204,10 @@ const GOOGLE_EXPORT_TYPES: Record<string, string | undefined> = {
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'application/vnd.google-apps.presentation':
     'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/vnd.google-apps.drawing': 'application/pdf',
 };
+
+const SHORTCUT_MIME_TYPE = 'application/vnd.google-apps.shortcut';
+const FOLDER_MIME_TYPE = 'application/vnd.google-apps.folder';
+
+type DownloadSource = { fileId: string; mimeType: string; name: string };

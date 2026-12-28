@@ -8,15 +8,16 @@ import { conversationEnvelopeSample, recentConversationEnvelopes } from '../comm
 export const noteAddedToConversation = createTrigger({
 	name: 'noteAddedToConversation',
 	classification: 'READ',
-	displayName: 'Note added to conversation',
-	description: 'Triggers when a note is added to a conversation',
+	displayName: 'Note Added to Conversation',
+	description: 'Triggers when a note is added to a conversation.',
 	aiMetadata: {
 		description: 'Fires when an internal note is added to a conversation in Intercom. Notes are private remarks visible only to admins and teammates, not to the contact. An optional keyword keeps only notes that contain that exact word (whole word, case-sensitive). Outputs the whole webhook notification (id, topic, created_at); the conversation, with the new parts, is under data.item.',
 	},
 	props: {
 		keyword: Property.ShortText({
-			displayName: 'Keyword (optional)',
-			description: 'Only notes containing this exact word fire the flow. Matching is whole-word and case-sensitive.',
+			displayName: 'Keyword',
+			description: 'Only notes with this exact word start the flow. Case-sensitive.',
+			placeholder: 'urgent',
 			required: false,
 		}),
 	},
@@ -47,26 +48,30 @@ export const noteAddedToConversation = createTrigger({
 	async run(context) {
 		const keyword = context.propsValue.keyword;
 		const payloadBody = context.payload.body as IntercomPayloadBodyType;
-		if (
-			!keyword ||
-			payloadBody?.data?.item?.conversation_parts.conversation_parts.some((part) =>
-				stripHtml(part.body)
-					.result.split(/\s/)
-					.some((word) => word === keyword),
-			)
-		) {
+		if (!keyword) {
+			return [payloadBody];
+		}
+		const wholeWord = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(keyword)}(?![\\p{L}\\p{N}])`, 'u');
+		const matches = payloadBody?.data?.item?.conversation_parts?.conversation_parts?.some((part) =>
+			wholeWord.test(stripHtml(part.body ?? '').result),
+		);
+		if (matches) {
 			return [payloadBody];
 		}
 		return [];
 	},
 });
 
+function escapeRegExp(value: string): string {
+	return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 type IntercomPayloadBodyType = {
 	data: {
 		item: {
 			conversation_parts: {
 				conversation_parts: {
-					body: string;
+					body: string | null;
 				}[];
 			};
 		};

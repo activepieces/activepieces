@@ -60,7 +60,7 @@ export const newConversation = createTrigger({
   name: "new_conversation",
   classification: 'READ',
   displayName: "New Conversation",
-  description: "Triggers when a new conversation begins with a specific Agent. Only detects conversations created after the trigger is enabled.",
+  description: "Fires when a new conversation starts with the selected agent.",
   aiMetadata: {
     description: 'Fires when a new conversation begins with the configured AgentX agent (selected by agent ID), emitting the new conversation. Polls periodically and only detects conversations created after the trigger was enabled.',
   },
@@ -71,9 +71,9 @@ export const newConversation = createTrigger({
   },
 
   sampleData: {
-    id: "conv_1234567890abcdef",
+    _id: "conv_1234567890abcdef",
     type: "chat",
-    created_at: "2025-09-08T11:45:00Z",
+    createdAt: "2025-09-08T11:45:00Z",
   },
 
   async test(context) {

@@ -2,41 +2,26 @@ import { PieceAuth, Property } from '@activepieces/pieces-framework';
 import { assertPublicInstanceUrl, VtigerApiError } from './rest-client';
 import { vtwsLogin } from './vtws';
 
-const markdownProperty = `
-To obtain your Access Key, follow these steps:
-
-1. Login to Vtiger CRM:
-Open a web browser and log in to your Vtiger CRM instance.
-
-2. Navigate to User Profile:
-In the top right corner, click on your profile name.
-Select "My Preferences."
-
-3. The system will generate an access key for you.
-Copy and securely store the access key. This key will be used for authentication when making API requests.
-Note:
-
-Access keys are sensitive information, and they should be kept secure.
-Treat the access key like a password. Do not share it publicly or expose it in an insecure manner.
-`;
+const markdownProperty =
+  'To find your Access Key:\n\n1. Sign in to Vtiger CRM.\n2. Click your profile picture (top right) and open **My Preferences**.\n3. Under **User Advanced Options**, copy the **Access Key**.\n\nTreat the key like a password.';
 
 export const vtigerAuth = PieceAuth.CustomAuth({
   description: markdownProperty,
   props: {
     instance_url: Property.ShortText({
-      displayName: 'VTiger Instance URL',
-      description:
-        'For the instance URL, add the url without the endpoint. For example enter https://<instance>.od2.vtiger.com instead of https://<instance>.od2.vtiger.com/restapi/v1/vtiger/default',
+      displayName: 'Instance URL',
+      description: 'Your Vtiger address only, without /restapi or any other path.',
+      placeholder: 'https://yourcompany.od2.vtiger.com',
       required: true,
     }),
     username: Property.ShortText({
       displayName: 'Username',
-      description: 'Enter your username/email',
+      description: 'The username or email you sign in to Vtiger with.',
       required: true,
     }),
     password: PieceAuth.SecretText({
       displayName: 'Access Key',
-      description: 'Enter your access Key',
+      description: 'In Vtiger under My Preferences, User Advanced Options.',
       required: true,
     }),
   },

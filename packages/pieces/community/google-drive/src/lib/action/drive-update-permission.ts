@@ -1,6 +1,7 @@
 import { Property, createAction } from '@activepieces/pieces-framework';
 import { googleDriveAuth, createGoogleClient } from '../auth';
 import { drive as googleDrive } from '@googleapis/drive';
+import { drivePermissions } from '../common/permissions';
 import { driveUpdatePermissionOutputSchema } from '../output-schemas';
 
 export const driveUpdatePermission = createAction({
@@ -52,21 +53,13 @@ export const driveUpdatePermission = createAction({
     const drive = googleDrive({ version: 'v3', auth: authClient });
 
     try {
-      const response_permissions_list = await drive.permissions.list({
+      const match = await drivePermissions.findUser({
+        drive,
         fileId: file_id,
-        fields: 'permissions(id,emailAddress,role)',
-        supportsAllDrives: true,
+        email: user_email,
       });
 
-      const permissions = response_permissions_list.data.permissions ?? [];
-
-      // Resolve the permission by email only (first match, deterministic).
-      // Never get-or-create: if no grant exists, report not-found, do not create one.
-      const match = permissions.find(
-        (permission) => permission.emailAddress === user_email
-      );
-
-      if (!match || !match.id) {
+      if (!match?.id) {
         return {
           updated: false,
           message: `No existing permission found for ${user_email}. Use drive_share_file to grant new access.`,
@@ -78,6 +71,7 @@ export const driveUpdatePermission = createAction({
         permissionId: match.id,
         requestBody: { role: new_role },
         supportsAllDrives: true,
+        fields: 'kind,id,type,role,emailAddress,displayName,photoLink',
       });
 
       return {

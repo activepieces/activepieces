@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { pineconeClient } from '../common/client';
 import type { QueryOptions, RecordSparseValues } from '../common/types';
 import { pineconeAuth } from '../auth';
@@ -10,85 +10,115 @@ export const searchVectorAction = createAction({
   outputSchema: searchVectorOutputSchema,
   classification: 'SEARCH',
   displayName: 'Search Vectors',
-  description: 'Search a namespace using a query vector to find similar records.',
+  description: 'Find the vectors most similar to a vector or a stored vector ID.',
   audience: 'human',
   aiMetadata: { description: 'Runs a similarity search over a namespace of a Pinecone index, returning the top-K nearest vectors. The query can be supplied either as a raw query vector or as the ID of an existing stored vector to search by, selected via the query method, with an optional metadata filter to narrow matches. Use for semantic retrieval over stored embeddings. Requires the index name and a top-K between 1 and 10000. Idempotent read-only search.', idempotent: true },
+  propertyGroups: [
+    {
+      key: 'index',
+      display: 'section',
+      label: 'Index',
+      icon: 'inbox',
+      props: ['indexName', 'namespace']
+    },
+    {
+      key: 'query',
+      display: 'section',
+      label: 'Query',
+      icon: 'filter',
+      props: ['queryMethod', 'query_info', 'vector', 'id', 'sparseIndices', 'sparseValues']
+    },
+    {
+      key: 'results',
+      display: 'section',
+      label: 'Results',
+      icon: 'sliders',
+      props: ['topK', 'filter', 'includeValues', 'includeMetadata']
+    }
+  ],
   props: {
     indexName: Property.ShortText({
       displayName: 'Index Name',
-      description: 'The name of the index to search in',
-      required: true
-    }),
-    indexHost: Property.ShortText({
-      displayName: 'Index Host',
-      description:
-        'The unique host for the index (optional, see Pinecone docs for targeting an index)',
-      required: false
-    }),
-    topK: Property.Number({
-      displayName: 'Top K',
-      description:
-        'The number of results to return for each query (range: 1-10000)',
+      description: 'Name of the index, as shown in the Pinecone console.',
+      placeholder: 'my-index',
       required: true,
-      defaultValue: 10
+      width: 'half'
     }),
     namespace: Property.ShortText({
       displayName: 'Namespace',
-      description: 'The namespace to query (e.g., "example-namespace")',
+      description: 'Namespace inside the index. Clear it to use the default one.',
+      placeholder: 'my-namespace',
       required: false,
-      defaultValue: 'example-namespace'
+      defaultValue: 'example-namespace',
+      width: 'half'
     }),
     queryMethod: Property.StaticDropdown({
       displayName: 'Query Method',
-      description: 'Choose how to provide the query',
+      description: "Search with vector values, or with a stored vector's ID.",
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { label: 'Query Vector', value: 'vector' },
-          { label: 'Query by ID', value: 'id' }
+          { label: 'By Vector', value: 'vector', description: 'Number list', icon: 'code' },
+          { label: 'By ID', value: 'id', description: 'Stored vector', icon: 'inbox' }
         ]
       },
       defaultValue: 'vector'
     }),
+    query_info: Property.MarkDown({
+      value: 'By Vector uses Query Vector. By ID uses Query Vector ID.',
+      variant: MarkdownVariant.INFO
+    }),
     vector: Property.Array({
       displayName: 'Query Vector',
-      description:
-        'The query vector. This should be the same length as the dimension of the index (e.g., [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8])',
+      description: 'Numbers to search with; count must match the index dimension.',
       required: false
     }),
     id: Property.ShortText({
       displayName: 'Query Vector ID',
-      description:
-        'The unique ID of the vector to be used as a query vector (max length: 512)',
+      description: 'ID of a stored vector to search with.',
+      placeholder: 'vec-1',
       required: false
     }),
     sparseIndices: Property.Array({
       displayName: 'Sparse Indices',
-      description: 'Array of indices for sparse vector data (optional)',
+      description: 'Positions of the non-zero values, e.g. 1, 312, 822.',
       required: false
     }),
     sparseValues: Property.Array({
       displayName: 'Sparse Values',
-      description:
-        'Array of sparse values corresponding to indices (must be same length as indices)',
+      description: 'Values at those positions; same count as Sparse Indices.',
       required: false
+    }),
+    topK: Property.Number({
+      displayName: 'Max Results',
+      description: 'Matches to return; up to 10,000, or 1,000 with values or metadata.',
+      required: true,
+      defaultValue: 10
     }),
     filter: Property.Json({
       displayName: 'Metadata Filter',
-      description: 'Filter to apply using vector metadata. Examples:\n• {"genre": {"$eq": "documentary"}}\n• {"year": {"$gt": 2019}}\n• {"$and": [{"genre": {"$in": ["comedy", "drama"]}}, {"year": {"$gte": 2020}}]}',
+      description: 'Pinecone filter, e.g. {"genre": {"$eq": "drama"}}.',
       required: false
     }),
     includeValues: Property.Checkbox({
       displayName: 'Include Values',
-      description: 'Whether vector values are included in the response',
+      description: "Return each match's vector numbers.",
       required: false,
       defaultValue: false
     }),
     includeMetadata: Property.Checkbox({
       displayName: 'Include Metadata',
-      description: 'Whether metadata is included in the response',
+      description: "Return each match's metadata fields.",
       required: false,
       defaultValue: false
+    }),
+    indexHost: Property.ShortText({
+      displayName: 'Index Host',
+      description: 'Skips the index lookup; copy it from the index page in the console.',
+      placeholder: 'my-index-abc123.svc.aped-4627-b74a.pinecone.io',
+      required: false,
+      advanced: true
     })
   },
   async run(context) {
@@ -112,7 +142,7 @@ export const searchVectorAction = createAction({
     }
 
     if (!topK || topK < 1 || topK > 10000) {
-      throw new Error('topK must be between 1 and 10000.');
+      throw new Error('Max Results must be between 1 and 10,000.');
     }
 
     if (queryMethod === 'vector') {
@@ -193,7 +223,7 @@ export const searchVectorAction = createAction({
         summary: {
           matchCount: matches.length,
           topScore: matches.length > 0 ? matches[0]?.score : null,
-          readUnits: usage.readUnits || usage.readUnits || 0
+          readUnits: usage.readUnits ?? 0
         },
         message: `Successfully found ${matches.length} matches`
       };

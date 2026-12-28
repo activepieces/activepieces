@@ -14,10 +14,10 @@ import { PieceCategory } from '@activepieces/pieces-framework';
 export const agentx = createPiece({
   displayName: "AgentX",
   auth: AgentXAuth,
-  minimumSupportedRelease: '0.36.1',
+  minimumSupportedRelease: '0.88.2',
   categories:[PieceCategory.ARTIFICIAL_INTELLIGENCE],
   logoUrl: "https://cdn.activepieces.com/pieces/agentx.png",
-  authors: ['Niket2035','sanket-a11y'],
+  authors: ['Niket2035','sanket-a11y','Talaljaber'],
   actions: [createConversationWithSingleAgent, sendMessageToExistingConversation, findMessage, searchAgents,findConversation],
   triggers: [newAgent,newConversation],
 });
