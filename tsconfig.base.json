@@ -1222,6 +1222,9 @@
       "@activepieces/piece-salla": [
         "packages/pieces/community/salla/src/index.ts"
       ],
+      "@activepieces/piece-sarj-ai": [
+        "packages/pieces/community/sarj-ai/src/index.ts"
+      ],
       "@activepieces/piece-savvycal": [
         "packages/pieces/community/savvycal/src/index.ts"
       ],
