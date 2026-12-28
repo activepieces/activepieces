@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { memo, useEffect, useState } from 'react';
+import { memo, useCallback, useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { AIChatBox } from '@/app/routes/chat-with-ai/ai-chat-box';
@@ -39,6 +39,7 @@ import {
   useChatPanel,
 } from '@/features/workspace/lib/chat-panel-open';
 import { windowSizeHooks } from '@/features/workspace/lib/window-size-hooks';
+import { safeStorage } from '@/lib/safe-storage';
 import { cn } from '@/lib/utils';
 
 import { ChatHistoryList } from './chat-history-list';
@@ -56,7 +57,15 @@ export function ChatChrome() {
   const railed = full && !phone;
   const conversationId = useActiveConversationId();
   const reduced = useReducedMotion();
-  const [railOpen, setRailOpen] = useState(false);
+  const [railOpen, setRailOpen] = useState(readRailOpen);
+  const changeRailOpen = useCallback((open: boolean) => {
+    setRailOpen(open);
+    safeStorage.write({
+      area: 'local',
+      key: RAIL_OPEN_KEY,
+      value: String(open),
+    });
+  }, []);
   return (
     <div className={full ? 'flex min-h-0 flex-1' : 'contents'}>
       <AnimatePresence initial={false}>
@@ -79,7 +88,7 @@ export function ChatChrome() {
               className="flex h-full flex-col"
             >
               <div className="flex h-14 shrink-0 items-center gap-2 pr-3 pl-4">
-                <RailToggle open onOpenChange={setRailOpen} />
+                <RailToggle open onOpenChange={changeRailOpen} />
                 <h2 className="min-w-0 flex-1 truncate text-sm font-medium text-gray-12">
                   {t('Chats')}
                 </h2>
@@ -97,10 +106,14 @@ export function ChatChrome() {
         )}
       </AnimatePresence>
       <div className={full ? 'flex min-w-0 flex-1 flex-col' : 'contents'}>
-        <ChatPane railOpen={railOpen} onRailOpenChange={setRailOpen} />
+        <ChatPane railOpen={railOpen} onRailOpenChange={changeRailOpen} />
       </div>
     </div>
   );
+}
+
+function readRailOpen(): boolean {
+  return safeStorage.read({ area: 'local', key: RAIL_OPEN_KEY }) === 'true';
 }
 
 function ChatPane({
@@ -472,6 +485,7 @@ function HeaderButton({
 
 const HEADER_TOOLTIP_DELAY_MS = 500;
 const RAIL_WIDTH_PX = 288;
+const RAIL_OPEN_KEY = 'chat-rail-open';
 const TOGGLE_SHORTCUT: ShortcutProps = { shortcutKey: 'J', withCtrl: true };
 const NEW_CHAT_SHORTCUT: ShortcutProps = {
   shortcutKey: 'O',

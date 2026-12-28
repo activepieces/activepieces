@@ -754,6 +754,7 @@ describe('Full-page chat header', () => {
     vi.clearAllMocks();
     vi.unstubAllGlobals();
     mocks.fullPage = false;
+    localStorage.clear();
   });
 
   it('starts with the chats column hidden, with History and New in the chat header', async () => {
@@ -769,6 +770,25 @@ describe('Full-page chat header', () => {
         .getAttribute('aria-pressed'),
     ).toBe('false');
     expect(screen.getByRole('button', { name: 'New chat' })).toBeTruthy();
+  });
+
+  it('keeps the chats column as it was left after a reload', async () => {
+    renderChrome({ fullPage: true });
+    fireEvent.click(await screen.findByRole('button', { name: 'Show chats' }));
+    cleanup();
+
+    renderChrome({ fullPage: true });
+    expect(
+      await screen.findByRole('complementary', { name: 'Chats' }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Hide chats' }));
+    cleanup();
+
+    renderChrome({ fullPage: true });
+    expect(
+      await screen.findByRole('button', { name: 'Show chats' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('complementary', { name: 'Chats' })).toBeNull();
   });
 
   it('moves History and New into the chats column when it is shown', async () => {
