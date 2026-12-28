@@ -14,7 +14,7 @@ export const updateDocumentStyleAction = createAction({
 	audience: 'ai',
 	aiMetadata: {
 		description:
-			'Updates document-level style properties such as page margins. Only the properties you provide are changed — leave any margin empty to leave it unchanged. Setting a margin also clears that margin on any section that has its own, so every section then uses the document margin. Re-applying the same values leaves the document in the same state, so it is idempotent. Use this to set consistent page margins before exporting or sharing a document.',
+			'Updates document-level style properties such as page margins. Only the properties you provide are changed — leave any margin empty to leave it unchanged. Setting a margin also clears that margin on any section that has its own, so every section then uses the document margin. Only one tab is changed: the first tab, or the tab given in Tab ID (the t.… value in the document URL). Re-applying the same values leaves the document in the same state, so it is idempotent. Use this to set consistent page margins before exporting or sharing a document.',
 		idempotent: true,
 	},
 	outputSchema: updateDocumentStyleActionOutputSchema,
@@ -23,6 +23,11 @@ export const updateDocumentStyleAction = createAction({
 			displayName: 'Document ID',
 			description: 'The ID of the document whose style to update.',
 			required: true,
+		}),
+		tabId: Property.ShortText({
+			displayName: 'Tab ID',
+			description: 'The ID of the tab whose style to update (the t.… value in the document URL). Leave empty for the first tab; other tabs are left unchanged.',
+			required: false,
 		}),
 		marginTopPt: Property.Number({
 			displayName: 'Top Margin (pt)',
@@ -47,6 +52,7 @@ export const updateDocumentStyleAction = createAction({
 	},
 	async run(context) {
 		const { documentId, marginTopPt, marginBottomPt, marginLeftPt, marginRightPt } = context.propsValue;
+		const tabId = context.propsValue.tabId || undefined;
 
 		const documentStyle: docs_v1.Schema$DocumentStyle = {};
 		const fieldPaths: string[] = [];
@@ -76,6 +82,7 @@ export const updateDocumentStyleAction = createAction({
 			updateDocumentStyle: {
 				documentStyle,
 				fields: fieldPaths.join(','),
+				tabId,
 			},
 		};
 
