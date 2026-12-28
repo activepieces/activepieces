@@ -1,17 +1,19 @@
 import type { ToasterProps } from 'sonner';
 
-import type { ChatPanelSide } from './chat-panel-open';
+import type { ChatPanelSide, FloatRect } from './chat-panel-open';
 
 function widthFor({
   fullPage,
   open,
   mode,
   phone,
+  floating,
 }: {
   fullPage: boolean;
   open: boolean;
   mode: ChatPanelSide;
   phone: boolean;
+  floating: boolean;
 }): ChatWidth {
   if (fullPage) {
     return 'full';
@@ -19,7 +21,35 @@ function widthFor({
   if (!open) {
     return 'closed';
   }
-  return phone ? 'sheet' : mode;
+  if (phone) {
+    return 'sheet';
+  }
+  return floating ? 'floating' : mode;
+}
+
+function canFloat(viewportWidth: number): boolean {
+  return viewportWidth >= FLOAT_MIN_VIEWPORT;
+}
+
+function clampFloatRect({
+  rect,
+  card,
+}: {
+  rect: FloatRect;
+  card: { width: number; height: number };
+}): FloatRect {
+  const w = Math.min(
+    Math.max(rect.w, FLOAT_MIN_WIDTH),
+    FLOAT_MAX_WIDTH,
+    card.width,
+  );
+  const h = Math.min(Math.max(rect.h, FLOAT_MIN_HEIGHT), card.height);
+  return {
+    x: Math.round(Math.max(Math.min(rect.x, card.width - w), 0)),
+    y: Math.round(Math.max(Math.min(rect.y, card.height - h), 0)),
+    w: Math.round(w),
+    h: Math.round(h),
+  };
 }
 
 function toastPlacementFor(
@@ -37,6 +67,8 @@ function toastPlacementFor(
         offset:
           cardLeft === null ? undefined : { left: cardLeft + TOAST_CARD_INSET },
       };
+    case 'floating':
+      return { position: 'bottom-left', offset: undefined };
     default:
       return { position: 'bottom-right', offset: undefined };
   }
@@ -97,6 +129,14 @@ const PAGE_COMFORT_WIDTH = 760;
 const SIDEBAR_WIDTH_REM = 15.5;
 const RAIL_WIDTH_REM = 3;
 const CARD_CHROME = 10;
+const FLOAT_MIN_WIDTH = 340;
+const FLOAT_MAX_WIDTH = 560;
+const FLOAT_MIN_HEIGHT = 420;
+const FLOAT_DEFAULT_WIDTH = 372;
+const FLOAT_DEFAULT_HEIGHT = 642;
+const FLOAT_INSET = 16;
+const FLOAT_MIN_VIEWPORT = 1024;
+const DOCK_ZONE_WIDTH = 80;
 const PANEL_ID = 'ap-chat-panel';
 const SHELL_HEADER_HEIGHT = 52;
 const FULL_PAGE_TOAST_GAP = 68;
@@ -148,6 +188,8 @@ function applyMotionVars({ root }: { root: HTMLElement }): void {
 
 const chatLayoutUtils = {
   widthFor,
+  canFloat,
+  clampFloatRect,
   dockWidthFor,
   cardInnerWidth,
   shownDockWidth,
@@ -160,6 +202,10 @@ const chatLayoutUtils = {
   DOCK_MIN_WIDTH,
   DOCK_MAX_WIDTH,
   DOCK_DEFAULT_WIDTH,
+  FLOAT_DEFAULT_WIDTH,
+  FLOAT_DEFAULT_HEIGHT,
+  FLOAT_INSET,
+  DOCK_ZONE_WIDTH,
   PANEL_ID,
 };
 
@@ -167,7 +213,12 @@ export { chatLayoutUtils, MOTION };
 
 type CubicBezier = [number, number, number, number];
 
-export type ChatWidth = ChatPanelSide | 'sheet' | 'full' | 'closed';
+export type ChatWidth =
+  | ChatPanelSide
+  | 'floating'
+  | 'sheet'
+  | 'full'
+  | 'closed';
 type ToastPlacement = {
   position: NonNullable<ToasterProps['position']>;
   offset: ToasterProps['offset'];
