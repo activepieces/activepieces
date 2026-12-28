@@ -2,10 +2,14 @@ import { microsoftSharePointAuth } from '../auth';
 import {
   createTrigger,
   TriggerStrategy,
+  WebhookHandshakeStrategy,
+  WebhookRenewStrategy,
 } from '@activepieces/pieces-framework';
-import { getGraphBaseUrl } from '../common/microsoft-cloud';
 import { microsoftSharePointCommon } from '../common';
-import { Client } from '@microsoft/microsoft-graph-client';
+import { DriveItem } from '@microsoft/microsoft-graph-types';
+import dayjs from 'dayjs';
+import { graphSubscription } from '../common/graph-subscription';
+import { microsoftSharePointClient } from '../common/client';
 import { newFileInFolderOutputSchema } from '../output-schemas';
 
 const clientState = 'activepieces_sharepoint_trigger';
@@ -31,6 +35,14 @@ export const newFileInFolderTrigger = createTrigger({
     }),
   },
   type: TriggerStrategy.WEBHOOK,
+  handshakeConfiguration: {
+    strategy: WebhookHandshakeStrategy.QUERY_PRESENT,
+    paramName: 'validationToken',
+  },
+  renewConfiguration: {
+    strategy: WebhookRenewStrategy.CRON,
+    cronExpression: '0 */12 * * *',
+  },
 
   sampleData: {
     "id": "01DRYVE_ID_GOES_HERE",
@@ -49,92 +61,76 @@ export const newFileInFolderTrigger = createTrigger({
     }
   },
 
+  async onHandshake(context) {
+    return graphSubscription.handshake(context);
+  },
+
   async onEnable(context) {
-    const { siteId, driveId, folderId } = context.propsValue;
-    
-    const cloud = context.auth.props?.['cloud'] as string | undefined;
-    const client = Client.initWithMiddleware({
-      authProvider: {
-        getAccessToken: () => Promise.resolve(context.auth.access_token),
-      },
-      baseUrl: getGraphBaseUrl(cloud),
+    const { driveId, folderId } = context.propsValue;
+    const client = microsoftSharePointClient.create({ auth: context.auth });
+    const watchedFolderId = folderId === 'root'
+      ? (await client.api(`/drives/${driveId}/root`).select('id').get()).id
+      : folderId;
+    const { deltaLink } = await graphSubscription.readDelta({
+      client,
+      link: `/drives/${driveId}/root/delta?token=latest`,
     });
-
-    try {
-      const effectiveFolderId = folderId === 'root'
-          ? (await client.api(`/drives/${driveId}/root`).get()).id
-          : folderId;
-
-      const expirationDateTime = new Date();
-      expirationDateTime.setDate(expirationDateTime.getDate() + 2); 
-
-      const subscription = await client.api('/subscriptions').post({
-        changeType: 'created',
+    const subscriptionId = await graphSubscription
+      .create({
+        client,
+        resource: `/drives/${driveId}/root`,
         notificationUrl: context.webhookUrl,
-        resource: `/sites/${siteId}/drive/items/${effectiveFolderId}/children`,
-        expirationDateTime: expirationDateTime.toISOString(),
-        clientState: clientState,
+        clientState,
+      })
+      .catch((error: Error) => {
+        throw new Error(`Failed to create subscription: ${error.message}`);
       });
-
-      await context.store.put('subscriptionId', subscription.id);
-    } catch (error: any) {
-      throw new Error(`Failed to create subscription: ${error.message || 'Unknown error'}`);
-    }
+    await context.store.put('subscriptionId', subscriptionId);
+    await context.store.put('deltaLink', deltaLink);
+    await context.store.put('folderId', watchedFolderId);
+    await context.store.put('checkedAt', dayjs().toISOString());
   },
 
   async onDisable(context) {
     const subscriptionId = await context.store.get<string>('subscriptionId');
     if (subscriptionId) {
-      const cloud = context.auth.props?.['cloud'] as string | undefined;
-      const client = Client.initWithMiddleware({
-        authProvider: {
-          getAccessToken: () => Promise.resolve(context.auth.access_token),
-        },
-        baseUrl: getGraphBaseUrl(cloud),
-      });
-      try {
-        await client.api(`/subscriptions/${subscriptionId}`).delete();
-      } catch (error) {
-        console.warn(`Error deleting subscription ${subscriptionId}:`, error);
-      }
+      await graphSubscription.remove({ client: microsoftSharePointClient.create({ auth: context.auth }), subscriptionId });
     }
     await context.store.delete('subscriptionId');
+    await context.store.delete('deltaLink');
+    await context.store.delete('folderId');
+    await context.store.delete('checkedAt');
+  },
+
+  async onRenew(context) {
+    const subscriptionId = await context.store.get<string>('subscriptionId');
+    if (subscriptionId) {
+      await graphSubscription.renew({ client: microsoftSharePointClient.create({ auth: context.auth }), subscriptionId });
+    }
   },
 
   async run(context) {
-
-    const notifications = (context.payload.body as { value: any[] })?.value;
-
-    if (!notifications || !Array.isArray(notifications)) {
+    const deltaLink = await context.store.get<string>('deltaLink');
+    const folderId = await context.store.get<string>('folderId');
+    const checkedAt = await context.store.get<string>('checkedAt');
+    if (!deltaLink || !folderId || !graphSubscription.hasNotificationFor({ body: context.payload.body, clientState })) {
       return [];
     }
-
-    const validNotifications = notifications.filter(
-      (notif) => notif.clientState === clientState
+    const { driveId } = context.propsValue;
+    const client = microsoftSharePointClient.create({ auth: context.auth });
+    const startedAt = dayjs().toISOString();
+    const { items, deltaLink: nextDeltaLink } = await graphSubscription.readDelta<ChangedDriveItem>({ client, link: deltaLink });
+    const newFiles = items.filter(
+      (item) =>
+        item.file &&
+        !item.deleted &&
+        item.parentReference?.id === folderId &&
+        (!checkedAt || dayjs(item.createdDateTime).isAfter(checkedAt)),
     );
-    if (validNotifications.length === 0) {
-      return [];
-    }
-
-    const cloud = context.auth.props?.['cloud'] as string | undefined;
-    const client = Client.initWithMiddleware({
-        authProvider: {
-          getAccessToken: () => Promise.resolve(context.auth.access_token),
-        },
-        baseUrl: getGraphBaseUrl(cloud),
-      });
-
-    const newFilePayloads = [];
-    for (const notification of validNotifications) {
-        try {
-          const newFile = await client.api(notification.resource).get();
-          if (newFile.file) { 
-              newFilePayloads.push(newFile);
-          }
-        } catch (error) {
-          console.error('Error fetching file from notification:', error);
-        }
-    }
-    return newFilePayloads;
+    await context.store.put('deltaLink', nextDeltaLink);
+    await context.store.put('checkedAt', startedAt);
+    return Promise.all(newFiles.map((item) => client.api(`/drives/${driveId}/items/${item.id}`).get()));
   },
 });
+
+type ChangedDriveItem = DriveItem & { deleted?: { state?: string } };
