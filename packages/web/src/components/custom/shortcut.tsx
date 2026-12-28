@@ -45,6 +45,31 @@ export const Shortcut = ({
   );
 };
 
+export const shortcutTooltip = ({
+  label,
+  shortcut,
+}: {
+  label: string;
+  shortcut?: ShortcutProps;
+}) => ({
+  className: 'pointer-events-none flex items-center gap-2',
+  children: (
+    <>
+      {label}
+      {shortcut && (
+        <>
+          {' '}
+          <Shortcut
+            variant="compact"
+            {...shortcut}
+            className="whitespace-nowrap text-gray-1/65"
+          />
+        </>
+      )}
+    </>
+  ),
+});
+
 export const compactShortcut = ({
   shortcutKey,
   withCtrl = false,
