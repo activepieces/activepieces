@@ -168,7 +168,7 @@ const MemberSheet = ({
             >
               <span className="flex min-w-0 flex-col">
                 <span className="text-base leading-6">{role.name}</span>
-                <span className="text-[13px] leading-[18px] text-gray-11">
+                <span className="text-xs text-gray-11">
                   {roleCopy.projectRoleSummary({
                     name: role.name,
                     permissions: role.permissions,
@@ -242,9 +242,7 @@ const PersonCell = ({ row }: { row: MemberRowData }) => {
             )}
         </div>
         <TextWithTooltip tooltipMessage={person.subtitle}>
-          <p className="truncate text-[13px] leading-[18px] text-gray-11">
-            {person.subtitle}
-          </p>
+          <p className="truncate text-xs text-gray-11">{person.subtitle}</p>
         </TextWithTooltip>
       </div>
     </div>
