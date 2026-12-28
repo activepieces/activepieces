@@ -13,7 +13,15 @@ import { useShownChatWidth } from './chat-panel/chat-window';
 export function AppToaster() {
   const panelMounted = useChatPanel((s) => s.panelMounted);
   const [chatWidth, setChatWidth] = useState<ChatWidth | null>(null);
-  const target = panelMounted ? chatWidth : null;
+  const floatsLeft = useChatPanel((s) =>
+    chatLayoutUtils.cornerIsLeft(s.floatAnchor?.corner ?? 'bottom-right'),
+  );
+  const side = floatsLeft ? 'left' : 'right';
+  const target = panelMounted
+    ? chatWidth === 'floating'
+      ? side
+      : chatWidth
+    : null;
   const showing = useSonner().toasts.length > 0;
   const [placedFor, setPlacedFor] = useState(target);
   if (!showing && placedFor !== target) {

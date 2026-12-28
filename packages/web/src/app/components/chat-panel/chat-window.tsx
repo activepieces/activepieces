@@ -1,13 +1,16 @@
 import { isObject } from '@activepieces/core-utils';
 import { t } from 'i18next';
 import {
+  Fragment,
   Suspense,
   useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation, useMatches, useNavigate } from 'react-router-dom';
 
 import { useEmbedding } from '@/components/providers/embed-provider';
@@ -16,11 +19,11 @@ import { ChatDropZoneProvider } from '@/features/chat/lib/chat-drop-zone';
 import { chatScrollAnchor } from '@/features/chat/lib/chat-scroll-anchor';
 import {
   ChatWidth,
+  FloatCorner,
+  FloatRect,
   chatLayoutUtils,
 } from '@/features/workspace/lib/chat-layout';
 import {
-  ChatPanelSide,
-  FloatRect,
   chatPanelUtils,
   useChatPanel,
 } from '@/features/workspace/lib/chat-panel-open';
@@ -32,6 +35,7 @@ import { useShellHandle } from '@/lib/shell-handle';
 import { cn } from '@/lib/utils';
 
 import { FollowAlongController } from './follow-along-controller';
+import { FloatDrag, floatMove } from './use-float-move';
 import { useKeyboardInset } from './use-keyboard-inset';
 import { useSheetSwipe } from './use-sheet-swipe';
 
@@ -39,8 +43,8 @@ const loadChatChrome = () =>
   import('./chat-chrome').then((m) => ({ default: m.ChatChrome }));
 const ChatChrome = lazyWithRetry(loadChatChrome, 'chat-chrome');
 
-function useCardWidth(): number {
-  const railOpen = useRailOpen();
+function useCardWidth({ folded = false }: { folded?: boolean } = {}): number {
+  const railOpen = useRailOpen() && !folded;
   const viewportWidth = windowSizeHooks.useViewportWidth();
   const builder = useShellHandle().shell === 'builder';
   return chatLayoutUtils.cardInnerWidth({
@@ -65,24 +69,30 @@ export function useShownChatWidth(): ChatWidth {
   return chatWidth === 'right' && overlay ? 'left' : chatWidth;
 }
 
-function useDockWidth(dragWidth: number | null = null): number {
+function useDockWidth({
+  dragWidth = null,
+  folded = false,
+}: {
+  dragWidth?: number | null;
+  folded?: boolean;
+} = {}): number {
   const savedWidth = useChatPanel((s) => s.dockWidth);
-  const cardWidth = useCardWidth();
+  const cardWidth = useCardWidth({ folded });
   return chatLayoutUtils.shownDockWidth({
     savedWidth: dragWidth ?? savedWidth,
     cardWidth,
   });
 }
 
-export function useCanFloat(): boolean {
-  const viewportWidth = windowSizeHooks.useViewportWidth();
+export function useFloating(): { canFloat: boolean; floating: boolean } {
+  const fits = useSyncExternalStore(
+    windowSizeHooks.subscribe,
+    chatLayoutUtils.canFloat,
+  );
   const embedded = useEmbedding().embedState.isEmbedded;
-  return !embedded && chatLayoutUtils.canFloat(viewportWidth);
-}
-
-function useFloatingSaved(): boolean {
-  const floating = useChatPanel((s) => s.floating);
-  return useCanFloat() && floating;
+  const saved = useChatPanel((s) => s.floating);
+  const canFloat = fits && !embedded;
+  return { canFloat, floating: canFloat && saved };
 }
 
 export function useChatWidth(): ChatWidth {
@@ -91,7 +101,7 @@ export function useChatWidth(): ChatWidth {
   const sheetOpen = useLocation().hash === chatPanelUtils.SHEET_HASH;
   const docked = useChatPanel((s) => s.open);
   const mode = useChatPanel((s) => s.mode);
-  const floating = useFloatingSaved();
+  const { floating } = useFloating();
   const phone = windowSizeHooks.useIsPhone();
   return chatLayoutUtils.widthFor({
     fullPage,
@@ -147,7 +157,7 @@ export function ChatPanel({
   const visible = chatWidth !== 'closed';
   const sheetOpen = chatWidth === 'sheet';
   const phone = windowSizeHooks.useIsPhone() && !full;
-  const width = useDockWidth(dragWidth);
+  const width = useDockWidth({ dragWidth });
   const cardWidth = useCardWidth();
   const overlay = useOverlay(full);
   const side = full || overlay ? 'left' : mode;
@@ -155,15 +165,27 @@ export function ChatPanel({
     () => (full ? pageRootRef?.current : null) ?? panelRef.current,
     [full, pageRootRef],
   );
-  const floatRect = useChatPanel((s) => s.floatRect);
-  const floatingSaved = useFloatingSaved();
-  const move = useFloatMove({ panelRef, chatWidth });
+  const { canFloat, floating: floatingSaved } = useFloating();
+  const move = floatMove.useFloatMove({ panelRef, chatWidth, canFloat });
+  const floatAnchor = useChatPanel((s) => s.floatAnchor);
+  const floatSize = useChatPanel((s) => s.floatSize);
+  const drag = move.drag;
   const floating =
-    !phone &&
-    (move.preview !== null ||
-      chatWidth === 'floating' ||
-      (chatWidth === 'closed' && floatingSaved));
-  const dropSide = move.preview?.zone ?? null;
+    drag !== null ||
+    chatWidth === 'floating' ||
+    (chatWidth === 'closed' && floatingSaved);
+  const bounds = floatMove.useFloatBounds({
+    panelRef,
+    enabled: floating && visible,
+  });
+  const floatRect =
+    drag?.rect ??
+    (bounds &&
+      chatLayoutUtils.floatRectFor({
+        anchor: floatAnchor,
+        size: floatSize,
+        bounds,
+      }));
   const layoutKey = chatWidth;
   const committedLayout = useRef(layoutKey);
 
@@ -264,11 +286,12 @@ export function ChatPanel({
         onPointerMove={move.onPointerMove}
         onPointerUp={move.onPointerUp}
         onLostPointerCapture={move.onLostPointerCapture}
+        data-floating={floating || undefined}
         style={
           phone
             ? { bottom: keyboardInset }
             : floating
-            ? floatStyle(move.preview?.rect ?? floatRect)
+            ? floatStyle(floatRect)
             : { width: full ? '100%' : visible ? width : 0 }
         }
         className={cn(
@@ -281,8 +304,10 @@ export function ChatPanel({
               ]
             : floating
             ? [
-                'absolute z-50 flex flex-col overflow-hidden rounded-xl border bg-gray-1 shadow-lg [view-transition-name:ap-chat]',
-                !visible && 'invisible',
+                'group/float absolute top-0 left-0 z-50 flex flex-col rounded-xl border bg-panel shadow-over [view-transition-name:ap-chat] dark:border-gray-7',
+                (!visible || !floatRect) && 'invisible',
+                move.settling &&
+                  'transition-[transform,width,height] duration-(--dur-move) ease-(--ease-ap-out) motion-reduce:transition-none',
               ]
             : [
                 'relative flex shrink-0 flex-col overflow-hidden bg-gray-1 [view-transition-name:ap-chat]',
@@ -305,6 +330,8 @@ export function ChatPanel({
             '@container/chat flex flex-col',
             phone
               ? 'min-h-0 flex-1'
+              : floating
+              ? 'absolute inset-0 overflow-hidden rounded-[inherit]'
               : ['absolute inset-y-0', side === 'left' ? 'left-0' : 'right-0'],
           )}
         >
@@ -316,15 +343,8 @@ export function ChatPanel({
             </Suspense>
           )}
         </div>
-        {visible && floating && (
-          <div
-            role="separator"
-            aria-label={t('Resize chat')}
-            onPointerDown={(event) => {
-              if (event.button === 0) move.begin(event, 'resize');
-            }}
-            className="absolute top-0 left-0 z-20 size-4 cursor-nwse-resize touch-none"
-          />
+        {visible && floating && drag?.kind !== 'move' && (
+          <FloatResizeHandles corner={floatAnchor?.corner ?? 'bottom-right'} />
         )}
         {visible && !full && !phone && !floating && (
           <div
@@ -375,185 +395,131 @@ export function ChatPanel({
           </div>
         )}
       </aside>
-      {dropSide && (
+      {(drag?.undocking || move.collapsing) && !overlay && (
         <div
           aria-hidden
-          style={{ width }}
+          style={{ width: move.collapsing ? 0 : width }}
           className={cn(
-            'pointer-events-none absolute inset-y-2 z-40 flex items-start justify-center rounded-lg border-2 border-dashed border-accent-8 bg-accent-3/80 px-4 pt-12 text-center text-sm font-medium text-accent-11',
-            dropSide === 'left' ? 'left-2' : 'right-2',
+            'shrink-0 bg-gray-1 transition-[width] duration-(--dur-move) ease-(--ease-ap-out) motion-reduce:transition-none',
+            side === 'right' ? 'order-last border-l' : 'border-r',
           )}
-        >
-          {dropSide === 'left'
-            ? t('Drop to dock on the left')
-            : t('Drop to dock on the right')}
-        </div>
+        />
       )}
+      {drag?.kind === 'move' && <DockPreview drag={drag} />}
     </>
   );
 }
 
-function useFloatMove({
-  panelRef,
-  chatWidth,
-}: {
-  panelRef: React.RefObject<HTMLElement | null>;
-  chatWidth: ChatWidth;
-}) {
-  const canFloat = useCanFloat();
-  const [preview, setPreview] = useState<FloatPreview | null>(null);
-  const start = useRef<FloatMoveStart | null>(null);
-
-  const end = () => {
-    start.current = null;
-    setPreview(null);
-  };
-
-  const begin = (
-    event: React.PointerEvent<HTMLElement>,
-    kind: FloatMoveStart['kind'],
-  ) => {
-    const panel = panelRef.current;
-    const card = panel?.parentElement;
-    if (!panel || !card) return;
-    event.preventDefault();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    cancelOnEscape(event, end);
-    const box = cardBox(card);
-    const own = panel.getBoundingClientRect();
-    start.current = {
-      kind,
-      floating: chatWidth === 'floating',
-      x: event.clientX - box.left,
-      y: event.clientY - box.top,
-      rect: {
-        x: own.left - box.left,
-        y: own.top - box.top,
-        w: own.width,
-        h: own.height,
-      },
+function DockPreview({ drag }: { drag: FloatDrag }) {
+  const width = useDockWidth({ folded: true });
+  const railOpen = useRailOpen();
+  const builder = useShellHandle().shell === 'builder';
+  const chatWidth = useChatWidth();
+  const tight = builder && chatWidth !== 'left' && chatWidth !== 'right';
+  const docked = chatLayoutUtils.dockedBox({ box: drag.box, railOpen, tight });
+  return chatLayoutUtils.DOCK_SIDES.map((side) => {
+    const x = side === 'left' ? docked.left : docked.right - width;
+    const outside = Math.max(drag.box.left - x, 0);
+    const rect = {
+      left: x,
+      top: docked.top,
+      width,
+      height: docked.bottom - docked.top,
     };
-  };
+    const fade = cn(
+      'pointer-events-none transition-opacity duration-(--dur-fast) ease-(--ease-ap-out)',
+      drag.side === side ? 'opacity-100' : 'opacity-0',
+    );
+    const fill = 'rounded-lg border border-accent-8 bg-accent-3';
+    return (
+      <Fragment key={side}>
+        <div
+          aria-hidden
+          style={{
+            ...rect,
+            left: x + outside - drag.box.left,
+            top: rect.top - drag.box.top,
+            width: width - outside,
+          }}
+          className={cn(
+            fade,
+            fill,
+            'absolute z-40',
+            outside > 0 && 'rounded-l-none border-l-0',
+          )}
+        />
+        {createPortal(
+          <>
+            <div
+              aria-hidden
+              data-dock-preview={side}
+              style={{
+                ...rect,
+                clipPath:
+                  outside > 0
+                    ? `inset(0 ${width - outside - CARD_RADIUS}px 0 0)`
+                    : 'inset(0 0 0 100%)',
+              }}
+              className={cn(fade, fill, 'fixed z-20')}
+            />
+            <span
+              aria-hidden
+              data-dock-preview-label={side}
+              style={{
+                left: x + width / 2,
+                top: rect.top + rect.height / 2,
+              }}
+              className={cn(
+                fade,
+                'fixed z-20 -translate-1/2 rounded-md bg-accent-9 px-2 py-1 text-xs font-medium whitespace-nowrap text-on-accent shadow-sm',
+              )}
+            >
+              {side === 'left' ? t('Dock left') : t('Dock right')}
+            </span>
+          </>,
+          document.body,
+        )}
+      </Fragment>
+    );
+  });
+}
 
-  const previewAt = (
-    event: React.PointerEvent<HTMLElement>,
-  ): FloatPreview | null => {
-    const from = start.current;
-    const card = panelRef.current?.parentElement;
-    if (!from || !card) return null;
-    const box = cardBox(card);
-    const x = event.clientX - box.left;
-    const y = event.clientY - box.top;
-    if (from.kind === 'resize') {
-      const right = from.rect.x + from.rect.w;
-      const bottom = from.rect.y + from.rect.h;
-      const size = chatLayoutUtils.clampFloatRect({
-        rect: { x: 0, y: 0, w: right - x, h: bottom - y },
-        card: { width: right, height: bottom },
-      });
-      return {
-        rect: { ...size, x: right - size.w, y: bottom - size.h },
-        zone: null,
-      };
-    }
-    const undocking = !from.floating && preview === null;
-    if (undocking && Math.hypot(x - from.x, y - from.y) < UNDOCK_DISTANCE) {
-      return null;
-    }
-    const saved = useChatPanel.getState().floatRect;
-    const w = from.floating
-      ? from.rect.w
-      : saved?.w ?? chatLayoutUtils.FLOAT_DEFAULT_WIDTH;
-    const h = from.floating
-      ? from.rect.h
-      : saved?.h ?? chatLayoutUtils.FLOAT_DEFAULT_HEIGHT;
-    const grabX = Math.min(from.x - from.rect.x, w - GRAB_MARGIN);
-    const grabY = from.y - from.rect.y;
-    return {
-      rect: chatLayoutUtils.clampFloatRect({
-        rect: { x: x - grabX, y: y - grabY, w, h },
-        card: box,
-      }),
-      zone: dockZoneAt({ x, cardWidth: box.width }),
-    };
-  };
+function FloatResizeHandles({ corner }: { corner: FloatCorner }) {
+  return floatMove.resizeHandlesFor(corner).map(({ x, y }) => (
+    <div
+      key={`${x}-${y}`}
+      aria-hidden
+      data-float-resize
+      data-x={x ?? undefined}
+      data-y={y ?? undefined}
+      style={{ cursor: floatMove.handleCursor({ x, y }) }}
+      className={cn(
+        'absolute z-20 touch-none',
+        x && y ? 'size-4' : x ? 'inset-y-3 w-2' : 'inset-x-3 h-2',
+        x === 'left' && '-left-1',
+        x === 'right' && '-right-1',
+        y === 'top' && '-top-1',
+        y === 'bottom' && '-bottom-1',
+      )}
+    >
+      {x && y && (
+        <span
+          className={cn(
+            'absolute size-2.5 border-gray-8 opacity-0 transition-opacity duration-(--dur-micro) ease-[ease] group-hover/float:opacity-100',
+            CORNER_GLYPH[x][y],
+          )}
+        />
+      )}
+    </div>
+  ));
+}
 
+function floatStyle(rect: FloatRect | null): React.CSSProperties | undefined {
+  if (!rect) return undefined;
   return {
-    preview,
-    begin,
-    onPointerDown: (event: React.PointerEvent<HTMLElement>) => {
-      const docked = chatWidth === 'left' || chatWidth === 'right';
-      if (event.button !== 0 || !canFloat) return;
-      if (!docked && chatWidth !== 'floating') return;
-      if (!isHeaderDrag(event.target)) return;
-      begin(event, 'move');
-    },
-    onPointerMove: (event: React.PointerEvent<HTMLElement>) => {
-      const next = previewAt(event);
-      if (next) setPreview(next);
-    },
-    onPointerUp: () => {
-      if (!start.current) return;
-      const done = preview;
-      end();
-      if (!done) return;
-      const panel = useChatPanel.getState();
-      panel.placeFloat(done.rect);
-      if (done.zone) panel.dock(done.zone);
-    },
-    onLostPointerCapture: end,
-  };
-}
-
-function cardBox(card: HTMLElement) {
-  const rect = card.getBoundingClientRect();
-  return {
-    left: rect.left + card.clientLeft,
-    top: rect.top + card.clientTop,
-    width: card.clientWidth,
-    height: card.clientHeight,
-  };
-}
-
-function dockZoneAt({
-  x,
-  cardWidth,
-}: {
-  x: number;
-  cardWidth: number;
-}): ChatPanelSide | null {
-  if (x < chatLayoutUtils.DOCK_ZONE_WIDTH) return 'left';
-  if (cardWidth - x < chatLayoutUtils.DOCK_ZONE_WIDTH) return 'right';
-  return null;
-}
-
-function isHeaderDrag(target: EventTarget): boolean {
-  return (
-    target instanceof Element &&
-    target.closest('[data-chat-header]') !== null &&
-    target.closest('button, a, input, textarea, [role="button"]') === null
-  );
-}
-
-function floatStyle(rect: FloatRect | null): React.CSSProperties {
-  if (!rect) {
-    const inset = chatLayoutUtils.FLOAT_INSET;
-    return {
-      right: inset,
-      bottom: inset,
-      width: `min(${chatLayoutUtils.FLOAT_DEFAULT_WIDTH}px, calc(100% - ${
-        inset * 2
-      }px))`,
-      height: `min(${chatLayoutUtils.FLOAT_DEFAULT_HEIGHT}px, calc(100% - ${
-        inset * 2
-      }px))`,
-    };
-  }
-  return {
-    left: `clamp(0px, ${rect.x}px, calc(100% - ${rect.w}px))`,
-    top: `clamp(0px, ${rect.y}px, calc(100% - ${rect.h}px))`,
-    width: `min(${rect.w}px, 100%)`,
-    height: `min(${rect.h}px, 100%)`,
+    width: rect.w,
+    height: rect.h,
+    transform: `translate(${rect.x}px, ${rect.y}px)`,
   };
 }
 
@@ -631,10 +597,7 @@ function handleChatKey({
   }
 }
 
-function cancelOnEscape(
-  event: React.PointerEvent<HTMLElement>,
-  onCancel?: () => void,
-): void {
+function cancelOnEscape(event: React.PointerEvent<HTMLElement>): void {
   const handle = event.currentTarget;
   const pointerId = event.pointerId;
   const onKey = (key: KeyboardEvent) => {
@@ -642,7 +605,6 @@ function cancelOnEscape(
     key.preventDefault();
     key.stopImmediatePropagation();
     handle.releasePointerCapture(pointerId);
-    onCancel?.();
   };
   window.addEventListener('keydown', onKey, true);
   handle.addEventListener(
@@ -754,15 +716,15 @@ const HANDOFF_STOP_EVENTS = ['focusin', 'pointerdown', 'keydown'] as const;
 const HANDOFF_MAX_MS = 5000;
 const PREWARM_MS = 800;
 const BUILDER_CARD_CHROME = 14;
-const UNDOCK_DISTANCE = 24;
-const GRAB_MARGIN = 48;
+const CARD_RADIUS = 12;
+const CORNER_GLYPH = {
+  left: {
+    top: 'top-1.5 left-1.5 rounded-tl-md border-t-2 border-l-2',
+    bottom: 'bottom-1.5 left-1.5 rounded-bl-md border-b-2 border-l-2',
+  },
+  right: {
+    top: 'top-1.5 right-1.5 rounded-tr-md border-t-2 border-r-2',
+    bottom: 'right-1.5 bottom-1.5 rounded-br-md border-r-2 border-b-2',
+  },
+} as const;
 let pendingCapture: string | null = null;
-
-type FloatPreview = { rect: FloatRect; zone: ChatPanelSide | null };
-type FloatMoveStart = {
-  kind: 'move' | 'resize';
-  floating: boolean;
-  x: number;
-  y: number;
-  rect: FloatRect;
-};
