@@ -136,7 +136,10 @@ const RunInfoWidget = () => {
                 <span className="@max-[14rem]/run-bar:hidden">
                   {statusText}
                 </span>
-                <span className="hidden @max-[14rem]/run-bar:inline">
+                <span
+                  title={fullText}
+                  className="hidden @max-[14rem]/run-bar:inline"
+                >
                   {shortStatusText}
                 </span>
               </span>
@@ -171,7 +174,7 @@ const RunInfoWidget = () => {
             )}
           </div>
 
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2 @max-[14rem]/run-bar:max-w-full @max-[14rem]/run-bar:flex-wrap @max-[14rem]/run-bar:gap-1">
             <ResumeLiveFollowButton isRunTerminal={isRunTerminal} />
             {run.failedStep && (
               <JumpToFailedStepButton failedStepName={run.failedStep.name} />

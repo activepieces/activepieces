@@ -311,10 +311,20 @@ export const flowRunUtils = {
     );
   },
   getStatusLabelOverride(status: FlowRunStatus): string | null {
-    if (status === FlowRunStatus.QUOTA_EXCEEDED) {
-      return t('Out of credits');
+    switch (status) {
+      case FlowRunStatus.QUOTA_EXCEEDED:
+        return t('Out of credits');
+      case FlowRunStatus.INTERNAL_ERROR:
+        return t('Internal Error');
+      case FlowRunStatus.TIMEOUT:
+        return t('Timeout');
+      case FlowRunStatus.MEMORY_LIMIT_EXCEEDED:
+        return t('Memory Limit Exceeded');
+      case FlowRunStatus.LOG_SIZE_EXCEEDED:
+        return t('Log Size Exceeded');
+      default:
+        return null;
     }
-    return null;
   },
 };
 
