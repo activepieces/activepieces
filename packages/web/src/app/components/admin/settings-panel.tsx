@@ -73,6 +73,8 @@ export function SettingsRow({
   children,
   below,
   className,
+  controlClassName,
+  alignTop = false,
   ...rest
 }: SettingsRowProps) {
   const id = useId();
@@ -90,7 +92,12 @@ export function SettingsRow({
       )}
       {...rest}
     >
-      <div className="flex flex-wrap items-center gap-4">
+      <div
+        className={cn(
+          'flex flex-wrap gap-4',
+          alignTop ? 'items-start' : 'items-center',
+        )}
+      >
         <div
           className={cn(
             'flex min-w-0 items-center gap-4',
@@ -124,7 +131,12 @@ export function SettingsRow({
           </div>
         )}
         {children && (
-          <div className="ml-auto flex max-w-full shrink-0 items-center gap-2">
+          <div
+            className={cn(
+              'ml-auto flex max-w-full shrink-0 items-center gap-2',
+              controlClassName,
+            )}
+          >
             {children}
           </div>
         )}
@@ -176,4 +188,6 @@ type SettingsRowProps = Omit<React.ComponentProps<'div'>, 'title'> & {
   description?: ReactNode;
   value?: ReactNode;
   below?: ReactNode;
+  controlClassName?: string;
+  alignTop?: boolean;
 };
