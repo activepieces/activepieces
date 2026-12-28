@@ -1,4 +1,9 @@
-import { Permission, SAFE_STRING_PATTERN } from '@activepieces/core-utils';
+import {
+  isNil,
+  Permission,
+  SAFE_STRING_PATTERN,
+  tryCatch,
+} from '@activepieces/core-utils';
 import {
   AppConnectionWithoutSensitiveData,
   UpdateProjectPlatformRequest,
@@ -6,6 +11,7 @@ import {
 } from '@activepieces/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 
@@ -29,10 +35,18 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { SkeletonList } from '@/components/ui/skeleton';
 import { internalErrorMessage } from '@/components/ui/sonner';
 import { Switch } from '@/components/ui/switch';
 import { globalConnectionsQueries } from '@/features/connections/hooks/global-connections-hooks';
+import { pieceSetMutations, pieceSetQueries } from '@/features/piece-sets';
 import { projectCollectionUtils } from '@/features/projects/stores/project-collection';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
@@ -69,20 +83,46 @@ export function EditProjectDialog({
   const globalConnections = globalConnectionsPage?.data ?? [];
 
   const queryClient = useQueryClient();
-  const { mutate, isPending, error, reset } =
-    projectCollectionUtils.useUpdateProject(() => {
-      queryClient.invalidateQueries({
-        queryKey: globalConnectionsQueries.getGlobalConnectionsQueryKey([]),
-      });
-      toast.success(t('Your changes have been saved.'), {
-        duration: 3000,
-      });
-      close();
+  const projectMove = useMoveProjectToPieceSet(projectId);
+  const {
+    mutateAsync,
+    isPending: isUpdating,
+    error: updateError,
+    reset,
+  } = projectCollectionUtils.useUpdateProject(() => {
+    queryClient.invalidateQueries({
+      queryKey: globalConnectionsQueries.getGlobalConnectionsQueryKey([]),
     });
+  });
+  const isPending = isUpdating || projectMove.isMoving;
 
   const close = () => {
     reset();
+    projectMove.reset();
     onClose();
+  };
+
+  const save = async ({
+    request,
+    pieceSetId,
+  }: {
+    request: UpdateProjectPlatformRequest;
+    pieceSetId: string | undefined;
+  }) => {
+    const { error } = await tryCatch(() => mutateAsync({ projectId, request }));
+    if (error) {
+      return;
+    }
+    if (!isNil(pieceSetId)) {
+      const moved = await projectMove.move(pieceSetId);
+      if (!moved) {
+        return;
+      }
+    }
+    toast.success(t('Your changes have been saved.'), {
+      duration: 3000,
+    });
+    close();
   };
 
   return (
@@ -105,9 +145,9 @@ export function EditProjectDialog({
         {!globalConnectionsEnabled || !isLoadingConnections ? (
           <EditProjectForm
             onClose={close}
-            onSave={(request) => mutate({ projectId, request })}
+            onSave={save}
             isPending={isPending}
-            error={error}
+            error={updateError ?? projectMove.error}
             projectId={projectId}
             initialValues={initialValues}
             globalConnections={globalConnections}
@@ -132,9 +172,12 @@ const EditProjectForm = ({
   globalConnectionsEnabled,
 }: {
   onClose: () => void;
-  onSave: (request: UpdateProjectPlatformRequest) => void;
+  onSave: (params: {
+    request: UpdateProjectPlatformRequest;
+    pieceSetId: string | undefined;
+  }) => Promise<void>;
   isPending: boolean;
-  error: Error | null;
+  error: unknown;
   projectId: string;
   initialValues?: EditProjectDialogProps['initialValues'];
   globalConnections: AppConnectionWithoutSensitiveData[];
@@ -143,6 +186,8 @@ const EditProjectForm = ({
   const { checkAccess } = useAuthorization();
   const { platform } = platformHooks.useCurrentPlatform();
   const platformRole = userHooks.getCurrentUserPlatformRole();
+
+  const pieceSetChoice = useProjectPieceSetChoice(projectId);
 
   const currentConnectionExternalIds = globalConnections
     .filter((connection) => connection.projectIds.includes(projectId))
@@ -162,14 +207,17 @@ const EditProjectForm = ({
     <Form {...form}>
       <form
         className="space-y-4"
-        onSubmit={form.handleSubmit((values) => {
+        onSubmit={form.handleSubmit((values) =>
           onSave({
-            displayName: values.displayName,
-            externalId: values.externalId,
-            sensitive: values.sensitive,
-            globalConnectionExternalIds: values.globalConnectionExternalIds,
-          });
-        })}
+            request: {
+              displayName: values.displayName,
+              externalId: values.externalId,
+              sensitive: values.sensitive,
+              globalConnectionExternalIds: values.globalConnectionExternalIds,
+            },
+            pieceSetId: pieceSetChoice.changedToId,
+          }),
+        )}
       >
         {globalConnectionsEnabled && <GlobalConnectionWarning />}
         <FormField
@@ -192,6 +240,40 @@ const EditProjectForm = ({
             </FormItem>
           )}
         />
+
+        {pieceSetChoice.visible && (
+          <div className="grid space-y-2">
+            <Label htmlFor="pieceSetId">{t('Piece set')}</Label>
+            <Select
+              value={pieceSetChoice.selectedId}
+              onValueChange={pieceSetChoice.select}
+            >
+              <SelectTrigger
+                id="pieceSetId"
+                data-testid="edit-project-piece-set"
+              >
+                <SelectValue placeholder={t('Select a piece set')} />
+              </SelectTrigger>
+              <SelectContent>
+                {pieceSetChoice.pieceSets.map((pieceSet) => (
+                  <SelectItem key={pieceSet.id} value={pieceSet.id}>
+                    {isNil(pieceSet.generatedForProjectId)
+                      ? pieceSet.name
+                      : t('Project-specific set')}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {pieceSetChoice.changedToName && (
+              <p className="text-sm text-gray-11">
+                {t(
+                  'Saving moves this project to {name}. Builders get its pieces and rules.',
+                  { name: pieceSetChoice.changedToName },
+                )}
+              </p>
+            )}
+          </div>
+        )}
 
         {platform.plan.embeddingEnabled &&
           platformRole === PlatformRole.ADMIN && (
@@ -265,7 +347,7 @@ const EditProjectForm = ({
           />
         )}
 
-        {error && (
+        {!isNil(error) && (
           <FailureAlert
             title={t("Couldn't save project")}
             reason={apiErrors.userFacingMessage(error, internalErrorMessage())}
@@ -295,3 +377,68 @@ const EditProjectForm = ({
     </Form>
   );
 };
+
+function useProjectPieceSetChoice(projectId: string) {
+  const { platform } = platformHooks.useCurrentPlatform();
+  const { data: allPieceSets } = pieceSetQueries.useAllPieceSets();
+  const { data: currentPieceSet } =
+    pieceSetQueries.useProjectPieceSet(projectId);
+  const [pickedId, setPickedId] = useState<string | undefined>(undefined);
+  const sharedPieceSets = (allPieceSets ?? []).filter((pieceSet) =>
+    isNil(pieceSet.generatedForProjectId),
+  );
+  const pieceSets =
+    isNil(currentPieceSet) ||
+    sharedPieceSets.some((pieceSet) => pieceSet.id === currentPieceSet.id)
+      ? sharedPieceSets
+      : [currentPieceSet, ...sharedPieceSets];
+  const currentId = currentPieceSet?.id;
+  const changedToId =
+    !isNil(pickedId) && pickedId !== currentId ? pickedId : undefined;
+
+  return {
+    visible:
+      platform.plan.managePiecesEnabled &&
+      pieceSets.length >= 2 &&
+      !isNil(currentId),
+    pieceSets,
+    selectedId: pickedId ?? currentId,
+    select: setPickedId,
+    changedToId,
+    changedToName: pieceSets.find((pieceSet) => pieceSet.id === changedToId)
+      ?.name,
+  };
+}
+
+function useMoveProjectToPieceSet(projectId: string) {
+  const saveProjects = pieceSetMutations.useSaveProjects();
+  const [error, setError] = useState<unknown>(null);
+
+  return {
+    isMoving: saveProjects.isPending,
+    error,
+    reset: () => {
+      setError(null);
+      saveProjects.reset();
+    },
+    move: async (pieceSetId: string): Promise<boolean> => {
+      setError(null);
+      const { data: result, error: thrown } = await tryCatch(() =>
+        saveProjects.mutateAsync({
+          id: pieceSetId,
+          added: [projectId],
+          removed: [],
+        }),
+      );
+      if (thrown) {
+        return false;
+      }
+      const failure = result.failed[0];
+      if (failure) {
+        setError(failure.error);
+        return false;
+      }
+      return true;
+    },
+  };
+}

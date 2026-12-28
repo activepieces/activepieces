@@ -8,6 +8,133 @@ function asSuppliedText(value: string | undefined): string | undefined {
   return value === undefined || value === '' ? undefined : value;
 }
 
+function findLanguage({
+  localizations,
+  language,
+}: {
+  localizations: PlaylistLocalizations;
+  language: string | undefined;
+}): string | undefined {
+  return Object.keys(localizations).find(
+    (key) => key.toLowerCase() === language?.toLowerCase()
+  );
+}
+
+function mergeLocalizations({
+  localizations,
+  previous,
+  snippet,
+}: {
+  localizations: PlaylistLocalizations;
+  previous: PlaylistText & { defaultLanguage?: string };
+  snippet: PlaylistSnippetPayload;
+}): PlaylistLocalizations {
+  const merged = { ...localizations };
+  const { defaultLanguage: previousLanguage, title, description } = previous;
+  if (
+    previousLanguage &&
+    previousLanguage.toLowerCase() !== snippet.defaultLanguage?.toLowerCase() &&
+    findLanguage({ localizations, language: previousLanguage }) === undefined
+  ) {
+    merged[previousLanguage] = { title, description };
+  }
+  const currentKey = findLanguage({
+    localizations,
+    language: snippet.defaultLanguage,
+  });
+  if (currentKey !== undefined) {
+    merged[currentKey] = {
+      title: snippet.title,
+      description: snippet.description,
+    };
+  }
+  return merged;
+}
+
+function compareLanguages({
+  previous,
+  next,
+}: {
+  previous: string | undefined;
+  next: string | undefined;
+}): LanguageChange {
+  if (!previous) {
+    return 'was-unknown';
+  }
+  return previous.toLowerCase() === next?.toLowerCase() ? 'same' : 'switched';
+}
+
+function pickText({
+  current,
+  supplied,
+  translation,
+  languageChange,
+}: {
+  current: PlaylistText;
+  supplied: PlaylistText;
+  translation: PlaylistText | undefined;
+  languageChange: LanguageChange;
+}): PlaylistText {
+  if (languageChange === 'switched' && translation) {
+    return {
+      title: supplied.title ?? translation.title ?? current.title,
+      description: supplied.description ?? translation.description,
+    };
+  }
+  const merged: PlaylistText = {
+    title: supplied.title ?? current.title ?? translation?.title,
+    description:
+      supplied.description ?? current.description ?? translation?.description,
+  };
+  if (languageChange === 'was-unknown' && translation) {
+    const titleIsLost =
+      !supplied.title &&
+      !!translation.title &&
+      translation.title !== merged.title;
+    const descriptionIsLost =
+      !supplied.description &&
+      !!translation.description &&
+      translation.description !== merged.description;
+    const missing = [
+      ...(titleIsLost ? ['Title'] : []),
+      ...(descriptionIsLost ? ['Description'] : []),
+    ];
+    if (missing.length > 0) {
+      throw new Error(
+        `This playlist already has a different translation in that language, and it would be overwritten. Fill in ${missing.join(
+          ' and '
+        )}, or set Default Language to the language the current title is written in.`
+      );
+    }
+  }
+  return merged;
+}
+
+async function readPlaylist({
+  accessToken,
+  playlistId,
+  part,
+}: {
+  accessToken: string;
+  playlistId: string;
+  part: string;
+}): Promise<Playlist> {
+  const response = await youtubeClient.sendRequest<PlaylistListResponse>({
+    accessToken,
+    method: HttpMethod.GET,
+    path: '/playlists',
+    operation: 'Update Playlist (reading the current playlist)',
+    queryParams: { part, id: playlistId },
+  });
+  const playlist = response.items?.[0];
+  if (!playlist) {
+    throw new Error(
+      `Playlist "${playlistId}" was not found or is not owned by the connected YouTube account.`
+    );
+  }
+  return playlist;
+}
+
 export const youtubeUpdatePlaylistAction = createAction({
   auth: youtubeAuth,
   outputSchema: updatePlaylistOutputSchema,
@@ -19,7 +146,7 @@ export const youtubeUpdatePlaylistAction = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Updates a playlist owned by the authenticated channel via playlists.update, reading the playlist first and merging only the fields you supply so untouched fields survive. Use it to rename or re-describe an existing playlist; use Create Playlist for a new one. The playlist must belong to the connected account, and applying the same values again converges on the same state.',
+      'Updates a playlist owned by the authenticated channel via playlists.update, reading the playlist first and merging only the fields you supply so untouched fields, including translated titles and descriptions, survive. Changing Default Language to one the playlist is already translated into makes that translation the title and description, unless you supply them. Use it to rename or re-describe an existing playlist; use Create Playlist for a new one. The playlist must belong to the connected account, and applying the same values again converges on the same state.',
     idempotent: true,
   },
   props: {
@@ -76,7 +203,7 @@ export const youtubeUpdatePlaylistAction = createAction({
     defaultLanguage: Property.ShortText({
       displayName: 'Default Language',
       description:
-        'BCP-47 language code of the title and description. Leave blank to keep the current value.',
+        'Language code of the title, e.g. en. Blank keeps the current one.',
       required: false,
     }),
   },
@@ -92,22 +219,49 @@ export const youtubeUpdatePlaylistAction = createAction({
       defaultLanguage,
     } = context.propsValue;
 
-    const existing = await youtubeClient.sendRequest<PlaylistListResponse>({
+    const withTranslations = await readPlaylist({
       accessToken,
-      method: HttpMethod.GET,
-      path: '/playlists',
-      operation: 'Update Playlist (reading the current playlist)',
-      queryParams: { part: 'snippet,status', id: playlistId },
+      playlistId,
+      part: 'snippet,status,localizations',
     });
+    const localizations = withTranslations.localizations ?? {};
+    const hasLocalizations = Object.keys(localizations).length > 0;
+    const part = hasLocalizations
+      ? 'snippet,status,localizations'
+      : 'snippet,status';
+    const current = hasLocalizations
+      ? withTranslations
+      : await readPlaylist({ accessToken, playlistId, part });
 
-    const current = existing.items?.[0];
-    if (!current) {
+    const previousLanguage = current.snippet?.defaultLanguage;
+    const mergedLanguage = asSuppliedText(defaultLanguage?.trim()) ?? previousLanguage;
+    if (hasLocalizations && !mergedLanguage) {
       throw new Error(
-        `Playlist "${playlistId}" was not found or is not owned by the connected YouTube account.`
+        'This playlist has translations but no default language, and YouTube would delete them on update. Set Default Language to the language the current title is written in.'
       );
     }
 
-    const mergedTitle = asSuppliedText(title) ?? current.snippet?.title;
+    const translationKey = findLanguage({
+      localizations,
+      language: mergedLanguage,
+    });
+    const text = pickText({
+      current: current.snippet ?? {},
+      supplied: {
+        title: asSuppliedText(title),
+        description: asSuppliedText(description),
+      },
+      translation:
+        translationKey === undefined
+          ? undefined
+          : localizations[translationKey],
+      languageChange: compareLanguages({
+        previous: previousLanguage,
+        next: mergedLanguage,
+      }),
+    });
+
+    const mergedTitle = text.title;
     if (!mergedTitle) {
       throw new Error(
         'YouTube requires a playlist title. Provide a Title because the existing playlist has none.'
@@ -116,16 +270,12 @@ export const youtubeUpdatePlaylistAction = createAction({
 
     const snippet: PlaylistSnippetPayload = { title: mergedTitle };
 
-    const mergedDescription =
-      asSuppliedText(description) ?? current.snippet?.description;
-    if (mergedDescription !== undefined) {
-      snippet.description = mergedDescription;
+    if (text.description !== undefined) {
+      snippet.description = text.description;
     }
 
-    const mergedLanguage =
-      asSuppliedText(defaultLanguage) ?? current.snippet?.defaultLanguage;
     if (mergedLanguage !== undefined) {
-      snippet.defaultLanguage = mergedLanguage;
+      snippet.defaultLanguage = translationKey ?? mergedLanguage;
     }
 
     if (tagsMode === 'clear') {
@@ -146,12 +296,20 @@ export const youtubeUpdatePlaylistAction = createAction({
       body.status = { privacyStatus: mergedPrivacy };
     }
 
+    if (hasLocalizations) {
+      body.localizations = mergeLocalizations({
+        localizations,
+        previous: current.snippet ?? {},
+        snippet,
+      });
+    }
+
     return youtubeClient.sendRequest({
       accessToken,
       method: HttpMethod.PUT,
       path: '/playlists',
       operation: 'Update Playlist',
-      queryParams: { part: 'snippet,status' },
+      queryParams: { part },
       body,
       ifMatch: current.etag,
     });
@@ -165,22 +323,25 @@ type PlaylistSnippetPayload = {
   tags?: string[];
 };
 
+type PlaylistText = { title?: string; description?: string };
+
+type LanguageChange = 'was-unknown' | 'same' | 'switched';
+
+type PlaylistLocalizations = Record<string, PlaylistText>;
+
 type PlaylistUpdatePayload = {
   id: string;
   snippet: PlaylistSnippetPayload;
   status?: { privacyStatus: string };
+  localizations?: PlaylistLocalizations;
 };
 
-type PlaylistListResponse = {
-  items?: {
-    id: string;
-    etag?: string;
-    snippet?: {
-      title?: string;
-      description?: string;
-      defaultLanguage?: string;
-      tags?: string[];
-    };
-    status?: { privacyStatus?: string };
-  }[];
+type Playlist = {
+  id: string;
+  etag?: string;
+  snippet?: PlaylistText & { defaultLanguage?: string; tags?: string[] };
+  status?: { privacyStatus?: string };
+  localizations?: PlaylistLocalizations;
 };
+
+type PlaylistListResponse = { items?: Playlist[] };

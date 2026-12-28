@@ -17,9 +17,10 @@ import { flowScheduleLabelUtils } from '../utils/flow-schedule-label';
 
 type FlowStatusToggleProps = {
   flow: PopulatedFlow;
+  onStatusChanged?: (flow: PopulatedFlow) => void;
 };
 
-const FlowStatusToggle = ({ flow }: FlowStatusToggleProps) => {
+const FlowStatusToggle = ({ flow, onStatusChanged }: FlowStatusToggleProps) => {
   const { t, i18n } = useTranslation();
   const [toggledFlow, setToggledFlow] = useState<PopulatedFlow | null>(null);
   const currentFlow =
@@ -30,7 +31,7 @@ const FlowStatusToggle = ({ flow }: FlowStatusToggleProps) => {
       : flow;
   const isFlowOn = currentFlow.status === FlowStatus.ENABLED;
 
-  const { checkAccess } = useAuthorization();
+  const { checkAccess } = useAuthorization(flow.projectId);
   const userHasPermissionToToggleFlowStatus = checkAccess(
     Permission.UPDATE_FLOW_STATUS,
   );
@@ -41,6 +42,7 @@ const FlowStatusToggle = ({ flow }: FlowStatusToggleProps) => {
       change: isFlowOn ? FlowStatus.DISABLED : FlowStatus.ENABLED,
       onSuccess: (updatedFlow: PopulatedFlow) => {
         setToggledFlow(updatedFlow);
+        onStatusChanged?.(updatedFlow);
       },
     });
 

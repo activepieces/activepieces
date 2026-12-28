@@ -10,7 +10,7 @@ export const stopTimeEntry = createAction({
   name: 'stop_time_entry',
   classification: 'WRITE',
   displayName: 'Stop Time Entry',
-  description: 'Stops the currently running time entry.',
+  description: 'Stop the time entry that is running now.',
   audience: 'both',
   aiMetadata: {
     description:

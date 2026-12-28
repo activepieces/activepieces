@@ -1,5 +1,6 @@
 import {
   createTrigger,
+  MarkdownVariant,
   Property,
   TriggerStrategy,
 } from '@activepieces/pieces-framework';
@@ -18,30 +19,34 @@ export const newTimeEntry = createTrigger({
   classification: 'READ',
   displayName: 'New Time Entry',
   description:
-    'Fires when a new time entry is added (with optional project/task filter).',
+    'Fires when a time entry is created, optionally for one project or task.',
   aiMetadata: {
     description: 'Fires when a time entry is created in the workspace, delivering the entry; optional filters narrow it to one project or task. Needs a webhook created manually in Toggl. Classic only.',
   },
+  propertyGroups: [
+    {
+      key: 'filters',
+      display: 'section',
+      label: 'Filters',
+      icon: 'filter',
+      props: ['workspace_id', 'optional_project_id', 'task_id'],
+    },
+  ],
   props: {
     workspace_id: togglCommon.workspace_id,
-    optional_project_id: togglCommon.optional_project_id,
-    task_id: togglCommon.taskDropdown({ projectField: 'optional_project_id' }),
+    optional_project_id: togglCommon.projectDropdown({
+      required: false,
+      description: 'Only fire for entries in this project. Empty: any project.',
+    }),
+    task_id: togglCommon.taskDropdown({
+      projectField: 'optional_project_id',
+      description: 'Only fire for entries on this task. Empty: any task.',
+    }),
     setupInstructions: Property.MarkDown({
-      value: generateTogglWebhookInstructions(
-        TOGGL_WEBHOOK_EVENTS.TIME_ENTRY_CREATED,
-        'New Time Entry',
-        'Create a test time entry to ensure events are received',
-        `This trigger will fire when time entries are created and will include:
-- Time entry ID and details
-- Start/stop times and duration
-- Project and task associations (if any)
-- Workspace information
-- Description and tags
-- Creator information
-- Billable status
-
-**Note:** You can filter time entries by project and task using the optional filters above.`
-      ),
+      value: generateTogglWebhookInstructions({
+        eventName: TOGGL_WEBHOOK_EVENTS.TIME_ENTRY_CREATED,
+      }),
+      variant: MarkdownVariant.INFO,
     }),
   },
   sampleData: {
@@ -97,16 +102,19 @@ export const newTimeEntry = createTrigger({
       ];
     }
 
-    if (context.propsValue.optional_project_id && payload?.project_id) {
-      if (payload.project_id !== context.propsValue.optional_project_id) {
-        return [];
-      }
+    const entity = isEntity(payload?.payload) ? payload.payload : payload;
+    const projectFilter = context.propsValue.optional_project_id;
+    const taskFilter = context.propsValue.task_id;
+
+    if (
+      projectFilter &&
+      String(entity?.project_id ?? '') !== String(projectFilter)
+    ) {
+      return [];
     }
 
-    if (context.propsValue.task_id && payload?.task_id) {
-      if (payload.task_id !== context.propsValue.task_id) {
-        return [];
-      }
+    if (taskFilter && String(entity?.task_id ?? '') !== String(taskFilter)) {
+      return [];
     }
 
     return [payload];
@@ -114,3 +122,7 @@ export const newTimeEntry = createTrigger({
 });
 
 const WEBHOOK_TRIGGER_NAME = 'The New Time Entry trigger';
+
+function isEntity(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}

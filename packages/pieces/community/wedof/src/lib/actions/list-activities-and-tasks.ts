@@ -7,37 +7,33 @@ export const listActivitiesAndTasks = createAction({
   auth: wedofAuth,
   name: 'listActivitiesAndTasks',
   classification: 'SEARCH',
-  displayName: "Liste de toutes les activités et tâches d'un dossier",
-  description: "Liste de toutes les activités et tâches d'un dossier (Dossier de formation / Dossier de certification)",
+  displayName: "Lister les activités et tâches d'un dossier",
+  description: "Récupère les activités et tâches d'un dossier de formation ou de certification.",
   audience: 'both',
   aiMetadata: {
     description:
       'Lists all activities and tasks recorded on a single folder, which can be either a training (registration) folder or a certification folder selected via the folder-type input. Read-only and safe to repeat. Use to inspect the activity/task history of one specific folder by its number.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'folder', display: 'section', label: 'Dossier', icon: 'file', props: ['entityClass', 'externalId'] },
+  ],
   props: {
     entityClass: Property.StaticDropdown({
-      displayName: "Choisir le type de dossier",
-      description: "Permet de n'obtenir que les dossiers dans le type considéré - par défaut tous les types sont retournés",
+      displayName: 'Type de dossier',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          {
-            value: "certificationFolders",
-            label: 'Dossier de certification',
-          },
-          {
-            value: "registrationFolders",
-            label: 'Dossier de formation',
-          },
+          { value: 'certificationFolders', label: 'Certification' },
+          { value: 'registrationFolders', label: 'Formation' },
         ],
         disabled: false,
       },
     }),
     externalId: Property.ShortText({
       displayName: 'N° du dossier',
-      description:
-        'Sélectionner la propriété {externalId} du dossier',
+      description: 'Numéro externalId du dossier, souvent repris d\'une étape précédente.',
       required: true,
     }),
   },

@@ -1,16 +1,15 @@
 import {
   createAction,
-  DynamicPropsValue,
   MarkdownVariant,
   Property,
 } from '@activepieces/pieces-framework';
-import { Client } from '@notionhq/client';
-import { NotionFieldMapping } from '../common/models';
 
 import { notionAuth } from '../auth';
-import { getNotionToken, notionCommon } from '../common';
+import { notionClient } from '../common/client';
+import { notionUtils } from '../common/utils';
+import { notionProps } from '../common/props';
 import { updateDatabaseItemActionOutputSchema } from '../output-schemas';
-export const updateDatabaseItem = createAction({
+export const updateDatabaseItemAction = createAction({
   auth: notionAuth,
   name: 'update_database_item',
   classification: 'WRITE',
@@ -39,14 +38,17 @@ export const updateDatabaseItem = createAction({
     },
   ],
   props: {
-    database_id: notionCommon.database_id,
-    database_item_id: notionCommon.database_item_id,
+    database_id: notionProps.databaseId({ required: true }),
+    database_item_id: notionProps.databaseItemId({ required: true }),
     changes_info: Property.MarkDown({
       value:
-        'Empty fields keep their current value. Checkboxes are always saved as shown.',
+        'Empty fields keep their current value. Leave a checkbox empty to keep it as it is.',
       variant: MarkdownVariant.INFO,
     }),
-    databaseFields: notionCommon.databaseFields,
+    databaseFields: notionProps.databaseFields({
+      required: true,
+      checkboxAsChoice: true,
+    }),
   },
   outputSchema: updateDatabaseItemActionOutputSchema,
   async run(context) {
@@ -55,30 +57,16 @@ export const updateDatabaseItem = createAction({
 
     if (!database_item_id) throw new Error('Item ID is required');
 
-    const notionFields: DynamicPropsValue = {};
-
-    const notion = new Client({
-      auth: getNotionToken(context.auth),
-      notionVersion: '2022-02-22',
-    });
-    const { properties } = await notion.databases.retrieve({
-      database_id: database_id as unknown as string,
+    const client = notionClient.create({ auth: context.auth });
+    const { properties } = await client.databases.retrieve({
+      database_id,
     });
 
-    Object.keys(databaseFields).forEach((key) => {
-      const value = databaseFields[key];
-      if (
-        value !== '' &&
-        value !== undefined &&
-        value !== null &&
-        !(Array.isArray(value) && value.length === 0)
-      ) {
-        const fieldType: string = properties[key].type;
-        notionFields[key] =
-          NotionFieldMapping[fieldType].buildNotionType(value);
-      }
+    const notionFields = notionUtils.toNotionProperties({
+      databaseFields,
+      properties,
     });
-    return await notion.pages.update({
+    return await client.pages.update({
       page_id: database_item_id,
       properties: notionFields,
     });

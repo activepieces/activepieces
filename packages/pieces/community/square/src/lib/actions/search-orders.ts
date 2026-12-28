@@ -20,11 +20,14 @@ export const searchOrdersAction = createAction({
     location_id: squareProps.location({ required: false, description: 'Leave empty to search all active locations (up to 10).' }),
     states: orderStatesProp(),
     customer_id: squareProps.customer({ required: false }),
-    created_after: Property.DateTime({ displayName: 'Created After', required: false }),
-    created_before: Property.DateTime({ displayName: 'Created Before', required: false }),
+    created_after: Property.DateTime({ displayName: 'Created After', required: false, width: 'half' }),
+    created_before: Property.DateTime({ displayName: 'Created Before', required: false, width: 'half' }),
     limit: squareProps.limitProp({ max: 500, fallback: 50 }),
     cursor: squareProps.cursorProp(),
   },
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['location_id', 'states', 'customer_id', 'created_after', 'created_before'] },
+  ],
   outputSchema: squareOutputSchemas.orders,
   async run(context) {
     const p = context.propsValue;

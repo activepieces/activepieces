@@ -1,5 +1,5 @@
 import { scrapelessApiAuth } from '../auth';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { googleTrendsDataTypeOptions } from '../constants';
 import { createScrapelessClient } from '../services/scrapeless-api-client';
 
@@ -8,20 +8,25 @@ export const googleTrendsApi = createAction({
   name: 'google_trends_api',
   classification: 'SEARCH',
   displayName: 'Google Trends',
-  description: 'Access popular keyword and interest data from Google Trends.',
+  description: 'Get keyword interest and related searches from Google Trends.',
   audience: 'both',
   aiMetadata: { description: 'Fetches Google Trends data for one or more keywords via Scrapeless, with the data type selecting what to return (e.g. interest over time, compared breakdown by region, related queries). Choose this to analyze keyword popularity or interest trends over a date range. Note that interest_over_time and compared_breakdown_by_region accept up to 5 comma-separated queries while other data types accept only one. Read-only and idempotent with no side effects.', idempotent: true },
 
   props: {
     q: Property.ShortText({
-      displayName: 'Search Query',
-      description: 'Parameter defines the query or queries you want to search. You can use anything that you would use in a regular Google Trends search. The maximum number of queries per search is 5 (this only applies to `interest_over_time` and `compared_breakdown_by_region` data_type, other types of data will only accept 1 query per search).',
+      displayName: 'Keywords',
+      description: 'Separate several keywords with commas.',
+      placeholder: 'Mercedes-Benz,BMW X5',
       defaultValue: 'Mercedes-Benz,BMW X5',
       required: true,
     }),
+    keywords_info: Property.MarkDown({
+      value: 'Interest Over Time and Compared Breakdown by Region take up to 5 keywords. Other data types take 1.',
+      variant: MarkdownVariant.INFO,
+    }),
     data_type: Property.StaticDropdown({
       displayName: 'Data Type',
-      description: 'Parameter defines the type of data you want to search. You can use anything that you would use in a regular Google Trends search. The maximum number of queries per search is 5 (this only applies to `interest_over_time` and `compared_breakdown_by_region` data_type, other types of data will only accept 1 query per search).',
+      description: 'What to return about the keywords.',
       required: true,
       defaultValue: 'interest_over_time',
       options: {
@@ -29,27 +34,37 @@ export const googleTrendsApi = createAction({
       },
     }),
     date: Property.ShortText({
-      displayName: 'Date',
-      description: "The supported dates are: `now 1-H`, `now 4-H`, `now 1-d`, `now 7-d`, `today 1-m`, `today 3-m`, `today 12-m`, `today 5-y`, `all`.You can also pass custom values:Dates from 2004 to present: `yyyy-mm-dd yyyy-mm-dd` (e.g. `2021-10-15 2022-05-25`)\nDates with hours within a week range: `yyyy-mm-ddThh yyyy-mm-ddThh` (e.g. `2022-05-19T10 2022-05-24T22`). Hours will be calculated depending on the tz (time zone) parameter.",
+      displayName: 'Time Range',
+      description: 'A preset below, or 2024-01-01 2024-06-30.',
+      placeholder: 'today 1-m',
       required: true,
       defaultValue: 'today 1-m',
     }),
+    date_info: Property.MarkDown({
+      value: 'Presets:\n\n- `now 1-H`, `now 4-H`, `now 1-d`, `now 7-d`\n- `today 1-m`, `today 3-m`, `today 12-m`\n- `today 5-y`, `all`',
+      variant: MarkdownVariant.BORDERLESS,
+    }),
     hl: Property.ShortText({
       displayName: 'Language',
-      description: "Parameter defines the language to use for the Google Trends search. It's a two-letter language code. (e.g., `en` for English, `es` for Spanish, or `fr` for French).",
+      description: 'Two-letter language code, such as en or fr.',
+      placeholder: 'en',
+      width: 'half',
       required: false,
       defaultValue: 'en',
     }),
     tz: Property.ShortText({
-      displayName: 'Time zone',
-      description: "time zone offset. default is `420`.",
+      displayName: 'Time Zone Offset',
+      description: 'Minutes behind UTC, so 420 is UTC-7 and -60 is UTC+1.',
+      placeholder: '420',
+      width: 'half',
       required: false,
       defaultValue: '420',
     }),
-
-
-
   },
+  propertyGroups: [
+    { key: 'search', display: 'section', label: 'Search', icon: 'text', props: ['q', 'keywords_info', 'data_type'] },
+    { key: 'time', display: 'section', label: 'Time and Language', icon: 'calendar', props: ['date', 'date_info', 'hl', 'tz'] },
+  ],
   async run({ propsValue, auth }) {
     try {
       const client = createScrapelessClient(auth.secret_text);

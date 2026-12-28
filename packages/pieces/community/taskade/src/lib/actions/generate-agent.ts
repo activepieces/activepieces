@@ -19,11 +19,16 @@ export const generateAgentAction = createAction({
 			'Creates a new Taskade AI agent in a workspace or folder from a plain-language description of what it should do; Taskade writes its name, system prompt and commands. Returns the new agent ID. Uses Taskade AI credits; not idempotent: each call creates another agent.',
 		idempotent: false,
 	},
+	propertyGroups: [
+		{ key: 'destination', display: 'section', label: 'Destination', icon: 'inbox', props: ['folderId'] },
+		{ key: 'agent', display: 'section', label: 'Agent', icon: 'user', props: ['description'] },
+	],
 	props: {
 		folderId: taskadeAiProps.folderId(),
 		description: Property.LongText({
 			displayName: 'What the Agent Should Do',
-			description: 'For example: "An agent that drafts friendly replies to customer support emails".',
+			description: 'Describe the agent\'s job in plain words. Uses Taskade AI credits.',
+			placeholder: 'An agent that drafts friendly replies to customer support emails',
 			required: true,
 		}),
 	},

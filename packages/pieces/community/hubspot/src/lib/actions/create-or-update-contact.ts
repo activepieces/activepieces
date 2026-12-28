@@ -1,10 +1,10 @@
+import { propertyValue } from '../common/property-value';
 import { getHubspotAccessToken, hubspotAuth } from '../auth';
 import { createAction, Property } from '@activepieces/pieces-framework';
 
 import { Client } from '@hubspot/api-client';
 import { standardObjectDynamicProperties } from '../common/props';
 import { OBJECT_TYPE } from '../common/constants';
-import { FilterOperatorEnum } from '../common/types';
 import { crmObjectOutputSchema } from '../output-schemas';
 
 
@@ -15,7 +15,7 @@ export const createOrUpdateContactAction = createAction({
 	displayName: 'Create or Update Contact',
 	description: 'Updates the contact with this email, or creates it if none exists.',
 	audience: 'both',
-	aiMetadata: { description: 'Upserts a contact keyed on email: searches for a contact with the given email and updates it if found, otherwise creates a new one with the provided properties. Use this safe-to-retry path when you want to set a contact by email without risking duplicates; use Create Contact when you specifically need a new record. Idempotent on the email key.', idempotent: true },
+	aiMetadata: { description: 'Upserts a contact keyed on email: updates the contact whose primary email matches (an update keyed on the email itself, not the lagging search index), otherwise creates a new one; if a parallel run created it first, the create conflict falls back to an update, and if HubSpot reports that another contact already holds the email (for example as a secondary email), that contact is updated. Use this safe-to-retry path when you want to set a contact by email without risking duplicates; use Create Contact when you specifically need a new record. Idempotent on the email key.', idempotent: true },
 	outputSchema: crmObjectOutputSchema,
 	propertyGroups: [
 		{
@@ -50,32 +50,61 @@ export const createOrUpdateContactAction = createAction({
 
 		// Add additional properties to the contactProperties object
 		Object.entries(objectProperties).forEach(([key, value]) => {
-			// Format values if they are arrays
-			contactProperties[key] = Array.isArray(value) ? value.join(';') : value;
+			if (Array.isArray(value) && value.length === 0) {
+				return;
+			}
+			contactProperties[key] = propertyValue.format({ name: key, value });
 		});
 
 		const client = new Client({ accessToken: getHubspotAccessToken(context.auth) });
 
-		const searchResponse = await client.crm.contacts.searchApi.doSearch({
-			limit: 1,
-			filterGroups: [
-				{ filters: [{ propertyName: 'email', operator: FilterOperatorEnum.Eq, value: email }] },
-			],
-		});
+		const updateByEmail = () =>
+			client.crm.contacts.basicApi.update(email, { properties: contactProperties }, 'email');
 
-		if (searchResponse.results.length > 0) {
-			const updatedContact = await client.crm.contacts.basicApi.update(
-				searchResponse.results[0].id,
-				{
-					properties: contactProperties,
-				},
-			);
-			return updatedContact;
-		} else {
-			const createdContact = await client.crm.contacts.basicApi.create({
+		try {
+			return await updateByEmail();
+		} catch (error) {
+			if (errorStatus(error) !== 404) {
+				throw error;
+			}
+		}
+
+		try {
+			return await client.crm.contacts.basicApi.create({
 				properties: { ...contactProperties, email },
 			});
-			return createdContact;
+		} catch (error) {
+			if (errorStatus(error) !== 409) {
+				throw error;
+			}
+			try {
+				return await updateByEmail();
+			} catch (retryError) {
+				if (errorStatus(retryError) !== 404) {
+					throw retryError;
+				}
+			}
+			const existingId = existingContactId(error);
+			if (existingId === undefined) {
+				throw error;
+			}
+			return await client.crm.contacts.basicApi.update(existingId, { properties: contactProperties });
 		}
 	},
 });
+
+function existingContactId(error: unknown): string | undefined {
+	if (typeof error !== 'object' || error === null) {
+		return undefined;
+	}
+	const body = 'body' in error ? error.body : undefined;
+	const text = `${error instanceof Error ? error.message : ''} ${typeof body === 'string' ? body : JSON.stringify(body ?? '')}`;
+	return /Existing ID: (\d+)/.exec(text)?.[1];
+}
+
+function errorStatus(error: unknown): number | undefined {
+	if (typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'number') {
+		return error.code;
+	}
+	return undefined;
+}

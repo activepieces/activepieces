@@ -19,7 +19,8 @@ export const listFoldersAction = createAction({
 	props: {
 		workspaceId: Property.ShortText({
 			displayName: 'Workspace ID',
-			description: 'Only folders in this workspace (starts with "ws-").',
+			description: 'Only folders in this workspace.',
+			placeholder: 'ws-AbC123',
 			required: false,
 		}),
 		isStarred: Property.Checkbox({

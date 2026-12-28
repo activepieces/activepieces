@@ -35,8 +35,9 @@ vi.mock('@/app/components/chat-panel/chat-content-column', () => ({
   ChatContentColumn: passThrough,
   PageSkeleton: () => null,
 }));
-vi.mock('@/app/components/chat-panel/chat-notch', () => ({
-  ChatNotch: () => null,
+vi.mock('@/app/components/shell-header', () => ({
+  ShellHeader: () => null,
+  useShellHeaderShown: () => true,
 }));
 vi.mock(
   '@/app/components/project-layout/project-dashboard-layout-header',

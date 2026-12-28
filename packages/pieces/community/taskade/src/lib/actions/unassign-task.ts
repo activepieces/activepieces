@@ -19,6 +19,10 @@ export const unassignTaskAction = createAction({
 			'Removes one member (by handle) from the assignees of a Taskade task. If that person was not assigned, nothing changes and wasAssigned is false, so it is idempotent.',
 		idempotent: true,
 	},
+	propertyGroups: [
+		{ key: 'task', display: 'section', label: 'Task', icon: 'file', props: ['projectId', 'taskId'] },
+		{ key: 'member', display: 'section', label: 'Member to Remove', icon: 'user', props: ['handle'] },
+	],
 	props: {
 		projectId: taskadeAiProps.projectId(),
 		taskId: taskadeAiProps.taskId(),

@@ -5,11 +5,12 @@ function idProp({ displayName, description, required }: { displayName: string; d
   return Property.ShortText({ displayName, description, required });
 }
 
-function yesNoProp({ displayName, description }: { displayName: string; description: string }) {
+function yesNoProp({ displayName, description, advanced }: { displayName: string; description: string; advanced?: boolean }) {
   return Property.StaticDropdown<string>({
     displayName,
     description,
     required: false,
+    advanced,
     options: {
       options: [
         { label: 'Yes', value: 'yes' },

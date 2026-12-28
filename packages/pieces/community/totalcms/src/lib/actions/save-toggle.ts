@@ -18,10 +18,8 @@ export const saveToggleAction = createAction({
     idempotent: true,
   },
   props: {
-    collection: totalcmsProps.collectionForSchema({ schema: 'toggle', label: 'Toggle' }),
-    object_id: totalcmsProps.objectIdText({
-      description: 'The ID of the toggle object. A new ID creates the object.',
-    }),
+    collection: totalcmsProps.collectionForSchema({ schema: 'toggle', label: 'Toggle', width: 'half' }),
+    object_id: totalcmsProps.objectIdText({ description: 'A new ID creates the object.', placeholder: 'maintenance-mode', width: 'half' }),
     status: Property.Checkbox({
       displayName: 'On',
       description: 'Checked turns the toggle on, unchecked turns it off.',
@@ -29,6 +27,10 @@ export const saveToggleAction = createAction({
       defaultValue: true,
     }),
   },
+  propertyGroups: [
+    { key: 'target', display: 'section', label: 'Object to Save', icon: 'inbox', props: ['collection', 'object_id'] },
+    { key: 'value', display: 'section', label: 'Value to Save', icon: 'sliders', props: ['status'] },
+  ],
   outputSchema: totalcmsOutputSchemas.toggle,
   async run(context) {
     const collection = totalcmsShape.requireId({ value: context.propsValue.collection, label: 'Collection ID' });

@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { pineconeClient } from '../common/client';
 import { pineconeAuth } from '../auth';
 import { deleteVectorOutputSchema } from '../output-schemas';
@@ -8,65 +8,89 @@ export const deleteVectorAction = createAction({
   name: 'delete_vector',
   outputSchema: deleteVectorOutputSchema,
   classification: 'DESTRUCTIVE',
-  displayName: 'Delete a Vector',
-  description: 'Delete vectors by ID from a namespace.',
+  displayName: 'Delete Vectors',
+  description: 'Delete vectors by ID, by filter, or all in a namespace.',
   audience: 'human',
   aiMetadata: { description: 'Removes vectors from a namespace of a Pinecone index, with a delete mode selecting whether to delete a single ID, a list of IDs, all vectors in the namespace, or only vectors matching a metadata filter. Use to permanently remove embeddings; deleting all requires an explicit confirmation flag. Not idempotent: it mutates index contents, and filter/delete-all modes remove whatever currently matches on each call.', idempotent: false },
+  propertyGroups: [
+    {
+      key: 'index',
+      display: 'section',
+      label: 'Index',
+      icon: 'inbox',
+      props: ['indexName', 'namespace']
+    },
+    {
+      key: 'delete',
+      display: 'section',
+      label: 'Delete',
+      icon: 'trash',
+      props: ['delete_info', 'deleteMode', 'id', 'ids', 'confirmDeleteAll', 'filter']
+    }
+  ],
   props: {
     indexName: Property.ShortText({
       displayName: 'Index Name',
-      description: 'The name of the index to delete vectors from',
-      required: true
-    }),
-    indexHost: Property.ShortText({
-      displayName: 'Index Host',
-      description:
-        'The unique host for the index (optional, see Pinecone docs for targeting an index)',
-      required: false
+      description: 'Name of the index, as shown in the Pinecone console.',
+      placeholder: 'my-index',
+      required: true,
+      width: 'half'
     }),
     namespace: Property.ShortText({
       displayName: 'Namespace',
-      description:
-        'The namespace to delete vectors from (e.g., "example-namespace")',
+      description: 'Namespace inside the index. Clear it to use the default one.',
+      placeholder: 'my-namespace',
       required: false,
-      defaultValue: 'example-namespace'
+      defaultValue: 'example-namespace',
+      width: 'half'
+    }),
+    delete_info: Property.MarkDown({
+      value: 'Deleted vectors cannot be recovered. One Vector uses Vector ID, Many Vectors uses Vector IDs, All Vectors needs Confirm Delete All, By Filter uses Metadata Filter.',
+      variant: MarkdownVariant.INFO
     }),
     deleteMode: Property.StaticDropdown({
       displayName: 'Delete Mode',
-      description: 'Choose how to delete vectors',
+      description: 'Which vectors to delete.',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { label: 'Delete One Vector', value: 'one' },
-          { label: 'Delete Multiple Vectors', value: 'many' },
-          { label: 'Delete All Vectors', value: 'all' },
-          { label: 'Delete by Filter', value: 'filter' }
+          { label: 'One Vector', value: 'one', description: 'By ID', icon: 'text' },
+          { label: 'Many Vectors', value: 'many', description: 'List of IDs', icon: 'code' },
+          { label: 'All Vectors', value: 'all', description: 'Every vector', icon: 'trash' },
+          { label: 'By Filter', value: 'filter', description: 'Metadata match', icon: 'filter' }
         ]
       },
       defaultValue: 'one'
     }),
     id: Property.ShortText({
       displayName: 'Vector ID',
-      description:
-        'The ID of the vector to delete (for single vector deletion)',
+      description: 'ID of the vector, up to 512 characters.',
+      placeholder: 'vec-1',
       required: false
     }),
     ids: Property.Array({
       displayName: 'Vector IDs',
-      description: 'Array of vector IDs to delete (e.g., ["id-2", "id-3"])',
+      description: 'IDs of the vectors, one per item.',
       required: false
     }),
     confirmDeleteAll: Property.Checkbox({
       displayName: 'Confirm Delete All',
-      description:
-        'Check this box to confirm you want to delete ALL vectors in the namespace',
+      description: 'Turn on to allow deleting every vector in the namespace.',
       required: false,
       defaultValue: false
     }),
     filter: Property.Json({
       displayName: 'Metadata Filter',
-      description: 'Metadata filter expression to select vectors to delete. Examples:\n• {"genre": {"$eq": "documentary"}}\n• {"year": {"$gt": 2019}}\n• {"$and": [{"genre": "comedy"}, {"year": {"$gte": 2020}}]}',
+      description: 'Pinecone filter, e.g. {"genre": {"$eq": "drama"}}.',
       required: false
+    }),
+    indexHost: Property.ShortText({
+      displayName: 'Index Host',
+      description: 'Skips the index lookup; copy it from the index page in the console.',
+      placeholder: 'my-index-abc123.svc.aped-4627-b74a.pinecone.io',
+      required: false,
+      advanced: true
     })
   },
   async run(context) {
