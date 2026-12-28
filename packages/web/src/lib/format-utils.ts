@@ -211,6 +211,12 @@ export const formatUtils = {
     }
     return `${(bytes / 1024 / 1024 / 1024).toFixed(1)} GB`;
   },
+  formatList(items: string[]): string {
+    return new Intl.ListFormat(i18next.language, {
+      style: 'long',
+      type: 'conjunction',
+    }).format(items);
+  },
   urlIsPubliclyReachable(url: string): boolean {
     const { data: parsed } = tryCatchSync(() => new URL(url));
     if (isNil(parsed) || parsed.protocol !== 'https:') {

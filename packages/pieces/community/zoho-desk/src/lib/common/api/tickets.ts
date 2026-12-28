@@ -2,7 +2,7 @@ import { HttpMethod } from '@activepieces/pieces-common';
 
 import { zohoDeskClient } from '../client';
 
-import type { ZohoDeskAuthValue, ZohoDeskPage, ZohoDeskRecord, ZohoDeskTicket } from '../types';
+import type { ZohoDeskAuthValue, ZohoDeskRecord, ZohoDeskTicket } from '../types';
 
 async function listTickets({
 	auth,
@@ -12,17 +12,19 @@ async function listTickets({
 	auth: ZohoDeskAuthValue;
 	orgId: string;
 	include?: string[];
-}): Promise<ZohoDeskPage<ZohoDeskTicket>> {
+}): Promise<{ data: ZohoDeskTicket[] }> {
 	const query: Record<string, string> = {};
 	if (include) query['include'] = include.join(',');
 
-	return await zohoDeskClient.request<ZohoDeskPage<ZohoDeskTicket>>({
-		auth,
-		method: HttpMethod.GET,
-		path: '/tickets',
-		orgId,
-		query,
-	});
+	return {
+		data: await zohoDeskClient.list<ZohoDeskTicket>({
+			auth,
+			method: HttpMethod.GET,
+			path: '/tickets',
+			orgId,
+			query,
+		}),
+	};
 }
 
 async function createTicket({

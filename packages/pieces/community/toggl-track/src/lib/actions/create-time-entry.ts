@@ -24,43 +24,68 @@ export const createTimeEntry = createAction({
   },
   props: {
     workspace_id: togglCommon.workspace_id,
+    project_id: togglCommon.optional_project_id,
+    task_id: togglCommon.optional_task_id,
     description: Property.LongText({
       displayName: 'Description',
+      description: 'What you worked on.',
+      placeholder: 'Weekly team meeting',
       required: false,
     }),
     start: Property.DateTime({
       displayName: 'Start Time',
-      description: 'The start time of the entry in UTC.',
+      description: 'When the entry started, in UTC.',
       required: true,
-    }),
-    duration: Property.Number({
-      displayName: 'Duration (in seconds)',
-      description:
-        'Duration of the time entry. Use a negative number (e.g., -1) to start a running timer.',
-      required: true,
+      width: 'half',
     }),
     stop: Property.DateTime({
       displayName: 'Stop Time',
-      description:
-        'The stop time of the entry in UTC. Can be omitted if still running.',
+      description: 'When it ended, in UTC. Empty: Start Time plus Duration.',
       required: false,
+      width: 'half',
     }),
-    task_id: togglCommon.optional_task_id,
-    project_id: togglCommon.optional_project_id,
+    duration: Property.Number({
+      displayName: 'Duration',
+      description: 'In seconds. Use -1 to start a running timer.',
+      required: true,
+    }),
     tags: togglCommon.tags,
     billable: Property.Checkbox({
       displayName: 'Billable',
-      description: 'Whether the time entry is marked as billable.',
+      description: 'Mark the entry as billable.',
       required: false,
       defaultValue: false,
     }),
     user_id: Property.Number({
       displayName: 'Creator User ID',
-      description:
-        'Time entry creator ID. If omitted, will use requester user ID.',
+      description: 'Defaults to you.',
       required: false,
+      advanced: true,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'entry',
+      display: 'section',
+      label: 'Entry',
+      icon: 'text',
+      props: ['workspace_id', 'project_id', 'task_id', 'description'],
+    },
+    {
+      key: 'time',
+      display: 'section',
+      label: 'Time',
+      icon: 'calendar',
+      props: ['start', 'stop', 'duration'],
+    },
+    {
+      key: 'details',
+      display: 'section',
+      label: 'Details',
+      icon: 'tag',
+      props: ['tags', 'billable'],
+    },
+  ],
   outputSchema: togglOutputSchemas.timeEntry,
   async run(context) {
     const { description, start, duration, stop, tags, billable } =

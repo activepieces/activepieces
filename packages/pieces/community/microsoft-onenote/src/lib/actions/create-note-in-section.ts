@@ -11,9 +11,13 @@ export const createNoteInSectionAction = createAction({
 	outputSchema: createNoteInSectionOutputSchema,
 	classification: 'WRITE',
 	displayName: 'Create Note in Section',
-	description: 'Create a new note in a specific section with title and content.',
+	description: 'Creates a note (page) in a section, with a title and content.',
 	audience: 'human',
 	aiMetadata: { description: 'Creates a new OneNote page (note) in a chosen notebook section with a title and optional HTML body content. Use when adding a fresh note; content accepts basic HTML tags. Not idempotent: each call creates a new page even with identical input.', idempotent: false },
+	propertyGroups: [
+		{ key: 'location', display: 'section', label: 'Location', icon: 'location', props: ['notebook_id', 'section_id'] },
+		{ key: 'page', display: 'section', label: 'Page', icon: 'text', props: ['title', 'content'] },
+	],
 	props: {
 		notebook_id: microsoftOneNoteProps.notebookId({
 			required: true,
@@ -24,15 +28,15 @@ export const createNoteInSectionAction = createAction({
 			description: 'The section to create the note in.',
 		}),
 		title: Property.ShortText({
-			displayName: 'Note Title',
-			description: 'The title of the note.',
+			displayName: 'Title',
+			description: 'The page title, also shown as a heading at the top.',
 			required: true,
 		}),
 		content: Property.LongText({
-			displayName: 'Note Content',
-			description: 'The content of the note. Use basic HTML tags like <p>, <h1>, <h2>, <ul>, <li>, etc.',
+			displayName: 'Content',
+			description: 'HTML such as <p>, <h2>, <ul> and <li>. Empty adds a default line.',
 			required: false,
-			defaultValue: '<p>Your note content here...</p>',
+			placeholder: '<p>Agenda for today</p>',
 		}),
 	},
 	async run(context) {

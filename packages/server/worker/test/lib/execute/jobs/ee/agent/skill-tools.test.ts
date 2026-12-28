@@ -477,3 +477,287 @@ describe('loading flow building', () => {
     })
 })
 
+
+describe('ap_lazy_tool repairs', () => {
+    function repairSurface({ canAfford = true, extraTools = {}, without = [] }: { canAfford?: boolean, extraTools?: ToolSet, without?: string[] } = {}) {
+        const ran = vi.fn()
+        const onLazyCallOutcome = vi.fn()
+        const tools = Object.fromEntries(Object.entries({ ...repairTools(ran), ...extraTools }).filter(([name]) => !without.includes(name)))
+        const surface = buildSkillSurface({ tools, surface: 'CHAT', guides: {}, onSkillLoaded: vi.fn(), canAffordPaidTool: () => canAfford, onLazyCallOutcome })
+        return { surface, ran, onLazyCallOutcome }
+    }
+
+    async function validateAndRun({ surface, value }: { surface: ReturnType<typeof chatSurface>, value: unknown }): Promise<ValidationResult<unknown>> {
+        const checked = await validateWrapped({ surface, value })
+        if (checked.success && isLazyValue(checked.value)) {
+            await surface.tools[LAZY_TOOL_NAME]?.execute?.(checked.value, CALL_OPTIONS)
+        }
+        return checked
+    }
+
+    it('renames runId to flowRunId for ap_get_run', async () => {
+        const { surface, ran, onLazyCallOutcome } = repairSurface()
+        const checked = await validateAndRun({ surface, value: { tool: 'ap_get_run', input: { runId: 'r1' }, title: 'Your last run' } })
+        expect(checked).toMatchObject({ success: true, value: { tool: 'ap_get_run', input: { flowRunId: 'r1' } } })
+        expect(ran).toHaveBeenCalledWith('ap_get_run', expect.objectContaining({ flowRunId: 'r1' }))
+        expect(onLazyCallOutcome).toHaveBeenCalledWith({ tool: 'ap_get_run', outcome: 'repaired', rules: ['alias_key'], reason: 'invalid_input', fitCount: undefined })
+    })
+
+    it('renames searchQuery and a one-item queries list to query, and rejects a longer list naming the key', async () => {
+        const { surface } = repairSurface()
+        await expect(validateWrapped({ surface, value: { tool: 'ap_web_search', input: { searchQuery: 'a' } } })).resolves.toMatchObject({ success: true, value: { input: { query: 'a' } } })
+        await expect(validateWrapped({ surface, value: { tool: 'ap_web_search', input: { queries: ['a'] } } })).resolves.toMatchObject({ success: true, value: { input: { query: 'a' } } })
+        const rejected = await validateWrapped({ surface, value: { tool: 'ap_web_search', input: { queries: ['a', 'b'] } } })
+        expect(errorMessageOf(rejected)).toContain('Invalid input for "ap_web_search"')
+        expect(errorMessageOf(rejected)).toContain('Keys this tool does not take: queries.')
+    })
+
+    it('unwraps arguments nested in a second input and lifts the card title next to it', async () => {
+        const { surface, onLazyCallOutcome } = repairSurface()
+        const checked = await validateWrapped({ surface, value: { tool: 'ap_web_search', input: { activeTitle: 'Searching pricing', input: { query: 'pricing' } } } })
+        expect(checked).toMatchObject({ success: true, value: { tool: 'ap_web_search', activeTitle: 'Searching pricing', input: { query: 'pricing' } } })
+        expect(onLazyCallOutcome).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'repaired', rules: ['unwrap_input'] }))
+    })
+
+    it('unwraps ap_explore_data once and keeps its own inner input', async () => {
+        const { surface } = repairSurface()
+        const checked = await validateWrapped({ surface, value: { tool: 'ap_explore_data', input: { input: { pieceName: 'sheets', actionName: 'get_rows', input: { a: 1 } } } } })
+        expect(checked).toMatchObject({ success: true, value: { input: { pieceName: 'sheets', actionName: 'get_rows', input: { a: 1 } } } })
+    })
+
+    it('never touches a valid ap_explore_data call whose own input holds an input key', async () => {
+        const { surface, onLazyCallOutcome } = repairSurface()
+        const checked = await validateWrapped({ surface, value: { tool: 'ap_explore_data', input: { pieceName: 'sheets', actionName: 'get_rows', input: { input: 1 } } } })
+        expect(checked).toMatchObject({ success: true, value: { input: { pieceName: 'sheets', actionName: 'get_rows', input: { input: 1 } } } })
+        expect(onLazyCallOutcome).not.toHaveBeenCalled()
+    })
+
+    it('lifts the shared piece and action out of ap_execute_action items, and leaves items naming different actions alone', async () => {
+        const { surface, onLazyCallOutcome } = repairSurface()
+        const checked = await validateWrapped({ surface, value: { tool: 'ap_execute_action', input: { items: [
+            { pieceName: 'slack', actionName: 'send_channel_message', input: { channel: 'C1', text: 'Hi' } },
+            { pieceName: 'slack', actionName: 'send_channel_message', channel: 'C2', text: 'Hi' },
+        ] } } })
+        expect(checked).toMatchObject({ success: true, value: { input: { pieceName: 'slack', actionName: 'send_channel_message', items: [{ channel: 'C1', text: 'Hi' }, { channel: 'C2', text: 'Hi' }] } } })
+        expect(onLazyCallOutcome).toHaveBeenCalledWith(expect.objectContaining({ rules: ['hoist_item_keys'] }))
+        const mixed = await validateWrapped({ surface, value: { tool: 'ap_execute_action', input: { items: [
+            { pieceName: 'slack', actionName: 'send_channel_message', channel: 'C1' },
+            { pieceName: 'slack', actionName: 'send_direct_message', channel: 'C2' },
+        ] } } })
+        expect(errorMessageOf(mixed)).toContain('Invalid input for "ap_execute_action"')
+    })
+
+    it('repairs batch items wrapped in a second input by unwrapping, then lifting', async () => {
+        const { surface, onLazyCallOutcome } = repairSurface()
+        const checked = await validateWrapped({ surface, value: { tool: 'ap_execute_action', input: { input: { items: [
+            { pieceName: 'slack', actionName: 'send_channel_message', input: { channel: 'C1' } },
+            { pieceName: 'slack', actionName: 'send_channel_message', input: { channel: 'C2' } },
+        ] } } } })
+        expect(checked).toMatchObject({ success: true, value: { input: { pieceName: 'slack', actionName: 'send_channel_message', items: [{ channel: 'C1' }, { channel: 'C2' }] } } })
+        expect(onLazyCallOutcome).toHaveBeenCalledWith(expect.objectContaining({ rules: ['unwrap_input', 'hoist_item_keys'] }))
+    })
+
+    it('runs ap_get_flow as ap_flow_structure, names the real tool when the input is still wrong, and stays unknown when that tool is absent', async () => {
+        const { surface, ran } = repairSurface()
+        const checked = await validateAndRun({ surface, value: { tool: 'ap_get_flow', input: { flowId: 'f1' } } })
+        expect(checked).toMatchObject({ success: true, value: { tool: 'ap_flow_structure', input: { flowId: 'f1' } } })
+        expect(ran).toHaveBeenCalledWith('ap_flow_structure', expect.objectContaining({ flowId: 'f1' }))
+        const empty = errorMessageOf(await validateWrapped({ surface, value: { tool: 'ap_get_flow', input: {} } }))
+        expect(empty).toContain('There is no tool named "ap_get_flow"; use "ap_flow_structure".')
+        expect(empty).toContain('Input schema')
+        const absent = errorMessageOf(await validateWrapped({ surface: repairSurface({ without: ['ap_flow_structure'] }).surface, value: { tool: 'ap_get_flow', input: { flowId: 'f1' } } }))
+        expect(absent).toContain('There is no tool named "ap_get_flow". Use a name from')
+    })
+
+    it('moves arguments sent next to `tool` with no input into input and keeps the titles outside', async () => {
+        const { surface, ran, onLazyCallOutcome } = repairSurface()
+        const checked = await validateAndRun({ surface, value: { tool: 'ap_fetch_url', url: 'https://example.com', title: 'The page', activeTitle: 'Reading the page', doneTitle: 'Read the page' } })
+        expect(checked).toMatchObject({ success: true, value: { tool: 'ap_fetch_url', title: 'The page', activeTitle: 'Reading the page', doneTitle: 'Read the page', input: { url: 'https://example.com' } } })
+        expect(ran).toHaveBeenCalledWith('ap_fetch_url', expect.objectContaining({ url: 'https://example.com' }))
+        expect(onLazyCallOutcome).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'repaired', rules: ['flat_args'] }))
+    })
+
+    it('preserves flat arguments for a tool whose inputs are all optional, and rejects invalid ones instead of dropping them', async () => {
+        const { surface, ran, onLazyCallOutcome } = repairSurface()
+        const checked = await validateAndRun({ surface, value: { tool: 'ap_list_flows', status: 'ENABLED', limit: 5, title: 'Enabled flows' } })
+        expect(checked).toMatchObject({ success: true, value: { tool: 'ap_list_flows', title: 'Enabled flows', input: { status: 'ENABLED', limit: 5 } } })
+        expect(ran).toHaveBeenCalledWith('ap_list_flows', expect.objectContaining({ status: 'ENABLED', limit: 5 }))
+        expect(onLazyCallOutcome).toHaveBeenCalledWith({ tool: 'ap_list_flows', outcome: 'repaired', rules: ['flat_args'], reason: 'bad_shape', fitCount: undefined })
+
+        ran.mockClear()
+        onLazyCallOutcome.mockClear()
+        const rejected = await validateAndRun({ surface, value: { tool: 'ap_list_flows', status: 'BROKEN', limit: 5 } })
+        expect(rejected.success).toBe(false)
+        expect(ran).not.toHaveBeenCalled()
+        expect(onLazyCallOutcome).toHaveBeenCalledWith(expect.objectContaining({ tool: 'ap_list_flows', outcome: 'rejected', rules: ['flat_args'], reason: 'bad_shape' }))
+
+        onLazyCallOutcome.mockClear()
+        const empty = await validateWrapped({ surface, value: { tool: 'ap_list_flows', title: 'All flows' } })
+        expect(empty).toMatchObject({ success: true, value: { tool: 'ap_list_flows', title: 'All flows', input: {} } })
+        expect(onLazyCallOutcome).not.toHaveBeenCalled()
+    })
+
+    it('moves flat arguments into input, then renames an aliased key', async () => {
+        const { surface, onLazyCallOutcome } = repairSurface()
+        const checked = await validateWrapped({ surface, value: { tool: 'ap_web_search', searchQuery: 'pricing' } })
+        expect(checked).toMatchObject({ success: true, value: { input: { query: 'pricing' } } })
+        expect(onLazyCallOutcome).toHaveBeenCalledWith(expect.objectContaining({ rules: ['flat_args', 'alias_key'] }))
+    })
+
+    it('repairs a flat ap_generate_image call, and rejects one missing style with the allowed values', async () => {
+        const { surface } = repairSurface()
+        const checked = await validateWrapped({ surface, value: { tool: 'ap_generate_image', prompt: 'A fox logo', style: 'brand_vector', caption: 'Fox logo', aspectRatio: 'square', title: 'Your logo', doneTitle: 'Made your logo' } })
+        expect(checked).toMatchObject({ success: true, value: { title: 'Your logo', input: { prompt: 'A fox logo', style: 'brand_vector', caption: 'Fox logo', aspectRatio: 'square' } } })
+        const noStyle = errorMessageOf(await validateWrapped({ surface, value: { tool: 'ap_generate_image', prompt: 'A fox logo' } }))
+        expect(noStyle).toContain('Invalid input for "ap_generate_image"')
+        expect(noStyle).toContain('brand_vector')
+    })
+
+    it('rejects a call with only titles and shows the schema of the required argument', async () => {
+        const { surface } = repairSurface()
+        const rejected = errorMessageOf(await validateWrapped({ surface, value: { tool: 'ap_list_across_projects', title: 'Your flows', activeTitle: 'Listing your flows', doneTitle: 'Listed your flows' } }))
+        expect(rejected).toContain('Invalid input for "ap_list_across_projects"')
+        expect(rejected).toContain('Input schema')
+        expect(rejected).toContain('resource')
+    })
+
+    it('renames runId even when an undeclared key rides along', async () => {
+        const { surface, ran } = repairSurface()
+        const checked = await validateAndRun({ surface, value: { tool: 'ap_get_run', input: { flowId: 'f1', runId: 'r1' } } })
+        expect(checked).toMatchObject({ success: true, value: { input: { flowRunId: 'r1' } } })
+        expect(ran).toHaveBeenCalledWith('ap_get_run', { flowRunId: 'r1' })
+    })
+
+    it('never guesses the tool for a call that names none, and lists the tools its arguments fit', async () => {
+        const { surface, ran, onLazyCallOutcome } = repairSurface()
+        const rejected = await validateWrapped({ surface, value: { input: { pieceName: 'sheets', actionName: 'get_rows', input: { limit: 5 } } } })
+        expect(errorMessageOf(rejected)).toContain('named no `tool`')
+        expect(errorMessageOf(rejected)).toContain('Its arguments fit: ap_execute_action, ap_explore_data. Send it again with `tool` set.')
+        expect(ran).not.toHaveBeenCalled()
+        expect(onLazyCallOutcome).toHaveBeenCalledWith({ tool: undefined, outcome: 'rejected', rules: [], reason: 'no_tool', fitCount: 2 })
+    })
+
+    it('tells the model an empty call was probably cut off and keeps the call shape', async () => {
+        const { surface, onLazyCallOutcome } = repairSurface()
+        const rejected = await validateWrapped({ surface, value: {} })
+        expect(errorMessageOf(rejected)).toContain('This call arrived with no arguments, so they were probably cut off. Send it again with `tool` and the full `input`.')
+        expect(errorMessageOf(rejected)).toContain('{"tool": "ap_validate_flow", "input": {"flowId": "..."}}')
+        expect(onLazyCallOutcome).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'rejected', rules: [], reason: 'empty_call' }))
+    })
+
+    it('still rejects an argument sent next to input', async () => {
+        const { surface } = repairSurface()
+        const rejected = await validateWrapped({ surface, value: { tool: 'ap_web_search', input: {}, query: 'pricing' } })
+        expect(errorMessageOf(rejected)).toContain('Invalid input for "ap_web_search"')
+    })
+
+    it('still refuses an unaffordable paid tool after renaming its key', async () => {
+        const { surface, ran, onLazyCallOutcome } = repairSurface({ canAfford: false })
+        const rejected = await validateAndRun({ surface, value: { tool: 'ap_web_search', input: { searchQuery: 'pricing' } } })
+        expect(errorMessageOf(rejected)).toContain('credits')
+        expect(ran).not.toHaveBeenCalled()
+        expect(onLazyCallOutcome).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'rejected', rules: ['alias_key'], reason: 'unaffordable' }))
+    })
+
+    it('suggests the one tool a misspelt name is close to, and none when two are', async () => {
+        const { surface } = repairSurface({ extraTools: { ap_get_runs: tool({ description: 'List runs.', inputSchema: z.object({}), execute: vi.fn() }) } })
+        expect(errorMessageOf(await validateWrapped({ surface, value: { tool: 'ap_flow_structur', input: { flowId: 'f1' } } }))).toContain('There is no tool named "ap_flow_structur". Did you mean "ap_flow_structure"?')
+        const ambiguous = errorMessageOf(await validateWrapped({ surface, value: { tool: 'ap_get_rux', input: {} } }))
+        expect(ambiguous).toContain('There is no tool named "ap_get_rux"')
+        expect(ambiguous).not.toContain('Did you mean')
+    })
+
+    it('keeps a call whose input is not an object a shape error', async () => {
+        const { surface, onLazyCallOutcome } = repairSurface()
+        for (const input of [null, ['query'], 'pricing']) {
+            const rejected = await validateWrapped({ surface, value: { tool: 'ap_web_search', input } })
+            expect(errorMessageOf(rejected)).toContain('`input` object')
+            expect(onLazyCallOutcome).toHaveBeenLastCalledWith(expect.objectContaining({ outcome: 'rejected', reason: 'bad_shape' }))
+        }
+    })
+
+    it('sends a meta tool called flat back to its own name', async () => {
+        const { surface, onLazyCallOutcome } = repairSurface()
+        const rejected = await validateWrapped({ surface, value: { tool: 'ap_load_skill', skills: ['runs'] } })
+        expect(errorMessageOf(rejected)).toContain('call it by its own name')
+        expect(onLazyCallOutcome).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'rejected', reason: 'meta_tool' }))
+    })
+
+    it('reports only codes, never the call\'s values', async () => {
+        const { surface, onLazyCallOutcome } = repairSurface()
+        await validateWrapped({ surface, value: { tool: 'ap_get_run', input: { runId: 'secret-run-1' }, title: 'secret-title-2' } })
+        await validateWrapped({ surface, value: { input: { pieceName: 'secret-piece-3', actionName: 'get_rows' } } })
+        await validateWrapped({ surface, value: { tool: 'secret-tool-4 sk-live-abc', input: {} } })
+        expect(onLazyCallOutcome).toHaveBeenCalledTimes(3)
+        expect(onLazyCallOutcome).toHaveBeenLastCalledWith(expect.objectContaining({ tool: undefined, reason: 'unknown_tool' }))
+        expect(JSON.stringify(onLazyCallOutcome.mock.calls)).not.toMatch(/secret-/)
+        onLazyCallOutcome.mock.calls.forEach(([outcome]) => expect(Object.keys(outcome).sort()).toEqual(['fitCount', 'outcome', 'reason', 'rules', 'tool']))
+    })
+})
+
+function repairTools(ran: (name: string, input: unknown) => void): ToolSet {
+    const executeAs = (name: string) => async (input: unknown) => {
+        ran(name, input)
+        return { ran: name }
+    }
+    return {
+        ap_get_run: tool({ description: 'Get a run.', inputSchema: mcpSchema({ key: 'flowRunId' }), execute: executeAs('ap_get_run') }),
+        ap_flow_structure: tool({ description: 'Read a flow.', inputSchema: mcpSchema({ key: 'flowId' }), execute: executeAs('ap_flow_structure') }),
+        ap_web_search: tool({ description: 'Search the web.', inputSchema: z.object({ ...cardTitleFields, query: z.string() }), execute: executeAs('ap_web_search') }),
+        ap_execute_action: tool({
+            description: 'Run a piece action.',
+            inputSchema: z.object({
+                ...cardTitleFields,
+                resultTitle: z.string().optional(),
+                pieceName: z.string(),
+                actionName: z.string(),
+                input: z.record(z.string(), z.unknown()).optional(),
+                items: z.array(z.record(z.string(), z.unknown())).max(100).optional(),
+                description: z.string().optional(),
+                needsConfirmation: z.boolean().optional(),
+            }),
+            execute: executeAs('ap_execute_action'),
+        }),
+        ap_explore_data: tool({
+            description: 'Read data.',
+            inputSchema: z.object({ ...cardTitleFields, pieceName: z.string(), actionName: z.string(), input: z.record(z.string(), z.unknown()).optional() }),
+            execute: executeAs('ap_explore_data'),
+        }),
+        ap_generate_image: tool({
+            description: 'Generate an image.',
+            inputSchema: z.object({
+                ...cardTitleFields,
+                caption: z.string().optional(),
+                prompt: z.string(),
+                style: z.enum(['realistic', 'graphic_text', 'brand_vector', 'abstract']),
+                aspectRatio: z.enum(['square', 'landscape', 'portrait']).optional(),
+                editFileId: z.string().optional(),
+            }),
+            execute: executeAs('ap_generate_image'),
+        }),
+        ap_fetch_url: tool({ description: 'Fetch a page.', inputSchema: z.object({ ...cardTitleFields, url: z.string() }), execute: executeAs('ap_fetch_url') }),
+        ap_list_across_projects: tool({
+            description: 'List across projects.',
+            inputSchema: z.object({ ...cardTitleFields, resource: z.enum(['flows', 'tables', 'runs', 'connections']), status: z.string().optional() }),
+            execute: executeAs('ap_list_across_projects'),
+        }),
+        ap_list_flows: tool({
+            description: 'List flows.',
+            inputSchema: z.object({ ...cardTitleFields, status: z.enum(['ENABLED', 'DISABLED']).optional(), limit: z.number().optional() }),
+            execute: executeAs('ap_list_flows'),
+        }),
+    }
+}
+
+function mcpSchema({ key }: { key: string }): Schema<Record<string, unknown>> {
+    return jsonSchema<Record<string, unknown>>({
+        type: 'object',
+        properties: { title: { type: 'string' }, activeTitle: { type: 'string' }, doneTitle: { type: 'string' }, [key]: { type: 'string' } },
+        required: [key],
+        additionalProperties: false,
+    })
+}
+
+function isLazyValue(value: unknown): value is { tool: string, input: Record<string, unknown> } & Record<string, unknown> {
+    return typeof value === 'object' && value !== null && 'tool' in value && 'input' in value
+}

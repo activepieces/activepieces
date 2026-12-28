@@ -18,7 +18,7 @@ export const freshdeskAuth = PieceAuth.CustomAuth({
       description: 'Enter the base URL',
       required: true,
     }),
-    access_token: Property.ShortText({
+    access_token: PieceAuth.SecretText({
       displayName: 'API Token',
       description: 'Enter the API token',
       required: true,

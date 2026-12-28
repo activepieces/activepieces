@@ -1,10 +1,11 @@
 import { apId } from '@activepieces/core-utils'
-import { PieceSelectionMode, PieceSet, PrincipalType, RequiredActionsMode } from '@activepieces/shared'
+import { DefaultProjectRole, PieceSelectionMode, PieceSet, PrincipalType, RequiredActionsMode } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
 import { databaseConnection } from '../../../../src/app/database/database-connection'
 import { generateMockToken } from '../../../helpers/auth'
 import { mockAndSaveBasicSetup } from '../../../helpers/mocks'
+import { createMemberContext, createTestContext } from '../../../helpers/test-context'
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
 
 let app: FastifyInstance | null = null
@@ -568,6 +569,70 @@ describe('Piece Sets API', () => {
 
             const savedProject = await databaseConnection().getRepository('project').findOneByOrFail({ id: project.id })
             expect((savedProject as { pieceSetId: string | null }).pieceSetId).toBeNull()
+        })
+    })
+
+    describe('Default Piece Set', () => {
+        it('returns the default set and creates it on the first read', async () => {
+            const ctx = await createTestContext(app!, { plan: { managePiecesEnabled: true } })
+
+            const first = await ctx.get('/v1/piece-sets/default')
+            const second = await ctx.get('/v1/piece-sets/default')
+
+            expect(first.statusCode).toBe(StatusCodes.OK)
+            expect(first.json<PieceSet>().isDefault).toBe(true)
+            expect(first.json<PieceSet>().platformId).toBe(ctx.platform.id)
+            expect(second.json<PieceSet>().id).toBe(first.json<PieceSet>().id)
+        })
+    })
+
+    describe('Project Create With A Piece Set', () => {
+        it('saves the chosen set on the new project', async () => {
+            const ctx = await createTestContext(app!, { plan: { managePiecesEnabled: true } })
+            const set = (await ctx.post('/v1/piece-sets', { name: 'Chosen Set' })).json<PieceSet>()
+
+            const response = await ctx.post('/v1/projects', { displayName: 'Project With A Set', pieceSetId: set.id })
+
+            expect(response.statusCode).toBe(StatusCodes.CREATED)
+            const savedProject = await databaseConnection().getRepository('project').findOneByOrFail({ id: response.json<{ id: string }>().id })
+            expect((savedProject as { pieceSetId: string }).pieceSetId).toBe(set.id)
+        })
+
+        it('requires a platform admin to choose the set', async () => {
+            const ctx = await createTestContext(app!, { plan: { managePiecesEnabled: true } })
+            const set = (await ctx.post('/v1/piece-sets', { name: 'Admin Chosen Set' })).json<PieceSet>()
+            const memberCtx = await createMemberContext(app!, ctx, { projectRole: DefaultProjectRole.EDITOR })
+
+            const response = await memberCtx.post('/v1/projects', { displayName: 'Member Chosen Set', pieceSetId: set.id })
+
+            expect(response.statusCode).toBe(StatusCodes.FORBIDDEN)
+        })
+
+        it('rejects a set from another platform', async () => {
+            const ctx = await createTestContext(app!, { plan: { managePiecesEnabled: true } })
+            const otherCtx = await createTestContext(app!, { plan: { managePiecesEnabled: true } })
+            const otherSet = (await otherCtx.post('/v1/piece-sets', { name: 'Other Platform Set' })).json<PieceSet>()
+
+            const response = await ctx.post('/v1/projects', { displayName: 'Cross Platform Set', pieceSetId: otherSet.id })
+
+            expect(response.statusCode).toBe(StatusCodes.NOT_FOUND)
+        })
+
+        it('returns 402 when managePiecesEnabled is false', async () => {
+            const ctx = await createTestContext(app!, { plan: { managePiecesEnabled: false } })
+            const set = await databaseConnection().getRepository('piece_set').save({
+                id: apId(),
+                platformId: ctx.platform.id,
+                name: 'Locked Set',
+                key: apId(),
+                isDefault: false,
+                generatedForProjectId: null,
+                config: emptyConfig,
+            })
+
+            const response = await ctx.post('/v1/projects', { displayName: 'Locked Set Project', pieceSetId: set.id })
+
+            expect(response.statusCode).toBe(StatusCodes.PAYMENT_REQUIRED)
         })
     })
 

@@ -4,6 +4,7 @@ import {
   createAction,
   Property,
   DynamicPropsValue,
+  MarkdownVariant,
 } from '@activepieces/pieces-framework';
 import { wedofCommon } from '../../common/wedof';
 
@@ -12,28 +13,37 @@ export const updatePartnership = createAction({
   name: 'updatePartnership',
   classification: 'WRITE',
   displayName: 'Mettre à jour le partenariat',
-  description: 'Permet de mettre à jour le partenariat',
+  description: 'Modifie les champs choisis d\'un partenariat.',
   audience: 'both',
   aiMetadata: {
     description:
       "Update an existing Wedof certification partnership, identified by the certification's certifInfo and the partner's SIRET. You select which fields to change (state, habilitation, compliance, comment, pending activation/revocation/suspension flags, amount, tags, metadata, training zones, skill sets); only those are sent. Idempotent field write, not a create — use create-partnership to establish a new partnership.",
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'partnership', display: 'section', label: 'Partenariat', icon: 'users', props: ['certifInfo', 'siret'] },
+    { key: 'changes', display: 'section', label: 'Modifications', icon: 'sliders', props: ['info', 'fieldsToUpdate', 'dynamicFields'] },
+  ],
   props: {
     certifInfo: Property.ShortText({
       displayName: 'N° certifInfo',
-      description:
-        'Sélectionner le {certifInfo} de la certification considérée',
+      description: 'Identifiant certifInfo de la certification.',
       required: true,
+      width: 'half',
     }),
     siret: Property.ShortText({
-      displayName: 'N° Siret',
-      description: 'Sélectionner le {siret} du partenaire',
+      displayName: 'SIRET du partenaire',
+      description: "SIRET à 14 chiffres de l'organisme partenaire.",
+      placeholder: '12345678900012',
       required: true,
+      width: 'half',
+    }),
+    info: Property.MarkDown({
+      value: "Seuls les champs choisis sont modifiés. Un champ choisi laissé vide est effacé.",
+      variant: MarkdownVariant.WARNING,
     }),
     fieldsToUpdate: Property.StaticMultiSelectDropdown({
       displayName: 'Champs à mettre à jour',
-      description: 'Sélectionner les champs que vous souhaitez mettre à jour',
       required: true,
       options: {
         disabled: false,
@@ -75,7 +85,7 @@ export const updatePartnership = createAction({
             value: 'tags',
           },
           {
-            label: 'Méta-données',
+            label: 'Métadonnées',
             value: 'metadata',
           },
           {
@@ -109,7 +119,6 @@ export const updatePartnership = createAction({
         if (selectedFields.includes('comment')) {
           fields['comment'] = Property.LongText({
             displayName: 'Commentaire',
-            description: 'Informations complémentaires sur le partenariat',
             required: false,
           });
         }
@@ -138,8 +147,7 @@ export const updatePartnership = createAction({
         if (selectedFields.includes('amountHt')) {
           fields['amountHt'] = Property.Number({
             displayName: 'Montant HT',
-            description:
-              'Prix de vente du passage de certification (Hors Taxe)',
+            description: 'Prix de vente du passage, en euros.',
             required: false,
           });
         }
@@ -151,16 +159,14 @@ export const updatePartnership = createAction({
         if (selectedFields.includes('tags')) {
           fields['tags'] = Property.Array({
             displayName: 'Tags',
-            description:
-              'Liste de tags associés au partenariat, si vous souhaitez garder vos précédents tags, il faut les réécrire dans le champ',
+            description: 'Remplace tous les tags du partenariat.',
             required: false,
           });
         }
 
         if (selectedFields.includes('metadata')) {
           fields['metadata'] = Property.Array({
-            displayName: 'Méta-données',
-            description: 'Données supplémentaires liées au partenariat',
+            displayName: 'Métadonnées',
             required: false,
           });
         }

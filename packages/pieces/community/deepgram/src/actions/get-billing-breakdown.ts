@@ -1,5 +1,9 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  MarkdownVariant,
+  Property,
+} from '@activepieces/pieces-framework';
 import { deepgramAuth } from '../common/auth';
 import { DEEPGRAM_TIMEOUTS, deepgramClient } from '../common/client';
 import { deepgramProjects } from '../common/projects';
@@ -21,26 +25,50 @@ export const getBillingBreakdownAction = createAction({
     idempotent: true,
   },
   outputSchema: billingOutputSchema,
+  propertyGroups: [
+    {
+      key: 'report',
+      display: 'section',
+      label: 'Report',
+      icon: 'inbox',
+      props: ['costInfo', 'project', 'start', 'end'],
+    },
+    {
+      key: 'breakdown',
+      display: 'section',
+      label: 'Breakdown',
+      icon: 'filter',
+      props: ['groupBy', 'lineItem'],
+    },
+  ],
   props: {
+    costInfo: Property.MarkDown({
+      value:
+        'Needs an admin or owner API key. Dates count as whole days (UTC).',
+      variant: MarkdownVariant.INFO,
+    }),
     project: deepgramProps.project(),
     start: Property.DateTime({
       displayName: 'Start Date',
       description: 'First day to include.',
+      width: 'half',
       required: false,
     }),
     end: Property.DateTime({
       displayName: 'End Date',
       description: 'Last day to include.',
+      width: 'half',
       required: false,
     }),
     groupBy: Property.StaticMultiSelectDropdown({
       displayName: 'Group By',
+      description: 'Split the cost by these fields.',
       required: false,
       options: {
         disabled: false,
         options: [
           { label: 'Line item', value: 'line_item' },
-          { label: 'API key (accessor)', value: 'accessor' },
+          { label: 'API key', value: 'accessor' },
           { label: 'Deployment', value: 'deployment' },
           { label: 'Tag', value: 'tags' },
         ],
@@ -48,8 +76,8 @@ export const getBillingBreakdownAction = createAction({
     }),
     lineItem: Property.ShortText({
       displayName: 'Line Item',
-      description:
-        'Only include this line item, for example streaming::nova-3.',
+      description: 'Only include this line item.',
+      placeholder: 'streaming::nova-3',
       required: false,
     }),
   },

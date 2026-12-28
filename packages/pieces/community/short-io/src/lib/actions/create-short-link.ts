@@ -13,34 +13,41 @@ export const createShortLinkAction = createAction({
   classification: 'WRITE',
   displayName: 'Create Short Link',
   description:
-    'Create a new short link with optional parameters (title, UTM tags, expiration, cloaking, etc.)',
+    'Create a short link, with optional path, title, UTM tags and expiry.',
   audience: 'human',
   aiMetadata: { description: 'Creates a new short link on a Short.io domain pointing to a target URL, with optional path/slug, title, UTM tags, expiration, click limit, cloaking, A/B split, and analytics integrations. Use to generate a shortened URL. Requires an original URL and a domain; not idempotent — each call creates a new link (set Allow Duplicates to avoid 409 conflicts on a repeated path).', idempotent: false },
   outputSchema: shortIoSchemas.legacyLink,
   props: {
     originalURL: Property.ShortText({
       displayName: 'Original URL',
+      description: 'Where the short link sends visitors.',
+      placeholder: 'https://example.com/spring-sale',
       required: true,
     }),
     domain: domainIdDropdown,
     title: Property.ShortText({
       displayName: 'Title',
+      description: 'Name shown for the link in Short.io.',
       required: false,
+      width: 'half',
     }),
     folderId: folderIdDropdown,
     cloaking: Property.Checkbox({
       displayName: 'Enable Cloaking',
+      description:
+        'Keeps the short URL in the address bar while showing the destination.',
       required: false,
     }),
     password: Property.ShortText({
       displayName: 'Password',
+      description: 'Visitors must enter it to open the link.',
       required: false,
     }),
     redirectType: Property.StaticDropdown({
       displayName: 'Redirect Type',
-      description:
-        'The HTTP status code for the redirect. The default is 302 (Found).',
+      description: 'HTTP status code for the redirect. Empty: 302.',
       required: false,
+      advanced: true,
       options: {
         disabled: false,
         options: [
@@ -54,109 +61,195 @@ export const createShortLinkAction = createAction({
     }),
     expiresAt: Property.DateTime({
       displayName: 'Expiration Date',
-      description: 'The date and time when the link will become inactive.',
+      description: 'After this, the link stops working.',
       required: false,
+      width: 'half',
     }),
     expiredURL: Property.ShortText({
       displayName: 'Expired Redirect URL',
+      description: 'Where visitors go once the link has expired.',
+      placeholder: 'https://example.com/expired',
       required: false,
     }),
     tags: Property.Array({
       displayName: 'Tags',
-      description: 'Array of tags for the link',
+      description: 'Labels for finding the link in Short.io.',
       required: false,
     }),
     utmSource: Property.ShortText({
       displayName: 'UTM Source',
+      placeholder: 'newsletter',
       required: false,
+      width: 'half',
     }),
     utmMedium: Property.ShortText({
       displayName: 'UTM Medium',
+      placeholder: 'email',
       required: false,
+      width: 'half',
     }),
     utmCampaign: Property.ShortText({
       displayName: 'UTM Campaign',
+      placeholder: 'spring_sale',
       required: false,
+      width: 'half',
     }),
     utmTerm: Property.ShortText({
       displayName: 'UTM Term',
+      placeholder: 'running shoes',
       required: false,
+      width: 'half',
     }),
     utmContent: Property.ShortText({
       displayName: 'UTM Content',
+      placeholder: 'header_link',
       required: false,
     }),
     ttl: Property.Number({
-      displayName: 'Time to Live (in seconds)',
+      displayName: 'Auto-Delete After',
       description:
-        'Permanently deletes the link this many seconds from now (minimum 604800 = 7 days). Short.io may delete it up to 2 hours later. This cannot be undone.',
+        'Seconds until the link is deleted for good. Minimum 604800 (7 days).',
       required: false,
     }),
     androidURL: Property.ShortText({
       displayName: 'Android URL',
+      description: 'Destination for visitors on Android.',
+      placeholder: 'https://example.com/android',
       required: false,
     }),
     iphoneURL: Property.ShortText({
       displayName: 'iPhone URL',
+      description: 'Destination for visitors on iPhone.',
+      placeholder: 'https://example.com/iphone',
       required: false,
     }),
     createdAt: Property.DateTime({
       displayName: 'Creation Time',
-      description: 'Overrides the creation time of the link.',
+      description: 'Overrides when the link shows as created.',
       required: false,
+      advanced: true,
     }),
     clicksLimit: Property.Number({
       displayName: 'Clicks Limit',
-      description: 'Disable link after specified number of clicks (minimum: 1)',
+      description: 'The link stops working after this many clicks.',
       required: false,
+      width: 'half',
     }),
     passwordContact: Property.Checkbox({
       displayName: 'Show Contact for Password Recovery',
+      description: 'Shows your email so visitors can ask for the password.',
       required: false,
     }),
     skipQS: Property.Checkbox({
       displayName: 'Skip Query String Merge',
+      description:
+        "Don't pass the short link's query string on to the destination.",
       required: false,
+      advanced: true,
     }),
     archived: Property.Checkbox({
       displayName: 'Archive Link',
+      description: 'Hides the link from the dashboard. It keeps redirecting.',
       required: false,
+      advanced: true,
     }),
     splitURL: Property.ShortText({
       displayName: 'Split URL',
+      description: 'Second destination for an A/B test.',
+      placeholder: 'https://example.com/variant-b',
       required: false,
     }),
     splitPercent: Property.Number({
       displayName: 'Split Percent',
-      description: 'Split URL percentage (1-100)',
+      description: 'Share of visitors sent to Split URL, 1 to 100.',
       required: false,
     }),
     integrationAdroll: Property.ShortText({
       displayName: 'Adroll Integration ID',
       required: false,
+      advanced: true,
     }),
     integrationFB: Property.ShortText({
       displayName: 'Facebook Integration ID',
       required: false,
+      advanced: true,
     }),
     integrationGA: Property.ShortText({
       displayName: 'Google Analytics ID',
       required: false,
+      advanced: true,
     }),
     integrationGTM: Property.ShortText({
       displayName: 'Google Tag Manager ID',
       required: false,
+      advanced: true,
     }),
     allowDuplicates: Property.Checkbox({
       displayName: 'Allow Duplicates',
+      description:
+        'Create a new link even when one already points to the same URL.',
       required: false,
+      advanced: true,
     }),
     path: Property.ShortText({
       displayName: 'Path',
-      description: 'Custom path for the short link (optional).',
+      description: 'Ending after the domain. Empty: Short.io picks one.',
+      placeholder: 'spring-sale',
       required: false,
+      width: 'half',
     }),
   },
+  propertyGroups: [
+    {
+      key: 'link',
+      display: 'section',
+      label: 'Link',
+      icon: 'send',
+      props: ['originalURL', 'domain', 'path', 'title'],
+    },
+    {
+      key: 'organize',
+      display: 'section',
+      label: 'Organize',
+      icon: 'inbox',
+      props: ['folderId', 'tags'],
+    },
+    {
+      key: 'expiry',
+      display: 'section',
+      label: 'Expiry',
+      icon: 'calendar',
+      props: ['expiresAt', 'clicksLimit', 'expiredURL', 'ttl'],
+    },
+    {
+      key: 'utm',
+      display: 'section',
+      label: 'UTM Parameters',
+      icon: 'tag',
+      props: ['utmSource', 'utmMedium', 'utmCampaign', 'utmTerm', 'utmContent'],
+    },
+    {
+      key: 'protection',
+      display: 'section',
+      label: 'Protection',
+      icon: 'users',
+      props: ['password', 'passwordContact', 'cloaking'],
+    },
+    {
+      key: 'devices',
+      display: 'section',
+      label: 'Devices',
+      icon: 'sliders',
+      props: ['androidURL', 'iphoneURL'],
+    },
+    {
+      key: 'split',
+      display: 'section',
+      label: 'A/B Split',
+      icon: 'filter',
+      props: ['splitURL', 'splitPercent'],
+    },
+  ],
   async run({ propsValue, auth }) {
     const domain = shortIoLinks.parseDomainProp(propsValue.domain);
     const body = {

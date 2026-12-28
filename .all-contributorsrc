@@ -2293,6 +2293,15 @@
       "contributions": [
         "code"
       ]
+    },
+    {
+      "login": "rafaelamsv",
+      "name": "Rafaela Alves",
+      "avatar_url": "https://avatars.githubusercontent.com/u/175424653?v=4",
+      "profile": "https://github.com/rafaelamsv",
+      "contributions": [
+        "code"
+      ]
     }
   ],
   "commitType": "docs"

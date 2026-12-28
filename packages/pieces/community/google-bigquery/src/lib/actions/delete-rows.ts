@@ -1,4 +1,8 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  MarkdownVariant,
+  Property,
+} from '@activepieces/pieces-framework';
 import {
   bigQueryAuth,
   BigQueryAuthValue,
@@ -26,19 +30,42 @@ export const deleteRowsAction = createAction({
     project_id: projectIdProp,
     dataset_id: datasetIdProp,
     table_id: tableIdProp,
+    delete_warning: Property.MarkDown({
+      value:
+        'Deletes every row that matches the condition, with no confirmation step.',
+      variant: MarkdownVariant.WARNING,
+    }),
     where_clause: Property.LongText({
       displayName: 'WHERE Clause',
-      description:
-        'SQL condition to match the rows to delete. Do not include the WHERE keyword. Example: `status = "inactive" AND created_at < "2023-01-01"`',
+      description: 'SQL condition, without the WHERE keyword.',
+      placeholder: "status = 'inactive' AND created_at < '2024-01-01'",
       required: true,
     }),
     location: Property.ShortText({
       displayName: 'Location',
       description:
-        'Dataset location (e.g. US, EU). Leave blank to use the default.',
+        'Where the dataset lives. Empty: detected from the tables used.',
+      placeholder: 'US',
       required: false,
+      advanced: true,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'table',
+      display: 'section',
+      label: 'Table',
+      icon: 'file',
+      props: ['project_id', 'dataset_id', 'table_id'],
+    },
+    {
+      key: 'rows',
+      display: 'section',
+      label: 'Rows to Delete',
+      icon: 'trash',
+      props: ['delete_warning', 'where_clause'],
+    },
+  ],
   async run(context) {
     const { project_id, dataset_id, table_id, where_clause, location } =
       context.propsValue;

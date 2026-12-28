@@ -3,6 +3,7 @@ import {
   httpClient,
   HttpError,
   HttpMethod,
+  HttpRequest,
   HttpResponse,
   QueryParams,
 } from '@activepieces/pieces-common';
@@ -88,8 +89,67 @@ function describeError({
   return `WordPress returned an error: ${message}${params}${suffix}`;
 }
 
+function readLocation({ headers }: { headers: HttpResponse['headers'] }): string {
+  const raw = headers?.['location'];
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return typeof value === 'string' && value !== '' ? value : 'another address';
+}
+
+function redirectError({
+  status,
+  location,
+}: {
+  status: number;
+  location: string;
+}): WordpressApiError {
+  return new WordpressApiError({
+    status,
+    code: 'redirect',
+    data: { location },
+    message: `The Website URL redirects to ${location}. Update the WordPress connection to use the final https address of your site, without redirects. [HTTP ${status}, code redirect]`,
+  });
+}
+
+const WRITE_METHODS: HttpMethod[] = [HttpMethod.POST, HttpMethod.PUT, HttpMethod.PATCH, HttpMethod.DELETE];
+
+async function sendRequest<T>(
+  httpRequest: HttpRequest
+): Promise<HttpResponse<T>> {
+  const isRead =
+    httpRequest.method === HttpMethod.GET || httpRequest.method === HttpMethod.HEAD;
+  const response = await httpClient.sendRequest<T>(
+    isRead ? httpRequest : { ...httpRequest, followRedirects: false }
+  );
+  if (!isRead && REDIRECT_STATUSES.includes(response.status)) {
+    throw redirectError({
+      status: response.status,
+      location: readLocation({ headers: response.headers }),
+    });
+  }
+  if (
+    httpRequest.method !== HttpMethod.HEAD &&
+    (typeof response.body === 'string' || response.body === undefined)
+  ) {
+    const isWriteSuccess =
+      WRITE_METHODS.includes(httpRequest.method) &&
+      response.status >= 200 &&
+      response.status < 300;
+    throw new WordpressApiError({
+      status: response.status,
+      code: 'non_json_response',
+      data: {},
+      message: `${isWriteSuccess ? 'WordPress may already have saved the change. Check the site before retrying. ' : ''}${unreachableMessage({ url: httpRequest.url })} [HTTP ${response.status}, code non_json_response]`,
+    });
+  }
+  return response;
+}
+
+function normalizeSiteUrl(websiteUrl: string): string {
+  return websiteUrl.trim().replace(/\/+$/, '');
+}
+
 function siteBaseUrl({ auth }: { auth: WordpressAuthValue }): string {
-  return `${auth.props.website_url.trim().replace(/\/+$/, '')}/wp-json/wp/v2`;
+  return `${normalizeSiteUrl(auth.props.website_url)}/wp-json/wp/v2`;
 }
 
 async function request<T>({
@@ -102,7 +162,7 @@ async function request<T>({
 }: WordpressRequestParams): Promise<HttpResponse<T>> {
   const url = `${siteBaseUrl({ auth })}${path}`;
   try {
-    const response = await httpClient.sendRequest<T>({
+    return await sendRequest<T>({
       method,
       url,
       queryParams,
@@ -114,15 +174,6 @@ async function request<T>({
         password: auth.props.password,
       },
     });
-    if (typeof response.body === 'string' || response.body === undefined) {
-      throw new WordpressApiError({
-        status: response.status,
-        code: 'non_json_response',
-        data: {},
-        message: `${unreachableMessage({ url })} [HTTP ${response.status}, code non_json_response]`,
-      });
-    }
-    return response;
   } catch (error) {
     if (error instanceof HttpError) {
       const status = error.response.status;
@@ -266,6 +317,8 @@ async function forceDelete({
   return response.body;
 }
 
+const REDIRECT_STATUSES = [301, 302, 303, 307, 308];
+
 export class WordpressApiError extends Error {
   public readonly status: number;
   public readonly code: string;
@@ -290,7 +343,7 @@ export class WordpressApiError extends Error {
   }
 }
 
-export const wordpressApi = { request, list, trashItem, getOrCreateTerm, forceDelete };
+export const wordpressApi = { request, sendRequest, normalizeSiteUrl, readErrorBody, list, trashItem, getOrCreateTerm, forceDelete };
 
 export type WordpressAuthValue = AppConnectionValueForAuthProperty<
   typeof wordpressAuth
