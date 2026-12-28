@@ -42,14 +42,16 @@ afterEach(() => {
 
 describe('Drive q strings escape user values', () => {
   it('Search Files and Folders keeps a quote and a backslash inside the literal', async () => {
+    vi.spyOn(drive_v3.Resource$Files.prototype, 'get').mockImplementation((async () => ({ status: 200, data: { id: HOSTILE_FOLDER } })));
     const context = driveTestContext.actionContext({ action: driveSearchFiles, propsValue: { query_term: 'name', operator: 'contains', value: HOSTILE_VALUE, type: 'file', parent_folder_id: HOSTILE_FOLDER, include_team_drives: false } });
     await driveSearchFiles.run(context);
     const q = driveTestContext.listParams(vi.mocked(drive_v3.Resource$Files.prototype.list).mock.calls[0]).q ?? '';
-    expect(q).toBe("name contains 'it\\'s \\\\ test' and 'fo\\'lder\\\\' in parents and mimeType!='application/vnd.google-apps.folder'");
+    expect(q).toBe("name contains 'it\\'s \\\\ test' and 'fo\\'lder\\\\' in parents and mimeType!='application/vnd.google-apps.folder' and trashed = false");
     expect(literalsOf({ q })).toEqual([HOSTILE_VALUE, HOSTILE_FOLDER, 'application/vnd.google-apps.folder']);
   });
 
   it('List Files keeps a hostile folder id inside the parents literal', async () => {
+    vi.spyOn(drive_v3.Resource$Files.prototype, 'get').mockImplementation((async () => ({ status: 200, data: { id: HOSTILE_FOLDER } })));
     const context = driveTestContext.actionContext({ action: googleDriveListFiles, propsValue: { folderId: HOSTILE_FOLDER, depthLevel: 1, downloadFiles: false, include_team_drives: false, includeTrashed: false } });
     await googleDriveListFiles.run(context);
     const [request] = vi.mocked(httpClient.sendRequest).mock.calls[0];
@@ -75,17 +77,17 @@ describe('Drive search field and match operator', () => {
     expect(() => buildDriveSearchQuery({ ...base, queryTerm: 'name', operator: 'has' })).toThrow('Unsupported match operator');
   });
 
-  it('every allowed field and operator still builds the same q as before', () => {
+  it('every allowed field and operator builds its q and leaves out binned files', () => {
     const built = DRIVE_SEARCH_FIELD_CHOICES.flatMap((queryTerm) =>
       DRIVE_SEARCH_OPERATOR_CHOICES.map((operator) => buildDriveSearchQuery({ ...base, queryTerm, operator }))
     );
     expect(built).toEqual([
-      "name contains 'report'",
-      "name = 'report'",
-      "fullText contains 'report'",
-      "fullText = 'report'",
-      "mimeType contains 'report'",
-      "mimeType = 'report'",
+      "name contains 'report' and trashed = false",
+      "name = 'report' and trashed = false",
+      "fullText contains 'report' and trashed = false",
+      "fullText contains '\"report\"' and trashed = false",
+      "mimeType contains 'report' and trashed = false",
+      "mimeType = 'report' and trashed = false",
     ]);
   });
 
@@ -104,14 +106,14 @@ describe('Drive search field and match operator', () => {
   });
 
   it.each([
-    { queryTerm: 'mimeType', operator: '!=', query: 'application/pdf', expected: "mimeType != 'application/pdf'" },
-    { queryTerm: 'name', operator: '!=', query: 'draft', expected: "name != 'draft'" },
-    { queryTerm: 'modifiedTime', operator: '>', query: '2025-01-01T00:00:00', expected: "modifiedTime > '2025-01-01T00:00:00'" },
-    { queryTerm: 'createdTime', operator: '<=', query: '2025-01-01', expected: "createdTime <= '2025-01-01'" },
-    { queryTerm: 'viewedByMeTime', operator: '>=', query: '2025-01-01', expected: "viewedByMeTime >= '2025-01-01'" },
-    { queryTerm: 'sharedWithMeTime', operator: '<', query: '2025-01-01', expected: "sharedWithMeTime < '2025-01-01'" },
-    { queryTerm: 'visibility', operator: '=', query: 'anyoneWithLink', expected: "visibility = 'anyoneWithLink'" },
-    { queryTerm: 'shortcutDetails.targetId', operator: '=', query: "id'x", expected: "shortcutDetails.targetId = 'id\\'x'" },
+    { queryTerm: 'mimeType', operator: '!=', query: 'application/pdf', expected: "mimeType != 'application/pdf' and trashed = false" },
+    { queryTerm: 'name', operator: '!=', query: 'draft', expected: "name != 'draft' and trashed = false" },
+    { queryTerm: 'modifiedTime', operator: '>', query: '2025-01-01T00:00:00', expected: "modifiedTime > '2025-01-01T00:00:00' and trashed = false" },
+    { queryTerm: 'createdTime', operator: '<=', query: '2025-01-01', expected: "createdTime <= '2025-01-01' and trashed = false" },
+    { queryTerm: 'viewedByMeTime', operator: '>=', query: '2025-01-01', expected: "viewedByMeTime >= '2025-01-01' and trashed = false" },
+    { queryTerm: 'sharedWithMeTime', operator: '<', query: '2025-01-01', expected: "sharedWithMeTime < '2025-01-01' and trashed = false" },
+    { queryTerm: 'visibility', operator: '=', query: 'anyoneWithLink', expected: "visibility = 'anyoneWithLink' and trashed = false" },
+    { queryTerm: 'shortcutDetails.targetId', operator: '=', query: "id'x", expected: "shortcutDetails.targetId = 'id\\'x' and trashed = false" },
   ])('a dynamic value main accepted still works: $expected', ({ queryTerm, operator, query, expected }) => {
     expect(buildDriveSearchQuery({ queryTerm, operator, query, parentFolder: undefined, type: 'all' })).toBe(expected);
   });
@@ -120,6 +122,6 @@ describe('Drive search field and match operator', () => {
     const context = driveTestContext.actionContext({ action: googleDriveSearchFolder, propsValue: { queryTerm: 'modifiedTime', operator: '>', query: '2025-01-01T00:00:00', type: 'all', parentFolder: undefined, include_team_drives: false } });
     await googleDriveSearchFolder.run(context);
     const q = driveTestContext.listParams(vi.mocked(drive_v3.Resource$Files.prototype.list).mock.calls[0]).q;
-    expect(q).toBe("modifiedTime > '2025-01-01T00:00:00'");
+    expect(q).toBe("modifiedTime > '2025-01-01T00:00:00' and trashed = false");
   });
 });

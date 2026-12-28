@@ -9,6 +9,7 @@ function toolSet(...names: string[]): ToolSet {
 
 const GROUPS: AgentToolGroups = {
     local: toolSet('ap_select_project', 'ap_deselect_project'),
+    result: toolSet('ap_read_result'),
     display: toolSet('ap_show_connection_picker', 'ap_show_connection_required', 'ap_show_mcp_reconnect', 'ap_show_project_picker', 'ap_show_questions', 'ap_show_quick_replies'),
     crossProject: toolSet('ap_discover_action_auth', 'ap_revalidate_connection', 'ap_execute_action'),
     web: toolSet('ap_fetch_url', 'ap_web_search', 'ap_scrape_url', 'ap_generate_image'),
@@ -26,6 +27,12 @@ const GROUPS: AgentToolGroups = {
 function namesFor(source: AgentRunSource): string[] {
     return Object.keys(agentToolPolicy.selectToolsForSource({ source, groups: GROUPS })).sort()
 }
+
+describe('the saved-result reader', () => {
+    it.each([AgentRunSource.CHAT, AgentRunSource.AGENT, AgentRunSource.AGENT_BUILDER, AgentRunSource.FLOW_STEP])('is offered to %s runs', (source) => {
+        expect(namesFor(source)).toContain('ap_read_result')
+    })
+})
 
 describe('what a chat run may reach', () => {
     it('reaches the platform assistant surface', () => {

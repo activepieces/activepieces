@@ -18,9 +18,18 @@ export const xeroListTrackingCategories = createAction({
     idempotent: true,
   },
   outputSchema: xeroOutputSchemas.trackingCategories,
+  propertyGroups: [
+    {
+      key: 'filters',
+      display: 'section',
+      label: 'Filters',
+      icon: 'filter',
+      props: ['tenant_id', 'include_archived'],
+    },
+  ],
   props: {
     tenant_id: props.tenant_id,
-    include_archived: Property.Checkbox({ displayName: 'Include Archived', required: false, defaultValue: false }),
+    include_archived: Property.Checkbox({ displayName: 'Include Archived', description: 'Also lists archived categories and options.', required: false, defaultValue: false }),
   },
   async run(context) {
     const body = await xeroApi.request<unknown>({

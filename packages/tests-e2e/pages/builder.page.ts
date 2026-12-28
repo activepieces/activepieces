@@ -118,6 +118,12 @@ export class BuilderPage extends BasePage {
     return url.trim();
   }
 
+  async chooseWebhookAuthentication(label: 'None' | 'Basic Auth' | 'Header Auth' | 'HMAC') {
+    const saved = this.waitForSaveOfLastEdit();
+    await this.sidebar().getByRole('radio', { name: new RegExp(`^${label}`) }).click();
+    await saved;
+  }
+
   async testWebhookTrigger({ webhookUrl, value }: { webhookUrl: string; value: number }) {
     await this.page.getByTestId('test-trigger-button').click();
     await this.page.getByRole('button', { name: 'Generate Sample Data' }).waitFor();
@@ -142,6 +148,17 @@ export class BuilderPage extends BasePage {
 
   async setTextInput({ name, value }: { name: string; value: string }) {
     await this.replaceText({ field: this.sidebar().getByRole('textbox', { name, exact: true }), text: value });
+  }
+
+  async waitForPropsThatMention(text: string): Promise<void> {
+    await this.page.waitForResponse(
+      async (response) =>
+        response.request().method() === 'POST' &&
+        new URL(response.url()).pathname === '/api/v1/pieces/options' &&
+        response.ok() &&
+        (await response.text()).includes(text),
+      { timeout: 60000 },
+    );
   }
 
   async expectStepPanelText(text: string) {
@@ -226,11 +243,11 @@ export class BuilderPage extends BasePage {
       .toEqual({ status: 200, body: expected });
   }
 
-  private async fitToView() {
+  protected async fitToView() {
     await this.page.getByRole('button', { name: 'Fit to view', exact: true }).click();
   }
 
-  private async clickStepMenuItem({ stepName, item }: { stepName: string; item: string }) {
+  protected async clickStepMenuItem({ stepName, item }: { stepName: string; item: string }) {
     await this.step(stepName).click({ button: 'right' });
     await this.page.getByRole('menuitem').filter({ has: this.page.getByText(item, { exact: true }) }).click();
   }
@@ -262,7 +279,7 @@ export class BuilderPage extends BasePage {
   }
 }
 
-function slotSelector({ testId, slot }: { testId: string; slot: StepSlot }) {
+export function slotSelector({ testId, slot }: { testId: string; slot: StepSlot }) {
   const branch = slot.location === 'INSIDE_BRANCH' ? `[data-branch-index="${slot.branchIndex}"]` : '';
   return `[data-testid="${testId}"][data-parent-step="${slot.parent}"][data-step-location="${slot.location}"]${branch}`;
 }

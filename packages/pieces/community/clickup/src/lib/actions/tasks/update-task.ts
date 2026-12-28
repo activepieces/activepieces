@@ -6,6 +6,7 @@ import {
 import { HttpMethod, getAccessTokenOrThrow } from '@activepieces/pieces-common';
 
 import { clickupCommon, callClickUpApi } from '../../common';
+import { clickupTaskBody } from '../../common/task-body';
 import { clickupAuth } from '../../auth';
 import { taskOutputSchema } from '../../output-schemas';
 
@@ -34,6 +35,7 @@ export const updateClickupTask = createAction({
         'changes_info',
         'name',
         'description',
+        'is_markdown',
         'status_id',
         'priority_id',
       ],
@@ -61,9 +63,15 @@ export const updateClickupTask = createAction({
       required: false,
     }),
     description: Property.LongText({
-      description: 'New details for the task.',
+      description: 'New details for the task. Enter a single space to clear them.',
       displayName: 'Description',
       required: false,
+    }),
+    is_markdown: Property.Checkbox({
+      description: 'Send the description as Markdown so ClickUp formats it.',
+      displayName: 'Use Markdown',
+      required: false,
+      defaultValue: false,
     }),
     status_id: clickupCommon.status_id(),
     priority_id: clickupCommon.priority_id(),
@@ -80,43 +88,13 @@ export const updateClickupTask = createAction({
   },
   outputSchema: taskOutputSchema,
   async run(configValue) {
-    const {
-      task_id,
-      name,
-      description,
-      status_id,
-      priority_id,
-      add_assignee,
-      rem_assignee,
-    } = configValue.propsValue;
     const response = await callClickUpApi(
       HttpMethod.PUT,
-      `task/${task_id}`,
+      `task/${configValue.propsValue.task_id}`,
       getAccessTokenOrThrow(configValue.auth),
-      {
-        ...(isSet(name) ? { name } : {}),
-        ...(isSet(description) ? { description } : {}),
-        ...(isSet(status_id) ? { status: status_id } : {}),
-        ...(isSet(priority_id) ? { priority: priority_id } : {}),
-        ...(hasEntries(add_assignee) || hasEntries(rem_assignee)
-          ? {
-              assignees: {
-                add: add_assignee ?? [],
-                rem: rem_assignee ?? [],
-              },
-            }
-          : {}),
-      }
+      clickupTaskBody.forUpdate(configValue.propsValue)
     );
 
     return response.body;
   },
 });
-
-function isSet(value: unknown): boolean {
-  return value !== null && value !== undefined && value !== '';
-}
-
-function hasEntries(values: unknown[] | null | undefined): boolean {
-  return Array.isArray(values) && values.length > 0;
-}

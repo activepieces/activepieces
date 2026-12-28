@@ -22,8 +22,8 @@
   "Body Type": "Tipo de Corpo",
   "Body": "Conteúdo",
   "Response is Binary": "A resposta é binária ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Retornar Erro como Saída",
+  "Timeout": "Tempo esgotado",
   "Follow redirects": "Seguir redirecionamentos",
   "The search query to find keywords for": "A consulta de pesquisa para encontrar palavras-chave para",
   "Search engine to use for keyword analysis": "Mecanismo de pesquisa para análise por palavra-chave",
@@ -64,6 +64,6 @@
   "PUT": "COLOCAR",
   "DELETE": "EXCLUIR",
   "HEAD": "CABEÇA",
-  "Request": "Request",
-  "Data to send": "Data to send"
+  "Request": "Solicitação",
+  "Data to send": "Dados a enviar"
 }

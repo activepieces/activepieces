@@ -1,4 +1,8 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  MarkdownVariant,
+  Property,
+} from '@activepieces/pieces-framework';
 import { deepgramAudio } from '../common/audio';
 import { deepgramAuth } from '../common/auth';
 import { DEFAULT_STT_MODEL, REDACT_OPTIONS } from '../common/constants';
@@ -24,22 +28,28 @@ export const transcribeAudioAction = createAction({
     audioUrl: Property.ShortText({
       displayName: 'Audio URL',
       description:
-        'A public link to the audio or video file. Deepgram downloads it directly. Use this or Audio File.',
+        'A public link to the audio or video file. Deepgram downloads it.',
+      placeholder: 'https://example.com/call.mp3',
       required: false,
     }),
     audioFile: Property.File({
       displayName: 'Audio File',
-      description:
-        'The audio or video file to transcribe. Use this or Audio URL.',
+      description: 'The audio or video file to transcribe.',
       required: false,
     }),
+    audioInfo: Property.MarkDown({
+      value:
+        'Give an audio URL or a file, not both. Each run is billed per audio minute.',
+      variant: MarkdownVariant.INFO,
+    }),
     model: deepgramProps.sttModel({
-      description: `Leave empty for ${DEFAULT_STT_MODEL}, Deepgram's recommended model for most languages.`,
+      description: `Empty: ${DEFAULT_STT_MODEL}, Deepgram's recommended model for most languages.`,
     }),
     language: Property.ShortText({
       displayName: 'Language',
       description:
-        'Spoken language as a BCP-47 code, for example en, es, fr-CA or multi (several languages in one recording, nova-3 only). Leave empty for English, or turn on Detect Language.',
+        'A code such as en, es or fr-CA, or multi (nova-3). Empty: English.',
+      placeholder: 'en',
       required: false,
     }),
     detectLanguage: Property.Checkbox({
@@ -53,6 +63,7 @@ export const transcribeAudioAction = createAction({
       displayName: 'Smart Format',
       description:
         'Add punctuation, capitals and readable numbers, dates and currency.',
+      width: 'half',
       required: false,
       defaultValue: true,
     }),
@@ -60,19 +71,22 @@ export const transcribeAudioAction = createAction({
       displayName: 'Identify Speakers',
       description:
         'Label who speaks when and return a transcript split by speaker.',
+      width: 'half',
       required: false,
       defaultValue: false,
     }),
     paragraphs: Property.Checkbox({
       displayName: 'Paragraphs',
       description: 'Also return the transcript split into paragraphs.',
+      width: 'half',
       required: false,
       defaultValue: false,
     }),
     utterances: Property.Checkbox({
       displayName: 'Utterances',
       description:
-        'Also return the transcript as timed segments (sentences or speaker turns).',
+        'Also return the transcript as timed sentences or speaker turns.',
+      width: 'half',
       required: false,
       defaultValue: false,
     }),
@@ -86,7 +100,7 @@ export const transcribeAudioAction = createAction({
     keyterms: Property.Array({
       displayName: 'Key Terms',
       description:
-        'Names, brands or jargon to recognize more reliably (nova-3 models only). Up to 100 terms.',
+        'Names, brands or jargon to recognize better (nova-3 only). Up to 100.',
       required: false,
     }),
     redact: Property.StaticMultiSelectDropdown({
@@ -103,25 +117,37 @@ export const transcribeAudioAction = createAction({
       required: false,
       defaultValue: false,
     }),
+    analysisInfo: Property.MarkDown({
+      value:
+        'With a non-English Language these fail the step, unless Detect Language is on.',
+      variant: MarkdownVariant.INFO,
+    }),
     summarize: Property.Checkbox({
-      displayName: 'Summarize (English)',
+      displayName: 'Summarize',
       description:
-        'Return a short summary. English audio only; needs more than about 50 spoken words.',
+        'Return a short summary of English audio. Needs about 50 spoken words.',
+      width: 'half',
       required: false,
       defaultValue: false,
     }),
     topics: Property.Checkbox({
-      displayName: 'Detect Topics (English)',
+      displayName: 'Detect Topics',
+      description: 'Return the main topics. English audio only.',
+      width: 'half',
       required: false,
       defaultValue: false,
     }),
     intents: Property.Checkbox({
-      displayName: 'Detect Intents (English)',
+      displayName: 'Detect Intents',
+      description: 'Return what the speakers want to do. English audio only.',
+      width: 'half',
       required: false,
       defaultValue: false,
     }),
     sentiment: Property.Checkbox({
-      displayName: 'Analyze Sentiment (English)',
+      displayName: 'Analyze Sentiment',
+      description: 'Return the overall sentiment of English audio.',
+      width: 'half',
       required: false,
       defaultValue: false,
     }),
@@ -139,6 +165,50 @@ export const transcribeAudioAction = createAction({
       required: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'audio',
+      display: 'section',
+      label: 'Audio',
+      icon: 'file',
+      props: ['audioUrl', 'audioFile', 'audioInfo'],
+    },
+    {
+      key: 'model',
+      display: 'section',
+      label: 'Model and Language',
+      icon: 'type',
+      props: ['model', 'language', 'detectLanguage'],
+    },
+    {
+      key: 'output',
+      display: 'section',
+      label: 'Output',
+      icon: 'text',
+      props: [
+        'smartFormat',
+        'diarize',
+        'paragraphs',
+        'utterances',
+        'multichannel',
+        'includeWords',
+      ],
+    },
+    {
+      key: 'analysis',
+      display: 'section',
+      label: 'English-Only Analysis',
+      icon: 'sliders',
+      props: ['analysisInfo', 'summarize', 'topics', 'intents', 'sentiment'],
+    },
+    {
+      key: 'recognition',
+      display: 'section',
+      label: 'Recognition and Privacy',
+      icon: 'tag',
+      props: ['keyterms', 'redact', 'detectEntities', 'tags'],
+    },
+  ],
   async run(context) {
     return transcribeAudio({
       apiKey: context.auth.secret_text,

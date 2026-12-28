@@ -1,232 +1,217 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
-import { klaviyoAuth, KlaviyoAuthValue } from '../common/auth';
-import { makeRequest } from '../common/client';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
+import { klaviyoAuth } from '../common/auth';
+import { duplicateProfileId, KlaviyoApiError, klaviyoApi } from '../common/client';
+import { klaviyoInputs } from '../common/ai-props';
+import { klaviyoOutputSchemas } from '../common/output-schemas';
 
 export const createProfile = createAction({
   auth: klaviyoAuth,
   name: 'createProfile',
   classification: 'WRITE',
   displayName: 'Create Profile',
-  description: 'Add new user profile with email/SMS subscription options',
-  audience: 'both',
+  description: 'Add a new profile. Fails if a profile with the same email, phone number or external ID already exists; use Create or Update Profile to upsert.',
+  audience: 'human',
   aiMetadata: {
-    description: 'Creates a new profile (contact) in Klaviyo with identity, location, and custom-property attributes. Use when adding a person who is not yet in Klaviyo; to modify someone who already exists use Update Profile. Requires at least one identifier (email, phone number, or external ID); not idempotent, so each call creates a profile.',
+    description: 'Creates a new profile (contact) in Klaviyo with identity, location, and custom-property attributes. Fails with HTTP 409 and the existing profile ID when the email, phone number or external ID is already in use. Does not change marketing consent. Not idempotent.',
     idempotent: false,
   },
+  outputSchema: klaviyoOutputSchemas.rawProfile,
   props: {
+    identify_info: Property.MarkDown({
+      value: 'Provide at least one of Email, Phone Number or External ID. If a profile already uses one, this step fails: use Create or Update Profile instead.',
+      variant: MarkdownVariant.INFO,
+    }),
     email: Property.ShortText({
       displayName: 'Email',
-      description: 'Email address (recommended identifier)',
+      placeholder: 'jane@example.com',
       required: false,
+      width: 'half',
     }),
     phone_number: Property.ShortText({
       displayName: 'Phone Number',
-      description: 'Phone number in E.164 format (e.g., +15005550006)',
+      description: 'E.164 format, with country code.',
+      placeholder: '+15005550006',
       required: false,
+      width: 'half',
     }),
     external_id: Property.ShortText({
       displayName: 'External ID',
-      description: 'Unique identifier from external system',
+      description: 'Your own ID for this person, from another system.',
       required: false,
     }),
     first_name: Property.ShortText({
       displayName: 'First Name',
+      placeholder: 'Jane',
       required: false,
+      width: 'half',
     }),
     last_name: Property.ShortText({
       displayName: 'Last Name',
+      placeholder: 'Doe',
       required: false,
+      width: 'half',
     }),
     organization: Property.ShortText({
       displayName: 'Organization',
-      description: 'Company name',
+      placeholder: 'Acme Inc.',
       required: false,
-    }),
-    locale: Property.ShortText({
-      displayName: 'Locale',
-      description: 'Language tag (e.g., en-US)',
-      required: false,
+      width: 'half',
     }),
     title: Property.ShortText({
       displayName: 'Job Title',
+      placeholder: 'Marketing Manager',
+      required: false,
+      width: 'half',
+    }),
+    locale: Property.ShortText({
+      displayName: 'Locale',
+      description: 'Language tag (IETF BCP 47).',
+      placeholder: 'en-US',
       required: false,
     }),
     image: Property.ShortText({
       displayName: 'Image URL',
-      description: 'Profile image URL',
-      required: false,
-    }),
-    address1: Property.ShortText({
-      displayName: 'Address 1',
-      description: 'Street address line 1',
-      required: false,
-    }),
-    address2: Property.ShortText({
-      displayName: 'Address 2',
-      description: 'Street address line 2',
-      required: false,
-    }),
-    city: Property.ShortText({
-      displayName: 'City',
-      required: false,
-    }),
-    country: Property.ShortText({
-      displayName: 'Country',
-      required: false,
-    }),
-    region: Property.ShortText({
-      displayName: 'Region/State',
-      required: false,
-    }),
-    zip: Property.ShortText({
-      displayName: 'Zip Code',
-      required: false,
-    }),
-    timezone: Property.ShortText({
-      displayName: 'Timezone',
-      description: 'IANA timezone (e.g., America/New_York)',
-      required: false,
-    }),
-    ip: Property.ShortText({
-      displayName: 'IP Address',
-      required: false,
-    }),
-    latitude: Property.Number({
-      displayName: 'Latitude',
-      description: 'Latitude coordinate (4 decimal places recommended)',
-      required: false,
-    }),
-    longitude: Property.Number({
-      displayName: 'Longitude',
-      description: 'Longitude coordinate (4 decimal places recommended)',
+      placeholder: 'https://example.com/jane.jpg',
       required: false,
     }),
     custom_properties: Property.Object({
       displayName: 'Custom Properties',
-      description: 'Key-value pairs for segmentation and personalization',
+      description: 'Key-value pairs saved on the profile.',
       required: false,
+    }),
+    address1: Property.ShortText({
+      displayName: 'Address 1',
+      placeholder: '123 Main St',
+      required: false,
+    }),
+    address2: Property.ShortText({
+      displayName: 'Address 2',
+      placeholder: 'Suite 400',
+      required: false,
+    }),
+    city: Property.ShortText({
+      displayName: 'City',
+      placeholder: 'New York',
+      required: false,
+      width: 'half',
+    }),
+    region: Property.ShortText({
+      displayName: 'Region/State',
+      placeholder: 'NY',
+      required: false,
+      width: 'half',
+    }),
+    zip: Property.ShortText({
+      displayName: 'Zip Code',
+      placeholder: '10001',
+      required: false,
+      width: 'half',
+    }),
+    country: Property.ShortText({
+      displayName: 'Country',
+      description: '2-letter ISO country code.',
+      placeholder: 'US',
+      required: false,
+      width: 'half',
+    }),
+    timezone: Property.ShortText({
+      displayName: 'Timezone',
+      description: 'IANA timezone name.',
+      placeholder: 'America/New_York',
+      required: false,
+      width: 'half',
+    }),
+    ip: Property.ShortText({
+      displayName: 'IP Address',
+      placeholder: '192.0.2.1',
+      required: false,
+      width: 'half',
+    }),
+    latitude: Property.Number({
+      displayName: 'Latitude',
+      description: 'Decimal degrees.',
+      required: false,
+      width: 'half',
+    }),
+    longitude: Property.Number({
+      displayName: 'Longitude',
+      description: 'Decimal degrees.',
+      required: false,
+      width: 'half',
     }),
     include_subscriptions: Property.Checkbox({
       displayName: 'Include Subscriptions',
-      description: 'Return subscription data in response',
+      description: 'Adds subscription status to the step output.',
       required: false,
       defaultValue: false,
+      advanced: true,
     }),
     include_predictive_analytics: Property.Checkbox({
       displayName: 'Include Predictive Analytics',
-      description: 'Return predictive analytics in response',
+      description: 'Adds predictive analytics to the step output.',
       required: false,
       defaultValue: false,
+      advanced: true,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'identify',
+      display: 'section',
+      label: 'Identifiers',
+      icon: 'user',
+      props: ['identify_info', 'email', 'phone_number', 'external_id'],
+    },
+    {
+      key: 'details',
+      display: 'section',
+      label: 'Details',
+      icon: 'type',
+      props: ['first_name', 'last_name', 'organization', 'title', 'locale', 'image', 'custom_properties'],
+    },
+    {
+      key: 'address',
+      display: 'section',
+      label: 'Address',
+      icon: 'location',
+      props: ['address1', 'address2', 'city', 'region', 'zip', 'country', 'timezone', 'ip', 'latitude', 'longitude'],
+    },
+  ],
   async run({ auth, propsValue }) {
-    const {
-      email,
-      phone_number,
-      external_id,
-      first_name,
-      last_name,
-      organization,
-      locale,
-      title,
-      image,
-      address1,
-      address2,
-      city,
-      country,
-      region,
-      zip,
-      timezone,
-      ip,
-      latitude,
-      longitude,
-      custom_properties,
-      include_subscriptions,
-      include_predictive_analytics,
-    } = propsValue;
-
-    if (!email && !phone_number && !external_id) {
+    const attributes = klaviyoInputs.profileAttributes(propsValue);
+    if (attributes['email'] === undefined && attributes['phone_number'] === undefined && attributes['external_id'] === undefined) {
       throw new Error(
         'At least one identifier is required: email, phone_number, or external_id'
       );
     }
-
-    const attributes: Record<string, any> = {};
-
-    if (email) attributes['email'] = email;
-    if (phone_number) attributes['phone_number'] = phone_number;
-    if (external_id) attributes['external_id'] = external_id;
-
-    if (first_name) attributes['first_name'] = first_name;
-    if (last_name) attributes['last_name'] = last_name;
-    if (organization) attributes['organization'] = organization;
-    if (locale) attributes['locale'] = locale;
-    if (title) attributes['title'] = title;
-    if (image) attributes['image'] = image;
-
-    const hasLocationData =
-      address1 ||
-      address2 ||
-      city ||
-      country ||
-      region ||
-      zip ||
-      timezone ||
-      ip ||
-      latitude ||
-      longitude;
-    if (hasLocationData) {
-      attributes['location'] = {};
-      if (address1) attributes['location']['address1'] = address1;
-      if (address2) attributes['location']['address2'] = address2;
-      if (city) attributes['location']['city'] = city;
-      if (country) attributes['location']['country'] = country;
-      if (region) attributes['location']['region'] = region;
-      if (zip) attributes['location']['zip'] = zip;
-      if (timezone) attributes['location']['timezone'] = timezone;
-      if (ip) attributes['location']['ip'] = ip;
-      if (latitude) attributes['location']['latitude'] = latitude;
-      if (longitude) attributes['location']['longitude'] = longitude;
+    const additionalFields = [
+      propsValue.include_subscriptions ? 'subscriptions' : undefined,
+      propsValue.include_predictive_analytics ? 'predictive_analytics' : undefined,
+    ].filter((field): field is string => field !== undefined);
+    try {
+      const response = await klaviyoApi.send({
+        auth,
+        method: HttpMethod.POST,
+        path: '/profiles',
+        query: { 'additional-fields[profile]': additionalFields.join(',') },
+        body: { data: { type: 'profile', attributes } },
+      });
+      return response.body;
+    } catch (error) {
+      if (error instanceof KlaviyoApiError && error.status === 409) {
+        const existingId = duplicateProfileId(error.responseBody);
+        throw new KlaviyoApiError({
+          method: HttpMethod.POST,
+          path: '/profiles',
+          status: 409,
+          responseBody: error.responseBody,
+          hint: existingId === undefined
+            ? 'A profile with this identifier already exists. Use Update Profile or Create or Update Profile instead.'
+            : `A profile with this identifier already exists (profile ID ${existingId}). Use Update Profile or Create or Update Profile instead.`,
+        });
+      }
+      throw error;
     }
-
-    if (custom_properties) {
-      attributes['properties'] = custom_properties;
-    }
-
-    const body = {
-      data: {
-        type: 'profile',
-        attributes,
-      },
-    };
-
-    const queryParams = new URLSearchParams();
-    const additionalFields = [];
-
-    if (include_subscriptions) {
-      additionalFields.push('subscriptions');
-    }
-    if (include_predictive_analytics) {
-      additionalFields.push('predictive_analytics');
-    }
-
-    if (additionalFields.length > 0) {
-      queryParams.append(
-        'additional-fields[profile]',
-        additionalFields.join(',')
-      );
-    }
-
-    const endpoint = `/profiles${
-      queryParams.toString() ? '?' + queryParams.toString() : ''
-    }`;
-
-    return await makeRequest(
-      auth as KlaviyoAuthValue,
-      HttpMethod.POST,
-      endpoint,
-      body
-    );
   },
 });

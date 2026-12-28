@@ -6,9 +6,8 @@ export const registrationFolderTerminated = createTrigger({
   auth: wedofAuth,
   name: 'registrationFolderTerminated',
   classification: 'READ',
-  displayName: 'Dossier de formation sort de formation',
-  description:
-    "Se déclenche lorsqu'un dossier de formation passe à l'état sorti de formation",
+  displayName: 'Dossier de formation sorti de formation',
+  description: 'Se déclenche quand un dossier de formation est sorti de formation.',
   aiMetadata: {
     description:
       "Fires when a Wedof training registration folder (dossier de formation) transitions to the 'terminated' (sorti de formation) state, meaning the learner has exited the training. Emits the full folder record.",

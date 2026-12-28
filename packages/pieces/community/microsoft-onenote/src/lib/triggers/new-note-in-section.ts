@@ -75,19 +75,28 @@ export const newNoteInSectionTrigger = createTrigger({
 	outputSchema: newNoteInSectionOutputSchema,
 	classification: 'READ',
 	displayName: 'New Note in Section',
-	description: 'Fires when a new note is created in a specified section.',
+	description: 'Fires when a new page is created in a section.',
 	aiMetadata: {
 		description: 'Fires when a new page (note) is created in a specific OneNote notebook section, detected by polling for pages newer than the last check ordered by creation time. Each event represents one newly created page.',
 	},
 	auth: microsoftOneNoteAuth,
+	propertyGroups: [
+		{
+			key: 'section',
+			display: 'section',
+			label: 'Section to Watch',
+			icon: 'inbox',
+			props: ['notebook_id', 'section_id'],
+		},
+	],
 	props: {
 		notebook_id: microsoftOneNoteProps.notebookId({
 			required: true,
-			description: 'The notebook to monitor for new notes.',
+			description: 'The notebook that holds the section.',
 		}),
 		section_id: microsoftOneNoteProps.sectionId({
 			required: true,
-			description: 'The section to monitor for new notes.',
+			description: 'New pages created in this section start the flow.',
 		}),
 	},
 	type: TriggerStrategy.POLLING,

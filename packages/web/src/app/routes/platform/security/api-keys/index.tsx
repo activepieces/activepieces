@@ -9,9 +9,11 @@ import {
   SettingsPanel,
   SettingsRow,
   adminPageResources,
+  adminSurface,
 } from '@/app/components/admin';
 import { NewApiKeyDialog } from '@/app/routes/platform/security/api-keys/new-api-key-dialog';
 import { AnimatedIconButton } from '@/components/custom/animated-icon-button';
+import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { PlusIcon } from '@/components/icons/plus';
 import { Button } from '@/components/ui/button';
@@ -22,7 +24,6 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { SkeletonList } from '@/components/ui/skeleton';
-import { internalErrorToast } from '@/components/ui/sonner';
 import { apiKeyApi, apiKeyQueries } from '@/features/platform-admin';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
@@ -32,7 +33,8 @@ import { sampleData } from '../../sample-data';
 
 const ApiKeysPage = () => {
   const { platform } = platformHooks.useCurrentPlatform();
-  const { data, isLoading, refetch } = apiKeyQueries.useApiKeys();
+  const { data, isLoading, isLoadingError, refetch } =
+    apiKeyQueries.useApiKeys();
   const isSample = !platform.plan.apiKeysEnabled;
   const keys: ApiKeyResponseWithoutValue[] = isSample
     ? sampleData.apiKeysPage().data
@@ -59,7 +61,15 @@ const ApiKeysPage = () => {
 
       {showLoading && <SkeletonList numberOfItems={3} className="h-18" />}
 
-      {!showLoading && keys.length === 0 && (
+      {isLoadingError && (
+        <DataFetchErrorState
+          entity={t('API keys')}
+          onRetry={refetch}
+          className={adminSurface.card}
+        />
+      )}
+
+      {!showLoading && !isLoadingError && keys.length === 0 && (
         <AdminEmpty
           className="flex-none"
           icon={<Key />}
@@ -106,18 +116,21 @@ const ApiKeysPage = () => {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <ConfirmationDeleteDialog
+                    errorTitle={t("Couldn't revoke API key")}
                     title={t('Revoke API Key')}
                     message={t(
                       'Revoking this API key will immediately break any integrations using it. This action cannot be undone.',
                     )}
-                    entityName={t('API Key')}
+                    entityName={apiKey.displayName}
                     buttonText={t('Revoke')}
+                    pendingText={t('Revoking…')}
+                    successVerb="revoked"
+                    showToast
                     controlId={AdminControl.API_KEYS_API_KEY_REVOKE_CONFIRM}
                     mutationFn={async () => {
                       await apiKeyApi.delete(apiKey.id);
                       refetch();
                     }}
-                    onError={() => internalErrorToast()}
                   >
                     <DropdownMenuItem
                       variant="destructive"

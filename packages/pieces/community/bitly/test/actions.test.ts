@@ -80,7 +80,7 @@ describe('create_bitlink', () => {
     const spy = mockOk();
     await expect(
       run({ action: createBitlinkAction, propsValue: { long_url: 'https://example.org', group_guid: 'Bg1', app_id: 'com.x' } })
-    ).rejects.toThrow('fill Mobile App ID');
+    ).rejects.toThrow('fill App ID, App Path');
     expect(spy).not.toHaveBeenCalled();
   });
 

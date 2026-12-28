@@ -8,17 +8,48 @@ export const recordBillPaymentAction = createAction({
 	auth: quickbooksAuth,
 	name: 'record_bill_payment',
 	classification: 'WRITE',
-	displayName: 'Record Bill Payment (AP)',
-	description: 'Pays one or more vendor bills in QuickBooks, in full or in part, by check or credit card.',
+	displayName: 'Record Bill Payment',
+	description: 'Pays one or more vendor bills, in full or in part.',
 	audience: 'both',
 	aiMetadata: {
 		description: 'Record a payment made to a vendor to settle one or more outstanding bills, by check or credit card. Each bill line takes the amount applied so partial payments and paying several bills in a single payment are both supported. Not idempotent: each call creates a new bill payment, so guard against duplicates.',
 		idempotent: false,
 	},
+	propertyGroups: [
+		{
+			key: 'vendor',
+			display: 'section',
+			label: 'Pay To',
+			icon: 'user',
+			props: ['vendorRef'],
+		},
+		{
+			key: 'payWith',
+			display: 'section',
+			label: 'Payment Method',
+			icon: 'send',
+			props: ['payType', 'payFromAccountRef'],
+		},
+		{
+			key: 'bills',
+			display: 'section',
+			label: 'Bills',
+			icon: 'file',
+			props: ['billLines'],
+		},
+		{
+			key: 'details',
+			display: 'section',
+			label: 'Details',
+			icon: 'calendar',
+			props: ['txnDate', 'docNumber', 'privateNote'],
+		},
+	],
 	props: {
 		vendorRef: Property.Dropdown({
 			auth: quickbooksAuth,
 			displayName: 'Vendor',
+			description: 'The vendor being paid.',
 			required: true,
 			refreshers: [],
 			options: async ({ auth }) => {
@@ -28,7 +59,6 @@ export const recordBillPaymentAction = createAction({
 				const { access_token, props } = auth as OAuth2PropertyValue;
 				const companyId = props?.['companyId'];
 				const query = `SELECT Id, DisplayName FROM Vendor STARTPOSITION 1 MAXRESULTS 1000`;
-				// https://developer.intuit.com/app/developer/qbo/docs/api/accounting/all-entities/vendor#query-a-vendor
 				const response = await quickbooksQuery<QuickbooksEntityResponse<QuickbooksVendor>>({
 					accessToken: access_token,
 					companyId,
@@ -51,11 +81,13 @@ export const recordBillPaymentAction = createAction({
 		}),
 		payType: Property.StaticDropdown({
 			displayName: 'Pay With',
+			description: 'How the bills are paid.',
 			required: true,
+			display: 'cards',
 			options: {
 				options: [
-					{ label: 'Check', value: 'Check' },
-					{ label: 'Credit Card', value: 'CreditCard' },
+					{ label: 'Check', value: 'Check', description: 'Bank account' },
+					{ label: 'Credit Card', value: 'CreditCard', description: 'Card account' },
 				],
 			},
 			defaultValue: 'Check',
@@ -63,7 +95,7 @@ export const recordBillPaymentAction = createAction({
 		payFromAccountRef: Property.Dropdown({
 			auth: quickbooksAuth,
 			displayName: 'Pay From Account',
-			description: 'The checking/savings account (for Check) or credit card account (for Credit Card) the payment is made from.',
+			description: 'A bank account for Check, a credit card account for Credit Card.',
 			required: true,
 			refreshers: ['payType'],
 			options: async ({ auth, payType }) => {
@@ -74,7 +106,6 @@ export const recordBillPaymentAction = createAction({
 				const companyId = props?.['companyId'];
 				const accountType = payType === 'CreditCard' ? 'Credit Card' : 'Bank';
 				const query = `SELECT Id, Name, AccountType FROM Account WHERE AccountType = '${accountType}' AND Active = true MAXRESULTS 1000`;
-				// https://developer.intuit.com/app/developer/qbo/docs/api/accounting/all-entities/account#query-an-account
 				const response = await quickbooksQuery<QuickbooksEntityResponse<QuickbooksAccount>>({
 					accessToken: access_token,
 					companyId,
@@ -97,31 +128,37 @@ export const recordBillPaymentAction = createAction({
 		}),
 		billLines: Property.Array({
 			displayName: 'Bills To Pay',
-			description: 'One or more bills this payment applies to. Amounts can be less than the bill balance for a partial payment.',
+			description: 'The bills this payment covers.',
 			required: true,
 			properties: {
 				billId: Property.ShortText({
 					displayName: 'Bill ID',
-					description: 'The transaction Id of the bill being paid. Use the bill Id returned by Create Bill or a QuickBooks report.',
+					description: "The bill's ID, as returned by Create Bill.",
 					required: true,
 				}),
 				amount: Property.Number({
 					displayName: 'Amount To Apply',
+					description: "Can be less than the bill's balance.",
 					required: true,
 				}),
 			},
 		}),
 		txnDate: Property.DateTime({
 			displayName: 'Payment Date',
-			description: 'Defaults to today if empty.',
+			description: 'Empty: today.',
 			required: false,
+			width: 'half',
 		}),
 		docNumber: Property.ShortText({
-			displayName: 'Reference / Check Number',
+			displayName: 'Reference Number',
+			description: 'Such as a check number.',
+			placeholder: '1045',
 			required: false,
+			width: 'half',
 		}),
 		privateNote: Property.LongText({
-			displayName: 'Memo (Private Note)',
+			displayName: 'Private Memo',
+			description: 'Internal note about the payment.',
 			required: false,
 		}),
 	},

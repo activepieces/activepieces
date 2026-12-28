@@ -1,4 +1,5 @@
 {
+  "Connection": "Connection",
   "API Key": "API Key",
   "\nMySendingBox API keyis available under the developer portal.\n(https://app.mysendingbox.fr/account/keys)": "\nMySendingBox API keyis available under the developer portal.\n(https://app.mysendingbox.fr/account/keys)",
   "Custom API Call": "Custom API Call",

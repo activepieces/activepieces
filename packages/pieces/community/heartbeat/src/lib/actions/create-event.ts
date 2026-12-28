@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import { heartbeatAuth } from '../auth';
 import { heartbeatApi } from '../common/client';
 import { heartbeatProps } from '../common/props';
@@ -17,28 +17,36 @@ export const createEventAction = createAction({
     description: 'Creates a community event with a start time, duration in minutes and location (a new Heartbeat voice channel, Zoom if the community has the Zoom integration, or custom text), inviting members or guests by email and groups by ID. Emails that are not members get an external invite. Always pass invitees: with none, Heartbeat limited the event to the Administrator group in testing (the API docs say it is open to everyone). Invitees are notified. Not idempotent: each call creates another event.',
     idempotent: false,
   },
+  propertyGroups: [
+    { key: 'details', display: 'section', label: 'Event', icon: 'calendar', props: ['name', 'description'] },
+    { key: 'when', display: 'section', label: 'When', icon: 'calendar', props: ['startTime', 'durationMinutes'] },
+    { key: 'where', display: 'section', label: 'Where', icon: 'location', props: ['location', 'customLocation'] },
+    { key: 'invitees', display: 'section', label: 'Invitees', icon: 'users', props: ['inviteesNote', 'invitedEmails', 'invitedGroupIds'] },
+  ],
   props: {
     name: Property.ShortText({ displayName: 'Name', required: true }),
     description: Property.LongText({ displayName: 'Description', required: false }),
-    startTime: Property.DateTime({ displayName: 'Start Time', description: 'ISO 8601, for example 2026-10-13T15:00:00Z.', required: true }),
-    durationMinutes: Property.Number({ displayName: 'Duration (Minutes)', required: true }),
+    startTime: Property.DateTime({ displayName: 'Start Time', required: true, width: 'half' }),
+    durationMinutes: Property.Number({ displayName: 'Duration', description: 'In minutes, up to 7 days.', required: true, width: 'half' }),
     location: Property.StaticDropdown({
       displayName: 'Location',
-      description: 'Heartbeat creates a voice channel for the event. Zoom needs the Zoom integration connected in your Heartbeat settings.',
+      description: 'Zoom needs the Zoom integration in your Heartbeat settings.',
       required: true,
       defaultValue: 'HEARTBEAT',
+      display: 'cards',
       options: {
         disabled: false,
         options: [
-          { label: 'Heartbeat voice channel', value: 'HEARTBEAT' },
-          { label: 'Zoom', value: 'ZOOM' },
-          { label: 'Custom (enter below)', value: 'CUSTOM' },
+          { label: 'Heartbeat', value: 'HEARTBEAT', description: 'Voice room', icon: 'users' },
+          { label: 'Zoom', value: 'ZOOM', description: 'Zoom call', icon: 'send' },
+          { label: 'Custom', value: 'CUSTOM', description: 'Your own', icon: 'location' },
         ],
       },
     }),
-    customLocation: Property.ShortText({ displayName: 'Custom Location', description: 'Used when Location is Custom, for example an address or a meeting link.', required: false }),
-    invitedEmails: heartbeatProps.emails({ displayName: 'Invited Emails', description: 'Members are invited in Heartbeat; other emails get an external invitation.', required: false }),
-    invitedGroupIds: heartbeatProps.ids({ displayName: 'Invited Group IDs', description: 'Use List Groups to find IDs. Add invitees: with none, Heartbeat may limit the event to admins.', required: false }),
+    customLocation: Property.ShortText({ displayName: 'Custom Location', description: 'Only used when Location is Custom.', placeholder: 'Room 4, or https://meet.example.com/abc', required: false }),
+    inviteesNote: Property.MarkDown({ value: 'With no invitees, Heartbeat may limit the event to admins.', variant: MarkdownVariant.WARNING }),
+    invitedEmails: heartbeatProps.emails({ displayName: 'Invited Emails', description: 'Non-members get an email invitation.', required: false }),
+    invitedGroupIds: heartbeatProps.ids({ displayName: 'Invited Group IDs', description: 'See List Groups for IDs.', required: false }),
   },
   outputSchema: heartbeatOutputSchemas.createdEvent,
   async run({ auth, propsValue }) {

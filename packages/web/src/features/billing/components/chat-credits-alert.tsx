@@ -1,9 +1,8 @@
 import { t } from 'i18next';
-import { AlertTriangle, X } from 'lucide-react';
+import { Info, TriangleAlert } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+import { NoteStrip } from '@/features/chat/components/note-strip';
 import { useIsPlatformAdmin } from '@/hooks/authorization-hooks';
-import { cn } from '@/lib/utils';
 
 import { CreditsActionButton } from './credits-action-button';
 
@@ -26,26 +25,20 @@ export function ChatCreditsAlert({
       });
 
   return (
-    <div
-      className={cn(
-        'flex items-center gap-2 px-4 py-2 text-sm',
-        isError ? 'bg-danger-3 text-danger-11' : 'bg-warning-3 text-warning-11',
-      )}
+    <NoteStrip
+      icon={isError ? TriangleAlert : Info}
+      tone={isError ? 'warning' : 'info'}
+      trailing={
+        <CreditsActionButton
+          className="h-6.5 shrink-0 gap-1.5 rounded-lg bg-panel px-2.5 text-xs enabled:hover:bg-gray-2 [&_svg]:size-3.5"
+          variant="outline"
+        />
+      }
+      dismissLabel={t('Dismiss')}
+      onDismiss={isError ? undefined : onDismiss}
     >
-      <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-      <span className="flex-1">{message}</span>
-      <CreditsActionButton className="shrink-0" variant="default" />
-      {!isError && (
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          className="text-warning-11 hover:text-warning-11"
-          onClick={onDismiss}
-        >
-          <X className="h-3 w-3" />
-        </Button>
-      )}
-    </div>
+      {message}
+    </NoteStrip>
   );
 }
 

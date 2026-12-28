@@ -17,7 +17,7 @@ import { AIPieceActionsList } from './ai-actions-list';
 const AITabContent = ({ operation }: { operation: PieceSelectorOperation }) => {
   const { t } = useTranslation();
   const { selectedTab } = usePieceSelectorTabs();
-  const { pieceModel, isLoading, isError } = piecesHooks.usePiece({
+  const { pieceModel, isLoading } = piecesHooks.useAvailablePiece({
     name: '@activepieces/piece-ai',
     projectId: authenticationSession.getProjectId() ?? undefined,
   });
@@ -39,11 +39,7 @@ const AITabContent = ({ operation }: { operation: PieceSelectorOperation }) => {
     );
   }
 
-  if (
-    isError ||
-    isNil(pieceModel) ||
-    Object.keys(pieceModel.actions).length === 0
-  ) {
+  if (isNil(pieceModel) || Object.keys(pieceModel.actions).length === 0) {
     return (
       <div className="flex items-center justify-center h-full w-full">
         <p className="text-sm text-gray-11">

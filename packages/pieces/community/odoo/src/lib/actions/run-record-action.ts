@@ -11,7 +11,7 @@ export const runRecordActionAction = createAction({
   name: 'run_record_action',
   classification: 'WRITE',
   displayName: 'Run Record Action',
-  description: 'Run a button action on a record, for example confirm a quotation or post an invoice.',
+  description: 'Run a button action on a record, like confirming a quotation.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -23,14 +23,14 @@ export const runRecordActionAction = createAction({
     model: odooProps.modelDropdown(),
     record_id: odooProps.recordDropdown(),
     method: Property.ShortText({
-      displayName: 'Action (method name)',
-      description:
-        'The technical name of the button method. Examples: action_confirm (confirm a quotation), action_post (post an invoice), action_set_won (mark a lead won), action_archive (archive any record). Turn on developer mode in Odoo and hover a button to see its name.',
+      displayName: 'Action',
+      description: 'Button method name. In developer mode, hover a button to see it.',
+      placeholder: 'action_confirm',
       required: true,
     }),
     kwargs: Property.Json({
       displayName: 'Extra Arguments',
-      description: 'Optional JSON object of named arguments, for example {"lost_reason_id": 3} for action_set_lost.',
+      description: 'Named arguments as a JSON object.',
       required: false,
     }),
   },

@@ -13,12 +13,15 @@ export const removeTagFromContact = createAction({
   description: 'Remove a tag that is currently assigned to an existing contact',
   audience: 'both',
   aiMetadata: { description: 'Removes a tag from an existing Systeme.io contact, given the contact id and the tag id to unassign. Use to unlabel or de-segment a contact. Idempotent: once the tag is removed, repeating the call leaves the contact in the same state.', idempotent: true },
+  propertyGroups: [
+    { key: 'contact_tag', display: 'section', label: 'Contact and Tag', icon: 'tag', props: ['contactId', 'tagId'] },
+  ],
   props: {
     contactId: systemeIoProps.contactIdDropdown,
     tagId: Property.Dropdown({
       auth: systemeIoAuth,
       displayName: 'Tag to Remove',
-      description: 'Select a tag currently assigned to this contact',
+      description: 'Tags currently on this contact.',
       required: true,
       refreshers: ['contactId'],
       options: async ({ auth, contactId }) => {

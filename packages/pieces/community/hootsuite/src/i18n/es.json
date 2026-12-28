@@ -20,8 +20,8 @@
   "Body Type": "Tipo de cuerpo",
   "Body": "Cuerpo",
   "Response is Binary": "¿Respuesta es binaria?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Devolver error como salida",
+  "Timeout": "Tiempo agotado",
   "Follow redirects": "Seguir redirecciones",
   "Select the social media profiles to post to.": "Seleccione los perfiles de redes sociales en los que publicar.",
   "The text content of your post.": "El contenido de texto de tu publicación.",
@@ -45,6 +45,6 @@
   "Data to send": "Datos a enviar",
   "New Scheduled Post": "Nuevo post programado",
   "New Published Post": "Nuevo mensaje publicado",
-  "Triggers when a new post is scheduled in Hootsuite.": "Dispara cuando un nuevo post está programado en Hootsuite.",
+  "Triggers once for each post that is newly scheduled in Hootsuite. Posts scheduled more than 4 weeks ahead trigger once they are within 4 weeks of their send time.": "Se activa una vez por cada publicación que se programa nueva en Hootsuite. Las publicaciones programadas con más de 4 semanas de antelación se activan una vez que quedan dentro de las 4 semanas de su hora de envío.",
   "Triggers when a post is published (sent) in Hootsuite.": "Dispara cuando un post es publicado (enviado) en Hootsuite."
 }

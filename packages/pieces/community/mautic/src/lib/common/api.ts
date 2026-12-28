@@ -80,7 +80,7 @@ async function searchContacts({
 	let searchParams = '?';
 	for (const key of Object.keys(fields)) {
 		if (fields[key]) {
-			searchParams += `where[${count}][col]=${key}&where[${count}][expr]=eq&where[${count}][val]=${fields[key]}&`;
+			searchParams += `where[${count}][col]=${encodeURIComponent(key)}&where[${count}][expr]=eq&where[${count}][val]=${encodeURIComponent(String(fields[key]))}&`;
 			++count;
 		}
 	}
@@ -111,7 +111,9 @@ async function updateCompany({
 	id: string;
 	fields: MauticEntityInput;
 }): Promise<HttpResponse> {
-	const nonEmptyFields = Object.fromEntries(Object.entries(fields).filter(([, value]) => value));
+	const nonEmptyFields = Object.fromEntries(
+		Object.entries(fields).filter(([, value]) => value !== undefined && value !== null && value !== ''),
+	);
 	return await mauticClient.request({
 		auth,
 		method: HttpMethod.PATCH,
@@ -130,7 +132,7 @@ async function searchCompanies({
 	let searchParams = '?';
 	for (const key of Object.keys(fields)) {
 		if (fields[key]) {
-			searchParams += `search=${key}:${fields[key]}&`;
+			searchParams += `search=${encodeURIComponent(`${key}:${String(fields[key])}`)}&`;
 		}
 	}
 	return await searchEntity<MauticCompanySearchResult>({ auth, path: `companies${searchParams}` });
@@ -180,9 +182,12 @@ async function searchEntity<T extends { total?: number | string }>({
 	path: string;
 }): Promise<T> {
 	const response = await mauticClient.request<T>({ auth, method: HttpMethod.GET, path });
-	const length = response.body.total;
-	if (!length || length != 1) {
-		throw Error('The query is not perfect enough to get single result. Please refine');
+	const total = Number(response.body.total ?? 0);
+	if (total === 0) {
+		throw Error('Nothing in Mautic matches these fields.');
+	}
+	if (total !== 1) {
+		throw Error('More than one record matches. Use a value that only one record has.');
 	}
 	return response.body;
 }

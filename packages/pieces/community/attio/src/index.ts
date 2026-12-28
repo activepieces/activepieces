@@ -1,7 +1,6 @@
 import { createPiece, PieceAuth } from '@activepieces/pieces-framework';
 import { PieceCategory } from '@activepieces/pieces-framework';
 
-// Import actions
 import { createRecordAction } from './lib/actions/create-record';
 import { updateRecordAction } from './lib/actions/update-record';
 import { findRecordAction } from './lib/actions/find-record';
@@ -18,7 +17,6 @@ import { deleteTaskAction } from './lib/actions/delete-task';
 import { updateTaskAction } from './lib/actions/update-task';
 import { attioAiActions } from './lib/actions/ai';
 
-// Import triggers
 import { recordCreatedTrigger } from './lib/triggers/record-created';
 import { recordUpdatedTrigger } from './lib/triggers/record-updated';
 import { listEntryCreatedTrigger } from './lib/triggers/list-entry-created';
@@ -35,7 +33,7 @@ export const attio = createPiece({
 	minimumSupportedRelease: '0.88.2',
 	logoUrl: 'https://cdn.activepieces.com/pieces/attio.png',
 	categories: [PieceCategory.SALES_AND_CRM],
-	authors: ['AnkitSharmaOnGithub', 'kishanprmr', 'onyedikachi-david'],
+	authors: ['AnkitSharmaOnGithub', 'kishanprmr', 'onyedikachi-david', 'Talaljaber'],
 	actions: [
 		createRecordAction,
 		updateRecordAction,
@@ -55,6 +53,12 @@ export const attio = createPiece({
 		createCustomApiCallAction({
 			auth: attioAuth,
 			baseUrl: () => BASE_URL,
+			props: {
+				url: {
+					description: `Full URL, or a path relative to ${BASE_URL}`,
+					placeholder: '/objects',
+				},
+			},
 			authMapping: async (auth) => {
 				return {
 					Authorization: `Bearer ${auth.secret_text}`,

@@ -1,4 +1,5 @@
 {
+  "Gladia API Key": "Clave API de Gladia",
   "\n  Enter your Gladia API Key. You can find it in your Gladia account (https://app.gladia.io/apikeys).\n": "\n  Enter your Gladia API Key. You can find it in your Gladia account (https://app.gladia.io/apikeys).\n",
   "Create Transcription": "Crear Transcripción",
   "Upload Audio File": "Subir archivo de audio",
@@ -25,8 +26,8 @@
   "Body Type": "Tipo de cuerpo",
   "Body": "Cuerpo",
   "Response is Binary": "¿Respuesta es binaria?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Devolver error como salida",
+  "Timeout": "Tiempo agotado",
   "Follow redirects": "Seguir redirecciones",
   "URL to a Gladia file or to an external audio or video file": "URL a un archivo Gladia o a un archivo de audio o vídeo externo",
   "Select the language spoken in the audio for better transcription accuracy": "Selecciona el idioma hablado en el audio para una mejor precisión de la transcripción",
@@ -153,6 +154,6 @@
   "PUT": "PUT",
   "DELETE": "BORRAR",
   "HEAD": "LIMPIO",
-  "Request": "Request",
-  "Data to send": "Data to send"
+  "Request": "Solicitud",
+  "Data to send": "Datos a enviar"
 }

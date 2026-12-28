@@ -1,5 +1,6 @@
 import { DedupeStrategy, Polling, pollingHelper } from '@activepieces/pieces-common';
-import { getHubspotAccessToken, HubspotAuthValue, hubspotAuth } from '../auth';
+import { HubspotAuthValue, hubspotAuth } from '../auth';
+import { createHubspotClient } from '../common/client';
 import {
 	createTrigger,
 	DropdownOption,
@@ -30,7 +31,7 @@ const polling: Polling<AppConnectionValueForAuthProperty<typeof hubspotAuth>, Pr
 		const defaultContactProperties = getDefaultPropertiesForObject(OBJECT_TYPE.CONTACT);
 		const propertiesToRetrieve = [...defaultContactProperties, ...additionalProperties];
 
-		const client = new Client({ accessToken: getHubspotAccessToken(auth), numberOfApiCallRetries: 3 });
+		const client = createHubspotClient(auth);
 		const isTestMode = lastFetchEpochMS === 0;
 		const contactDeadline = hubspotPolling.createPollDeadline(isTestMode ? TEST_BUDGET_MS : CONTACT_READ_BUDGET_MS);
 		if (isTestMode) {
@@ -287,7 +288,7 @@ export const newContactInListTrigger = createTrigger({
 				}
 
 				const authValue = auth as HubspotAuthValue;
-				const client = new Client({ accessToken: getHubspotAccessToken(authValue), numberOfApiCallRetries: 3 });
+				const client = createHubspotClient(authValue);
 				let offset = 0;
 				let hasMore = true;
 				const options: DropdownOption<string>[] = [];
@@ -297,6 +298,9 @@ export const newContactInListTrigger = createTrigger({
 						offset: offset,
 					});
 					for (const list of response.lists) {
+						if (list.objectTypeId !== CONTACT_OBJECT_TYPE_ID) {
+							continue;
+						}
 						options.push({
 							label: list.name,
 							value: list.listId,
@@ -332,7 +336,7 @@ Pick more under **Advanced**.`,
 		await pollingHelper.onDisable(polling, context);
 	},
 	async test(context) {
-		return hubspotPolling.sampleOldestToNewest({ items: await pollingHelper.test(polling, context) });
+		return await pollingHelper.test(polling, context);
 	},
 	async run(context) {
 		return await hubspotPolling.poll({ polling, context });
@@ -362,6 +366,7 @@ const MEMBERSHIP_BUDGET_MS = 35_000;
 const LIST_CURSOR_KEY = 'listMembershipCursor';
 const LIST_TIE_KEY = 'listMembershipTie';
 const LAST_POLL_KEY = 'lastPoll';
+const CONTACT_OBJECT_TYPE_ID = '0-1';
 
 type ListMember = { recordId: string; membershipTimestamp: Date; joinedAt: number };
 

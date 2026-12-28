@@ -1,5 +1,6 @@
 {
   "Instant chart images. Zero servers. Transform any Chart.js configuration into cached PNG or SVG images via a simple REST API.": "Imagens gráficas instantâneas. Zero servidores. Transforme qualquer configuração de Chart.js em cache PNG ou SVG através de uma simples API REST.",
+  "API Key": "Chave de API",
   "\n    1. Visit chartly.dev to generate your free trial API key\n    2. Create an account to manage your API keys and access higher limits\n    3. Find your keys in your dashboard anytime\n    4. API keys look like: trial_abc123...xyz789": "\n    1. Visite chartly.dev para gerar sua chave de API de teste gratuita\n    2. Crie uma conta para gerenciar suas chaves de API e acessar limites\n    3. Encontre as suas chaves no seu painel de controle a qualquer momento\n    4. Chaves da API são como: trial_abc123...xyz789",
   "Create Chart": "Criar gráfico",
   "Get Chart": "Obter gráfico",

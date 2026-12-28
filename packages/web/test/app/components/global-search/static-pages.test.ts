@@ -67,6 +67,48 @@ describe('global search AI Usage page', () => {
   });
 });
 
+describe('global search history entries', () => {
+  it('drops a page entry that is no longer a search page', () => {
+    expect(
+      staticPageUtils.isVisibleInHistory({
+        entry: { id: 'page-impact', type: 'page' },
+        isPlatformAdmin: true,
+        edition: ApEdition.CLOUD,
+      }),
+    ).toBe(false);
+  });
+
+  it('keeps an admin-only page entry for a platform admin', () => {
+    expect(
+      staticPageUtils.isVisibleInHistory({
+        entry: { id: 'page-platform-analytics', type: 'page' },
+        isPlatformAdmin: true,
+        edition: ApEdition.CLOUD,
+      }),
+    ).toBe(true);
+  });
+
+  it('drops an admin-only page entry for a non-admin', () => {
+    expect(
+      staticPageUtils.isVisibleInHistory({
+        entry: { id: 'page-platform-analytics', type: 'page' },
+        isPlatformAdmin: false,
+        edition: ApEdition.CLOUD,
+      }),
+    ).toBe(false);
+  });
+
+  it('keeps entries that are not pages', () => {
+    expect(
+      staticPageUtils.isVisibleInHistory({
+        entry: { id: 'flow-123', type: 'flow' },
+        isPlatformAdmin: false,
+        edition: ApEdition.CLOUD,
+      }),
+    ).toBe(true);
+  });
+});
+
 function tiersPage(): StaticPage {
   return pageAt({ href: '/platform/ai/tiers' });
 }

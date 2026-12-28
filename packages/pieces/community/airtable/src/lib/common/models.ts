@@ -97,11 +97,11 @@ export type AirtableFieldType =
   | 'button'
   | 'createdBy'
   | 'lastModifiedBy'
-  | 'externalSyncSource';
+  | 'externalSyncSource'
+  | 'singleCollaborator'
+  | 'multipleCollaborators';
 
 export const AirtableEnterpriseFields = [
-  'singleCollaborator',
-  'multipleCollaborators',
   'aiText',
 ];
 

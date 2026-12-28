@@ -11,14 +11,14 @@ export const clickupUpdateComment = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Edit a ClickUp comment identified by its comment ID: change its text, reassign it, or mark it resolved/unresolved. Obtain the comment ID from Get Task Comments or Get Threaded Comments. This sets the comment to the supplied end state, so repeating the same update is idempotent.',
+      'Edit a ClickUp comment identified by its comment ID: change its text, reassign it, or mark it resolved/unresolved. Obtain the comment ID from Get Task Comments, which also returns replies. This sets the comment to the supplied end state, so repeating the same update is idempotent.',
     idempotent: true,
   },
   displayName: 'Update Comment',
   props: {
     comment_id: Property.ShortText({
       description:
-        'The ID of the comment to update (from Get Task Comments or Get Threaded Comments)',
+        'The ID of the comment to update (from Get Task Comments, which also returns replies)',
       displayName: 'Comment ID',
       required: true,
     }),

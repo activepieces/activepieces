@@ -20,7 +20,7 @@ export async function bitlyApiCall<T extends HttpMessageBody>({
 
   const request: HttpRequest = {
     method,
-    url: `${BITLY_BASE_URL}${resourceUri}${buildQueryString(query)}`,
+    url: `${bitlyBaseUrl}${resourceUri}${buildQueryString(query)}`,
     headers: {
       Authorization: `Bearer ${accessToken}`,
       Accept: 'application/json',
@@ -224,7 +224,7 @@ export class BitlyApiError extends Error {
   }
 }
 
-const BITLY_BASE_URL = 'https://api-ssl.bitly.com/v4';
+
 const REQUEST_TIMEOUT_MS = 30000;
 
 const STATUS_HINTS: Record<number, string> = {
@@ -250,3 +250,5 @@ export type BitlyApiCallParams = {
   auth: BitlyAuthProps;
   operation?: string;
 };
+
+export const bitlyBaseUrl = 'https://api-ssl.bitly.com/v4';

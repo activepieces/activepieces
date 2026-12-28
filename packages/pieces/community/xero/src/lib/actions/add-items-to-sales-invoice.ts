@@ -13,8 +13,8 @@ export const xeroAddItemsToSalesInvoice = createAction({
   auth: xeroAuth,
   name: 'xero_add_items_to_sales_invoice',
   classification: 'WRITE',
-  displayName: 'Add Items to Existing Sales Invoice',
-  description: 'Adds line items to an existing sales invoice (ACCREC).',
+  displayName: 'Add Items to Sales Invoice',
+  description: 'Adds line items to an existing sales invoice.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -22,17 +22,23 @@ export const xeroAddItemsToSalesInvoice = createAction({
     idempotent: false,
   },
   outputSchema: xeroOutputSchemas.invoiceEnvelope,
+  propertyGroups: [
+    { key: 'invoice', display: 'section', label: 'Invoice', icon: 'file', props: ['tenant_id', 'invoice_id'] },
+    { key: 'lines', display: 'section', label: 'Line Items', icon: 'tag', props: ['new_line_items'] },
+  ],
   props: {
     tenant_id: props.tenant_id,
     invoice_id: props.invoice_id(true),
     allow_authorised: Property.Checkbox({
-      displayName: 'Allow AUTHORISED invoices',
-      description: 'Enable adding items to AUTHORISED invoices (Xero allows limited updates for paid/part-paid ACCREC).',
+      displayName: 'Allow Authorised Invoices',
+      description: 'Not used: Xero decides which invoices accept new lines.',
+      advanced: true,
       required: false,
       defaultValue: false,
     }),
     new_line_items: Property.Array({
       displayName: 'New Line Items',
+      description: 'Each line needs a Description.',
       required: true,
       properties: {
         Description: Property.ShortText({ displayName: 'Description', required: true }),
@@ -41,7 +47,7 @@ export const xeroAddItemsToSalesInvoice = createAction({
         AccountCode: Property.ShortText({ displayName: 'Account Code', required: false }),
         ItemCode: Property.ShortText({ displayName: 'Item Code', required: false }),
         TaxType: Property.ShortText({ displayName: 'Tax Type', required: false }),
-        DiscountRate: Property.Number({ displayName: 'Discount %', required: false }),
+        DiscountRate: Property.Number({ displayName: 'Discount', description: 'Percent.', required: false }),
       },
     }),
   },
@@ -60,6 +66,7 @@ export const xeroAddItemsToSalesInvoice = createAction({
         type: AuthenticationType.BEARER_TOKEN,
         token: (context.auth as any).access_token,
       },
+      queryParams: { unitdp: '4' },
       headers: { 'Xero-Tenant-Id': tenant_id },
     };
     const getResp = await httpClient.sendRequest<any>(getRequest);
@@ -103,6 +110,7 @@ export const xeroAddItemsToSalesInvoice = createAction({
       method: HttpMethod.POST,
       url: postUrl,
       body,
+      queryParams: { unitdp: '4' },
       authentication: {
         type: AuthenticationType.BEARER_TOKEN,
         token: (context.auth as any).access_token,

@@ -18,6 +18,15 @@
   "One field per placeholder in the template. They appear once the template is set, or mapped from a step you have tested.": "One field per placeholder in the template. They appear once the template is set, or mapped from a step you have tested.",
   "Optional. A JSON object with values for the placeholders. It overrides the fields above, and is needed for a list inside a list.": "Optional. A JSON object with values for the placeholders. It overrides the fields above, and is needed for a list inside a list.",
   "Name of the new document. Leave empty to use the template's name.": "Name of the new document. Leave empty to use the template's name.",
+  "contract.docx": "contract.docx",
   "Document": "Document",
+  "Text": "Text",
+  "Headers": "Headers",
+  "Footers": "Footers",
+  "File": "File",
+  "Paragraphs, tables, lists, text boxes and footnotes in reading order.": "Paragraphs, tables, lists, text boxes and footnotes in reading order.",
+  "Text of the page headers, one per line.": "Text of the page headers, one per line.",
+  "Text of the page footers, one per line.": "Text of the page footers, one per line.",
+  "The filled document, ready to attach to an email or upload.": "The filled document, ready to attach to an email or upload.",
   "Word Documents": "Word Documents"
 }

@@ -7,7 +7,7 @@ export const findCustomerAction = createAction({
 	name: 'find_customer',
 	classification: 'READ',
 	displayName: 'Find Customer',
-	description: 'Search for a customer by display name in QuickBooks.',
+	description: 'Finds a customer by their exact display name.',
 	audience: 'both',
 	aiMetadata: {
 		description: 'Look up a single QuickBooks customer by exact display name, returning the first match. Use to resolve a customer name to its full record (including its Id) before referencing it elsewhere; the match is exact, not fuzzy. Read-only and idempotent.',
@@ -16,7 +16,8 @@ export const findCustomerAction = createAction({
 	props: {
 		search_term: Property.ShortText({
 			displayName: 'Customer Name',
-			description: 'The display name of the customer to search for.',
+			description: 'The display name, exactly as in QuickBooks.',
+			placeholder: "Amy's Bird Sanctuary",
 			required: true,
 		}),
 	},

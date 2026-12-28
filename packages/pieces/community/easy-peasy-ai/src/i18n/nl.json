@@ -1,5 +1,6 @@
 {
   "Create professional-quality music in any genre with just a text prompt. From hip-hop to classical, our AI generates custom tracks for your projects in seconds.": "Creëer muziek van professionele kwaliteit in elk genre met slechts een tekst prompt. Van hip-hop tot klassieker, onze AI genereert aangepaste nummers voor uw projecten in enkele seconden.",
+  "API Key": "API Sleutel",
   "Easy Peasy AI API Key. Get it from [Easy Peasy AI Settings](https://easy-peasy.ai/settings) - Navigate to the **API** tab from the top bar": "Eenvoudige Peasy AI API-sleutel. Verkrijg deze van [Eenvoudige Peasy AI Settings](https://easy-peasy.ai/settings) - Navigeer naar het tabblad **API** van de bovenste balk",
   "Custom Generator (Text)": "Aangepaste Generator (Text)",
   "Generate AI Image": "Generate AI Image",
@@ -32,8 +33,8 @@
   "Body Type": "Type lichaam",
   "Body": "Lichaam",
   "Response is Binary": "Antwoord is binair?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Retourfout als uitvoer",
+  "Timeout": "Time-out",
   "Follow redirects": "Volg omleidingen",
   "What do you want to generate? (max 1000 characters)": "Wat wil je genereren? (max 1000 tekens)",
   "Additional context or background information (optional, max 1000 characters)": "Extra context of achtergrond informatie (optioneel, max 1000 tekens)",
@@ -93,6 +94,6 @@
   "PUT": "PUT",
   "DELETE": "VERWIJDEREN",
   "HEAD": "HOOFD",
-  "Request": "Request",
-  "Data to send": "Data to send"
+  "Request": "Verzoek",
+  "Data to send": "Gegevens om te verzenden"
 }

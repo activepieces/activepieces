@@ -1,4 +1,5 @@
 {
+  "API Key": "Clé API",
   "You can obtain API key from [Settings](https://app.datafuel.dev/account/api_key).": "Vous pouvez obtenir une clé API auprès de [Settings](https://app.datafuel.dev/account/api_key).",
   "Crawl Website": "Site Web de Crawl",
   "Get Scrape Result": "Obtenir le résultat de Scrape",
@@ -20,8 +21,8 @@
   "Body Type": "Body Type",
   "Body": "Body",
   "Response is Binary": "La réponse est Binaire ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Renvoyer l'erreur comme sortie",
+  "Timeout": "Délai d'expiration",
   "Follow redirects": "Suivre les redirections",
   "Prompt to crawl data": "Demander aux données d'exploration",
   "The depth of the crawl 1 depth mean only the first level of links will be scraped": "La profondeur de la profondeur de la rampe 1 signifie que seul le premier niveau de liens sera parcouru",

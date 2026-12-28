@@ -2,6 +2,7 @@ import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { createPiece } from '@activepieces/pieces-framework';
 import { PieceCategory } from '@activepieces/pieces-framework';
 import { bitlyAuth } from './lib/common/auth';
+import { bitlyBaseUrl } from './lib/common/client';
 import { newBitlinkCreatedTrigger } from './lib/triggers/new-bitlink-created';
 import { archiveBitlinkAction } from './lib/actions/archive-bitlink';
 import { createBitlinkAction } from './lib/actions/create-bitlink';
@@ -43,7 +44,13 @@ export const bitly = createPiece({
     aiCreateQrCodeAction,
     createCustomApiCallAction({
       auth: bitlyAuth,
-      baseUrl: () => 'https://api-ssl.bitly.com/v4',
+      baseUrl: () => bitlyBaseUrl,
+      props: {
+        url: {
+          description: `Full URL, or a path relative to ${bitlyBaseUrl}`,
+          placeholder: '/groups',
+        },
+      },
       authMapping: async (auth) => {
         const { accessToken } = auth.props;
         return {

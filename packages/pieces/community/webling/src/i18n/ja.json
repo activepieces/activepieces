@@ -10,5 +10,5 @@
   "New or Updated Event": "新規または更新されたイベント",
   "On Changed Data": "変更されたデータ",
   "Triggers when an event is added or updated.": "イベントが追加または更新されたときにトリガーします.",
-  "Triggers when anything was added, updated or deleted since last request.": "前回のリクエストから何かが追加されたとき、更新または削除されたときにトリガーします。"
+  "Triggers when records were added, updated or deleted, or field definitions or settings changed, since the last check. Checks with no changes do not trigger.": "前回のチェック以降にレコードが追加、更新、または削除されたとき、あるいはフィールド定義や設定が変更されたときにトリガーされます。変更のないチェックではトリガーされません。"
 }

@@ -10,14 +10,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import { HttpStatusCode } from 'axios';
 import { t } from 'i18next';
-import {
-  ArrowLeft,
-  ArrowRight,
-  CircleAlert,
-  Lightbulb,
-  Mail,
-  User,
-} from 'lucide-react';
+import { ArrowRight, CircleAlert, Lightbulb, Mail, User } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Dispatch,
@@ -29,11 +22,10 @@ import {
   useState,
 } from 'react';
 import { SubmitHandler, useForm } from 'react-hook-form';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 
 import { authenticationApi } from '@/api/authentication-api';
-import { FullLogo } from '@/components/custom/full-logo';
 import { useTelemetry } from '@/components/providers/telemetry-provider';
 import { Button } from '@/components/ui/button';
 import { Form, FormField, FormItem, FormMessage } from '@/components/ui/form';
@@ -44,8 +36,13 @@ import {
   InputOTPSlot,
 } from '@/components/ui/input-otp';
 import { HorizontalSeparatorWithText } from '@/components/ui/separator';
+import { internalErrorToast } from '@/components/ui/sonner';
 import { authMutations } from '@/features/authentication/hooks/auth-hooks';
 import { captchaUtils } from '@/features/authentication/utils/captcha-utils';
+import {
+  SignInRefusal,
+  signInRefusal,
+} from '@/features/authentication/utils/sign-in-refusal';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { acquisitionUtils } from '@/lib/acquisition-utils';
 import { HttpError, api } from '@/lib/api';
@@ -65,32 +62,59 @@ import {
   useThirdPartyAvailability,
 } from '../third-party-logins';
 
+import {
+  AUTH_TITLE_CLASS,
+  BackLink,
+  DrawerShell,
+  Heading,
+} from './auth-drawer-shell';
+import { RefusedStep } from './refused-step';
 import { TurnstileWidget, useTurnstileSiteKey } from './turnstile-widget';
+import { useCaptcha } from './use-captcha';
 
 const CODE_LENGTH = 6;
 
 const RESEND_COOLDOWN_SECONDS = 60;
 
-// Every title in the card shares this: Inter at 400 rather than the Sentient
-// display serif — on a signup card a headline should read as a calm, modern
-// label, not a statement that slows the eye down. 400 is the lightest weight
-// actually loaded; 300 would silently fall back and look identical.
-const AUTH_TITLE_CLASS =
-  'text-center text-2xl font-normal leading-snug tracking-tight text-balance text-gray-12';
-
 // Steps cross-fade instead of snapping, and the card animates to the new
 // height, so moving between email → code → password reads as one surface
 // changing rather than three separate screens.
 export function AuthDrawerBody({ initialMode }: AuthDrawerBodyProps) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [refusal, setRefusal] = useState(() =>
+    signInRefusal.fromLocationState(location.state),
+  );
+  useEffect(() => {
+    if (isNil(signInRefusal.fromLocationState(location.state))) {
+      return;
+    }
+    navigate(
+      { pathname: location.pathname, search: location.search },
+      { replace: true, state: null },
+    );
+  }, [location, navigate]);
   // All of it lives here, not in AuthStep: the animation keys AuthStep by
   // step, so AuthStep remounts on every transition and would drop the email
   // captured on the way to the code screen.
   // A stored onboarding token means the member verified their email but never
   // gave us a name, so resume there wherever they re-enter the app.
-  const [step, setStep] = useState<Step>(
-    authenticationSession.isOnboarding() ? 'name' : 'method',
-  );
+  const [step, setStep] = useState<Step>(() => {
+    if (authenticationSession.isOnboarding()) {
+      return 'name';
+    }
+    return isNil(refusal) ? 'method' : 'refused';
+  });
   const [samlOpen, setSamlOpen] = useState(false);
+  const [refusalBackStep, setRefusalBackStep] = useState<Step>('method');
+  const showRefusal = useCallback(
+    (nextRefusal: SignInRefusal) => {
+      setRefusal(nextRefusal);
+      setRefusalBackStep(step === 'password' ? 'password' : 'method');
+      setStep('refused');
+    },
+    [step],
+  );
   // An invitation arrives as /sign-up?email=…, which that route forwards here
   // with the search intact. The address is the invitee's, and they have no
   // account yet, so the card opens on sign-up with the field already filled.
@@ -123,7 +147,9 @@ export function AuthDrawerBody({ initialMode }: AuthDrawerBodyProps) {
   const captchaRequired = !isNil(useTurnstileSiteKey()) && !captchaUnavailable;
   const passwordlessAvailable = usePasswordlessAvailable();
   const challengeApplies =
-    passwordlessAvailable && (step === 'method' || step === 'code');
+    passwordlessAvailable &&
+    !samlOpen &&
+    (step === 'method' || step === 'code');
 
   return (
     <AutoHeight>
@@ -150,6 +176,9 @@ export function AuthDrawerBody({ initialMode }: AuthDrawerBodyProps) {
             captchaToken={captchaToken}
             captchaRequired={captchaRequired}
             onCaptchaSpent={spendCaptcha}
+            refusal={refusal}
+            refusalBackStep={refusalBackStep}
+            onRefused={showRefusal}
           />
         </motion.div>
       </AnimatePresence>
@@ -209,6 +238,9 @@ function AuthStep({
   captchaToken,
   captchaRequired,
   onCaptchaSpent,
+  refusal,
+  refusalBackStep,
+  onRefused,
 }: AuthStepProps) {
   const { data: emailAuthEnabledFlag } = flagsHooks.useFlag<boolean>(
     ApFlagId.EMAIL_AUTH_ENABLED,
@@ -226,6 +258,14 @@ function AuthStep({
   const showThirdParty = useShowThirdPartyProviders();
   const thirdParty = useThirdPartyAvailability();
   const startSamlLogin = useStartSamlLogin();
+  const knownEmail = refusal?.email ?? '';
+  const openSso = () => {
+    if (thirdParty.samlIsCloud) {
+      setSamlOpen(true);
+      return;
+    }
+    startSamlLogin();
+  };
 
   // The confirmation is a beat, not a screen: hold it just long enough to read
   // as "that worked" before the name question replaces it.
@@ -250,6 +290,7 @@ function AuthStep({
         <SamlLoginForm
           onBack={() => setSamlOpen(false)}
           showBackButton={false}
+          defaultEmail={knownEmail}
         />
       </DrawerShell>
     );
@@ -272,6 +313,17 @@ function AuthStep({
         />
         <NameStep onSessionRejected={abandonOnboarding} />
       </DrawerShell>
+    );
+  }
+
+  if (step === 'refused' && !isNil(refusal)) {
+    return (
+      <RefusedStep
+        refusal={refusal}
+        mode={effectiveMode}
+        onBack={() => setStep(refusalBackStep)}
+        onSso={openSso}
+      />
     );
   }
 
@@ -315,9 +367,11 @@ function AuthStep({
           <SignUpForm
             showCheckYourEmailNote={checkEmailNote}
             setShowCheckYourEmailNote={setCheckEmailNote}
+            defaultEmail={knownEmail}
+            onRefused={onRefused}
           />
         ) : (
-          <SignInForm />
+          <SignInForm defaultEmail={knownEmail} onRefused={onRefused} />
         )}
         {!firstUser && <ModeSwitch mode={mode} onSwitch={setMode} />}
       </DrawerShell>
@@ -339,9 +393,15 @@ function AuthStep({
           <SignUpForm
             showCheckYourEmailNote={checkEmailNote}
             setShowCheckYourEmailNote={setCheckEmailNote}
+            defaultEmail={knownEmail}
+            onRefused={onRefused}
           />
         ) : (
-          <SignInForm onForgotPassword={() => setStep('reset')} />
+          <SignInForm
+            defaultEmail={knownEmail}
+            onForgotPassword={() => setStep('reset')}
+            onRefused={onRefused}
+          />
         )}
       </DrawerShell>
     );
@@ -370,6 +430,7 @@ function AuthStep({
           email={emailForCode}
           onBack={() => setStep('method')}
           onNeedsName={() => setStep('verified')}
+          onRefused={onRefused}
         />
       </DrawerShell>
     );
@@ -397,7 +458,7 @@ function AuthStep({
       )}
       <EmailStep
         mode={effectiveMode}
-        invitedEmail={invitedEmail}
+        defaultEmail={knownEmail || invitedEmail}
         captchaToken={captchaToken}
         captchaRequired={captchaRequired}
         onCaptchaSpent={onCaptchaSpent}
@@ -422,13 +483,7 @@ function AuthStep({
             </span>
             <button
               type="button"
-              onClick={() => {
-                if (thirdParty.samlIsCloud) {
-                  setSamlOpen(true);
-                  return;
-                }
-                startSamlLogin();
-              }}
+              onClick={openSso}
               className="transition-colors hover:text-gray-12"
             >
               {t('Use SSO')}
@@ -495,7 +550,7 @@ function WorkEmailHint() {
 
 function EmailStep({
   mode,
-  invitedEmail,
+  defaultEmail,
   captchaToken,
   captchaRequired,
   onCaptchaSpent,
@@ -503,7 +558,7 @@ function EmailStep({
 }: EmailStepProps) {
   const form = useForm<EmailSchema>({
     resolver: zodResolver(EmailZodSchema),
-    defaultValues: { email: invitedEmail },
+    defaultValues: { email: defaultEmail },
     // Never call an address invalid before the user has actually tried to
     // continue — not while typing, not on blur. After a failed submit it
     // corrects live as they fix it.
@@ -612,6 +667,7 @@ function EmailStep({
 
 function ResetStep() {
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const captcha = useCaptcha({ surface: 'password-reset-request' });
   const form = useForm<EmailSchema>({
     resolver: zodResolver(EmailZodSchema),
     defaultValues: { email: '' },
@@ -625,6 +681,15 @@ function ResetStep() {
   >({
     mutationFn: authenticationApi.sendOtpEmail,
     onSuccess: () => setSentTo(form.getValues().email.trim().toLowerCase()),
+    onError: (error) => {
+      if (captchaUtils.isRejection(error)) {
+        form.setError('root.serverError', {
+          message: captchaUtils.rejectionMessage(),
+        });
+        return;
+      }
+      internalErrorToast();
+    },
   });
 
   if (sentTo) {
@@ -651,6 +716,7 @@ function ResetStep() {
             mutate({
               email: data.email.trim().toLowerCase(),
               type: OtpType.PASSWORD_RESET,
+              captchaToken: captcha.take(),
             }),
           )}
         >
@@ -673,7 +739,18 @@ function ResetStep() {
               </FormItem>
             )}
           />
-          <Button type="submit" loading={isPending} className="h-11 rounded-xl">
+          {form.formState.errors.root?.serverError && (
+            <FormMessage>
+              {form.formState.errors.root.serverError.message}
+            </FormMessage>
+          )}
+          <TurnstileWidget {...captcha.widgetProps} />
+          <Button
+            type="submit"
+            loading={isPending}
+            disabled={captcha.blocked}
+            className="h-11 rounded-xl"
+          >
             {t('Send reset link')}
           </Button>
         </form>
@@ -819,6 +896,7 @@ function CodeStep({
   email,
   onBack,
   onNeedsName,
+  onRefused,
 }: CodeStepProps) {
   const [code, setCode] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -846,18 +924,26 @@ function CodeStep({
       },
       onError: (error) => {
         setCode('');
-        setErrorMessage(codeErrorMessage(error));
         capture({
           name: TelemetryEventName.EMAIL_CODE_REJECTED,
           payload: { errorCode: serverErrorCode(error) ?? 'UNKNOWN' },
         });
+        const refusal = signInRefusal.fromError({
+          error,
+          attempted: 'EMAIL',
+          email,
+        });
+        if (!isNil(refusal)) {
+          onRefused(refusal);
+          return;
+        }
+        setErrorMessage(codeErrorMessage(error));
       },
     });
 
   const { mutate: resend, isPending: isResending } =
     authMutations.useRequestEmailCode({
       onSuccess: () => {
-        onCaptchaSpent();
         setCooldown(RESEND_COOLDOWN_SECONDS);
         capture({
           name: TelemetryEventName.EMAIL_CODE_RESEND_REQUESTED,
@@ -865,7 +951,6 @@ function CodeStep({
         });
       },
       onError: (error) => {
-        onCaptchaSpent();
         setErrorMessage(requestErrorMessage(error));
       },
     });
@@ -877,8 +962,10 @@ function CodeStep({
       verify({
         email,
         code: value,
+        captchaToken,
         attribution: acquisitionUtils.getAcquisitionParams(),
       });
+      onCaptchaSpent();
     }
   };
 
@@ -894,7 +981,7 @@ function CodeStep({
           maxLength={CODE_LENGTH}
           value={code}
           onChange={handleChange}
-          disabled={isVerifying}
+          disabled={isVerifying || (captchaRequired && isNil(captchaToken))}
           autoFocus
           data-testid="auth-code"
         >
@@ -914,7 +1001,10 @@ function CodeStep({
             isResending ||
             (captchaRequired && isNil(captchaToken))
           }
-          onClick={() => resend({ email, captchaToken })}
+          onClick={() => {
+            resend({ email, captchaToken });
+            onCaptchaSpent();
+          }}
           className="text-xs text-gray-11 transition-colors hover:text-gray-12 disabled:opacity-50"
         >
           {cooldown > 0
@@ -923,43 +1013,6 @@ function CodeStep({
         </button>
       </div>
     </>
-  );
-}
-
-function DrawerShell({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex w-full flex-col px-8 pb-7 pt-9">
-      <div className="mb-5 flex justify-center">
-        <FullLogo className="h-7" />
-      </div>
-      {children}
-    </div>
-  );
-}
-
-function Heading({ title, subtitle }: { title: string; subtitle?: string }) {
-  return (
-    <div className="mb-6 text-center">
-      <h1 className={AUTH_TITLE_CLASS}>{title}</h1>
-      {subtitle && (
-        <p className="mx-auto mt-1.5 max-w-[19rem] text-balance text-sm font-medium text-gray-11">
-          {subtitle}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function BackLink({ onClick }: { onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="mx-auto mb-4 flex items-center gap-1 text-xs text-gray-11 transition-colors hover:text-gray-12"
-    >
-      <ArrowLeft className="size-3.5" />
-      {t('Back')}
-    </button>
   );
 }
 
@@ -1051,9 +1104,6 @@ function codeErrorMessage(error: HttpError): string {
     if (errorCode === ErrorCode.EMAIL_AUTH_DISABLED) {
       return t('Email sign-in is disabled');
     }
-    if (errorCode === ErrorCode.SIGN_IN_METHOD_NOT_ALLOWED) {
-      return t("Your organization doesn't allow this sign-in method");
-    }
     if (errorCode === ErrorCode.USER_IS_INACTIVE) {
       return t('User has been deactivated');
     }
@@ -1112,11 +1162,12 @@ type CodeStepProps = {
   email: string;
   onBack: () => void;
   onNeedsName: () => void;
+  onRefused: (refusal: SignInRefusal) => void;
 };
 
 type EmailStepProps = {
   mode: AuthMode;
-  invitedEmail: string;
+  defaultEmail: string;
   captchaToken: string | undefined;
   captchaRequired: boolean;
   onCaptchaSpent: () => void;
@@ -1146,8 +1197,18 @@ type AuthStepProps = {
   captchaToken: string | undefined;
   captchaRequired: boolean;
   onCaptchaSpent: () => void;
+  refusal: SignInRefusal | null;
+  refusalBackStep: Step;
+  onRefused: (refusal: SignInRefusal) => void;
 };
 
-type Step = 'method' | 'code' | 'verified' | 'name' | 'password' | 'reset';
+type Step =
+  | 'method'
+  | 'code'
+  | 'verified'
+  | 'name'
+  | 'password'
+  | 'reset'
+  | 'refused';
 
 export type AuthMode = 'signin' | 'signup';

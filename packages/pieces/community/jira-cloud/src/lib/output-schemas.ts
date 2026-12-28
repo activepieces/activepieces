@@ -830,7 +830,6 @@ export const legacyLinkIssuesOutputSchema: OutputSchema = {
 export const legacyAddWatcherOutputSchema: OutputSchema = {
 	fields: [
 		{ key: 'success', label: 'Success', format: 'boolean' },
-		{ key: 'error', label: 'Error' },
 	],
 };
 

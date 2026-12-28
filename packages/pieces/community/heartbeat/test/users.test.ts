@@ -63,6 +63,16 @@ describe('create user (human)', () => {
 		await expect(run({ action: heartBeatCreateUser, propsValue: { name: 'A', email: user.email, role_id: IDS.role, linkedin: 'linkedin.com/in/x' } })).rejects.toThrow();
 		expect(seen).toHaveLength(0);
 	});
+	test('trims a pasted email before validating and sends the trimmed address', async () => {
+		const seen = stubFetch(replies([{ body: { userID: IDS.user } }, { body: user }]));
+		await run({ action: heartBeatCreateUser, propsValue: { name: 'A', email: `  ${user.email} `, role_id: IDS.role } });
+		expect(seen[0].body).toMatchObject({ email: user.email });
+	});
+	test('rejects an invalid email before any request', async () => {
+		const seen = stubFetch(replies([{ body: {} }]));
+		await expect(run({ action: heartBeatCreateUser, propsValue: { name: 'A', email: ' not-an-email ', role_id: IDS.role } })).rejects.toThrow();
+		expect(seen).toHaveLength(0);
+	});
 	test('is human-only now', () => {
 		expect(heartBeatCreateUser.audience).toBe('human');
 		expect(heartBeatCreateUser.name).toBe('heartbeat_create_user');

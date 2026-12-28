@@ -18,16 +18,21 @@ export const askAgentAction = createAction({
 			'Sends a prompt to a Taskade AI agent and returns its written answer (can take up to a few minutes). Use to delegate research, writing or summaries to an agent the user set up; get agent IDs from List AI Agents. Uses Taskade AI credits and starts a new conversation each time, so it is not idempotent.',
 		idempotent: false,
 	},
+	propertyGroups: [
+		{ key: 'agent', display: 'section', label: 'Request', icon: 'user', props: ['agentId', 'prompt'] },
+	],
 	props: {
 		agentId: taskadeAiProps.agentId(),
 		prompt: Property.LongText({
 			displayName: 'Prompt',
+			description: 'Question or instruction for the agent. Uses Taskade AI credits.',
 			required: true,
 		}),
 		workspaceId: Property.ShortText({
 			displayName: 'Workspace ID',
-			description: 'Optional. The agent\'s workspace ID; looked up from the agent when empty (one extra request).',
+			description: 'Saves one lookup. Empty: read from the agent.',
 			required: false,
+			advanced: true,
 		}),
 	},
 	outputSchema: taskadeOutputSchemas['askAgent'],

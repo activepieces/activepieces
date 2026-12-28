@@ -12,7 +12,7 @@ export const getAccountAction = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Return the connected monday.com account: ID, name, slug, tier, plan, trial state, active member count, first day of week and active products. Use to check plan limits or account settings before relying on a plan-gated feature. Read-only and safe to retry.',
+      'Return the connected monday.com account: ID, name, slug, tier, plan, trial state, active member count, first day of week and active products, each with its ID, kind and tier. Use to check plan limits or account settings before relying on a plan-gated feature, and to get the Account Product ID that Create Workspace, Update Workspace and Update Board Hierarchy take. Read-only and safe to retry.',
     idempotent: true,
   },
   outputSchema: getAccountActionOutputSchema,
@@ -57,7 +57,7 @@ export const getAccountAction = createAction({
       plan_period: account.plan?.period ?? null,
       plan_max_users: account.plan?.max_users ?? null,
       plan_version: account.plan?.version ?? null,
-      products: (account.products ?? []).map((p) => [p.kind, p.tier].filter(Boolean).join(':')).join(', ') || null,
+      products: (account.products ?? []).map((product) => ({ id: product.id, kind: product.kind ?? null, tier: product.tier ?? null })),
     };
   },
 });

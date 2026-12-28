@@ -13,7 +13,7 @@ export const xeroCreateContact = createAction({
   auth: xeroAuth,
   name: 'xero_create_contact',
   classification: 'WRITE',
-  description: 'Create Xero Contact',
+  description: 'Creates a contact, or updates one when Contact ID is filled.',
   displayName: 'Create or Update Contact',
   audience: 'both',
   aiMetadata: {
@@ -28,6 +28,15 @@ export const xeroCreateContact = createAction({
     name: props.contact_name(true),
     email: props.contact_email(false),
   },
+  propertyGroups: [
+    {
+      key: 'contact',
+      display: 'section',
+      label: 'Contact',
+      icon: 'user',
+      props: ['tenant_id', 'contact_id', 'name', 'email'],
+    },
+  ],
   async run(context) {
     const { name, email, contact_id, tenant_id } = context.propsValue;
     const body = {

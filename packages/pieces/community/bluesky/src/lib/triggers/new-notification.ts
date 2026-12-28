@@ -16,7 +16,7 @@ export const newNotification = createTrigger({
   name: 'new_notification',
   classification: 'READ',
   displayName: 'New Notification',
-  description: 'Triggers when you get a new notification (mention, reply, quote, like, repost, follow and more)',
+  description: 'Triggers when you get a notification of the chosen types',
   aiMetadata: {
     description:
       'Fires once per new notification of the authenticated Bluesky account whose type is in the chosen list (default: mentions, replies and quotes; likes, reposts, follows and others can be added). It never marks notifications as seen, and it follows the account\'s notification settings, for example "only from people I follow".',
@@ -24,7 +24,7 @@ export const newNotification = createTrigger({
   props: {
     reasons: blueskyProps.notificationReasonsProperty({
       defaultValue: DEFAULT_REASONS,
-      description: 'Which notification types trigger the flow. Leave empty for all types.',
+      description: 'Which types trigger the flow. Empty: all types.',
     }),
   },
   sampleData: {

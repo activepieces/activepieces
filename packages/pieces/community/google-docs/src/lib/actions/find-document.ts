@@ -1,13 +1,12 @@
-import { googleDocsAuth, createGoogleClient } from '../auth';
+import { googleDocsAuth } from '../auth';
+import { googleDocsClient } from '../common/client';
 import {
 	createAction,
 	DynamicPropsValue,
 	Property,
 } from '@activepieces/pieces-framework';
-import { drive as googleDrive } from '@googleapis/drive';
-import { docs as googleDocs } from '@googleapis/docs';
-import { folderIdProp } from '../common/props';
-import { driveQuery } from '../common/drive-query';
+import { googleDocsProps } from '../common/props';
+import { googleDocsUtils } from '../common/utils';
 import { findDocumentActionOutputSchema } from '../output-schemas';
 
 export const findDocumentAction = createAction({
@@ -19,7 +18,7 @@ export const findDocumentAction = createAction({
 	audience: 'human',
 	aiMetadata: {
 		description:
-			'Searches Google Drive for a Google Docs document whose name contains the given text, optionally scoped to a folder, and returns the first match. Use when an agent has a document name but not its ID and needs to resolve it. Idempotent only when used purely for lookup; enabling "Create a new document if not found" makes it create (and optionally move) a new document on each miss, which is a mutating side effect.',
+			'Searches Google Drive for a Google Docs document whose name contains the given text, optionally scoped to a folder, and returns the first match. Google matches only from the start of a word: "World" finds "Hello World" but not "HelloWorld". Use when an agent has a document name but not its ID and needs to resolve it. Idempotent only when used purely for lookup; enabling "Create a new document if not found" makes it create (and optionally move) a new document on each miss, which is a mutating side effect.',
 		idempotent: false,
 	},
 	propertyGroups: [
@@ -41,11 +40,12 @@ export const findDocumentAction = createAction({
 	props: {
 		name: Property.ShortText({
 			displayName: 'Document Name',
-			description: 'Matches any document whose name contains this text.',
+			description:
+				"Matches names with a word that starts with this text. Google can't match text in the middle of a word: 'World' finds 'Hello World' but not 'HelloWorld'.",
 			placeholder: 'Q3 report',
 			required: true,
 		}),
-		folderId: folderIdProp,
+		folderId: googleDocsProps.folderId({ required: false }),
 		createIfNotFound: Property.Checkbox({
 			displayName: 'Create If Not Found',
 			defaultValue: false,
@@ -79,19 +79,16 @@ export const findDocumentAction = createAction({
 		const { name: documentName, folderId, createIfNotFound, newDocumentProps } = context.propsValue;
 		const newDocumentContent = newDocumentProps?.['content'] as string;
 
-		const authClient = await createGoogleClient(context.auth);
-
-		const drive = googleDrive({ version: 'v3', auth: authClient });
-		const docs = googleDocs({ version: 'v1', auth: authClient });
+		const { drive, docs } = await googleDocsClient.create({ auth: context.auth });
 
 		// Search for the document in Google Drive
 		const query: string[] = [
-			`name contains '${driveQuery.escapeLiteral(documentName)}'`,
+			`name contains '${googleDocsUtils.escapeDriveQueryLiteral(documentName)}'`,
 			`mimeType='application/vnd.google-apps.document'`,
 			'trashed=false',
 		];
 
-		if (folderId) query.push(`'${driveQuery.escapeLiteral(folderId)}' in parents`);
+		if (folderId) query.push(`'${googleDocsUtils.escapeDriveQueryLiteral(folderId)}' in parents`);
 
 		const response = await drive.files.list({
 			q: query.join(' and '),

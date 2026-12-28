@@ -19,19 +19,19 @@ export const clickupDeleteTaskDependencyAi = createAction({
   props: {
     task_id: Property.ShortText({
       displayName: 'Task ID',
-      description: 'The task the dependency is set on.',
+      description: 'The task the dependency is set on. Custom task IDs such as DEV-42 are not accepted.',
       required: true,
     }),
     depends_on: Property.ShortText({
       displayName: 'Depends On',
       description:
-        'The ID of the task this task depended on. Provide exactly one of Depends On or Blocks.',
+        'The ID of the task this task depended on. Provide exactly one of Depends On or Blocks. Custom task IDs such as DEV-42 are not accepted.',
       required: false,
     }),
     dependency_of: Property.ShortText({
       displayName: 'Blocks',
       description:
-        'The ID of the task this task blocked. Provide exactly one of Depends On or Blocks.',
+        'The ID of the task this task blocked. Provide exactly one of Depends On or Blocks. Custom task IDs such as DEV-42 are not accepted.',
       required: false,
     }),
   },

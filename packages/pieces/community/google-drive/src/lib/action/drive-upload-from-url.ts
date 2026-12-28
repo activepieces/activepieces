@@ -5,8 +5,14 @@ import {
   AuthenticationType,
 } from '@activepieces/pieces-common';
 import FormData from 'form-data';
-import { googleDriveAuth, getAccessToken } from '../auth';
+import { drive as googleDrive } from '@googleapis/drive';
+import {
+  googleDriveAuth,
+  createGoogleClient,
+  getAccessToken,
+} from '../auth';
 import mime from 'mime-types';
+import { driveDestination } from '../common/destination';
 import { driveUploadFromUrlOutputSchema } from '../output-schemas';
 
 export const driveUploadFromUrl = createAction({
@@ -50,6 +56,15 @@ export const driveUploadFromUrl = createAction({
   async run(context) {
     const { source_url, file_name, mime_type, parent_folder_id } =
       context.propsValue;
+
+    const drive = googleDrive({
+      version: 'v3',
+      auth: await createGoogleClient(context.auth),
+    });
+    await driveDestination.assertUsable({
+      drive,
+      folderId: parent_folder_id,
+    });
 
     // SSRF: only public URLs supported — no auth headers are forwarded and the
     // caller is responsible for supplying a publicly reachable link.

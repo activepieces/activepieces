@@ -6,7 +6,7 @@ import { BitlyGroup, BitlyLink, BitlyPagination } from './schemas';
 
 export const groupGuid = Property.Dropdown({
   displayName: 'Group',
-  description: 'The group where the item will be managed.',
+  description: 'The Bitly group to work in.',
   required: true,
   refreshers: [],
   auth: bitlyAuth,
@@ -32,7 +32,7 @@ export const groupGuid = Property.Dropdown({
 export const domain = Property.Dropdown({
   auth: bitlyAuth,
   displayName: 'Domain',
-  description: 'Domain to use for the Bitlink.',
+  description: 'Short domain for the link.',
   required: false,
   refreshers: ['group_guid'],
   options: async ({ auth, group_guid }) => {
@@ -59,7 +59,7 @@ export const domain = Property.Dropdown({
 
 export const bitlinkDropdown = Property.Dropdown({
   displayName: 'Bitlink',
-  description: 'Select the Bitlink. Lists up to the 1,000 most recent Bitlinks; map a Bitlink ID (e.g. bit.ly/abc123) for older ones.',
+  description: "Pick one of the group's 1,000 most recent Bitlinks, or enter a Bitlink ID such as bit.ly/abc123.",
   required: true,
   refreshers: ['group_guid'],
   auth: bitlyAuth,

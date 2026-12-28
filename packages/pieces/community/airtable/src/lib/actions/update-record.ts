@@ -24,7 +24,7 @@ export const airtableUpdateRecordAction = createAction({
     base: airtableCommon.base,
     tableId: airtableCommon.tableId,
     recordId: airtableCommon.recordId,
-    fields: airtableCommon.fields,
+    fields: airtableCommon.updateFields,
   },
   async run(context) {
     const personalToken = context.auth;

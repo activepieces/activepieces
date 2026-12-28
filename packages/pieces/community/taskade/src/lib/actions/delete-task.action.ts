@@ -13,6 +13,10 @@ export const deleteTaskAction = createAction({
 	description: 'Delete an existing task in a project.',
 	audience: 'human',
 	aiMetadata: { description: 'Permanently removes a task from a Taskade project, identified by project id and task id. Use to discard a task an agent no longer needs; this is destructive and cannot be undone. A repeat call finds the task gone and returns ok with alreadyDeleted=true, so it is idempotent.', idempotent: true },
+	propertyGroups: [
+		{ key: 'project', display: 'section', label: 'Project', icon: 'file', props: ['workspace_id', 'folder_id', 'project_id'] },
+		{ key: 'task', display: 'section', label: 'Task to Delete', icon: 'file', props: ['task_id'] },
+	],
 	props: {
 		workspace_id: taskadeProps.workspace_id,
 		folder_id: taskadeProps.folder_id,

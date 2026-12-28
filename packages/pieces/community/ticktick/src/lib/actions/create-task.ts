@@ -18,38 +18,67 @@ export const createTaskAction = createAction({
 	outputSchema: createTaskOutputSchema,
 	classification: 'WRITE',
 	displayName: 'Create Task',
-	description: 'Creates a new in a specific list.',
+	description: 'Creates a new task in a list.',
 	audience: 'human',
 	aiMetadata: {
 		description:
 			'Creates a new task in a TickTick list, with optional content, checklist description, start/due dates, and priority. Use to add a to-do item. Requires the target list (project) ID and a task title. Not idempotent: each call creates a separate task even with identical input.',
 		idempotent: false,
 	},
+	propertyGroups: [
+		{
+			key: 'task',
+			display: 'section',
+			label: 'Task',
+			icon: 'type',
+			props: ['projectId', 'title', 'content'],
+		},
+		{
+			key: 'details',
+			display: 'section',
+			label: 'Details',
+			icon: 'sliders',
+			props: ['desc', 'priority'],
+		},
+		{
+			key: 'schedule',
+			display: 'section',
+			label: 'Schedule',
+			icon: 'calendar',
+			props: ['startDate', 'dueDate'],
+		},
+	],
 	props: {
 		projectId: projectId({
 			displayName: 'List',
-			description: 'The list to create the task in.',
+			description: 'The list the new task goes in.',
 			required: true,
 		}),
 		title: Property.ShortText({
-			displayName: 'Task Title',
+			displayName: 'Title',
+			placeholder: 'e.g. Call the dentist',
 			required: true,
 		}),
 		content: Property.LongText({
-			displayName: 'Task Content',
+			displayName: 'Notes',
+			description: 'Text shown under the task title.',
 			required: false,
 		}),
 		desc: Property.LongText({
-			displayName: 'Description (Checklist)',
-			description: 'Description of the checklist, often used with subtasks (items).',
+			displayName: 'Checklist Description',
+			description: "Shown with the task's checklist items.",
 			required: false,
 		}),
 		startDate: Property.DateTime({
 			displayName: 'Start Date',
+			placeholder: '2026-12-01T09:00',
+			width: 'half',
 			required: false,
 		}),
 		dueDate: Property.DateTime({
 			displayName: 'Due Date',
+			placeholder: '2026-12-01T09:00',
+			width: 'half',
 			required: false,
 		}),
 		priority: Property.StaticDropdown({

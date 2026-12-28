@@ -64,7 +64,7 @@ export class VariablesPage extends BasePage {
     for (const name of names) {
       await this.row(name).getByRole('checkbox').click();
     }
-    await this.page.getByRole('button', { name: `Delete (${names.length})`, exact: true }).click();
+    await this.page.getByRole('button', { name: 'Delete', exact: true }).click();
     const dialog = this.dialog('Delete variables');
     const relisted = this.page.waitForResponse(isVariablesList);
     await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
@@ -73,11 +73,13 @@ export class VariablesPage extends BasePage {
   }
 
   async filterByName(name: string): Promise<void> {
-    await this.page.getByRole('button', { name: /^Name/ }).click();
+    const trigger = this.page.getByRole('button', { name: /^Name/ });
+    await trigger.click();
     const listed = this.page.waitForResponse((response) => isVariablesList(response) && new URL(response.url()).searchParams.get('name') === name);
     await this.page.getByPlaceholder('Search', { exact: true }).fill(name);
     await listed;
     await this.page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
   }
 
   async filterByOwner({ label, email }: { label: string; email: string }): Promise<void> {

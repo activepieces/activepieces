@@ -8,45 +8,69 @@ export const makeCallAction = createAction({
   name: 'make_call',
   classification: 'WRITE',
   displayName: 'Make Call',
-  description: 'Initiate an outbound call using the Telnyx Call Control API.',
+  description: 'Place an outbound call through a Call Control Application.',
   audience: 'both',
   aiMetadata: {
     description:
       'Places an outbound voice call via the Telnyx Call Control API from a caller ID (E.164) to a destination number or SIP URI, using a required Call Control Application (connection) ID; can optionally play an audio file (WAV/MP3) on answer and override the webhook destination and ring timeout. Use to dial a recipient programmatically. Not idempotent: each call initiates a new call.',
     idempotent: false,
   },
+  propertyGroups: [
+    {
+      key: 'call',
+      display: 'section',
+      label: 'Call',
+      icon: 'send',
+      props: ['connection_id', 'from', 'to'],
+    },
+    {
+      key: 'answer',
+      display: 'section',
+      label: 'When Answered',
+      icon: 'file',
+      props: ['audio_url'],
+    },
+  ],
   props: {
     connection_id: Property.ShortText({
       displayName: 'Connection ID',
       description:
-        'The Telnyx Call Control Application ID (formerly connection ID) used to place the call.',
+        'The App ID of your Call Control Application in the Telnyx portal.',
+      placeholder: '1293384261075731499',
       required: true,
     }),
     from: Property.ShortText({
       displayName: 'From',
-      description: 'The caller ID number in E.164 format.',
+      description: 'Caller ID in E.164 format: a Telnyx or verified number.',
+      placeholder: '+15551234567',
+      width: 'half',
       required: true,
     }),
     to: Property.ShortText({
       displayName: 'To',
-      description: 'The destination number or SIP URI.',
+      description: 'Phone number in E.164 format, or a SIP URI.',
+      placeholder: '+15557654321',
+      width: 'half',
       required: true,
     }),
     audio_url: Property.ShortText({
       displayName: 'Audio URL',
-      description:
-        'Optional WAV or MP3 URL to play when the call is answered.',
+      description: 'Public WAV or MP3 URL that plays when the call is answered.',
+      placeholder: 'https://example.com/greeting.mp3',
       required: false,
     }),
     webhook_url: Property.ShortText({
       displayName: 'Webhook URL',
       description:
-        'Optional URL that overrides the default Telnyx webhook destination for this call.',
+        "Send this call's events here instead of your app's webhook URL.",
+      placeholder: 'https://example.com/telnyx-events',
+      advanced: true,
       required: false,
     }),
     timeout_secs: Property.Number({
-      displayName: 'Timeout (seconds)',
-      description: 'How long to let the destination ring before timing out.',
+      displayName: 'Ring Timeout',
+      description: 'Seconds to ring before giving up. Defaults to 30.',
+      advanced: true,
       required: false,
       defaultValue: 30,
     }),

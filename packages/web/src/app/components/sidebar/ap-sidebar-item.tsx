@@ -26,20 +26,24 @@ import { cn } from '@/lib/utils';
 
 import { sidebarItemUtils } from './ap-sidebar-item-utils';
 import { sidebarStyles } from './sidebar-styles';
+import { useCloseMobileSheet } from './use-close-mobile-sheet';
 
 export const ApSidebarItem = (item: SidebarItemType) => {
   const location = useLocation();
-  const { state, isMobile, setOpenMobile } = useSidebar();
+  const { state, isMobile } = useSidebar();
+  const closeMobileSheet = useCloseMobileSheet();
   const { capture } = useTelemetry();
   const iconRef = useRef<AnimatedIconHandle | null>(null);
   const [expandOverride, setExpandOverride] = useState<ExpandOverride | null>(
     null,
   );
   const pathname = location.pathname;
-  const isLinkActive = isRouteActive({
-    pathname,
-    to: item.activeOn ?? item.to,
-  });
+  const isLinkActive = item.isActive
+    ? item.isActive(pathname)
+    : isRouteActive({
+        pathname,
+        to: item.activeOn ?? item.to,
+      });
   const isCollapsed = state === 'collapsed' && !isMobile;
   const subItems = item.subItems ?? [];
   const hasSubItems = subItems.length > 0;
@@ -68,12 +72,6 @@ export const ApSidebarItem = (item: SidebarItemType) => {
           : platformFeatures.planThatHasFeature({ featureKey, edition }),
       },
     });
-
-  const closeMobileSheet = () => {
-    if (isMobile) {
-      setOpenMobile(false);
-    }
-  };
 
   const keepSearchWithinSection = (to: string) => {
     if (!hasSubItems || !isLinkActive) {
@@ -345,6 +343,7 @@ export type SidebarItemType = {
   featureKey?: FeatureKey;
   subItems?: SidebarSubItemType[];
   activeOn?: string;
+  isActive?: (pathname: string) => boolean;
   badge?: ReactNode;
   onClick?: () => void;
 };

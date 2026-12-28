@@ -1,4 +1,4 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import {
   AuthenticationType,
   HttpMethod,
@@ -22,27 +22,54 @@ export const xeroUpdateSalesInvoice = createAction({
     idempotent: false,
   },
   outputSchema: xeroOutputSchemas.invoiceEnvelope,
+  propertyGroups: [
+    { key: 'invoice', display: 'section', label: 'Invoice', icon: 'file', props: ['tenant_id', 'allow_authorised', 'invoice_id'] },
+    {
+      key: 'changes',
+      display: 'section',
+      label: 'Changes',
+      icon: 'sliders',
+      props: [
+        'info',
+        'contact_id',
+        'reference',
+        'due_date',
+        'invoice_number',
+        'url',
+        'status',
+        'branding_theme_id',
+        'sent_to_contact',
+      ],
+    },
+    { key: 'lines', display: 'section', label: 'Line Items', icon: 'tag', props: ['replace_all_line_items', 'line_items'] },
+  ],
   props: {
     tenant_id: props.tenant_id,
     allow_authorised: Property.Checkbox({
-      displayName: 'Allow AUTHORISED invoices',
-      description:
-        'Enable updates for AUTHORISED invoices (Xero allows limited updates for paid/part-paid ACCREC).',
+      displayName: 'Allow Authorised Invoices',
+      description: 'Also lists authorised invoices; Xero allows only limited changes.',
       required: false,
       defaultValue: false,
     }),
     invoice_id: props.editable_sales_invoice_id(true),
-    reference: Property.ShortText({ displayName: 'Reference', required: false }),
+    info: Property.MarkDown({
+      value: 'Fields left empty keep their current value.',
+      variant: MarkdownVariant.INFO,
+    }),
+    reference: Property.ShortText({ displayName: 'Reference', required: false, width: 'half' }),
     due_date: Property.ShortText({
-      displayName: 'Due Date (YYYY-MM-DD)',
+      displayName: 'Due Date',
+      description: 'Format YYYY-MM-DD.',
+      placeholder: '2026-01-31',
       required: false,
+      width: 'half',
     }),
     invoice_number: Property.ShortText({
       displayName: 'Invoice Number',
       required: false,
     }),
     branding_theme_id: props.branding_theme_id(false),
-    url: Property.ShortText({ displayName: 'Source URL', required: false }),
+    url: Property.ShortText({ displayName: 'Source URL', description: 'A link back to the source document.', required: false }),
     contact_id: props.contact_dropdown(false),
     status: Property.StaticDropdown({
       displayName: 'Status',
@@ -59,18 +86,19 @@ export const xeroUpdateSalesInvoice = createAction({
     }),
     sent_to_contact: Property.Checkbox({
       displayName: 'Mark as Sent to Contact',
+      description: 'Marks it as sent. Leave off to keep its current sent state.',
       required: false,
       defaultValue: false,
     }),
     replace_all_line_items: Property.Checkbox({
       displayName: 'Replace All Line Items',
-      description:
-        'If enabled, only the provided line_items will remain. If disabled, we will merge with current lines by updating matching LineItemID and appending new items.',
+      description: 'On: only these lines remain. Off: they update or add to current lines.',
       required: false,
       defaultValue: false,
     }),
     line_items: Property.Array({
-      displayName: 'Line Items (updates/additions)',
+      displayName: 'Line Items',
+      description: 'Fill LineItemID to change an existing line; leave it empty to add one.',
       required: false,
       properties: {
         LineItemID: Property.ShortText({ displayName: 'LineItemID', required: false }),
@@ -80,7 +108,7 @@ export const xeroUpdateSalesInvoice = createAction({
         AccountCode: Property.ShortText({ displayName: 'Account Code', required: false }),
         ItemCode: Property.ShortText({ displayName: 'Item Code', required: false }),
         TaxType: Property.ShortText({ displayName: 'Tax Type', required: false }),
-        DiscountRate: Property.Number({ displayName: 'Discount %', required: false }),
+        DiscountRate: Property.Number({ displayName: 'Discount', description: 'Percent.', required: false }),
       },
     }),
   },
@@ -115,6 +143,7 @@ export const xeroUpdateSalesInvoice = createAction({
             type: AuthenticationType.BEARER_TOKEN,
             token: (context.auth as any).access_token,
           },
+          queryParams: { unitdp: '4' },
           headers: { 'Xero-Tenant-Id': tenant_id },
         };
         const getResp = await httpClient.sendRequest<any>(getReq);
@@ -148,11 +177,11 @@ export const xeroUpdateSalesInvoice = createAction({
           if (upd.LineItemID && idToExisting[upd.LineItemID]) {
             const idx = merged.findIndex((m) => m.LineItemID === upd.LineItemID);
             if (idx >= 0) {
-              merged[idx] = { ...merged[idx], ...upd };
+              merged[idx] = { ...merged[idx], ...withoutBlankValues({ line: upd }) };
             }
           } else {
             // New line (no LineItemID)
-            merged.push(upd);
+            merged.push(withoutBlankValues({ line: upd }));
           }
         }
 
@@ -172,7 +201,7 @@ export const xeroUpdateSalesInvoice = createAction({
           ...(url ? { Url: url } : {}),
           ...(contact_id ? { Contact: { ContactID: contact_id } } : {}),
           ...(status ? { Status: status } : {}),
-          ...(typeof sent_to_contact === 'boolean' ? { SentToContact: sent_to_contact } : {}),
+          ...(sent_to_contact === true ? { SentToContact: true } : {}),
           ...(finalLineItems ? { LineItems: finalLineItems } : {}),
         },
       ],
@@ -182,6 +211,7 @@ export const xeroUpdateSalesInvoice = createAction({
       method: HttpMethod.POST,
       url: `${baseUrl}/${invoice_id}`,
       body,
+      queryParams: { unitdp: '4' },
       authentication: {
         type: AuthenticationType.BEARER_TOKEN,
         token: (context.auth as any).access_token,
@@ -199,4 +229,8 @@ export const xeroUpdateSalesInvoice = createAction({
   },
 });
 
-
+function withoutBlankValues({ line }: { line: Record<string, unknown> }): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(line).filter(([, value]) => value !== undefined && value !== null && value !== '')
+  );
+}

@@ -18,9 +18,14 @@ export const xeroDeletePayment = createAction({
     idempotent: true,
   },
   outputSchema: xeroOutputSchemas.payment,
+  propertyGroups: [{ key: 'payment', display: 'section', label: 'Payment', icon: 'trash', props: ['tenant_id', 'payment_id'] }],
   props: {
     tenant_id: props.tenant_id,
-    payment_id: Property.ShortText({ displayName: 'Payment ID', description: 'The Xero PaymentID (a GUID) to delete.', required: true }),
+    payment_id: Property.ShortText({
+      displayName: 'Payment ID',
+      description: 'The Xero PaymentID. Use Search Payments to get it.',
+      required: true,
+    }),
   },
   async run(context) {
     return deletePayment({

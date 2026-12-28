@@ -136,14 +136,14 @@ describe('modelMeta.warningsFor', () => {
       ],
       isLoading: false,
       isFetching: false,
-      isError: false,
+      isLoadingError: false,
       refetch: () => undefined,
     },
     k2: {
       models: undefined,
       isLoading: true,
       isFetching: true,
-      isError: false,
+      isLoadingError: false,
       refetch: () => undefined,
     },
   };
@@ -212,14 +212,14 @@ describe('modelMeta.specificModelsOf', () => {
         models: [model('a', {}), model('b', {})],
         isLoading: false,
         isFetching: false,
-        isError: false,
+        isLoadingError: false,
         refetch: () => undefined,
       },
       ap: {
         models: [model('z', {})],
         isLoading: false,
         isFetching: false,
-        isError: false,
+        isLoadingError: false,
         refetch: () => undefined,
       },
     };

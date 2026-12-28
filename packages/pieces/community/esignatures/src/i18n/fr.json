@@ -1,4 +1,5 @@
 {
+  "API Key": "Clé API",
   "Esignatures API Key": "Clé API Esignatures",
   "Create Contract": "Créer un contrat",
   "Custom API Call": "Appel d'API personnalisé",
@@ -21,8 +22,8 @@
   "Body Type": "Body Type",
   "Body": "Body",
   "Response is Binary": "La réponse est Binaire ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Renvoyer l'erreur comme sortie",
+  "Timeout": "Délai d'expiration",
   "Follow redirects": "Suivre les redirections",
   "The ID of the template to use for the contract": "L'ID du modèle à utiliser pour le contrat",
   "Unique title for the contract (defaults to template title if not specified)": "Titre unique pour le contrat (par défaut le titre du modèle si non spécifié)",
