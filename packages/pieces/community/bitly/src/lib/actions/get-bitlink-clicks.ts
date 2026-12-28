@@ -10,7 +10,7 @@ export const getBitlinkClicksAction = createAction({
   name: 'get_bitlink_clicks',
   classification: 'READ',
   displayName: 'Get Bitlink Clicks',
-  description: 'Get the total number of clicks on a Bitlink over a time window.',
+  description: 'Get the total number of clicks on a Bitlink over a time window. Needs a paid Bitly plan.',
   audience: 'human',
   aiMetadata: { description: 'Returns the total click count of a Bitlink for the last N units (day, week, month, hour or minute). Read-only.', idempotent: true },
   outputSchema: clicksSummaryOutputSchema,

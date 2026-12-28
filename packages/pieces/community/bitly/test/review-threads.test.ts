@@ -112,6 +112,17 @@ describe('publishing an upgraded flow', () => {
     await call({ method: 'onEnable', store, isRepublish: true });
     expect(await call({ method: 'run', store })).toEqual(['bit.ly/first']);
   });
+
+  it('sends no old links when the newest known link was deleted and nothing new was created', async () => {
+    const links = series({ prefix: 'old', count: 3, newest: NOW - 3600, step: 60 });
+    const store = makeStore({ initial: { [POLL_STATE_KEY]: { ids: ['bit.ly/deleted', ...links.map((item) => item.id)], createdAt: NOW * 1000 } } });
+    fakeBitly({ links });
+    await call({ method: 'onEnable', store, isRepublish: true });
+    expect(await call({ method: 'run', store })).toEqual([]);
+    expect(await call({ method: 'run', store })).toEqual([]);
+    links.push(link({ id: 'bit.ly/new', at: NOW + 60 }));
+    expect(await call({ method: 'run', store })).toEqual(['bit.ly/new']);
+  });
 });
 
 it('republishing keeps the links waiting since the last poll', async () => {

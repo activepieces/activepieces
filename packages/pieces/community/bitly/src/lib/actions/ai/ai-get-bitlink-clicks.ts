@@ -11,7 +11,7 @@ export const aiGetBitlinkClicksAction = createAction({
   description: 'Get the total clicks of a Bitlink over a time window.',
   audience: 'ai',
   aiMetadata: {
-    description: 'Returns total_clicks for a Bitlink ID (e.g. bit.ly/abc123) over the last Number of Units of Unit (default: 30 days). -1 units means all available data; free Bitly plans only keep a short history. Read-only.',
+    description: 'Returns total_clicks for a Bitlink ID (e.g. bit.ly/abc123) over the last Number of Units of Unit (default: 30 days). -1 units means all available data. Needs a paid Bitly plan. Read-only.',
     idempotent: true,
   },
   outputSchema: clicksSummaryOutputSchema,

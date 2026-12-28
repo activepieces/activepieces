@@ -13,7 +13,7 @@ export const aiListQrCodesAction = createAction({
   description: 'List the QR codes of a group, one page at a time.',
   audience: 'ai',
   aiMetadata: {
-    description: 'Lists QR codes in a Bitly group with their QR Code ID, title and destination. Returns next_cursor; pass it as Cursor for the next page (empty means no more). Read-only.',
+    description: 'Lists the QR codes of a Bitly group that are not archived, with their QR Code ID, title and destination. Returns next_cursor; pass it as Cursor for the next page (empty means no more). Read-only.',
     idempotent: true,
   },
   outputSchema: qrCodeListOutputSchema,

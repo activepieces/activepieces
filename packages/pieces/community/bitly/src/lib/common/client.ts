@@ -172,7 +172,7 @@ function readBody(error: unknown): unknown {
 
 function extractVendorMessage(body: unknown): string | undefined {
   if (typeof body === 'string') {
-    const trimmed = body.trim();
+    const trimmed = body.trim().replace(/\.+$/, '');
     return trimmed === '' ? undefined : trimmed.slice(0, 500);
   }
   if (typeof body !== 'object' || body === null) {
@@ -229,11 +229,11 @@ const REQUEST_TIMEOUT_MS = 30000;
 
 const STATUS_HINTS: Record<number, string> = {
   401: 'Check the Access Token in your Bitly connection.',
-  402: 'Your Bitly plan limit has been reached or the account is suspended.',
+  402: 'This feature needs a higher Bitly plan.',
   403: 'The token has no permission for this resource or the feature needs a paid Bitly plan.',
   404: 'The Bitlink, group or QR code was not found; check the ID.',
   417: 'Accept the latest Bitly terms of service in the Bitly web app.',
-  429: 'Bitly rate limit reached; wait before trying again.',
+  429: 'Wait before trying again. If the monthly limit is reached, wait for the next month or upgrade the Bitly plan.',
 };
 
 export type BitlyAuthProps = {

@@ -191,7 +191,7 @@ async function pollFromOldState({
   const boundary = oldState.createdAtSeconds ?? newestCreatedSeconds(seenBefore);
   const wasFullPage = seenBefore.length === 0 && oldState.ids.length >= OLD_PAGE_SIZE && oldState.createdAtSeconds === undefined;
   const fresh = wasFullPage ? [] : links.filter((link) => !known.has(link.id) && createdSeconds(link) >= boundary);
-  return { fresh, newState: nextState({ previous: undefined, links }) };
+  return { fresh, newState: nextState({ previous: { checkpoint: boundary, seen: {} }, links }) };
 }
 
 async function fetchBackToKnown({ auth, guid, known }: { auth: BitlyAuthProps; guid: string; known: Set<string> }): Promise<BitlyLink[]> {
