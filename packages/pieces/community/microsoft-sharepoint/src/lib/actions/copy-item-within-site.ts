@@ -5,7 +5,7 @@ import {
 } from '@activepieces/pieces-framework';
 import { getGraphBaseUrl } from '../common/microsoft-cloud';
 import { microsoftSharePointCommon } from '../common';
-import { Client, ResponseType } from '@microsoft/microsoft-graph-client';
+import { Client, ResponseType, GraphError } from '@microsoft/microsoft-graph-client';
 import { microsoftSharepointCopyItemOutputSchema } from '../output-schemas';
 
 const polling_delay_ms = 2000; 
@@ -117,6 +117,10 @@ export const copyItemWithinSiteAction = createAction({
         .responseType(ResponseType.RAW)
         .query({ '@microsoft.graph.conflictBehavior': conflictBehavior })
         .post(body);
+      if (!initialResponse.ok) {
+        const errorBody = await initialResponse.json().catch(() => undefined);
+        throw new GraphError(initialResponse.status, errorBody?.error?.message ?? initialResponse.statusText);
+      }
     } catch (error: any) {
       if (error.statusCode === 400) {
         throw new Error(`Invalid request: ${error.message || 'Check your input parameters'}`);
