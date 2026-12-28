@@ -48,6 +48,13 @@ export const clickupListListTasksAi = createAction({
       required: false,
       defaultValue: false,
     }),
+    include_timl: Property.Checkbox({
+      displayName: 'Include Tasks from Other Lists',
+      description:
+        'Include tasks that were added to this list but have another home list.',
+      required: false,
+      defaultValue: false,
+    }),
     order_by: Property.StaticDropdown({
       displayName: 'Order By',
       description:
@@ -64,8 +71,15 @@ export const clickupListListTasksAi = createAction({
     }),
   },
   async run(configValue) {
-    const { list_id, page, reverse, include_closed, subtasks, order_by } =
-      configValue.propsValue;
+    const {
+      list_id,
+      page,
+      reverse,
+      include_closed,
+      subtasks,
+      include_timl,
+      order_by,
+    } = configValue.propsValue;
     const auth = getAccessTokenOrThrow(configValue.auth);
 
     const query: Record<string, unknown> = {
@@ -73,6 +87,7 @@ export const clickupListListTasksAi = createAction({
       reverse,
       include_closed,
       subtasks,
+      include_timl,
       order_by,
     };
 

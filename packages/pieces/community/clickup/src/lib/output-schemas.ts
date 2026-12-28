@@ -780,13 +780,19 @@ export const channelOutputSchema: OutputSchema = {
   ]
 };
 
+export const createChannelInLocationOutputSchema: OutputSchema = {
+  fields: [
+    ...(channelOutputSchema.fields ?? []),
+    { key: 'already_existed', label: 'Already Existed', value: 'already_existed', format: 'boolean' },
+  ],
+};
+
 export const getChannelOutputSchema: OutputSchema = {
   "fields": [
     {
       "key": "data",
-      "label": "Channels",
-      "labelKey": "name",
-      "listItems": [
+      "label": "Channel",
+      "children": [
         {
           "key": "name",
           "label": "Name"
@@ -1179,6 +1185,19 @@ export const getTaskCommentsOutputSchema: OutputSchema = {
         { key: 'resolved', label: 'Resolved', value: 'resolved', format: 'boolean' },
         { key: 'date', label: 'Date', value: 'date' },
         { key: 'user', label: 'User', value: 'user', children: userFields },
+        {
+          key: 'replies',
+          label: 'Replies',
+          value: 'replies',
+          labelKey: 'comment_text',
+          listItems: [
+            { key: 'id', label: 'Reply ID', value: 'id' },
+            { key: 'comment_text', label: 'Reply Text', value: 'comment_text' },
+            { key: 'date', label: 'Date', value: 'date' },
+            { key: 'user', label: 'User', value: 'user', children: userFields },
+          ],
+        },
+        { key: 'replies_error', label: 'Replies Error', value: 'replies_error' },
       ],
     },
   ],
@@ -1442,20 +1461,42 @@ const triggerTeamWebhookFields: OutputSchemaField[] = [
   { key: 'webhook_id', label: 'Webhook ID', value: 'webhook_id' },
 ];
 
+const triggerHistoryItemFields: OutputSchemaField[] = [
+  { key: 'id', label: 'ID', value: 'id' },
+  { key: 'type', label: 'Type', value: 'type', format: 'number' },
+  { key: 'date', label: 'Date', value: 'date' },
+  { key: 'field', label: 'Field', value: 'field' },
+  { key: 'parent_id', label: 'Parent ID', value: 'parent_id' },
+  { key: 'before', label: 'Before', value: 'before' },
+  { key: 'after', label: 'After', value: 'after' },
+  { key: 'user', label: 'User', value: 'user', children: userFields },
+];
+
 const triggerHistoryItemsField: OutputSchemaField = {
   key: 'history_items',
   label: 'History Items',
   value: 'history_items',
   labelKey: 'field',
+  listItems: triggerHistoryItemFields,
+};
+
+const taskEventHistoryItemsField: OutputSchemaField = {
+  key: 'history_items',
+  label: 'History Items',
+  value: 'history_items',
+  labelKey: 'field',
   listItems: [
-    { key: 'id', label: 'ID', value: 'id' },
-    { key: 'type', label: 'Type', value: 'type', format: 'number' },
-    { key: 'date', label: 'Date', value: 'date' },
-    { key: 'field', label: 'Field', value: 'field' },
-    { key: 'parent_id', label: 'Parent ID', value: 'parent_id' },
-    { key: 'before', label: 'Before', value: 'before' },
-    { key: 'after', label: 'After', value: 'after' },
-    { key: 'user', label: 'User', value: 'user', children: userFields },
+    ...triggerHistoryItemFields,
+    {
+      key: 'comment',
+      label: 'Comment',
+      value: 'comment',
+      children: [
+        { key: 'text_content', label: 'Comment Text', value: 'text_content' },
+        { key: 'id', label: 'Comment ID', value: 'id' },
+        { key: 'date', label: 'Date', value: 'date' },
+      ],
+    },
   ],
 };
 
@@ -1464,8 +1505,9 @@ export const taskEventTriggerOutputSchema: OutputSchema = {
     triggerEventField,
     { key: 'task_id', label: 'Task ID', value: 'task_id' },
     ...triggerTeamWebhookFields,
-    triggerHistoryItemsField,
+    taskEventHistoryItemsField,
     { key: 'task', label: 'Task', value: 'task', children: taskFields },
+    { key: 'task_error', label: 'Task Error', value: 'task_error' },
   ],
 };
 
@@ -1524,15 +1566,6 @@ export const keyResultTriggerOutputSchema: OutputSchema = {
   ],
 };
 
-export const automationCreatedTriggerOutputSchema: OutputSchema = {
-  fields: [
-    { key: 'id', label: 'ID', value: 'id' },
-    { key: 'trigger_id', label: 'Trigger ID', value: 'trigger_id' },
-    { key: 'date', label: 'Date', value: 'date', format: 'datetime' },
-    { key: 'payload', label: 'Task', value: 'payload', children: taskFields },
-  ],
-};
-
 export const clickupTriggerOutputSchemas: Record<string, OutputSchema> = {
   task_created: taskEventTriggerOutputSchema,
   task_updated: taskEventTriggerOutputSchema,
@@ -1556,7 +1589,6 @@ export const clickupTriggerOutputSchemas: Record<string, OutputSchema> = {
   space_created: spaceTriggerOutputSchema,
   space_updated: spaceTriggerOutputSchema,
   space_deleted: spaceTriggerOutputSchema,
-  automation_created: automationCreatedTriggerOutputSchema,
   goal_created: goalTriggerOutputSchema,
   goal_updated: goalTriggerOutputSchema,
   goal_deleted: goalTriggerOutputSchema,
