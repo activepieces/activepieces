@@ -160,9 +160,9 @@ describe('new_or_updated_business_object', () => {
 			.mockResolvedValueOnce(resp({ total: 101, data: changedRecords({ start: 0, count: 100 }) }))
 			.mockResolvedValueOnce(resp({ total: 101, data: changedRecords({ start: 100, count: 1 }) }));
 
-		const items = (await newOrUpdatedBusinessObjectTrigger.run(
+		const items = await newOrUpdatedBusinessObjectTrigger.run(
 			triggerContext(CUSTOM_REST_PROPS, makeStore({ lastPoll })),
-		)) as Record<string, unknown>[];
+		);
 
 		expect(items).toHaveLength(101);
 		expect(sendRequest).toHaveBeenCalledTimes(2);
@@ -199,12 +199,11 @@ describe('run_wql_query', () => {
 				resp({ total: 1001, data: wqlRows({ count: 1, createdMoment: '2025-06-01T00:00:00Z' }) }),
 			);
 
-		const items = (await runWqlQueryTrigger.run(
+		const items = await runWqlQueryTrigger.run(
 			triggerContext(propsValue, makeStore({ lastPoll })),
-		)) as Record<string, unknown>[];
+		);
 
-		expect(items).toHaveLength(1);
-		expect(items[0]['createdMoment']).toBe('2025-06-01T00:00:00Z');
+		expect(items).toEqual([expect.objectContaining({ createdMoment: '2025-06-01T00:00:00Z' })]);
 		expect(sendRequest).toHaveBeenCalledTimes(2);
 		expect(sentQuery({ call: 1 })).toMatchObject({ offset: '1000' });
 	});
