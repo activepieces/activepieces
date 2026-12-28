@@ -56,7 +56,7 @@ export function ChatChrome() {
   const railed = full && !phone;
   const conversationId = useActiveConversationId();
   const reduced = useReducedMotion();
-  const [railOpen, setRailOpen] = useState(true);
+  const [railOpen, setRailOpen] = useState(false);
   return (
     <div className={full ? 'flex min-h-0 flex-1' : 'contents'}>
       <AnimatePresence initial={false}>

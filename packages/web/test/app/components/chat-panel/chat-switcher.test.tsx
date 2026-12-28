@@ -756,12 +756,27 @@ describe('Full-page chat header', () => {
     mocks.fullPage = false;
   });
 
-  it('shows the title as plain text, with History and New in the chats column', async () => {
+  it('starts with the chats column hidden, with History and New in the chat header', async () => {
     renderChrome({ fullPage: true });
 
     const title = await screen.findByRole('heading', { name: 'Chat 1' });
     expect(title.closest('button')).toBeNull();
     expect(screen.getByRole('button', { name: 'Chat actions' })).toBeTruthy();
+    expect(screen.queryByRole('complementary', { name: 'Chats' })).toBeNull();
+    expect(
+      screen
+        .getByRole('button', { name: 'Show chats' })
+        .getAttribute('aria-pressed'),
+    ).toBe('false');
+    expect(screen.getByRole('button', { name: 'New chat' })).toBeTruthy();
+  });
+
+  it('moves History and New into the chats column when it is shown', async () => {
+    renderChrome({ fullPage: true });
+    await screen.findByRole('heading', { name: 'Chat 1' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show chats' }));
+
     const column = screen.getByRole('complementary', { name: 'Chats' });
     expect(
       within(column)
@@ -773,30 +788,18 @@ describe('Full-page chat header', () => {
     ]);
   });
 
-  it('moves History and New into the chat header when the column is hidden', async () => {
-    renderChrome({ fullPage: true });
-    await screen.findByRole('heading', { name: 'Chat 1' });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Hide chats' }));
-
-    expect(screen.queryByRole('complementary', { name: 'Chats' })).toBeNull();
-    const show = screen.getByRole('button', { name: 'Show chats' });
-    expect(show.getAttribute('aria-pressed')).toBe('false');
-    expect(screen.getByRole('button', { name: 'New chat' })).toBeTruthy();
-  });
-
   it('toggles the chats column with Shift+Cmd+H instead of opening a menu', async () => {
     renderChrome({ fullPage: true });
     await screen.findByRole('heading', { name: 'Chat 1' });
 
     pressSwitcherShortcut();
-    expect(screen.queryByRole('complementary', { name: 'Chats' })).toBeNull();
-    expect(screen.queryByRole('dialog')).toBeNull();
-
-    pressSwitcherShortcut();
     expect(
       screen.getByRole('complementary', { name: 'Chats' }),
     ).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    pressSwitcherShortcut();
+    expect(screen.queryByRole('complementary', { name: 'Chats' })).toBeNull();
   });
 
   it('renames in place from the … menu', async () => {
