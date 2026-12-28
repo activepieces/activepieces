@@ -42,6 +42,7 @@ import {
   getProjectName,
   projectCollectionUtils,
 } from '@/features/projects/stores/project-collection';
+import { useShellShowsProject } from '@/features/workspace/lib/use-shell-shows-project';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
 import { downloadFile } from '@/lib/dom-utils';
@@ -64,6 +65,7 @@ export function ApTableHeader({
   takeOver,
 }: ApTableHeaderProps) {
   const { embedState } = useEmbedding();
+  const shellShowsProject = useShellShowsProject();
   const [
     selectedRecords,
     setSelectedRecords,
@@ -114,12 +116,16 @@ export function ApTableHeader({
   const titleContent = (
     <Breadcrumb>
       <BreadcrumbList>
-        <BreadcrumbItem>
-          <BreadcrumbLink onClick={onBack} className="cursor-pointer">
-            {getProjectName(project)}
-          </BreadcrumbLink>
-        </BreadcrumbItem>
-        <BreadcrumbSeparator />
+        {!shellShowsProject && (
+          <>
+            <BreadcrumbItem>
+              <BreadcrumbLink onClick={onBack} className="cursor-pointer">
+                {getProjectName(project)}
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+          </>
+        )}
         <BreadcrumbItem>
           <BreadcrumbPage>
             <div

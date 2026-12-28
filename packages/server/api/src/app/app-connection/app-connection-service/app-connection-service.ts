@@ -29,6 +29,7 @@ import { appConnectionHandler } from './app-connection.handler'
 import { mergeConnectionMetadata } from './connection-metadata'
 import { oauth2Handler } from './oauth2'
 import { oauth2Util } from './oauth2/oauth2-util'
+import { sharedRefreshToken } from './oauth2/shared-refresh-token'
 export const appConnectionsRepo = repoFactory(AppConnectionEntity)
 
 export const appConnectionService = (log: FastifyBaseLogger) => ({
@@ -94,6 +95,7 @@ export const appConnectionService = (log: FastifyBaseLogger) => ({
             ...spreadIfDefined('ownerId', ownerId),
             status: status ?? AppConnectionStatus.ACTIVE,
             value: encryptedConnectionValue,
+            refreshTokenHashes: await sharedRefreshToken.hashes(validatedConnectionValue),
             externalId,
             pieceName,
             type,
