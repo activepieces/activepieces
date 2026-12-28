@@ -14,7 +14,7 @@ export const xeroCreateBankTransaction = createAction({
   name: 'xero_create_bank_transaction',
   classification: 'WRITE',
   displayName: 'Create Bank Transaction',
-  description: 'Creates a new Spend/Receive Money bank transaction.',
+  description: 'Records a spend or receive money transaction.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -27,10 +27,11 @@ export const xeroCreateBankTransaction = createAction({
     type: Property.StaticDropdown({
       displayName: 'Type',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { label: 'Spend Money (SPEND)', value: 'SPEND' },
-          { label: 'Receive Money (RECEIVE)', value: 'RECEIVE' },
+          { label: 'Spend', value: 'SPEND', description: 'Money out', icon: 'send' },
+          { label: 'Receive', value: 'RECEIVE', description: 'Money in', icon: 'inbox' },
         ],
       },
       defaultValue: 'SPEND',
@@ -39,7 +40,7 @@ export const xeroCreateBankTransaction = createAction({
     bank_account_id: props.bank_account_id(true),
     line_item: Property.Object({
       displayName: 'Line Item',
-      description: 'At minimum, provide a Description, UnitAmount, and AccountCode.',
+      description: 'Key/value pairs: Description, Quantity, UnitAmount, AccountCode.',
       required: true,
       defaultValue: {
         Description: 'Goods/Services',
@@ -49,32 +50,52 @@ export const xeroCreateBankTransaction = createAction({
     }),
     date: Property.ShortText({
       displayName: 'Date',
-      description: 'Date the transaction occurred (YYYY-MM-DD). Optional.',
+      description: 'Transaction date, YYYY-MM-DD.',
+      placeholder: '2026-01-31',
+      width: 'half',
       required: false,
     }),
     reference: Property.ShortText({
       displayName: 'Reference',
       description: 'Reference for the transaction.',
+      width: 'half',
       required: false,
     }),
     line_amount_types: Property.StaticDropdown({
       displayName: 'Line Amount Types',
+      description: 'Whether unit amounts include tax.',
       required: false,
       options: {
         options: [
-          { label: 'Exclusive', value: 'Exclusive' },
-          { label: 'Inclusive', value: 'Inclusive' },
-          { label: 'NoTax', value: 'NoTax' },
+          { label: 'Tax Exclusive', value: 'Exclusive' },
+          { label: 'Tax Inclusive', value: 'Inclusive' },
+          { label: 'No Tax', value: 'NoTax' },
         ],
       },
     }),
     is_reconciled: Property.Checkbox({
-      displayName: 'Is Reconciled',
-      description: 'Mark the transaction as reconciled.',
+      displayName: 'Reconciled',
+      description: 'Marks the transaction as reconciled.',
       required: false,
       defaultValue: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'transaction',
+      display: 'section',
+      label: 'Transaction',
+      icon: 'file',
+      props: ['tenant_id', 'type', 'bank_account_id', 'contact_id', 'date', 'reference'],
+    },
+    {
+      key: 'line',
+      display: 'section',
+      label: 'Line Item',
+      icon: 'tag',
+      props: ['line_item', 'line_amount_types', 'is_reconciled'],
+    },
+  ],
   async run(context) {
     const {
       tenant_id,

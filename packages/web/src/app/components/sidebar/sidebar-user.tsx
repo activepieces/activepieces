@@ -3,7 +3,6 @@ import { PlatformRole } from '@activepieces/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { t } from 'i18next';
 import { ChevronsUpDown, LogOut, UserCogIcon } from 'lucide-react';
-import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
@@ -29,18 +28,16 @@ import { userHooks } from '@/hooks/user-hooks';
 import { authenticationSession } from '@/lib/authentication-session';
 import { cn } from '@/lib/utils';
 
-import { AccountSettingsDialog } from '../account-settings';
 import { HelpAndFeedback } from '../help-and-feedback';
 
 import { sidebarStyles } from './sidebar-styles';
 
 export function SidebarUser() {
-  const [accountSettingsOpen, setAccountSettingsOpen] = useState(false);
   const { embedState } = useEmbedding();
   const { data: user } = userHooks.useCurrentUser();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const { state, isMobile } = useSidebar();
+  const { state, isMobile, setOpenMobile } = useSidebar();
   const isCollapsed = state === 'collapsed' && !isMobile;
 
   if (!user || embedState.isEmbedded) {
@@ -55,12 +52,18 @@ export function SidebarUser() {
     navigate('/sign-in');
   };
 
+  const openAccountSettings = () => {
+    setOpenMobile(false);
+    navigate('/account-settings');
+  };
+
   return (
     <SidebarMenu>
       <SidebarMenuItem>
         <DropdownMenu modal>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
+              data-testid="sidebar-user-menu"
               size="lg"
               tooltip={fullName}
               className="h-10 p-1 pr-2 data-[state=open]:bg-gray-4"
@@ -136,7 +139,7 @@ export function SidebarUser() {
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
-              <DropdownMenuItem onClick={() => setAccountSettingsOpen(true)}>
+              <DropdownMenuItem onClick={openAccountSettings}>
                 <UserCogIcon className="size-4" />
                 {t('Account Settings')}
               </DropdownMenuItem>
@@ -150,11 +153,6 @@ export function SidebarUser() {
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarMenuItem>
-
-      <AccountSettingsDialog
-        open={accountSettingsOpen}
-        onClose={() => setAccountSettingsOpen(false)}
-      />
     </SidebarMenu>
   );
 }

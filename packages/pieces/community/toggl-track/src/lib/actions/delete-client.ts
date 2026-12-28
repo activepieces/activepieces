@@ -20,6 +20,15 @@ export const deleteClient = createAction({
     workspace_id: togglCommon.workspace_id,
     client_id: togglCommon.required_client_id,
   },
+  propertyGroups: [
+    {
+      key: 'client',
+      display: 'section',
+      label: 'Client to delete',
+      icon: 'trash',
+      props: ['workspace_id', 'client_id'],
+    },
+  ],
   outputSchema: togglOutputSchemas.deleted,
   async run(context) {
     const workspaceId = togglApi.requireId({

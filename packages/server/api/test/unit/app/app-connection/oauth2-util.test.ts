@@ -162,4 +162,50 @@ describe('oauth2Util.buildAuthorizationUrl', () => {
         const url = new URL(result.authorizationUrl)
         expect(url.searchParams.has('scope')).toBe(false)
     })
+
+    it('omits scope from the authorize url when the optional scope prop is only whitespace', async () => {
+        mockGetOrThrow.mockResolvedValue({
+            auth: {
+                type: PropertyType.OAUTH2,
+                authUrl: 'https://as.example.com/authorize',
+                tokenUrl: 'https://as.example.com/token',
+                scope: ['{scopes}'],
+                props: {
+                    scopes: { required: false, displayName: 'Scopes' },
+                },
+            },
+        })
+        mockResolveString.mockResolvedValue('client-id')
+
+        const result = await util.buildAuthorizationUrl({
+            platformId: 'platform',
+            pieceName: 'piece',
+            clientId: 'client-id',
+            redirectUrl: 'https://redirect',
+            props: { scopes: '   ' },
+        } as never)
+
+        const url = new URL(result.authorizationUrl)
+        expect(url.searchParams.has('scope')).toBe(false)
+    })
+})
+
+describe('oauth2Util.removeRefreshTokenAndClientSecret', () => {
+    it('redacts the bot and the user refresh token and keeps the access tokens', () => {
+        const connection = {
+            value: {
+                type: 'CLOUD_OAUTH2',
+                access_token: 'bot',
+                refresh_token: 'bot-refresh',
+                data: { team: { id: 'T1' }, authed_user: { access_token: 'user', refresh_token: 'user-refresh' } },
+            },
+        } as never
+
+        expect(util.removeRefreshTokenAndClientSecret(connection).value).toEqual({
+            type: 'CLOUD_OAUTH2',
+            access_token: 'bot',
+            refresh_token: '(REDACTED)',
+            data: { team: { id: 'T1' }, authed_user: { access_token: 'user', refresh_token: '(REDACTED)' } },
+        })
+    })
 })

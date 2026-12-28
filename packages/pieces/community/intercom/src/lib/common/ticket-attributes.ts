@@ -28,7 +28,7 @@ export function toTicketAttributes({
 	const byName = new Map(attributes.map((attribute) => [attribute.name, attribute]));
 	return Object.fromEntries(
 		Object.entries(values)
-			.filter(([, value]) => value !== undefined)
+			.filter(([, value]) => value !== undefined && value !== '')
 			.map(([name, value]) => [
 				name,
 				convertValue({ name, value, dataType: byName.get(name)?.data_type }),

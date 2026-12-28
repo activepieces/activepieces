@@ -1,4 +1,5 @@
 {
+  "Connection": "Koppeling",
   "Subdomain": "Subdomein",
   "API Key": "API Sleutel",
   "Your ClickFunnels subdomain (e.g., if your URL is https://mycompany.myclickfunnels.com, enter \"mycompany\").": "Uw ClickFunnels subdomein (bijv. als uw URL https://mijnbedrijf.myclickfunnels.com, vul dan \"mijnbedrijf\" in.",
@@ -41,8 +42,8 @@
   "Body Type": "Type lichaam",
   "Body": "Lichaam",
   "Response is Binary": "Antwoord is binair?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Retourfout als uitvoer",
+  "Timeout": "Time-out",
   "Follow redirects": "Volg omleidingen",
   "The name or title of the opportunity.": "De naam of titel van de mogelijkheid.",
   "Select the team": "Selecteer het team",

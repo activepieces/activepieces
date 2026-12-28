@@ -1,5 +1,6 @@
 {
   "WaitWhile is an appointment scheduling and queue management platform.": "WaitWhile is an appointment scheduling and queue management platform.",
+  "API Key": "API Key",
   "\nTo get your Waitwhile API Key:\n\n1. Go to the [Integrations Settings](https://v2.waitwhile.com/account/integrations) page in your Waitwhile account\n2. Create a new API Key (or use an existing one)\n3. Copy the API Key and paste it here\n ": "\nTo get your Waitwhile API Key:\n\n1. Go to the [Integrations Settings](https://v2.waitwhile.com/account/integrations) page in your Waitwhile account\n2. Create a new API Key (or use an existing one)\n3. Copy the API Key and paste it here\n ",
   "Create a customer": "Create a customer",
   "Create or Update a Visit": "Create or Update a Visit",

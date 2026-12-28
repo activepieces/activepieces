@@ -10,7 +10,7 @@ export const xeroGetProfitAndLoss = createAction({
   name: 'xero_get_profit_and_loss',
   classification: 'READ',
   displayName: 'Get Profit and Loss',
-  description: 'Runs the Profit and Loss report for a date range, with optional comparison periods.',
+  description: 'Runs the Profit and Loss for a date range, with optional comparisons.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -18,25 +18,35 @@ export const xeroGetProfitAndLoss = createAction({
     idempotent: true,
   },
   outputSchema: xeroOutputSchemas.report,
+  propertyGroups: [
+    {
+      key: 'period',
+      display: 'section',
+      label: 'Period',
+      icon: 'calendar',
+      props: ['tenant_id', 'from_date', 'to_date', 'timeframe', 'periods'],
+    },
+  ],
   props: {
     tenant_id: props.tenant_id,
-    from_date: Property.ShortText({ displayName: 'From Date (YYYY-MM-DD)', required: false }),
-    to_date: Property.ShortText({ displayName: 'To Date (YYYY-MM-DD)', required: false }),
+    from_date: Property.ShortText({ displayName: 'Date From', description: 'Format YYYY-MM-DD.', placeholder: '2026-01-31', required: false, width: 'half' }),
+    to_date: Property.ShortText({ displayName: 'Date To', description: 'Format YYYY-MM-DD.', placeholder: '2026-01-31', required: false, width: 'half' }),
     timeframe: Property.StaticDropdown({
       displayName: 'Period Length',
       description: 'Length of each comparison period.',
       required: false,
+      width: 'half',
       options: { options: [{ label: 'Month', value: 'MONTH' }, { label: 'Quarter', value: 'QUARTER' }, { label: 'Year', value: 'YEAR' }] },
     }),
-    periods: Property.Number({ displayName: 'Comparison Periods', description: 'Number of earlier periods to compare with, 1 to 11.', required: false }),
-    standard_layout: Property.Checkbox({ displayName: 'Standard Layout', description: 'Ignore custom report layouts.', required: false }),
-    payments_only: Property.Checkbox({ displayName: 'Cash Basis (Payments Only)', required: false }),
+    periods: Property.Number({ displayName: 'Comparison Periods', description: 'Earlier periods to compare with, 1 to 11.', required: false, width: 'half' }),
+    standard_layout: Property.Checkbox({ displayName: 'Standard Layout', description: 'Ignores custom report layouts.', required: false, advanced: true }),
+    payments_only: Property.Checkbox({ displayName: 'Cash Basis', description: 'Counts only paid transactions.', required: false, advanced: true }),
   },
   async run(context) {
     const values = context.propsValue;
     const params = {
-      fromDate: xeroInput.parseDateInput({ value: values.from_date, field: 'From Date' }),
-      toDate: xeroInput.parseDateInput({ value: values.to_date, field: 'To Date' }),
+      fromDate: xeroInput.parseDateInput({ value: values.from_date, field: 'Date From' }),
+      toDate: xeroInput.parseDateInput({ value: values.to_date, field: 'Date To' }),
       periods: xeroReports.periodsParam({ value: values.periods }),
       timeframe: values.timeframe,
       standardLayout: values.standard_layout,

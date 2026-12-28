@@ -1,6 +1,6 @@
 import { AiProviderCredentials, AIProviderName, isNil, observedProviderFetch, ProviderOutcomeReporter } from '@activepieces/core-utils'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
-import { defaultSettingsMiddleware, ImageModel, LanguageModel, LanguageModelMiddleware, wrapLanguageModel } from 'ai'
+import { defaultSettingsMiddleware, EmbeddingModel, ImageModel, LanguageModel, LanguageModelMiddleware, wrapLanguageModel } from 'ai'
 
 function createLitellmLanguageModel({ credentials, modelId, onOutcome, extraHeaders }: LitellmModelParams): LanguageModel {
     const chat = litellmClient({ credentials, onOutcome, extraHeaders }).chatModel(modelId)
@@ -19,6 +19,10 @@ function createLitellmLanguageModel({ credentials, modelId, onOutcome, extraHead
 
 function createLitellmImageModel({ credentials, modelId, onOutcome, extraHeaders }: LitellmModelParams): ImageModel {
     return litellmClient({ credentials, onOutcome, extraHeaders }).imageModel(modelId)
+}
+
+function createLitellmEmbeddingModel({ credentials, modelId, onOutcome, extraHeaders }: LitellmModelParams): EmbeddingModel {
+    return litellmClient({ credentials, onOutcome, extraHeaders }).embeddingModel(modelId)
 }
 
 function litellmClient({ credentials, onOutcome, extraHeaders }: Omit<LitellmModelParams, 'modelId'>): ReturnType<typeof createOpenAICompatible> {
@@ -54,7 +58,7 @@ const withoutTemperature: LanguageModelMiddleware = {
     transformParams: async ({ params }) => ({ ...params, temperature: undefined }),
 }
 
-export const litellm = { createLanguageModel: createLitellmLanguageModel, createImageModel: createLitellmImageModel }
+export const litellm = { createLanguageModel: createLitellmLanguageModel, createImageModel: createLitellmImageModel, createEmbeddingModel: createLitellmEmbeddingModel }
 
 export const litellmAuth = { buildHeaders }
 

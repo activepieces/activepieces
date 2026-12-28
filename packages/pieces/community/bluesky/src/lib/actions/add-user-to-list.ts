@@ -20,7 +20,7 @@ export const addUserToList = createAction({
   },
   props: {
     list: blueskyProps.listInputProperty(),
-    actor: blueskyProps.actorProperty({ description: 'Handle (alice.bsky.social), DID or profile link of the account to add.' }),
+    actor: blueskyProps.actorProperty({ description: 'Handle, DID or profile link of the account to add.' }),
   },
   async run({ auth, propsValue }) {
     blueskyRefs.parseListInput(propsValue.list);

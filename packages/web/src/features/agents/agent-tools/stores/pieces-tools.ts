@@ -49,6 +49,26 @@ interface PiecesToolDialogsState {
   resetDialogState: () => void;
 }
 
+function pruneRemovedFields({
+  predefinedInputs,
+  actionProps,
+}: {
+  predefinedInputs?: PredefinedInputsStructure;
+  actionProps: object;
+}): PredefinedInputsStructure | undefined {
+  if (isNil(predefinedInputs)) {
+    return undefined;
+  }
+  return {
+    ...predefinedInputs,
+    fields: Object.fromEntries(
+      Object.entries(predefinedInputs.fields).filter(([key]) =>
+        Object.hasOwn(actionProps, key),
+      ),
+    ),
+  };
+}
+
 const initialState = {
   showAddPieceDialog: false,
   selectedPage: 'pieces-list' as SelectedDialogPage,
@@ -127,20 +147,12 @@ export const usePieceToolsDialogStore = create<PiecesToolDialogsState>(
         selectedAction,
         selectedPiece,
         predefinedInputs,
-        editingPieceTool,
         isPieceAuthSet,
       } = get();
 
       if (!selectedAction || !selectedPiece || !isPieceAuthSet()) {
         return null;
       }
-
-      const editingSameAction =
-        editingPieceTool?.pieceMetadata.pieceName === selectedPiece.pieceName &&
-        editingPieceTool.pieceMetadata.actionName === selectedAction.name;
-      const savedVersion = editingSameAction
-        ? editingPieceTool?.pieceMetadata.pieceVersion
-        : undefined;
 
       return {
         type: AgentToolType.PIECE,
@@ -149,10 +161,13 @@ export const usePieceToolsDialogStore = create<PiecesToolDialogsState>(
           selectedAction.name,
         ),
         pieceMetadata: {
-          pieceVersion: savedVersion ?? selectedPiece.pieceVersion,
+          pieceVersion: selectedPiece.pieceVersion,
           pieceName: selectedPiece.pieceName,
           actionName: selectedAction.name,
-          predefinedInput: predefinedInputs || undefined,
+          predefinedInput: pruneRemovedFields({
+            predefinedInputs,
+            actionProps: selectedAction.props,
+          }),
         },
       };
     },
@@ -172,3 +187,5 @@ export const usePieceToolsDialogStore = create<PiecesToolDialogsState>(
     },
   }),
 );
+
+export const piecesToolsUtils = { pruneRemovedFields };

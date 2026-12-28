@@ -62,6 +62,7 @@ const StepSettingsContainer = () => {
     run,
     stepDataPanelView,
     isStepDataPanelOpen,
+    clearVersionChangeMarks,
   ] = useBuilderStateContext((state) => [
     state.readonly,
     state.exitStepSettings,
@@ -73,6 +74,7 @@ const StepSettingsContainer = () => {
     state.run,
     state.stepDataPanelView,
     state.isStepDataPanelOpen,
+    state.clearVersionChangeMarks,
   ]);
 
   const { stepMetadata } = stepsHooks.useStepMetadata({
@@ -119,6 +121,12 @@ const StepSettingsContainer = () => {
       ) {
         return result;
       }
+      clearVersionChangeMarks(
+        getChangedInputNames({
+          newStep: cleanedNewValues,
+          oldStep: cleanedCurrentValues,
+        }),
+      );
       //We need to copy the object because the form is using the same object reference
       currentValuesRef.current = JSON.parse(JSON.stringify(cleanedNewValues));
       if (cleanedNewValues.type === FlowTriggerType.PIECE) {
@@ -494,3 +502,29 @@ const isPieceMetadata = (
 ): metadata is PieceStepMetadata =>
   metadata?.type === FlowActionType.PIECE ||
   metadata?.type === FlowTriggerType.PIECE;
+
+function getChangedInputNames({
+  newStep,
+  oldStep,
+}: {
+  newStep: FlowAction | FlowTrigger;
+  oldStep: FlowAction | FlowTrigger;
+}): string[] {
+  const newInput = getPieceInput(newStep);
+  const oldInput = getPieceInput(oldStep);
+  return Object.keys({ ...oldInput, ...newInput }).filter(
+    (name) => !deepEqual(newInput[name], oldInput[name]),
+  );
+}
+
+function getPieceInput(
+  step: FlowAction | FlowTrigger,
+): Record<string, unknown> {
+  if (
+    step.type === FlowActionType.PIECE ||
+    step.type === FlowTriggerType.PIECE
+  ) {
+    return step.settings.input;
+  }
+  return {};
+}

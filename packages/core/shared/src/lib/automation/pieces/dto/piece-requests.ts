@@ -111,9 +111,29 @@ export const AddPieceRequestBody = z.union([
         packageType: z.literal(PackageType.REGISTRY),
         scope: z.literal(PieceScope.PLATFORM),
         pieceName: z.string().min(1),
-        pieceVersion: ExactVersionType,
+        pieceVersion: ExactVersionType.optional().describe('Exact version to install. Defaults to the latest version on npm.'),
     }).describe('NPM Piece'),
 ])
 
 export type AddPieceRequestBody = z.infer<typeof AddPieceRequestBody>
 
+
+export const GetPieceUsageRequestParams = z.object({
+    pieceName: z.string(),
+})
+export type GetPieceUsageRequestParams = z.infer<typeof GetPieceUsageRequestParams>
+
+export const PieceUsageFlow = z.object({
+    id: z.string(),
+    displayName: z.string(),
+    projectId: z.string(),
+    projectName: z.string(),
+    published: z.boolean(),
+    actionNames: z.array(z.string()),
+})
+export type PieceUsageFlow = z.infer<typeof PieceUsageFlow>
+
+export const GetPieceUsageResponse = z.object({
+    flows: z.array(PieceUsageFlow),
+})
+export type GetPieceUsageResponse = z.infer<typeof GetPieceUsageResponse>

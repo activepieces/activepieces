@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { PropertyType } from '@activepieces/pieces-framework';
 import { createSubscriptionAction } from '../src/lib/actions/create-subscription.action';
 import { updateSubscriptionAction } from '../src/lib/actions/update-subscription.action';
 import { deleteSubscriptionAction } from '../src/lib/actions/delete-subscription.action';
@@ -33,7 +34,7 @@ describe('human actions keep their names and props, and are human-only', () => {
     };
     const actions = beehiiv.actions();
     for (const [name, props] of Object.entries(expected)) {
-      expect(Object.keys(actions[name].props)).toEqual(props);
+      expect(Object.entries(actions[name].props).filter(([, prop]) => prop.type !== PropertyType.MARKDOWN).map(([key]) => key)).toEqual(props);
       expect(actions[name].audience).toBe(BOTH_AUDIENCE.includes(name) ? 'both' : 'human');
       expect(actions[name].outputSchema).toBeDefined();
     }

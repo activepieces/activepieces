@@ -9,8 +9,8 @@ export const getProjectAction = createAction({
 	name: 'get_project',
 	outputSchema: getProjectOutputSchema,
 	classification: 'READ',
-	displayName: 'Get Task List',
-	description: 'Retrieves the details of a specific task list by ID.',
+	displayName: 'Get List',
+	description: 'Gets the name, color and view settings of a list.',
 	audience: 'human',
 	aiMetadata: {
 		description:
@@ -20,7 +20,8 @@ export const getProjectAction = createAction({
 	props: {
 		projectId: Property.ShortText({
 			displayName: 'List ID',
-			description: 'Select the list to retrieve details for.',
+			description: 'Open the list on ticktick.com; the ID follows #p/ in the URL.',
+			placeholder: 'e.g. 6226ff9877acee87727f6bca',
 			required: true,
 		}),
 	},

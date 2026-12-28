@@ -1,0 +1,21 @@
+{
+  "Calculate Average": "Calculate Average",
+  "Calculate Sum": "Calculate Sum",
+  "Count Uniques": "Count Uniques",
+  "Find Min and Max": "Find Min and Max",
+  "Calculates the average of a list of numbers.": "計算數字清單的平均值。",
+  "Adds up a list of numbers.": "將數字清單加總。",
+  "Counts the distinct entries in a list, optionally by chosen fields.": "計算清單中不重複的項目數，並可選擇依指定欄位計算。",
+  "Finds the smallest and largest numbers in a list.": "找出清單中的最小值與最大值。",
+  "Markdown": "Markdown",
+  "Values": "值",
+  "Fields": "Fields",
+  "To use a list from an earlier step, click **ƒ** next to Values and pick it.": "若要使用前一步驟的清單，請點選 Values 旁的 **ƒ**，然後選取它。",
+  "The numbers to average. Text like \"12.5\" is read as a number.": "用於平均的數字。像「12.5」這樣的文字會被視為數字。",
+  "The numbers to add up. Text like \"12.5\" is read as a number.": "要加總的數字。像「12.5」這樣的文字會被視為數字。",
+  "The entries to count. Repeated entries are counted once.": "要計數的項目。重複的項目只會計算一次。",
+  "Counting a list of objects? Add field names below to compare only those fields. Leave empty to compare whole entries.": "要計算物件清單的數量嗎？請在下方新增欄位名稱，只比較那些欄位。留空則比較整個項目。",
+  "Entries with none of these fields are counted as one.": "沒有這些欄位的項目會計為一個。",
+  "The numbers to compare. Text like \"12.5\" is read as a number.": "要比較的數字。像「12.5」這樣的文字會被視為數字。",
+  "Data Summarizer": "資料摘要器"
+}

@@ -1,5 +1,6 @@
 {
   "Product feedback management platform. Collect, organize, and prioritize feature requests from your users.": "製品フィードバック管理プラットフォーム。ユーザからの機能要求を収集、整理、優先順位付けします。",
+  "API Key": "API キー",
   "Your Canny secret API key. Find it at Settings → API in your Canny admin dashboard.": "Canny 秘密の API キー。Canny 管理ダッシュボードの format@@0 → format@@1 で確認できます。",
   "Create Post": "投稿を作成",
   "Retrieve Post": "投稿の取得",

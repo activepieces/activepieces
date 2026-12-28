@@ -28,15 +28,21 @@ export const convertPdfToStructuredFormat = createAction({
 	},
 	auth: pdfCoAuth,
 	outputSchema: pdfCoOutputSchemas.rawResult,
+	propertyGroups: [
+		{ key: 'source', display: 'section', label: 'Source', icon: 'file', props: ['url', 'pages'] },
+		{ key: 'output', display: 'section', label: 'Output', icon: 'code', props: ['outputFormat', 'lang'] },
+	],
 	props: {
 		url: Property.ShortText({
 			displayName: 'Source PDF URL',
-			description: 'URL of the PDF file to convert.',
+			description: 'Public link to the PDF.',
+			placeholder: 'https://example.com/file.pdf',
 			required: true,
 		}),
+		pages: pdfCoProps.pages({ base: 0 }),
 		outputFormat: Property.StaticDropdown({
 			displayName: 'Output Format',
-			description: 'Select the desired structured output format.',
+			description: 'Format of the result file.',
 			required: true,
 			options: {
 				disabled: false,
@@ -50,20 +56,17 @@ export const convertPdfToStructuredFormat = createAction({
 				],
 			},
 		}),
-		pages: Property.ShortText({
-			displayName: 'Pages',
-			description: 'Comma-separated page indexes or ranges (first page is 0), e.g. "0,2,5-10". Leave empty for all pages.',
-			required: false,
-		}),
 		lang: Property.ShortText({
 			displayName: 'OCR Language',
-			description: 'Language for OCR if processing scanned documents (e.g., "eng", "deu", "eng+deu"). See PDF.co docs for list.',
+			description: 'For scanned PDFs. Language codes; join with + for several.',
+			placeholder: 'eng',
 			required: false,
 		}),
 		profiles: Property.Json({
 			displayName: 'Profiles',
-			description: 'JSON object for additional configurations.',
+			description: 'Extra PDF.co options as JSON.',
 			required: false,
+			advanced: true,
 		}),
 		...commonProps,
 		saveOutputFile: pdfCoProps.saveOutputFile({ defaultValue: PDF_CO_DEFAULTS.saveOutputFileOnExistingActions }),

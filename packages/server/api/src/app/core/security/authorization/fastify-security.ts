@@ -1,6 +1,6 @@
 import { Permission } from '@activepieces/core-utils'
 import { PrincipalType } from '@activepieces/shared'
-import { AuthorizationType, NoneAuthorization, PlatformAuthorization, ProjectAuthorization, ProjectResource, PublicRoute, RouteKind, UnscopedAuthorization } from './common'
+import { AuthorizationType, NoneAuthorization, PlatformAuthorization, ProjectAuthorization, ProjectQueryResource, ProjectResource, PublicRoute, RouteKind, UnscopedAuthorization } from './common'
 
 type FastifySecurityAuthorization =
     | PlatformAuthorization
@@ -141,6 +141,19 @@ export const securityAccess = {
         } as const
     },
     
+    projectOrAllReadable: (allowedPrincipals: readonly (PrincipalType.USER | PrincipalType.SERVICE | PrincipalType.ENGINE)[], permission: Permission, projectResource: ProjectQueryResource) => {
+        return {
+            kind: RouteKind.AUTHENTICATED,
+            authorization: {
+                type: AuthorizationType.PROJECT,
+                allowedPrincipals,
+                permission,
+                projectResource,
+                projectIdOptional: true,
+            },
+        } as const
+    },
+
     /**
      * Creates a security configuration for unscoped routes that do not require platformId or projectId.
      *

@@ -10,7 +10,7 @@ export const findMeetingByIdAction = createAction({
   name: 'find-meeting-by-id',
   classification: 'READ',
   displayName: 'Find Meeting by ID',
-  description: 'Finds a specific meeting by ID.',
+  description: "Gets one meeting's details, summary and transcript link.",
   audience: 'human',
   aiMetadata: {
     description:
@@ -21,7 +21,7 @@ export const findMeetingByIdAction = createAction({
   props: {
     meetingId: Property.ShortText({
       displayName: 'Meeting ID',
-      description: 'The ID of the meeting to retrieve.',
+      description: 'Map it from an earlier step, such as Search Meetings.',
       required: true,
     }),
   },

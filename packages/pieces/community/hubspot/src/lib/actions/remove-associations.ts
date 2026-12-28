@@ -86,13 +86,18 @@ export const removeAssociationsAction = createAction({
             }
         }
 
+        const associationTypeId = Number(associationType);
+        if (associationType === undefined || associationType === null || String(associationType).trim() === '' || !Number.isInteger(associationTypeId)) {
+            throw new Error(`Association Type must be a numeric HubSpot association type ID. Provided: ${JSON.stringify(associationType)}`);
+        }
+
         // find the association category
         const associationLabels = await client.crm.associations.v4.schema.definitionsApi.getAll(
             fromObjectType as string,
             toObjectType as string,
         );
         const association = associationLabels.results.find(
-            (associationLabel) => associationLabel.typeId === associationType,
+            (associationLabel) => associationLabel.typeId === associationTypeId,
         );
         if (!association) {
             throw new Error(
@@ -123,7 +128,7 @@ export const removeAssociationsAction = createAction({
                                 {
                                     associationCategory:
                                         associationCategory as unknown as AssociationSpecAssociationCategoryEnum,
-                                    associationTypeId: associationType,
+                                    associationTypeId,
                                 },
                             ],
                         };

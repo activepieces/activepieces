@@ -58,7 +58,7 @@ Authentication uses Basic Auth where:
       description: 'Your Application ID',
       required: true,
     }),
-    password: Property.ShortText({
+    password: PieceAuth.SecretText({
       displayName: 'Secret Key',
       description: 'Your Secret Key',
       required: true,

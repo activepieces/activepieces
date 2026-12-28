@@ -21,15 +21,17 @@ export const newPublishedPost = createTrigger({
       displayName: 'Trigger On',
       required: true,
       defaultValue: 'PUBLISHED',
+      display: 'cards',
       options: {
         options: [
-          { label: 'Published', value: 'PUBLISHED' },
-          { label: 'Failed to publish', value: 'FAILED' },
+          { label: 'Published', value: 'PUBLISHED', description: 'Went live' },
+          { label: 'Failed', value: 'FAILED', description: 'Did not post' },
         ],
       },
     }),
-    collection: nuelinkProps.collection({ required: false, description: 'Only fire for posts from this collection. Leave empty for all collections.' }),
+    collection: nuelinkProps.collection({ required: false, description: 'Only posts from this collection. Empty: every collection.' }),
   },
+  propertyGroups: [{ key: 'watch', display: 'section', label: 'Posts to watch', icon: 'filter', props: ['brand', 'collection', 'status'] }],
   sampleData: {
     id: 120045,
     postId: 8801,

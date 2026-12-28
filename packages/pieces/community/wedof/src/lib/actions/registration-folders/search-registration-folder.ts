@@ -17,8 +17,7 @@ export const searchRegistrationFolder = createAction({
   name: 'listRegistrationFolders',
   classification: 'SEARCH',
   displayName: 'Rechercher un ou plusieurs dossiers de formation',
-  description:
-    'Liste les dossiers de formation en fonction des critères sélectionnés',
+  description: 'Liste les dossiers de formation qui correspondent aux critères choisis.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -28,14 +27,13 @@ export const searchRegistrationFolder = createAction({
   props: {
     query: Property.ShortText({
       displayName: 'Recherche',
-      description: 'Nom, prénom, N° de dossier, N° de certification etc..',
+      description: 'Nom, prénom, n° de dossier ou de certification.',
       required: false,
     }),
     period: wedofCommon.period,
     periodForm: Property.DynamicProperties( {
       auth: wedofAuth,
-      description: '',
-      displayName: 'ez',
+      displayName: 'Dates de la période',
       required: true,
       refreshers: ['period'],
       props: async ({ period }) => {
@@ -43,13 +41,11 @@ export const searchRegistrationFolder = createAction({
         const props: DynamicPropsValue = {};
         if (_period === 'custom') {
           props['since'] = Property.DateTime({
-            displayName: '(Période) Entre le',
-            description: 'Date au format YYYY-MM-DD',
+            displayName: 'Date de début',
             required: true,
           });
           props['until'] = Property.DateTime({
-            displayName: "(Période) et jusqu'au",
-            description: 'Date au format YYYY-MM-DD',
+            displayName: 'Date de fin',
             required: true,
           });
         } else if (
@@ -67,34 +63,40 @@ export const searchRegistrationFolder = createAction({
     type: wedofCommon.type,
     state: wedofCommon.state,
     billingState: wedofCommon.billingState,
-    controlState: wedofCommon.controlState,
-    certificationFolderState: wedofCommon.certificationFolderState,
+    controlState: { ...wedofCommon.controlState, advanced: true },
+    certificationFolderState: {
+      ...wedofCommon.certificationFolderState,
+      advanced: true,
+    },
     proposalCode: Property.ShortText({
-      displayName: 'Code de proposition commercial',
-      description: 'Code de la proposition commercial Wedof associé',
+      displayName: 'Code de proposition commerciale',
+      description: 'Code de la proposition commerciale Wedof associée.',
       required: false,
+      advanced: true,
     }),
     siret: Property.ShortText({
-      displayName: 'Siret',
-      description:
-        "Permet de n'obtenir que les dossiers appartenant à l'organisme de siret considéré - par défaut l'organisme de l'utilisateur courant",
+      displayName: "SIRET de l'organisme",
+      description: 'Vide : votre organisme.',
       required: false,
+      advanced: true,
     }),
     certifInfo: Property.ShortText({
-      displayName: 'Certification',
-      description: 'Filtrer par certification',
+      displayName: 'N° certifInfo',
+      description: 'Ne garde que les dossiers de cette certification.',
       required: false,
+      advanced: true,
     }),
     columnId: Property.ShortText({
       displayName: 'ID de colonne',
-      description: 'Identifiant pour affichage personnalisé',
+      description: "Identifiant d'une colonne d'affichage personnalisée.",
       required: false,
+      advanced: true,
     }),
     completionRate: Property.StaticDropdown({
-      displayName: 'Taux d’assiduité',
-      description:
-        "Permet de n'obtenir que les dossiers dont le taux d'assiduité choisi",
+      displayName: "Taux d'assiduité",
+      description: "Ne garde que les dossiers dans cette tranche d'assiduité.",
       required: false,
+      advanced: true,
       options: {
         options: [
           { label: '0%', value: '0' },
@@ -108,11 +110,13 @@ export const searchRegistrationFolder = createAction({
     daysSinceLastUpdatedCompletionRate: Property.ShortText({
       displayName: "Jours sans mise à jour d'assiduité",
       description:
-        "Permet de n'obtenir que les dossiers pour lesquels le taux d'avancement n'a pas été mis à jour depuis plus de X jours",
+        "Assiduité inchangée depuis au moins ce nombre de jours.",
       required: false,
+      advanced: true,
     }),
     format: Property.StaticDropdown({
       displayName: 'Format de sortie',
+      description: 'JSON par défaut. CSV renvoie le fichier en texte brut.',
       required: false,
       defaultValue: 'json',
       options: {
@@ -124,9 +128,9 @@ export const searchRegistrationFolder = createAction({
     }),
     messageState: Property.StaticDropdown({
       displayName: 'État du message',
-      description:
-        "Permet de n'obtenir que les dossiers liés à l'état d'envoi d'un message considéré - par défaut tous les dossiers sont retournés",
+      description: "Ne garde que les dossiers dont le message est dans cet état d'envoi.",
       required: false,
+      advanced: true,
       options: {
         options: [
           { label: 'Message envoyé', value: 'sent' },
@@ -139,30 +143,32 @@ export const searchRegistrationFolder = createAction({
             label: 'Message non envoyé (conditions renforcées)',
             value: 'notSentEnforcedConditions',
           },
-          { label: "Echec de l'envoi", value: 'failed' },
+          { label: "Échec de l'envoi", value: 'failed' },
           { label: 'Envoi programmé', value: 'scheduled' },
         ],
       },
     }),
     messageTemplate: Property.ShortText({
       displayName: 'Modèle de message',
-      description:
-        "Permet de n'obtenir que les dossiers pour lequels un message issue du modèle considéré a été créé - par défaut aucun filtre",
+      description: "Ne garde que les dossiers ayant un message créé depuis ce modèle.",
       required: false,
+      advanced: true,
     }),
     order: Property.StaticDropdown({
       displayName: 'Ordre de tri',
       required: false,
+      width: 'half',
       options: {
         options: [
-          { label: 'Ascendant', value: 'asc' },
-          { label: 'Descendant', value: 'desc' },
+          { label: 'Croissant', value: 'asc' },
+          { label: 'Décroissant', value: 'desc' },
         ],
       },
     }),
     organismType: Property.StaticDropdown({
-      displayName: 'Type d’organisme',
+      displayName: "Type d'organisme",
       required: false,
+      advanced: true,
       options: {
         options: [
           { label: 'Moi', value: 'self' },
@@ -172,55 +178,60 @@ export const searchRegistrationFolder = createAction({
     }),
     sort: Property.StaticDropdown({
       displayName: 'Critère de tri',
-      description: 'Tri les résultats sur un critère',
       required: false,
+      width: 'half',
       options: {
         options: [
           { label: 'Prénom', value: 'firstName' },
           { label: 'Nom', value: 'lastName' },
           { label: 'Dernière mise à jour', value: 'lastUpdate' },
-          { label: 'ID', value: 'id' },
+          { label: 'ID interne', value: 'id' },
         ],
       },
     }),
     tags: Property.Array({
       displayName: 'Tags',
-      description: 'Recherche libre sur les tags',
+      description: 'Ne garde que les dossiers portant ces tags.',
       required: false,
     }),
     trainingActionId: Property.ShortText({
       displayName: "ID de l'action de formation",
-      description:
-        "Permet de n'obtenir que les dossiers liés à l'action de formation considérée",
+      description: "Ne garde que les dossiers de cette action de formation.",
       required: false,
+      advanced: true,
     }),
     trainingId: Property.ShortText({
       displayName: 'ID de la formation',
-      description:
-        "Permet de n'obtenir que les dossiers liés à la formation considérée",
+      description: 'Ne garde que les dossiers de cette formation.',
       required: false,
+      advanced: true,
     }),
     sessionId: Property.ShortText({
       displayName: 'ID de la session',
-      description:
-        "Permet de n'obtenir que les dossiers liés à la session considérée",
+      description: 'Ne garde que les dossiers de cette session.',
       required: false,
+      advanced: true,
     }),
     limit: Property.Number({
-      displayName: 'Nombre de dossiers de formation',
-      description:
-        'Nombre de dossiers de formation maximum qui seront retournés par requête',
+      displayName: 'Nombre de résultats',
+      description: 'Maximum par page.',
       defaultValue: 100,
       required: false,
+      width: 'half',
     }),
     page: Property.Number({
-      displayName: 'N° de page de la requête',
-      description: 'Par défaut : 1',
+      displayName: 'N° de page',
       defaultValue: 1,
       required: false,
+      width: 'half',
     }),
   },
 
+  propertyGroups: [
+    { key: 'search', display: 'section', label: 'Recherche', icon: 'filter', props: ['query', 'state', 'type', 'billingState', 'tags'] },
+    { key: 'period', display: 'section', label: 'Dates', icon: 'calendar', props: ['period', 'periodForm'] },
+    { key: 'results', display: 'section', label: 'Tri et résultats', icon: 'sliders', props: ['sort', 'order', 'limit', 'page', 'format'] },
+  ],
   async run(context) {
     const props = context.propsValue;
     const params = {

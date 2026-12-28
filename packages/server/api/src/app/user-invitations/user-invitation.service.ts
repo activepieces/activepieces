@@ -21,6 +21,7 @@ import { platformRepo, platformService } from '../platform/platform.service'
 import { ProjectEntity } from '../project/project-entity'
 import { userService } from '../user/user-service'
 import { resumePageHooks } from '../waitpoints/resume-page-hooks'
+import { userInvitationHooks } from './user-invitation-hooks'
 import { UserInvitationEntity } from './user-invitation.entity'
 
 export const userInvitationRepo = repoFactory(UserInvitationEntity)
@@ -90,7 +91,7 @@ export const userInvitationsService = (log: FastifyBaseLogger) => ({
         const context = await loadProvisioningContext({ invitations, log })
         for (const invitation of invitations) {
             log.info({ invitation }, '[provisionUserInvitation] provision')
-            const { user } = await userService(log).getOrCreateWithProject({
+            const { user, created } = await userService(log).getOrCreateWithProject({
                 identity,
                 platformId: invitation.platformId,
             })
@@ -115,6 +116,9 @@ export const userInvitationsService = (log: FastifyBaseLogger) => ({
                 }
             }
             await deleteIfUnchanged({ invitation })
+            if (created) {
+                rejectedPromiseHandler(userInvitationHooks.get(log).onInvitedUserJoined({ platformId: invitation.platformId, invitationId: invitation.id, inviteeEmail: identity.email }), log)
+            }
         }
     },
     async detachProjectFromPlatformInvites({ projectId, entityManager }: DetachProjectFromPlatformInvitesParams): Promise<void> {
@@ -335,6 +339,27 @@ export const userInvitationsService = (log: FastifyBaseLogger) => ({
             }
         }))
         return paginationHelper.createPage<UserInvitation>(await Promise.all(enrichedData), cursor)
+    },
+    async withProjectRoles(invitations: UserInvitation[]): Promise<UserInvitation[]> {
+        const roleIds = invitations.map((invitation) => invitation.projectRoleId).filter((id): id is string => !isNil(id))
+        const platformIds = unique(invitations.map((invitation) => invitation.platformId))
+        const roles = roleIds.length > 0 ? await projectRoleRepo().findBy([
+            { id: In(roleIds), platformId: In(platformIds) },
+            { id: In(roleIds), type: RoleType.DEFAULT },
+        ]) : []
+        return invitations.map((invitation) => {
+            if (isNil(invitation.projectRoleId)) {
+                return { ...invitation, projectRole: null }
+            }
+            const projectRole = roles.find((role) => role.id === invitation.projectRoleId)
+            if (isNil(projectRole)) {
+                throw new ActivepiecesError({
+                    code: ErrorCode.ENTITY_NOT_FOUND,
+                    params: { entityType: 'project_role', entityId: invitation.projectRoleId, message: 'Project Role by id not found' },
+                })
+            }
+            return { ...invitation, projectRole }
+        })
     },
     async delete({ id, platformId }: PlatformAndIdParams): Promise<void> {
         const invitation = await this.getOneOrThrow({ id, platformId })

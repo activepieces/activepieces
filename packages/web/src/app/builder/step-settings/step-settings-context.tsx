@@ -41,6 +41,7 @@ const createUpdatedSchemaKey = (propertyKey: string) => {
 export type StepSettingsContextState = {
   selectedStep: FlowAction | FlowTrigger;
   pieceModel: PieceMetadataModel | undefined;
+  pieceModelLoading: boolean;
   pieceModelNotFound: boolean;
   formSchema: ZodObject<any>;
   updateFormSchema: (key: string, newFieldSchema: PiecePropertyMap) => void;
@@ -54,6 +55,7 @@ export type StepSettingsContextState = {
 export type StepSettingsProviderProps = {
   selectedStep: FlowAction | FlowTrigger;
   pieceModel: PieceMetadataModel | undefined;
+  pieceModelLoading: boolean;
   pieceModelNotFound: boolean;
   children: ReactNode;
 };
@@ -65,6 +67,7 @@ const StepSettingsContext = createContext<StepSettingsContextState | undefined>(
 export const StepSettingsProvider = ({
   selectedStep,
   pieceModel,
+  pieceModelLoading,
   pieceModelNotFound,
   children,
 }: StepSettingsProviderProps) => {
@@ -122,6 +125,7 @@ export const StepSettingsProvider = ({
       value={{
         selectedStep,
         pieceModel,
+        pieceModelLoading,
         pieceModelNotFound,
         formSchema,
         updateFormSchema,

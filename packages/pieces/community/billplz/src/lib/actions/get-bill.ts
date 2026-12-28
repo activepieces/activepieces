@@ -27,11 +27,7 @@ export const getBill = createAction({
       throw new Error('Bill ID is required');
     }
 
-    try {
-      const response = await billplzApi.getBill(auth.secret_text, propsValue.bill_id);
-      return response.body;
-    } catch (error: unknown) {
-      throw new Error(`Failed to get bill: ${(error as Error).message}`);
-    }
+    const response = await billplzApi.getBill(auth.secret_text, propsValue.bill_id);
+    return response.body;
   }
 });

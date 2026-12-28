@@ -1,3 +1,4 @@
+import { ERROR_MESSAGES_TO_REDACT } from '@activepieces/core-execution'
 import { utils } from '../utils'
 
 const DEFAULT_INPUT_TRUNCATE_THRESHOLD_KB = 2
@@ -40,5 +41,12 @@ export const loggingUtils = {
     maxLogSizeMb: MAX_LOG_SIZE / (1024 * 1024),
     isWithinSizeLimit(logSizeBytes: number, maxSize: number = MAX_SIZE_FOR_ALL_ENTRIES): boolean {
         return logSizeBytes <= maxSize
+    },
+    redactConsoleErrorArgs(args: unknown[]): unknown[] {
+        const [firstArg] = args
+        if (typeof firstArg === 'string' && ERROR_MESSAGES_TO_REDACT.some((marker) => firstArg.includes(marker))) {
+            return [firstArg, 'REDACTED']
+        }
+        return [...args]
     },
 }

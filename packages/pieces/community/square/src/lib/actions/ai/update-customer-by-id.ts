@@ -19,7 +19,7 @@ export const updateCustomerByIdAction = createAction({
   },
   props: {
     customer_id: squareProps.idText({ displayName: 'Customer ID', description: 'Square customer ID (from Find Customers).' }),
-    ...squareProps.customerFields({ forUpdate: true }),
+    ...squareProps.customerFields({ keepHint: true }),
     clear_fields: squareProps.clearCustomerFields(),
   },
   outputSchema: squareOutputSchemas.customer,

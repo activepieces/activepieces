@@ -500,6 +500,49 @@ export const stripeCommon = {
       }
     },
   }),
+
+  triStateProp: ({
+    displayName,
+    description,
+  }: {
+    displayName: string;
+    description: string;
+  }) =>
+    Property.StaticDropdown<boolean | string, false>({
+      displayName,
+      description,
+      required: false,
+      options: {
+        disabled: false,
+        options: [
+          { label: 'Yes', value: true },
+          { label: 'No', value: false },
+          { label: 'Leave unchanged', value: 'unchanged' },
+        ],
+      },
+    }),
+
+  triStateValue: ({
+    value,
+    displayName,
+  }: {
+    value: unknown;
+    displayName: string;
+  }): boolean | undefined => {
+    if (value === true || value === false) return value;
+    if (value === undefined || value === null) return undefined;
+    const text = typeof value === 'string' ? value.trim().toLowerCase() : null;
+    if (text === '' || text === 'unchanged' || text === 'leave unchanged') {
+      return undefined;
+    }
+    if (text === 'yes' || text === 'true') return true;
+    if (text === 'no' || text === 'false') return false;
+    throw new Error(
+      `${displayName} must be Yes, No or Leave unchanged, got ${JSON.stringify(
+        value
+      )}.`
+    );
+  },
 };
 
 function flattenFormField({

@@ -1,10 +1,10 @@
 {
-  "Look up a connection's credentials while the flow runs": "Look up a connection's credentials while the flow runs",
+  "Look up a connection's credentials while the flow runs": "Verbindungsnachweise abrufen, während der Flow ausgeführt wird",
   "Read Connection": "Verbindung lesen",
-  "Get a connection's credentials by its external ID": "Get a connection's credentials by its external ID",
+  "Get a connection's credentials by its external ID": "Verbindungsnachweise anhand ihrer externen ID abrufen",
   "Markdown": "Markdown",
   "Connection External ID": "Externe ID",
-  "\nUse this step when the flow only learns which connection to use while it runs, for example from a webhook.\n\nIt returns that connection's credentials. To use them in a later step, turn on **Dynamic value** on that step's connection field and insert this step's output.\n": "\nUse this step when the flow only learns which connection to use while it runs, for example from a webhook.\n\nIt returns that connection's credentials. To use them in a later step, turn on **Dynamic value** on that step's connection field and insert this step's output.\n",
-  "Hover the app icon on the Connections page to copy it.": "Hover the app icon on the Connections page to copy it.",
+  "\nUse this step when the flow only learns which connection to use while it runs, for example from a webhook.\n\nIt returns that connection's credentials. To use them in a later step, turn on **Dynamic value** on that step's connection field and insert this step's output.\n": "\nVerwende diesen Schritt, wenn der Flow erst zur Laufzeit erfährt, welche Verbindung verwendet werden soll, zum Beispiel über einen Webhook.\n\nEr gibt die Anmeldedaten dieser Verbindung zurück. Um sie in einem späteren Schritt zu verwenden, aktiviere **Dynamischer Wert** im Verbindungsfeld dieses Schritts und füge die Ausgabe dieses Schritts ein.\n",
+  "Hover the app icon on the Connections page to copy it.": "Fahre mit der Maus über das App-Symbol auf der Seite Verbindungen, um es zu kopieren.",
   "Connections": "Verbindungen"
 }

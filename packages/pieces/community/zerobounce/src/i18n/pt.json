@@ -1,7 +1,9 @@
 {
-  "ZeroBounce is an email validation service that helps you reduce bounces, improve email deliverability and increase email marketing ROI.": "ZeroBounce é um serviço de validação de e-mail que ajuda a reduzir devoluções, melhorar a entrega de e-mails e aumentar a ROI de marketing por e-mail.",
+  "Validate email addresses to reduce bounces and improve deliverability.": "Valide endereços de e-mail para reduzir rejeições e melhorar a entregabilidade.",
+  "To get your API key:\n1. Sign in to [ZeroBounce](https://www.zerobounce.net/members/signin).\n2. Click **API** in the dashboard menu.\n3. Copy your key, or create one with **+ Create a new API Key**.": "Para obter sua chave de API:\n1. Entre no [ZeroBounce](https://www.zerobounce.net/members/signin).\n2. Clique em **API** no menu do painel.\n3. Copie sua chave ou crie uma com **+ Criar uma nova chave de API**.",
   "Validate Email": "Validate Email",
+  "Check if an email address is valid and safe to send to.": "Verifique se um endereço de e-mail é válido e seguro para enviar.",
   "Email": "e-mail",
   "Cache Response": "Resposta em cache",
-  "Store the response in the project store for future use.": "Armazene a resposta na loja do projeto para uso futuro."
+  "Reuse an earlier result for this address. Saved results never expire.": "Reutilize um resultado anterior para este endereço. Resultados salvos nunca expiram."
 }

@@ -11,7 +11,7 @@
   "Virtual host name. Leave empty for the default \"/\".": "Virtual host 名称。默认值 \"/\" 留空。",
   "Connect with TLS. Most hosted brokers require this.": "使用 TLS 连接。大多数托管 broker 都需要这样做。",
   "Optional. Base URL of the RabbitMQ Management plugin (for example http://localhost:15672). Uses the same username and password.": "可选。RabbitMQ Management 插件的 Base URL（例如 http://localhost:15672）。使用相同的用户名和密码。",
-  "Connect to your RabbitMQ broker over AMQP. Add the Management API URL to let AI agents list queues, exchanges and bindings.": "Connect to your RabbitMQ broker over AMQP. Add the Management API URL to let AI agents list queues, exchanges and bindings.",
+  "Connect to your RabbitMQ broker over AMQP. Add the Management API URL to let AI agents list queues, exchanges and bindings.": "通过 AMQP 连接到你的 RabbitMQ broker。添加 Management API URL 以便 AI agents 列出 queues、exchanges 和 bindings。",
   "Send Message to Exchange": "发送 MessageToExchange",
   "Send Message to Queue": "发送MessageTo队列",
   "Publish to Queue": "发布到队列",

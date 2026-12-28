@@ -6,6 +6,7 @@ import {
     HttpRequest,
     QueryParams,
 } from '@activepieces/pieces-common';
+import { TICKTICK_API_BASE_URL } from './constants';
 
 export type TickTickApiCallParams = {
 	accessToken: string;
@@ -22,7 +23,6 @@ export async function tickTickApiCall<T extends HttpMessageBody>({
 	query,
 	body,
 }: TickTickApiCallParams): Promise<T> {
-	const baseUrl = 'https://api.ticktick.com/open/v1';
 	const qs: QueryParams = {};
 
 	if (query) {
@@ -35,7 +35,7 @@ export async function tickTickApiCall<T extends HttpMessageBody>({
 
 	const request: HttpRequest = {
 		method,
-		url: baseUrl + resourceUri,
+		url: TICKTICK_API_BASE_URL + resourceUri,
 		authentication: {
 			type: AuthenticationType.BEARER_TOKEN,
 			token: accessToken,

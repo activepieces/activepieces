@@ -13,7 +13,7 @@ export const youtubeListCommentsAction = createAction({
   audience: 'human',
   aiMetadata: {
     description:
-      'Lists comment threads on a YouTube video using commentThreads.list, returning each top-level comment with its author, text, like count and reply count. Use it to read audience feedback on a video for triage, sentiment or moderation flows. Comments must be enabled on the video, otherwise YouTube answers 403. Read-only and idempotent.',
+      'Lists comment threads on a YouTube video using commentThreads.list, returning each top-level comment with its author, text, like count and reply count. Use it to read audience feedback on a video for triage, sentiment or moderation flows. Returns published comments unless Moderation Status is Held For Review, which only works for videos the connected account can moderate. Comments must be enabled on the video, otherwise YouTube answers 403. Read-only and idempotent.',
     idempotent: true,
   },
   props: {
@@ -31,6 +31,19 @@ export const youtubeListCommentsAction = createAction({
         options: [
           { label: 'Relevance', value: 'relevance' },
           { label: 'Time', value: 'time' },
+        ],
+      },
+    }),
+    moderationStatus: Property.StaticDropdown({
+      displayName: 'Moderation Status',
+      description:
+        'Blank returns published. Held needs a channel you manage.',
+      required: false,
+      advanced: true,
+      options: {
+        options: [
+          { label: 'Published', value: 'published' },
+          { label: 'Held For Review', value: 'heldForReview' },
         ],
       },
     }),
@@ -69,7 +82,14 @@ export const youtubeListCommentsAction = createAction({
   ],
   async run(context) {
     const accessToken = context.auth.access_token;
-    const { videoId, order, maxResults, pageToken } = context.propsValue;
+    const { videoId, order, moderationStatus, maxResults, pageToken } =
+      context.propsValue;
+
+    if (moderationStatus === 'heldForReview' && order === 'relevance') {
+      throw new Error(
+        'Held For Review cannot be combined with Order set to Relevance, because YouTube then returns published comments. Set Order to Time or leave it empty.'
+      );
+    }
 
     if (maxResults !== undefined && maxResults !== null) {
       const maxResultsNumber = Math.trunc(Number(maxResults));
@@ -85,6 +105,9 @@ export const youtubeListCommentsAction = createAction({
     };
     if (order) {
       queryParams['order'] = order;
+    }
+    if (moderationStatus) {
+      queryParams['moderationStatus'] = moderationStatus;
     }
     if (pageToken) {
       queryParams['pageToken'] = pageToken;

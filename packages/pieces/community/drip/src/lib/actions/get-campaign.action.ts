@@ -9,7 +9,7 @@ export const getCampaignAction = createAction({
   auth: dripAuth,
   name: 'get_campaign',
   displayName: 'Get Email Series',
-  description: 'Gets one Email Series Campaign by ID.',
+  description: 'Gets one Email Series by ID.',
   classification: 'READ',
   audience: 'both',
   aiMetadata: {
@@ -17,14 +17,15 @@ export const getCampaignAction = createAction({
       'Returns one Drip Email Series Campaign by Campaign ID: name, status, sender, sending schedule, double opt-in setting, email count and subscriber counts. Use after List Email Series to inspect a sequence. Read-only and idempotent.',
     idempotent: true,
   },
+  propertyGroups: [{ key: 'record', display: 'section', label: 'Email Series', icon: 'inbox', props: ['id'] }],
   props: {
     accountId: dripProps.accountId(),
-    id: Property.ShortText({ displayName: 'Campaign ID', description: 'Email Series Campaign ID (digits, from List Email Series).', required: true }),
+    id: Property.ShortText({ displayName: 'Email Series ID', description: 'Numeric ID from List Email Series or the Drip URL.', placeholder: '123456', required: true }),
   },
   outputSchema: dripOutputSchemas.campaign,
   async run({ auth, propsValue }) {
     const token = auth.secret_text;
-    const id = dripApi.parseNumericId({ value: propsValue.id, label: 'Campaign ID' });
+    const id = dripApi.parseNumericId({ value: propsValue.id, label: 'Email Series ID' });
     const accountId = await dripApi.resolveAccountId({ token, accountId: propsValue.accountId });
     const body = await dripApi.request<unknown>({
       token,

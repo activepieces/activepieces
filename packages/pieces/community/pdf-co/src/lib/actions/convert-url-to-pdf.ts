@@ -19,17 +19,30 @@ export const convertUrlToPdf = createAction({
 		idempotent: false,
 	},
 	outputSchema: pdfCoOutputSchemas.fileResult,
+	propertyGroups: [
+		{ key: 'webPage', display: 'section', label: 'Web Page', icon: 'file', props: ['pageUrl'] },
+		{
+			key: 'page',
+			display: 'section',
+			label: 'Page',
+			icon: 'sliders',
+			props: ['paperSize', 'orientation', 'customPaperSize', 'margins', 'printBackground'],
+		},
+		{ key: 'headerFooter', display: 'section', label: 'Header and Footer', icon: 'text', props: ['header', 'footer'] },
+	],
 	props: {
 		pageUrl: Property.ShortText({
 			displayName: 'Web Page URL',
-			description: 'The public page to convert, e.g. https://example.com/report.',
+			description: 'A public page to convert.',
+			placeholder: 'https://example.com/report',
 			required: true,
 		}),
 		...pdfCoProps.pageLayout(),
 		renderTimeout: Property.Number({
-			displayName: 'Render Wait (ms)',
-			description: 'Extra time to let heavy JavaScript pages finish rendering, in milliseconds.',
+			displayName: 'Render Wait',
+			description: 'Extra milliseconds for JavaScript-heavy pages to finish rendering.',
 			required: false,
+			advanced: true,
 		}),
 		...pdfCoProps.output(),
 	},

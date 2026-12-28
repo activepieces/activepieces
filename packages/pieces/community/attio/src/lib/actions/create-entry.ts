@@ -15,26 +15,45 @@ export const createEntryAction = createAction({
 	outputSchema: createEntryOutputSchema,
 	classification: 'WRITE',
 	displayName: 'Create List Entry',
-	description: 'Add a record to a specified list.',
+	description: 'Adds a record to a list.',
 	audience: 'human',
 	aiMetadata: { description: 'Adds an existing record to a specified Attio list as a new entry, optionally setting the list-specific entry attribute values. Requires the list, the parent record\'s object type, and the parent record ID. Not idempotent — each call creates another entry, so the same record can be added to the list multiple times.', idempotent: false },
 	auth: attioAuth,
 	props: {
 		listId: listIdDropdown({
 			displayName: 'List',
+			description: 'The list to add the record to.',
 			required: true,
 		}),
 		parentObjectId: listParentObjectIdDropdown({
-			displayName: 'Parent Object',
+			displayName: 'Object',
+			description: 'The type of record this list holds.',
 			required: true,
 		}),
 		parentRecordId: Property.ShortText({
-			displayName: 'Parent Record ID',
+			displayName: 'Record ID',
+			description: 'The ID of the record to add to the list.',
+			placeholder: 'bf071e1f-6035-429d-b874-d83ea64ea13b',
 			required: true,
 		}),
-
 		attributes: listFields(),
 	},
+	propertyGroups: [
+		{
+			key: 'entry',
+			display: 'section',
+			label: 'Record to Add',
+			icon: 'inbox',
+			props: ['listId', 'parentObjectId', 'parentRecordId'],
+		},
+		{
+			key: 'values',
+			display: 'section',
+			label: 'Entry Fields',
+			icon: 'sliders',
+			props: ['attributes'],
+		},
+	],
 	async run(context) {
 		const accessToken = context.auth.secret_text;
 		const { listId, parentObjectId, parentRecordId } = context.propsValue;

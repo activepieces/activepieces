@@ -18,14 +18,15 @@ export const sendDirectMessageAction = createAction({
     idempotent: false,
   },
   props: {
-    toUserId: heartbeatProps.id({ displayName: 'Recipient User ID', description: 'Use List Members or Find Member by Email to find the ID.', required: true }),
+    toUserId: heartbeatProps.id({ displayName: 'Recipient User ID', description: 'See List Members or Find Member by Email for the ID.', required: true }),
+    messageNote: heartbeatProps.messageNote,
     text: heartbeatProps.richText({ displayName: 'Text', required: true }),
-    fromUserId: heartbeatProps.author({ displayName: 'Sender (Admin User ID)' }),
+    fromUserId: heartbeatProps.author({ displayName: 'Sender', advanced: false }),
   },
   outputSchema: heartbeatOutputSchemas.sentDirectMessage,
   async run({ auth, propsValue }) {
     const to = heartbeatApi.uuid({ value: propsValue.toUserId, label: 'Recipient User ID' });
-    const from = heartbeatApi.optionalUuid({ value: propsValue.fromUserId, label: 'Sender (Admin User ID)' });
+    const from = heartbeatApi.optionalUuid({ value: propsValue.fromUserId, label: 'Sender' });
     if (from !== undefined && from === to) {
       throw new Error('Sender and recipient must be different users.');
     }

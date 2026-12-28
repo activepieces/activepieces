@@ -1,7 +1,7 @@
 import { slackAuth } from '../auth';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { UsersConversationsResponse, WebClient } from '@slack/web-api';
-import { getBotToken, SlackAuthValue } from '../common/auth-helpers';
+import { getBotToken, getUserId, SlackAuthValue } from '../common/auth-helpers';
 import { listUserConversationsActionOutputSchema } from '../output-schemas';
 
 export const listUserConversationsAction = createAction({
@@ -40,12 +40,13 @@ export const listUserConversationsAction = createAction({
   },
   async run({ auth, propsValue }) {
     const client = new WebClient(getBotToken(auth as SlackAuthValue));
+    const user = propsValue.user || (await getUserId(auth as SlackAuthValue));
     const channels: NonNullable<UsersConversationsResponse['channels']> = [];
 
     let cursor: string | undefined;
     do {
       const response = (await client.users.conversations({
-        user: propsValue.user || undefined,
+        user,
         types: propsValue.types || 'public_channel,private_channel',
         exclude_archived: propsValue.excludeArchived ?? true,
         limit: 1000,
@@ -65,6 +66,7 @@ export const listUserConversationsAction = createAction({
         is_private: channel.is_private,
         is_archived: channel.is_archived,
         is_im: channel.is_im,
+        user: channel.user,
       })),
       count: channels.length,
     };

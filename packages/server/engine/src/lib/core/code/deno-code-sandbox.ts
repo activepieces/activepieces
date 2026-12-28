@@ -3,7 +3,7 @@ import { realpath } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { deno, DenoPermission, DenoSession } from '@activepieces/core-utils'
+import { codeStepSyntax, deno, DenoPermission, DenoSession, isNil, tryCatch } from '@activepieces/core-utils'
 import { ExecutionMode } from '@activepieces/shared'
 import { CodeSandbox } from './code-sandbox-common'
 
@@ -23,49 +23,15 @@ export function denoCodeSandbox({ permissions, codeStepMemoryLimitMb }: DenoCode
                 : entryUrl
 
             return deno.run({
-                body: `
-    const { createRequire } = await import('node:module');
-    const { readFileSync } = await import('node:fs');
-    globalThis.require = createRequire(${JSON.stringify(entryUrl)});
-    const source = readFileSync(${JSON.stringify(realCodePath)}, 'utf8');
-    const hasEsmSyntax = /^[ \\t]*(import|export)\\s/m.test(source);
-    const hasCjsExports = /\\b(module\\.exports|exports\\.[$A-Za-z_]|exports\\[)/.test(source);
-    let mod;
-    if (!hasEsmSyntax && hasCjsExports) {
-        try {
-            mod = globalThis.require(${JSON.stringify(realCodePath)});
-        }
-        catch (error) {
-            if (error?.code !== 'ERR_REQUIRE_ASYNC_MODULE') {
-                throw error;
-            }
-            mod = await import(${JSON.stringify(asyncModuleRetryUrl)});
-        }
-    }
-    else {
-        try {
-            mod = await import(${JSON.stringify(entryUrl)});
-        }
-        catch (error) {
-            const isCommonJsSignature = error instanceof ReferenceError && /\\b(exports|module) is not defined\\b/.test(String(error));
-            if (!isCommonJsSignature) {
-                throw error;
-            }
-            mod = globalThis.require(${JSON.stringify(realCodePath)});
-        }
-    }
-    if (typeof mod.code !== 'function') {
-        throw new Error('Code step must export a "code" function');
-    }
-    const result = await mod.code(${JSON.stringify(inputs)});
-`,
+                body: buildStepLoaderBody({ realCodePath, entryUrl, asyncModuleRetryUrl }),
+                data: inputs,
                 permissions,
                 cwd: stepDir,
                 memoryLimitMb: codeStepMemoryLimitMb,
                 allowReadPaths: [stepDir],
                 resolveNodeModules: true,
                 env: buildPropagatedEnv(permissions),
-                denoDirBase: resolveDenoDirBase(stepDir),
+                denoDir: resolveWarmDenoDir(dirname(stepDir)),
             })
         },
 
@@ -82,9 +48,10 @@ export function denoCodeSandbox({ permissions, codeStepMemoryLimitMb }: DenoCode
             })
         },
 
-        async createScriptSession({ scriptContext, functions }) {
-            const context: Record<string, unknown> = { ...scriptContext }
+        async createScriptSession({ scriptContext, functions, flowVersionDir }) {
+            let context: Record<string, unknown> = { ...scriptContext }
             const bootstrapBody = Object.entries(functions).map(([key, value]) => `globalThis[${JSON.stringify(key)}] = ${value.toString()};`).join('\n')
+            const sessionDenoDir = isNil(flowVersionDir) || !existsSync(flowVersionDir) ? undefined : resolveWarmDenoDir(flowVersionDir)
             let current: LiveScriptSession | null = null
             let spawnInFlight: Promise<LiveScriptSession> | null = null
             let disposed = false
@@ -102,6 +69,7 @@ export function denoCodeSandbox({ permissions, codeStepMemoryLimitMb }: DenoCode
                         bootstrapBody,
                         permissions: [],
                         cwd: tmpdir(),
+                        denoDir: sessionDenoDir,
                     }).then((session) => {
                         const live = { session, sentGlobals: new Map<string, SentGlobal>() }
                         current = live
@@ -142,10 +110,22 @@ export function denoCodeSandbox({ permissions, codeStepMemoryLimitMb }: DenoCode
                     return live.session.run({ script })
                 },
                 setGlobal: async (key: string, value: unknown, noOverwrite = true) => {
-                    if (noOverwrite && (key in context || key in functions)) {
+                    if (key in functions || (noOverwrite && key in context)) {
                         return
                     }
                     context[key] = value
+                },
+                reset: async () => {
+                    context = { ...scriptContext }
+                    const live = current
+                    if (live === null || !live.session.isAlive()) {
+                        return
+                    }
+                    const sentStepKeys = [...live.sentGlobals.keys()].filter((key) => !(key in scriptContext))
+                    await tryCatch(() => Promise.all(sentStepKeys.map((key) => {
+                        live.sentGlobals.delete(key)
+                        return live.session.setGlobal({ key, value: undefined })
+                    })))
                 },
                 dispose: () => {
                     disposed = true
@@ -160,8 +140,72 @@ export function denoCodeSandbox({ permissions, codeStepMemoryLimitMb }: DenoCode
     return sandbox
 }
 
-function resolveDenoDirBase(stepDir: string): string | undefined {
-    return process.env['AP_EXECUTION_MODE'] === ExecutionMode.SANDBOX_CODE_ONLY ? stepDir : undefined
+// The program deno runs to load a code step and call its code() function.
+// It loads whatever the builder produced: index.cjs (a step with imports or CommonJS
+// syntax, transpiled) goes through node require, the raw index.ts is imported as a
+// native ES module. Importing node:module starts Deno's Node compatibility layer, which
+// costs about 130 ms per step on a 0.5 CPU worker, so the ES module path loads it only
+// when the source needs it or when the import fails because the step expected `exports`.
+function buildStepLoaderBody({ realCodePath, entryUrl, asyncModuleRetryUrl }: StepLoaderBodyParams): string {
+    return `
+    const stepPath = ${JSON.stringify(realCodePath)};
+    const stepModuleUrl = ${JSON.stringify(entryUrl)};
+    const asyncModuleRetryUrl = ${JSON.stringify(asyncModuleRetryUrl)};
+    const isTranspiledCommonJs = ${JSON.stringify(realCodePath.endsWith('.cjs'))};
+    const loadNodeRequire = async () => {
+        if (typeof globalThis.require !== 'function') {
+            const { createRequire } = await import('node:module');
+            globalThis.require = createRequire(stepModuleUrl);
+        }
+        return globalThis.require;
+    };
+    let mod;
+    if (isTranspiledCommonJs) {
+        const nodeRequire = await loadNodeRequire();
+        try {
+            mod = nodeRequire(stepPath);
+        }
+        catch (error) {
+            if (error?.code !== 'ERR_REQUIRE_ASYNC_MODULE') {
+                throw error;
+            }
+            mod = await import(asyncModuleRetryUrl);
+        }
+    }
+    else {
+        const source = Deno.readTextFileSync(stepPath);
+        const needsNode = new RegExp(${JSON.stringify(codeStepSyntax.NEEDS_TRANSPILE_PATTERN.source)}, ${JSON.stringify(codeStepSyntax.NEEDS_TRANSPILE_PATTERN.flags)}).test(source);
+        if (needsNode) {
+            await loadNodeRequire();
+        }
+        try {
+            mod = await import(stepModuleUrl);
+        }
+        catch (error) {
+            const isCommonJsSignature = error instanceof ReferenceError && /\\b(exports|module) is not defined\\b/.test(String(error));
+            if (!isCommonJsSignature) {
+                throw error;
+            }
+            mod = (await loadNodeRequire())(stepPath);
+        }
+    }
+    if (typeof mod.code !== 'function') {
+        throw new Error('Code step must export a "code" function');
+    }
+    const result = await mod.code(data);
+`
+}
+
+function resolveWarmDenoDir(flowVersionDir: string): string | undefined {
+    const mode = process.env['AP_EXECUTION_MODE']
+    const stepDirIsWritable = mode === ExecutionMode.SANDBOX_CODE_ONLY || mode === ExecutionMode.UNSANDBOXED
+    const cacheIsMounted = process.env['AP_DENO_CACHE_MOUNTED'] === 'true'
+    if (cacheIsMounted) {
+        // See brain/knowledge/decisions/000049-every-isolate-box-can-write-the-shared-deno-cache-because-the-engine-clears-its-umask.md
+        process.umask(0)
+    }
+    const cacheMountAvailable = stepDirIsWritable || cacheIsMounted
+    return cacheMountAvailable ? join(flowVersionDir, DENO_CACHE_DIR_NAME) : undefined
 }
 
 function buildPropagatedEnv(permissions: DenoPermission[]): Record<string, string> {
@@ -180,6 +224,8 @@ function buildPropagatedEnv(permissions: DenoPermission[]): Record<string, strin
     return env
 }
 
+const DENO_CACHE_DIR_NAME = '.deno-cache'
+
 type SentGlobal = {
     value: unknown
     send: Promise<void>
@@ -188,6 +234,12 @@ type SentGlobal = {
 type LiveScriptSession = {
     session: DenoSession
     sentGlobals: Map<string, SentGlobal>
+}
+
+type StepLoaderBodyParams = {
+    realCodePath: string
+    entryUrl: string
+    asyncModuleRetryUrl: string
 }
 
 type DenoCodeSandboxParams = {

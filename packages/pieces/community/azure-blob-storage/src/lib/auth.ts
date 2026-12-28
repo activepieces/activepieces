@@ -1,4 +1,4 @@
-import { PieceAuth, Property } from '@activepieces/pieces-framework';
+import { PieceAuth } from '@activepieces/pieces-framework';
 import { BlobServiceClient } from '@azure/storage-blob';
 
 export const azureBlobStorageAuth = PieceAuth.CustomAuth({
@@ -6,7 +6,7 @@ export const azureBlobStorageAuth = PieceAuth.CustomAuth({
   description:
     'Authenticate with Azure Blob Storage using Account Name and Account Key',
   props: {
-    connectionString: Property.ShortText({
+    connectionString: PieceAuth.SecretText({
       displayName: 'Connection String',
       description:
         "You can obtain it from 'Security + networking -> Access Keys' menu.",

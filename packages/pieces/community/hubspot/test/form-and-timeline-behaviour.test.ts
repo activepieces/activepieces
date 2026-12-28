@@ -121,9 +121,9 @@ describe.each([
         expect(conversions(await newFormSubmissionTrigger.run(ctx({ store })))).toEqual(burst)
     })
 
-    it('test() returns the newest submissions, oldest to newest', async () => {
+    it('test() returns the newest submissions, newest first', async () => {
         Array.from({ length: 80 }, (_, index) => submit({ id: `s-${index}`, at: tick(1000) }))
-        expect(conversions(await newFormSubmissionTrigger.test(ctx({ store: memoryStore() }))).at(-1)).toBe('s-79')
+        expect(conversions(await newFormSubmissionTrigger.test(ctx({ store: memoryStore() }))).at(0)).toBe('s-79')
     })
 })
 
@@ -141,10 +141,10 @@ describe('New Form Submission paging on a newest-first form', () => {
 })
 
 describe('Email subscriptions timeline test mode', () => {
-    it('test() reads one page and returns the newest events, oldest to newest', async () => {
+    it('test() reads one page and returns the newest events, newest first', async () => {
         portal.timeline = Array.from({ length: 450 }, (_, index) => ({ timestamp: tick(1000), recipient: `r-${index}@example.com` }))
         const sample = await newEmailSubscriptionsTimelineTrigger.test(ctx({ store: memoryStore(), propsValue: {} }))
         expect(portal.calls.filter((path) => path.includes('/subscriptions/timeline'))).toHaveLength(1)
-        expect(hubspotTestKit.textField({ value: sample.at(-1), key: 'recipient' })).toBe('r-449@example.com')
+        expect(hubspotTestKit.textField({ value: sample.at(0), key: 'recipient' })).toBe('r-449@example.com')
     })
 })

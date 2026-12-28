@@ -1,5 +1,6 @@
 {
   "DocsBot AI allows you to build AI-powered chatbots that pull answers from your existing documentation and content. This integration enables workflows to ask DocsBot questions and update its training sources dynamically.": "Mit DocsBot AI können Sie AI-basierte Chatbots erstellen, die Antworten aus Ihrer vorhandenen Dokumentation und Inhalt ziehen. Diese Integration ermöglicht Workflows, DocsBot-Fragen zu stellen und ihre Trainingsquellen dynamisch zu aktualisieren.",
+  "API Key": "API-Schlüssel",
   "The API key for authenticating with DocsBot.": "Der API-Schlüssel zur Authentifizierung mit DocsBot.",
   "Ask Question": "Frage stellen",
   "Create Source": "Quelle erstellen",
@@ -43,8 +44,8 @@
   "Body Type": "Körpertyp",
   "Body": "Körper",
   "Response is Binary": "Antwort ist binär?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Fehler als Ausgabe zurückgeben",
+  "Timeout": "Zeitüberschreitung",
   "Follow redirects": "Weiterleitungen folgen",
   "The team to use.": "Das zu verwendende Team.",
   "The bot to use.": "Der zu verwendende Bot.",

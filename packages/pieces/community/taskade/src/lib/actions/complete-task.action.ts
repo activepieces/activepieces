@@ -12,6 +12,10 @@ export const completeTaskAction = createAction({
 	description: 'Complete a task in a project.',
 	audience: 'human',
 	aiMetadata: { description: 'Marks an existing Taskade task as completed within a given project. Use when an agent needs to check off or close out a task; requires the project id and task id. Idempotent, since re-running leaves the task in the same completed state.', idempotent: true },
+	propertyGroups: [
+		{ key: 'project', display: 'section', label: 'Project', icon: 'file', props: ['workspace_id', 'folder_id', 'project_id'] },
+		{ key: 'task', display: 'section', label: 'Task to Complete', icon: 'file', props: ['task_id'] },
+	],
 	props: {
 		workspace_id: taskadeProps.workspace_id,
 		folder_id: taskadeProps.folder_id,

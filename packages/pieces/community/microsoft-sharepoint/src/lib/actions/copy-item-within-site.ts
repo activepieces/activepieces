@@ -1,15 +1,11 @@
 import { microsoftSharePointAuth } from '../auth';
 import {
   createAction,
-  OAuth2PropertyValue,
   Property,
-  DropdownOption,
-  PiecePropValueSchema,
 } from '@activepieces/pieces-framework';
 import { getGraphBaseUrl } from '../common/microsoft-cloud';
 import { microsoftSharePointCommon } from '../common';
-import { Client, PageCollection, ResponseType } from '@microsoft/microsoft-graph-client';
-import { DriveItem } from '@microsoft/microsoft-graph-types';
+import { Client, ResponseType, GraphError } from '@microsoft/microsoft-graph-client';
 import { microsoftSharepointCopyItemOutputSchema } from '../output-schemas';
 
 const polling_delay_ms = 2000; 
@@ -24,81 +20,62 @@ export const copyItemWithinSiteAction = createAction({
   name: 'microsoft_sharepoint_copy_item_within_site',
   outputSchema: microsoftSharepointCopyItemOutputSchema,
   classification: 'WRITE',
-  displayName: 'Copy File or Folder (Within Site)',
+  displayName: 'Copy File or Folder Within Site',
   description: 'Copy a file or folder to another folder within the same site.',
   audience: 'both',
   aiMetadata: {
     description: 'Copies a file or folder to another folder within the same SharePoint site and drive, optionally renaming the copy; select the root to copy to the drive top level. Use for same-site duplication; for cross-site copies use the across-sites variant. The conflict behavior (fail, replace, or rename) controls name clashes. Not idempotent: each run produces another copy (rename mode) or overwrites the target (replace mode).',
     idempotent: false,
   },
+  propertyGroups: [
+    {
+      key: 'source',
+      display: 'section',
+      label: 'Source',
+      icon: 'file',
+      props: ['siteId', 'driveId', 'itemId'],
+    },
+    {
+      key: 'destination',
+      display: 'section',
+      label: 'Destination',
+      icon: 'send',
+      props: ['destinationFolderId'],
+    },
+    {
+      key: 'options',
+      display: 'section',
+      label: 'Options',
+      icon: 'sliders',
+      props: ['newName', 'conflictBehavior'],
+    },
+  ],
   props: {
     siteId: microsoftSharePointCommon.siteId,
     driveId: microsoftSharePointCommon.driveId,
     itemId: microsoftSharePointCommon.itemId,
-    destinationFolderId: Property.Dropdown({
-      auth: microsoftSharePointAuth,
+    destinationFolderId: microsoftSharePointCommon.createFolderDropdown({
       displayName: 'Destination Folder',
-      description: 'The folder to copy the item into. Select "Root" to copy to the top level of the drive.',
+      description: 'Pick "Root Folder" for the top level of the library.',
       required: true,
-      refreshers: ['siteId', 'driveId'],
-      options: async ({ auth, siteId, driveId }) => {
-        if (!auth || !siteId || !driveId) {
-          return {
-            disabled: true,
-            placeholder: 'Select a site and drive first.',
-            options: [],
-          };
-        }
-        const authValue = auth as PiecePropValueSchema<
-          typeof microsoftSharePointAuth
-        >;
-        const cloud = (authValue as OAuth2PropertyValue).props?.['cloud'] as string | undefined;
-        const client = Client.initWithMiddleware({
-          authProvider: {
-            getAccessToken: () => Promise.resolve(authValue.access_token),
-          },
-          baseUrl: getGraphBaseUrl(cloud),
-        });
-
-        const options: DropdownOption<string>[] = [
-            { label: 'Root', value: 'root' }
-        ];
-        let response: PageCollection = await client
-          .api(
-            `/sites/${siteId}/drives/${driveId}/root/children?$filter=folder ne null&$select=id,name`
-          )
-          .get();
-
-        while (response.value.length > 0) {
-          for (const item of response.value as DriveItem[]) {
-            options.push({
-              label: item.name!,
-              value: item.id!,
-            });
-          }
-          if (response['@odata.nextLink']) {
-            response = await client.api(response['@odata.nextLink']).get();
-          } else {
-            break;
-          }
-        }
-        return { disabled: false, options };
-      },
+      includeRoot: true,
     }),
     newName: Property.ShortText({
-      displayName: 'New Name (Optional)',
-      description: 'A new name for the copied item. If not provided, the original name is used.',
+      displayName: 'New Name',
+      description: 'Leave empty to keep the original name.',
+      placeholder: 'report-copy.docx',
       required: false,
     }),
     conflictBehavior: Property.StaticDropdown({
-      displayName: 'Conflict Behavior',
-      description: 'Action to take if a file with the same name already exists in the destination.',
+      displayName: 'If the Name Is Taken',
+      description: 'What to do if the destination has an item with this name.',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { label: 'Fail on conflict', value: 'fail' },
-          { label: 'Overwrite existing file', value: 'replace' },
-          { label: 'Rename with a number', value: 'rename' },
+          { label: 'Fail', value: 'fail', description: 'Stop', icon: 'blank' },
+          { label: 'Overwrite', value: 'replace', description: 'Replace it', icon: 'file' },
+          { label: 'Rename', value: 'rename', description: 'Add a number', icon: 'tag' },
         ],
       },
       defaultValue: 'fail',
@@ -140,6 +117,10 @@ export const copyItemWithinSiteAction = createAction({
         .responseType(ResponseType.RAW)
         .query({ '@microsoft.graph.conflictBehavior': conflictBehavior })
         .post(body);
+      if (!initialResponse.ok) {
+        const errorBody = await initialResponse.json().catch(() => undefined);
+        throw new GraphError(initialResponse.status, errorBody?.error?.message ?? initialResponse.statusText);
+      }
     } catch (error: any) {
       if (error.statusCode === 400) {
         throw new Error(`Invalid request: ${error.message || 'Check your input parameters'}`);

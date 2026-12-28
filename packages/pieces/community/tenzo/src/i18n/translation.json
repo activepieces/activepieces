@@ -1,5 +1,13 @@
 {
   "Extract data and insights from the Tenzo platform for sales, forecasting, and analytics.": "Extract data and insights from the Tenzo platform for sales, forecasting, and analytics.",
+  "Application ID": "Application ID",
+  "API Secret Key": "API Secret Key",
+  "Connect your Tenzo account using OAuth2. Supports both Authorization Code and Client Credentials flows.": "Connect your Tenzo account using OAuth2. Supports both Authorization Code and Client Credentials flows.",
+  "API Key for Tenzo. Use \"Token\" prefix authentication method.": "API Key for Tenzo. Use \"Token\" prefix authentication method.",
+  "Use Application ID and API Secret Key for authentication.": "Use Application ID and API Secret Key for authentication.",
+  "Connection": "Connection",
+  "API Key": "API Key",
+  "App Credentials": "App Credentials",
   "New Daily Forecast": "New Daily Forecast",
   "New Summary Payments": "New Summary Payments",
   "New Summary Sales": "New Summary Sales",

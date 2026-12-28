@@ -2,6 +2,7 @@ import { Property, createAction } from '@activepieces/pieces-framework';
 import { HttpMethod, getAccessTokenOrThrow } from '@activepieces/pieces-common';
 
 import { clickupCommon, callClickUpApi } from '../../common';
+import { clickupTaskBody } from '../../common/task-body';
 import { clickupAuth } from '../../auth';
 import { taskOutputSchema } from '../../output-schemas';
 
@@ -29,9 +30,15 @@ export const clickupUpdateTaskAi = createAction({
       required: false,
     }),
     description: Property.LongText({
-      description: 'The description of the task to update',
+      description: 'The new description of the task. Send a single space to clear it.',
       displayName: 'Task Description',
       required: false,
+    }),
+    is_markdown: Property.Checkbox({
+      description: 'Send the description as Markdown so ClickUp formats it.',
+      displayName: 'Use Markdown',
+      required: false,
+      defaultValue: false,
     }),
     status_id: clickupCommon.status_id(),
     priority_id: clickupCommon.priority_id(),
@@ -47,35 +54,11 @@ export const clickupUpdateTaskAi = createAction({
     ),
   },
   async run(configValue) {
-    const {
-      task_id,
-      name,
-      description,
-      status_id,
-      priority_id,
-      add_assignee,
-      rem_assignee,
-    } = configValue.propsValue;
     const response = await callClickUpApi(
       HttpMethod.PUT,
-      `task/${task_id}`,
+      `task/${configValue.propsValue.task_id}`,
       getAccessTokenOrThrow(configValue.auth),
-      {
-        name: name,
-        description: description,
-        status: status_id,
-        priority: priority_id,
-        // Only send the assignees object for an actual add/remove. ClickUp
-        // rejects an empty/blank assignees object on ordinary field updates.
-        ...(add_assignee !== undefined || rem_assignee !== undefined
-          ? {
-              assignees: {
-                ...(add_assignee !== undefined ? { add: add_assignee } : {}),
-                ...(rem_assignee !== undefined ? { rem: rem_assignee } : {}),
-              },
-            }
-          : {}),
-      }
+      clickupTaskBody.forUpdate(configValue.propsValue)
     );
 
     return response.body;

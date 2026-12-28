@@ -1,5 +1,6 @@
 {
   "Customer support software": "Logiciel de support client",
+  "Connection": "Connexion",
   "Base URL": "URL de base",
   "API Token": "API Token",
   "Enter the base URL": "Entrez l'URL de base",
@@ -30,8 +31,8 @@
   "Body Type": "Body Type",
   "Body": "Corps",
   "Response is Binary": "La réponse est Binaire ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Renvoyer l'erreur comme sortie",
+  "Timeout": "Délai d'expiration",
   "Follow redirects": "Suivre les redirections",
   "The ID number of the contact": "Le numéro d'identification du contact",
   "The Ticket ID to return status": "L'ID du ticket à retourner",

@@ -67,6 +67,7 @@ export const oauthAppsQueries = {
     return {
       refetch: query.refetch,
       oauth2App: query.data,
+      isLoading: query.isLoading,
     };
   },
   usePiecesOAuth2AppsMap() {

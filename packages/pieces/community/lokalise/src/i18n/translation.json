@@ -1,5 +1,6 @@
 {
   "Lokalise is a collaborative translation platform.": "Lokalise is a collaborative translation platform.",
+  "API Token": "API Token",
   "Lokalise API Token. You can generate one from your Lokalise account.": "Lokalise API Token. You can generate one from your Lokalise account.",
   "Create Comment": "Create Comment",
   "Create Key": "Create Key",
@@ -146,6 +147,8 @@
   "PUT": "PUT",
   "DELETE": "DELETE",
   "HEAD": "HEAD",
+  "Language ISO": "Language ISO",
+  "Language ISO code (e.g., \"fr\", \"de\")": "Language ISO code (e.g., \"fr\", \"de\")",
   "Request": "Request",
   "Data to send": "Data to send",
   "Key Added": "Key Added",

@@ -10,5 +10,5 @@
   "New or Updated Event": "Nieuwe of Bijgewerkte gebeurtenis",
   "On Changed Data": "Bij Gewijzigde gegevens",
   "Triggers when an event is added or updated.": "Triggert wanneer een gebeurtenis wordt toegevoegd of bijgewerkt.",
-  "Triggers when anything was added, updated or deleted since last request.": "Triggers wanneer er iets is toegevoegd, bijgewerkt of verwijderd sinds de laatste aanvraag."
+  "Triggers when records were added, updated or deleted, or field definitions or settings changed, since the last check. Checks with no changes do not trigger.": "Triggert wanneer records zijn toegevoegd, bijgewerkt of verwijderd, of wanneer velddefinities of instellingen zijn gewijzigd, sinds de laatste controle. Controles zonder wijzigingen triggeren niet."
 }

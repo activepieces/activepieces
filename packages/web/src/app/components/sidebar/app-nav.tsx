@@ -10,12 +10,10 @@ import {
 import { t } from 'i18next';
 import {
   Bot,
-  ChartLine,
   Compass,
   Lock,
   Shield,
   SlidersHorizontal,
-  SquarePen,
   Unplug,
 } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
@@ -24,6 +22,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 
 import { LogoPlate } from '@/components/custom/logo-plate';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
+import { ChatSparkIcon } from '@/components/icons/chat-spark';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import {
   DropdownMenu,
@@ -41,13 +40,14 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar-shadcn';
 import { useAgentsNavVisible } from '@/features/agents';
-import { chatUtils } from '@/features/chat/lib/chat-utils';
 import {
   CreateProjectButton,
   getProjectName,
   projectCollectionUtils,
 } from '@/features/projects';
 import { templatesTelemetryApi } from '@/features/templates';
+import { chatPanelUtils } from '@/features/workspace/lib/chat-panel-open';
+import { useChatOn } from '@/features/workspace/lib/use-chat-on';
 import { useIsPlatformAdmin } from '@/hooks/authorization-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { userHooks } from '@/hooks/user-hooks';
@@ -58,8 +58,10 @@ import { MCP_CLIENT_BRANDING } from '../../routes/mcp-server/mcp-client-display'
 import { recordAccess } from '../global-search/access-history';
 import { mcpHooks } from '../project-settings/mcp-server/utils/mcp-hooks';
 
+import { AllItemsNavItems } from './all-items-nav-items';
 import { ApSidebarItem } from './ap-sidebar-item';
 import { sidebarStyles } from './sidebar-styles';
+import { useCloseMobileSheet } from './use-close-mobile-sheet';
 
 export function AppNav() {
   const { data: currentUser } = userHooks.useCurrentUser();
@@ -78,6 +80,7 @@ export function AppNav() {
               label={t('Agents')}
             />
           )}
+          <AllItemsNavItems />
           <ApSidebarItem
             type="link"
             to="/templates"
@@ -90,12 +93,6 @@ export function AppNav() {
               })
             }
           />
-          <ApSidebarItem
-            type="link"
-            to="/impact"
-            icon={ChartLine}
-            label={t('Impact')}
-          />
         </SidebarMenu>
       </SidebarGroup>
       <ProjectsGroup />
@@ -104,9 +101,9 @@ export function AppNav() {
 }
 
 function DriversGroup() {
-  const { platform } = platformHooks.useCurrentPlatform();
   const { reachesMcp } = mcpHooks.useMcpReach({ enabled: true });
-  const showChat = platform.plan.chatEnabled;
+  const showChat = useChatOn();
+  const chatRoute = chatPanelUtils.useChatRoute();
 
   if (!showChat && !reachesMcp) {
     return null;
@@ -119,12 +116,9 @@ function DriversGroup() {
           {showChat && (
             <ApSidebarItem
               type="link"
-              to="/chat"
-              icon={SquarePen}
+              to={chatRoute}
+              icon={ChatSparkIcon}
               label={t('Chat')}
-              onClick={() =>
-                window.dispatchEvent(new Event(chatUtils.newChatEvent))
-              }
             />
           )}
           {reachesMcp && (
@@ -190,7 +184,8 @@ function ProjectsGroup() {
   const { data: currentUser } = userHooks.useCurrentUser();
   const location = useLocation();
   const navigate = useNavigate();
-  const { state, isMobile, setOpenMobile } = useSidebar();
+  const { state, isMobile } = useSidebar();
+  const closeMobileSheet = useCloseMobileSheet();
   const isCollapsed = state === 'collapsed' && !isMobile;
   const showCreateProject =
     platform.plan.billedTeamProjectsLimit !== 0 &&
@@ -249,9 +244,7 @@ function ProjectsGroup() {
                   projects={projects ?? []}
                   className={PROJECTS_HEADER_ICON_BUTTON}
                   onCreate={(project) => {
-                    if (isMobile) {
-                      setOpenMobile(false);
-                    }
+                    closeMobileSheet();
                     navigate(`/projects/${project.id}/automations`);
                   }}
                 />
@@ -297,7 +290,8 @@ function ProjectItem({
   onOpen: (params: { projectId: string; name: string }) => void;
 }) {
   const prefersReducedMotion = useReducedMotion();
-  const { isMobile, setOpenMobile, state } = useSidebar();
+  const { isMobile, state } = useSidebar();
+  const closeMobileSheet = useCloseMobileSheet();
   const isCollapsed = state === 'collapsed' && !isMobile;
   const name = getProjectName(project);
   const isTeam = project.type === ProjectType.TEAM;
@@ -314,9 +308,7 @@ function ProjectItem({
           aria-current={active ? 'page' : undefined}
           onClick={(event) => {
             event.stopPropagation();
-            if (isMobile) {
-              setOpenMobile(false);
-            }
+            closeMobileSheet();
             onOpen({ projectId: project.id, name });
           }}
         >

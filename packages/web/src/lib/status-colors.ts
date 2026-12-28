@@ -10,7 +10,9 @@ import {
 } from '@activepieces/shared';
 
 import {
+  ChatStatus,
   CreditsSeverity,
+  DataFetchStatus,
   DomainVerificationStatus,
   HandlerFlowStatus,
   HealthCheckStatus,
@@ -22,15 +24,18 @@ import {
   TestEventStatus,
   WorkerHealth,
   BatchChildStatus,
+  ConnectionHealth,
 } from './statuses';
 
 function colorsOf(status: Status): StatusColors {
   switch (status) {
     case FlowRunStatus.SUCCEEDED:
+    case ChatStatus.DONE:
     case StepOutputStatus.SUCCEEDED:
     case StepOutputStatus.STOPPED:
     case AgentConversationStatus.IDLE:
     case AppConnectionStatus.ACTIVE:
+    case ConnectionHealth.HEALTHY:
     case FlowApprovalRequestState.APPROVED:
     case StepNodeBadgeStatus.TESTED:
     case McpActivityStatus.enum.SUCCEEDED:
@@ -63,7 +68,10 @@ function colorsOf(status: Status): StatusColors {
     case HealthCheckStatus.FAILED:
     case SecretManagerStatus.DISCONNECTED:
     case BatchChildStatus.FAILED_TO_START:
+    case ChatStatus.FAILED:
+    case SaveBarStatus.FAILED:
       return DANGER;
+    case ConnectionHealth.NEEDS_RECONNECTING:
     case StepNodeBadgeStatus.INVALID:
     case CreditsSeverity.WARNING:
     case HandlerFlowStatus.DRAFT:
@@ -71,15 +79,19 @@ function colorsOf(status: Status): StatusColors {
     case DomainVerificationStatus.VERIFYING:
     case SaveBarStatus.UNSAVED:
     case MemberStatus.INVITED:
+    case DataFetchStatus.LOAD_FAILED:
       return WARNING;
     case SaveBarStatus.LOCKED:
     case StepNodeBadgeStatus.TESTING:
+    case ChatStatus.WORKING:
+    case ChatStatus.NEEDS_YOU:
       return ACCENT;
     case FlowRunStatus.QUEUED:
     case FlowRunStatus.PAUSED:
     case FlowRunStatus.CANCELED:
     case StepOutputStatus.PAUSED:
     case AppConnectionStatus.MISSING:
+    case ConnectionHealth.MISSING:
     case FlowApprovalRequestState.PENDING:
     case UserStatus.INACTIVE:
     case PieceSelectionMode.EXCLUDE_ALL:
@@ -91,11 +103,15 @@ function colorsOf(status: Status): StatusColors {
     case BatchChildStatus.NEVER_STARTED:
     case BatchChildStatus.DID_NOT_RUN:
     case BatchChildStatus.LOGS_UNAVAILABLE:
+    case ChatStatus.INTERRUPTED:
+    case ChatStatus.STOPPED:
+    case ChatStatus.UNREAD:
       return NEUTRAL;
     case FlowRunStatus.RUNNING:
     case StepOutputStatus.RUNNING:
     case AgentConversationStatus.STREAMING:
     case BatchChildStatus.STILL_RUNNING:
+    case SaveBarStatus.SAVING:
       return RUNNING;
     case StepNodeBadgeStatus.NEEDS_TEST:
     case StepNodeBadgeStatus.UNTESTED:
@@ -174,6 +190,7 @@ export type Status =
   | McpActivityStatus
   | UserStatus
   | MemberStatus
+  | DataFetchStatus
   | PieceSelectionMode
   | WorkerHealth
   | HandlerFlowStatus
@@ -183,7 +200,9 @@ export type Status =
   | DomainVerificationStatus
   | SecretManagerStatus
   | SaveBarStatus
-  | BatchChildStatus;
+  | BatchChildStatus
+  | ChatStatus
+  | ConnectionHealth;
 
 export type StatusColors = {
   text: string;
