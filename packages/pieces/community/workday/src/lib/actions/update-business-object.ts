@@ -1,4 +1,4 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { createAction } from '@activepieces/pieces-framework';
 
 import { workdayAuth } from '../auth';
 import { workdayApi } from '../common/api';
@@ -17,14 +17,27 @@ export const updateBusinessObjectAction = createAction({
 			'Updates one existing Workday business object by its ID, sending the new field values as a JSON body, after selecting the module (Recruiting, Onboarding, or HR Services & Time Tracking) and an object type (Worker, Case, or Time Entry), or supplying a custom REST path instead. Use for generic edits to worker, case, or time-entry records, and prefer the dedicated action (e.g. Update Supplier, Change Job) when one exists. Requires the record ID and a JSON body. Idempotent: keyed on the object ID, so re-sending the same body converges to the same state.',
 		idempotent: true,
 	},
+	propertyGroups: [
+		{
+			key: 'record',
+			display: 'section',
+			label: 'Record',
+			icon: 'file',
+			props: ['connectionNotice', 'module', 'businessObject', 'objectId'],
+		},
+		{
+			key: 'data',
+			display: 'section',
+			label: 'Data',
+			icon: 'code',
+			props: ['body'],
+		},
+	],
 	props: {
+		connectionNotice: workdayProps.connectionNotice({ connection: 'oauth', withIds: true }),
 		module: workdayProps.module({ required: true }),
 		businessObject: workdayProps.businessObject({ required: true }),
-		objectId: Property.ShortText({
-			displayName: 'Object ID',
-			description: 'Workday ID of the record to update.',
-			required: true,
-		}),
+		objectId: workdayProps.workdayId({ required: true, displayName: 'Record ID' }),
 		body: workdayProps.requestBody({ required: true }),
 	},
 	async run({ auth, propsValue }) {
