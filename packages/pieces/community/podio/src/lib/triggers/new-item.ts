@@ -10,7 +10,7 @@ export const newItemTrigger = createTrigger({
   outputSchema: newItemOutputSchema,
   classification: 'READ',
   displayName: 'New Item',
-  description: 'Fires when a new item (record/entry) is created in an app',
+  description: 'Fires when a new item (record/entry) is created in an app.',
   aiMetadata: {
     description: 'Fires when a new item (record/entry) is created in the selected Podio app, via an item.create webhook on that app. Represents a newly added record.',
   },

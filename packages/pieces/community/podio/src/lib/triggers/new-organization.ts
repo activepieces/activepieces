@@ -8,10 +8,13 @@ export const newOrganizationTrigger = createTrigger({
   name: 'new_app',
   classification: 'READ',
   displayName: 'New App',
-  description: 'Fires when a new app is created in a workspace',
+  description: 'Fires when a new app is created in a workspace.',
   aiMetadata: {
     description: 'Fires when a new app is created in the selected Podio workspace (space), via an app.create webhook on that space. Represents a newly added app.',
   },
+  propertyGroups: [
+    { key: 'workspace', display: 'section', label: 'Workspace to watch', icon: 'users', props: ['orgId', 'spaceId'] },
+  ],
   props: {
     orgId: podioProps.orgId({ required: true }),
     spaceId: podioProps.spaceId({ required: true }),
@@ -33,7 +36,7 @@ export const newOrganizationTrigger = createTrigger({
     const { spaceId } = context.propsValue;
 
     if (!spaceId) {
-      throw new Error('Space selection is required to enable the New App trigger. Please select a workspace.');
+      throw new Error('Workspace selection is required to enable the New App trigger. Please select a workspace.');
     }
 
     try {
