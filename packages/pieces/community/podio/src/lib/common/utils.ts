@@ -95,6 +95,14 @@ function formatFieldValues({ appFields, formData }: { appFields: PodioAppField[]
               embed: fieldValue.embed,
               file: fieldValue.file || null,
             };
+          } else {
+            const embedId = toNumber({ value: fieldValue });
+            if (embedId !== undefined) {
+              fields[field.field_id] = {
+                embed: embedId,
+                file: null,
+              };
+            }
           }
           break;
 
@@ -127,4 +135,70 @@ function toBool({ value }: { value: string | undefined | null }): boolean | unde
   return undefined;
 }
 
-export const podioUtils = { formatFieldValues, query, body, toBool };
+function parseStructured({ value }: { value: unknown }): unknown {
+  if (typeof value !== 'string') {
+    return value;
+  }
+  const text = value.trim();
+  if (!text.startsWith('[') && !text.startsWith('{')) {
+    return value;
+  }
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return parsed;
+  } catch {
+    return value;
+  }
+}
+
+function structuredEntries({ values }: { values: Record<string, unknown> }): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(values).map(([key, value]) => [key, parseStructured({ value })]));
+}
+
+function reminder({ value }: { value: Record<string, unknown> | undefined }): Record<string, unknown> | undefined {
+  if (!value) {
+    return undefined;
+  }
+  const remindDelta = toNumber({ value: value['remind_delta'] });
+  if (remindDelta === undefined) {
+    return undefined;
+  }
+  return { ...value, remind_delta: remindDelta };
+}
+
+function recurrence({ value }: { value: Record<string, unknown> | undefined }): Record<string, unknown> | undefined {
+  if (!value) {
+    return undefined;
+  }
+  const { config, ...rest } = value;
+  const hasConfig = typeof config === 'string' ? config.trim() !== '' : Boolean(config);
+  const name = value['name'];
+  if (!name || ((name === 'weekly' || name === 'monthly') && !hasConfig)) {
+    return undefined;
+  }
+  const entries = structuredEntries({ values: hasConfig ? value : rest });
+  const step = toNumber({ value: entries['step'] });
+  return step === undefined ? entries : { ...entries, step };
+}
+
+function dueDate({ value }: { value: string }): string {
+  return /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : value;
+}
+
+function dueOn({ value }: { value: string }): string {
+  const text = value.trim();
+  const hasTime = /\d[T ]\d{2}:\d{2}/.test(text);
+  const hasZone = /(z|[+-]\d{2}:?\d{2})$/i.test(text);
+  const date = new Date(hasTime && !hasZone ? `${text.replace(' ', 'T')}Z` : text);
+  return Number.isNaN(date.getTime()) ? value : date.toISOString().slice(0, 19).replace('T', ' ');
+}
+
+function toNumber({ value }: { value: unknown }): number | undefined {
+  if (typeof value !== 'number' && (typeof value !== 'string' || value.trim() === '')) {
+    return undefined;
+  }
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+export const podioUtils = { formatFieldValues, query, body, toBool, parseStructured, structuredEntries, reminder, recurrence, dueDate, dueOn };
