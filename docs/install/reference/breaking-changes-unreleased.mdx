@@ -15,8 +15,9 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 After you upgrade:
 
 - **Update Subscriber** fails the step when either the phone update or the variables update fails, and the error says which part was already applied. Before, the step succeeded with `hasFailures: true`.
-- The **Updated Subscriber** trigger reads up to 5,000 contacts in the list instead of only the first 100, and fails the poll on a SendPulse error instead of returning nothing. Lists with more than 5,000 contacts now fail with an error that names the limit, because the trigger's saved state must fit in the 512 KB trigger storage.
+- The **Updated Subscriber** trigger reads up to 5,000 contacts in the list instead of only the first 100, and fails the poll on a SendPulse error instead of returning nothing. Lists with more than 5,000 contacts now fail with an error that names the limit, because the trigger's saved state must fit in the 512 KB trigger storage. A check also fails, and is tried again at the next one, when reading the list takes more than 45 seconds.
 - **New Subscriber** and **New Unsubscriber** start running flows. Before, they never matched a mailing list picked from the dropdown, so flows that were on but silent now run for each new or unsubscribed contact.
+- Turning on **New Subscriber** or **New Unsubscriber** first removes earlier SendPulse webhooks of the same flow. When SendPulse cannot be reached or refuses the connection, turning on fails and the error names the webhook, so that events don't start two runs. Before, the earlier webhook stayed behind without a message.
 - **Updated Subscriber** starts from the list as it is when you publish the upgrade. Changes made to contacts between the last check and the upgrade are not sent.
 - **Change Variable for Subscriber** fails when SendPulse cannot return the list's variables. Before, it skipped the check of the value's type and sent the update.
 - The piece needs Activepieces 0.88.2 or later.
@@ -26,6 +27,7 @@ After you upgrade:
 - Agents that used Change Variable for Subscriber as a tool: use Update Subscriber.
 - Flows that read `hasFailures` from Update Subscriber to handle a partial failure: handle the failed step instead, for example with the step's error handling settings.
 - Flows with New Subscriber or New Unsubscriber that are on: check that you still want them to run, or turn them off before you upgrade.
+- New Subscriber or New Unsubscriber can't be turned on because of an earlier webhook: check the connection and try again, or delete that webhook in your SendPulse account.
 - Updated Subscriber on lists with more than 5,000 contacts: split the list, or use the New Subscriber trigger.
 
 #### ClickUp 0.11.0: comments stay unassigned, triggers match differently, and one trigger is removed

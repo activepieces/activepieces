@@ -2,7 +2,7 @@ import { createHash } from 'crypto';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { createTrigger, isNil, OutputSchema, TriggerStrategy } from '@activepieces/pieces-framework';
 import { sendpulseAuth } from '../common/auth';
-import { isRecord, parseMailingListId, sendpulseApiCall, SendPulseAuthProps, sendpulseErrorStatus } from '../common/client';
+import { isRateLimitError, isRecord, parseMailingListId, sendpulseApiCall, SendPulseAuthProps, sendpulseErrorStatus } from '../common/client';
 import { mailingListDropdown } from '../common/props';
 
 function canonicalJson(value: unknown): string {
@@ -36,7 +36,7 @@ async function fetchPage({ auth, listId, limit, offset, deadline }: PageRequest 
 
 function isRetryable(error: unknown): boolean {
   const status = sendpulseErrorStatus(error);
-  return status === 429 || (status !== null && status >= 500);
+  return isRateLimitError(error) || (status !== null && status >= 500);
 }
 
 async function waitForNextBatch({ sentAt }: { sentAt: number }): Promise<void> {
@@ -71,15 +71,15 @@ function dedupeByEmail(contacts: Record<string, unknown>[]): Record<string, unkn
 
 async function fetchAllContacts({ auth, listId }: { auth: SendPulseAuthProps; listId: string }): Promise<Record<string, unknown>[]> {
   const deadline = Date.now() + READ_BUDGET_MS;
-  let { pages, sentAt } = await fetchBatch({ auth, listId, deadline, requests: [{ limit: PAGE_SIZE, offset: 0 }] });
+  let { pages } = await fetchBatch({ auth, listId, deadline, requests: [{ limit: PAGE_SIZE, offset: 0 }] });
+  let sentAt = Date.now();
   while (pages[pages.length - 1].length === PAGE_SIZE && pages.length < MAX_PAGES) {
     await waitForNextBatch({ sentAt });
     const pagesRead = pages.length;
     const count = Math.min(PAGES_PER_BATCH, MAX_PAGES - pagesRead);
     const requests = Array.from({ length: count }, (_, index) => ({ limit: PAGE_SIZE, offset: (pagesRead + index) * PAGE_SIZE }));
     const batch = await fetchBatch({ auth, listId, deadline, requests });
-    const lastPage = batch.pages.findIndex((page) => page.length < PAGE_SIZE);
-    pages = [...pages, ...(lastPage === -1 ? batch.pages : batch.pages.slice(0, lastPage + 1))];
+    pages = [...pages, ...batch.pages];
     sentAt = batch.sentAt;
   }
   if (pages[pages.length - 1].length === PAGE_SIZE) {

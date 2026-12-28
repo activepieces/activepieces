@@ -1,6 +1,6 @@
 import { HttpMethod } from '@activepieces/pieces-common';
 import { createAction, OutputSchema, Property } from '@activepieces/pieces-framework';
-import { isRecord, normalizeEmail, parseMailingListId, sendpulseApiCall, SendPulseAuthProps, sendpulseErrorStatus } from '../common/client';
+import { CHECK_BEFORE_RETRY_ADVICE, isAuthenticationFailure, isRateLimitError, isRecord, normalizeEmail, parseMailingListId, sendpulseApiCall, SendPulseAuthProps, sendpulseErrorStatus } from '../common/client';
 import { sendpulseAuth } from '../common/auth';
 import { mailingListDropdown } from '../common/props';
 
@@ -9,6 +9,9 @@ function stringifyValue(value: unknown): string {
 }
 
 function mayHaveApplied(error: unknown): boolean {
+  if (isAuthenticationFailure(error) || isRateLimitError(error)) {
+    return false;
+  }
   const status = sendpulseErrorStatus(error);
   return status === null || status === 0 || status === 408 || status >= 500;
 }
@@ -23,7 +26,7 @@ async function runStep({ call, label }: { call: () => Promise<unknown>; label: s
     return { label, message: `unexpected response ${JSON.stringify(result)}`, outcomeUnknown: !refused };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    return { label, message: message.replace(/\.+$/, ''), outcomeUnknown: mayHaveApplied(error) };
+    return { label, message: message.replace(CHECK_BEFORE_RETRY_ADVICE, '').trim().replace(/\.+$/, ''), outcomeUnknown: mayHaveApplied(error) };
   }
 }
 

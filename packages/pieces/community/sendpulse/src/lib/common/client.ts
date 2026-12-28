@@ -5,23 +5,30 @@ import {
   HttpMessageBody,
   QueryParams,
 } from '@activepieces/pieces-common';
+import { isNil } from '@activepieces/pieces-framework';
 
 const BASE_URL = 'https://api.sendpulse.com';
 const REQUEST_TIMEOUT_MS = 30000;
 const TOKEN_SAFETY_MARGIN_MS = 60000;
 const MAX_CACHED_TOKENS = 200;
 
+const RATE_LIMIT_ERROR_CODE = 2020202020;
+const CHECK_BEFORE_RETRY_ADVICE = 'The change may still have been applied; check SendPulse before retrying.';
+
 const tokenCache = new Map<string, CachedToken>();
+const pendingTokens = new Map<string, Promise<string>>();
 
 class SendPulseApiError extends Error {
   readonly statusCode: number;
   readonly responseBody: unknown;
+  readonly duringAuthentication: boolean;
 
-  constructor({ message, statusCode, responseBody }: { message: string; statusCode: number; responseBody: unknown }) {
+  constructor({ message, statusCode, responseBody, duringAuthentication = false }: { message: string; statusCode: number; responseBody: unknown; duringAuthentication?: boolean }) {
     super(message);
     this.name = 'SendPulseApiError';
     this.statusCode = statusCode;
     this.responseBody = responseBody;
+    this.duringAuthentication = duringAuthentication;
   }
 }
 
@@ -82,7 +89,24 @@ function extractVendorMessage(body: unknown): string | null {
   return null;
 }
 
-function toSendPulseError({ error, operation, method }: { error: unknown; operation: string; method: HttpMethod }): Error {
+function readErrorCode(body: unknown): number | null {
+  if (typeof body === 'string') {
+    try {
+      const parsed: unknown = JSON.parse(body);
+      return isRecord(parsed) ? readErrorCode(parsed) : null;
+    } catch {
+      return null;
+    }
+  }
+  const code = isRecord(body) ? Number(body['error_code']) : NaN;
+  return Number.isFinite(code) ? code : null;
+}
+
+function isRateLimitError(error: unknown): boolean {
+  return error instanceof SendPulseApiError && (error.statusCode === 429 || readErrorCode(error.responseBody) === RATE_LIMIT_ERROR_CODE);
+}
+
+function toSendPulseError({ error, operation, method, duringAuthentication }: { error: unknown; operation: string; method: HttpMethod; duringAuthentication?: boolean }): Error {
   if (error instanceof SendPulseApiError) {
     return error;
   }
@@ -93,14 +117,16 @@ function toSendPulseError({ error, operation, method }: { error: unknown; operat
       message: `SendPulse ${operation} failed (HTTP ${failure.status}): ${vendorMessage}`,
       statusCode: failure.status,
       responseBody: failure.body,
+      duringAuthentication,
     });
   }
   const reason = error instanceof Error ? error.message : String(error);
-  const mayHaveApplied = method !== HttpMethod.GET ? ' The change may still have been applied; check SendPulse before retrying.' : '';
+  const mayHaveApplied = method !== HttpMethod.GET ? ` ${CHECK_BEFORE_RETRY_ADVICE}` : '';
   return new SendPulseApiError({
     message: `SendPulse ${operation} failed: network error or timeout (${reason}).${mayHaveApplied}`,
     statusCode: 0,
     responseBody: null,
+    duringAuthentication,
   });
 }
 
@@ -137,31 +163,42 @@ async function requestAccessToken({ auth, deadline }: { auth: SendPulseAuthProps
         message: 'SendPulse authentication failed: the token response did not include an access token.',
         statusCode: response.status,
         responseBody: null,
+        duringAuthentication: true,
       });
     }
     const lifetimeMs = Number.isFinite(expiresIn) && expiresIn > 0 ? expiresIn * 1000 : 3600 * 1000;
     return { token, expiresAt: Date.now() + Math.max(lifetimeMs - TOKEN_SAFETY_MARGIN_MS, 0) };
   } catch (error) {
-    throw toSendPulseError({ error, operation: 'authentication', method: HttpMethod.GET });
+    throw toSendPulseError({ error, operation: 'authentication', method: HttpMethod.GET, duringAuthentication: true });
   }
 }
 
-async function getAccessToken({ auth, useCache, deadline }: { auth: SendPulseAuthProps; useCache: boolean; deadline?: number }): Promise<string> {
-  const key = cacheKey(auth);
-  if (useCache) {
-    const cached = tokenCache.get(key);
-    if (cached && Date.now() < cached.expiresAt) {
-      return cached.token;
-    }
-  }
+async function requestAndCacheToken({ auth, key, deadline }: { auth: SendPulseAuthProps; key: string; deadline?: number }): Promise<string> {
   const fresh = await requestAccessToken({ auth, deadline });
-  if (useCache) {
-    if (tokenCache.size >= MAX_CACHED_TOKENS) {
-      tokenCache.clear();
-    }
-    tokenCache.set(key, fresh);
+  if (tokenCache.size >= MAX_CACHED_TOKENS) {
+    tokenCache.clear();
   }
+  tokenCache.set(key, fresh);
   return fresh.token;
+}
+
+async function getAccessToken({ auth, useCache, deadline, rejectedToken }: { auth: SendPulseAuthProps; useCache: boolean; deadline?: number; rejectedToken?: string }): Promise<string> {
+  if (!useCache) {
+    return (await requestAccessToken({ auth, deadline })).token;
+  }
+  const key = cacheKey(auth);
+  const cached = tokenCache.get(key);
+  if (cached && cached.token !== rejectedToken && Date.now() < cached.expiresAt) {
+    return cached.token;
+  }
+  const pendingKey = `${key}:${deadline ?? ''}`;
+  const pending = pendingTokens.get(pendingKey);
+  if (pending) {
+    return pending;
+  }
+  const request = requestAndCacheToken({ auth, key, deadline }).finally(() => pendingTokens.delete(pendingKey));
+  pendingTokens.set(pendingKey, request);
+  return request;
 }
 
 function toQueryParams(query: SendPulseQuery | undefined): QueryParams {
@@ -202,6 +239,13 @@ async function sendpulseApiCall<T extends HttpMessageBody>({
       body,
       timeout: timeoutUntil({ deadline }),
     });
+    if (readErrorCode(response.body) === RATE_LIMIT_ERROR_CODE) {
+      throw new SendPulseApiError({
+        message: `SendPulse ${label} failed: more than 10 requests per second`,
+        statusCode: 429,
+        responseBody: response.body,
+      });
+    }
     return response.body;
   };
   const token = await getAccessToken({ auth, useCache, deadline });
@@ -212,8 +256,7 @@ async function sendpulseApiCall<T extends HttpMessageBody>({
       throw toSendPulseError({ error, operation: label, method });
     }
   }
-  tokenCache.delete(cacheKey(auth));
-  const freshToken = await getAccessToken({ auth, useCache, deadline });
+  const freshToken = await getAccessToken({ auth, useCache, deadline, rejectedToken: token });
   try {
     return await send(freshToken);
   } catch (error) {
@@ -243,6 +286,10 @@ function sendpulseErrorStatus(error: unknown): number | null {
   }
   const status: unknown = Reflect.get(Object(error), 'statusCode');
   return typeof status === 'number' ? status : null;
+}
+
+function isAuthenticationFailure(error: unknown): boolean {
+  return error instanceof SendPulseApiError && error.duringAuthentication;
 }
 
 function findWebhookId({ response, action }: { response: unknown; action: string }): string | null {
@@ -276,18 +323,23 @@ async function createWebhook({ auth, url, action }: { auth: SendPulseAuthProps; 
 }
 
 async function deleteWebhook({ auth, webhookId }: { auth: SendPulseAuthProps; webhookId: string }): Promise<void> {
-  try {
-    await sendpulseApiCall<unknown>({
-      method: HttpMethod.DELETE,
-      auth,
-      resourceUri: `/v2/email-service/webhook/${encodeURIComponent(webhookId)}`,
-      operation: 'delete webhook',
-    });
-  } catch (error) {
-    if (sendpulseErrorStatus(error) !== 404) {
-      throw error;
-    }
-  }
+  await sendpulseApiCall<unknown>({
+    method: HttpMethod.DELETE,
+    auth,
+    resourceUri: `/v2/email-service/webhook/${encodeURIComponent(webhookId)}`,
+    operation: 'delete webhook',
+  });
+}
+
+async function listWebhookIds({ auth, url }: { auth: SendPulseAuthProps; url: string }): Promise<string[]> {
+  const response = await sendpulseApiCall<unknown>({
+    method: HttpMethod.GET,
+    auth,
+    resourceUri: '/v2/email-service/webhook',
+    operation: 'list webhooks',
+  });
+  const data = isRecord(response) ? response['data'] : response;
+  return (Array.isArray(data) ? data : []).filter(isRecord).filter((entry) => entry['url'] === url && !isNil(entry['id'])).map((entry) => String(entry['id']));
 }
 
 function readWebhookEvents(body: unknown): Record<string, unknown>[] {
@@ -320,6 +372,7 @@ function epochToIso(value: unknown): string | null {
 
 function clearSendPulseTokenCache(): void {
   tokenCache.clear();
+  pendingTokens.clear();
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -354,10 +407,14 @@ export {
   normalizeEmail,
   isRecord,
   sendpulseErrorStatus,
+  isRateLimitError,
+  isAuthenticationFailure,
+  CHECK_BEFORE_RETRY_ADVICE,
   clearSendPulseTokenCache,
   findWebhookId,
   createWebhook,
   deleteWebhook,
+  listWebhookIds,
   readWebhookEvents,
   readWebhookEmail,
   epochToIso,
