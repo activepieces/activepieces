@@ -130,20 +130,22 @@ const RunInfoWidget = () => {
       <div className="@container/run-bar w-full min-w-0">
         <div className="flex min-w-0 items-center justify-between gap-2 @max-[14rem]/run-bar:flex-col @max-[14rem]/run-bar:items-start @max-[14rem]/run-bar:gap-1">
           <div className="flex max-w-full min-w-0 items-center overflow-hidden text-sm @max-[14rem]/run-bar:flex-wrap">
-            <Icon className="size-5 mr-2 shrink-0 @max-[14rem]/run-bar:mr-1.5" />
-            <TextWithTooltip tooltipMessage={fullText}>
-              <span className="shrink-0 font-medium text-gray-12">
-                <span className="@max-[14rem]/run-bar:hidden">
-                  {statusText}
+            <div className="flex shrink-0 items-center @max-[14rem]/run-bar:w-full @max-[14rem]/run-bar:min-w-0">
+              <Icon className="size-5 mr-2 shrink-0 @max-[14rem]/run-bar:mr-1.5" />
+              <TextWithTooltip tooltipMessage={fullText}>
+                <span className="shrink-0 font-medium text-gray-12 @max-[14rem]/run-bar:min-w-0 @max-[14rem]/run-bar:shrink">
+                  <span className="@max-[14rem]/run-bar:hidden">
+                    {statusText}
+                  </span>
+                  <span
+                    title={fullText}
+                    className="hidden @max-[14rem]/run-bar:inline"
+                  >
+                    {shortStatusText}
+                  </span>
                 </span>
-                <span
-                  title={fullText}
-                  className="hidden @max-[14rem]/run-bar:inline"
-                >
-                  {shortStatusText}
-                </span>
-              </span>
-            </TextWithTooltip>
+              </TextWithTooltip>
+            </div>
             {failedIterations > 0 && (
               <>
                 <span
@@ -223,7 +225,10 @@ const ResumeLiveFollowButton = ({
   return (
     <Button variant="ghost" size="sm" onClick={resumeLiveFollow}>
       <Magnet className="size-4" />
-      {t('Follow run updates')}
+      <span className="@max-[14rem]/run-bar:hidden">
+        {t('Follow run updates')}
+      </span>
+      <span className="hidden @max-[14rem]/run-bar:inline">{t('Follow')}</span>
     </Button>
   );
 };
