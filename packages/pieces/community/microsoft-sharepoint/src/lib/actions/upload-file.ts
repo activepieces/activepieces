@@ -79,10 +79,10 @@ export const uploadFile = createAction({
       baseUrl,
     });
 
-    const parentPath = parentFolder === '/' ? 'root' : `root:${parentFolder}`;
+    const parentPath = parentFolder === '/' ? 'root' : `root:${parentFolder.split('/').map(encodeURIComponent).join('/')}`;
     const parentIdResponse = await client.api(`/sites/${siteId}/drives/${driveId}/${parentPath}`).get()
     const parentId = parentIdResponse.id ?? "test";
-    const itemPath = `/sites/${siteId}/drives/${driveId}/items/${parentId}:/${fileName}`;
+    const itemPath = `/sites/${siteId}/drives/${driveId}/items/${parentId}:/${encodeURIComponent(fileName)}`;
 
     // Chunked upload needs the total size upfront for the Content-Range header.
     // When the source doesn't report a size, buffer once and use its length —
