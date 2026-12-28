@@ -8,6 +8,30 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### ClickUp 0.11.0: comments stay unassigned, triggers match differently, and one trigger is removed
+
+These changes apply to steps you move to 0.11.0:
+
+- **Create Task Comment** without an assignee now leaves the comment unassigned. It used to assign the connected user.
+- **Task Status Updated** no longer starts a flow for a task that was just created.
+- Triggers offer only the places ClickUp can match. A saved place that could never match is ignored, so that trigger now covers everything in the places that are left.
+- When a task's details cannot be loaded, the trigger still starts the flow. The event then has `task_error` instead of `task`.
+- The **Automation Created** trigger is removed. ClickUp never accepted it, so it could not be turned on.
+- **Get Task by Name** can also return closed tasks, subtasks and tasks added from other lists. It searches the first 10,000 tasks.
+- **Get Task Comments** returns the replies of each comment, which takes more requests. The agent version returns up to about 1,000 comments instead of the newest 25.
+- The folder filter of the **List Time Entries** steps now works, so results can be fewer. An End Date alone covers the 30 days before it.
+- Create steps and **Set Custom Field Value** stop with an error when a dropdown option, label or person does not exist or matches more than once. **Set Custom Field Value** also stops when the value for a number field is empty, because ClickUp would save it as 0.
+- Due dates and date fields without a time keep the chosen day in every time zone. In custom date fields, a time without a zone is read in the ClickUp user's time zone.
+- The agent version of **Create Task** keeps the time of a due or start date when the time switch is left out. It used to drop it.
+
+#### What you need to do
+
+- Republish flows with a ClickUp trigger on 0.11.0. The trigger then checks its webhook every 12 hours and restores it when it is gone.
+- Flows that rely on comments being assigned to the connected user: choose the assignee in the step.
+- Flows that create a task when **Get Task by Name** finds nothing: check whether a closed task with the same name should count.
+- Flows with **Automation Created**: replace the trigger.
+- Flows with the agent version of **Create Task**: choose Yes or No again for **Due Date Time** and **Start Date Time**. A saved on or off value is reset when you change the version.
+
 #### Google Drive 0.15.0: empty searches, binned folders and shortcuts are handled differently
 
 Existing steps keep their version and do not change until you upgrade them. After you upgrade a Google Drive step:

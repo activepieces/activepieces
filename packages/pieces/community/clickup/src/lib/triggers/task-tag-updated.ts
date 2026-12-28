@@ -1,16 +1,20 @@
 import {
-  TriggerStrategy, createTrigger
+  MarkdownVariant,
+  Property,
+  TriggerStrategy,
+  createTrigger,
 } from '@activepieces/pieces-framework';
-import {
-  httpClient,
-  HttpRequest,
-  HttpMethod,
-  AuthenticationType,
-} from "@activepieces/pieces-common";
-import { callClickupGetTask, clickupCommon } from '../common';
-import { ClickupEventType, ClickupWebhookPayload } from '../common/models';
+import { clickupCommon } from '../common';
+import { ClickupEventType } from '../common/models';
 import { clickupAuth } from '../auth';
 import { taskEventTriggerOutputSchema } from '../output-schemas';
+import {
+  CLICKUP_CONNECTION_NOTE,
+  clickupWebhook,
+} from './clickup-webhook';
+import { sampleTask } from './sample-task';
+
+const STORE_KEY = 'clickup_task_tag_updated_trigger';
 
 export const triggerTaskTagUpdated = createTrigger({
   auth: clickupAuth,
@@ -35,10 +39,10 @@ export const triggerTaskTagUpdated = createTrigger({
         "source": null,
         "user": {
           "id": 183,
-          "username": "John",
-          "email": "john@company.com",
+          "username": "Jane Doe",
+          "email": "jane.doe@example.com",
           "color": "#7b68ee",
-          "initials": "J",
+          "initials": "JD",
           "profilePicture": null
         },
         "before": null,
@@ -52,85 +56,57 @@ export const triggerTaskTagUpdated = createTrigger({
         ]
       }
     ],
-    "task_id": "1vj38vv",
+    "task": sampleTask,
+    "task_id": "8669p1zvv",
     "webhook_id": "7fa3ec74-69a8-4530-a251-8a13730bd204"
   },
   props: {
     workspace_id: clickupCommon.workspace_id(true),
+    connection_info: Property.MarkDown({
+      value: CLICKUP_CONNECTION_NOTE,
+      variant: MarkdownVariant.INFO,
+    }),
     space_id: clickupCommon.space_id(true),
     list_id: clickupCommon.list_id(false),
     task_id: clickupCommon.task_id(false),
   },
   outputSchema: taskEventTriggerOutputSchema,
   type: TriggerStrategy.WEBHOOK,
-  async onEnable(context) {
-    const { workspace_id, space_id, list_id, task_id } = context.propsValue
-
-    const request: HttpRequest = {
-      method: HttpMethod.POST,
-      url: `https://api.clickup.com/api/v2/team/${workspace_id}/webhook`,
-      body: {
-        endpoint: context.webhookUrl,
-        events: [ClickupEventType.TASK_TAG_UPDATED],
-        space_id,
-        ...(list_id ? { list_id } : {}),
-        ...(task_id ? { task_id } : {}),
+  renewConfiguration: clickupWebhook.renewConfiguration('task_tag_updated_in_space'),
+  async onEnable({ auth, propsValue, webhookUrl, store }) {
+    await clickupWebhook.enable({
+      auth,
+      store,
+      storeKey: STORE_KEY,
+      webhookUrl,
+      eventType: ClickupEventType.TASK_TAG_UPDATED,
+      workspaceId: propsValue.workspace_id,
+      scope: {
+        space_id: propsValue.space_id,
+        list_id: propsValue.list_id,
+        task_id: propsValue.task_id,
       },
-      authentication: {
-        type: AuthenticationType.BEARER_TOKEN,
-        token: context.auth.access_token
+    });
+  },
+  async onRenew({ auth, propsValue, webhookUrl, store }) {
+    await clickupWebhook.renew({
+      auth,
+      store,
+      storeKey: STORE_KEY,
+      webhookUrl,
+      eventType: ClickupEventType.TASK_TAG_UPDATED,
+      workspaceId: propsValue.workspace_id,
+      scope: {
+        space_id: propsValue.space_id,
+        list_id: propsValue.list_id,
+        task_id: propsValue.task_id,
       },
-      queryParams: {},
-    }
-
-    const response = await httpClient.sendRequest<WebhookInformation>(request);
-
-    await context.store.put<WebhookInformation>(`clickup_task_tag_updated_trigger`, response.body);
+    });
   },
-  async onDisable(context) {
-    const webhook = await context.store.get<WebhookInformation>(`clickup_task_tag_updated_trigger`);
-    if (webhook != null) {
-      const request: HttpRequest = {
-        method: HttpMethod.DELETE,
-        url: `https://api.clickup.com/api/v2/webhook/${webhook.id}`,
-        authentication: {
-          type: AuthenticationType.BEARER_TOKEN,
-          token: context.auth['access_token'],
-        },
-      };
-      await httpClient.sendRequest(request);
-    }
+  async onDisable({ auth, store }) {
+    await clickupWebhook.disable({ auth, store, storeKey: STORE_KEY });
   },
-  async run(context) {
-    const payload = context.payload.body as ClickupWebhookPayload
-
-    return [{
-      ...payload,
-      task: await callClickupGetTask(
-        context.auth['access_token'],
-        payload.task_id
-      )
-    }];
-  }
+  async run({ auth, payload }) {
+    return [await clickupWebhook.withTask({ auth, payload: payload.body })];
+  },
 });
-
-interface WebhookInformation {
-  id: string
-  webhook: {
-    id: string
-    userid: number
-    team_id: number
-    endpoint: string
-    client_id: string
-    events: ClickupEventType[]
-    task_id: string
-    list_id: string
-    folder_id: string
-    space_id: string
-    health: {
-      status: string
-      fail_count: number
-    },
-    secret: string
-  }
-}
