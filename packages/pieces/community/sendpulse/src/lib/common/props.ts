@@ -37,10 +37,10 @@ export function readPaging({ limit, offset }: { limit: number | undefined; offse
 const PAGE_SIZE = 100;
 const MAX_LIST_PAGES = 20;
 
-export const mailingListDropdown = Property.Dropdown({
+const createMailingListDropdown = ({ description }: { description: string }) => Property.Dropdown({
   auth: sendpulseAuth,
   displayName: 'Mailing List',
-  description: 'Select one of your SendPulse mailing lists, or map a numeric mailing list ID from an earlier step.',
+  description,
   required: true,
   refreshers: [],
   options: async ({ auth }) => {
@@ -83,4 +83,12 @@ export const mailingListDropdown = Property.Dropdown({
       };
     }
   },
+});
+
+export const mailingListDropdown = createMailingListDropdown({
+  description: 'Select one of your SendPulse mailing lists, or map a numeric mailing list ID from an earlier step.',
+});
+
+export const webhookMailingListDropdown = createMailingListDropdown({
+  description: 'Select one of your SendPulse mailing lists. SendPulse allows only one flow with this trigger per account, for all lists together.',
 });

@@ -1,7 +1,7 @@
 import { createTrigger, OutputSchema, TriggerStrategy } from '@activepieces/pieces-framework';
 import { sendpulseAuth } from '../common/auth';
 import { epochToIso, parseMailingListId, readWebhookEvents, readWebhookEmail } from '../common/client';
-import { mailingListDropdown } from '../common/props';
+import { webhookMailingListDropdown } from '../common/props';
 import { disableWebhook, enableWebhook } from '../common/webhooks';
 
 const WEBHOOK_ACTION = 'new_emails';
@@ -41,7 +41,7 @@ export const newSubscriberTrigger = createTrigger({
   },
   type: TriggerStrategy.WEBHOOK,
   props: {
-    mailingListId: mailingListDropdown,
+    mailingListId: webhookMailingListDropdown,
   },
   outputSchema,
   async onEnable(context) {
