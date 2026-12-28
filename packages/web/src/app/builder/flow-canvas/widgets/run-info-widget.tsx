@@ -82,6 +82,33 @@ function getStatusText({
   }
 }
 
+function getShortStatusText(status: FlowRunStatus): string {
+  switch (status) {
+    case FlowRunStatus.SUCCEEDED:
+      return t('Succeeded');
+    case FlowRunStatus.FAILED:
+      return t('Failed');
+    case FlowRunStatus.PAUSED:
+      return t('Paused');
+    case FlowRunStatus.QUEUED:
+      return t('Queued');
+    case FlowRunStatus.RUNNING:
+      return t('Running');
+    case FlowRunStatus.CANCELED:
+      return t('Canceled');
+    case FlowRunStatus.QUOTA_EXCEEDED:
+      return t('Out of credits');
+    case FlowRunStatus.TIMEOUT:
+      return t('Timeout');
+    case FlowRunStatus.INTERNAL_ERROR:
+      return t('Internal Error');
+    case FlowRunStatus.MEMORY_LIMIT_EXCEEDED:
+      return t('Memory Limit Exceeded');
+    case FlowRunStatus.LOG_SIZE_EXCEEDED:
+      return t('Log Size Exceeded');
+  }
+}
+
 const RunInfoWidget = () => {
   const run = useBuilderStateContext((state) => state.run);
   const { data: timeoutSeconds } = flagsHooks.useFlag<number>(
@@ -114,9 +141,7 @@ const RunInfoWidget = () => {
     memoryLimit: memoryLimit ?? -1,
     logSizeLimit: logSizeLimit ?? -1,
   });
-  const shortStatusText =
-    flowRunUtils.getStatusLabelOverride(run.status) ??
-    t(formatUtils.convertEnumToHumanReadable(run.status));
+  const shortStatusText = getShortStatusText(run.status);
   const details = isRunTerminal ? runTimes(run) : '';
   const fullText = details ? `${statusText} - ${details}` : statusText;
   return (
@@ -133,7 +158,7 @@ const RunInfoWidget = () => {
             <div className="flex shrink-0 items-center @max-[14rem]/run-bar:w-full @max-[14rem]/run-bar:min-w-0">
               <Icon className="size-5 mr-2 shrink-0 @max-[14rem]/run-bar:mr-1.5" />
               <TextWithTooltip tooltipMessage={fullText}>
-                <span className="shrink-0 font-medium text-gray-12 @max-[14rem]/run-bar:min-w-0 @max-[14rem]/run-bar:shrink">
+                <span className="shrink-0 font-medium text-gray-12 @max-[14rem]/run-bar:min-w-0 @max-[14rem]/run-bar:shrink @max-[14rem]/run-bar:whitespace-normal">
                   <span className="@max-[14rem]/run-bar:hidden">
                     {statusText}
                   </span>
