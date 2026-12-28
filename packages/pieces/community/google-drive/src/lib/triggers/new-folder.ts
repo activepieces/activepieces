@@ -13,6 +13,7 @@ import dayjs from 'dayjs';
 import { googleDriveAuth } from '../auth';
 import { common } from '../common';
 import { drivePoll } from '../common/drive-poll';
+import { assertFolderIsWatched } from '../common/list-drive-files';
 import { newFolderTriggerOutputSchema } from '../output-schemas';
 
 export const newFolder = createTrigger({
@@ -21,20 +22,27 @@ export const newFolder = createTrigger({
   classification: 'READ',
   displayName: 'New Folder',
   description:
-    'Triggers when a new folder is created in Drive or the chosen folder.',
+    'Triggers when a folder is created. Folders with an old creation date are skipped.',
   aiMetadata: {
-    description: 'Fires when a new folder is created in Google Drive, optionally scoped to a specific parent folder, based on the folder\'s creation time (polling). A folder moved into the watched folder from elsewhere fires only if it was created after the last folder the trigger sent. Each event represents one newly created folder and its metadata.',
+    description: 'Fires when a new folder is created in Google Drive, optionally scoped to a specific parent folder, based on the folder\'s creation time (polling). Folders with an old creation date are skipped: a folder moved into the watched folder from elsewhere fires only if it was created after the last folder the trigger sent. Each event represents one newly created folder and its metadata.',
   },
   props: {
     parentFolder: common.parentFolderDropdown({
       displayName: 'Folder',
       description: common.watchFolderHint,
+      required: false,
     }),
     include_team_drives: common.properties.include_team_drives,
   },
   outputSchema: newFolderTriggerOutputSchema,
   type: TriggerStrategy.POLLING,
   onEnable: async (context) => {
+    await assertFolderIsWatched({
+      auth: context.auth,
+      folderId: context.propsValue.parentFolder,
+      includeTeamDrives: context.propsValue.include_team_drives,
+      isRepublish: context.isRepublish,
+    });
     await pollingHelper.onEnable(
       buildPolling({ listingDeadline: Date.now() + common.listingBudgetMs }),
       context
@@ -74,6 +82,11 @@ export const newFolder = createTrigger({
     });
   },
   test: async (context) => {
+    await assertFolderIsWatched({
+      auth: context.auth,
+      folderId: context.propsValue.parentFolder,
+      includeTeamDrives: context.propsValue.include_team_drives,
+    });
     return await pollingHelper.test(
       buildPolling({ listingDeadline: Date.now() + common.listingBudgetMs }),
       context

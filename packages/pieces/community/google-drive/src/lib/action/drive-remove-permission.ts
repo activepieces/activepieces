@@ -1,6 +1,7 @@
 import { Property, createAction } from '@activepieces/pieces-framework';
 import { googleDriveAuth, createGoogleClient } from '../auth';
 import { drive as googleDrive } from '@googleapis/drive';
+import { drivePermissions } from '../common/permissions';
 import { driveRemovePermissionOutputSchema } from '../output-schemas';
 
 export const driveRemovePermission = createAction({
@@ -44,33 +45,14 @@ export const driveRemovePermission = createAction({
     }),
   },
   async run(context) {
-    const [file_id, user_email] = [context.propsValue.file_id, context.propsValue.user_email];
+    const { file_id, user_email, role } = context.propsValue;
     const authClient = await createGoogleClient(context.auth);
 
-    const drive = googleDrive({ version: 'v3', auth: authClient });
-
-    const response_permissions_list = await drive.permissions.list({
+    return drivePermissions.removeRole({
+      drive: googleDrive({ version: 'v3', auth: authClient }),
       fileId: file_id,
-      fields: 'permissions(id, emailAddress, role)',
-      supportsAllDrives: true,
+      email: user_email,
+      role,
     });
-
-    if (response_permissions_list.data.permissions) {
-      for (const permission of response_permissions_list.data.permissions) {
-        if (
-          permission.emailAddress === user_email &&
-          permission.role === context.propsValue.role
-        ) {
-          await drive.permissions.delete({
-            fileId: file_id,
-            permissionId: permission.id ? permission.id : '',
-            supportsAllDrives: true,
-          });
-          return { removed: true, message: 'Permission removed' };
-        }
-      }
-    }
-
-    return { removed: false, message: 'Permission not found' };
   },
 });
