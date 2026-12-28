@@ -37,12 +37,12 @@ export const insertInlineImageAction = createAction({
 		}),
 		widthPt: Property.Number({
 			displayName: 'Width (pt)',
-			description: 'Desired width of the image in points. Leave empty to use the image\'s natural size.',
+			description: 'Desired width of the image in points. Set only width or only height to keep the image\'s proportions. Leave both empty to use its natural size.',
 			required: false,
 		}),
 		heightPt: Property.Number({
 			displayName: 'Height (pt)',
-			description: 'Desired height of the image in points. Leave empty to use the image\'s natural size.',
+			description: 'Desired height of the image in points. Set only width or only height to keep the image\'s proportions. Leave both empty to use its natural size.',
 			required: false,
 		}),
 	},
@@ -50,11 +50,13 @@ export const insertInlineImageAction = createAction({
 		const { documentId, uri, index, widthPt, heightPt } = context.propsValue;
 		const { docs } = await googleDocsClient.create({ auth: context.auth });
 
+		const hasWidth = widthPt !== undefined && widthPt !== null;
+		const hasHeight = heightPt !== undefined && heightPt !== null;
 		const objectSize: docs_v1.Schema$Size | undefined =
-			widthPt !== undefined && widthPt !== null && heightPt !== undefined && heightPt !== null
+			hasWidth || hasHeight
 				? {
-						width: { magnitude: widthPt, unit: 'PT' },
-						height: { magnitude: heightPt, unit: 'PT' },
+						...(hasWidth ? { width: { magnitude: widthPt, unit: 'PT' } } : {}),
+						...(hasHeight ? { height: { magnitude: heightPt, unit: 'PT' } } : {}),
 					}
 				: undefined;
 
