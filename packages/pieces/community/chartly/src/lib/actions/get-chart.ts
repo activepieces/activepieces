@@ -7,18 +7,23 @@ export const getChartAction = createAction({
   name: 'get_chart',
   classification: 'READ',
   displayName: 'Get Chart',
-  description: 'Retrieve a previously created chart by its ID. Returns cached image data optimized for sharing.',
+  description: 'Gets the image behind a Chartly short link.',
   audience: 'both',
-  aiMetadata: { description: 'Fetches a previously created chart from Chartly by its chart ID and returns the cached image as a base64 data URL, auto-detecting PNG vs SVG from the response unless a format is specified. Use when an agent already has a chart ID (e.g. from a prior Create Chart call) and needs to re-fetch the image. Requires a valid chart ID; this is a read-only lookup and is idempotent.', idempotent: true },
+  aiMetadata: { description: 'Fetches a previously created chart from Chartly by its chart ID and returns the cached image as a base64 data URL, auto-detecting PNG vs SVG from the response. Use when an agent already has a chart ID (the last part of a Chartly short link; Create Chart does not return one) and needs to re-fetch the image. Requires a valid chart ID; this is a read-only lookup and is idempotent.', idempotent: true },
+  propertyGroups: [
+    { key: 'chart', display: 'section', label: 'Chart to get', icon: 'file', props: ['chart_id'] },
+  ],
   props: {
     chart_id: Property.ShortText({
       displayName: 'Chart ID',
-      description: 'The ID of the chart to retrieve (from create chart response)',
+      description: 'The last part of a Chartly short link, after /v1/chart/.',
+      placeholder: 'abc123def456',
       required: true,
     }),
     format: Property.StaticDropdown({
       displayName: 'Expected Format',
-      description: 'Expected output format of the chart',
+      description: 'Sets only the format name in the output, never the image.',
+      advanced: true,
       required: false,
       options: {
         options: [
@@ -63,7 +68,6 @@ export const getChartAction = createAction({
       detectedFormat = 'png';
     }
 
-    // Get the image data as base64
     const imageBuffer = await response.arrayBuffer();
     const dataUrl = chartImage.toDataUrl({ image: imageBuffer, format: detectedFormat });
 

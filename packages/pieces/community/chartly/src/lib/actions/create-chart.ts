@@ -10,10 +10,14 @@ export const createChartAction = createAction({
   description: 'Generates a chart image based on the provided data, configuration, and chart type',
   audience: 'both',
   aiMetadata: { description: 'Renders a Chart.js configuration into a PNG or SVG image via the Chartly API and returns it as a base64 data URL. Build the chart from the simple props (chart type, labels, dataset values, colors, dimensions) or, for full control, pass a complete Chart.js config JSON in the advanced config prop, which overrides the simple settings. Use when an agent needs to produce a chart visualization from numeric data. Each call creates a new cached chart on Chartly, so it is not idempotent.', idempotent: false },
+  propertyGroups: [
+    { key: 'chart', display: 'section', label: 'Chart', icon: 'sliders', props: ['chart_type', 'chart_title'] },
+    { key: 'data', display: 'section', label: 'Data', icon: 'tag', props: ['labels', 'data_values', 'dataset_label', 'background_color'] },
+    { key: 'image', display: 'section', label: 'Image', icon: 'file', props: ['format', 'width', 'height', 'background_color_image'] },
+  ],
   props: {
     chart_type: Property.StaticDropdown({
       displayName: 'Chart Type',
-      description: 'Type of chart to generate',
       required: true,
       options: {
         options: [
@@ -31,64 +35,72 @@ export const createChartAction = createAction({
     }),
     chart_title: Property.ShortText({
       displayName: 'Chart Title',
-      description: 'Title for the chart',
+      description: 'Shown above the chart. Leave empty for no title.',
+      placeholder: 'Monthly sales',
       required: false,
     }),
     labels: Property.Array({
       displayName: 'Labels',
-      description: 'Labels for the data points (e.g., ["Jan", "Feb", "Mar"])',
+      description: 'One label per value. Scatter and bubble charts need numbers here.',
       required: true,
     }),
     dataset_label: Property.ShortText({
-      displayName: 'Dataset Label',
-      description: 'Label for the data series',
+      displayName: 'Series Name',
+      description: 'Shown in the legend. Pie, doughnut and polar area charts show Labels instead.',
+      placeholder: 'Sales',
       required: true,
       defaultValue: 'Data',
     }),
     data_values: Property.Array({
       displayName: 'Data Values',
-      description: 'Numeric values for the chart (e.g., [10, 20, 30])',
+      description: 'One number per label, in the same order.',
       required: true,
     }),
     background_color: Property.ShortText({
-      displayName: 'Background Color',
-      description: 'Background color for data points (e.g., "rgba(54, 162, 235, 0.8)" or "#36A2EB")',
+      displayName: 'Chart Color',
+      description: 'One color for all bars, slices or points: a name, hex or rgba code.',
+      placeholder: '#36A2EB',
       required: false,
       defaultValue: 'rgba(54, 162, 235, 0.8)',
     }),
     width: Property.Number({
       displayName: 'Width',
-      description: 'Image width in pixels (1-2000)',
+      description: 'Pixels, from 1 to 2000.',
+      width: 'half',
       required: true,
       defaultValue: 600,
     }),
     height: Property.Number({
       displayName: 'Height',
-      description: 'Image height in pixels (1-2000)',
+      description: 'Pixels, from 1 to 2000.',
+      width: 'half',
       required: true,
       defaultValue: 400,
     }),
     format: Property.StaticDropdown({
       displayName: 'Format',
-      description: 'Output format for the chart image',
+      display: 'cards',
       required: true,
       options: {
         options: [
-          { label: 'PNG', value: 'png' },
-          { label: 'SVG', value: 'svg' },
+          { label: 'PNG', value: 'png', description: 'Most common', icon: 'file' },
+          { label: 'SVG', value: 'svg', description: 'Stays sharp', icon: 'code' },
         ],
       },
       defaultValue: 'png',
     }),
     background_color_image: Property.ShortText({
-      displayName: 'Image Background Color',
-      description: 'Background color for the image (e.g., "white", "transparent", "#FFFFFF")',
+      displayName: 'Image Background',
+      description: 'A color name, a hex code or "transparent".',
+      placeholder: 'white',
       required: false,
       defaultValue: 'white',
     }),
     advanced_config: Property.LongText({
-      displayName: 'Advanced Chart.js Configuration',
-      description: 'Complete Chart.js configuration as JSON (overrides other settings)',
+      displayName: 'Chart.js Configuration',
+      description: 'JSON that replaces the Chart and Data fields. Required fields must still be filled in.',
+      advanced: true,
+      placeholder: '{"type": "bar", "data": {...}}',
       required: false,
     }),
   },
@@ -166,7 +178,6 @@ export const createChartAction = createAction({
       throw new Error(`Chartly API error: ${response.status} ${response.statusText} - ${errorText}`);
     }
 
-    // Get the image data as base64
     const imageBuffer = await response.arrayBuffer();
     const dataUrl = chartImage.toDataUrl({ image: imageBuffer, format });
 
