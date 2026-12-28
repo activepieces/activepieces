@@ -2,7 +2,7 @@ import { HttpMethod } from '@activepieces/pieces-common';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { bitlyAuth } from '../../common/auth';
 import { bitlinkPath, bitlyApiCall, normalizeBitlinkId } from '../../common/client';
-import { optionalText, parseTriState, tristateOptions } from '../../common/props';
+import { parseTriState, tristateOptions } from '../../common/props';
 import { bitlinkOutputSchema } from '../../common/schemas';
 import { buildUpdateBody } from '../update-bitlink';
 
@@ -34,7 +34,7 @@ export const aiUpdateBitlinkAction = createAction({
     const id = normalizeBitlinkId(propsValue.bitlink_id);
     const body = buildUpdateBody({
       title: propsValue.title,
-      archived: parseTriState({ value: optionalText(propsValue.archived), label: 'Archived' }),
+      archived: parseTriState({ value: propsValue.archived, label: 'Archived' }),
       tags: propsValue.tags,
     });
     if (Object.keys(body).length === 0) {

@@ -89,13 +89,17 @@ export const bitlinkDropdown = Property.Dropdown({
 });
 
 export function parseTriState({ value, label }: { value: unknown; label: string }): boolean | undefined {
-  if (value === undefined || value === null || value === '') {
+  if (value === undefined || value === null || value === false) {
     return undefined;
   }
-  if (value === true || value === 'yes' || value === 'true') {
+  const text = typeof value === 'string' ? value.trim().toLowerCase() : value;
+  if (text === '') {
+    return undefined;
+  }
+  if (text === true || text === 'yes' || text === 'true') {
     return true;
   }
-  if (value === false || value === 'no' || value === 'false') {
+  if (text === 'no' || text === 'false') {
     return false;
   }
   throw new Error(`${label} must be "yes" or "no".`);

@@ -23,15 +23,22 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('Update Bitlink, Archived', () => {
+describe.each([
+  { name: 'Update Bitlink', action: updateBitlinkAction },
+  { name: 'Update Bitlink for agents', action: aiUpdateBitlinkAction },
+])('$name, Archived', ({ action }) => {
   it.each([
     { archived: false, sent: { title: 'T' } },
     { archived: true, sent: { title: 'T', archived: true } },
     { archived: 'no', sent: { title: 'T', archived: false } },
     { archived: null, sent: { title: 'T' } },
+    { archived: ' ', sent: { title: 'T' } },
+    { archived: 'false', sent: { title: 'T', archived: false } },
+    { archived: 'False', sent: { title: 'T', archived: false } },
+    { archived: 'YES', sent: { title: 'T', archived: true } },
   ])('$archived sends $sent', async ({ archived, sent }) => {
     const spy = mockBitly();
-    await run({ action: updateBitlinkAction, propsValue: { bitlink: 'bit.ly/a', title: 'T', archived } });
+    await run({ action, propsValue: { bitlink: 'bit.ly/a', bitlink_id: 'bit.ly/a', title: 'T', archived } });
     expect(spy.mock.calls[0][0].body).toEqual(sent);
   });
 });

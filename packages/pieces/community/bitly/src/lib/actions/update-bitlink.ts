@@ -28,7 +28,7 @@ export const updateBitlinkAction = createAction({
     }),
     archived: Property.StaticDropdown<string>({
       displayName: 'Archived',
-      description: 'Yes archives, No restores. Empty or a mapped false changes nothing.',
+      description: 'Yes archives, No or text false restores. A boolean false is ignored.',
       required: false,
       options: tristateOptions,
     }),
@@ -109,9 +109,7 @@ export const updateBitlinkAction = createAction({
       ...(optionalText(os) ? { os: optionalText(os) } : {}),
       ...(optionalText(install_type) ? { install_type: optionalText(install_type) } : {}),
     };
-    const archivedRaw: unknown = archived;
-    const archivedValue = archivedRaw === false ? undefined : parseTriState({ value: archivedRaw, label: 'Archived' });
-    const body = buildUpdateBody({ title, archived: archivedValue, tags });
+    const body = buildUpdateBody({ title, archived: parseTriState({ value: archived, label: 'Archived' }), tags });
     const fullBody = Object.keys(deeplink).length > 0 ? { ...body, deeplinks: [deeplink] } : body;
     if (Object.keys(fullBody).length === 0) {
       throw new Error('No fields were provided to update. Please provide a title, tags, archive status, or deeplinks.');

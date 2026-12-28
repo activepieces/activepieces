@@ -16,7 +16,7 @@ After you upgrade:
 
 - **Update Bitlink**'s **Archived** field is now a Yes / No dropdown instead of a checkbox. Leaving it empty keeps the link's current archived state. Before, an unchecked box sent "not archived", so changing only the title or tags of an archived link quietly unarchived it. Saved steps where the box was unchecked now leave the archived state alone.
 - Saved **Update Bitlink** steps where the box was checked lose that value when you change the version in the builder, so they no longer archive the link until you set the field again.
-- A `false` mapped into **Archived** from another step changes nothing, because it looks the same as an old unchecked box. Before, it unarchived the link. A mapped `true` still archives it.
+- A true/false value of `false` mapped into **Archived** from another step changes nothing, because it looks the same as an old unchecked box. Before, it unarchived the link. A mapped `true` still archives it, and the text `no` or `false` makes the link active again.
 - **Create Bitlink** fails when only some of the four mobile app deeplink fields are filled. Before, it created the link and left the deeplink out.
 - Bitly's own error message now shows on the failed step, instead of "Unknown error occurred".
 - The **New Bitlink Created** trigger's test returns your real links and fails on an invalid token, instead of returning sample links.
