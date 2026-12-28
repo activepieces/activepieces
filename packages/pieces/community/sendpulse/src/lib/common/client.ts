@@ -346,10 +346,7 @@ async function listWebhookIds({ auth, url }: { auth: SendPulseAuthProps; url: st
 }
 
 function readWebhookEvents(body: unknown): Record<string, unknown>[] {
-  if (Array.isArray(body)) {
-    return body.filter(isRecord);
-  }
-  return isRecord(body) ? [body] : [];
+  return (Array.isArray(body) ? body : [body]).filter(isRecord).map((item) => (isRecord(item['0']) ? item['0'] : item));
 }
 
 function readWebhookEmail(item: Record<string, unknown>): string {
