@@ -248,10 +248,15 @@ const FailedIterationsButton = ({ count }: { count: number }) => {
       data-test-panel-trigger
       className="min-w-[3ch] truncate rounded-sm text-danger-11 hover:underline focus-visible:outline-none focus-visible:ring-[1.5px] focus-visible:ring-inset focus-visible:ring-accent-9"
     >
-      {t(
-        '{count, plural, =1 {1 iteration failed} other {# iterations failed}}',
-        { count },
-      )}
+      <span className="@max-[14rem]/run-bar:hidden">
+        {t(
+          '{count, plural, =1 {1 iteration failed} other {# iterations failed}}',
+          { count },
+        )}
+      </span>
+      <span className="hidden @max-[14rem]/run-bar:inline">
+        {t('{count} failed', { count })}
+      </span>
     </button>
   );
 };
