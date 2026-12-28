@@ -83,7 +83,7 @@ export const getFolderContentsAction = createAction({
 
     const queryParams: {[key: string]: string | number} = {};
     if(includeCustomFields) {
-        queryParams['$expand'] = 'listItem(expand=fields)';
+        queryParams['$expand'] = 'listItem($expand=fields)';
     }
     if(top) {
         queryParams['$top'] = top;
