@@ -15,7 +15,7 @@ export const runMultipleQueries = createAction({
   classification: 'WRITE',
   displayName: 'Run Multiple Queries',
   description:
-    'Execute multiple SQL statements in sequence against your Snowflake database. Optionally wrap them in a transaction so all changes are rolled back if any statement fails.',
+    'Run several SQL statements in order, optionally as one transaction.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -24,37 +24,47 @@ export const runMultipleQueries = createAction({
   },
   outputSchema: multipleQueriesOutputSchema,
   auth: snowflakeAuth,
+  propertyGroups: [
+    {
+      key: 'queries',
+      display: 'section',
+      label: 'Queries',
+      icon: 'code',
+      props: ['sqlTexts', 'binds', 'useTransaction'],
+    },
+  ],
   props: {
     sqlTexts: Property.Array({
       displayName: 'SQL Queries',
-      description:
-        'List of SQL statements to run in order. Use `:1`, `:2`… placeholders to reference shared **Parameters** values. Avoid `?` placeholders when running multiple queries — use numbered placeholders instead to prevent unexpected behaviour.',
+      description: 'Run in order. Use :1, :2 for Parameters; avoid ? here.',
       required: true,
     }),
     binds: Property.Array({
       displayName: 'Parameters',
       description:
-        'Values shared across all queries for the numbered placeholders (`:1`, `:2`…). Provide them in order. Unused parameters are allowed.',
+        'Values for :1, :2, shared by every query. Unused ones are fine.',
       required: false,
     }),
     useTransaction: Property.Checkbox({
       displayName: 'Use Transaction',
       description:
-        'When enabled, all queries run inside a single transaction. If any query fails, every preceding change in this batch is rolled back automatically.',
+        'Undo every change if one query fails. DDL like CREATE always commits.',
       required: false,
       defaultValue: false,
     }),
     timeout: Property.Number({
-      displayName: 'Query Timeout (ms)',
+      displayName: 'Query Timeout',
       description:
-        'Maximum time in milliseconds each query may run before Snowflake cancels it (applied as STATEMENT_TIMEOUT_IN_SECONDS, capped at 540 seconds). Defaults to 30 000 ms (30 seconds).',
+        'Milliseconds a query may run. Empty: 30000 (30 s), max 540000.',
+      advanced: true,
       required: false,
       defaultValue: DEFAULT_QUERY_TIMEOUT,
     }),
     application: Property.ShortText({
       displayName: 'Application Name',
       description:
-        'An optional label sent to Snowflake to identify this client. Visible in query history under **Monitoring → Query History → Client Application**.',
+        'Label shown as Client Application in Snowflake query history.',
+      advanced: true,
       required: false,
       defaultValue: DEFAULT_APPLICATION_NAME,
     }),

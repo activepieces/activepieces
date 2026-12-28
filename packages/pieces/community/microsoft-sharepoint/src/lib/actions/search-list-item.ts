@@ -38,12 +38,11 @@ export const findListItemAction = createAction({
       baseUrl: getGraphBaseUrl(cloud),
     });
 
-    // Escaping single quotes
-    const title = searchValue.replaceAll("'", "''");
+    const title = encodeURIComponent(searchValue.replaceAll("'", "''"));
     return await client
-      .api(
-        `/sites/${siteId}/lists/${listId}/items?$expand=fields&filter=fields/Title eq '${title}'`
-      )
+      .api(`/sites/${siteId}/lists/${listId}/items`)
+      .expand('fields')
+      .filter(`fields/Title eq '${title}'`)
       .headers({ Prefer: 'HonorNonIndexedQueriesWarningMayFailRandomly' })
       .get();
   },

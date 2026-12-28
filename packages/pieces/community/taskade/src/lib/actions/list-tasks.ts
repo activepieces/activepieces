@@ -19,12 +19,17 @@ export const listTasksAction = createAction({
 			'Lists tasks of one Taskade project in outline order, one page at a time, with ID, text, parent task ID and completion. Use to get task IDs before updating, completing, moving or deleting; pass nextCursor as Cursor to continue. The first item of the first page is the project root (isRoot=true), not a real task. Read-only and idempotent.',
 		idempotent: true,
 	},
+	propertyGroups: [
+		{ key: 'project', display: 'section', label: 'Source', icon: 'file', props: ['projectId'] },
+		{ key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit'] },
+	],
 	props: {
 		projectId: taskadeAiProps.projectId(),
 		limit: taskadeAiProps.limit({ max: 1000, defaultValue: 100 }),
 		cursor: Property.ShortText({
 			displayName: 'Cursor',
-			description: 'Pass nextCursor from the previous result to get the next page. Leave empty to start at the top.',
+			description: 'Pass nextCursor from the previous result. Empty starts at the top.',
+			advanced: true,
 			required: false,
 		}),
 	},

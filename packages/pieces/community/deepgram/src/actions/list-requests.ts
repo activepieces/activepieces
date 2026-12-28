@@ -1,5 +1,9 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  MarkdownVariant,
+  Property,
+} from '@activepieces/pieces-framework';
 import { deepgramAuth } from '../common/auth';
 import { DEEPGRAM_TIMEOUTS, deepgramClient } from '../common/client';
 import { deepgramProjects } from '../common/projects';
@@ -21,45 +25,73 @@ export const listRequestsAction = createAction({
     idempotent: true,
   },
   outputSchema: listRequestsOutputSchema,
+  propertyGroups: [
+    {
+      key: 'requests',
+      display: 'section',
+      label: 'Requests',
+      icon: 'inbox',
+      props: ['project', 'start', 'end'],
+    },
+    {
+      key: 'filters',
+      display: 'section',
+      label: 'Filters',
+      icon: 'filter',
+      props: ['endpoint', 'method', 'status'],
+    },
+    {
+      key: 'paging',
+      display: 'section',
+      label: 'Paging',
+      icon: 'sliders',
+      props: ['pagingInfo', 'limit', 'page'],
+    },
+  ],
   props: {
     project: deepgramProps.project(),
     start: Property.DateTime({
       displayName: 'From',
       description: 'Only requests made at or after this time.',
+      width: 'half',
       required: false,
     }),
     end: Property.DateTime({
       displayName: 'To',
       description: 'Only requests made at or before this time.',
+      width: 'half',
       required: false,
     }),
     endpoint: Property.StaticDropdown({
       displayName: 'Endpoint',
+      description: 'Only requests to this endpoint.',
       required: false,
       options: {
         disabled: false,
         options: [
-          { label: 'Speech to text (listen)', value: 'listen' },
-          { label: 'Text intelligence (read)', value: 'read' },
-          { label: 'Text to speech (speak)', value: 'speak' },
-          { label: 'Voice agent (agent)', value: 'agent' },
+          { label: 'Speech to Text', value: 'listen' },
+          { label: 'Text Intelligence', value: 'read' },
+          { label: 'Text to Speech', value: 'speak' },
+          { label: 'Voice Agent', value: 'agent' },
         ],
       },
     }),
     method: Property.StaticDropdown({
       displayName: 'Method',
+      description: 'Only requests sent this way.',
       required: false,
       options: {
         disabled: false,
         options: [
           { label: 'Synchronous', value: 'sync' },
-          { label: 'Callback (async)', value: 'async' },
+          { label: 'Callback', value: 'async' },
           { label: 'Streaming', value: 'streaming' },
         ],
       },
     }),
     status: Property.StaticDropdown({
       displayName: 'Status',
+      description: 'Only requests with this result.',
       required: false,
       options: {
         disabled: false,
@@ -69,15 +101,22 @@ export const listRequestsAction = createAction({
         ],
       },
     }),
+    pagingInfo: Property.MarkDown({
+      value:
+        'Newest first. Each run returns one page; raise Page for older requests.',
+      variant: MarkdownVariant.INFO,
+    }),
     limit: Property.Number({
       displayName: 'Limit',
-      description: 'Requests per page, from 1 to 1000. Defaults to 50.',
+      description: 'Requests per page, 1 to 1000. Empty: 50.',
+      width: 'half',
       required: false,
       defaultValue: 50,
     }),
     page: Property.Number({
       displayName: 'Page',
       description: 'Page number, starting at 0.',
+      width: 'half',
       required: false,
       defaultValue: 0,
     }),

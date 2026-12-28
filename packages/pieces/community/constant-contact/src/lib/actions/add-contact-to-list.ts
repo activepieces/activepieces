@@ -19,7 +19,8 @@ export const addContactToList = createAction({
   props: {
     contact: ccProps.contactRef({
       displayName: 'Contact Email or ID',
-      description: 'The email address of the contact, or its contact ID from an earlier step.',
+      description: 'Email of the contact, or its contact ID from an earlier step.',
+      placeholder: 'jane@example.com',
     }),
     list: ccProps.listSingle({ displayName: 'List', description: 'The list to add the contact to.' }),
   },

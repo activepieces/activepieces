@@ -25,7 +25,6 @@
   "**Live URL:**\n```text\n{{webhookUrl}}\n```\nRuns the published flow.\n": "**Live URL:**\n```text\n{{webhookUrl}}\n```\nRuns the published flow.\n",
   "**Test URL:** add `/test` to the end to save sample data without running the flow.": "**Test URL:** add `/test` to the end to save sample data without running the flow.",
   "**Wait for a reply:** add `/sync` to the end of the URL and add a **Return Response** step. Without a reply in {{webhookTimeoutSeconds}} seconds, the caller gets a 408 Request Timeout.": "**Wait for a reply:** add `/sync` to the end of the URL and add a **Return Response** step. Without a reply in {{webhookTimeoutSeconds}} seconds, the caller gets a 408 Request Timeout.",
-  "Requests that fail the check end as a failed run.": "Requests that fail the check end as a failed run.",
   "None": "None",
   "Basic Auth": "Basic Auth",
   "Header Auth": "Header Auth",

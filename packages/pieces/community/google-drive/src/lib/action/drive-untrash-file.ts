@@ -1,6 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { googleDriveAuth, createGoogleClient } from '../auth';
 import { drive as googleDrive } from '@googleapis/drive';
+import { driveFileFields } from '../common/file-fields';
 import { driveUntrashFileOutputSchema } from '../output-schemas';
 
 export const driveUntrashFile = createAction({
@@ -20,7 +21,7 @@ export const driveUntrashFile = createAction({
     file_id: Property.ShortText({
       displayName: 'File ID',
       description:
-        'The ID of the trashed file to restore. Resolve it via drive_search_files or drive_get_file.',
+        'Find it via drive_search_files with include_trashed on.',
       required: true,
     }),
   },
@@ -34,6 +35,7 @@ export const driveUntrashFile = createAction({
       const response = await drive.files.update({
         fileId: file_id,
         supportsAllDrives: true,
+        fields: driveFileFields({ schema: driveUntrashFileOutputSchema }),
         requestBody: { trashed: false },
       });
 

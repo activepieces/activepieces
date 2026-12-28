@@ -110,30 +110,34 @@ function channel() {
 function page() {
   return Property.Number({
     displayName: 'Page',
-    description: 'Which page of results to return, starting at 1. When the output says hasMore is true, run again with the next page number.',
+    description: 'Starts at 1. If hasMore is true in the output, use the next page.',
     required: false,
     defaultValue: 1,
+    width: 'half',
   });
 }
 
 function perPage() {
   return Property.Number({
     displayName: 'Results per Page',
-    description: 'How many results to return per page (1 to 100).',
+    description: 'From 1 to 100. Default 25.',
     required: false,
     defaultValue: 25,
+    width: 'half',
   });
 }
 
 function sortOrder() {
   return Property.StaticDropdown({
     displayName: 'Sort Order',
+    description: 'Descending puts the newest or highest first.',
     required: false,
     defaultValue: 'desc',
+    width: 'half',
     options: {
       options: [
-        { label: 'Newest / highest first', value: 'desc' },
-        { label: 'Oldest / lowest first', value: 'asc' },
+        { label: 'Descending', value: 'desc' },
+        { label: 'Ascending', value: 'asc' },
       ],
     },
   });

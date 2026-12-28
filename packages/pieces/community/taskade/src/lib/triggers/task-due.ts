@@ -7,7 +7,7 @@ export const taskDueTrigger = createTrigger({
 	auth: taskadeAuth,
 	name: 'task_due',
 	displayName: 'Task Due',
-	description: 'Fires when a task\'s due date arrives. Needs a Taskade Pro plan or above.',
+	description: 'Fires when a task\'s due date arrives.',
 	classification: 'READ',
 	aiMetadata: {
 		description:

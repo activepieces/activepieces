@@ -37,7 +37,7 @@ describe('webhook', () => {
     expect(newActivityWebhook.handleWebhook({ body, queryParams: { secret: 's3' }, sharedSecret: 's3', filter: null })).toHaveLength(1);
   });
   it('filters by type and ignores bad bodies', () => {
-    expect(newActivityWebhook.handleWebhook({ body, queryParams: {}, sharedSecret: undefined, filter: new Set(['locked_host']) })).toEqual([]);
-    expect(newActivityWebhook.handleWebhook({ body: 'junk', queryParams: {}, sharedSecret: undefined, filter: null })).toEqual([]);
+    expect(newActivityWebhook.handleWebhook({ body, queryParams: { secret: 'k' }, sharedSecret: 'k', filter: new Set(['locked_host']) })).toEqual([]);
+    expect(newActivityWebhook.handleWebhook({ body: 'junk', queryParams: { secret: 'k' }, sharedSecret: 'k', filter: null })).toEqual([]);
   });
 });

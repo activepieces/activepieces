@@ -46,7 +46,10 @@ async function runWithin<T>({
   }
 }
 
+const FOLDER_LOOKUP_MS = 10_000;
+
 export const driveDeadline = {
+  folderLookupMs: FOLDER_LOOKUP_MS,
   abortAfter,
   untilAborted,
   runWithin,

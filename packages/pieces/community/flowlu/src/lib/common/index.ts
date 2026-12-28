@@ -14,14 +14,15 @@ export function makeClient(
 }
 
 export const flowluCommon = {
+  halfWidth,
   task_id: (required = true) =>
     searchableDropdown({
-      displayName: 'Task ID',
+      displayName: 'Task',
       required,
       path: '/task/tasks/list',
       label: (item) => textOf(item['name']),
     }),
-  user_id: (required = true, displayName = 'User ID') =>
+  user_id: (required = true, displayName = 'User') =>
     searchableDropdown({
       displayName,
       required,
@@ -30,60 +31,55 @@ export const flowluCommon = {
     }),
   workflow_id: (required = false) =>
     simpleDropdown({
-      displayName: 'Task Workflow ID',
+      displayName: 'Task Workflow',
       required,
       path: '/task/workflows/list',
     }),
   workflow_stage_id: (required = false) =>
     simpleDropdown({
-      displayName: 'Task Workflow Status ID',
+      displayName: 'Workflow Status',
       required,
       path: '/task/stages/list',
     }),
   honorific_title_id: (required = false) =>
     simpleDropdown({
-      displayName: 'Title',
+      displayName: 'Salutation',
       required,
       path: '/crm/honorific_title/list',
     }),
   account_category_id: (required = false) =>
     simpleDropdown({
-      displayName: 'Account Category',
+      displayName: 'Category',
       required,
       path: '/crm/account_category/list',
     }),
   industry_id: (required = false) =>
     simpleDropdown({
-      displayName: 'Account Industry',
+      displayName: 'Industry',
       required,
       path: '/crm/industry/list',
     }),
   source_id: (required = false) =>
     simpleDropdown({
-      displayName: 'Opportunity Source',
+      displayName: 'Source',
       required,
       path: '/crm/source/list',
     }),
   loss_reason_id: (required = false) =>
     simpleDropdown({
       displayName: 'Loss Reason',
-      description:
-        'Why the opportunity was lost. Only used when Status is Lost.',
+      description: 'Why the opportunity was lost. Use with Status set to Lost.',
       required,
       path: '/crm/loss_reason/list',
     }),
   opportunity_id: (required = false) =>
     searchableDropdown({
-      displayName: 'Opportunity ID',
+      displayName: 'Opportunity',
       required,
       path: '/crm/lead/list',
       label: (item) => textOf(item['name']),
     }),
-  account_id: (
-    required = false,
-    displayName = 'Account ID',
-    description = ''
-  ) =>
+  account_id: (required = false, displayName = 'Account', description = '') =>
     searchableDropdown({
       displayName,
       description,
@@ -91,11 +87,7 @@ export const flowluCommon = {
       path: '/crm/account/list',
       label: (item) => textOf(item['name']),
     }),
-  contact_id: (
-    required = false,
-    displayName = 'Contact ID',
-    description = ''
-  ) =>
+  contact_id: (required = false, displayName = 'Contact', description = '') =>
     searchableDropdown({
       displayName,
       description,
@@ -139,22 +131,28 @@ export const flowluCommon = {
     }),
   pipeline_id: (required = false) =>
     simpleDropdown({
-      displayName: 'Sales Pipeline ID',
+      displayName: 'Sales Pipeline',
       required,
       path: '/crm/pipeline/list',
     }),
   pipeline_stage_id: (required = false) =>
     Property.Dropdown({
       auth: flowluAuth,
-      displayName: 'Sales Pipeline Stage ID',
+      displayName: 'Pipeline Stage',
       required,
       refreshers: ['pipeline_id'],
       options: async ({ auth, pipeline_id }) => {
-        if (!auth || !pipeline_id) {
+        if (!auth) {
           return {
             disabled: true,
-            placeholder:
-              'Connect your account first and select sales pipeline.',
+            placeholder: 'Connect your account first',
+            options: [],
+          };
+        }
+        if (!pipeline_id) {
+          return {
+            disabled: true,
+            placeholder: 'Pick a pipeline first',
             options: [],
           };
         }
@@ -170,6 +168,10 @@ export const flowluCommon = {
       },
     }),
 };
+
+function halfWidth<T extends object>(property: T): T & { width: 'half' } {
+  return { ...property, width: 'half' };
+}
 
 function simpleDropdown({
   displayName,

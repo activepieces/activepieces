@@ -7,7 +7,7 @@ export const registrationFolderUpdated = createTrigger({
   name: 'registrationFolderUpdated',
   classification: 'READ',
   displayName: 'Dossier de formation mis à jour',
-  description: "Se déclenche lorsqu'un dossier de formation est mis à jour",
+  description: 'Se déclenche quand un dossier de formation est mis à jour.',
   aiMetadata: {
     description:
       'Fires whenever a Wedof training registration folder (dossier de formation) is updated, regardless of which field changed. Emits the full updated folder record including attendee, state, billing, and training details.',

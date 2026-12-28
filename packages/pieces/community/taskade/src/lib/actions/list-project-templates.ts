@@ -19,6 +19,10 @@ export const listProjectTemplatesAction = createAction({
 			'Lists the project templates saved in one Taskade workspace or folder, with ID and name, one page at a time. Use to get a template ID for Create Project from Template; pass nextPage to continue. Read-only and idempotent.',
 		idempotent: true,
 	},
+	propertyGroups: [
+		{ key: 'destination', display: 'section', label: 'Destination', icon: 'inbox', props: ['folderId'] },
+		{ key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit'] },
+	],
 	props: {
 		folderId: taskadeAiProps.folderId(),
 		limit: taskadeAiProps.limit({ max: 100, defaultValue: 20 }),

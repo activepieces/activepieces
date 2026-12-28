@@ -26,6 +26,36 @@ export const createOpportunityAction = createAction({
     }),
     ...flowluProps.opportunity,
   },
+  propertyGroups: [
+    {
+      key: 'opportunity',
+      display: 'section',
+      label: 'Opportunity',
+      icon: 'tag',
+      props: ['name', 'budget', 'source_id', 'description'],
+    },
+    {
+      key: 'dates',
+      display: 'section',
+      label: 'Dates',
+      icon: 'calendar',
+      props: ['start_date', 'deadline'],
+    },
+    {
+      key: 'people',
+      display: 'section',
+      label: 'People',
+      icon: 'users',
+      props: ['assignee_id', 'customer_id', 'contact_id'],
+    },
+    {
+      key: 'pipeline',
+      display: 'section',
+      label: 'Pipeline',
+      icon: 'filter',
+      props: ['pipeline_id', 'pipeline_stage_id'],
+    },
+  ],
   outputSchema: opportunityEnvelopeOutputSchema,
   async run(context) {
     const props = context.propsValue;

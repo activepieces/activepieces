@@ -42,7 +42,6 @@ function expand(): void {
       current.navigate({
         to: routeFor(useChatPanel.getState().conversationId),
         replace: false,
-        state: { [EXPANDED_STATE]: true },
       });
     },
   });
@@ -97,35 +96,8 @@ function openBeside({
 }
 
 function collapse(side: ChatPanelSide): void {
-  const current = router;
-  if (!current) return;
-  const panel = useChatPanel.getState();
-  if (!current.isFullPage()) {
-    keepComposerFocus.keep();
-    panel.dock(side);
-    return;
-  }
-  layoutMove.run({
-    waitForRoute: true,
-    update: () => {
-      keepComposerFocus.keep();
-      panel.dock(side);
-      current.navigate(backFromFullPage(current));
-    },
-  });
-}
-
-function backFromFullPage(current: ChatRouter): ChatNavTarget {
-  const { state } = current.location();
-  if (isObject(state) && state[EXPANDED_STATE] === true) {
-    return { back: true };
-  }
-  return {
-    to:
-      useChatPanel.getState().lastPage ??
-      authenticationSession.appendProjectRoutePrefix('/automations'),
-    replace: false,
-  };
+  keepComposerFocus.keep();
+  useChatPanel.getState().dock(side);
 }
 
 function startNewChat(): void {
@@ -141,13 +113,7 @@ function startNewChat(): void {
 function showOnFullPage(conversationId: string | null): void {
   const current = router;
   if (!current?.isFullPage()) return;
-  const { state } = current.location();
-  const expanded = isObject(state) && state[EXPANDED_STATE] === true;
-  current.navigate({
-    to: routeFor(conversationId),
-    replace: true,
-    state: expanded ? { [EXPANDED_STATE]: true } : undefined,
-  });
+  current.navigate({ to: routeFor(conversationId), replace: true });
 }
 
 function followRouter(target: FollowableRouter): () => void {
@@ -181,7 +147,7 @@ function readSaved(): SavedChatPanel {
   if (!isObject(prefs)) return { ...DEFAULTS, open };
   return {
     open,
-    mode: prefs.mode === 'right' ? 'right' : 'left',
+    mode: prefs.side === 'left' ? 'left' : 'right',
     dockWidth:
       typeof prefs.dockWidth === 'number'
         ? chatLayoutUtils.dockWidthFor(prefs.dockWidth)
@@ -198,7 +164,7 @@ function save({ open, mode, dockWidth }: SavedChatPanel) {
   safeStorage.writeJson({
     area: 'local',
     key: STORAGE_KEY,
-    value: { mode, dockWidth },
+    value: { side: mode, dockWidth },
   });
   safeStorage.writeJson({
     area: 'session',
@@ -305,14 +271,13 @@ const TAB_VIEW_KEY = 'chat:view';
 const TAB_CONVERSATION_KEY = 'chat:conv';
 const LAST_CONVERSATION_KEY = 'chat:last-conv';
 const TAB_LAST_PAGE_KEY = 'chat:last-page';
-const EXPANDED_STATE = 'chatExpanded';
 const AUTO_FOLLOW_KEY = 'chat:auto-follow';
 const SHEET_HASH = '#chat';
 const SHEET_STATE = 'chatSheet';
 
 const DEFAULTS: SavedChatPanel = {
   open: false,
-  mode: 'left',
+  mode: 'right',
   dockWidth: chatLayoutUtils.DOCK_DEFAULT_WIDTH,
 };
 
@@ -346,7 +311,11 @@ const initChatPanel = (
     pendingPrompt: undefined,
     setOpen: (open) => {
       if (open === get().open) return;
-      layoutMove.run({ waitForRoute: false, update: () => update({ open }) });
+      layoutMove.run({
+        waitForRoute: false,
+        motion: open ? 'open' : 'close',
+        update: () => update({ open }),
+      });
     },
     dock: (side) =>
       layoutMove.run({
@@ -443,9 +412,11 @@ type ChatRouter = {
   isFullPage: () => boolean;
 };
 
-export type ChatNavTarget =
-  | { back: true }
-  | { to: string; replace: boolean; state?: Record<string, unknown> };
+export type ChatNavTarget = {
+  to: string;
+  replace: boolean;
+  state?: Record<string, unknown>;
+};
 
 type FollowableRouter = {
   state: ChatRouteState;

@@ -7,7 +7,7 @@ export const projectJoinedTrigger = createTrigger({
 	auth: taskadeAuth,
 	name: 'project_joined',
 	displayName: 'Member Joined Project',
-	description: 'Fires when someone joins a project. Needs a Taskade Pro plan or above.',
+	description: 'Fires when someone joins a project.',
 	classification: 'READ',
 	aiMetadata: {
 		description:

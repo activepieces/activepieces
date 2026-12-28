@@ -1,5 +1,10 @@
 import { wedofAuth } from '../../auth';
-import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
+import {
+  createTrigger,
+  MarkdownVariant,
+  Property,
+  TriggerStrategy,
+} from '@activepieces/pieces-framework';
 import { wedofCommon } from '../../common/wedof';
 
 export const registrationFolderSelected = createTrigger({
@@ -7,13 +12,25 @@ export const registrationFolderSelected = createTrigger({
   name: 'registrationFolderSelected',
   classification: 'READ',
   displayName: 'Événement sur le dossier de formation',
-  description:
-    "Se déclenche lorsque l'événement choisi se produit sur un dossier de formation",
+  description: 'Se déclenche à chaque événement choisi sur un dossier de formation.',
   aiMetadata: {
     description:
       'Fires when a chosen lifecycle event occurs on a Wedof training registration folder (dossier de formation). The specific event to listen for is configured via the scope property. Emits the full folder record for the matching event.',
   },
+  propertyGroups: [
+    {
+      key: 'events',
+      display: 'section',
+      label: 'Événements',
+      icon: 'filter',
+      props: ['info', 'scope'],
+    },
+  ],
   props: {
+    info: Property.MarkDown({
+      value: 'Le flux démarre à chaque événement choisi.',
+      variant: MarkdownVariant.INFO,
+    }),
     scope: wedofCommon.events,
   },
   sampleData: {

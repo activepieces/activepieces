@@ -5,19 +5,25 @@ import { messageOutputSchema } from '../output-schemas';
 
 export const sendMessageAction = createAction({
 	auth: intercomAuth,
-	description: 'Send a message to a contact (only allowed by admins)',
+	description: 'Sends an email or in-app message from an admin to a contact.',
 	audience: 'human',
 	aiMetadata: { description: 'Send a new outbound message from an admin to a contact, as either an email (with subject and template) or an in-app chat message. Each call sends a new message and may open a conversation, so it is not idempotent. Use to initiate contact; to respond within an existing conversation use Reply to conversation.', idempotent: false },
 	displayName: 'Send Message',
 	name: 'send_message',
 	classification: 'WRITE',
+	propertyGroups: [
+		{ key: 'channel', display: 'section', label: 'Channel', icon: 'send', props: ['message_type', 'email_required_fields'] },
+		{ key: 'sender', display: 'section', label: 'From and To', icon: 'users', props: ['from', 'to'] },
+		{ key: 'message', display: 'section', label: 'Message', icon: 'text', props: ['body'] },
+	],
 	props: {
 		message_type: Property.StaticDropdown({
 			displayName: 'Message Type',
+			display: 'cards',
 			options: {
 				options: [
-					{ value: 'email', label: 'Email' },
-					{ value: 'inapp', label: 'In App Chat' },
+					{ value: 'email', label: 'Email', icon: 'send' },
+					{ value: 'inapp', label: 'In App Chat', icon: 'inbox' },
 				],
 			},
 			required: true,
@@ -25,7 +31,7 @@ export const sendMessageAction = createAction({
 		}),
 		email_required_fields: Property.DynamicProperties({
 			auth: intercomAuth,
-			displayName: 'Email Required Fields',
+			displayName: 'Email Settings',
 			required: true,
 			refreshers: ['message_type'],
 			props: async ({ message_type }) => {
@@ -35,10 +41,10 @@ export const sendMessageAction = createAction({
 						subject: Property.ShortText({
 							displayName: 'Subject',
 							required: true,
-							description: 'Email title',
 						}),
 						template: Property.StaticDropdown({
 							displayName: 'Template',
+							display: 'cards',
 							options: {
 								options: [
 									{ label: 'Personal', value: 'personal' },
@@ -47,25 +53,24 @@ export const sendMessageAction = createAction({
 							},
 							required: true,
 							defaultValue: 'personal',
-							description: 'Style of the email',
 						}),
 					};
 				}
 				return fields;
 			},
 		}),
-		from: commonProps.admins({ displayName: 'From (Admin)', required: true }),
+		from: commonProps.admins({ displayName: 'From', required: true, description: 'The admin the message is sent from.' }),
 		to: commonProps.contacts({ displayName: 'To', required: true }),
 		body: Property.ShortText({
-			displayName: 'Message Body',
+			displayName: 'Message',
 			required: true,
 		}),
 		create_conversation_without_contact_reply: Property.Checkbox({
-			displayName: 'Create Conversation Without Contact Reply',
-			description:
-				'Whether a conversation should be opened in the inbox for the message without the contact replying. Defaults to false if not provided.',
+			displayName: 'Open Conversation Right Away',
+			description: 'Opens an inbox conversation without waiting for a reply.',
 			required: false,
 			defaultValue: false,
+			advanced: true,
 		}),
 	},
 	outputSchema: messageOutputSchema,

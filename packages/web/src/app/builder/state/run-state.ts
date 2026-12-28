@@ -16,6 +16,7 @@ import {
   TestStepProgressEvent,
   WebsocketClientEvent,
 } from '@activepieces/shared';
+import { t } from 'i18next';
 import { Socket } from 'socket.io-client';
 import { StoreApi } from 'zustand';
 
@@ -299,7 +300,11 @@ export const createRunState = (
           if (!response.success) {
             get().setErrorLogs(
               stepName,
-              response.standardError === '' ? null : response.standardError,
+              response.standardError === ''
+                ? t(
+                    'Failed to run test step, please ensure settings are correct.',
+                  )
+                : response.standardError,
             );
             set((state) => {
               const failedStep = flowStructureUtil.getStep(
@@ -394,6 +399,7 @@ export const createRunState = (
         internalErrorToast();
         return;
       }
+      get().setErrorLogs(stepName, null);
 
       set((state) => {
         // only update the last test date

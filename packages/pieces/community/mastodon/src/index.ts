@@ -119,7 +119,7 @@ export const mastodonAuth = PieceAuth.CustomAuth({
       defaultValue: 'https://mastodon.social/',
       required: true,
     }),
-    access_token: Property.ShortText({
+    access_token: PieceAuth.SecretText({
       displayName: 'Access Token',
       description: 'Created under Preferences > Development; see the steps above.',
       required: true,
