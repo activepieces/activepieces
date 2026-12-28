@@ -51,10 +51,15 @@ export const createDocumentAction = createAction({
       title: context.propsValue.title,
       accessToken,
     });
-    const response = await googleDocsApi.writeToDocument({
+    const response = await googleDocsApi.writeOrTrash({
+      auth: context.auth,
       documentId: document.documentId,
-      text: context.propsValue.body,
-      accessToken,
+      write: () =>
+        googleDocsApi.writeToDocument({
+          documentId: document.documentId,
+          text: context.propsValue.body,
+          accessToken,
+        }),
     });
 
     return response;
