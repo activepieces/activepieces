@@ -56,10 +56,10 @@ export const workdayCustomApiCall = createAction({
 			method: methodOf({ value: propsValue.method }),
 			url,
 			headers: {
-				...stringRecord({ value: propsValue.headers }),
+				...stringRecord({ value: propsValue.headers, listSeparator: ', ' }),
 				Authorization: `Bearer ${workdayClient.bearerToken({ auth })}`,
 			},
-			queryParams: stringRecord({ value: propsValue.queryParams }),
+			queryParams: stringRecord({ value: propsValue.queryParams, listSeparator: ',' }),
 			timeout: propsValue.timeout ? propsValue.timeout * 1000 : 0,
 			followRedirects: propsValue.followRedirects,
 			body: bodyOf({ body: propsValue.body, bodyType: propsValue.body_type }),
@@ -133,7 +133,13 @@ function extensionOf({ headers }: { headers: unknown }): string {
 	return CONTENT_TYPE_EXTENSIONS[contentType] ?? 'txt';
 }
 
-function stringRecord({ value }: { value: unknown }): Record<string, string> {
+function stringRecord({
+	value,
+	listSeparator,
+}: {
+	value: unknown;
+	listSeparator: string;
+}): Record<string, string> {
 	if (typeof value !== 'object' || value === null) {
 		return {};
 	}
@@ -141,8 +147,33 @@ function stringRecord({ value }: { value: unknown }): Record<string, string> {
 		Object.entries(value).flatMap(([key, entry]) =>
 			entry === undefined || entry === null
 				? []
-				: [[key, typeof entry === 'string' ? entry : JSON.stringify(entry)]],
+				: [
+						[
+							key,
+							Array.isArray(entry)
+								? entry.map((item) => stringOf({ value: item })).join(listSeparator)
+								: stringOf({ value: entry }),
+						],
+				  ],
 		),
+	);
+}
+
+function stringOf({ value }: { value: unknown }): string {
+	if (value === undefined || value === null) {
+		return '';
+	}
+	return typeof value === 'string' ? value : JSON.stringify(value);
+}
+
+function contentTypeOf({ fileName }: { fileName: string }): string {
+	const dot = fileName.lastIndexOf('.');
+	const suffix = dot === -1 ? '' : fileName.slice(dot + 1).toLowerCase();
+	const extension = suffix === 'jpg' ? 'jpeg' : suffix;
+	return (
+		Object.keys(CONTENT_TYPE_EXTENSIONS).find(
+			(contentType) => CONTENT_TYPE_EXTENSIONS[contentType] === extension,
+		) ?? 'application/octet-stream'
 	);
 }
 
@@ -177,10 +208,11 @@ function formDataOf({ fields }: { fields: unknown }): FormData {
 			const data: unknown = Reflect.get(file, 'data');
 			const filename: unknown = Reflect.get(file, 'filename');
 			if (Buffer.isBuffer(data)) {
+				const fileName = typeof filename === 'string' ? filename : 'file';
 				form.append(
 					name,
-					new Blob([new Uint8Array(data)]),
-					typeof filename === 'string' ? filename : 'file',
+					new Blob([new Uint8Array(data)], { type: contentTypeOf({ fileName }) }),
+					fileName,
 				);
 			}
 		}

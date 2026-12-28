@@ -97,4 +97,41 @@ describe('workdayCustomApiCall', () => {
 		const { body } = sentRequest();
 		expect(body instanceof FormData ? Array.from(body.keys()) : []).toEqual(['name']);
 	});
+
+	it('joins list headers and query params and keeps objects as JSON', async () => {
+		await run({
+			url: '/workers',
+			props: {
+				headers: { 'X-List': ['a', 'b'] },
+				queryParams: { list: ['a', 'b'], filter: { status: 'Open' } },
+			},
+		});
+		expect(sentRequest().headers).toEqual({ 'X-List': 'a, b', Authorization: 'Bearer tok' });
+		expect(sentRequest().queryParams).toEqual({ list: 'a,b', filter: '{"status":"Open"}' });
+	});
+
+	it.each([
+		['photo.jpg', 'image/jpeg'],
+		['report.pdf', 'application/pdf'],
+	])('sends the form file %s as %s', async (filename, contentType) => {
+		await run({
+			url: '/workers',
+			props: {
+				method: 'POST',
+				body_type: 'form_data',
+				body: {
+					data: [
+						{
+							fieldName: 'upload',
+							fieldType: 'file',
+							fileFieldValue: { data: Buffer.from('x'), filename },
+						},
+					],
+				},
+			},
+		});
+		const { body } = sentRequest();
+		const file = body instanceof FormData ? body.get('upload') : null;
+		expect(file).toMatchObject({ name: filename, type: contentType });
+	});
 });
