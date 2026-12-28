@@ -7,6 +7,7 @@ import { FormProvider, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 import { z } from 'zod';
 
+import { SearchableSelect } from '@/components/custom/searchable-select';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -19,14 +20,11 @@ import {
 } from '@/components/ui/dialog';
 import { FormField, FormItem, FormMessage } from '@/components/ui/form';
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+  MemberListFooter,
+  memberListOverride,
+} from '@/features/members/components/member-list-footer';
 import { projectMembersHooks } from '@/features/members/hooks/project-members-hooks';
+import { userHooks } from '@/hooks/user-hooks';
 
 import { flowsApi } from '../api/flows-api';
 
@@ -47,8 +45,14 @@ const ChangeOwnerDialog = ({
   flow,
   onOwnerChange,
 }: ChangeOwnerDialogProps) => {
-  const { projectMembers, isLoading } = projectMembersHooks.useProjectMembers();
+  const picker = projectMembersHooks.useMemberPicker();
+  const { data: currentOwner } = userHooks.useUserById(flow.ownerId ?? null);
+  const [pickedOwner, setPickedOwner] = useState<OwnerOption | null>(null);
   const [isDialogOpened, setIsDialogOpened] = useState(false);
+  const options = picker.members.map((member) => ({
+    value: member.userId,
+    label: ownerLabel(member.user),
+  }));
 
   const form = useForm<ChangeOwnerFormSchema>({
     resolver: zodResolver(ChangeOwnerFormSchema),
@@ -85,7 +89,14 @@ const ChangeOwnerDialog = ({
   });
 
   return (
-    <Dialog onOpenChange={setIsDialogOpened} open={isDialogOpened}>
+    <Dialog
+      onOpenChange={(open) => {
+        setIsDialogOpened(open);
+        setPickedOwner(null);
+        picker.setSearch('');
+      }}
+      open={isDialogOpened}
+    >
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
@@ -101,34 +112,34 @@ const ChangeOwnerDialog = ({
               name="ownerId"
               render={({ field }) => (
                 <FormItem>
-                  <Select
-                    onValueChange={field.onChange}
+                  <SearchableSelect<string>
                     value={field.value || undefined}
-                    disabled={
-                      isLoading ||
-                      !projectMembers ||
-                      projectMembers.length === 0
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder={t('Select Owner')} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {projectMembers &&
-                          projectMembers.length > 0 &&
-                          projectMembers.map((member) => (
-                            <SelectItem
-                              key={member.userId}
-                              value={member.userId}
-                            >
-                              {member.user.firstName} {member.user.lastName} (
-                              {member.user.email})
-                            </SelectItem>
-                          ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
+                    onChange={(value) => {
+                      field.onChange(value ?? '');
+                      picker.setSearch('');
+                      setPickedOwner(
+                        options.find((option) => option.value === value) ??
+                          null,
+                      );
+                    }}
+                    placeholder={t('Select Owner')}
+                    disabled={!picker.isEnabled}
+                    options={options}
+                    cachedOptions={[
+                      ...(currentOwner
+                        ? [
+                            {
+                              value: currentOwner.id,
+                              label: ownerLabel(currentOwner),
+                            },
+                          ]
+                        : []),
+                      ...(pickedOwner ? [pickedOwner] : []),
+                    ]}
+                    refreshOnSearch={picker.setSearch}
+                    listOverride={memberListOverride(picker)}
+                    listFooter={<MemberListFooter picker={picker} />}
+                  />
                   <FormMessage />
                 </FormItem>
               )}
@@ -149,5 +160,15 @@ const ChangeOwnerDialog = ({
     </Dialog>
   );
 };
+
+function ownerLabel(user: {
+  firstName: string;
+  lastName: string;
+  email: string;
+}) {
+  return `${user.firstName} ${user.lastName} (${user.email})`;
+}
+
+type OwnerOption = { value: string; label: string };
 
 export { ChangeOwnerDialog };

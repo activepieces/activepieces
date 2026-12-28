@@ -46,6 +46,7 @@ type TestSampleDataViewerProps = {
   explanationContext?: ErrorExplanationContext;
   pieceDisplayName?: string;
   pieceSchema?: OutputSchema | null;
+  isTrigger?: boolean;
 } & (
   | {
       hideCancel: true;
@@ -92,6 +93,7 @@ export const TestSampleDataViewer = React.memo(
       explanationContext,
       pieceDisplayName,
       pieceSchema,
+      isTrigger = false,
     } = props;
     const [requestedTab, setActiveTab] = useState<ActiveTab>('Output');
     const { isTestDue, hasFailed } = useStepTestStatus(stepName);
@@ -155,6 +157,7 @@ export const TestSampleDataViewer = React.memo(
                 error={friendlyError}
                 explanationContext={explanationContext}
                 pieceDisplayName={pieceDisplayName}
+                isTrigger={isTrigger}
               />
             ) : activeTab === 'Output' && isNil(errorMessage) ? (
               <div className="flex flex-col gap-3">
@@ -189,6 +192,7 @@ export const TestSampleDataViewer = React.memo(
             disabled={!isValid || isSaving}
             isValid={isValid}
             isSaving={isSaving}
+            isTrigger={isTrigger}
             testIsDue={isTestDue}
           />
         )}
@@ -300,6 +304,7 @@ type RetestActionBarProps = {
   disabled: boolean;
   isValid: boolean;
   isSaving: boolean;
+  isTrigger: boolean;
   testIsDue: boolean;
 };
 
@@ -308,6 +313,7 @@ const RetestActionBar = ({
   disabled,
   isValid,
   isSaving,
+  isTrigger,
   testIsDue,
 }: RetestActionBarProps) => (
   <div
@@ -329,7 +335,7 @@ const RetestActionBar = ({
         size="sm"
       >
         <Play className="size-4 fill-current" />
-        {t('Retest Step')}
+        {isTrigger ? t('Retest Trigger') : t('Retest Step')}
       </Button>
     </TestButtonTooltip>
   </div>

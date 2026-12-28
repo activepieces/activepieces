@@ -156,6 +156,26 @@ describe('Bulk retry flow runs (POST /v1/flow-runs/retry)', () => {
         await waitForRunCountForFlow({ flowId: matching.id, expected: 2 })
         expect(await countRunsForFlow(other.id)).toBe(1)
     })
+
+    it('skips archived runs when includeArchived is false', async () => {
+        const projectId = ctx.project.id
+        const { flow: live } = await createFailedRun({ projectId })
+        const { flow: archived, run: archivedRun } = await createFailedRun({ projectId })
+        await databaseConnection().query(
+            'UPDATE flow_run SET "archivedAt" = NOW() WHERE id = $1',
+            [archivedRun.id],
+        )
+
+        const response = await ctx.post('/v1/flow-runs/retry', {
+            projectId,
+            strategy: FlowRetryStrategy.ON_LATEST_VERSION,
+            includeArchived: false,
+        })
+
+        expect(response.statusCode).toBe(200)
+        await waitForRunCountForFlow({ flowId: live.id, expected: 2 })
+        expect(await countRunsForFlow(archived.id)).toBe(1)
+    })
 })
 
 describe('Bulk archive flow runs (POST /v1/flow-runs/archive)', () => {
@@ -172,6 +192,49 @@ describe('Bulk archive flow runs (POST /v1/flow-runs/archive)', () => {
         expect(response.statusCode).toBe(200)
         expect(await readArchivedAt(matching.id)).not.toBeNull()
         expect(await readArchivedAt(other.id)).toBeNull()
+    })
+
+    it('leaves archived runs alone when includeArchived is false', async () => {
+        const projectId = ctx.project.id
+        const { run: live } = await createFailedRun({ projectId })
+        const { run: archived } = await createFailedRun({ projectId })
+        const archivedAt = '2024-01-01T00:00:00.000Z'
+        await databaseConnection().query(
+            'UPDATE flow_run SET "archivedAt" = $1 WHERE id = $2',
+            [archivedAt, archived.id],
+        )
+
+        const response = await ctx.post('/v1/flow-runs/archive', { projectId, includeArchived: false })
+
+        expect(response.statusCode).toBe(200)
+        expect(await readArchivedAt(live.id)).not.toBeNull()
+        expect(new Date(String(await readArchivedAt(archived.id))).toISOString()).toBe(archivedAt)
+    })
+})
+
+describe('Bulk cancel flow runs (POST /v1/flow-runs/cancel)', () => {
+    it('cancels only cancellable runs when the status list is empty', async () => {
+        const projectId = ctx.project.id
+        const { run: queued } = await createFailedRun({ projectId, status: FlowRunStatus.QUEUED })
+        const { run: succeeded } = await createFailedRun({ projectId, status: FlowRunStatus.SUCCEEDED })
+
+        const response = await ctx.post('/v1/flow-runs/cancel', { projectId, status: [] })
+
+        expect(response.statusCode).toBe(200)
+        await waitForStatus({ runId: queued.id, expected: FlowRunStatus.CANCELED })
+        await expectStatusStays({ runId: succeeded.id, expected: FlowRunStatus.SUCCEEDED })
+    })
+
+    it('scopes cancel to the failedStepName filter', async () => {
+        const projectId = ctx.project.id
+        const { run: matching } = await createFailedRun({ projectId, status: FlowRunStatus.QUEUED, failedStepName: 'step_1' })
+        const { run: other } = await createFailedRun({ projectId, status: FlowRunStatus.QUEUED, failedStepName: 'step_2' })
+
+        const response = await ctx.post('/v1/flow-runs/cancel', { projectId, failedStepName: 'step_1' })
+
+        expect(response.statusCode).toBe(200)
+        await waitForStatus({ runId: matching.id, expected: FlowRunStatus.CANCELED })
+        await expectStatusStays({ runId: other.id, expected: FlowRunStatus.QUEUED })
     })
 })
 
@@ -261,4 +324,15 @@ async function waitForRunCountForProject({ projectId, expected }: { projectId: s
 
 async function waitForRunCountForFlow({ flowId, expected }: { flowId: string, expected: number }): Promise<void> {
     await waitForCount({ read: async () => countRunsForFlow(flowId), expected })
+}
+
+async function waitForStatus({ runId, expected }: { runId: string, expected: FlowRunStatus }): Promise<void> {
+    await waitForCount({ read: async () => (await readStatus(runId)) === expected ? 1 : 0, expected: 1 })
+}
+
+async function expectStatusStays({ runId, expected }: { runId: string, expected: FlowRunStatus }): Promise<void> {
+    for (let i = 0; i < 3; i++) {
+        expect(await readStatus(runId)).toBe(expected)
+        await new Promise((resolve) => setTimeout(resolve, 100))
+    }
 }

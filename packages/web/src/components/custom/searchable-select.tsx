@@ -56,6 +56,8 @@ type SearchableSelectProps<T> = {
     label: string;
   }[];
   onOptionDelete?: (value: T) => void;
+  listFooter?: React.ReactNode;
+  listOverride?: React.ReactNode;
   id?: string;
   'aria-describedby'?: string;
   'aria-invalid'?: boolean;
@@ -93,6 +95,8 @@ export const SearchableSelect = <T,>({
   refreshOnSearch,
   cachedOptions = [],
   onOptionDelete,
+  listFooter,
+  listOverride,
   id,
   'aria-describedby': ariaDescribedBy,
   'aria-invalid': ariaInvalid,
@@ -240,7 +244,7 @@ export const SearchableSelect = <T,>({
               }
             }}
           />
-          {filterOptionsIndices.length === 0 && (
+          {filterOptionsIndices.length === 0 && !listOverride && (
             <CommandEmpty>{t('No results found.')}</CommandEmpty>
           )}
 
@@ -250,7 +254,9 @@ export const SearchableSelect = <T,>({
                 className="h-full"
                 viewPortClassName={'max-h-[200px]'}
               >
+                {listOverride}
                 {filterOptionsIndices &&
+                  !listOverride &&
                   !loading &&
                   filterOptionsIndices.map((filterIndex) => {
                     const option = options[filterIndex];
@@ -320,6 +326,7 @@ export const SearchableSelect = <T,>({
                 {loading && (
                   <CommandItem disabled>{t('Loading...')}</CommandItem>
                 )}
+                {!listOverride && listFooter}
               </ScrollArea>
             </CommandList>
           </CommandGroup>

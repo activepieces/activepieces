@@ -66,7 +66,6 @@ type AutomationsTableRowProps = {
   isSelected: boolean;
   isExpanded: boolean;
   isPinned: boolean;
-  projectMembers: any;
   folders: FolderDto[];
   onRowClick: () => void;
   onToggleSelection: () => void;

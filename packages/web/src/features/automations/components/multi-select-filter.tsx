@@ -16,10 +16,18 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 type MultiSelectFilterProps = {
   label: string;
   icon: React.ReactNode;
-  options: { value: string; label: string; icon?: React.ReactNode }[];
+  options: FilterOption[];
   selectedValues: string[];
   onChange: (values: string[]) => void;
   searchable?: boolean;
+  serverSearch?: {
+    onSearchChange: (search: string) => void;
+    selectedOptions: FilterOption[];
+    pinnedOptions: FilterOption[];
+    isResolvingSelected: boolean;
+    listOverride: React.ReactNode;
+    listFooter: React.ReactNode;
+  };
 };
 
 export const MultiSelectFilter = ({
@@ -29,9 +37,15 @@ export const MultiSelectFilter = ({
   selectedValues,
   onChange,
   searchable = false,
+  serverSearch,
 }: MultiSelectFilterProps) => {
   const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState('');
+  const [search, setSearchState] = useState('');
+  const [selectedAtOpen, setSelectedAtOpen] = useState<FilterOption[]>([]);
+  const setSearch = (value: string) => {
+    setSearchState(value);
+    serverSearch?.onSearchChange(value);
+  };
 
   const toggleValue = (value: string) => {
     if (selectedValues.includes(value)) {
@@ -41,22 +55,62 @@ export const MultiSelectFilter = ({
     }
   };
 
-  const selectedLabels = selectedValues
-    .map((v) => options.find((o) => o.value === v)?.label)
-    .filter(Boolean);
+  const knownOptions = [
+    ...options,
+    ...(serverSearch?.selectedOptions ?? []),
+    ...(serverSearch?.pinnedOptions ?? []),
+  ];
+  const findOption = (value: string) =>
+    knownOptions.find((option) => option.value === value);
+  const selectedLabels = selectedValues.flatMap((value) => {
+    const label =
+      findOption(value)?.label ??
+      (serverSearch?.isResolvingSelected ? t('Loading...') : undefined);
+    return label ? [{ value, label }] : [];
+  });
 
-  const filteredOptions =
-    searchable && search
-      ? options.filter((o) =>
-          o.label.toLowerCase().includes(search.toLowerCase()),
-        )
-      : options;
+  const pinned = serverSearch
+    ? [
+        ...(search
+          ? []
+          : selectedAtOpen.map((option) => findOption(option.value) ?? option)),
+        ...serverSearch.pinnedOptions,
+      ].filter(
+        (option, index, all) =>
+          all.findIndex((other) => other.value === option.value) === index,
+      )
+    : [];
+  const filteredOptions = serverSearch
+    ? [
+        ...pinned,
+        ...(serverSearch.listOverride
+          ? []
+          : options.filter(
+              (option) =>
+                !pinned.some(
+                  (pinnedOption) => pinnedOption.value === option.value,
+                ),
+            )),
+      ]
+    : searchable && search
+    ? options.filter((o) =>
+        o.label.toLowerCase().includes(search.toLowerCase()),
+      )
+    : options;
 
   return (
     <Popover
       open={open}
       onOpenChange={(v) => {
         setOpen(v);
+        if (v) {
+          setSelectedAtOpen(
+            selectedValues.flatMap((value) => {
+              const option = findOption(value);
+              return option ? [option] : [];
+            }),
+          );
+        }
         if (!v) setSearch('');
       }}
     >
@@ -72,9 +126,9 @@ export const MultiSelectFilter = ({
             <div className="flex items-center gap-1 ml-1">
               <div className="h-4 w-px bg-gray-6" />
               {selectedValues.length <= 2 ? (
-                selectedLabels.map((labelText, idx) => (
+                selectedLabels.map(({ value, label: labelText }) => (
                   <Badge
-                    key={selectedValues[idx]}
+                    key={value}
                     variant="outline"
                     className="font-normal bg-gray-3 max-w-[15vw] min-w-0"
                   >
@@ -106,29 +160,28 @@ export const MultiSelectFilter = ({
         )}
         <ScrollArea className="max-h-[300px]">
           <div className="p-2 space-y-1">
-            {filteredOptions.length === 0 ? (
+            {filteredOptions.map((option) => (
+              <div
+                key={option.value}
+                className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-gray-4 cursor-pointer"
+                onClick={() => toggleValue(option.value)}
+              >
+                <Checkbox
+                  aria-label={option.label}
+                  checked={selectedValues.includes(option.value)}
+                  onCheckedChange={() => toggleValue(option.value)}
+                />
+                {option.icon}
+                <span className="text-sm flex-1 truncate">{option.label}</span>
+              </div>
+            ))}
+            {serverSearch?.listOverride}
+            {!serverSearch?.listOverride && filteredOptions.length === 0 && (
               <div className="px-2 py-4 text-sm text-center text-gray-11">
                 {t('No results')}
               </div>
-            ) : (
-              filteredOptions.map((option) => (
-                <div
-                  key={option.value}
-                  className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-gray-4 cursor-pointer"
-                  onClick={() => toggleValue(option.value)}
-                >
-                  <Checkbox
-                    aria-label={option.label}
-                    checked={selectedValues.includes(option.value)}
-                    onCheckedChange={() => toggleValue(option.value)}
-                  />
-                  {option.icon}
-                  <span className="text-sm flex-1 truncate">
-                    {option.label}
-                  </span>
-                </div>
-              ))
             )}
+            {!serverSearch?.listOverride && serverSearch?.listFooter}
           </div>
         </ScrollArea>
         {selectedValues.length > 0 && (
@@ -147,3 +200,5 @@ export const MultiSelectFilter = ({
     </Popover>
   );
 };
+
+type FilterOption = { value: string; label: string; icon?: React.ReactNode };

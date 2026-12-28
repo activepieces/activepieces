@@ -14,18 +14,26 @@ interface DataTableBulkActionsProps<TData> {
     ) => React.ReactNode;
   }>;
   resetSelection: (keepIds?: string[]) => void;
+  keepVisible?: boolean;
+  onClear?: () => void;
+  selectionText?: string;
 }
 
 export function DataTableBulkActions<TData>({
   selectedRows,
   actions,
   resetSelection,
+  keepVisible = false,
+  onClear,
+  selectionText,
 }: DataTableBulkActionsProps<TData>) {
   return (
     <>
-      {selectedRows.length > 0 && <div aria-hidden className="h-20 shrink-0" />}
+      {(selectedRows.length > 0 || keepVisible) && (
+        <div aria-hidden className="h-20 shrink-0" />
+      )}
       <AnimatePresence>
-        {selectedRows.length > 0 && (
+        {(selectedRows.length > 0 || keepVisible) && (
           <motion.div
             initial={{ y: 80, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
@@ -34,13 +42,17 @@ export function DataTableBulkActions<TData>({
             className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50"
           >
             <div className="flex items-center bg-panel border rounded-xl shadow-lg py-2 pl-1 pr-1.5">
-              <span className="pl-3 pr-1.5 text-sm font-semibold text-gray-12">
-                {t('{count} selected', { count: selectedRows.length })}
+              <span className="pl-3 pr-1.5 text-sm font-semibold text-gray-12 whitespace-nowrap">
+                {selectionText ??
+                  t('{count} selected', { count: selectedRows.length })}
               </span>
               <Button
                 variant="ghost"
                 size="icon-sm"
-                onClick={() => resetSelection()}
+                onClick={() => {
+                  resetSelection();
+                  onClear?.();
+                }}
               >
                 <X className="h-4 w-4" />
               </Button>
