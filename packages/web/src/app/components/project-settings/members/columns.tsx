@@ -242,7 +242,9 @@ const PersonCell = ({ row }: { row: MemberRowData }) => {
             )}
         </div>
         <TextWithTooltip tooltipMessage={person.subtitle}>
-          <p className="truncate text-xs text-gray-11">{person.subtitle}</p>
+          <p className="truncate text-[13px] leading-[18px] text-gray-11">
+            {person.subtitle}
+          </p>
         </TextWithTooltip>
       </div>
     </div>
