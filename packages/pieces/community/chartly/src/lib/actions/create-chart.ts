@@ -46,7 +46,7 @@ export const createChartAction = createAction({
     }),
     dataset_label: Property.ShortText({
       displayName: 'Series Name',
-      description: 'Shown in the legend. Pie, doughnut and polar area charts show Labels instead.',
+      description: 'Legend text. Pie, doughnut and polar area charts show Labels instead.',
       placeholder: 'Sales',
       required: true,
       defaultValue: 'Data',
@@ -98,7 +98,7 @@ export const createChartAction = createAction({
     }),
     advanced_config: Property.LongText({
       displayName: 'Chart.js Configuration',
-      description: 'JSON that replaces the Chart and Data fields. Required fields must still be filled in.',
+      description: 'JSON that replaces Chart and Data. Fill in the required fields too.',
       advanced: true,
       placeholder: '{"type": "bar", "data": {...}}',
       required: false,
