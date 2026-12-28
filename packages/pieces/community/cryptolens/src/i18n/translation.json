@@ -1,5 +1,6 @@
 {
   "Cryptolens is a Software Licensing as a Service (SLaaS) platform that provides developers with tools to manage software licenses, protect against piracy, and analyze usage data.": "Cryptolens is a Software Licensing as a Service (SLaaS) platform that provides developers with tools to manage software licenses, protect against piracy, and analyze usage data.",
+  "Access Token": "Access Token",
   "Your Cryptolens access token. Get it from https://app.cryptolens.io/User/AccessToken": "Your Cryptolens access token. Get it from https://app.cryptolens.io/User/AccessToken",
   "Add Customer": "Add Customer",
   "Block Key": "Block Key",
@@ -87,6 +88,11 @@
   "HEAD": "HEAD",
   "Request": "Request",
   "Data to send": "Data to send",
+  "Customer Secret": "Customer Secret",
+  "Customer Portal Link": "Customer Portal Link",
+  "Result Code": "Result Code",
+  "Message": "Message",
+  "License Keys": "License Keys",
   "New API Event": "New API Event",
   "Trigger when a new API event is logged (activation, deactivation, key creation, etc.)": "Trigger when a new API event is logged (activation, deactivation, key creation, etc.)",
   "Event States": "Event States",
@@ -94,5 +100,14 @@
   "Filter events for a specific product (optional)": "Filter events for a specific product (optional)",
   "Filter events for a specific license key (requires Product ID)": "Filter events for a specific license key (requires Product ID)",
   "Filter by event states (comma-separated numbers). E.g., 1010 for validation, 2010 for activation, 3010 for key creation, 6010 for deactivation": "Filter by event states (comma-separated numbers). E.g., 1010 for validation, 2010 for activation, 3010 for key creation, 6010 for deactivation",
-  "Maximum number of events to fetch per poll (default 100, max 1000)": "Maximum number of events to fetch per poll (default 100, max 1000)"
+  "Maximum number of events to fetch per poll (default 100, max 1000)": "Maximum number of events to fetch per poll (default 100, max 1000)",
+  "Event ID": "Event ID",
+  "Caller IP": "Caller IP",
+  "Time (Unix Seconds)": "Time (Unix Seconds)",
+  "Event State": "Event State",
+  "Machine Code": "Machine Code",
+  "Friendly Name": "Friendly Name",
+  "Floating Expires": "Floating Expires",
+  "Data Object Int Value": "Data Object Int Value",
+  "Data Object ID": "Data Object ID"
 }

@@ -1,5 +1,6 @@
 {
   "AI-powered calling and SMS platform. Automate outbound campaigns, manage leads, and get real-time call analytics.": "AIによる通話とSMSプラットフォーム。アウトバウンドキャンペーンの自動化、リード管理、リアルタイム通話分析の取得。",
+  "API Key": "API キー",
   "Create an API key in your Famulor account and paste the value here. Get API key here -> https://app.famulor.de.": "FamulorアカウントにAPIキーを作成し、ここに値を貼り付けてください。ここでAPIキーを取得してください -> https://app.famulor.de.",
   "Add Lead to Campaign": "キャンペーンにリードを追加",
   "List Leads": "リード一覧",

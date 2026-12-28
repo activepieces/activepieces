@@ -1,5 +1,6 @@
 {
   "Schedule, manage and publish social media content with FeedHive.": "FeedHiveでソーシャルメディアコンテンツをスケジュール、管理、公開します。",
+  "API Key": "API キー",
   "To get your FeedHive API key:\n1. Log in to your FeedHive account.\n2. Go to **Settings** → **Account** (or **Workspace**).\n3. Find the **API Key** section and copy your key.\n\nYour key starts with `fh_`.": "FeedHive API キーを取得するには:\n1. FeedHive アカウントにログインします。\n2. **Settings** → **Account**（または **Workspace**）に移動します。\n3. **API Key** セクションを見つけて、キーをコピーします。\n\nキーは `fh_` で始まります。",
   "Create Post": "投稿を作成",
   "Update Post": "投稿を更新",

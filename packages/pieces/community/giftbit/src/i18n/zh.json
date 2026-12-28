@@ -1,5 +1,6 @@
 {
   "Send digital gift cards and rewards to recipients via email.": "发送数字礼品卡并通过电子邮件奖励收款人。",
+  "API Token": "API Token",
   "Get your API token from Account → API keys in your Giftbit dashboard.": "从您的Giftbit仪表盘中获取您的 API 密钥。",
   "Send Reward": "发送奖励",
   "Sends a gift card reward by email": "通过电子邮件发送礼品卡奖励",
@@ -33,5 +34,8 @@
   "Italy": "意大利",
   "Spain": "西班牙",
   "Netherlands": "荷兰",
-  "Belgium": "比利时"
+  "Belgium": "比利时",
+  "Email": "电子邮件地址",
+  "First Name": "名字",
+  "Last Name": "名字"
 }

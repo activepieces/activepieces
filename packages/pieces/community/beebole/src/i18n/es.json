@@ -1,5 +1,6 @@
 {
   "Time tracking and project management. Create companies, projects, people, and log time entries.": "Gestión de tiempo y gestión de proyectos. Crea empresas, proyectos, personas y registros de entradas.",
+  "API Token": "API Token",
   "To get your Beebole API token:\n\n1. Log in to your Beebole account at https://beebole-apps.com\n2. Go to **Customize → API Token**\n3. Generate a new API token \n4. Copy the token and paste it below\n\nNeed help? See https://beebole.com/help/api": "Para obtener su token API Beebole:\n\n1. Inicie sesión en su cuenta Beebole en https://beebole-apps. om\n2. Ve a **Personalizar → Token API**\n3. Genera un nuevo token de API \n4. Copia el token y pégalo debajo de\n\n¿Necesita ayuda? Vea https://beebole.com/help/api",
   "Create Person": "Crear Persona",
   "Create Company": "Crear empresa",
@@ -90,6 +91,10 @@
   "PUT": "PUT",
   "DELETE": "BORRAR",
   "HEAD": "LIMPIO",
+  "Time Entry ID": "ID de entrada de tiempo",
+  "Date": "Fecha",
+  "The numeric ID of the time entry to delete. You can get this from a \"List Time Entries\" step or the Beebole API response when the entry was created.": "El ID numérico de la entrada de tiempo que se va a eliminar. Puedes obtenerlo de un paso \"List Time Entries\" o de la respuesta de la API de Beebole cuando se creó la entrada.",
+  "The date the entry was logged, in YYYY-MM-DD format (e.g. \"2026-05-21\").": "La fecha en que se registró la entrada, en formato YYYY-MM-DD (por ejemplo, \"2026-05-21\").",
   "Request": "Solicitud",
   "Data to send": "Datos para enviar"
 }

@@ -1,5 +1,6 @@
 {
   "Helps you search, summarize, and translate knowledge from hundreds of documents to help you produce trustworthy research.": "Helps you search, summarize, and translate knowledge from hundreds of documents to help you produce trustworthy research.",
+  "API Key": "API 密钥",
   "To get your API key:\n1. Log in to your Afforai account.\n2. Open **API** in the left panel.\n3. Copy the API key shown at the top right.": "若要取得您的 API 金鑰：\n1. 登入您的 Afforai 帳戶。\n2. 在左側面板開啟 **API**。\n3. 複製右上角顯示的 API 金鑰。",
   "Ask Chatbot": "Ask Chatbot",
   "Ask one of your Afforai chatbots a question and get its answer.": "向您的其中一個 Afforai 聊天機器人提問並取得其答案。",
@@ -11,6 +12,11 @@
   "One row per message, oldest first.": "每個訊息一列，最舊的在前。",
   "Search the chatbot's files more thoroughly before answering.": "在回答之前，更徹底地搜尋 chatbot 的檔案。",
   "Also look for answers on Google, not only in the chatbot's files.": "也在 Google 上找答案，不要只搜尋 chatbot 的檔案。",
+  "Role": "作用",
+  "Message": "Message",
+  "User for your messages, Assistant for the chatbot's replies.": "用於你的訊息的 User，聊天機器人回覆的 Assistant。",
+  "User": "用户",
+  "Assistant": "Assistant",
   "Conversation": "Conversation",
   "Search Options": "搜尋選項"
 }

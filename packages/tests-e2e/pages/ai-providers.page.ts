@@ -23,6 +23,23 @@ export class AiProvidersPage extends BasePage {
     return { providerId: provider.id };
   }
 
+  async submitApiKey({ provider, name, apiKey }: { provider: string; name: string; apiKey: string }): Promise<{ status: number }> {
+    await this.page.getByTestId('ai-provider-add-key').click();
+    const dialog = this.page.getByRole('dialog');
+    await dialog.getByRole('combobox', { name: 'Provider' }).click();
+    await this.page.getByRole('option', { name: provider }).click();
+    await dialog.getByTestId('ai-provider-name').fill(name);
+    await dialog.getByTestId('ai-provider-field-apiKey').fill(apiKey);
+    const created = this.page.waitForResponse((response) => response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/v1/ai-providers');
+    await dialog.getByTestId('ai-provider-connect-submit').click();
+    const response = await created;
+    return { status: response.status() };
+  }
+
+  connectError(): Locator {
+    return this.page.getByRole('dialog').getByTestId('ai-provider-connect-error');
+  }
+
   async expectModelListed(modelId: string) {
     await expect(this.page.getByTestId('ai-provider-model-list')).toContainText(modelId);
   }

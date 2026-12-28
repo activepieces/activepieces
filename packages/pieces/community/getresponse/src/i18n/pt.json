@@ -1,5 +1,10 @@
 {
   "Email marketing and automation platform for contacts, campaigns, and newsletters.": "Plataforma de marketing por e-mail e automação para contatos, campanhas e boletins informativos.",
+  "API Key": "Chave de API",
+  "Your GetResponse API key.": "Sua chave de API do GetResponse.",
+  "Connect your GetResponse account using OAuth2.": "Conecte sua conta do GetResponse usando OAuth2.",
+  "Authenticate using a GetResponse API key.\n\nTo get your API key:\n1. Sign in to your GetResponse account.\n2. Go to **Tools > Integrations and API > API**.\n3. Create or copy an API key.\n4. Paste it below.": "Autentique usando uma chave de API do GetResponse.\n\nPara obter sua chave de API:\n1. Faça login na sua conta do GetResponse.\n2. Vá para **Tools > Integrations and API > API**.\n3. Crie ou copie uma chave de API.\n4. Cole-a abaixo.",
+  "Connection": "Conexão",
   "Create Contact": "Criar contato",
   "Create or Update Contact": "Criar ou atualizar contato",
   "Find Contact": "Localizar contato",

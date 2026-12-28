@@ -1,5 +1,6 @@
 {
   "Run Floqer shortcuts and push rows into workflow sheets.": "Exécutez les raccourcis Floqer et poussez des lignes dans les feuilles de workflow.",
+  "API Key": "Clé API",
   "Your Floqer API key. It starts with `floq_`. Create one from your workspace settings in [Floqer](https://app.floqer.com).": "Votre clé API Floqer. Elle commence par `floq_`. Créez-en une dans les paramètres de votre espace de travail sur [Floqer](https://app.floqer.com).",
   "Run Shortcut": "Exécuter le raccourci",
   "Add Rows": "Ajouter des lignes",
@@ -52,5 +53,23 @@
   "DELETE": "DELETE",
   "HEAD": "HEAD",
   "Request": "Requête",
-  "Data to send": "Données à envoyer"
+  "Data to send": "Données à envoyer",
+  "Rows Added": "Lignes ajoutées",
+  "Rows Queued For Run": "Lignes en file d’attente pour l’exécution",
+  "Rejected Rows": "Lignes rejetées",
+  "Original Row": "Ligne d’origine",
+  "Errors": "Erreurs",
+  "Field": "Champ",
+  "Code": "Code",
+  "Message": "Message",
+  "Warnings": "Avertissements",
+  "Rows Queued": "Lignes en file d’attente",
+  "How many rows Floqer accepted and wrote. Equals the length of Row IDs.": "Nombre de lignes que Floqer a acceptées et écrites. Égal au nombre d’ID de ligne.",
+  "IDs of the newly created rows, in request order. Rejected rows are not included. Pass these to Run Rows to execute them.": "ID des lignes nouvellement créées, dans l’ordre de la requête. Les lignes rejetées ne sont pas incluses. Passez-les à Exécuter les lignes pour les exécuter.",
+  "How many of the new rows were queued to run. 0 when Run After Adding is \"Do not run\".": "Nombre de nouvelles lignes mises en file d’attente pour l’exécution. 0 lorsque Exécuter après ajout est \"Ne pas exécuter\".",
+  "Rows Floqer could not accept. The valid rows in the same batch were still written, so a non-empty list means the batch was only partly imported — branch on this if that matters.": "Lignes que Floqer n’a pas pu accepter. Les lignes valides du même lot ont quand même été écrites, donc une liste non vide signifie que le lot n’a été importé que partiellement — faites une branche dessus si cela compte.",
+  "The row exactly as it was sent, so it can be fixed and resent.": "La ligne exactement telle qu’elle a été envoyée, afin qu’elle puisse être corrigée et renvoyée.",
+  "Why the row was rejected. Codes include malformed_row and unknown_field.": "Pourquoi la ligne a été rejetée. Les codes incluent malformed_row et unknown_field.",
+  "Non-fatal issues across the batch, such as duplicate_row or value_normalized. The rows were still written.": "Problèmes non bloquants dans le lot, tels que duplicate_row ou value_normalized. Les lignes ont quand même été écrites.",
+  "How many rows were queued through the sheet's action chain. Queued means accepted for execution, not finished.": "Nombre de lignes mises en file d’attente via la chaîne d’actions de la feuille. Mis en file d’attente signifie acceptées pour exécution, pas terminées."
 }

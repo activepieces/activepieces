@@ -1,5 +1,6 @@
 {
   "Collect feedback, manage ideas, and publish announcements with Frill.": "Sammle Feedback, verwalte Ideen und veröffentliche Ankündigungen mit Frill.",
+  "API Key": "API-Schlüssel",
   "To get your Frill API key:\n1. Log in to your Frill dashboard at https://app.frill.co\n2. Go to **Settings > API**\n3. Click **Create API Key**\n4. Copy the key and paste it here\n\nThe key is used in the Authorization header as a Bearer token.": "Um deinen Frill API-Schlüssel zu erhalten:\n1. Melde dich in dein Frill Dashboard unter https://app.frill.co\n2. Gehe zu **Einstellungen > API**\n3. Klicken Sie auf **API-Schlüssel erstellen**\n4. Kopieren Sie den Schlüssel und fügen Sie ihn hier\n\nein. Der Schlüssel wird im Autorisierungskopf als Bearer-Token verwendet.",
   "Create Idea": "Idee erstellen",
   "Update Idea": "Idee aktualisieren",
@@ -93,6 +94,10 @@
   "PUT": "PUT",
   "DELETE": "LÖSCHEN",
   "HEAD": "HEAD",
+  "Company ID": "Firmen-ID",
+  "Company Name": "Firmenname",
+  "The unique identifier for the company in Frill (found in the company URL or via the API).": "Die eindeutige Kennung für das Unternehmen in Frill (zu finden in der Unternehmens-URL oder über die API).",
+  "The display name for the company.": "Der Anzeigename des Unternehmens.",
   "Request": "Anfrage",
   "Data to send": "Zu sendende Daten",
   "New Idea": "Neue Idee",

@@ -1,5 +1,6 @@
 {
   "Create professional-quality music in any genre with just a text prompt. From hip-hop to classical, our AI generates custom tracks for your projects in seconds.": "在任何流派中创建专业质量的音乐，只需文字提示。从hip-hop到经典，我们的 AI 在几秒钟内为您的项目生成自定义曲目。",
+  "API Key": "API 密钥",
   "Easy Peasy AI API Key. Get it from [Easy Peasy AI Settings](https://easy-peasy.ai/settings) - Navigate to the **API** tab from the top bar": "Easy Peasy AI API 密钥。从 [Easy Peasy AI 设置](https://easy-peasy.ai/settings) 获取——从顶部栏导航到 **API** 标签",
   "Custom Generator (Text)": "自定义生成器 (ext)",
   "Generate AI Image": "Generate AI Image",
@@ -32,8 +33,8 @@
   "Body Type": "正文类型",
   "Body": "正文内容",
   "Response is Binary": "响应是二进制的？",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "将错误作为输出返回",
+  "Timeout": "超时",
   "Follow redirects": "跟随重定向",
   "What do you want to generate? (max 1000 characters)": "您想要生成什么？(最多1000个字符)",
   "Additional context or background information (optional, max 1000 characters)": "附加上下文或背景信息(可选，最多1000个字符)",

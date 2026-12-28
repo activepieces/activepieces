@@ -1,6 +1,7 @@
 import { McpToolDefinition, ProjectScopedMcpServer } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { isToolSearchEnabled } from '../../tool-search/tool-search-flag'
+import { mcpToolHooks } from '../mcp-tool-hooks'
 import { apAddBranchTool } from './ap-add-branch'
 import { apAddStepTool } from './ap-add-step'
 import { apApplyFlowOperationsTool } from './ap-apply-flow-operations'
@@ -75,6 +76,8 @@ export const LOCKED_TOOL_NAMES: string[] = [
     'ap_list_runs',
     'ap_get_run',
     'ap_setup_guide',
+    'ap_list_agents',
+    'ap_get_agent_run',
 ] as const
  
 export const PLATFORM_LEVEL_TOOL_NAMES = [
@@ -116,11 +119,17 @@ export const ALL_CONTROLLABLE_TOOL_NAMES = [
     'ap_test_step',
     'ap_retry_run',
     'ap_run_action',
+    'ap_run_agent',
     'ap_platform_read',
     'ap_platform_write',
 ]  as const
 
 export const activepiecesTools = (mcp: ProjectScopedMcpServer, userId: string | undefined, log: FastifyBaseLogger): McpToolDefinition[] => [
+    ...inAppChatTools(mcp, userId, log),
+    ...mcpToolHooks.get(log).editionTools({ mcp, userId }),
+]
+
+export const inAppChatTools = (mcp: ProjectScopedMcpServer, userId: string | undefined, log: FastifyBaseLogger): McpToolDefinition[] => [
     apBuildFlowTool({ mcp, userId }, log),
     apCreateFlowTool({ mcp, userId }, log),
     apCreateFolderTool(mcp, log),

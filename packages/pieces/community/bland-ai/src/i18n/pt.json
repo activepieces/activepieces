@@ -1,5 +1,6 @@
 {
   "AI phone calling platform for outbound and conversational voice workflows.": "Plataforma de chamadas AI para fluxos de voz conversacionais e de saída.",
+  "API Key": "Chave de API",
   "To get your API key:\n1. Log in to your [Bland AI dashboard](https://app.bland.ai)\n2. Go to **Profile** (bottom-left menu) -> **Settings**\n3. Click **API Keys** and copy your key": "Para obter sua chave de API:\n1. Entre no seu [Painel de Controle IA Bland](https://app.bland.ai)\n2. Vá para **Perfil** (menu inferior esquerdo) -> **Configurações**\n3. Clique em **Chaves API** e copie sua chave",
   "Send Call": "Enviar chamada",
   "Get Call Details": "Obter detalhes da chamada",

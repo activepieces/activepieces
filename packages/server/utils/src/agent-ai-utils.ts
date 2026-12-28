@@ -1,5 +1,5 @@
 import { ActivepiecesAiBilling, AIProviderName, isNil, isObject, spreadIfDefined, toError } from '@activepieces/core-utils';
-import { agentPersistenceUtils, agentReceiptTitle, agentToolClassification, agentToolSkills, PersistedAgentPart, PersistedAgentPartType, PersistedToolCallStatus } from '@activepieces/shared';
+import { agentPersistenceUtils, agentReceiptTitle, aiProviderUtils, agentToolClassification, agentToolSkills, PersistedAgentPart, PersistedAgentPartType, PersistedToolCallStatus } from '@activepieces/shared';
 import { agentProviderOptions } from './agent-provider-options'
 import { AI_TRACE_RUNTIME_CONTEXT, AiTraceContext, aiObservability } from './ai-observability'
 import { ModelMessage, TelemetryOptions } from 'ai'
@@ -424,6 +424,13 @@ async function affordableOutputTokens({ provider, modelIds, thinkingBudget }: { 
     return clampOutputTokens({ thinkingBudget, ceilings })
 }
 
+async function maxContextTokens({ provider, modelId }: { provider: AIProviderName, modelId: string }): Promise<number> {
+    const catalog = await modelCatalog.load()
+    const providerWindow = aiProviderUtils.getMaxContextTokens({ provider })
+    const contextTokens = catalog.lookup({ provider, modelId })?.contextTokens
+    return isNil(contextTokens) || contextTokens <= 0 ? providerWindow : Math.min(contextTokens, providerWindow)
+}
+
 function clampOutputTokens({ thinkingBudget, ceilings }: { thinkingBudget: number, ceilings: (number | undefined)[] }): number {
     const known = ceilings.filter((ceiling) => !isNil(ceiling))
     return Math.min(thinkingBudget + MAX_RESPONSE_OUTPUT_TOKENS, ...known)
@@ -462,6 +469,7 @@ function isAttachmentPart(value: unknown): value is AttachmentPart {
 export const agentAiUtils = {
     textForEstimate,
     affordableOutputTokens,
+    maxContextTokens,
     clampOutputTokens,
     stripThinkingBlocks,
     sanitizeTruncatedAssistantTail,

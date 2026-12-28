@@ -4,23 +4,21 @@ import { odooAuth } from '../auth';
 import { odooRpc } from '../common/client';
 
 export default createAction({
-    name: 'get_contacts', // Must be a unique across the piece, this shouldn't be changed.
+    name: 'get_contacts',
     classification: 'SEARCH',
     auth: odooAuth,
-    displayName: 'Get contacts',
-    description: 'Get contacts on Odoo',
+    displayName: 'Get Contacts',
+    description: 'Get people or companies, optionally by name.',
     audience: 'human',
     aiMetadata: { description: 'Reads contacts (res.partner records) from Odoo, scoped by a required type flag that selects either individual contacts or companies. Operates in two modes: leave the name blank to fetch all matching records, or supply a name to filter to partners whose name matches it. Read-only and idempotent. Use to look up or list Odoo contacts/companies before acting on them.', idempotent: true },
     props: {
-        // Properties to ask from the user, in this ask we will take number of
         type: Property.StaticDropdown({
             displayName: 'Type',
-            description: "Select which contact type to get",
             required: true,
             options: {
                 options: [
                     {
-                        label: "Contact",
+                        label: "Person",
                         value: false,
                     },
                     {
@@ -31,8 +29,8 @@ export default createAction({
             }
         }),
         name: Property.ShortText({
-            displayName: 'Contact Name',
-            description: "Would you like to search any specific name?",
+            displayName: 'Name',
+            description: 'Part of the name, case-sensitive. Empty: all of this type.',
             required: false,
         }),
     },

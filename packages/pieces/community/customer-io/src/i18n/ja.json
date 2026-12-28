@@ -1,5 +1,6 @@
 {
   "Create personalized journeys across all channels with our customer engagement platform.": "カスタマエンゲージメントプラットフォームを使用して、すべてのチャネルでパーソナライズされた旅を作成します。",
+  "Connection": "接続",
   "Region": "地域",
   "Site ID": "Site ID",
   "Tracking API Key": "Tracking APIキー",
@@ -39,6 +40,8 @@
   "On a failed request, output the error instead of failing the step.": "リクエスト失敗時にステップを失敗させず、エラーを出力します。",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "応答を待つ秒数です。空欄にすると、フローの上限（10分）まで待ちます。",
   "Follow 3xx redirects instead of returning them as the response.": "オンにすると、3xx のリダイレクトを応答として返さずに、リダイレクト先をたどります。",
+  "jane@example.com": "jane@example.com",
+  "purchased": "購入された",
   "Key-Value Pairs": "キーと値のペア",
   "JSON": "JSON",
   "GET": "取得",
@@ -63,6 +66,7 @@
   "Only events from this campaign. The ID is in the campaign's URL.": "このキャンペーンのイベントのみ。IDはキャンペーンのURLにあります。",
   "Only events from this one campaign message (action).": "この1つのキャンペーンメッセージ（アクション）からのイベントのみ。",
   "Only start a run when the recipient's email is at this domain.": "受信者のメールアドレスがこのドメインにある場合のみ実行を開始します。",
+  "example.com": "example.com",
   "Customer — Subscribed": "顧客 — 購読済み",
   "Customer — Unsubscribed": "顧客 — 購読解除済み",
   "Customer — Preferences Changed": "顧客 — 設定変更済み",

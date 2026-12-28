@@ -237,10 +237,9 @@ const TemplateDetailsPage = ({ template }: TemplateDetailsPageProps) => {
             </div>
           </ScrollArea>
 
-          {/* The notch is not beside this pane: drop the shell clearance. */}
           <div
             ref={canvasContainerRef}
-            className="bg-gray-2 h-full w-full relative overflow-hidden border-l [--notch-clearance:initial]"
+            className="bg-gray-2 h-full w-full relative overflow-hidden border-l"
           >
             {mockFlow && renderKey > 0 ? (
               <div key={renderKey} className="h-full w-full">

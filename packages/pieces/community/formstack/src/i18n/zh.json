@@ -1,4 +1,5 @@
 {
+  "Connection": "连接",
   "Connect your Formstack account": "连接您的 Formstack 帐户",
   "Create Submission": "创建提交",
   "Find Form by Name or ID": "通过名称或ID查找表单",
@@ -33,8 +34,8 @@
   "Body Type": "正文类型",
   "Body": "正文内容",
   "Response is Binary": "响应是二进制的？",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "将错误作为输出返回",
+  "Timeout": "超时",
   "Follow redirects": "跟随重定向",
   "Browser user agent to record": "浏览要录制的用户代理",
   "IP address to record": "要录制的 IP 地址",

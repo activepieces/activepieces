@@ -1,5 +1,6 @@
 {
   "Data and AI platform: query and load Unity Catalog tables, upload files to volumes and ask Genie questions.": "データとAIプラットフォーム: Unity Catalog のテーブルをクエリして読み込み、ボリュームにファイルをアップロードし、Genie に質問します。",
+  "Service Principal": "サービス プリンシパル",
   "Workspace URL": "ワークスペース URL",
   "Client ID": "クライアント ID",
   "Client Secret": "Client Secret",
@@ -99,5 +100,22 @@
   "DELETE": "DELETE",
   "HEAD": "HEAD",
   "Request": "リクエスト",
-  "Data to send": "送信するデータ"
+  "Data to send": "送信するデータ",
+  "Rows Affected": "影響を受けた行数",
+  "Rows Inserted": "挿入された行数",
+  "Statement ID": "ステートメント ID",
+  "Rows Updated": "更新された行数",
+  "Row Columns": "行の列",
+  "Column Names": "列名",
+  "Rows Returned": "返された行数",
+  "Truncated": "切り捨て済み",
+  "Volume File Path": "ボリューム ファイル パス",
+  "Corrupt Files Skipped": "破損したファイルをスキップ",
+  "Answer": "回答",
+  "Generated SQL": "生成された SQL",
+  "Query Description": "クエリの説明",
+  "Message ID": "メッセージID",
+  "Status": "ステータス",
+  "Each row is an object keyed by column name.": "各行は、列名をキーとするオブジェクトです。",
+  "Rows returned by the query Genie ran, keyed by column name.": "クエリで Genie が実行した返された行は、列名をキーとするオブジェクトです。"
 }

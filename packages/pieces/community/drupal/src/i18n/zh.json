@@ -1,10 +1,12 @@
 {
+  "Connection": "连接",
   "Website URL": "网站 URL",
   "Username": "用户名",
   "Password": "密码",
   "Your site's address, without a trailing slash.": "您站点的地址，末尾不要带斜杠。",
   "The Drupal user Activepieces signs in as.": "Drupal 用户 Activepieces 登录为。",
   "That user's password.": "该用户的密码。",
+  "https://www.example.com": "https://www.example.com",
   "\nConnect with a Drupal user account over JSON:API.\n\n1. On your site, enable the **JSON:API** and **HTTP Basic Authentication** modules (both ship with Drupal core).\n2. Create a user for Activepieces and give it the permissions your flows need.\n3. Enter your site's address and that user's username and password below.\n\nThe Call Service action and the triggers also need the [Drupal Orchestration](https://www.drupal.org/project/orchestration) module.\n": "\n通过 JSON:API 连接 Drupal 用户账户。\n\n1. 在你的网站上，启用 **JSON:API** 和 **HTTP Basic Authentication** 模块（两者都随 Drupal core 提供）。\n2. 为 Activepieces 创建一个用户，并授予它你的 flows 所需的权限。\n3. 在下面输入你的网站地址，以及该用户的用户名和密码。\n\nCall Service 操作和触发器也需要 [Drupal Orchestration](https://www.drupal.org/project/orchestration) 模块。\n",
   "Call Service": "呼叫服务",
   "Create Entity": "创建实体",
@@ -39,6 +41,7 @@
   "Most entities to return. 0 returns all of them.": "要返回的最多实体数。0 表示返回全部。",
   "Find it in the entity's JSON:API URL or a List Entities result.": "可在实体的 JSON:API URL 或 List Entities 结果中找到它。",
   "Empty fields keep their value; switches are always sent, on or off.": "空字段会保留其值；开关始终会发送，无论开启还是关闭。",
+  "3f1c9a52-7b0e-4c1d-9a8e-2f6b1d4c5e7a": "3f1c9a52-7b0e-4c1d-9a8e-2f6b1d4c5e7a",
   "All": "所有的",
   "Published": "已发布",
   "Unpublished": "未发布",
@@ -64,5 +67,7 @@
   "Poll Name": "轮询名称",
   "Webhook Name": "Web 钩子名称",
   "A unique name; use the same one in your site's ECA poll event.": "唯一名称；在您站点的 ECA 轮询事件中使用相同名称。",
-  "A unique name; ECA on your site lists it among its webhooks.": "唯一名称；您站点上的 ECA 会将其列为其 webhooks 之一。"
+  "A unique name; ECA on your site lists it among its webhooks.": "唯一名称；您站点上的 ECA 会将其列为其 webhooks 之一。",
+  "new_article_poll": "new_article_poll",
+  "new_article_webhook": "new_article_webhook"
 }

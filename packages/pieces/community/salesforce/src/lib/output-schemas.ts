@@ -1154,14 +1154,7 @@ export const newFieldHistoryEventTriggerOutputSchema: OutputSchema = {
 export const newOutboundMessageTriggerOutputSchema: OutputSchema = {
 	itemLabel: 'Notification {Id}',
 	fields: [
-		{
-			key: 'notifications',
-			label: 'Notifications',
-			value: '',
-			listItems: [
-				{ key: 'Id', label: 'Notification ID' },
-				{ key: 'sObject', label: 'Record', dynamicKey: true },
-			],
-		},
+		{ key: 'Id', label: 'Notification ID' },
+		{ key: 'sObject', label: 'Record', dynamicKey: true },
 	],
 };

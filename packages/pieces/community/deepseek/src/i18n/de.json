@@ -1,4 +1,5 @@
 {
+  "API Key": "API-Schlüssel",
   "To get your API key:\n1. Sign in at [platform.deepseek.com/api_keys](https://platform.deepseek.com/api_keys).\n2. Click **Create new API key**, name it, and copy the key (it starts with `sk-`).": "So erhalten Sie Ihren API-Schlüssel:\n1. Melden Sie sich unter [platform.deepseek.com/api_keys](https://platform.deepseek.com/api_keys) an.\n2. Klicken Sie auf **Create new API key**, geben Sie ihm einen Namen und kopieren Sie den Schlüssel (er beginnt mit `sk-`).",
   "Ask DeepSeek": "DeepSeek fragen",
   "Send a question or instruction to a DeepSeek model and get a reply.": "Senden Sie eine Frage oder Anweisung an ein DeepSeek-Modell und erhalten Sie eine Antwort.",
@@ -24,8 +25,12 @@
   "From -2 to 2. Higher values make repeated lines less likely.": "Von -2 bis 2. Höhere Werte machen wiederholte Zeilen unwahrscheinlicher.",
   "From -2 to 2. Higher values steer the reply toward new topics.": "Von -2 bis 2. Höhere Werte lenken die Antwort auf neue Themen.",
   "Messages sent before the question, such as a system instruction.": "Nachrichten, die vor der Frage gesendet werden, z. B. eine Systemanweisung.",
+  "e.g. Summarize this email in three bullet points": "z. B. Fasse diese E-Mail in drei Stichpunkten zusammen",
+  "e.g. support-chat-42": "z. B. support-chat-42",
   "Text": "Text",
   "JSON": "JSON",
+  "Plain reply": "Einfache Antwort",
+  "JSON object": "JSON-Objekt",
   "Settings": "Settings",
   "Message": "Nachricht",
   "History": "Verlauf"

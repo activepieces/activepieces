@@ -1,5 +1,6 @@
 {
   "Automate any workflow with AI. Build custom AI automations to scale your marketing, sales, and operations.": "Automate any workflow with AI. Build custom AI automations to scale your marketing, sales, and operations.",
+  "Leap AI API Key": "Leap AI API Key",
   "Provide your Leap AI API key. \n\n**How to get your API key:**\n1. Go to [app.tryleap.ai](https://app.tryleap.ai)\n2. Click on **Settings** in the left sidebar (bottom)\n3. Navigate to the **API** section\n4. Click **Create API Key** to generate a new key\n5. Copy and paste the key here": "Provide your Leap AI API key. \n\n**How to get your API key:**\n1. Go to [app.tryleap.ai](https://app.tryleap.ai)\n2. Click on **Settings** in the left sidebar (bottom)\n3. Navigate to the **API** section\n4. Click **Create API Key** to generate a new key\n5. Copy and paste the key here",
   "Get a Workflow Run": "Get a Workflow Run",
   "Run a Workflow": "Run a Workflow",

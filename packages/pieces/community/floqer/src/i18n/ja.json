@@ -1,5 +1,6 @@
 {
   "Run Floqer shortcuts and push rows into workflow sheets.": "Floqer のショートカットを実行し、行をワークフローシートに追加します。",
+  "API Key": "API キー",
   "Your Floqer API key. It starts with `floq_`. Create one from your workspace settings in [Floqer](https://app.floqer.com).": "あなたの Floqer API キーです。`floq_` で始まります。[Floqer](https://app.floqer.com) のワークスペース設定から作成してください。",
   "Run Shortcut": "ショートカットを実行",
   "Add Rows": "行を追加",
@@ -52,5 +53,23 @@
   "DELETE": "DELETE",
   "HEAD": "HEAD",
   "Request": "リクエスト",
-  "Data to send": "送信するデータ"
+  "Data to send": "送信するデータ",
+  "Rows Added": "追加された行",
+  "Rows Queued For Run": "実行待ちにされた行",
+  "Rejected Rows": "拒否された行",
+  "Original Row": "元の行",
+  "Errors": "エラー",
+  "Field": "項目",
+  "Code": "Code",
+  "Message": "メッセージ",
+  "Warnings": "警告",
+  "Rows Queued": "キューに入った行",
+  "How many rows Floqer accepted and wrote. Equals the length of Row IDs.": "Floqer が受け入れて書き込んだ行数です。Row IDs の長さに等しくなります。",
+  "IDs of the newly created rows, in request order. Rejected rows are not included. Pass these to Run Rows to execute them.": "新しく作成された行の ID です。リクエスト順に並びます。拒否された行は含まれません。これらを Run Rows に渡して実行してください。",
+  "How many of the new rows were queued to run. 0 when Run After Adding is \"Do not run\".": "新しい行のうち、実行待ちにされた数です。Run After Adding が \"Do not run\" の場合は 0 です。",
+  "Rows Floqer could not accept. The valid rows in the same batch were still written, so a non-empty list means the batch was only partly imported — branch on this if that matters.": "Floqer が受け入れられなかった行です。同じバッチ内の有効な行はそれでも書き込まれるため、空でないリストはバッチが部分的にのみインポートされたことを意味します — これが重要なら、この値で分岐してください。",
+  "The row exactly as it was sent, so it can be fixed and resent.": "送信時のままの行です。修正して再送信できます。",
+  "Why the row was rejected. Codes include malformed_row and unknown_field.": "行が拒否された理由です。コードには malformed_row と unknown_field が含まれます。",
+  "Non-fatal issues across the batch, such as duplicate_row or value_normalized. The rows were still written.": "バッチ全体にわたる、duplicate_row や value_normalized などの非致命的な問題です。行はそれでも書き込まれました。",
+  "How many rows were queued through the sheet's action chain. Queued means accepted for execution, not finished.": "シートのアクションチェーンを通じてキューに入れられた行数です。キューに入るとは、実行対象として受け入れられたという意味で、完了したという意味ではありません。"
 }

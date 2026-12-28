@@ -1,5 +1,6 @@
 {
   "Convert, merge and split documents, images and PDFs with 300+ file converters.": "Dokumente, Bilder und PDFs mit über 300 Dateikonvertern konvertieren, zusammenführen und aufteilen.",
+  "API Token": "API Token",
   "To get your API token:\n1. Sign in to [ConvertAPI](https://www.convertapi.com/a).\n2. Open **Authentication** (https://www.convertapi.com/a/authentication).\n3. Copy an existing **API Token**, or create a new one, and paste it here.": "Um deinen API-Token zu erhalten:\n1. Melde dich bei [ConvertAPI](https://www.convertapi.com/a) an.\n2. Öffne **Authentication** (https://www.convertapi.com/a/authentication).\n3. Kopiere einen vorhandenen **API Token** oder erstelle einen neuen und füge ihn hier ein.",
   "Merge PDF Files": "PDF-Dateien zusammenführen",
   "Split PDF File": "PDF-Datei aufteilen",
@@ -58,6 +59,9 @@
   "On a failed request, output the error instead of failing the step.": "Bei einer fehlgeschlagenen Anfrage den Fehler ausgeben, statt den Schritt fehlschlagen zu lassen.",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "Sekunden, die auf eine Antwort gewartet wird. Leer: bis zum Flow-Limit (10 Min.).",
   "Follow 3xx redirects instead of returning them as the response.": "3xx-Weiterleitungen folgen, statt sie als Antwort zurückzugeben.",
+  "e.g. combined": "z. B. kombiniert",
+  "e.g. 1-3,5,7-9": "z. B. 1-3,5,7-9",
+  "e.g. invoice": "z. B. Rechnung",
   "No bookmarks": "Keine Lesezeichen",
   "Use file names": "Dateinamen verwenden",
   "Use PDF titles": "PDF-Titel verwenden",
@@ -83,5 +87,18 @@
   "DELETE": "LÖSCHEN",
   "HEAD": "HEAD",
   "Request": "Anfrage",
-  "Data to send": "Daten zum Senden"
+  "Data to send": "Daten zum Senden",
+  "File Name": "Dateiname",
+  "File Extension": "Dateiendung",
+  "File Size": "Dateigröße",
+  "Conversion Cost": "Konvertierungskosten",
+  "PDF Parts": "PDF-Teile",
+  "Converted Files": "Konvertierte Dateien",
+  "The converted file, stored in Activepieces. Pass this to any step that takes a file input.": "Die konvertierte Datei, gespeichert in Activepieces. Übergib sie an jeden Schritt, der eine Dateieingabe erwartet.",
+  "Name of the output file, including its extension.": "Name der Ausgabedatei, einschließlich ihrer Dateiendung.",
+  "Extension of the output file without the dot, such as pdf or jpg. Empty when ConvertAPI does not report one.": "Dateiendung der Ausgabedatei ohne den Punkt, z. B. pdf oder jpg. Leer, wenn ConvertAPI keine angibt.",
+  "Size of the output file in bytes.": "Größe der Ausgabedatei in Bytes.",
+  "How many ConvertAPI conversions this merge used. Empty when ConvertAPI does not report it.": "Wie viele ConvertAPI-Konvertierungen dieser Zusammenführung verwendet hat. Leer, wenn ConvertAPI es nicht angibt.",
+  "One stored PDF per part, in page order.": "Eine gespeicherte PDF pro Teil, in Seitenreihenfolge.",
+  "One stored file per output. Most conversions produce a single file; some, like PDF to JPG, produce one per page.": "Eine gespeicherte Datei pro Ausgabe. Die meisten Konvertierungen erzeugen eine einzelne Datei; einige, wie PDF zu JPG, erzeugen eine pro Seite."
 }

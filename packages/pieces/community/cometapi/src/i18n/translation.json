@@ -1,5 +1,6 @@
 {
   "Access multiple AI models through CometAPI - unified interface for GPT, Claude, Gemini, and more.": "Access multiple AI models through CometAPI - unified interface for GPT, Claude, Gemini, and more.",
+  "API Key": "API Key",
   "\nFollow these instructions to get your CometAPI Key:\n\n1. Visit the CometAPI Dashboard: https://api.cometapi.com/console/token\n2. Go to the API settings page to get your key.\n3. Copy the key and paste it below.\n": "\nFollow these instructions to get your CometAPI Key:\n\n1. Visit the CometAPI Dashboard: https://api.cometapi.com/console/token\n2. Go to the API settings page to get your key.\n3. Copy the key and paste it below.\n",
   "Ask CometAPI": "Ask CometAPI",
   "Custom API Call": "Custom API Call",

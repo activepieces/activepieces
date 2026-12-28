@@ -1,5 +1,6 @@
 {
   "Email delivery and marketing platform for sending emails, managing contacts, campaigns, and segments.": "Plateforme de livraison et de marketing de courriels pour l'envoi d'e-mails, la gestion des contacts, des campagnes et des segments.",
+  "API Key": "Clé API",
   "\nTo obtain your Elastic Email API key:\n1. Log in to your Elastic Email account\n2. Navigate to **Settings → Manage API Keys**\n3. Click **Create API Key**\n4. Ensure the key has the required permissions (Contacts, Campaigns, Emails, Segments)\n5. Copy the key and paste it here\n  ": "\nTo obtain your Elastic Email API key:\n1. Log in to your Elastic Email account\n2. Navigate to **Settings → Manage API Keys**\n3. Click **Create API Key**\n4. Ensure the key has the required permissions (Contacts, Campaigns, Emails, Segments)\n5. Copy the key and paste it here\n  ",
   "Add Contact to Mailing List": "Ajouter un contact à la liste de diffusion",
   "Create Campaign": "Créer une campagne",

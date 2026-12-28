@@ -1,5 +1,6 @@
 {
   "Build AI chatbots trained on your data.": "Construye chatbots de IA entrenados en tus datos.",
+  "API Key": "Clave API",
   "\nTo obtain your API key:\n\n1. Go to your [Chatling account](https://app.chatling.ai)\n2. Open **Project Settings**\n3. Click the **API Keys** tab\n4. Press **New API key** and generate a new key\n5. Copy the key (it's only shown once)\n": "\nPara obtener tu clave API:\n\n1. Ve a tu [cuenta de Chatling](https://app.chatling.ai)\n2. Abre **Configuración del proyecto**\n3. Haga clic en la pestaña **Claves API**\n4. Pulse **Nueva clave API** y genere una nueva clave\n5. Copia la tecla (sólo se muestra una vez)\n",
   "Send Message": "Enviar mensaje",
   "Create Chatbot": "Crear Chatbot",

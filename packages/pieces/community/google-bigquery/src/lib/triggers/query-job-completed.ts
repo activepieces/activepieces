@@ -27,8 +27,7 @@ const props = {
   project_id: projectIdProp,
   max_rows_per_job: Property.Number({
     displayName: 'Max Rows per Job',
-    description:
-      'Maximum number of result rows to fetch per completed job (default: 500).',
+    description: 'Most result rows fetched per job.',
     required: false,
     defaultValue: 500,
   }),
@@ -151,9 +150,9 @@ export const queryJobCompletedTrigger = createTrigger({
   auth: bigQueryAuth,
   name: 'query_job_completed',
   classification: 'READ',
-  displayName: 'Query Job Completed (With Row Data)',
+  displayName: 'Query Job Completed',
   description:
-    'Triggers when a BigQuery query job finishes successfully. Each flow run receives the job metadata and the result rows from that query.',
+    'Triggers when a query run by this connection succeeds, with its rows.',
   aiMetadata: {
     description:
       'Fires when a successful (non-errored) QUERY-type job completes in the BigQuery project, detected by polling the project job history. Each event represents one finished query job and carries its metadata plus the fetched result rows. Only query jobs are surfaced; load, copy, and extract jobs are ignored.',

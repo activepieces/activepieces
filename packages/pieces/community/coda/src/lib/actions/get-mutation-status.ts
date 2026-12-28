@@ -8,7 +8,7 @@ export const getMutationStatusAction = createAction({
 	name: 'get_mutation_status',
 	classification: 'READ',
 	displayName: 'Get Mutation Status',
-	description: 'Checks whether an earlier change (by its Request ID) has been applied by Coda.',
+	description: 'Checks whether Coda has applied an earlier change, by its Request ID.',
 	audience: 'both',
 	aiMetadata: {
 		description: 'Checks whether an earlier Coda write, identified by the Request ID it returned, has been applied, and returns any warning. Use when a write returned Completed = false. Coda keeps statuses for about a day. Read-only and idempotent.',

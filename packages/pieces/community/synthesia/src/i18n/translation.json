@@ -1,5 +1,6 @@
 {
   "Create AI videos from text in minutes using Synthesia": "Create AI videos from text in minutes using Synthesia",
+  "API Key": "API Key",
   "\nTo get your Synthesia API Key:\n\n1. Go to the upper right corner of the Synthesia application and click on your account.\n2. Select **Integrations**\n3. Click on **Add** to add a new Synthesia API key.\n4. Copy this key using the 3-dot button on the right side of your API key.\n5. Paste it below.\n\n**Note:** When you create an API key it will belong to your account, not the workspace.\n": "\nTo get your Synthesia API Key:\n\n1. Go to the upper right corner of the Synthesia application and click on your account.\n2. Select **Integrations**\n3. Click on **Add** to add a new Synthesia API key.\n4. Copy this key using the 3-dot button on the right side of your API key.\n5. Paste it below.\n\n**Note:** When you create an API key it will belong to your account, not the workspace.\n",
   "Create a video from a template": "Create a video from a template",
   "Create video": "Create video",

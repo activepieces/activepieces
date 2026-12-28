@@ -301,8 +301,8 @@ export const ccInput = {
 };
 
 export const ccProps = {
-	contactRef: ({ displayName, description }: { displayName: string; description: string }) =>
-		Property.ShortText({ displayName, description, required: true }),
+	contactRef: ({ displayName, description, placeholder }: { displayName: string; description: string; placeholder?: string }) =>
+		Property.ShortText({ displayName, description, placeholder, required: true }),
 	listsMulti: ({ displayName, description, required }: { displayName: string; description: string; required: boolean }) =>
 		Property.MultiSelectDropdown({
 			auth: constantContactAuth,
@@ -334,7 +334,7 @@ export const ccProps = {
 		Property.DynamicProperties({
 			auth: constantContactAuth,
 			displayName: 'Custom Fields',
-			description: 'Values for your Constant Contact custom fields. Leave a field empty to keep its current value.',
+			description: 'Leave a field empty to keep its current value.',
 			required: false,
 			refreshers: [],
 			props: async ({ auth }) => {
@@ -368,27 +368,33 @@ export const ccProps = {
 		}),
 	customFieldsJson: () =>
 		Property.Json({
-			displayName: 'Custom Fields (JSON by ID)',
-			description:
-				'Optional JSON object keyed by custom field ID (UUID), such as {"1618ae62-4752-11e9-9c8a-fa163e6b01c1": "Gold"}. Values above win over this object for the same field.',
+			displayName: 'Custom Fields JSON',
+			description: 'Values keyed by custom field ID. Custom Fields above take priority.',
 			required: false,
+			advanced: true,
 		}),
-	phoneKind: () =>
+	phoneKind: ({ width }: { width?: 'half' } = {}) =>
 		Property.StaticDropdown<string>({
 			displayName: 'Phone Type',
-			description: 'The kind of phone number. Defaults to other.',
+			description: 'Defaults to Other when left empty.',
 			required: false,
+			width,
 			options: { disabled: false, options: PHONE_KINDS.map((kind) => ({ label: kind.charAt(0).toUpperCase() + kind.slice(1), value: kind })) },
 		}),
-	addressKind: () =>
+	addressKind: ({ width }: { width?: 'half' } = {}) =>
 		Property.StaticDropdown<string>({
 			displayName: 'Address Type',
-			description: 'The kind of street address. Defaults to home. Used only when an address field is filled in.',
+			description: 'Defaults to Home. Used only when an address field is filled in.',
 			required: false,
+			width,
 			options: { disabled: false, options: ADDRESS_KINDS.map((kind) => ({ label: kind.charAt(0).toUpperCase() + kind.slice(1), value: kind })) },
 		}),
-	birthdayMonth: () => Property.Number({ displayName: 'Birthday Month', description: '1 to 12. Give together with Birthday Day.', required: false }),
-	birthdayDay: () => Property.Number({ displayName: 'Birthday Day', description: '1 to 31. Give together with Birthday Month.', required: false }),
-	anniversary: () => Property.ShortText({ displayName: 'Anniversary', description: 'A date such as 2020-06-15 or 06/15/2020.', required: false }),
-	text: ({ displayName, description }: { displayName: string; description: string }) => Property.ShortText({ displayName, description, required: false }),
+	birthdayMonth: ({ width }: { width?: 'half' } = {}) =>
+		Property.Number({ displayName: 'Birthday Month', description: '1 to 12. Fill in together with Birthday Day.', required: false, width }),
+	birthdayDay: ({ width }: { width?: 'half' } = {}) =>
+		Property.Number({ displayName: 'Birthday Day', description: '1 to 31. Fill in together with Birthday Month.', required: false, width }),
+	anniversary: ({ width }: { width?: 'half' } = {}) =>
+		Property.ShortText({ displayName: 'Anniversary', description: 'Date as YYYY-MM-DD or MM/DD/YYYY.', placeholder: '2020-06-15', required: false, width }),
+	text: ({ displayName, description, placeholder, width }: { displayName: string; description?: string; placeholder?: string; width?: 'half' }) =>
+		Property.ShortText({ displayName, description, placeholder, required: false, width }),
 };

@@ -1,5 +1,6 @@
 {
   "Your certificates, made simple": "証明書をシンプルにしました",
+  "API Key": "API キー",
   "API key acquired from your Certopus profile": "Certopusプロファイルから取得したAPIキー",
   "Create Credential": "証明書を作成",
   "Custom API Call": "カスタムAPI通話",
@@ -32,6 +33,7 @@
   "On a failed request, output the error instead of failing the step.": "リクエスト失敗時にステップを失敗させず、エラーを出力します。",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "応答を待つ秒数です。空欄にすると、フローの上限（10分）まで待ちます。",
   "Follow 3xx redirects instead of returning them as the response.": "オンにすると、3xx のリダイレクトを応答として返さずに、リダイレクト先をたどります。",
+  "name@example.com": "name@example.com",
   "GET": "取得",
   "POST": "POST",
   "PATCH": "PATCH",

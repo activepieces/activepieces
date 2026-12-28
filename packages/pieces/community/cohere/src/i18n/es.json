@@ -1,5 +1,6 @@
 {
   "Generate text using Cohere AI language models": "Generar texto usando modelos de idioma de Cohere AI",
+  "API Key": "Clave API",
   "\nTo obtain your Cohere API Key:\n\n1. Go to the [Cohere Dashboard](https://dashboard.cohere.com/api-keys).\n2. Sign in or create a free account.\n3. Navigate to **API Keys** in the left sidebar.\n4. Click **Create Trial Key** (free) or use a production key.\n5. Copy the key and paste it below.\n\n": "\nTo obtain your Cohere API Key:\n\n1. Go to the [Cohere Dashboard](https://dashboard.cohere.com/api-keys).\n2. Sign in or create a free account.\n3. Navigate to **API Keys** in the left sidebar.\n4. Click **Create Trial Key** (free) or use a production key.\n5. Copy the key and paste it below.\n\n",
   "Generate Text": "Generar texto",
   "Custom API Call": "Llamada API personalizada",
@@ -28,6 +29,7 @@
   "On a failed request, output the error instead of failing the step.": "Si la solicitud falla, devuelve el error en lugar de fallar el paso.",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "Segundos de espera de la respuesta. Vacío: hasta el límite del flujo (10 min).",
   "Follow 3xx redirects instead of returning them as the response.": "Seguir las redirecciones 3xx en lugar de devolverlas como respuesta.",
+  "e.g. Summarize this email in three bullet points": "p. ej. Resume este correo en tres viñetas",
   "GET": "RECOGER",
   "POST": "POST",
   "PATCH": "PATCH",

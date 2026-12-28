@@ -1,5 +1,6 @@
 {
   "Publish and consume messages on an Apache Kafka cluster.": "Publicar y consumir mensajes en un clúster de Apache Kafka.",
+  "Connection": "Conexión",
   "Markdown": "Markdown",
   "Bootstrap servers": "Servidores bootstrap",
   "Security protocol": "Protocolo de seguridad",
@@ -40,6 +41,8 @@
   "Optional text headers, for example source = checkout.": "Encabezados de texto opcionales, por ejemplo source = checkout.",
   "Optional partition number, starting at 0. Leave empty to let Kafka choose from the key.": "Número de partición opcional, comenzando en 0. Déjalo vacío para que Kafka elija a partir de la clave.",
   "Messages published in order. Each result includes that message key, partition, and offset.": "Mensajes publicados en orden. Cada resultado incluye la clave, la partición y el offset de ese mensaje.",
+  "Offset": "Desplazamiento",
+  "Published Messages": "Mensajes publicados",
   "New message in topic": "Nuevo mensaje en el topic",
   "New messages in topic": "Nuevos mensajes en el topic",
   "Reads each new message on a topic, including its payload, key, partition, and offset. Messages are marked as read before the flow runs, so if a run fails, that message is not delivered again.": "Lee cada nuevo mensaje de un topic, incluido su payload, clave, partición y offset. Los mensajes se marcan como leídos antes de que se ejecute el flow, así que si una ejecución falla, ese mensaje no se entrega de nuevo.",
@@ -55,5 +58,8 @@
   "Used only when this consumer group has no committed offset yet. New messages only skips history. Beginning of the topic reads what is still retained.": "Se usa solo cuando este grupo de consumidores aún no tiene ningún offset confirmado. New messages only omite el historial. Beginning of the topic lee lo que todavía se conserva.",
   "Maximum messages included in one batch. Whole number from 1 to 500.": "Número máximo de mensajes incluidos en un lote. Número entero de 1 a 500.",
   "New messages only": "Solo mensajes nuevos",
-  "Beginning of the topic": "Inicio del topic"
+  "Beginning of the topic": "Inicio del topic",
+  "Payload": "Carga útil",
+  "Timestamp (Unix ms)": "Marca de tiempo (Unix ms)",
+  "Message Count": "Conteo de mensajes"
 }

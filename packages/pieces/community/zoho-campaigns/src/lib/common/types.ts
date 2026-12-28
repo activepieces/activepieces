@@ -62,6 +62,7 @@ export type ZohoCampaignsCampaign = {
   created_date_string: string;
   campaign_status: string;
   created_time: string;
+  created_time_gmt?: string;
   campaign_preview: string;
 };
 

@@ -1,5 +1,6 @@
 {
   "Receive and reply to customer messages with Chatwoot": "Ontvang en reageer op klantberichten met Chatwoot",
+  "Chatwoot Connection": "Chatwoot-verbinding",
   "Chatwoot URL": "Chatwoot URL",
   "API Access Token": "API Toegangstoken",
   "Account ID": "ID klant",
@@ -32,6 +33,7 @@
   "On a failed request, output the error instead of failing the step.": "Bij een mislukt verzoek de fout als uitvoer geven in plaats van de stap te laten mislukken.",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "Seconden wachten op een antwoord. Leeg: tot de flowlimiet (10 min).",
   "Follow 3xx redirects instead of returning them as the response.": "3xx-omleidingen volgen in plaats van ze als antwoord terug te geven.",
+  "Thanks for reaching out! We're looking into it.": "Bedankt voor je bericht! We kijken ernaar.",
   "GET": "KRIJG",
   "POST": "POSTE",
   "PATCH": "BEKIJK",

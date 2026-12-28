@@ -1,5 +1,6 @@
 {
   "Restaurant reservation and guest management platform": "餐厅预订和客人管理平台",
+  "API Key": "API 密钥",
   "\nTo obtain your API key:\n\n1. Log in to your Formitable account\n2. Go to **Settings > Team**\n3. Create an API Key for your user\n4. Copy and paste the key here\n": "\n要获取您的 API Key：\n\n1. 登录到您的 Formitable 账户\n2. 前往 **Settings > Team**\n3. 为您的用户创建一个 API Key\n4. 在此复制并粘贴该 key\n",
   "Booking Created": "预订已创建",
   "Booking Accepted": "已接受预订",

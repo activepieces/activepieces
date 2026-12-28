@@ -1,5 +1,6 @@
 {
   "CustomGPT allows you to create and deploy custom AI chatbots tailored to your specific needs.": "Met CustomGPT kunt u aangepaste AI chatbots maken en implementeren die zijn afgestemd op uw specifieke behoeften.",
+  "API Key": "API Sleutel",
   "\nTo get your CustomGPT API Key:\n\n1. Log in to [CustomGPT](https://app.customgpt.ai/login)\n2. Click the circle in the top right corner of the page and select **My Profile**\n3. Select the **API** tab\n4. Click the **Create API Key** button at the bottom of the page\n5. Copy your API key and paste it below\n\nFor more details, visit the [API Keys and Authentication guide](https://docs.customgpt.ai/reference/api-keys-and-authentication).\n": "\nOm uw CustomGPT API Key te verkrijgen:\n\n1. Log in op [CustomGPT](https://app.customgpt.ai/login)\n2. Klik op de cirkel in de rechterbovenhoek van de pagina en selecteer **Mijn profiel**\n3. Selecteer het **API** tabblad\n4. Klik op de **Maak API Key** knop onderaan de pagina\n5. Kopieer uw API-sleutel en plak deze hieronder\n\nVoor meer informatie, bezoek de [API Keys and Authentication guide] (https://docs.customgpt.ai/reference/api-keys-and-authentication).\n",
   "Create Agent": "Maak agent",
   "Create Conversation": "Gesprek aanmaken",

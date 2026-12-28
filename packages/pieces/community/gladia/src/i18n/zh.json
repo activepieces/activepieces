@@ -1,4 +1,5 @@
 {
+  "Gladia API Key": "Gladia API 密钥",
   "\n  Enter your Gladia API Key. You can find it in your Gladia account (https://app.gladia.io/apikeys).\n": "\n  输入您的 Gladia API 密钥。您可以在您的 Gladia 账户中找到它（https://app.gladia.io/apikeys）。\n",
   "Create Transcription": "创建翻译",
   "Upload Audio File": "上传音频文件",
@@ -25,8 +26,8 @@
   "Body Type": "正文类型",
   "Body": "正文内容",
   "Response is Binary": "响应是二进制的？",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "将错误作为输出返回",
+  "Timeout": "超时",
   "Follow redirects": "跟随重定向",
   "URL to a Gladia file or to an external audio or video file": "Gladia文件或外部音频或视频文件的 URL",
   "Select the language spoken in the audio for better transcription accuracy": "选择音频中所说的语言以提高翻译精度",

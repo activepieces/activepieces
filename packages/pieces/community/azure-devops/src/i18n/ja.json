@@ -1,5 +1,6 @@
 {
   "Track work, code, and ship software with Azure Boards, Repos, and Pipelines.": "作業を追跡し、コードを記録し、Azure Boards、Repos、Pipelines でソフトウェアを出荷します。",
+  "Connection": "接続",
   "Organization URL": "取引先URL",
   "Personal Access Token": "パーソナルアクセストークン",
   "Your Azure DevOps organization URL (e.g. https://dev.azure.com/mycompany)": "Azure DevOps の組織URL (例: https://dev.azure.com/mycompany)",

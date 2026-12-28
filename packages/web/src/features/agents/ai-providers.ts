@@ -202,6 +202,20 @@ This connects to Model Studio's international (Singapore) endpoint. A key from t
 `),
   },
   {
+    provider: AIProviderName.VERCEL_GATEWAY,
+    name: 'Vercel AI Gateway',
+    logoUrl: 'https://cdn.activepieces.com/pieces/vercel.png',
+    markdown: () =>
+      t(`Follow these instructions to get your Vercel AI Gateway API Key:
+
+1. Go to https://vercel.com/dashboard and open **AI Gateway**.
+2. Open **API Keys**, click **Create key**, copy the key, and paste it below.
+
+Models load from the gateway, so every text, image and embedding model it serves is ready to use.
+`),
+    dashboardUrl: 'https://vercel.com/dashboard',
+  },
+  {
     provider: AIProviderName.XAI,
     name: 'xAI',
     logoUrl: 'https://cdn.activepieces.com/pieces/grok-xai.png',

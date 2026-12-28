@@ -1,5 +1,6 @@
 {
   "Translate text and detect languages with Google Cloud Translation.": "Google Cloud Translation を使用してテキストを翻訳し、言語を検出します。",
+  "Connection": "接続",
   "Connect with an OAuth client from **your own** Google Cloud project:\n\n1. In [Google Cloud Console](https://console.cloud.google.com/), select or create a project with **billing enabled** (Cloud Translation has a free tier of 500,000 characters/month).\n2. **APIs & Services → Library**: enable **Cloud Translation API**.\n3. **APIs & Services → OAuth consent screen**: add the scope `https://www.googleapis.com/auth/cloud-translation`. While the app is in *Testing*, add the Google accounts that will connect as te": "**自分の** Google Cloud プロジェクトの OAuth クライアントで接続します:\n\n1. [Google Cloud Console](https://console.cloud.google.com/) で、**課金が有効**なプロジェクトを選択または作成します（Cloud Translation には月 500,000 文字の無料枠があります）。\n2. **API とサービス → ライブラリ**: **Cloud Translation API** を有効にします。\n3. **API とサービス → OAuth 同意画面**: スコープ `https://www.googleapis.com/auth/cloud-translation` を追加します。アプリが *テスト中* の間、接続に使用する Google アカウントをテストユーザーとして追加します。\n4. **API とサービス → 認証情報 → 認証情報を作成 → OAuth クライアント ID** で、種類を *ウェブ アプリケーション* にします。下に表示される **リダイレクト URL** を *承認済みのリダイレクト URI* に追加します。\n5. ここに **クライアント ID** と **クライアント シークレット** を貼り付け、対象プロジェクトの Google アカウントでサインインします。",
   "Translate Text": "テキストを翻訳",
   "Detect Language": "言語を検出",
@@ -44,5 +45,12 @@
   "DELETE": "DELETE",
   "HEAD": "HEAD",
   "Request": "リクエスト",
-  "Data to send": "送信するデータ"
+  "Data to send": "送信するデータ",
+  "Translated Text": "翻訳済みテキスト",
+  "Language": "言語",
+  "Language Name": "言語名",
+  "Confidence": "信頼度",
+  "Languages": "言語",
+  "Language Code": "言語コード",
+  "Name": "名前"
 }

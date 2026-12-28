@@ -1,5 +1,6 @@
 {
   "Generate and manage AI avatar videos using HeyGen.": "使用 HeyGen生成和管理 AI 头像视频。",
+  "API Key": "API 密钥",
   "You can obtain your API key by navigating to your Space Settings in HeyGen App.": "您可以通过 HeyGen 应用程序中的空间设置获取您的 API 密钥。",
   "Create Video from Template": "从模板创建视频",
   "Retrieve Translated Video Status": "检索已翻译的视频状态",
@@ -47,8 +48,8 @@
   "Body Type": "正文类型",
   "Body": "正文内容",
   "Response is Binary": "响应是二进制的？",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "将错误作为输出返回",
+  "Timeout": "超时",
   "Follow redirects": "跟随重定向",
   "Select the template to generate the video.": "选择生成视频的模板。",
   "Title of the generated video.": "生成视频的标题。",

@@ -1,5 +1,6 @@
 {
   "An AI-powered design partner that helps users generate presentations, documents, social media posts, cards, etc., via natural language.": "Un partenaire de conception propulsé par l'IA qui aide les utilisateurs à générer des présentations, des documents, des publications sur les médias sociaux, des cartes, etc., via le langage naturel.",
+  "Connection": "Connexion",
   "API Key": "Clé API",
   "Starts with sk-gamma-. Create one under Settings & Members → API Key.": "Commence par sk-gamma-. Créez-en un dans Paramètres et membres → Clé API.",
   "\nFollow these steps to get your Gamma API Key:\n\n1.  Log in to your Gamma account. You must have a **Pro or Ultra plan** to access the API.\n2.  Navigate to **Settings & Members** (click your workspace name in the top-left).\n3.  Go to the **API Key** tab.\n4.  Click **Create API key** and give it a name (e.g., \"Activepieces\").\n5.  Copy the key (it starts with `sk-gamma-`) and paste it below.\n\n**Direct Link to API Settings:** [**https://gamma.app/settings/api**](https://gamma.app/settings/api)\n": "\nFollow these steps to get your Gamma API Key:\n\n1.  Log in to your Gamma account. You must have a **Pro or Ultra plan** to access the API.\n2.  Navigate to **Settings & Members** (click your workspace name in the top-left).\n3.  Go to the **API Key** tab.\n4.  Click **Create API key** and give it a name (e.g., \"Activepieces\").\n5.  Copy the key (it starts with `sk-gamma-`) and paste it below.\n\n**Direct Link to API Settings:** [**https://gamma.app/settings/api**](https://gamma.app/settings/api)\n",
@@ -37,6 +38,9 @@
   "Keys: dimensions, headerFooter. E.g. {\"dimensions\": \"16x9\"}": "Clés : dimensions, headerFooter. Ex. {\"dimensions\": \"16x9\"}",
   "Keys: workspaceAccess, externalAccess, emailOptions.": "Clés : workspaceAccess, externalAccess, emailOptions.",
   "The generation ID returned by the Generate Gamma step.": "L'ID de génération renvoyé par l'étape Generate Gamma.",
+  "A 10-card pitch deck for a coffee subscription startup": "Un pitch deck de 10 cartes pour une startup d'abonnement au café",
+  "Use simple language and one image per card": "Utilisez un langage simple et une image par carte",
+  "Don't export": "Ne pas exporter",
   "Generate": "Générer",
   "Condense": "Condensé",
   "Preserve": "Conserver",

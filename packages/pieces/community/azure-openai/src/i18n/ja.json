@@ -1,5 +1,6 @@
 {
   "Powerful AI tools from Microsoft": "Microsoftの強力なAIツール",
+  "Connection": "接続",
   "Endpoint": "Endpoint",
   "API Key": "API キー",
   "https://<resource name>.openai.azure.com/": "https://<resource name>.openai.azure.com/",
@@ -43,6 +44,9 @@
   "On a failed request, output the error instead of failing the step.": "リクエスト失敗時にステップを失敗させず、エラーを出力します。",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "応答を待つ秒数です。空欄にすると、フローの上限（10分）まで待ちます。",
   "Follow 3xx redirects instead of returning them as the response.": "オンにすると、3xx のリダイレクトを応答として返さずに、リダイレクト先をたどります。",
+  "e.g. gpt-4o-prod": "例: gpt-4o-prod",
+  "e.g. Summarize this email in three bullet points": "例: このメールを3つの箇条書きで要約する",
+  "e.g. support-chat-42": "例: support-chat-42",
   "GET": "GET",
   "POST": "POST",
   "PATCH": "PATCH",

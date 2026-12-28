@@ -55,15 +55,15 @@ describe('agentCompaction.estimateTokenCount', () => {
 
     it('does not trigger compaction again on the turn after a pass', async () => {
         const history = makeMessages(40, 10_000)
-        const provider = AIProviderName.ANTHROPIC
+        const maxContextTokens = 200_000
         const before = agentCompaction.estimateTokenCount({ messages: history, summary: null, summarizedUpToIndex: null, systemPromptLength: 0 })
-        expect(agentCompaction.shouldCompact({ estimatedTokens: before, provider, messageCount: history.length, reservedTokens: RESERVED_TOKENS })).toBe(true)
+        expect(agentCompaction.shouldCompact({ estimatedTokens: before, maxContextTokens, messageCount: history.length, reservedTokens: RESERVED_TOKENS })).toBe(true)
 
         const compacted = await agentCompaction.compactMessages({
             messages: history,
             existingSummary: null,
             summarizedUpToIndex: null,
-            provider,
+            maxContextTokens,
             reservedTokens: RESERVED_TOKENS,
             model: summaryModel,
             summarizer: SUMMARIZER,
@@ -73,7 +73,7 @@ describe('agentCompaction.estimateTokenCount', () => {
         const after = agentCompaction.estimateTokenCount({ messages: nextTurn, summary: compacted.summary, summarizedUpToIndex: compacted.summarizedUpToIndex, systemPromptLength: 0 })
 
         expect(compacted.summarizedUpToIndex).toBeGreaterThan(0)
-        expect(agentCompaction.shouldCompact({ estimatedTokens: after, provider, messageCount: nextTurn.length, reservedTokens: RESERVED_TOKENS })).toBe(false)
+        expect(agentCompaction.shouldCompact({ estimatedTokens: after, maxContextTokens, messageCount: nextTurn.length, reservedTokens: RESERVED_TOKENS })).toBe(false)
     })
 })
 
@@ -81,44 +81,69 @@ describe('agentCompaction.shouldCompact', () => {
     it('returns false when message count is below minimum', () => {
         const result = agentCompaction.shouldCompact({
             estimatedTokens: 999_999,
-            provider: AIProviderName.ANTHROPIC,
+            maxContextTokens: 200_000,
             reservedTokens: 0,
             messageCount: 5,
         })
         expect(result).toBe(false)
     })
 
-    it('returns false when tokens are below 70% of provider limit', () => {
-        // Anthropic has 200K context. 70% = 140K
+    it('returns false when tokens are below 70% of the context window', () => {
         const result = agentCompaction.shouldCompact({
             estimatedTokens: 100_000,
-            provider: AIProviderName.ANTHROPIC,
+            maxContextTokens: 200_000,
             reservedTokens: 0,
             messageCount: 20,
         })
         expect(result).toBe(false)
     })
 
-    it('returns true when tokens exceed 70% of provider limit', () => {
-        // Anthropic has 200K context. 70% = 140K
+    it('returns true when tokens exceed 70% of the context window', () => {
         const result = agentCompaction.shouldCompact({
             estimatedTokens: 150_000,
-            provider: AIProviderName.ANTHROPIC,
+            maxContextTokens: 200_000,
             reservedTokens: 0,
             messageCount: 20,
         })
         expect(result).toBe(true)
     })
 
-    it('uses correct limits per provider', () => {
-        // Google has 1M context. 70% = ~700K. 150K is well below threshold.
+    it('uses the window it is given', () => {
         const result = agentCompaction.shouldCompact({
             estimatedTokens: 150_000,
-            provider: AIProviderName.GOOGLE,
+            maxContextTokens: 1_048_576,
             reservedTokens: 0,
             messageCount: 20,
         })
         expect(result).toBe(false)
+    })
+})
+
+describe('agentCompaction with a small-window model', () => {
+    const QWEN_MAX_CONTEXT_TOKENS = 32_768
+
+    it('compacts a chat that fills most of the model window, though its provider allows far more', () => {
+        expect(agentCompaction.shouldCompact({
+            estimatedTokens: 25_000,
+            maxContextTokens: QWEN_MAX_CONTEXT_TOKENS,
+            reservedTokens: 0,
+            messageCount: 20,
+        })).toBe(true)
+    })
+
+    it('keeps the payload it sends inside the model window', () => {
+        const history = makeMessages(40, 4_000)
+
+        const payload = agentCompaction.buildCompactedPayload({
+            messages: history,
+            summary: null,
+            summarizedUpToIndex: null,
+            maxContextTokens: QWEN_MAX_CONTEXT_TOKENS,
+            reservedTokens: 0,
+        })
+
+        const sent = agentCompaction.estimateTokenCount({ messages: payload, summary: null, summarizedUpToIndex: null, systemPromptLength: 0 })
+        expect(sent).toBeLessThanOrEqual(QWEN_MAX_CONTEXT_TOKENS)
     })
 })
 
@@ -129,7 +154,7 @@ describe('agentCompaction.buildCompactedPayload', () => {
             messages,
             summary: null,
             summarizedUpToIndex: null,
-            provider: AIProviderName.ANTHROPIC,
+            maxContextTokens: 200_000,
             reservedTokens: 0,
         })
         expect(result).toEqual(messages)
@@ -144,7 +169,7 @@ describe('agentCompaction.buildCompactedPayload', () => {
             messages: largeMessages,
             summary: null,
             summarizedUpToIndex: null,
-            provider: AIProviderName.ANTHROPIC,
+            maxContextTokens: 200_000,
             reservedTokens: 0,
         })
         expect(Math.ceil(JSON.stringify(result).length / 4)).toBeLessThanOrEqual(200_000)
@@ -159,7 +184,7 @@ describe('agentCompaction.buildCompactedPayload', () => {
             messages,
             summary: 'User discussed flow creation.',
             summarizedUpToIndex: 7,
-            provider: AIProviderName.ANTHROPIC,
+            maxContextTokens: 200_000,
             reservedTokens: 0,
         })
 
@@ -184,7 +209,7 @@ describe('agentCompaction.buildCompactedPayload', () => {
             messages: largeMessages,
             summary: 'Short summary.',
             summarizedUpToIndex: 5,
-            provider: AIProviderName.ANTHROPIC,
+            maxContextTokens: 200_000,
             reservedTokens: 0,
         })
 
@@ -205,7 +230,7 @@ describe('agentCompaction.buildCompactedPayload', () => {
             messages: hugeMessages,
             summary: 'Summary',
             summarizedUpToIndex: 0,
-            provider: AIProviderName.ANTHROPIC,
+            maxContextTokens: 200_000,
             reservedTokens: 0,
         })).toThrow(expect.objectContaining({
             error: expect.objectContaining({
@@ -227,7 +252,7 @@ describe('agentCompaction.buildCompactedPayload', () => {
             messages: withScreenshot,
             summary: null,
             summarizedUpToIndex: null,
-            provider: AIProviderName.ACTIVEPIECES,
+            maxContextTokens: 200_000,
             reservedTokens: 0,
         })
 
@@ -252,7 +277,7 @@ describe('agentCompaction.buildCompactedPayload', () => {
             messages,
             summary: 'Summary of earlier messages.',
             summarizedUpToIndex: 4,
-            provider: AIProviderName.ANTHROPIC,
+            maxContextTokens: 200_000,
             reservedTokens: 0,
         })
 
@@ -271,7 +296,7 @@ describe('agentCompaction.buildCompactedPayload', () => {
             messages,
             summary: 'Brief summary.',
             summarizedUpToIndex: 15,
-            provider: AIProviderName.ANTHROPIC,
+            maxContextTokens: 200_000,
             reservedTokens: 0,
         })
 
@@ -285,7 +310,7 @@ describe('agentCompaction with reserved tokens', () => {
     it('compacts a history that fits the window only if output and tool schemas were free', () => {
         expect(agentCompaction.shouldCompact({
             estimatedTokens: 110_000,
-            provider: AIProviderName.ANTHROPIC,
+            maxContextTokens: 200_000,
             messageCount: 20,
             reservedTokens: RESERVED_TOKENS,
         })).toBe(true)
@@ -300,7 +325,7 @@ describe('agentCompaction with reserved tokens', () => {
             messages,
             summary: 'summary',
             summarizedUpToIndex: 0,
-            provider: AIProviderName.ANTHROPIC,
+            maxContextTokens: 200_000,
             reservedTokens: RESERVED_TOKENS,
         })
         const payloadTokens = Math.ceil(JSON.stringify(result).length / 4)
@@ -324,7 +349,7 @@ describe('agentCompaction with reserved tokens', () => {
             messages: makeMessages(120, 4_000),
             existingSummary: null,
             summarizedUpToIndex: null,
-            provider: AIProviderName.ACTIVEPIECES,
+            maxContextTokens: 200_000,
             reservedTokens: RESERVED_TOKENS,
             model: summaryModel,
             summarizer: SUMMARIZER,
@@ -340,7 +365,7 @@ describe('agentCompaction with reserved tokens', () => {
             messages: makeMessages(120, 4_000),
             existingSummary: null,
             summarizedUpToIndex: null,
-            provider: AIProviderName.ACTIVEPIECES,
+            maxContextTokens: 200_000,
             reservedTokens: RESERVED_TOKENS,
             model: summaryModel,
             summarizer: SUMMARIZER,
@@ -354,7 +379,7 @@ describe('agentCompaction with reserved tokens', () => {
             messages,
             existingSummary: null,
             summarizedUpToIndex: null,
-            provider: AIProviderName.ACTIVEPIECES,
+            maxContextTokens: 200_000,
             reservedTokens: RESERVED_TOKENS,
             model: summaryModel,
             summarizer: SUMMARIZER,
@@ -369,7 +394,7 @@ describe('agentCompaction with reserved tokens', () => {
             messages: makeMessages(40, 20_000),
             existingSummary: null,
             summarizedUpToIndex: null,
-            provider: AIProviderName.ANTHROPIC,
+            maxContextTokens: 200_000,
             reservedTokens: RESERVED_TOKENS,
             model: summaryModel,
             summarizer: { provider: AIProviderName.ANTHROPIC, modelId: 'claude-sonnet-4-6' },
@@ -387,7 +412,7 @@ describe('agentCompaction with reserved tokens', () => {
             messages,
             existingSummary: null,
             summarizedUpToIndex: null,
-            provider: AIProviderName.ANTHROPIC,
+            maxContextTokens: 200_000,
             reservedTokens: RESERVED_TOKENS,
             model: summaryModel,
             summarizer: SUMMARIZER,
@@ -409,7 +434,7 @@ describe('agentCompaction with reserved tokens', () => {
             messages,
             existingSummary: null,
             summarizedUpToIndex: null,
-            provider: AIProviderName.OPENROUTER,
+            maxContextTokens: 128_000,
             reservedTokens: 66_000,
             model: summaryModel,
             summarizer: SUMMARIZER,
@@ -434,7 +459,7 @@ describe('agentCompaction with reserved tokens', () => {
             messages,
             existingSummary: null,
             summarizedUpToIndex: null,
-            provider: AIProviderName.OPENROUTER,
+            maxContextTokens: 128_000,
             reservedTokens: 66_000,
             model: summaryModel,
             summarizer: SUMMARIZER,
@@ -465,7 +490,7 @@ describe('agentCompaction with reserved tokens', () => {
             messages: persisted,
             existingSummary: null,
             summarizedUpToIndex: null,
-            provider: AIProviderName.OPENROUTER,
+            maxContextTokens: 128_000,
             reservedTokens: RESERVED_TOKENS,
             model: summaryModel,
             summarizer: SUMMARIZER,
@@ -488,7 +513,7 @@ describe('agentCompaction with reserved tokens', () => {
             messages,
             existingSummary: null,
             summarizedUpToIndex: null,
-            provider: AIProviderName.OPENROUTER,
+            maxContextTokens: 128_000,
             reservedTokens: 66_000,
             model: summaryModel,
             summarizer: SUMMARIZER,
@@ -504,7 +529,7 @@ describe('agentCompaction with reserved tokens', () => {
             messages: makeMessages(40, 20_000),
             existingSummary: null,
             summarizedUpToIndex: null,
-            provider: AIProviderName.ANTHROPIC,
+            maxContextTokens: 200_000,
             reservedTokens: RESERVED_TOKENS,
             model: summaryModel,
             summarizer: SUMMARIZER,
@@ -521,7 +546,7 @@ describe('agentCompaction with reserved tokens', () => {
             messages: makeMessages(40, 20_000),
             existingSummary: null,
             summarizedUpToIndex: null,
-            provider: AIProviderName.ANTHROPIC,
+            maxContextTokens: 200_000,
             reservedTokens: RESERVED_TOKENS,
             model: summaryModel,
             summarizer: SUMMARIZER,
@@ -540,7 +565,7 @@ async function compactRepeatedly({ messages, passes }: { messages: ModelMessage[
             messages,
             existingSummary: state.summary,
             summarizedUpToIndex: state.summarizedUpToIndex,
-            provider: AIProviderName.ANTHROPIC,
+            maxContextTokens: 200_000,
             reservedTokens: RESERVED_TOKENS,
             model: summaryModel,
             summarizer: SUMMARIZER,

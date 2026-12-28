@@ -1,5 +1,6 @@
 {
   "Publish and consume messages on an Apache Kafka cluster.": "在 Apache Kafka 集群上发布和消费消息。",
+  "Connection": "连接",
   "Markdown": "Markdown",
   "Bootstrap servers": "引导服务器",
   "Security protocol": "安全协议",
@@ -40,6 +41,8 @@
   "Optional text headers, for example source = checkout.": "可选的文本 headers，例如 source = checkout。",
   "Optional partition number, starting at 0. Leave empty to let Kafka choose from the key.": "可选的分区编号，从 0 开始。留空可让 Kafka 根据键来选择。",
   "Messages published in order. Each result includes that message key, partition, and offset.": "按顺序发布的消息。每个结果都包含该消息键、分区和偏移量。",
+  "Offset": "偏移量",
+  "Published Messages": "已发布消息",
   "New message in topic": "主题中的新消息",
   "New messages in topic": "主题中的新消息",
   "Reads each new message on a topic, including its payload, key, partition, and offset. Messages are marked as read before the flow runs, so if a run fails, that message is not delivered again.": "读取 topic 中的每条新消息，包括其 payload、键、分区和偏移量。消息会在 flow 运行前标记为已读，因此如果运行失败，该消息不会再次投递。",
@@ -55,5 +58,8 @@
   "Used only when this consumer group has no committed offset yet. New messages only skips history. Beginning of the topic reads what is still retained.": "仅在此消费者组尚未有已提交的偏移量时使用。仅新消息会跳过历史消息。topic 开头会读取仍保留的内容。",
   "Maximum messages included in one batch. Whole number from 1 to 500.": "一个批次中包含的最大消息数。1 到 500 之间的整数。",
   "New messages only": "仅新消息",
-  "Beginning of the topic": "主题的开头"
+  "Beginning of the topic": "主题的开头",
+  "Payload": "有效负载",
+  "Timestamp (Unix ms)": "时间戳（Unix 毫秒）",
+  "Message Count": "消息数量"
 }

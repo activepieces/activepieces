@@ -1,5 +1,6 @@
 {
   "NoSQL document database for modern applications": "当代应用程序的 NoSQL 文档数据库",
+  "Connection": "连接",
   "Connection String": "连接字符串",
   "Username": "用户名",
   "Password": "密码",
@@ -53,5 +54,18 @@
   "Majority and Persist on Master": "大部分并坚持大师",
   "Persist to Majority (Safest)": "坚持到多数 (Safest)",
   "Not Bounded (Fastest)": "未绑定(最快)",
-  "Request Plus (Consistent)": "请求加(一致性)"
+  "Request Plus (Consistent)": "请求加(一致性)",
+  "Vector Expression": "向量表达式",
+  "Target Vector": "目标向量",
+  "Similarity Metric": "相似度度量",
+  "Max Distance": "最大距离",
+  "Use Precise Distance": "使用精确距离",
+  "Field path returning a vector (e.g., data.embedding)": "返回向量的字段路径（例如 data.embedding）",
+  "Array of numbers to compare against (e.g., [0.1, 0.2, ...])": "用于比较的数字数组（例如 [0.1, 0.2, ...]）",
+  "Maximum distance threshold": "最大距离阈值",
+  "Use VECTOR_DISTANCE instead of APPROX_VECTOR_DISTANCE (slower but more accurate)": "使用 VECTOR_DISTANCE 而不是 APPROX_VECTOR_DISTANCE（更慢，但更准确）",
+  "Cosine": "余弦",
+  "Dot Product": "点积",
+  "Euclidean (L2)": "欧几里得（L2）",
+  "Squared Euclidean": "平方欧几里得"
 }

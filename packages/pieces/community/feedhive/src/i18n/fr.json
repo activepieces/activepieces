@@ -1,5 +1,6 @@
 {
   "Schedule, manage and publish social media content with FeedHive.": "Planifiez, gérez et publiez des contenus sur les réseaux sociaux avec FeedHive.",
+  "API Key": "Clé API",
   "To get your FeedHive API key:\n1. Log in to your FeedHive account.\n2. Go to **Settings** → **Account** (or **Workspace**).\n3. Find the **API Key** section and copy your key.\n\nYour key starts with `fh_`.": "Pour obtenir votre clé API FeedHive :\n1. Connectez-vous à votre compte FeedHive.\n2. Allez dans **Settings** → **Account** (ou **Workspace**).\n3. Repérez la section **API Key** et copiez votre clé.\n\nVotre clé commence par `fh_`.",
   "Create Post": "Créer un contenu",
   "Update Post": "Modifier un contenu",

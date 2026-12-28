@@ -679,6 +679,37 @@ describe('agentAiUtils.affordableOutputTokens', () => {
     })
 })
 
+describe('agentAiUtils.maxContextTokens', () => {
+    const contextCatalogOf = (byId: Record<string, number>) => ({
+        lookup: ({ modelId }: { modelId: string }) => modelId in byId ? { contextTokens: byId[modelId] } : undefined,
+    })
+
+    it('reads the window of the model itself, not of its provider', async () => {
+        vi.spyOn(modelCatalog, 'load').mockResolvedValue(contextCatalogOf({ 'qwen-max': 32_768, 'qwen3-omni-flash': 65_536 }))
+
+        await expect(agentAiUtils.maxContextTokens({ provider: AIProviderName.QWEN, modelId: 'qwen-max' })).resolves.toBe(32_768)
+        await expect(agentAiUtils.maxContextTokens({ provider: AIProviderName.QWEN, modelId: 'qwen3-omni-flash' })).resolves.toBe(65_536)
+    })
+
+    it('never gives a model more room than its provider window, so a long chat does not cost more per turn', async () => {
+        vi.spyOn(modelCatalog, 'load').mockResolvedValue(contextCatalogOf({ 'claude-sonnet-4-6': 1_000_000 }))
+
+        await expect(agentAiUtils.maxContextTokens({ provider: AIProviderName.ANTHROPIC, modelId: 'claude-sonnet-4-6' })).resolves.toBe(200_000)
+    })
+
+    it('falls back to the provider window for a model the catalog does not know', async () => {
+        vi.spyOn(modelCatalog, 'load').mockResolvedValue(contextCatalogOf({}))
+
+        await expect(agentAiUtils.maxContextTokens({ provider: AIProviderName.ANTHROPIC, modelId: 'claude-brand-new' })).resolves.toBe(200_000)
+    })
+
+    it('falls back to the provider window when the catalog lists no window for the model', async () => {
+        vi.spyOn(modelCatalog, 'load').mockResolvedValue(contextCatalogOf({ 'gpt-image-2': 0 }))
+
+        await expect(agentAiUtils.maxContextTokens({ provider: AIProviderName.OPENAI, modelId: 'gpt-image-2' })).resolves.toBe(128_000)
+    })
+})
+
 describe('agentAiUtils.clampOutputTokens', () => {
     const SMART_TIER_THINKING = 10_000
 

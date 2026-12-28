@@ -1,5 +1,6 @@
 {
   "Create and manage calendars, events, and RSVPs with AddEvent — the add-to-calendar service.": "Create and manage calendars, events, and RSVPs with AddEvent — the add-to-calendar service.",
+  "API Key": "Clé API",
   "\n**Authenticate with your AddEvent API key.**\n\n1. Sign in to your AddEvent account at https://dashboard.addevent.com.\n2. Open **Account → Settings** (https://dashboard.addevent.com/account/settings).\n3. Copy your **API key** and paste it below.\n\nNote: API access requires a paid AddEvent plan — the free Hobby plan does not support the API.\n": "\n**Authenticate with your AddEvent API key.**\n\n1. Sign in to your AddEvent account at https://dashboard.addevent.com.\n2. Open **Account → Settings** (https://dashboard.addevent.com/account/settings).\n3. Copy your **API key** and paste it below.\n\nNote: API access requires a paid AddEvent plan — the free Hobby plan does not support the API.\n",
   "Create Event": "Créer un événement",
   "Update Event": "Mettre à jour l'événement",

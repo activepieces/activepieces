@@ -1,4 +1,4 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import {
   HttpHeaders,
   HttpMessageBody,
@@ -82,7 +82,7 @@ export const makeAPICall = createAction({
   classification: 'WRITE',
   auth: vtigerAuth,
   displayName: 'Custom API Call (Deprecated)',
-  description: 'Performs an arbitrary authorized API call. (Deprecated)',
+  description: 'Older version. Use Custom API Call for new steps.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -90,9 +90,12 @@ export const makeAPICall = createAction({
     idempotent: false,
   },
   props: {
+    deprecated_note: Property.MarkDown({
+      value: 'This is the older Custom API Call. New steps should use **Custom API Call**.',
+      variant: MarkdownVariant.INFO,
+    }),
     method: Property.StaticDropdown<HttpMethod>({
-      displayName: 'Http Method',
-      description: 'Select the HTTP method you want to use',
+      displayName: 'Method',
       required: true,
       options: {
         options: [
@@ -106,29 +109,33 @@ export const makeAPICall = createAction({
     }),
     url: Property.ShortText({
       displayName: 'URL',
-      description:
-        'Path (e.g. /me, /listtypes, /describe) called against the REST base, or an absolute URL on the connected instance.',
+      description: 'A path on the REST API, or a full URL on your instance.',
+      placeholder: '/me',
       required: false,
     }),
     urlPath: Property.ShortText({
-      displayName: 'URL Path (deprecated)',
-      description:
-        "Deprecated. Use 'URL' instead. API endpoint's URL path (example: /me, /listtypes, /describe)",
+      displayName: 'Old URL Path',
+      description: 'Kept for older steps. Use URL instead.',
       required: false,
+      advanced: true,
     }),
     headers: Property.Json({
       displayName: 'Headers',
-      description: `Enter the desired request headers. Skip the authorization headers`,
+      description: 'Any Authorization header is dropped; sign-in is handled for you.',
       required: false,
       defaultValue: {},
     }),
     data: Property.Json({
       displayName: 'Data',
-      description: `Enter the data to pass. if its POST, it will be sent as body data, and if GET, as query string`,
+      description: 'Sent as the query string for GET, and as the body otherwise.',
       required: false,
       defaultValue: {},
     }),
   },
+  propertyGroups: [
+    { key: 'request', display: 'section', label: 'Request', icon: 'send', props: ['deprecated_note', 'method', 'url'] },
+    { key: 'payload', display: 'section', label: 'Data to Send', icon: 'code', props: ['headers', 'data'] },
+  ],
   async run({ propsValue, auth }) {
     const method = propsValue.method ?? HttpMethod.GET;
     const target = resolveCustomCallTarget({

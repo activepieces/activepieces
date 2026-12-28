@@ -1,5 +1,6 @@
 {
   "Time tracking software that integrates into project management tools to track billable hours, set budgets, and monitor spending.": "プロジェクト管理ツールに統合されたタイムトラッキングソフトウェアは、請求可能な時間を追跡し、予算を設定し、支出を監視します。",
+  "API Key": "API キー",
   "You can find your API key by going to **Settings -> API** in Everhour.": "API キーは、Everhour の **Settings -> API** から見つけることができます。",
   "Create Task": "タスクを作成",
   "Start Timer": "開始タイマー",

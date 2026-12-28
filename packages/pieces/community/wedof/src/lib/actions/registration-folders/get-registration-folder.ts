@@ -8,8 +8,7 @@ export const getRegistrationFolder = createAction({
   name: 'getRegistrationFolder',
   classification: 'READ',
   displayName: 'Récupérer un dossier de formation',
-  description:
-    'Récupérer un dossier de formation à partir de son n° de dossier',
+  description: 'Récupère un dossier de formation à partir de son n° de dossier.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -20,7 +19,7 @@ export const getRegistrationFolder = createAction({
     externalId: Property.ShortText({
       displayName: 'N° du dossier de formation',
       description:
-        'Sélectionner la propriété {externalId} du dossier de formation',
+        "Numéro externalId du dossier, souvent repris d'une étape précédente.",
       required: true,
     }),
   },

@@ -3,7 +3,7 @@ import { HttpMethod } from '@activepieces/pieces-common';
 import { SoftrAuth } from '../common/auth';
 import { softrClient } from '../common/client';
 import { softrAdmin } from '../common/admin';
-import { databaseIdDropdown } from '../common/props';
+import { databaseIdHalfDropdown } from '../common/props';
 import { SoftrSingleResponse, SoftrTable } from '../common/types';
 import { softrOutputSchemas } from '../output-schemas';
 
@@ -32,35 +32,42 @@ export const createTable = createAction({
 		idempotent: false,
 	},
 	props: {
-		databaseId: databaseIdDropdown,
+		databaseId: databaseIdHalfDropdown,
 		name: Property.ShortText({
 			displayName: 'Table Name',
+			placeholder: 'Contacts',
+			width: 'half',
 			required: true,
 		}),
 		description: Property.LongText({
 			displayName: 'Description',
 			required: false,
 		}),
-		primaryFieldName: Property.ShortText({
-			displayName: 'Primary Field Name',
-			description: 'Additional field to use as the primary field. Defaults to the first.',
-			required: false,
-		}),
 		fields: Property.Array({
-			displayName: 'Additional Fields',
+			displayName: 'Fields',
+			description: 'Columns to create in the new table.',
 			required: false,
 			properties: {
 				name: Property.ShortText({ displayName: 'Field Name', required: true }),
 				type: softrAdmin.fieldTypeDropdown({ required: true }),
 				options: Property.LongText({
-					displayName: 'Options (JSON)',
-					description: 'Type-specific JSON options. LINKED_RECORD, LOOKUP, ROLLUP need them.',
+					displayName: 'Options',
+					description: 'JSON settings; linked record, lookup and rollup need them.',
 					placeholder: '{"choices":[{"label":"Open"},{"label":"Closed"}]}',
 					required: false,
 				}),
 			},
 		}),
+		primaryFieldName: Property.ShortText({
+			displayName: 'Primary Field Name',
+			description: 'Which listed field is the primary one. Empty: the first.',
+			required: false,
+		}),
 	},
+	propertyGroups: [
+		{ key: 'table', display: 'section', label: 'Table', icon: 'inbox', props: ['databaseId', 'name', 'description'] },
+		{ key: 'fields', display: 'section', label: 'Fields', icon: 'type', props: ['fields', 'primaryFieldName'] },
+	],
 	outputSchema: softrOutputSchemas.table,
 	async run({ auth, propsValue }) {
 		const databaseId = softrAdmin.requireId({ value: propsValue.databaseId, label: 'Database ID' });

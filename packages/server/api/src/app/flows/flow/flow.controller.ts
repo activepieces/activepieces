@@ -1,4 +1,4 @@
-import { ApId, Permission, SeekPage, UserId } from '@activepieces/core-utils'
+import { ApId, isNil, Permission, SeekPage, UserId } from '@activepieces/core-utils'
 import { CountFlowsRequest, CreateFlowRequest, FlowActionType, FlowOperationRequest, FlowOperationType, FlowStatus, flowStructureUtil, FlowTrigger, FlowTriggerType, FlowVersion, GetFlowQueryParamsRequest, GetFlowTemplateRequestQuery, GitPushOperationType, ListFlowsRequest, PopulatedFlow, PrincipalType, SERVICE_KEY_SECURITY_OPENAPI, SharedTemplate, Step } from '@activepieces/shared'
 import { FastifyRequest } from 'fastify'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
@@ -12,6 +12,9 @@ import { platformPlanService } from '../../ee/platform/platform-plan/platform-pl
 import { projectLimitsService } from '../../ee/projects/project-plan/project-plan.service'
 import { gitRepoService } from '../../ee/projects/project-release/git-sync/git-sync.service'
 import { networkUtils } from '../../helper/network-utils'
+import { paginationHelper } from '../../helper/pagination/pagination-utils'
+import { crossProjectPage } from '../../project/cross-project-page'
+import { projectAccess } from '../../project/project-access'
 import { userService } from '../../user/user-service'
 import { migrateFlowVersionTemplate } from '../flow-version/migrations'
 import { editorSession } from './editor-session'
@@ -101,12 +104,19 @@ export const flowController: FastifyPluginAsyncZod = async (app) => {
     })
 
     app.get('/', ListFlowsRequestOptions, async (request) => {
+        const isCrossProject = isNil(request.projectId)
+        const projectIds = isNil(request.projectId)
+            ? await projectAccess(request.log).listReadableIdsForUser({ principal: request.principal, permission: Permission.READ_FLOW })
+            : [request.projectId]
+        if (projectIds.length === 0) {
+            return paginationHelper.createPage([], null)
+        }
         const page = await flowService(request.log).list({
-            projectIds: [request.projectId],
+            projectIds,
             folderId: request.query.folderId,
             folderIds: request.query.folderIds,
             cursorRequest: request.query.cursor ?? null,
-            limit: request.query.limit ?? DEFAULT_PAGE_SIZE,
+            limit: isCrossProject ? crossProjectPage.size(request.query.limit) : request.query.limit ?? DEFAULT_PAGE_SIZE,
             status: request.query.status,
             name: request.query.name,
             versionState: request.query.versionState,
@@ -116,7 +126,7 @@ export const flowController: FastifyPluginAsyncZod = async (app) => {
             sortBy: request.query.sortBy,
             order: request.query.order,
         })
-        if (!request.query.summary) {
+        if (!isCrossProject && !request.query.summary) {
             return page
         }
         return {
@@ -249,7 +259,7 @@ const CreateFlowRequestOptions = {
 
 const ListFlowsRequestOptions = {
     config: {
-        security: securityAccess.project(
+        security: securityAccess.projectOrAllReadable(
             [PrincipalType.USER, PrincipalType.SERVICE], 
             Permission.READ_FLOW, {
                 type: ProjectResourceType.QUERY,
@@ -257,7 +267,7 @@ const ListFlowsRequestOptions = {
     },
     schema: {
         tags: ['flows'],
-        description: 'List flows',
+        description: 'List flows. Without projectId, lists flows from every project the signed-in user can read (non-embedded users only).',
         security: [SERVICE_KEY_SECURITY_OPENAPI],
         querystring: ListFlowsRequest,
         response: {

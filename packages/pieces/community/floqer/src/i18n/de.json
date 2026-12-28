@@ -1,5 +1,6 @@
 {
   "Run Floqer shortcuts and push rows into workflow sheets.": "Floqer-Verknüpfungen ausführen und Zeilen in Workflow-Tabellen einfügen.",
+  "API Key": "API-Schlüssel",
   "Your Floqer API key. It starts with `floq_`. Create one from your workspace settings in [Floqer](https://app.floqer.com).": "Dein Floqer-API-Schlüssel. Er beginnt mit `floq_`. Erstelle einen in deinen Arbeitsbereichseinstellungen in [Floqer](https://app.floqer.com).",
   "Run Shortcut": "Verknüpfung ausführen",
   "Add Rows": "Zeilen hinzufügen",
@@ -52,5 +53,23 @@
   "DELETE": "LÖSCHEN",
   "HEAD": "HEAD",
   "Request": "Anfrage",
-  "Data to send": "Zu sendende Daten"
+  "Data to send": "Zu sendende Daten",
+  "Rows Added": "Zeilen hinzugefügt",
+  "Rows Queued For Run": "Zeilen zur Ausführung in Warteschlange",
+  "Rejected Rows": "Abgelehnte Zeilen",
+  "Original Row": "Ursprüngliche Zeile",
+  "Errors": "Fehler",
+  "Field": "Feld",
+  "Code": "Code",
+  "Message": "Nachricht",
+  "Warnings": "Warnungen",
+  "Rows Queued": "Zeilen in Warteschlange",
+  "How many rows Floqer accepted and wrote. Equals the length of Row IDs.": "Wie viele Zeilen Floqer akzeptiert und geschrieben hat. Entspricht der Länge der Zeilen-IDs.",
+  "IDs of the newly created rows, in request order. Rejected rows are not included. Pass these to Run Rows to execute them.": "IDs der neu erstellten Zeilen, in der Reihenfolge der Anfrage. Abgelehnte Zeilen sind nicht enthalten. Gib diese an Run Rows weiter, um sie auszuführen.",
+  "How many of the new rows were queued to run. 0 when Run After Adding is \"Do not run\".": "Wie viele der neuen Zeilen zur Ausführung in die Warteschlange gestellt wurden. 0, wenn Run After Adding auf \"Do not run\" gesetzt ist.",
+  "Rows Floqer could not accept. The valid rows in the same batch were still written, so a non-empty list means the batch was only partly imported — branch on this if that matters.": "Zeilen, die Floqer nicht akzeptieren konnte. Die gültigen Zeilen im selben Batch wurden dennoch geschrieben, daher bedeutet eine nicht leere Liste, dass der Batch nur teilweise importiert wurde — verzweige hierauf, falls das wichtig ist.",
+  "The row exactly as it was sent, so it can be fixed and resent.": "Die Zeile genau so, wie sie gesendet wurde, damit sie korrigiert und erneut gesendet werden kann.",
+  "Why the row was rejected. Codes include malformed_row and unknown_field.": "Warum die Zeile abgelehnt wurde. Codes umfassen malformed_row und unknown_field.",
+  "Non-fatal issues across the batch, such as duplicate_row or value_normalized. The rows were still written.": "Nicht schwerwiegende Probleme im gesamten Batch, wie duplicate_row oder value_normalized. Die Zeilen wurden dennoch geschrieben.",
+  "How many rows were queued through the sheet's action chain. Queued means accepted for execution, not finished.": "Wie viele Zeilen über die Aktionskette des Tabellenblatts in die Warteschlange gestellt wurden. In die Warteschlange gestellt bedeutet zur Ausführung angenommen, nicht abgeschlossen."
 }

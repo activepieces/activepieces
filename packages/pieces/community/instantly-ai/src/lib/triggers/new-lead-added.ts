@@ -63,7 +63,7 @@ export const newLeadAddedTrigger = createTrigger({
   name: 'new_lead_added',
   classification: 'READ',
   displayName: 'New Lead Added',
-  description: 'Triggers when a new lead is added to a campaign',
+  description: 'Triggers when a new lead is added to your workspace.',
   aiMetadata: {
     description: 'Fires when a new lead appears in Instantly, polling the leads list and emitting each newly created lead by its creation timestamp. Represents a lead being added across the workspace.',
   },

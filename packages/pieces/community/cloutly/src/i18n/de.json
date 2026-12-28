@@ -1,5 +1,6 @@
 {
   "Review Management Tool": "Bewertungs-Management-Werkzeug",
+  "API Key": "API-Schlüssel",
   "Please enter the API Key obtained from Cloutly.": "Bitte geben Sie den von Cloutly erhaltenen API-Schlüssel ein.",
   "Send Review Invite": "Bewertungseinladung senden",
   "Custom API Call": "Eigener API-Aufruf",

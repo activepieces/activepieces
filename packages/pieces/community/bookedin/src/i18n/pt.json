@@ -1,5 +1,6 @@
 {
   "AI agents for lead conversion and appointment booking.": "Agentes de AI para conversão de chumbo e agendamento de agendamentos.",
+  "API Key": "Chave de API",
   "To connect your Bookedin account, please follow these steps to retrieve your API Key:\n\n    1. Log in to your Bookedin Dashboard: dashboard.bookedin.ai\n    2. From the left menu, go to **Business**\n    3. Open **Settings**\n    4. Click on **API Key**\n    5. Copy your API Key (starts with **sk_…**)\n    6. Paste the key below to authorize the integration\n\n    Your API Key allows Activepieces to securely access your Bookedin leads, agents, and booking data.\n    ": "Para conectar sua conta do Bookedin, por favor, siga estes passos para recuperar sua chave de API:\n\n    1. Faça login no seu painel do Bookedin : dashboard. ookedin.ai\n    2. No menu à esquerda, vá para **Negócios**\n    3. Abra **Configurações**\n    4. Clique em **Chave de API**\n    5. Copie sua chave de API (começa com **sk_…**)\n    6. Cole a chave abaixo para autorizar a integração\n\n    Sua chave de API permite que peças ativas acessem de forma segura seus leads do Bookedin agentes e reserva os dados.\n    ",
   "Get Leads": "Obter Potenciais",
   "Create Lead": "Criar Potencial",

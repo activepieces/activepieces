@@ -21,6 +21,7 @@ import { OutputSchema } from '@/components/custom/smart-output-viewer/types';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { VirtualizedList } from '@/components/ui/virtualized-list';
 import { pieceQueryKey, piecesApi } from '@/features/pieces';
+import { useShellShowsProject } from '@/features/workspace/lib/use-shell-shows-project';
 import { cn } from '@/lib/utils';
 
 import { ScrollArea } from '../../../components/ui/scroll-area';
@@ -37,6 +38,9 @@ import { useClearStaleInsertMention } from './use-clear-stale-insert-mention';
 import { dataSelectorUtils } from './utils';
 import { schemaTreeUtils } from './utils-schema';
 import { VariablesTab } from './variables-tab';
+
+const DOCKED_HEIGHT = 450;
+const CANVAS_TOP_CLEARANCE = 224;
 
 type StepInfo = (FlowAction | FlowTrigger) & { dfsIndex: number };
 
@@ -138,6 +142,14 @@ const DataSelector = ({ parentHeight, parentWidth }: DataSelectorProps) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [viewMode, setViewMode] = useState<'friendly' | 'advanced'>('friendly');
   const [showDataSelector, setShowDataSelector] = useState(false);
+  const shellShowsProject = useShellShowsProject();
+  const dockedHeight =
+    shellShowsProject && parentHeight > 0
+      ? Math.max(
+          Math.min(DOCKED_HEIGHT, parentHeight - CANVAS_TOP_CLEARANCE),
+          0,
+        )
+      : DOCKED_HEIGHT;
 
   const { steps, sampleData, isFocusInsideListMapperModeInput } =
     useBuilderStateContext(getStepsAndData);
@@ -417,7 +429,7 @@ const DataSelector = ({ parentHeight, parentWidth }: DataSelectorProps) => {
             dataSelectorSize === DataSelectorSizeState.COLLAPSED
               ? '0px'
               : dataSelectorSize === DataSelectorSizeState.DOCKED
-              ? '450px'
+              ? `${dockedHeight}px`
               : `${parentHeight - 100}px`,
           width:
             dataSelectorSize !== DataSelectorSizeState.EXPANDED

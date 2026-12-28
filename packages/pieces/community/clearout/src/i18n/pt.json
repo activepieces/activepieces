@@ -1,5 +1,6 @@
 {
   "Bulk email validation and verification": "Validação e verificação de e-mail em massa",
+  "Connection": "Conexão",
   "API Token": "API Token",
   "The API token for your Clearout account": "O token de API para sua conta Clearout",
   "Authenticate with your Clearout account. Get your API token from your Clearout account under Settings > API.": "Autenticar com sua conta do Clearout. Obtenha sua token de API de sua conta Clearout em Configurações > API.",

@@ -1,5 +1,6 @@
 {
   "Circle.so is a platform for creating and managing communities.": "Circle.so é uma plataforma para criar e gerenciar comunidades.",
+  "API Token": "API Token",
   "In Circle, open **Developers > Tokens**, create an **Admin V2** token and paste it here.": "No Circle, abra **Developers > Tokens**, crie um token **Admin V2** e cole-o aqui.",
   "Create Post": "Criar publicação",
   "Create Comment": "Criar Comentário",
@@ -62,6 +63,9 @@
   "On a failed request, output the error instead of failing the step.": "Se a requisição falhar, retorna o erro em vez de falhar a etapa.",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "Segundos de espera pela resposta. Vazio: até o limite do fluxo (10 min).",
   "Follow 3xx redirects instead of returning them as the response.": "Seguir redirecionamentos 3xx em vez de retorná-los como resposta.",
+  "Weekly community update": "Atualização semanal da comunidade",
+  "2026-12-01 09:00": "2026-12-01 09:00",
+  "member@example.com": "member@example.com",
   "Draft": "Rascunho",
   "Published": "Publicado",
   "Scheduled": "Agendado",

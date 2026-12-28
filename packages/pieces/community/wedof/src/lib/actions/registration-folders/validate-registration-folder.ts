@@ -8,7 +8,7 @@ export const validateRegistrationFolder = createAction({
   name: 'validateRegistrationFolder',
   classification: 'WRITE',
   displayName: 'Valider le dossier de formation',
-  description: "Passer l'état du dossier de formation à l'état validé",
+  description: 'Valide le dossier de formation, avec sa durée et son intensité.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -19,22 +19,26 @@ export const validateRegistrationFolder = createAction({
     externalId: Property.ShortText({
       displayName: 'N° du dossier de formation',
       description:
-        'Sélectionner la propriété {externalId} du dossier de formation',
+        "Numéro externalId du dossier, souvent repris d'une étape précédente.",
       required: true,
     }),
     indicativeDuration: Property.Number({
-      displayName: 'Durée totale de la formation',
-      description:
-        "Obligatoire dans le cas d'un dossier de formation avec financement France Travail",
+      displayName: 'Durée de la formation',
+      description: 'En heures. Obligatoire pour un financement France Travail.',
       required: false,
+      width: 'half',
     }),
     weeklyDuration: Property.Number({
-      displayName: 'Intensité hebdomadaire',
-      description:
-        'Intensité hebdomadaire de la formation, en heures par semaine',
+      displayName: 'Heures par semaine',
+      description: 'En heures.',
       required: false,
+      width: 'half',
     }),
   },
+  propertyGroups: [
+    { key: 'folder', display: 'section', label: 'Dossier', icon: 'file', props: ['externalId'] },
+    { key: 'durations', display: 'section', label: 'Durées', icon: 'calendar', props: ['indicativeDuration', 'weeklyDuration'] },
+  ],
   async run(context) {
     const message = {
       indicativeDuration: context.propsValue.indicativeDuration,

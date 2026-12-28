@@ -35,7 +35,15 @@
   "Keys starting with this become attributes. Defaults to \"@_\".": "Keys starting with this become attributes. Defaults to \"@_\".",
   "Key for the text of an element with attributes. Defaults to \"#text\".": "Key for the text of an element with attributes. Defaults to \"#text\".",
   "Key written as CDATA, so it is not escaped. Defaults to \"#cdata\".": "Key written as CDATA, so it is not escaped. Defaults to \"#cdata\".",
+  "attr": "attr",
+  "<order id=\"42\"><total>9.99</total></order>": "<order id=\"42\"><total>9.99</total></order>",
+  "catalog": "catalog",
+  "book": "book",
+  "@_": "@_",
+  "#text": "#text",
+  "#cdata": "#cdata",
   "Document": "Document",
   "Element Names": "Element Names",
-  "Output Format": "Output Format"
+  "Output Format": "Output Format",
+  "The XML document built from the JSON input.": "The XML document built from the JSON input."
 }

@@ -1,4 +1,5 @@
 {
+  "Connection": "连接",
   "Add Blocked Off Time": "添加屏蔽的时间",
   "Create Appointment": "创建约会",
   "Create Client": "创建客户端",
@@ -91,6 +92,12 @@
   "On a failed request, output the error instead of failing the step.": "在请求失败时，输出错误而不是让步骤失败。",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "等待响应的秒数。留空：最多到流程限制（10 分钟）。",
   "Follow 3xx redirects instead of returning them as the response.": "遵循 3xx 重定向，而不是将其作为响应返回。",
+  "America/New_York": "America/New_York",
+  "Jane": "Jane",
+  "Doe": "Doe",
+  "jane@example.com": "jane@example.com",
+  "+15551234567": "+15551234567",
+  "SPRING10": "SPRING10",
   "Scheduled": "已计划的",
   "Canceled": "已取消",
   "Scheduled and Canceled": "已安排和已取消",

@@ -1,5 +1,6 @@
 {
   "Publish and consume messages on an Apache Kafka cluster.": "在 Apache Kafka 叢集上發佈和接收訊息。",
+  "Connection": "连接",
   "Markdown": "Markdown",
   "Bootstrap servers": "Bootstrap 伺服器",
   "Security protocol": "安全性協定",
@@ -40,6 +41,8 @@
   "Optional text headers, for example source = checkout.": "可選的文字標頭，例如 source = checkout。",
   "Optional partition number, starting at 0. Leave empty to let Kafka choose from the key.": "可選的分割區編號，從 0 開始。留空可讓 Kafka 根據鍵來選擇。",
   "Messages published in order. Each result includes that message key, partition, and offset.": "依序發佈的訊息。每個結果都包含該訊息的鍵、分割區和 offset。",
+  "Offset": "Offset",
+  "Published Messages": "已發布的訊息",
   "New message in topic": "主題中的新訊息",
   "New messages in topic": "主題中的新訊息",
   "Reads each new message on a topic, including its payload, key, partition, and offset. Messages are marked as read before the flow runs, so if a run fails, that message is not delivered again.": "讀取主題上的每一則新訊息，包括其 payload、鍵、分割區和 offset。訊息會在 flow 執行前標記為已讀，因此如果執行失敗，該訊息不會再次送達。",
@@ -55,5 +58,8 @@
   "Used only when this consumer group has no committed offset yet. New messages only skips history. Beginning of the topic reads what is still retained.": "僅在此消費者群組尚未有已提交的 offset 時使用。New messages only 會略過歷史訊息。Beginning of the topic 會讀取目前仍保留的內容。",
   "Maximum messages included in one batch. Whole number from 1 to 500.": "一個批次中包含的最大訊息數。整數範圍 1 到 500。",
   "New messages only": "僅限新訊息",
-  "Beginning of the topic": "主題開頭"
+  "Beginning of the topic": "主題開頭",
+  "Payload": "Payload",
+  "Timestamp (Unix ms)": "時間戳記（Unix 毫秒）",
+  "Message Count": "訊息數量"
 }

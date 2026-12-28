@@ -1,5 +1,6 @@
 {
   "Business phone system for calls, texts and contacts.": "Système téléphonique professionnel pour les appels, les SMS et les contacts.",
+  "Connection": "Connexion",
   "Create Contact": "Créer un contact",
   "Set Do Not Disturb": "Définir le mode \"Ne pas déranger\"",
   "Find Call Record": "Trouver un enregistrement d'appel",
@@ -48,6 +49,14 @@
   "Public links to images or files to send with the text.": "Liens publics vers des images ou des fichiers à envoyer avec le SMS.",
   "The ID from a New Call Record trigger.": "L'ID provenant d'un déclencheur Nouvel enregistrement d'appel.",
   "Leave Disposition and Reason empty to keep their current values.": "Laissez Disposition et Motif vides pour conserver leurs valeurs actuelles.",
+  "Jane": "Jane",
+  "Doe": "Doe",
+  "jane@example.com": "jane@example.com",
+  "Acme Inc": "Acme Inc",
+  "8c0spnvbfr8gltgqfseo": "8c0spnvbfr8gltgqfseo",
+  "+15551234567": "+15551234567",
+  "Resolved": "Résolu",
+  "Callback requested": "Rappel demandé",
   "Owner": "Propriétaire",
   "Contact": "Contacter",
   "Phones & Tags": "Téléphones et balises",
@@ -82,5 +91,8 @@
   "Answered": "Répondu",
   "Both": "Les deux",
   "Incoming": "Incoming",
-  "Outgoing": "Outgoing"
+  "Outgoing": "Outgoing",
+  "Texts you receive": "Messages texte que vous recevez",
+  "Texts you send": "Messages texte que vous envoyez",
+  "Sent and received": "Envoyés et reçus"
 }

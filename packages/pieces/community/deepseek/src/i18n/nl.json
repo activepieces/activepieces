@@ -1,4 +1,5 @@
 {
+  "API Key": "API Sleutel",
   "To get your API key:\n1. Sign in at [platform.deepseek.com/api_keys](https://platform.deepseek.com/api_keys).\n2. Click **Create new API key**, name it, and copy the key (it starts with `sk-`).": "Om uw API-sleutel te verkrijgen:\n1. Meld u aan op [platform.deepseek.com/api_keys](https://platform.deepseek.com/api_keys).\n2. Klik op **Create new API key**, geef hem een naam en kopieer de sleutel (deze begint met `sk-`).",
   "Ask DeepSeek": "Vraag DeepSeek",
   "Send a question or instruction to a DeepSeek model and get a reply.": "Stuur een vraag of instructie naar een DeepSeek-model en ontvang een antwoord.",
@@ -24,8 +25,12 @@
   "From -2 to 2. Higher values make repeated lines less likely.": "Van -2 tot 2. Hogere waarden maken herhaalde regels minder waarschijnlijk.",
   "From -2 to 2. Higher values steer the reply toward new topics.": "Van -2 tot 2. Hogere waarden sturen het antwoord naar nieuwe onderwerpen.",
   "Messages sent before the question, such as a system instruction.": "Berichten die vóór de vraag worden verstuurd, zoals een systeeminstructie.",
+  "e.g. Summarize this email in three bullet points": "bijv. Vat deze e-mail samen in drie opsommingstekens",
+  "e.g. support-chat-42": "bijv. support-chat-42",
   "Text": "Tekstveld",
   "JSON": "JSON",
+  "Plain reply": "Platte reactie",
+  "JSON object": "JSON-object",
   "Settings": "Instellingen",
   "Message": "bericht",
   "History": "Geschiedenis"

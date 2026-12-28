@@ -1,5 +1,6 @@
 {
   "Search Clay's GTM database, and move table rows in and out of Clay.": "Clay の GTM データベースを検索し、Clay との間でテーブル行を移動します。",
+  "API Key": "API キー",
   "Create a key from [Settings > Account > API keys (beta)](https://app.clay.com/workspaces/~/settings/account?accountTab=api-keys-beta), then paste it here.": "[Settings > Account > API keys (beta)](https://app.clay.com/workspaces/~/settings/account?accountTab=api-keys-beta) からキーを作成し、ここに貼り付けてください。",
   "Search Companies": "Search Companies",
   "Search People": "Search People",
@@ -839,6 +840,10 @@
   "HEAD": "HEAD",
   "Request": "リクエスト",
   "Data to send": "送信するデータ",
+  "Accepted": "承認済み",
+  "Clay Response": "Clay の応答",
+  "True when Clay accepted the row. Clay acknowledges receipt only, and the table's enrichment columns run afterwards, so this does not mean enrichment has finished.": "Clay が行を受け入れたときに true になります。Clay は受領のみを確認し、テーブルのエンリッチメント列はその後に実行されるため、これがエンリッチメントの完了を意味するわけではありません。",
+  "Clay's own acknowledgement, passed through unchanged. Its shape follows the Send response as setting on the webhook source: an object such as {\"success\": true} for JSON, or the text OK for Plaintext.": "Clay 独自の確認応答で、変更せずにそのまま渡されます。その形状は、webhook ソースの「Send response as」設定に従います。JSON の場合は {\"success\": true} のようなオブジェクト、Plaintext の場合は文字列 OK です。",
   "Row Received from Clay": "Clay から受信した行",
   "Triggers when Clay sends a row to this flow.": "Clay がこのフローに行を送信したときにトリガーされます。",
   "Markdown": "Markdown",

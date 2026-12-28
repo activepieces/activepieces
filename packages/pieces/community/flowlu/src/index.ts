@@ -49,7 +49,7 @@ export const flowlu = createPiece({
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/flowlu.png',
   categories: [PieceCategory.SALES_AND_CRM],
-  authors: ['kishanprmr', 'abuaboud'],
+  authors: ['kishanprmr', 'abuaboud', 'Talaljaber'],
   actions: [
     createContactAction,
     updateContactAction,

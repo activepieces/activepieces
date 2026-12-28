@@ -1,5 +1,6 @@
 {
   "Bulk email validation and verification": "一括メールアドレスの検証と認証",
+  "Connection": "接続",
   "API Token": "API Token",
   "The API token for your Clearout account": "ClearoutアカウントのAPIトークン",
   "Authenticate with your Clearout account. Get your API token from your Clearout account under Settings > API.": "Clearoutアカウントで認証します。設定>APIからClearoutアカウントからAPIトークンを取得します。",

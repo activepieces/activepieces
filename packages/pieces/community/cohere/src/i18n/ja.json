@@ -1,5 +1,6 @@
 {
   "Generate text using Cohere AI language models": "Cohere AI言語モデルを使用してテキストを生成",
+  "API Key": "API キー",
   "\nTo obtain your Cohere API Key:\n\n1. Go to the [Cohere Dashboard](https://dashboard.cohere.com/api-keys).\n2. Sign in or create a free account.\n3. Navigate to **API Keys** in the left sidebar.\n4. Click **Create Trial Key** (free) or use a production key.\n5. Copy the key and paste it below.\n\n": "\nTo obtain your Cohere API Key:\n\n1. Go to the [Cohere Dashboard](https://dashboard.cohere.com/api-keys).\n2. Sign in or create a free account.\n3. Navigate to **API Keys** in the left sidebar.\n4. Click **Create Trial Key** (free) or use a production key.\n5. Copy the key and paste it below.\n\n",
   "Generate Text": "テキストの生成",
   "Custom API Call": "カスタムAPI呼び出し",
@@ -28,6 +29,7 @@
   "On a failed request, output the error instead of failing the step.": "リクエスト失敗時にステップを失敗させず、エラーを出力します。",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "応答を待つ秒数です。空欄にすると、フローの上限（10分）まで待ちます。",
   "Follow 3xx redirects instead of returning them as the response.": "オンにすると、3xx のリダイレクトを応答として返さずに、リダイレクト先をたどります。",
+  "e.g. Summarize this email in three bullet points": "例: このメールを3つの箇条書きで要約する",
   "GET": "GET",
   "POST": "POST",
   "PATCH": "PATCH",

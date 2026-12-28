@@ -1,5 +1,6 @@
 {
   "Easily send email and SMS campaigns and boost your business": "轻松发送电子邮件和短信活动并促进您的业务",
+  "Auth Token": "认证令牌",
   "\n  To obtain your Auth Token, follow these steps:\n  1. Login to your Acumbamail account.\n  2. Go to **https://acumbamail.com/apidoc/**.\n  3. Under **Customer identifier**, you can find auth token;\n  ": "\n  要获取您的身份验证令牌，请遵循以下步骤：\n  1。登录到您的 Acumbamail 帐户。\n  2。 转到**https://acumbamail.com/apidoc/**。\n  在 **Client identifier**，您可以找到认证令牌；\n  ",
   "Add or Update Subscriber": "添加或更新订阅者",
   "Create Subscriber List": "创建订阅者列表",
@@ -34,6 +35,13 @@
   "Keeps the subscriber on the list but stops emails. To delete them, use Remove Subscriber.": "让订阅者保留在列表中，但停止发送电子邮件。要删除他们，请使用移除订阅者。",
   "Deletes the list and everyone on it. This cannot be undone.": "删除该列表及其上的所有人。此操作无法撤销。",
   "Deletes the subscriber from this list. To keep them but stop emails, use Unsubscribe Subscriber.": "从此列表中删除订阅者。若要保留他们但停止发送电子邮件，请使用取消订阅订阅者。",
+  "Monthly newsletter": "月度通讯",
+  "news@example.com": "news@example.com",
+  "Acme Inc.": "Acme Inc。",
+  "+34 900 000 000": "+34 900 000 000",
+  "Calle Mayor 1, Madrid": "Calle Mayor 1, Madrid",
+  "jane@example.com": "jane@example.com",
+  "Spring sale (copy)": "Spring sale (copy)",
   "List details": "列表详情",
   "Company details": "公司详情"
 }

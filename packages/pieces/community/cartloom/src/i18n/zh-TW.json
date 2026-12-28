@@ -1,5 +1,6 @@
 {
   "Sell products beautifully": "Sell products beautifully",
+  "Connection": "连接",
   "Cartloom Domain": "Cartloom Domain",
   "API Key": "API 密钥",
   "Your cartloom domain will be the subdomain part of your Cartloom URL. Example: https://<strong>mycompany</strong>.cartloom.com": "Your cartloom domain will be the subdomain part of your Cartloom URL. Example: https://<strong>mycompany</strong>.cartloom.com",
@@ -48,8 +49,8 @@
   "Body Type": "Body Type",
   "Body": "正文内容",
   "Response is Binary": "Response is Binary ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "輸出時返回錯誤",
+  "Timeout": "逾時",
   "Follow redirects": "Follow redirects",
   "The invoice ID for the order you want to retrieve": "The invoice ID for the order you want to retrieve",
   "Enter the title of the discount": "Enter the title of the discount",

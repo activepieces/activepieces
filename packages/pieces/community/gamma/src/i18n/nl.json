@@ -1,5 +1,6 @@
 {
   "An AI-powered design partner that helps users generate presentations, documents, social media posts, cards, etc., via natural language.": "Een AI-aangedreven ontwerppartner die gebruikers helpt presentaties, documenten, social media-berichten, kaarten, enz. te maken via de natuurlijke taal.",
+  "Connection": "Koppeling",
   "API Key": "API Sleutel",
   "Starts with sk-gamma-. Create one under Settings & Members → API Key.": "Begint met sk-gamma-. Maak er een aan onder Instellingen & leden → API-sleutel.",
   "\nFollow these steps to get your Gamma API Key:\n\n1.  Log in to your Gamma account. You must have a **Pro or Ultra plan** to access the API.\n2.  Navigate to **Settings & Members** (click your workspace name in the top-left).\n3.  Go to the **API Key** tab.\n4.  Click **Create API key** and give it a name (e.g., \"Activepieces\").\n5.  Copy the key (it starts with `sk-gamma-`) and paste it below.\n\n**Direct Link to API Settings:** [**https://gamma.app/settings/api**](https://gamma.app/settings/api)\n": "\nVolg deze stappen om je Gamma API Key te verkrijgen:\n\n1. Log in op je Gamma account. Je moet een **Pro of Ultra abonnement** hebben om toegang te krijgen tot de API.\n2. Navigeer naar **Instellingen & leden** (klik op je workspace naam linksboven).\n3. Ga naar het tabblad **API Key**.\n4. Klik op **API-sleutel maken** en geef het een naam (bijvoorbeeld \"Activepieces\").\n5. Kopieer de sleutel (het begint met `sk-gamma-`) en plak deze hieronder.\n\n**Directe Link naar API-instellingen:** [**https://gamma.app/settings/api**](https://gamma.app/settings/api)\n",
@@ -37,6 +38,9 @@
   "Keys: dimensions, headerFooter. E.g. {\"dimensions\": \"16x9\"}": "Sleutels: dimensions, headerFooter. Bijv. {\"dimensions\": \"16x9\"}",
   "Keys: workspaceAccess, externalAccess, emailOptions.": "Sleutels: workspaceAccess, externalAccess, emailOptions.",
   "The generation ID returned by the Generate Gamma step.": "De generatie-ID die wordt geretourneerd door de stap Generate Gamma.",
+  "A 10-card pitch deck for a coffee subscription startup": "Een pitchdeck van 10 kaarten voor een koffieabonnementsstartup",
+  "Use simple language and one image per card": "Gebruik eenvoudige taal en één afbeelding per kaart",
+  "Don't export": "Niet exporteren",
   "Generate": "Genereren",
   "Condense": "Samenvatting",
   "Preserve": "Behoud",

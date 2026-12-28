@@ -133,24 +133,30 @@ export const createPageAction = createAction({
 			},
 		});
 
-		if (state === 'PUBLISHED_OR_SCHEDULED') {
-			await httpClient.sendRequest({
-				method: HttpMethod.POST,
-				url: `https://api.hubapi.com/content/api/v2/pages/${createdPage.body.id}/publish-action`,
-				authentication: {
-					type: AuthenticationType.BEARER_TOKEN,
-					token: getHubspotAccessToken(context.auth),
-				},
-				body: { action: 'schedule-publish' },
+		const pageId = createdPage.body.id;
+		try {
+			if (state === 'PUBLISHED_OR_SCHEDULED') {
+				await httpClient.sendRequest({
+					method: HttpMethod.POST,
+					url: `https://api.hubapi.com/content/api/v2/pages/${pageId}/publish-action`,
+					authentication: {
+						type: AuthenticationType.BEARER_TOKEN,
+						token: getHubspotAccessToken(context.auth),
+					},
+					body: { action: 'schedule-publish' },
+				});
+			}
+
+			const pageDetails = await httpClient.sendRequest({
+				method: HttpMethod.GET,
+				url: `${url}/${pageId}`,
+				authentication: { type: AuthenticationType.BEARER_TOKEN, token: getHubspotAccessToken(context.auth) },
 			});
+			return pageDetails.body;
+		} catch (error) {
+			throw new Error(
+				`The page was created (ID ${pageId}) but a follow-up step failed: ${error instanceof Error ? error.message : String(error)}. Do not re-run this step; open or publish page ${pageId} in HubSpot instead.`,
+			);
 		}
-
-		const pageDetails = await httpClient.sendRequest({
-			method: HttpMethod.GET,
-			url: `${url}/${createdPage.body.id}`,
-			authentication: { type: AuthenticationType.BEARER_TOKEN, token: getHubspotAccessToken(context.auth) },
-		});
-
-		return pageDetails.body;
 	},
 });

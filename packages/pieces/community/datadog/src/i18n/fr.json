@@ -1,5 +1,6 @@
 {
   "Cloud monitoring and analytics platform": "Plateforme de surveillance et d'analyse du cloud",
+  "Connection": "Connexion",
   "Datadog API key": "Datadog API key",
   "Datadog App key (required for some endpoints)": "Clé d'application Datadog (requise pour certains terminaux)",
   "Site": "Site",

@@ -65,6 +65,14 @@ async function getConversationOrThrow({ id, platformId, userId, log }: { id: str
     return conversation
 }
 
+async function hasRunStarted({ conversationId, runId }: { conversationId: string, runId: string }): Promise<boolean> {
+    return !isNil(await distributedStore.get<boolean>(runStartedKey({ conversationId, runId })))
+}
+
+function runStartedKey({ conversationId, runId }: { conversationId: string, runId: string }): string {
+    return `agent-run-started:${conversationId}:${runId}`
+}
+
 async function getUserProjects({ platformId, userId, log }: { platformId: string, userId: string, log: FastifyBaseLogger }): Promise<Project[]> {
     const users = userService(log)
     const user = await users.getOneOrFail({ id: userId })
@@ -359,12 +367,12 @@ async function getUserMemory({ platformId, userId }: { platformId: string, userI
 async function memoryImportNudgeEligible({ platformId, userId }: { platformId: string, userId: string }): Promise<boolean> {
     const [row, chats] = await Promise.all([
         userMemoryRepo().findOneBy({ platformId, userId }),
-        conversationRepo().find({ select: { id: true }, where: { platformId, userId, source: AgentRunSource.CHAT }, take: 2 }),
+        conversationRepo().find({ select: { id: true }, where: { platformId, userId, source: AgentRunSource.CHAT }, take: MEMORY_IMPORT_NUDGE_LAST_CHAT + 1 }),
     ])
     const memoryIsEmpty = isNil(row?.instructions) && (row?.memories.length ?? 0) === 0
     const neverShown = isNil(row?.importNudgeShownAt)
-    const onFirstChat = chats.length === 1
-    return memoryIsEmpty && neverShown && onFirstChat
+    const inNudgeWindow = chats.length >= MEMORY_IMPORT_NUDGE_FIRST_CHAT && chats.length <= MEMORY_IMPORT_NUDGE_LAST_CHAT
+    return memoryIsEmpty && neverShown && inNudgeWindow
 }
 
 async function claimMemoryImportNudge({ platformId, userId }: { platformId: string, userId: string }): Promise<boolean> {
@@ -450,19 +458,19 @@ function jobFieldsFromConfig({ config }: { config: AgentConfig }): AgentJobConfi
     }
 }
 
-async function claimConversationForRun({ conversationId, runId }: { conversationId: string, runId: string }): Promise<{ preemptedRunId: string | null, wasStreaming: boolean }> {
+async function claimConversationForRun({ conversationId, runId }: { conversationId: string, runId: string }): Promise<{ preemptedRunId: string | null, wasStreaming: boolean, priorMessages: number }> {
     return transaction(async (entityManager) => {
         const repo = entityManager.getRepository(AgentConversationEntity)
         const current = await repo.findOne({ where: { id: conversationId }, lock: { mode: 'pessimistic_write' } })
         const wasStreaming = current?.status === AgentConversationStatus.STREAMING
-        await repo.update(conversationId, { activeRunId: runId })
-        return { preemptedRunId: wasStreaming ? current?.activeRunId ?? null : null, wasStreaming }
+        await repo.update(conversationId, { activeRunId: runId, ...(current?.status === AgentConversationStatus.ERROR ? { status: AgentConversationStatus.IDLE } : {}) })
+        return { preemptedRunId: wasStreaming ? current?.activeRunId ?? null : null, wasStreaming, priorMessages: current?.uiMessages?.length ?? 0 }
     })
 }
 
 async function acquireStreamingLock({ conversationId, runId }: { conversationId: string, runId?: string }): Promise<StreamingLockResult> {
     if (!isNil(runId)) {
-        const firstDelivery = await distributedStore.putIfAbsent(`agent-run-started:${conversationId}:${runId}`, true, STARTED_RUN_MARKER_TTL_SECONDS)
+        const firstDelivery = await distributedStore.putIfAbsent(runStartedKey({ conversationId, runId }), true, STARTED_RUN_MARKER_TTL_SECONDS)
         if (!firstDelivery) {
             const handedToThisDelivery = await distributedStore.delete(handedOffRunKey({ conversationId, runId })) > 0
             return handedToThisDelivery ? 'handed-off' : 'duplicate'
@@ -556,6 +564,7 @@ async function assertAgentsSurfaceAvailable({ platformId, log }: { platformId: s
 }
 
 export const agentHelpers = {
+    hasRunStarted,
     jobFieldsFromConfig,
     claimConversationForRun,
     acquireStreamingLock,
@@ -592,6 +601,9 @@ export const agentHelpers = {
     mergeMemories,
     saveUserMemory,
 }
+
+const MEMORY_IMPORT_NUDGE_FIRST_CHAT = 2
+const MEMORY_IMPORT_NUDGE_LAST_CHAT = 3
 
 const ABANDONED_FLOW_STEP_RESULT: AgentResult = { prompt: '', steps: [], status: AgentTaskStatus.FAILED, failure: 'The agent stopped responding before it finished. Run the flow again to retry this step.' }
 

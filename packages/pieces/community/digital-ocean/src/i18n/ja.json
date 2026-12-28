@@ -1,5 +1,9 @@
 {
   "Cloud infrastructure provider for developers.": "開発者向けのクラウド・インフラストラクチャ・プロバイダー。",
+  "Connect your DigitalOcean account using OAuth2.": "OAuth2 を使用して DigitalOcean アカウントに接続します。",
+  "Generate a Personal Access Token from DigitalOcean Control Panel under API > Personal access tokens.": "DigitalOcean コントロールパネルの API > Personal access tokens で Personal Access Token を生成します。",
+  "Connection": "接続",
+  "Personal Access Token": "Personal Access Token",
   "List All Domains": "すべてのドメイン一覧",
   "Create Domain": "ドメインを作成",
   "Get Domain": "ドメインの取得",

@@ -1,5 +1,6 @@
 {
   "Search Clay's GTM database, and move table rows in and out of Clay.": "Recherchez dans la base de données GTM de Clay et déplacez des lignes de tableau vers Clay et hors de Clay.",
+  "API Key": "Clé API",
   "Create a key from [Settings > Account > API keys (beta)](https://app.clay.com/workspaces/~/settings/account?accountTab=api-keys-beta), then paste it here.": "Créez une clé à partir de [Settings > Account > API keys (beta)](https://app.clay.com/workspaces/~/settings/account?accountTab=api-keys-beta), puis collez-la ici.",
   "Search Companies": "Rechercher des entreprises",
   "Search People": "Search People",
@@ -839,6 +840,10 @@
   "HEAD": "HEAD",
   "Request": "Demande",
   "Data to send": "Données à envoyer",
+  "Accepted": "Accepté",
+  "Clay Response": "Réponse Clay",
+  "True when Clay accepted the row. Clay acknowledges receipt only, and the table's enrichment columns run afterwards, so this does not mean enrichment has finished.": "Vrai lorsque Clay a accepté la ligne. Clay accuse seulement réception, et les colonnes d'enrichissement du tableau s'exécutent ensuite, donc cela ne signifie pas que l'enrichissement est terminé.",
+  "Clay's own acknowledgement, passed through unchanged. Its shape follows the Send response as setting on the webhook source: an object such as {\"success\": true} for JSON, or the text OK for Plaintext.": "L'accusé de réception propre à Clay, transmis sans modification. Sa structure suit le paramètre Send response as sur la source webhook : un objet tel que {\"success\": true} pour JSON, ou le texte OK pour Plaintext.",
   "Row Received from Clay": "Ligne reçue de Clay",
   "Triggers when Clay sends a row to this flow.": "Déclenche lorsque Clay envoie une ligne à ce flow.",
   "Markdown": "Markdown",

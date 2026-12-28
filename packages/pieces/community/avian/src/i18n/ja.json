@@ -1,5 +1,6 @@
 {
   "Integrate with Avian  to leverage its powerful language models for generating human-like text based on your prompts.": "あなたのプロンプトに基づいて人間のようなテキストを生成するために、その強力な言語モデルを活用するためにAvianと統合します。",
+  "API Key": "API キー",
   "\n      Follow these instructions to get your Avian API Key:\n\n1. Visit https://avian.io and sign up for an account.\n2. Navigate to the API Keys section of your dashboard.\n3. Create a new API key and copy it.": "\n      Follow these instructions to get your Avian API Key:\n\n1. Visit https://avian.io and sign up for an account.\n2. Navigate to the API Keys section of your dashboard.\n3. Create a new API key and copy it.",
   "Ask Avian": "鳥に聞いてみる",
   "Ask Avian anything you want!": "鳥に何でも聞いてみよう！",

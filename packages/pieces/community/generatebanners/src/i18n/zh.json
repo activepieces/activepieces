@@ -1,5 +1,6 @@
 {
   "Create banners and social media images from templates.": "从模板创建横幅和社交媒体图片。",
+  "Connection": "连接",
   "Public API Key": "公共API密钥",
   "Shown on your GenerateBanners account page.": "显示在你的 GenerateBanners 账户页面上。",
   "Secret API Key": "绝密API密钥",
@@ -13,5 +14,8 @@
   "Its fields appear below once you pick one.": "选择后，其字段会显示在下方。",
   "JPG": "JPG",
   "PNG": "PNG",
-  "PDF": "PDF"
+  "PDF": "PDF",
+  "Smaller image": "较小的图像",
+  "Lossless image": "无损图像",
+  "Document": "文档"
 }

@@ -1,7 +1,8 @@
 import { AIProviderName } from '@activepieces/core-utils'
 import { ModelMessage, tool } from 'ai'
 import { convertArrayToReadableStream, MockLanguageModelV3 } from 'ai/test'
-import { describe, expect, it, vi } from 'vitest'
+import { modelCatalog } from '@activepieces/server-utils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { runAgentTurn } from '../../../../../../src/lib/execute/jobs/ee/agent/run-agent-turn'
 
@@ -147,6 +148,47 @@ describe('the history a turn leaves behind', () => {
         expect(prompts.some((prompt) => prompt.includes('cleared to save context'))).toBe(true)
         expect(saved).not.toContain('cleared to save context')
         expect(saved).toContain('r'.repeat(5_000))
+    })
+})
+
+describe('the context a step sends to a small-window model', () => {
+    afterEach(() => {
+        vi.restoreAllMocks()
+    })
+
+    it('clears old tool output against the window of the model, not of its provider', async () => {
+        vi.spyOn(modelCatalog, 'load').mockResolvedValue({
+            lookup: ({ modelId }) => modelId === 'qwen-max' ? { contextTokens: 32_768 } : undefined,
+        })
+        const prompts: string[] = []
+        const model = updateThenConfirm()
+        const doStream = model.doStream.bind(model)
+        model.doStream = async (options) => {
+            prompts.push(JSON.stringify(options.prompt))
+            return doStream(options)
+        }
+        const history: ModelMessage[] = Array.from({ length: 6 }, (_, i): ModelMessage[] => [
+            { role: 'assistant', content: [{ type: 'tool-call', toolCallId: `read-${i}`, toolName: 'ap_explore_data', input: {} }] },
+            { role: 'tool', content: [{ type: 'tool-result', toolCallId: `read-${i}`, toolName: 'ap_explore_data', output: { type: 'text', value: 'r'.repeat(20_000) } }] },
+        ]).flat()
+
+        await runAgentTurn({
+            models: [{ model, provider: AIProviderName.QWEN, modelId: 'qwen-max', thinkingBudget: 0 }],
+            systemPrompt: 'You are a test agent.',
+            messages: [{ role: 'user', content: 'Read the data, then change New agent.' }, ...history],
+            tools: {
+                ap_update_agent: tool({ description: 'change an agent', inputSchema: z.object({ instructions: z.string() }), execute: async () => ({ saved: true }) }),
+            },
+            allToolNames: ['ap_update_agent'],
+            tier: { id: 'fast', thinkingBudget: 0, modelId: 'qwen-max' },
+            phaseState: { phase: 'build' },
+            abortSignal: new AbortController().signal,
+            log: SILENT_LOG,
+            creditsLeft: async () => 100,
+            sinks: { drainStream: async (result) => { await result.consumeStream(); return undefined } },
+        })
+
+        expect(prompts.some((prompt) => prompt.includes('cleared to save context'))).toBe(true)
     })
 })
 

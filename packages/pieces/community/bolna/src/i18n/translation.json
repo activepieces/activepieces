@@ -1,4 +1,5 @@
 {
+  "Bolna AI API Key": "Bolna AI API Key",
   "\nTo get your API Key:\n\n1. Login to the dashboard at https://platform.bolna.ai\n2. Navigate to Developers tab from the left menu bar after login\n3. Click the button Generate a new API Key to generate a key\n4. Get your API Key\n": "\nTo get your API Key:\n\n1. Login to the dashboard at https://platform.bolna.ai\n2. Navigate to Developers tab from the left menu bar after login\n3. Click the button Generate a new API Key to generate a key\n4. Get your API Key\n",
   "Make Phone Call": "Make Phone Call",
   "Custom API Call": "Custom API Call",

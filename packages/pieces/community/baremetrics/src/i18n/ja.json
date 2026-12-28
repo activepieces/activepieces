@@ -1,5 +1,9 @@
 {
   "Analytics and metrics platform for subscription businesses. Create customers, plans, and subscriptions to track your revenue and customer data.": "サブスクリプションビジネス向けの分析とメトリックプラットフォーム 顧客、計画、およびサブスクリプションを作成して、収益と顧客データを追跡します。",
+  "Connect your Baremetrics account using OAuth2. Requires approval from Baremetrics support to get Client ID and Client Secret.": "OAuth2 を使用して Baremetrics アカウントを接続します。Client ID と Client Secret を取得するには、Baremetrics サポートの承認が必要です。",
+  "API key found in Baremetrics Settings area": "Baremetrics の設定エリアで見つかった API キー",
+  "Connection": "接続",
+  "API Key": "API キー",
   "Create Customer": "顧客を作成",
   "Create Plan": "プランを作成",
   "Create Subscription": "サブスクリプションを作成",
@@ -57,5 +61,9 @@
   "Unix timestamp of when this customer was created": "この顧客が作成された時のUnix timestamp",
   "Day": "日",
   "Month": "月",
-  "Year": "年"
+  "Year": "年",
+  "Addon ID": "アドオン ID",
+  "Your unique ID for this addon": "このアドオンの一意の ID",
+  "Addon amount (in cents)": "アドオン金額（セント単位）",
+  "Addon quantity": "アドオン数量"
 }

@@ -9,6 +9,7 @@ import { EmbeddingModel } from 'ai'
 import { createCloudflareGatewayEmbeddingModel } from './create-cloudflare-gateway-model'
 import { buildOpenAICompatibleHeaders } from './create-language-model'
 import { litellm } from './litellm'
+import { vercelGateway } from './vercel-gateway'
 
 export function createEmbeddingModel({ credentials, modelId, options = {} }: CreateEmbeddingModelParams): ProviderEmbeddingModel | undefined {
     const observed = spreadIfDefined('fetch', observedProviderFetch(options.onOutcome))
@@ -43,6 +44,8 @@ export function createEmbeddingModel({ credentials, modelId, options = {} }: Cre
         }
         case AIProviderName.LITELLM:
             return { model: litellm.createEmbeddingModel({ credentials, modelId, onOutcome: options.onOutcome, extraHeaders: options.extraHeaders }), providerOptions: {} }
+        case AIProviderName.VERCEL_GATEWAY:
+            return { model: vercelGateway.createEmbeddingModel({ credentials, modelId, onOutcome: options.onOutcome }), providerOptions: OPENAI_EMBEDDING_PROVIDER_OPTIONS }
         case AIProviderName.CLOUDFLARE_GATEWAY: {
             const model = createCloudflareGatewayEmbeddingModel({ credentials, modelId, onOutcome: options.onOutcome })
             return isNil(model) ? undefined : { model, providerOptions: OPENAI_EMBEDDING_PROVIDER_OPTIONS }

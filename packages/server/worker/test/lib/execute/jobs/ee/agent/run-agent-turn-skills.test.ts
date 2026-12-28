@@ -1,10 +1,11 @@
 import { AIProviderName } from '@activepieces/core-utils'
 import { MAX_CORE_TOOLS, PersistedAgentPartType } from '@activepieces/shared'
-import { tool, ToolSet } from 'ai'
+import { jsonSchema, tool, ToolSet } from 'ai'
 import { convertArrayToReadableStream, MockLanguageModelV3 } from 'ai/test'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { runAgentTurn } from '../../../../../../src/lib/execute/jobs/ee/agent/run-agent-turn'
+import { unwrapLazyToolChunk } from '../../../../../../src/lib/execute/jobs/ee/agent/tools/skill-tools'
 
 describe('a turn in skills mode', () => {
     it('sends the same capped tool list on every step and bills a wrapped call like a direct one', async () => {
@@ -197,6 +198,77 @@ describe('the build phase in skills mode', () => {
     })
 })
 
+describe('thinking from before the tool list changed', () => {
+    it('is not sent back once loading a skill attaches more tools, since Anthropic rejects a thinking block signed for another tool list', async () => {
+        const model = thinksThenLoadsSkill()
+
+        await runAgentTurn({
+            models: [{ model, provider: AIProviderName.ANTHROPIC, modelId: TIER.modelId, thinkingBudget: TIER.thinkingBudget }],
+            systemPrompt: 'You are a test agent.',
+            messages: [{ role: 'user', content: 'build it' }],
+            tools: fillerTools(),
+            allToolNames: Object.keys(fillerTools()),
+            tier: TIER,
+            phaseState: { phase: 'discovery' },
+            abortSignal: new AbortController().signal,
+            log: SILENT_LOG,
+            sinks: { drainStream: (result) => result.consumeStream() },
+            skills: { surface: 'CHAT', guides: { build_flow: 'BUILD GUIDE' } },
+        })
+
+        const toolsPerStep = model.doStreamCalls.map((call) => (call.tools ?? []).map((t) => t.name).join())
+        expect(toolsPerStep[1]).not.toBe(toolsPerStep[0])
+        const secondPrompt = JSON.stringify(model.doStreamCalls[1]?.prompt)
+        expect(secondPrompt).toContain('call-1')
+        expect(secondPrompt).not.toContain('"type":"reasoning"')
+        expect(secondPrompt).not.toContain('sig-before-load')
+    })
+
+    it('is still sent back while the tool list stays the same', async () => {
+        const model = thinksThenCalls({ toolName: 'ap_list_flows', input: '{}' })
+
+        await runAgentTurn({
+            models: [{ model, provider: AIProviderName.ANTHROPIC, modelId: TIER.modelId, thinkingBudget: TIER.thinkingBudget }],
+            systemPrompt: 'You are a test agent.',
+            messages: [{ role: 'user', content: 'list my flows' }],
+            tools: fillerTools(),
+            allToolNames: Object.keys(fillerTools()),
+            tier: TIER,
+            phaseState: { phase: 'discovery' },
+            abortSignal: new AbortController().signal,
+            log: SILENT_LOG,
+            sinks: { drainStream: (result) => result.consumeStream() },
+            skills: { surface: 'CHAT', guides: {} },
+        })
+
+        expect(JSON.stringify(model.doStreamCalls[1]?.prompt)).toContain('sig-before-load')
+    })
+    it('keeps thinking from a step that ran with the current tool list', async () => {
+        const model = thinkingToolSteps([
+            { signature: 'sig-before-load', toolName: 'ap_load_skill', input: '{"skills":["flow_building"]}' },
+            { signature: 'sig-after-load', toolName: 'ap_list_flows', input: '{}' },
+        ])
+
+        await runAgentTurn({
+            models: [{ model, provider: AIProviderName.ANTHROPIC, modelId: TIER.modelId, thinkingBudget: TIER.thinkingBudget }],
+            systemPrompt: 'You are a test agent.',
+            messages: [{ role: 'user', content: 'build it' }],
+            tools: fillerTools(),
+            allToolNames: Object.keys(fillerTools()),
+            tier: TIER,
+            phaseState: { phase: 'discovery' },
+            abortSignal: new AbortController().signal,
+            log: SILENT_LOG,
+            sinks: { drainStream: (result) => result.consumeStream() },
+            skills: { surface: 'CHAT', guides: { build_flow: 'BUILD GUIDE' } },
+        })
+
+        const thirdPrompt = JSON.stringify(model.doStreamCalls[2]?.prompt)
+        expect(thirdPrompt).toContain('sig-after-load')
+        expect(thirdPrompt).not.toContain('sig-before-load')
+    })
+})
+
 describe('every tool result is bounded once, in the turn', () => {
     it('cuts a large result through ap_lazy_tool, saves it once, and leaves ap_run_task alone', async () => {
         const big = { content: [{ type: 'text', text: 'w'.repeat(100_000) }] }
@@ -235,6 +307,79 @@ describe('every tool result is bounded once, in the turn', () => {
         expect(afterTask).toContain('t'.repeat(100_000))
     })
 })
+
+describe('a lazy call repaired before it runs', () => {
+    it('runs a call to ap_get_flow as ap_flow_structure once, without a repair call, and logs it once', async () => {
+        const flowStructure = vi.fn(async () => SEARCH_RESULT)
+        const infos: LoggedLine[] = []
+        const chunks: unknown[] = []
+        const model = scriptedModel({ toolCalls: [{ id: 'flow-1', toolName: 'ap_lazy_tool', input: JSON.stringify({ tool: 'ap_get_flow', input: { flowId: 'f1' }, title: 'Your flow', activeTitle: 'Reading your flow', doneTitle: 'Read your flow' }) }] })
+
+        const turn = await runAgentTurn({
+            models: [{ model, provider: AIProviderName.ANTHROPIC, modelId: TIER.modelId, thinkingBudget: TIER.thinkingBudget }],
+            systemPrompt: 'You are a test agent.',
+            messages: [{ role: 'user', content: 'show me the structure of my flow' }],
+            tools: {
+                ...fillerTools(),
+                ap_flow_structure: tool({
+                    description: 'Read a flow.',
+                    inputSchema: jsonSchema<Record<string, unknown>>({ type: 'object', properties: { flowId: { type: 'string' } }, required: ['flowId'], additionalProperties: false }),
+                    execute: flowStructure,
+                }),
+            },
+            allToolNames: [...Object.keys(fillerTools()), 'ap_flow_structure'],
+            tier: TIER,
+            phaseState: { phase: 'discovery' },
+            abortSignal: new AbortController().signal,
+            log: { ...SILENT_LOG, info: (fields, message) => infos.push({ fields, message }) },
+            sinks: { drainStream: async (result) => {
+                for await (const chunk of result.toUIMessageStream()) {
+                    chunks.push(chunk)
+                }
+                return undefined
+            } },
+            skills: { surface: 'CHAT', guides: {} },
+        })
+
+        expect(flowStructure).toHaveBeenCalledTimes(1)
+        expect(flowStructure).toHaveBeenCalledWith({ flowId: 'f1' }, expect.objectContaining({ toolCallId: 'flow-1' }))
+        expect(model.doGenerateCalls.length).toBe(0)
+        expect(turn.toolCalls.map((call) => call.toolName)).toEqual(['ap_flow_structure'])
+        const available = chunks.flatMap((chunk) => unwrapLazyToolChunk({ chunk, heldStarts: new Map() }).emit).filter((chunk) => isRecord(chunk) && chunk['type'] === 'tool-input-available')
+        expect(available).toEqual([expect.objectContaining({ toolName: 'ap_flow_structure', input: expect.objectContaining({ flowId: 'f1' }) })])
+        expect(infos.filter((line) => line.message === 'Lazy tool call checked')).toEqual([{ message: 'Lazy tool call checked', fields: { lazyCall: { tool: 'ap_get_flow', outcome: 'repaired', rules: ['alias_tool'], reason: 'unknown_tool', fitCount: undefined } } }])
+    })
+
+    it('bills a paid search sent with searchQuery once, like a correct call', async () => {
+        const search = vi.fn(async () => SEARCH_RESULT)
+        const creditsLeft = vi.fn(async () => 100)
+        const model = scriptedModel({ toolCalls: [{ id: 'search-1', toolName: 'ap_lazy_tool', input: '{"tool":"ap_web_search","input":{"searchQuery":"more"}}' }] })
+
+        await runAgentTurn({
+            models: [{ model, provider: AIProviderName.ANTHROPIC, modelId: TIER.modelId, thinkingBudget: TIER.thinkingBudget }],
+            systemPrompt: 'You are a test agent.',
+            messages: [{ role: 'user', content: 'research this' }],
+            tools: { ...fillerTools(), ap_web_search: tool({ description: 'search the web', inputSchema: z.object({ query: z.string() }), execute: search }) },
+            allToolNames: [...Object.keys(fillerTools()), 'ap_web_search'],
+            tier: TIER,
+            phaseState: { phase: 'discovery' },
+            abortSignal: new AbortController().signal,
+            log: SILENT_LOG,
+            sinks: { drainStream: (result) => result.consumeStream() },
+            creditsLeft,
+            skills: { surface: 'CHAT', guides: {} },
+        })
+
+        expect(search).toHaveBeenCalledTimes(1)
+        expect(search).toHaveBeenCalledWith({ query: 'more' }, expect.objectContaining({ toolCallId: 'search-1' }))
+        expect(creditsLeft.mock.calls[0]).toEqual([2])
+        expect(model.doGenerateCalls.length).toBe(0)
+    })
+})
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
 
 async function runSkillsTurn({ model, search, explore = vi.fn(async () => SEARCH_RESULT) }: { model: MockLanguageModelV3, search: () => Promise<typeof SEARCH_RESULT>, explore?: () => Promise<typeof SEARCH_RESULT> }): Promise<void> {
     await runAgentTurn({
@@ -288,6 +433,42 @@ function scriptedModel({ toolCalls, repairText = '' }: { toolCalls: ScriptedTool
     })
 }
 
+function thinksThenLoadsSkill(): MockLanguageModelV3 {
+    return thinksThenCalls({ toolName: 'ap_load_skill', input: '{"skills":["flow_building"]}' })
+}
+
+function thinksThenCalls({ toolName, input }: { toolName: string, input: string }): MockLanguageModelV3 {
+    return thinkingToolSteps([{ signature: 'sig-before-load', toolName, input }])
+}
+
+function thinkingToolSteps(toolSteps: Array<{ signature: string, toolName: string, input: string }>): MockLanguageModelV3 {
+    let calls = 0
+    return new MockLanguageModelV3({
+        doStream: async () => {
+            const step = toolSteps[calls]
+            calls++
+            return {
+                stream: convertArrayToReadableStream(step
+                    ? [
+                        { type: 'stream-start' as const, warnings: [] },
+                        { type: 'reasoning-start' as const, id: `think-${calls}` },
+                        { type: 'reasoning-delta' as const, id: `think-${calls}`, delta: 'I need the flow tools.' },
+                        { type: 'reasoning-end' as const, id: `think-${calls}`, providerMetadata: { anthropic: { signature: step.signature } } },
+                        { type: 'tool-call' as const, toolCallId: `call-${calls}`, toolName: step.toolName, input: step.input },
+                        { type: 'finish' as const, finishReason: 'tool-calls' as const, usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 } },
+                    ]
+                    : [
+                        { type: 'stream-start' as const, warnings: [] },
+                        { type: 'text-start' as const, id: 'answer' },
+                        { type: 'text-delta' as const, id: 'answer', delta: 'Done.' },
+                        { type: 'text-end' as const, id: 'answer' },
+                        { type: 'finish' as const, finishReason: 'stop' as const, usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 } },
+                    ]),
+            }
+        },
+    })
+}
+
 function fillerTools(): ToolSet {
     return Object.fromEntries(FILLER_TOOL_NAMES.map((name) => [name, tool({ description: `${name}.`, inputSchema: z.object({}), execute: async () => SEARCH_RESULT })]))
 }
@@ -327,6 +508,8 @@ const SEARCH_RESULT = { content: [{ type: 'text', text: 'ok' }] }
 const TIER = { id: 'fast', thinkingBudget: 5_000, modelId: 'anthropic/claude-haiku-4.5' }
 
 const SILENT_LOG = { debug: () => undefined, info: () => undefined, warn: () => undefined, error: () => undefined }
+
+type LoggedLine = { fields: Record<string, unknown>, message: string }
 
 type ScriptedToolCall = {
     id: string

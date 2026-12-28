@@ -1,11 +1,11 @@
 {
-  "Pause a flow until someone approves or disapproves": "Pause a flow until someone approves or disapproves",
+  "Pause a flow until someone approves or disapproves": "在有人核准或駁回之前暫停流程",
   "Wait for Approval": "Wait for Approval",
   "Create Approval Links": "Create Approval Links",
-  "Pauses the flow until someone approves or disapproves": "Pauses the flow until someone approves or disapproves",
-  "Creates an approval link without pausing the flow": "Creates an approval link without pausing the flow",
+  "Pauses the flow until someone approves or disapproves": "在有人核准或駁回之前暫停流程",
+  "Creates an approval link without pausing the flow": "建立一個核准連結，而不暫停流程",
   "Markdown": "Markdown",
-  "Pauses the flow until someone picks Approve or Disapprove. They answer through the link from a **Create Approval Links** step earlier in this flow; send it to them by email or chat before this step.\n\nThis piece is legacy but still supported. For a new flow, prefer the approval actions in the Approvals tab, which send the request and wait for the answer in one step.": "Pauses the flow until someone picks Approve or Disapprove. They answer through the link from a **Create Approval Links** step earlier in this flow; send it to them by email or chat before this step.\n\nThis piece is legacy but still supported. For a new flow, prefer the approval actions in the Approvals tab, which send the request and wait for the answer in one step.",
-  "Makes a link to send by email or chat, without pausing the flow. Approval Link and Disapproval Link open the same page, where the person picks Approve or Disapprove. To pause until they answer, add a **Wait for Approval** step after you send it.\n\nThis piece is legacy but still supported. The approval actions in the Approvals tab send the request and wait for the answer in one step.": "Makes a link to send by email or chat, without pausing the flow. Approval Link and Disapproval Link open the same page, where the person picks Approve or Disapprove. To pause until they answer, add a **Wait for Approval** step after you send it.\n\nThis piece is legacy but still supported. The approval actions in the Approvals tab send the request and wait for the answer in one step.",
+  "Pauses the flow until someone picks Approve or Disapprove. They answer through the link from a **Create Approval Links** step earlier in this flow; send it to them by email or chat before this step.\n\nThis piece is legacy but still supported. For a new flow, prefer the approval actions in the Approvals tab, which send the request and wait for the answer in one step.": "在有人選擇核准或駁回之前暫停流程。他們會透過此流程較早前 **建立核准連結** 步驟中的連結回覆；請在此步驟之前先透過電子郵件或聊天將其傳送給他們。\n\n這個 piece 是舊版，但仍受支援。對於新的流程，請優先使用 Approvals 分頁中的核准動作，因為它們會在一步中送出請求並等待回覆。",
+  "Makes a link to send by email or chat, without pausing the flow. Approval Link and Disapproval Link open the same page, where the person picks Approve or Disapprove. To pause until they answer, add a **Wait for Approval** step after you send it.\n\nThis piece is legacy but still supported. The approval actions in the Approvals tab send the request and wait for the answer in one step.": "建立一個可透過電子郵件或聊天傳送的連結，而不暫停流程。Approval Link 和 Disapproval Link 會開啟相同頁面，由對方選擇核准或駁回。若要在他們回覆前暫停，請在傳送後新增一個 **等待核准** 步驟。\n\n這個 piece 是舊版，但仍受支援。Approvals 分頁中的核准動作會在一步中送出請求並等待回覆。",
   "Approval (Legacy)": "核准（舊版）"
 }

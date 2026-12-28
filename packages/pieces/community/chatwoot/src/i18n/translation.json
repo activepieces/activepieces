@@ -1,5 +1,6 @@
 {
   "Receive and reply to customer messages with Chatwoot": "Receive and reply to customer messages with Chatwoot",
+  "Chatwoot Connection": "Chatwoot Connection",
   "Chatwoot URL": "Chatwoot URL",
   "API Access Token": "API Access Token",
   "Account ID": "Account ID",
@@ -32,6 +33,7 @@
   "On a failed request, output the error instead of failing the step.": "On a failed request, output the error instead of failing the step.",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
   "Follow 3xx redirects instead of returning them as the response.": "Follow 3xx redirects instead of returning them as the response.",
+  "Thanks for reaching out! We're looking into it.": "Thanks for reaching out! We're looking into it.",
   "GET": "GET",
   "POST": "POST",
   "PATCH": "PATCH",

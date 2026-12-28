@@ -1,5 +1,6 @@
 {
   "Translate text and detect languages with Google Cloud Translation.": "Traduzir texto e detectar idiomas com o Google Cloud Translation.",
+  "Connection": "Conexão",
   "Connect with an OAuth client from **your own** Google Cloud project:\n\n1. In [Google Cloud Console](https://console.cloud.google.com/), select or create a project with **billing enabled** (Cloud Translation has a free tier of 500,000 characters/month).\n2. **APIs & Services → Library**: enable **Cloud Translation API**.\n3. **APIs & Services → OAuth consent screen**: add the scope `https://www.googleapis.com/auth/cloud-translation`. While the app is in *Testing*, add the Google accounts that will connect as te": "Conecte-se com um cliente OAuth do projeto **seu próprio** Google Cloud:\n\n1. No [Google Cloud Console](https://console.cloud.google.com/), selecione ou crie um projeto com **billing ativado** (o Cloud Translation tem um nível gratuito de 500.000 caracteres/mês).\n2. **APIs & Services → Library**: habilite a **Cloud Translation API**.\n3. **APIs & Services → OAuth consent screen**: adicione o escopo `https://www.googleapis.com/auth/cloud-translation`. Enquanto o app estiver em *Testing*, adicione as contas do Google que se conectarão como usuários de teste.\n4. **APIs & Services → Credentials → Create credentials → OAuth client ID**, tipo *Web application*. Adicione a **Redirect URL exibida abaixo** em *Authorized redirect URIs*.\n5. Cole aqui o **Client ID** e o **Client Secret**, depois faça login com uma conta Google desse projeto.",
   "Translate Text": "Traduzir texto",
   "Detect Language": "Detectar idioma",
@@ -44,5 +45,12 @@
   "DELETE": "EXCLUIR",
   "HEAD": "CABEÇA",
   "Request": "Solicitação",
-  "Data to send": "Dados para enviar"
+  "Data to send": "Dados para enviar",
+  "Translated Text": "Texto traduzido",
+  "Language": "IDIOMA",
+  "Language Name": "Nome do idioma",
+  "Confidence": "Confiança",
+  "Languages": "Idiomas",
+  "Language Code": "Código de idioma",
+  "Name": "Nome"
 }

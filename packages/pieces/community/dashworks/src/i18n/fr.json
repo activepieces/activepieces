@@ -1,4 +1,5 @@
 {
+  "API Key": "Clé API",
   "You can obtain API key from [API Settings](https://web.dashworks.ai/admin/api-keys).": "Vous pouvez obtenir la clé API depuis [API Settings](https://web.dashworks.ai/admin/api-keys).",
   "Generate Answer": "Générer une réponse",
   "Custom API Call": "Appel d'API personnalisé",

@@ -16,12 +16,11 @@ import {
 } from '@activepieces/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { t } from 'i18next';
-import { useState } from 'react';
-import { Resolver, useForm } from 'react-hook-form';
+import { ReactNode, useState } from 'react';
+import { Resolver, UseFormReturn, useForm, useWatch } from 'react-hook-form';
 
 import { ApMarkdown } from '@/components/custom/markdown';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogClose,
@@ -45,7 +44,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { SkeletonList } from '@/components/ui/skeleton';
 import {
-  ProjectSelector,
+  GlobalConnectionAccessFields,
   appConnectionsMutations,
   oauthAppsQueries,
   oauth2Utils,
@@ -54,6 +53,7 @@ import {
 } from '@/features/connections';
 import { formUtils } from '@/features/pieces';
 import { flagsHooks } from '@/hooks/flags-hooks';
+import { platformHooks } from '@/hooks/platform-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 import { authenticationSession } from '@/lib/authentication-session';
 
@@ -75,8 +75,11 @@ function CreateOrEditConnectionSection({
   showTryAnotherMethodButton,
   projectId: projectIdOverride,
   presentation = 'dialog',
+  pieceField,
 }: CreateOrEditConnectionSectionProps) {
   const isInline = presentation === 'inline';
+  const isGlobalCreate = isGlobalConnection && isNil(reconnectConnection);
+  const showPieceField = isGlobalCreate && !isNil(pieceField);
   const formSchema = formUtils.buildConnectionSchema(
     selectedAuth.authProperty,
     {
@@ -140,9 +143,30 @@ function CreateOrEditConnectionSection({
   const oidcIssuerUrl = publicOrigin.replace(/\/$/, '');
   const oidcIssuerHost = oidcIssuerUrl.replace(/^https?:\/\//, '');
 
+  const authDescription = (
+    <>
+      <ApMarkdown
+        markdown={selectedAuth.authProperty.description}
+        variables={{
+          redirectUrl: redirectUrl ?? '',
+          platformId: authenticationSession.getPlatformId() ?? '',
+          projectId: authenticationSession.getProjectId() ?? '',
+          frontendUrl: oidcIssuerUrl,
+          frontendHost: oidcIssuerHost,
+        }}
+      ></ApMarkdown>
+      {selectedAuth.authProperty.description && <Separator className="my-4" />}
+    </>
+  );
+
   return (
     <>
-      {!isInline && (
+      {!isInline && showPieceField && (
+        <DialogHeader className="mb-0 px-5">
+          <DialogTitle>{t('Add a global connection')}</DialogTitle>
+        </DialogHeader>
+      )}
+      {!isInline && !showPieceField && (
         <DialogHeader className="mb-0">
           <DialogTitle className="px-5">
             <div className="flex items-center gap-2">
@@ -168,19 +192,10 @@ function CreateOrEditConnectionSection({
                 : 'max-h-[calc(70vh-180px)] px-4 py-2 mb-1'
             }
           >
-            {' '}
-            <ApMarkdown
-              markdown={selectedAuth.authProperty.description}
-              variables={{
-                redirectUrl: redirectUrl ?? '',
-                platformId: authenticationSession.getPlatformId() ?? '',
-                projectId: authenticationSession.getProjectId() ?? '',
-                frontendUrl: oidcIssuerUrl,
-                frontendHost: oidcIssuerHost,
-              }}
-            ></ApMarkdown>
-            {selectedAuth.authProperty.description && (
-              <Separator className="my-4" />
+            {showPieceField ? (
+              <div className="mb-4">{pieceField}</div>
+            ) : (
+              authDescription
             )}
             {(isNil(externalIdComingFromSdk) ||
               externalIdComingFromSdk === '') && (
@@ -189,8 +204,11 @@ function CreateOrEditConnectionSection({
                 control={form.control}
                 render={({ field }) => (
                   <FormItem className="flex flex-col gap-2">
-                    <FormLabel htmlFor="displayName" showRequiredIndicator>
-                      {t('Connection Name')}
+                    <FormLabel
+                      htmlFor="displayName"
+                      showRequiredIndicator={!showPieceField}
+                    >
+                      {showPieceField ? t('Name') : t('Connection Name')}
                     </FormLabel>
                     <FormControl>
                       <Input
@@ -206,46 +224,10 @@ function CreateOrEditConnectionSection({
                 )}
               ></FormField>
             )}
-            {isGlobalConnection && isNil(reconnectConnection) && (
+            {isGlobalCreate && (
               <div className="my-4 flex flex-col gap-4">
-                <ProjectSelector
-                  control={form.control}
-                  name="request.projectIds"
-                />
-                <FormField
-                  control={form.control}
-                  name="request.preSelectForNewProjects"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-row items-center gap-3">
-                      <Checkbox
-                        id="preSelectForNewProjects"
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                      <Label
-                        htmlFor="preSelectForNewProjects"
-                        className="cursor-pointer"
-                      >
-                        {t('Include by default in new projects')}
-                      </Label>
-                    </FormItem>
-                  )}
-                />
-                {isNil(reconnectConnection) && (
-                  <div>
-                    <FormField
-                      control={form.control}
-                      name="request.externalId"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>{t('External ID')}</FormLabel>
-                          <Input {...field} />
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    ></FormField>
-                  </div>
-                )}
+                <GlobalConnectionCreateFields form={form} />
+                {showPieceField && authDescription}
               </div>
             )}
             <div className="mt-3.5">
@@ -307,7 +289,11 @@ function CreateOrEditConnectionSection({
                   type="submit"
                   {...adminControl(AdminControl.CONNECTIONS_CONNECTION_SUBMIT)}
                 >
-                  {t('Save')}
+                  {showPieceField
+                    ? t('Connect to {displayName}', {
+                        displayName: piece.displayName,
+                      })
+                    : t('Save')}
                 </Button>
               </div>
             </DialogFooter>
@@ -317,6 +303,58 @@ function CreateOrEditConnectionSection({
     </>
   );
 }
+
+function GlobalConnectionCreateFields({
+  form,
+}: {
+  form: UseFormReturn<ConnectionFormValues>;
+}) {
+  const { platform } = platformHooks.useCurrentPlatform();
+  const preSelectForNewProjects = useWatch({
+    control: form.control,
+    name: 'request.preSelectForNewProjects',
+  });
+  return (
+    <>
+      <FormField
+        control={form.control}
+        name="request.projectIds"
+        render={({ field }) => (
+          <FormItem className="flex flex-col gap-2">
+            <Label>{t('Available to')}</Label>
+            <GlobalConnectionAccessFields
+              projectIds={field.value}
+              preSelectForNewProjects={preSelectForNewProjects}
+              placeholder={t('Add a project')}
+              error={<FormMessage />}
+              onChange={(value) => {
+                field.onChange(value.projectIds);
+                form.setValue(
+                  'request.preSelectForNewProjects',
+                  value.preSelectForNewProjects,
+                );
+              }}
+            />
+          </FormItem>
+        )}
+      />
+      {platform.plan.embeddingEnabled && (
+        <FormField
+          control={form.control}
+          name="request.externalId"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{t('External ID')}</FormLabel>
+              <Input {...field} />
+              <FormMessage />
+            </FormItem>
+          )}
+        ></FormField>
+      )}
+    </>
+  );
+}
+
 function ConnectionSettings({ selectedAuth, piece }: ConnectionSettingsProps) {
   switch (selectedAuth.authProperty.type) {
     case PropertyType.SECRET_TEXT:
@@ -591,6 +629,7 @@ type CreateOrEditConnectionDialogContentProps = {
   ) => void;
   projectId?: string | null;
   presentation?: 'dialog' | 'inline';
+  pieceField?: ReactNode;
 };
 
 type CreateOrEditConnectionSectionProps =

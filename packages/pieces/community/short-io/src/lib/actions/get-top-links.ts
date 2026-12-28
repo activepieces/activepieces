@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { shortIoAiProps } from '../common/ai-props';
 import { shortIoAuth } from '../common/auth';
 import { shortIoClient } from '../common/client';
@@ -20,16 +20,56 @@ export const getTopLinksAction = createAction({
     idempotent: true,
   },
   outputSchema: shortIoSchemas.topLinks,
+  propertyGroups: [
+    {
+      key: 'report',
+      display: 'section',
+      label: 'Report',
+      icon: 'calendar',
+      props: ['domain', 'period', 'periodInfo', 'startDate', 'endDate'],
+    },
+    {
+      key: 'options',
+      display: 'section',
+      label: 'Options',
+      icon: 'sliders',
+      props: ['tz', 'limit'],
+    },
+  ],
   props: {
-    domain: shortIoAiProps.domain(),
-    period: shortIoAiProps.period('Time period to rank links over. Default: last 30 days.'),
-    startDate: shortIoAiProps.startDate(),
-    endDate: shortIoAiProps.endDate(),
-    tz: shortIoAiProps.timezone(),
+    domain: { ...shortIoAiProps.domain(), placeholder: 'link.example.com' },
+    period: shortIoAiProps.period('Pick Custom Date Range to set your own dates.'),
+    periodInfo: Property.MarkDown({
+      value: 'Start Date and End Date are for Custom Date Range only. Leave them empty otherwise.',
+      variant: MarkdownVariant.INFO,
+    }),
+    startDate: {
+      ...shortIoAiProps.startDate(),
+      description: 'First day of the custom range, as YYYY-MM-DD.',
+      placeholder: '2026-01-01',
+      width: 'half',
+    },
+    endDate: {
+      ...shortIoAiProps.endDate(),
+      description: 'Last day of the custom range, as YYYY-MM-DD.',
+      placeholder: '2026-01-31',
+      width: 'half',
+    },
+    tz: {
+      ...shortIoAiProps.timezone(),
+      description: 'IANA name for day boundaries. Empty: UTC.',
+      placeholder: 'America/New_York',
+      width: 'half',
+    },
     limit: Property.Number({
       displayName: 'Limit',
-      description: 'How many links to return (1-100). Default 10.',
+      description: 'Links to return, up to 100. Empty: 10.',
       required: false,
+      width: 'half',
+      display: 'stepper',
+      min: 1,
+      max: 100,
+      step: 1,
     }),
   },
   async run({ auth, propsValue }) {

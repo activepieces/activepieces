@@ -1,5 +1,6 @@
 {
   "Business phone system for calls, texts and contacts.": "Zakelijk telefoonsysteem voor oproepen, sms-berichten en contacten.",
+  "Connection": "Koppeling",
   "Create Contact": "Contactpersoon aanmaken",
   "Set Do Not Disturb": "Instellen 'Niet storen'",
   "Find Call Record": "Vind Call Record",
@@ -48,6 +49,14 @@
   "Public links to images or files to send with the text.": "Openbare links naar afbeeldingen of bestanden om met de sms te verzenden.",
   "The ID from a New Call Record trigger.": "De ID van een trigger Nieuwe Call Record.",
   "Leave Disposition and Reason empty to keep their current values.": "Laat Disposition en Reason leeg om hun huidige waarden te behouden.",
+  "Jane": "Jane",
+  "Doe": "Doe",
+  "jane@example.com": "jane@example.com",
+  "Acme Inc": "Acme Inc",
+  "8c0spnvbfr8gltgqfseo": "8c0spnvbfr8gltgqfseo",
+  "+15551234567": "+15551234567",
+  "Resolved": "Opgelost",
+  "Callback requested": "Terugbelverzoek",
   "Owner": "Eigenaar",
   "Contact": "Contactpersoon",
   "Phones & Tags": "Telefoons & Tags",
@@ -82,5 +91,8 @@
   "Answered": "beantwoord",
   "Both": "Allebei",
   "Incoming": "Incoming",
-  "Outgoing": "Outgoing"
+  "Outgoing": "Outgoing",
+  "Texts you receive": "Tekstberichten die je ontvangt",
+  "Texts you send": "Tekstberichten die je verzendt",
+  "Sent and received": "Verzonden en ontvangen"
 }

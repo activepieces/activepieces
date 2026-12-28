@@ -10,7 +10,7 @@ export const findRunningTimerAction = createAction({
 	outputSchema: runningTimersOutputSchema,
 	classification: 'SEARCH',
 	displayName: 'Find Running Timer',
-	description: 'Finds currently running timer on specified workspace.',
+	description: 'Finds running timers in a workspace.',
 	audience: 'human',
 	aiMetadata: {
 		description:

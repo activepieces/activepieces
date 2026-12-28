@@ -1,5 +1,6 @@
 {
   "Send digital gift cards and rewards to recipients via email.": "電子メールを介して受信者にデジタルギフトカードと報酬を送信します。",
+  "API Token": "APIトークン",
   "Get your API token from Account → API keys in your Giftbit dashboard.": "Giftbit ダッシュボードの format@@0 → format@@1 から API トークンを取得します。",
   "Send Reward": "ボーナスを送信",
   "Sends a gift card reward by email": "ギフトカード報酬をメールで送信",
@@ -33,5 +34,8 @@
   "Italy": "イタリア",
   "Spain": "スペイン",
   "Netherlands": "オランダ",
-  "Belgium": "ベルギー"
+  "Belgium": "ベルギー",
+  "Email": "Eメールアドレス",
+  "First Name": "名",
+  "Last Name": "Last Name"
 }

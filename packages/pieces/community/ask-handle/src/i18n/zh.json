@@ -1,4 +1,5 @@
 {
+  "API Key": "API 密钥",
   "\nTo get your API Key:\n\n1. Go to https://dashboard.askhandle.com\n2. Sign in to your account\n3. Navigate to API settings\n4. Create or copy your API token\n5. Paste it here\n": "\n要获取您的 API Key：\n\n1. 前往 https://dashboard.askhandle.com\n2. 登录您的账户\n3. 导航到 API 设置\n4. 创建或复制您的 API token\n5. 将其粘贴到此处\n",
   "Create Message": "创建消息",
   "Create Lead": "创建潜在客户",

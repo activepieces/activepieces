@@ -421,6 +421,7 @@ const PROVIDER_MAX_CONTEXT_TOKENS: Partial<Record<AIProviderName, number>> = {
     [AIProviderName.VERTEX]: 1_048_576,
     [AIProviderName.AZURE]: 128_000,
     [AIProviderName.OPENROUTER]: 128_000,
+    [AIProviderName.VERCEL_GATEWAY]: 128_000,
     [AIProviderName.ACTIVEPIECES]: 200_000,
     [AIProviderName.MISTRAL]: 128_000,
     [AIProviderName.META]: 1_048_576,
@@ -437,6 +438,7 @@ const BUILT_IN_EMBEDDING_MODELS: Partial<Record<AIProviderName, readonly string[
     [AIProviderName.AZURE]: ['text-embedding-3-small', 'text-embedding-3-large'],
     [AIProviderName.ACTIVEPIECES]: ['text-embedding-3-small'],
     [AIProviderName.OPENROUTER]: ['openai/text-embedding-3-small', 'openai/text-embedding-3-large'],
+    [AIProviderName.VERCEL_GATEWAY]: ['openai/text-embedding-3-small', 'openai/text-embedding-3-large'],
 }
 
 const TYPED_EMBEDDING_PROVIDERS = new Set<AIProviderName>([AIProviderName.CUSTOM, AIProviderName.LITELLM, AIProviderName.CLOUDFLARE_GATEWAY])
@@ -519,6 +521,7 @@ export type ActivepiecesImageTier = typeof ACTIVEPIECES_IMAGE_TIERS[number]
 const DEFAULT_IMAGE_MODELS: Partial<Record<AIProviderName, string>> = {
     [AIProviderName.ACTIVEPIECES]: ACTIVEPIECES_IMAGE_TIERS[0].modelId,
     [AIProviderName.OPENROUTER]: 'google/gemini-3.1-flash-lite-image',
+    [AIProviderName.VERCEL_GATEWAY]: 'google/gemini-3.1-flash-lite-image',
     [AIProviderName.OPENAI]: 'gpt-image-1.5',
     [AIProviderName.GOOGLE]: 'gemini-3.1-flash-image',
 }
@@ -545,6 +548,7 @@ export const AI_PROVIDER_CAPABILITIES: Record<AIProviderName, AIProviderCapabili
     [AIProviderName.NVIDIA]: buildProviderCapabilities(AIProviderName.NVIDIA),
     [AIProviderName.COHERE]: buildProviderCapabilities(AIProviderName.COHERE),
     [AIProviderName.LITELLM]: buildProviderCapabilities(AIProviderName.LITELLM),
+    [AIProviderName.VERCEL_GATEWAY]: buildProviderCapabilities(AIProviderName.VERCEL_GATEWAY),
 }
 
 export const aiProviderUtils = {

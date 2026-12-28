@@ -1,10 +1,12 @@
 {
+  "Connection": "Connection",
   "Website URL": "Website URL",
   "Username": "Username",
   "Password": "Password",
   "Your site's address, without a trailing slash.": "Your site's address, without a trailing slash.",
   "The Drupal user Activepieces signs in as.": "The Drupal user Activepieces signs in as.",
   "That user's password.": "That user's password.",
+  "https://www.example.com": "https://www.example.com",
   "\nConnect with a Drupal user account over JSON:API.\n\n1. On your site, enable the **JSON:API** and **HTTP Basic Authentication** modules (both ship with Drupal core).\n2. Create a user for Activepieces and give it the permissions your flows need.\n3. Enter your site's address and that user's username and password below.\n\nThe Call Service action and the triggers also need the [Drupal Orchestration](https://www.drupal.org/project/orchestration) module.\n": "\nConnect with a Drupal user account over JSON:API.\n\n1. On your site, enable the **JSON:API** and **HTTP Basic Authentication** modules (both ship with Drupal core).\n2. Create a user for Activepieces and give it the permissions your flows need.\n3. Enter your site's address and that user's username and password below.\n\nThe Call Service action and the triggers also need the [Drupal Orchestration](https://www.drupal.org/project/orchestration) module.\n",
   "Call Service": "Call Service",
   "Create Entity": "Create Entity",
@@ -39,6 +41,7 @@
   "Most entities to return. 0 returns all of them.": "Most entities to return. 0 returns all of them.",
   "Find it in the entity's JSON:API URL or a List Entities result.": "Find it in the entity's JSON:API URL or a List Entities result.",
   "Empty fields keep their value; switches are always sent, on or off.": "Empty fields keep their value; switches are always sent, on or off.",
+  "3f1c9a52-7b0e-4c1d-9a8e-2f6b1d4c5e7a": "3f1c9a52-7b0e-4c1d-9a8e-2f6b1d4c5e7a",
   "All": "All",
   "Published": "Published",
   "Unpublished": "Unpublished",
@@ -64,5 +67,7 @@
   "Poll Name": "Poll Name",
   "Webhook Name": "Webhook Name",
   "A unique name; use the same one in your site's ECA poll event.": "A unique name; use the same one in your site's ECA poll event.",
-  "A unique name; ECA on your site lists it among its webhooks.": "A unique name; ECA on your site lists it among its webhooks."
+  "A unique name; ECA on your site lists it among its webhooks.": "A unique name; ECA on your site lists it among its webhooks.",
+  "new_article_poll": "new_article_poll",
+  "new_article_webhook": "new_article_webhook"
 }

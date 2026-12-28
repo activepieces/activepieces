@@ -1,5 +1,6 @@
 {
   "Product feedback management platform. Collect, organize, and prioritize feature requests from your users.": "产品反馈管理平台。从您的用户收集、组织和优先级功能请求。",
+  "API Key": "API 密钥",
   "Your Canny secret API key. Find it at Settings → API in your Canny admin dashboard.": "您的绝密的 API 密钥。请在设置 -> API 中在您的 Canny 管理仪表板中找到。",
   "Create Post": "创建帖子",
   "Retrieve Post": "检索帖子",

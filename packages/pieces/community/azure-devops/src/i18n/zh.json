@@ -1,5 +1,6 @@
 {
   "Track work, code, and ship software with Azure Boards, Repos, and Pipelines.": "与Azure董事会、Repos和管道跟踪工作、代码和船舶软件。",
+  "Connection": "连接",
   "Organization URL": "组织网址",
   "Personal Access Token": "个人访问令牌",
   "Your Azure DevOps organization URL (e.g. https://dev.azure.com/mycompany)": "您的 Azure DevOps 组织 URL (e.g. https://dev.azure.com/mycompany)",
@@ -34,8 +35,8 @@
   "Body Type": "正文类型",
   "Body": "正文内容",
   "Response is Binary": "响应是二进制的？",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "将错误作为输出返回",
+  "Timeout": "超时",
   "Follow redirects": "跟随重定向",
   "Select the Azure DevOps project": "选择 Azure DevOps 项目",
   "Select the type of work item (e.g. Bug, Task, User Story)": "选择工作项目的类型(例如Bug、Task、用户故事)",

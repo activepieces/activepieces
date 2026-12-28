@@ -19,18 +19,19 @@ import { klaviyoOutputSchemas } from '../common/output-schemas';
 const props = {
   targetType: Property.StaticDropdown({
     displayName: 'Target Type',
-    description: 'Monitor a list or segment for new profile additions.',
+    description: 'Watch a list or a segment.',
     required: true,
+    display: 'cards',
     options: {
       options: [
-        { label: 'List', value: 'list' },
-        { label: 'Segment', value: 'segment' },
+        { label: 'List', value: 'list', icon: 'inbox' },
+        { label: 'Segment', value: 'segment', icon: 'filter' },
       ],
     },
   }),
   listId: Property.Dropdown({
     displayName: 'List',
-    description: 'Select the list to monitor for new profile additions, or type its exact name.',
+    description: 'The list to watch, or type its exact name.',
     required: false,
     auth: klaviyoAuth,
     refreshers: ['auth', 'targetType'],
@@ -44,7 +45,7 @@ const props = {
   }),
   segmentId: Property.Dropdown({
     displayName: 'Segment',
-    description: 'Select the segment to monitor for new profile additions, or type its exact name.',
+    description: 'The segment to watch, or type its exact name.',
     required: false,
     auth: klaviyoAuth,
     refreshers: ['auth', 'targetType'],

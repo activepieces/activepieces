@@ -1,5 +1,6 @@
 {
   "Bulk email validation and verification": "Bulk email validation and verification",
+  "Connection": "连接",
   "API Token": "API Token",
   "The API token for your Clearout account": "The API token for your Clearout account",
   "Authenticate with your Clearout account. Get your API token from your Clearout account under Settings > API.": "Authenticate with your Clearout account. Get your API token from your Clearout account under Settings > API.",
@@ -14,8 +15,8 @@
   "Body Type": "Body Type",
   "Body": "正文内容",
   "Response is Binary": "Response is Binary ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "將錯誤作為輸出返回",
+  "Timeout": "逾時",
   "Follow redirects": "Follow redirects",
   "Email address to verify": "Email address to verify",
   "Authorization headers are injected automatically from your connection.": "授权头自动从您的连接中注入。",

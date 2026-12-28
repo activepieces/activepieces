@@ -1,10 +1,12 @@
 {
+  "Connection": "接続",
   "Website URL": "Website URL",
   "Username": "ユーザー名",
   "Password": "Password",
   "Your site's address, without a trailing slash.": "末尾のスラッシュなしの、サイトのアドレス。",
   "The Drupal user Activepieces signs in as.": "Drupalユーザー Activepieces がサインインする際に使用されます。",
   "That user's password.": "そのユーザーのパスワード。",
+  "https://www.example.com": "https://www.example.com",
   "\nConnect with a Drupal user account over JSON:API.\n\n1. On your site, enable the **JSON:API** and **HTTP Basic Authentication** modules (both ship with Drupal core).\n2. Create a user for Activepieces and give it the permissions your flows need.\n3. Enter your site's address and that user's username and password below.\n\nThe Call Service action and the triggers also need the [Drupal Orchestration](https://www.drupal.org/project/orchestration) module.\n": "\nJSON:API 経由で Drupal ユーザーアカウントに接続します。\n\n1. サイトで **JSON:API** と **HTTP Basic Authentication** モジュールを有効にします（どちらも Drupal core に含まれています）。\n2. Activepieces 用のユーザーを作成し、フローに必要な権限を付与します。\n3. 下にサイトのアドレス、そのユーザーのユーザー名とパスワードを入力します。\n\nCall Service アクションとトリガーには、[Drupal Orchestration](https://www.drupal.org/project/orchestration) モジュールも必要です。\n",
   "Call Service": "通話サービス",
   "Create Entity": "エンティティを作成",
@@ -39,6 +41,7 @@
   "Most entities to return. 0 returns all of them.": "返すエンティティの最大数。0 の場合はすべて返します。",
   "Find it in the entity's JSON:API URL or a List Entities result.": "エンティティの JSON:API URL または List Entities の結果で確認できます。",
   "Empty fields keep their value; switches are always sent, on or off.": "空のフィールドは値を保持します。スイッチは常にオンまたはオフで送信されます。",
+  "3f1c9a52-7b0e-4c1d-9a8e-2f6b1d4c5e7a": "3f1c9a52-7b0e-4c1d-9a8e-2f6b1d4c5e7a",
   "All": "すべて",
   "Published": "公開済み",
   "Unpublished": "未公開",
@@ -64,5 +67,7 @@
   "Poll Name": "ポール名",
   "Webhook Name": "Webhook名",
   "A unique name; use the same one in your site's ECA poll event.": "一意の名前。サイトの ECA ポーリングイベントで同じものを使用してください。",
-  "A unique name; ECA on your site lists it among its webhooks.": "一意の名前; サイト上の ECA はこれを Webhook として一覧表示します。"
+  "A unique name; ECA on your site lists it among its webhooks.": "一意の名前; サイト上の ECA はこれを Webhook として一覧表示します。",
+  "new_article_poll": "new_article_poll",
+  "new_article_webhook": "new_article_webhook"
 }

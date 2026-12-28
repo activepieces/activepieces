@@ -1,5 +1,6 @@
 {
   "Detect and prevent fraud in your website or app with Greip's Fraud Prevention API. Protect your business from financial losses and gain better insights into your users.": "Détecter et prévenir la fraude dans votre site Web ou votre application avec l'API de prévention de la fraude de Greip. Protégez votre entreprise contre les pertes financières et apprenez à mieux connaître vos utilisateurs.",
+  "API Key": "Clé API",
   "\nTo get your API Key:\n\n1. Go to your Greip account dashboard\n2. Navigate to API settings\n3. Copy your API key\n4. Paste it here\n": "\nTo get your API Key:\n\n1. Go to your Greip account dashboard\n2. Navigate to API settings\n3. Copy your API key\n4. Paste it here\n",
   "ASN Lookup": "Recherche ASN",
   "BIN Lookup": "Recherche BIN",

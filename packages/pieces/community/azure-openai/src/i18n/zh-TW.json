@@ -1,5 +1,6 @@
 {
   "Powerful AI tools from Microsoft": "Powerful AI tools from Microsoft",
+  "Connection": "连接",
   "Endpoint": "Endpoint",
   "API Key": "API 密钥",
   "https://<resource name>.openai.azure.com/": "https://<resource name>.openai.azure.com/",
@@ -43,6 +44,9 @@
   "On a failed request, output the error instead of failing the step.": "请求失败时输出错误，而不是让步骤失败。",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "等待响应的秒数。留空：最长为流程上限（10 分钟）。",
   "Follow 3xx redirects instead of returning them as the response.": "跟随 3xx 重定向，而不是将其作为响应返回。",
+  "e.g. gpt-4o-prod": "例如：gpt-4o-prod",
+  "e.g. Summarize this email in three bullet points": "例如：用三個重點摘要這封電子郵件",
+  "e.g. support-chat-42": "例如：support-chat-42",
   "GET": "获取",
   "POST": "帖子",
   "PATCH": "PATCH",

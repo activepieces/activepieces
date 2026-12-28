@@ -1,5 +1,5 @@
 import { AdminChangeSummary, adminChangeText, AIProviderName, apId } from '@activepieces/core-utils'
-import { AiToolCapability, AiToolProvider, AppConnectionScope, PackageType, PieceType, ProjectType, WorkerGroupScope } from '@activepieces/shared'
+import { AiToolCapability, AiToolProvider, AppConnectionScope, AppConnectionType, PackageType, PieceType, ProjectType, WorkerGroupScope } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { platformAdminApi } from '../../../../src/app/mcp/platform-admin/platform-admin-api'
@@ -71,7 +71,7 @@ async function seed(): Promise<Record<string, WriteCase>> {
 
     const piece = createMockPieceMetadata({ name: '@acme/piece-crm', displayName: 'Acme CRM', version: '0.3.1', platformId, pieceType: PieceType.CUSTOM, packageType: PackageType.REGISTRY })
     await db.save('piece_metadata', piece)
-    const connection = { ...createMockConnection({ platformId, displayName: 'Slack – Sales' }, ctx.user.id), scope: AppConnectionScope.PLATFORM }
+    const connection = { ...createMockConnection({ platformId, displayName: 'Slack – Sales' }, ctx.user.id), scope: AppConnectionScope.PLATFORM, value: { type: AppConnectionType.SECRET_TEXT, secret_text: 'conn_SECRET_slack_sales' } }
     await db.save('app_connection', connection)
     const apiKey = createMockApiKey({ platformId, displayName: 'Zapier sync' })
     const signingKey = createMockSigningKey({ platformId, displayName: 'Portal prod' })

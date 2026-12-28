@@ -1,5 +1,6 @@
 {
   "Dub is the modern link attribution platform for creating, managing, and analysing short links, tracking conversions, and running affiliate programmes.": "Dub is the modern link attribution platform for creating, managing, and analysing short links, tracking conversions, and running affiliate programmes.",
+  "API Key": "API 密钥",
   "\nTo obtain your Dub API key:\n1. Go to [https://app.dub.co/settings/tokens](https://app.dub.co/settings/tokens)\n2. Click **Create API Key**\n3. Give your key a name and select the required scopes\n4. Copy the key — it starts with `dub_` (e.g. `dub_xxxxxxxxxxxxxxxx`)\n5. Paste it here\n\n> **Required scopes:** `links.read`, `links.write`, `webhooks.write` (for triggers)\n": "\nTo obtain your Dub API key:\n1. Go to [https://app.dub.co/settings/tokens](https://app.dub.co/settings/tokens)\n2. Click **Create API Key**\n3. Give your key a name and select the required scopes\n4. Copy the key — it starts with `dub_` (e.g. `dub_xxxxxxxxxxxxxxxx`)\n5. Paste it here\n\n> **Required scopes:** `links.read`, `links.write`, `webhooks.write` (for triggers)\n",
   "Create Link": "Create Link",
   "Get Link": "Get Link",
@@ -58,8 +59,8 @@
   "Body Type": "Body Type",
   "Body": "正文内容",
   "Response is Binary": "Response is Binary ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "傳回錯誤作為輸出",
+  "Timeout": "逾時",
   "Follow redirects": "Follow redirects",
   "The full destination URL the short link should redirect to.": "The full destination URL the short link should redirect to.",
   "The domain to use for the short link (e.g. `dub.sh`). If omitted, the primary workspace domain is used.": "The domain to use for the short link (e.g. `dub.sh`). If omitted, the primary workspace domain is used.",

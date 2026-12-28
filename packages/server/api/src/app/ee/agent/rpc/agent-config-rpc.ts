@@ -1,6 +1,6 @@
-import { ActivepiecesAiBilling, ActivepiecesAiConsumerSource, ActivepiecesError, AIProviderName, ErrorCode, isFallbackWorthy, isNil, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
+import { ActivepiecesAiBilling, ActivepiecesAiConsumerSource, ActivepiecesError, ErrorCode, isFallbackWorthy, isNil, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
 import { agentAiUtils, aiProviderSignal, aiUtils, modelCatalog } from '@activepieces/server-utils'
-import { AgentConfigResponse, AgentConversation, AgentRunSource, aiProviderUtils, GetAgentConfigRequest, GetEnabledAiToolsResponse, GetProviderConfigResponse, PersistedAgentMessage, PersistedAgentPartType, PersistedAgentRole, PlatformRole } from '@activepieces/shared'
+import { AgentConfigResponse, AgentConversation, AgentRunSource, GetAgentConfigRequest, GetEnabledAiToolsResponse, GetProviderConfigResponse, PersistedAgentMessage, PersistedAgentPartType, PersistedAgentRole, PlatformRole } from '@activepieces/shared'
 import { LanguageModel, ModelMessage, TextPart, UserContent } from 'ai'
 import { FastifyBaseLogger } from 'fastify'
 import { agentApprovalGate } from '.././agent-approval-gate'
@@ -295,7 +295,7 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
             ? [{ config: providerConfig, modelId: resolvedModelId, thinkingBudget: tier.thinkingBudget }]
             : tierRun.candidates
         const everyModelOfTheTurn = isNil(tierRun) ? compactionModels : [...tierRun.candidates, ...(isNil(tierRun.fast) ? [] : [tierRun.fast])]
-        const contextProvider = smallestContextProvider({ configs: everyModelOfTheTurn.map((candidate) => candidate.config) })
+        const maxContextTokens = await smallestContextWindow({ models: isNil(tierRun) ? [...compactionModels, { config: providerConfig, modelId: fastModelId }] : everyModelOfTheTurn })
         const reservedOutputTokens = isNil(tierRun)
             ? await agentAiUtils.affordableOutputTokens({ provider: providerConfig.provider, modelIds: [resolvedModelId, fastModelId], thinkingBudget: tier.thinkingBudget })
             : Math.max(...await Promise.all(everyModelOfTheTurn.map((candidate) => agentAiUtils.affordableOutputTokens({ provider: candidate.config.provider, modelIds: [candidate.modelId], thinkingBudget: candidate.thinkingBudget }))))
@@ -304,7 +304,7 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
         let compactionState = { summary: conversation.summary ?? null, summarizedUpToIndex: conversation.summarizedUpToIndex ?? null }
         const estimatedTokens = agentCompaction.estimateTokenCount({ messages: llmHistory, ...compactionState, systemPromptLength: systemPromptText.length })
 
-        const willCompact = agentCompaction.shouldCompact({ estimatedTokens, provider: contextProvider, messageCount: llmHistory.length, reservedTokens })
+        const willCompact = agentCompaction.shouldCompact({ estimatedTokens, maxContextTokens, messageCount: llmHistory.length, reservedTokens })
         log.debug({ estimatedTokens, willCompact, messageCount: llmHistory.length, systemPromptLength: systemPromptText.length }, '[agentRpc#getAgentConfig] Compaction decision')
         if (willCompact) {
             const previous = compactionState
@@ -325,7 +325,7 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
                     messages: llmHistory,
                     existingSummary: previous.summary,
                     summarizedUpToIndex: previous.summarizedUpToIndex,
-                    provider: contextProvider,
+                    maxContextTokens,
                     reservedTokens: payloadReservedTokens,
                     model,
                     summarizer: { provider: candidate.config.provider, modelId: candidate.modelId },
@@ -351,7 +351,7 @@ export const agentConfigRpc = (log: FastifyBaseLogger) => ({
             messages: llmHistory,
             summary: compactionState.summary,
             summarizedUpToIndex: compactionState.summarizedUpToIndex,
-            provider: contextProvider,
+            maxContextTokens,
             reservedTokens: payloadReservedTokens,
         })
         const messagesForLlm = agentPageContextNote.ensureVisible({ note: pageNote, messages: compactedMessages })
@@ -416,8 +416,9 @@ function pickLivesOnConversation({ conversation }: { conversation: AgentConversa
     return conversation.source === AgentRunSource.CHAT || conversation.source === AgentRunSource.AGENT_BUILDER
 }
 
-function smallestContextProvider({ configs }: { configs: GetProviderConfigResponse[] }): AIProviderName {
-    return configs.reduce((smallest, config) => aiProviderUtils.getMaxContextTokens({ provider: config.provider }) < aiProviderUtils.getMaxContextTokens({ provider: smallest.provider }) ? config : smallest).provider
+async function smallestContextWindow({ models }: { models: CompactionCandidate[] }): Promise<number> {
+    const windows = await Promise.all(models.map((candidate) => agentAiUtils.maxContextTokens({ provider: candidate.config.provider, modelId: candidate.modelId })))
+    return Math.min(...windows)
 }
 
 async function onFirstModelThatAnswers<T>({ models, deadline, billing, run, log }: { models: CompactionCandidate[], deadline: AbortSignal, billing: ActivepiecesAiBilling, run: (params: { model: LanguageModel, candidate: CompactionCandidate }) => Promise<T>, log: FastifyBaseLogger }): Promise<T> {

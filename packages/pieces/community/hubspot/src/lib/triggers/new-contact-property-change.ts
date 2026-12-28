@@ -40,10 +40,10 @@ export const newContactPropertyChangeTrigger = createTrigger({
 	name: 'new-contact-property-change',
 	classification: 'READ',
 	displayName: 'New Contact Property Change',
-	description: 'Triggers when a specified property is updated on a contact.',
+	description: 'Triggers when a specified property is updated on a contact (not when a record is created with it set).',
 	aiMetadata: {
 		description:
-			'Fires when the chosen property changes on any HubSpot contact. Each event represents one contact whose selected property was modified since the last poll, returning the contact with its default properties and the watched property. Clearing the watched property also fires. Use to react to specific field updates (e.g. lifecycle stage, lead status) rather than every contact change.',
+			'Fires when the chosen property changes on any HubSpot contact. Each event represents one contact whose selected property was modified since the last poll, returning the contact with its default properties and the watched property. Clearing the watched property also fires. A record created with the property already set does not fire; only later edits do. Use to react to specific field updates (e.g. lifecycle stage, lead status) rather than every contact change.',
 	},
 	props: {
 		propertyName: standardObjectPropertiesDropdown(

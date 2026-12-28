@@ -1,4 +1,5 @@
 {
+  "Chatsistant API Key": "Clave API de Chatsistant",
   "\nTo get your API Key:\n\n1. Go to [Chatsistant platform](https://app.chatsistant.com/)\n2. Sign up or log in to your account\n3. Click on the \"Account\" menu in the navigation bar\n4. Navigate to the \"API Keys\" section\n5. Click \"Generate new key\"\n6. Enter a description for your key and click \"Generate\"\n7. Copy and save your API key securely\n": "\nPara obtener tu clave API:\n\n1. Ve a [plataforma Chatsistant](https://app.chatsistant.com/)\n2. Regístrate o inicia sesión en tu cuenta\n3. Haz clic en el menú \"Cuenta\" en la barra de navegación\n4. Vaya a la sección \"Claves API\"\n5. Haga clic en \"Generar nueva clave\"\n6. Introduzca una descripción de su clave y haga clic en \"Generar\"\n7. Copie y guarde su clave API de forma segura\n",
   "Send Message": "Enviar mensaje",
   "Custom API Call": "Llamada API personalizada",

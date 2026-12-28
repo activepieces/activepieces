@@ -1,5 +1,6 @@
 {
   "Instant chart images. Zero servers. Transform any Chart.js configuration into cached PNG or SVG images via a simple REST API.": "即时图表图像。零服务器。通过一个简单的REST API将任何Chart.js配置转换为缓存的 PNG 或 SVG 图像。",
+  "API Key": "API 密钥",
   "\n    1. Visit chartly.dev to generate your free trial API key\n    2. Create an account to manage your API keys and access higher limits\n    3. Find your keys in your dashboard anytime\n    4. API keys look like: trial_abc123...xyz789": "\n    1. 访问 chartly.dev 以生成你的免费试用 API 密钥\n    2. 创建账户以管理你的 API 密钥并获得更高的限制\n    3. 随时在你的控制台中查找你的密钥\n    4. API 密钥看起来像：trial_abc123...xyz789",
   "Create Chart": "创建图表",
   "Get Chart": "获取图表",

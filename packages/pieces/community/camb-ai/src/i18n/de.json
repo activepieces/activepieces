@@ -1,4 +1,5 @@
 {
+  "API Key": "API-Schlüssel",
   "\n    To get your API key, please follow these steps:\n    1. Log in to your [CAMB.AI Studio](https://camb.ai/studio/) account.\n    2. Navigate to your workspace's API Keys dashboard.\n    3. Create a new key if you haven't already.\n    4. Copy the API key and paste it here.\n    ": "\n    Um Ihren API-Schlüssel zu erhalten, folgen Sie bitte diesen Schritten:\n    1. Melde dich bei deinem [CAMB.AI Studio](https://camb.ai/studio/) Account an.\n    2. Navigieren Sie zur API-Tasten-Übersicht Ihres Arbeitsbereichs.\n    3. Erstellen Sie einen neuen Schlüssel, wenn Sie es noch nicht getan haben.\n    4. Kopieren Sie den API-Schlüssel und fügen Sie ihn hier ein.\n    ",
   "Create Text-to-Sound": "Text-to-Sound erstellen",
   "Create Text-to-Speech": "Text-to-Speech erstellen",

@@ -1,5 +1,6 @@
 {
   "Securely manage secrets and sensitive data with HashiCorp Vault": "Administrar secretos y datos confidenciales de forma segura con HashiCorp Vault",
+  "Connection": "Conexión",
   "Vault URL": "URL de la bóveda",
   "Authentication Method": "Método de autenticación",
   "Vault Token": "Token de bóveda",

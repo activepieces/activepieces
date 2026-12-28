@@ -121,6 +121,23 @@ describe('tables and fields', () => {
 		).rejects.toThrow('Provide a new name, type or options');
 	});
 
+	it('field update with options {} keeps the current options', async () => {
+		const choices = { choices: [{ id: 'c1', label: 'A' }] };
+		sendRequest.mockResolvedValueOnce({ status: 200, body: { data: { id: 'f1', name: 'Status', type: 'SELECT', options: choices } } });
+		await runAction({ action: updateTableField, propsValue: { databaseId: 'db1', tableId: 't1', fieldId: 'f1', name: 'Renamed', options: {} } });
+		expect(lastRequest()).toMatchObject({
+			method: 'PUT',
+			url: `${API}/databases/db1/tables/t1/fields/f1`,
+			body: { name: 'Renamed', type: 'SELECT', options: choices },
+		});
+	});
+
+	it('field update with only options {} still asks for a change', async () => {
+		await expect(
+			runAction({ action: updateTableField, propsValue: { databaseId: 'db1', tableId: 't1', fieldId: 'f1', options: {} } }),
+		).rejects.toThrow('Provide a new name, type or options');
+	});
+
 	it('deletes tables and fields', async () => {
 		await runAction({ action: deleteTable, propsValue: { databaseId: 'db1', tableId: 't1', force: true } });
 		expect(lastRequest()).toMatchObject({ method: 'DELETE', url: `${API}/databases/db1/tables/t1`, queryParams: { force: 'true' } });

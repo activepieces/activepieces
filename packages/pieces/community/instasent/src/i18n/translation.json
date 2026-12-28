@@ -1,4 +1,5 @@
 {
+  "Connection": "Connection",
   "Project ID": "Project ID",
   "Datasource ID": "Datasource ID",
   "API Key": "API Key",
@@ -29,6 +30,9 @@
   "When the event happened. Empty: the current time.": "When the event happened. Empty: the current time.",
   "Event types come from your Instasent datasource.": "Event types come from your Instasent datasource.",
   "Parameters for the selected event type": "Parameters for the selected event type",
+  "user-1234": "user-1234",
+  "order-1234": "order-1234",
+  "2026-01-31T14:30:00Z": "2026-01-31T14:30:00Z",
   "Contact": "Contact",
   "Event": "Event",
   "Details": "Details"

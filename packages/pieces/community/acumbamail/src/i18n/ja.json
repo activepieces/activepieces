@@ -1,5 +1,6 @@
 {
   "Easily send email and SMS campaigns and boost your business": "メールやSMSキャンペーンを簡単に送信し、ビジネスを活性化します。",
+  "Auth Token": "認証トークン",
   "\n  To obtain your Auth Token, follow these steps:\n  1. Login to your Acumbamail account.\n  2. Go to **https://acumbamail.com/apidoc/**.\n  3. Under **Customer identifier**, you can find auth token;\n  ": "\n  To obtain your Auth Token, follow these steps:\n  1. Login to your Acumbamail account.\n  2. Go to **https://acumbamail.com/apidoc/**.\n  3. Under **Customer identifier**, you can find auth token;\n  ",
   "Add or Update Subscriber": "購読者を追加または更新",
   "Create Subscriber List": "購読者リストを作成",
@@ -34,6 +35,13 @@
   "Keeps the subscriber on the list but stops emails. To delete them, use Remove Subscriber.": "購読者はリストに残したまま、メールの送信を停止します。削除するには、購読者を削除を使用してください。",
   "Deletes the list and everyone on it. This cannot be undone.": "リストとその上の全員を削除します。これは元に戻せません。",
   "Deletes the subscriber from this list. To keep them but stop emails, use Unsubscribe Subscriber.": "このリストから購読者を削除します。保持したままメールの送信を停止するには、購読者の購読解除を使用してください。",
+  "Monthly newsletter": "月刊ニュースレター",
+  "news@example.com": "news@example.com",
+  "Acme Inc.": "Acme Inc。",
+  "+34 900 000 000": "+34 900 000 000",
+  "Calle Mayor 1, Madrid": "Calle Mayor 1, Madrid",
+  "jane@example.com": "jane@example.com",
+  "Spring sale (copy)": "Spring sale (copy)",
   "List details": "リスト詳細",
   "Company details": "会社詳細"
 }

@@ -1,4 +1,5 @@
 {
+  "Bumpups API Key": "Bumpups APIキー",
   "**Enter your Bumpups API Key.**\n---\n### How to obtain your API key\n1. Sign up or log in at [bumpups.com](https://bumpups.com).\n2. Go to **Settings** → **API**.\n3. Enable API access and generate a key.\n4. Copy and paste it here.\n": "**Enter your Bumpups API Key.**\n---\n### How to obtain your API key\n1. Sign up or log in at [bumpups.com](https://bumpups.com).\n2. Go to **Settings** → **API**.\n3. Enable API access and generate a key.\n4. Copy and paste it here.\n",
   "Generate Creator Description": "作成者の説明を生成する",
   "Generate Creator Hashtags": "作成者のハッシュタグを生成",

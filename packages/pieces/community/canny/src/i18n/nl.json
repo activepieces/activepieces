@@ -1,5 +1,6 @@
 {
   "Product feedback management platform. Collect, organize, and prioritize feature requests from your users.": "Product feedback beheerplatform. Verzamel, organiseer en prioriteer functies van uw gebruikers.",
+  "API Key": "API Sleutel",
   "Your Canny secret API key. Find it at Settings → API in your Canny admin dashboard.": "Uw Canny geheime API-sleutel. Deze vindt u bij Instellingen → API in uw Canny admin dashboard.",
   "Create Post": "Post aanmaken",
   "Retrieve Post": "Post ophalen",

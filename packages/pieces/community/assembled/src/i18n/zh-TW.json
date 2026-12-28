@@ -1,5 +1,6 @@
 {
   "Workforce management platform for scheduling and forecasting": "Workforce management platform for scheduling and forecasting",
+  "API Key": "API 密钥",
   "You can obtain API key by navigating to [Settings->API](https://app.assembledhq.com/settings/api) page.": "You can obtain API key by navigating to [Settings->API](https://app.assembledhq.com/settings/api) page.",
   "Custom API Call": "自定义 API 呼叫",
   "Custom GraphQL": "Custom GraphQL",
@@ -19,8 +20,8 @@
   "Body Type": "Body Type",
   "Body": "正文内容",
   "Response is Binary": "Response is Binary ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "將錯誤作為輸出傳回",
+  "Timeout": "逾時",
   "Follow redirects": "Follow redirects",
   "Query": "Query",
   "Parameters": "Parameters",

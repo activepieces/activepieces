@@ -1,5 +1,6 @@
 {
   "Translate text and detect languages with Google Cloud Translation.": "Traducir texto y detectar idiomas con Google Cloud Translation.",
+  "Connection": "Conexión",
   "Connect with an OAuth client from **your own** Google Cloud project:\n\n1. In [Google Cloud Console](https://console.cloud.google.com/), select or create a project with **billing enabled** (Cloud Translation has a free tier of 500,000 characters/month).\n2. **APIs & Services → Library**: enable **Cloud Translation API**.\n3. **APIs & Services → OAuth consent screen**: add the scope `https://www.googleapis.com/auth/cloud-translation`. While the app is in *Testing*, add the Google accounts that will connect as te": "Conéctate con un cliente OAuth de **tu propio** proyecto de Google Cloud:\n\n1. En [Google Cloud Console](https://console.cloud.google.com/), selecciona o crea un proyecto con **facturación habilitada** (Cloud Translation tiene un nivel gratuito de 500,000 caracteres/mes).\n2. **APIs y servicios → Library**: habilita **Cloud Translation API**.\n3. **APIs y servicios → OAuth consent screen**: añade el scope `https://www.googleapis.com/auth/cloud-translation`. Mientras la app esté en *Testing*, añade las cuentas de Google que se conectarán como usuarios de prueba.\n4. **APIs y servicios → Credentials → Create credentials → OAuth client ID**, tipo *Web application*. Añade la **URL de redirección mostrada abajo** a *Authorized redirect URIs*.\n5. Pega aquí el **Client ID** y el **Client Secret**, luego inicia sesión con una cuenta de Google de ese proyecto.",
   "Translate Text": "Traducir texto",
   "Detect Language": "Detectar idioma",
@@ -44,5 +45,12 @@
   "DELETE": "BORRAR",
   "HEAD": "LIMPIO",
   "Request": "Solicitud",
-  "Data to send": "Datos a enviar"
+  "Data to send": "Datos a enviar",
+  "Translated Text": "Texto traducido",
+  "Language": "Idioma",
+  "Language Name": "Nombre del idioma",
+  "Confidence": "Confianza",
+  "Languages": "Idiomas",
+  "Language Code": "Código de idioma",
+  "Name": "Nombre"
 }

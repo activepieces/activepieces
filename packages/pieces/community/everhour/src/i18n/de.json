@@ -1,5 +1,6 @@
 {
   "Time tracking software that integrates into project management tools to track billable hours, set budgets, and monitor spending.": "Zeiterfassungs-Software, die in Werkzeuge für Projektmanagement integriert wird, um abrechnungsfähige Stunden zu verfolgen, Budgets zu setzen und Ausgaben zu überwachen.",
+  "API Key": "API-Schlüssel",
   "You can find your API key by going to **Settings -> API** in Everhour.": "Du findest deinen API-Schlüssel, indem du zu **Einstellungen -> API** in jeder Stunde gehst.",
   "Create Task": "Aufgabe erstellen",
   "Start Timer": "Timer starten",

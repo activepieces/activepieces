@@ -1,5 +1,6 @@
 {
   "An AI-powered design partner that helps users generate presentations, documents, social media posts, cards, etc., via natural language.": "An AI-powered design partner that helps users generate presentations, documents, social media posts, cards, etc., via natural language.",
+  "Connection": "连接",
   "API Key": "API 密钥",
   "Starts with sk-gamma-. Create one under Settings & Members → API Key.": "以 sk-gamma- 開頭。在「設定與成員」→「API 金鑰」下建立一個。",
   "\nFollow these steps to get your Gamma API Key:\n\n1.  Log in to your Gamma account. You must have a **Pro or Ultra plan** to access the API.\n2.  Navigate to **Settings & Members** (click your workspace name in the top-left).\n3.  Go to the **API Key** tab.\n4.  Click **Create API key** and give it a name (e.g., \"Activepieces\").\n5.  Copy the key (it starts with `sk-gamma-`) and paste it below.\n\n**Direct Link to API Settings:** [**https://gamma.app/settings/api**](https://gamma.app/settings/api)\n": "\nFollow these steps to get your Gamma API Key:\n\n1.  Log in to your Gamma account. You must have a **Pro or Ultra plan** to access the API.\n2.  Navigate to **Settings & Members** (click your workspace name in the top-left).\n3.  Go to the **API Key** tab.\n4.  Click **Create API key** and give it a name (e.g., \"Activepieces\").\n5.  Copy the key (it starts with `sk-gamma-`) and paste it below.\n\n**Direct Link to API Settings:** [**https://gamma.app/settings/api**](https://gamma.app/settings/api)\n",
@@ -37,6 +38,9 @@
   "Keys: dimensions, headerFooter. E.g. {\"dimensions\": \"16x9\"}": "鍵：dimensions、headerFooter。例如 {\"dimensions\": \"16x9\"}",
   "Keys: workspaceAccess, externalAccess, emailOptions.": "鍵：workspaceAccess、externalAccess、emailOptions。",
   "The generation ID returned by the Generate Gamma step.": "由 Generate Gamma 步驟回傳的生成 ID。",
+  "A 10-card pitch deck for a coffee subscription startup": "一份給咖啡訂閱新創公司的 10 張投影片簡報",
+  "Use simple language and one image per card": "使用簡單語言，且每張投影片只放一張圖片",
+  "Don't export": "不要匯出",
   "Generate": "Generate",
   "Condense": "Condense",
   "Preserve": "Preserve",

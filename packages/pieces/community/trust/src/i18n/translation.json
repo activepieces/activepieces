@@ -1,5 +1,6 @@
 {
   "Collect and manage video and text testimonials from your customers.": "Collect and manage video and text testimonials from your customers.",
+  "Connection": "Connection",
   "Workspace ID": "Workspace ID",
   "API Key": "API Key",
   "Your Trust workspace ID. Find it in your Trust dashboard URL: https://app.usetrust.io/workspace/{workspaceId}/...": "Your Trust workspace ID. Find it in your Trust dashboard URL: https://app.usetrust.io/workspace/{workspaceId}/...",

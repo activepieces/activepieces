@@ -1,5 +1,6 @@
 {
   "Business phone system for calls, texts and contacts.": "商務電話系統，用於通話、簡訊與聯絡人。",
+  "Connection": "连接",
   "Create Contact": "Create Contact",
   "Set Do Not Disturb": "Set Do Not Disturb",
   "Find Call Record": "尋找通話記錄",
@@ -48,6 +49,14 @@
   "Public links to images or files to send with the text.": "要隨簡訊傳送的圖片或檔案公開連結。",
   "The ID from a New Call Record trigger.": "來自 New Call Record 觸發器的 ID。",
   "Leave Disposition and Reason empty to keep their current values.": "將 Disposition 和 Reason 留空以保留其目前值。",
+  "Jane": "Jane",
+  "Doe": "Doe",
+  "jane@example.com": "jane@example.com",
+  "Acme Inc": "Acme Inc",
+  "8c0spnvbfr8gltgqfseo": "8c0spnvbfr8gltgqfseo",
+  "+15551234567": "+15551234567",
+  "Resolved": "已解决",
+  "Callback requested": "要求回撥",
   "Owner": "所有者",
   "Contact": "Contact",
   "Phones & Tags": "電話與標籤",
@@ -82,5 +91,8 @@
   "Answered": "Answered",
   "Both": "Both",
   "Incoming": "Incoming",
-  "Outgoing": "Outgoing"
+  "Outgoing": "Outgoing",
+  "Texts you receive": "您收到的簡訊",
+  "Texts you send": "您傳送的簡訊",
+  "Sent and received": "已傳送與已接收"
 }

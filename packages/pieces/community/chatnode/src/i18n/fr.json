@@ -1,4 +1,5 @@
 {
+  "API Key": "Clé API",
   "To generate an API key, go to Team Settings and navigate to the API Access tab. There, you’ll find the option to generate a new API key.": "Pour générer une clé d'API, allez dans les paramètres de l'équipe et accédez à l'onglet Accès API. Là, vous trouverez l’option de générer une nouvelle clé API.",
   "Ask Chatbot": "Demander à Chatbot",
   "Custom API Call": "Appel d'API personnalisé",

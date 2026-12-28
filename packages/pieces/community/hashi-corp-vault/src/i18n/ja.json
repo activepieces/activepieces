@@ -1,5 +1,6 @@
 {
   "Securely manage secrets and sensitive data with HashiCorp Vault": "HashiCorp Vaultで秘密と機密データを安全に管理する",
+  "Connection": "接続",
   "Vault URL": "VaultのURL",
   "Authentication Method": "認証方法",
   "Vault Token": "Vaultトークン",

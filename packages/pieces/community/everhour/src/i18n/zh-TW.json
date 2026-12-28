@@ -1,5 +1,6 @@
 {
   "Time tracking software that integrates into project management tools to track billable hours, set budgets, and monitor spending.": "Time tracking software that integrates into project management tools to track billable hours, set budgets, and monitor spending.",
+  "API Key": "API 密钥",
   "You can find your API key by going to **Settings -> API** in Everhour.": "You can find your API key by going to **Settings -> API** in Everhour.",
   "Create Task": "Create Task",
   "Start Timer": "Start Timer",
@@ -18,8 +19,8 @@
   "Body Type": "Body Type",
   "Body": "正文内容",
   "Response is Binary": "Response is Binary ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "將錯誤作為輸出返回",
+  "Timeout": "逾時",
   "Follow redirects": "Follow redirects",
   "The ID of the project to create the task in.": "The ID of the project to create the task in.",
   "The name of the task.": "The name of the task.",

@@ -1,5 +1,6 @@
 {
   "NoSQL document database for modern applications": "NoSQL document database for modern applications",
+  "Connection": "连接",
   "Connection String": "Connection String",
   "Username": "用户名",
   "Password": "Password",
@@ -53,5 +54,18 @@
   "Majority and Persist on Master": "Majority and Persist on Master",
   "Persist to Majority (Safest)": "Persist to Majority (Safest)",
   "Not Bounded (Fastest)": "Not Bounded (Fastest)",
-  "Request Plus (Consistent)": "Request Plus (Consistent)"
+  "Request Plus (Consistent)": "Request Plus (Consistent)",
+  "Vector Expression": "向量運算式",
+  "Target Vector": "目標向量",
+  "Similarity Metric": "相似度指標",
+  "Max Distance": "最大距離",
+  "Use Precise Distance": "使用精確距離",
+  "Field path returning a vector (e.g., data.embedding)": "傳回向量的欄位路徑（例如，data.embedding）",
+  "Array of numbers to compare against (e.g., [0.1, 0.2, ...])": "要比較的數字陣列（例如，[0.1, 0.2, ...]）",
+  "Maximum distance threshold": "最大距離閾值",
+  "Use VECTOR_DISTANCE instead of APPROX_VECTOR_DISTANCE (slower but more accurate)": "使用 VECTOR_DISTANCE 取代 APPROX_VECTOR_DISTANCE（較慢但更精確）",
+  "Cosine": "Cosine",
+  "Dot Product": "Dot Product",
+  "Euclidean (L2)": "歐幾里得（L2）",
+  "Squared Euclidean": "平方歐幾里得"
 }

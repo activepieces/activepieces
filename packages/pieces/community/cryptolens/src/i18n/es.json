@@ -1,5 +1,6 @@
 {
   "Cryptolens is a Software Licensing as a Service (SLaaS) platform that provides developers with tools to manage software licenses, protect against piracy, and analyze usage data.": "Cryptolens es una licencia de software como una plataforma de servicio (SLaaós, por sus siglas en inglés) que proporciona a los desarrolladores herramientas para administrar licencias de software, proteger contra la piratería y analizar los datos de uso.",
+  "Access Token": "Token de acceso",
   "Your Cryptolens access token. Get it from https://app.cryptolens.io/User/AccessToken": "Tu token de acceso de Cryptolens. Obtén el token de https://app.cryptolens.io/User/AccessToken",
   "Add Customer": "Añadir cliente",
   "Block Key": "Clave de bloque",
@@ -87,6 +88,11 @@
   "HEAD": "LIMPIO",
   "Request": "Solicitud",
   "Data to send": "Datos a enviar",
+  "Customer Secret": "Secreto de cliente",
+  "Customer Portal Link": "Enlace del portal de cliente",
+  "Result Code": "Código de resultado",
+  "Message": "Mensaje",
+  "License Keys": "Claves de licencia",
   "New API Event": "Nuevo evento API",
   "Trigger when a new API event is logged (activation, deactivation, key creation, etc.)": "Activar cuando se registra un nuevo evento API (activación, desactivación, creación de claves, etc.)",
   "Event States": "Estados del evento",
@@ -94,5 +100,14 @@
   "Filter events for a specific product (optional)": "Filtrar eventos para un producto específico (opcional)",
   "Filter events for a specific license key (requires Product ID)": "Filtrar eventos para una clave de licencia específica (requiere ID de Producto)",
   "Filter by event states (comma-separated numbers). E.g., 1010 for validation, 2010 for activation, 3010 for key creation, 6010 for deactivation": "Filtrar por estados del evento (números separados por comas). Ej., 1010 para validación, 2010 para activación, 3010 para creación de claves, 6010 para desactivación",
-  "Maximum number of events to fetch per poll (default 100, max 1000)": "Número máximo de eventos a buscar por encuesta (por defecto, 100, máx. 1000)"
+  "Maximum number of events to fetch per poll (default 100, max 1000)": "Número máximo de eventos a buscar por encuesta (por defecto, 100, máx. 1000)",
+  "Event ID": "Evento ID",
+  "Caller IP": "IP del llamador",
+  "Time (Unix Seconds)": "Tiempo (segundos Unix)",
+  "Event State": "Estado del evento",
+  "Machine Code": "Código de máquina",
+  "Friendly Name": "Nombre amigable",
+  "Floating Expires": "Vencimiento flotante",
+  "Data Object Int Value": "Valor entero del objeto de datos",
+  "Data Object ID": "ID del objeto de datos"
 }

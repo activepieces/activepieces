@@ -223,6 +223,7 @@ function stringList(value: unknown): string[] {
 }
 
 export const matrixClient = {
+  verifiedTls,
   request,
   normalizeHomeserver,
   isSameOrigin,
