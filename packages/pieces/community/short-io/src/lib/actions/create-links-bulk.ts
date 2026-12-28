@@ -39,7 +39,7 @@ function parseJson(text: string): unknown {
 export const createLinksBulkAction = createAction({
   auth: shortIoAuth,
   name: 'create_links_bulk',
-  displayName: 'Create Short Links (Bulk)',
+  displayName: 'Create Short Links in Bulk',
   description: 'Create up to 1,000 short links on one domain in a single request.',
   audience: 'both',
   classification: 'WRITE',
@@ -50,7 +50,7 @@ export const createLinksBulkAction = createAction({
   },
   outputSchema: shortIoSchemas.bulkCreate,
   props: {
-    domain: shortIoAiProps.domain(),
+    domain: { ...shortIoAiProps.domain(), placeholder: 'link.example.com' },
     links: Property.Json({
       displayName: 'Links',
       description:

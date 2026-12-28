@@ -7,8 +7,7 @@ export const registrationFolderAccepted = createTrigger({
   name: 'registrationFolderAccepted',
   classification: 'READ',
   displayName: 'Dossier de formation accepté',
-  description:
-    "Se déclenche lorsqu'un dossier de formation passe à l'état accepté",
+  description: 'Se déclenche quand un dossier de formation est accepté.',
   aiMetadata: {
     description:
       "Fires when a Wedof training registration folder (dossier de formation) transitions to the 'accepted' (accepté) state, meaning the enrollment has been approved. Emits the full folder record.",

@@ -22,29 +22,34 @@ export const upsertRowsAction = createAction({
 		tableIdOrName: codaProps.tableIdOrName(),
 		keyColumns: Property.Array({
 			displayName: 'Key Columns',
-			description: 'Column names or IDs that identify a row, for example Email.',
+			description: 'Column names or IDs to match rows on, for example Email.',
 			required: true,
 		}),
 		rows: Property.Json({
 			displayName: 'Rows',
-			description: 'A list of rows, each an object of column name or ID → value, including every key column. Example: [{"Email": "ada@example.com", "Amount": 5}]',
+			description: 'A JSON list of rows, each including a value for every key column.',
 			required: true,
 			defaultValue: [{ Name: 'Example' }],
 		}),
 		disableParsing: Property.Checkbox({
 			displayName: 'Store Values Exactly as Given',
-			description: 'When on, Coda does not convert text like "5" or "2026-01-31" into numbers or dates.',
+			description: 'When on, text like "5" or "2026-01-31" stays text.',
 			required: false,
+			advanced: true,
 			defaultValue: false,
 		}),
 		waitForCompletion: codaProps.waitForCompletion(),
 	},
+	propertyGroups: [
+		{ key: 'table', display: 'section', label: 'Doc and table', icon: 'file', props: ['docId', 'tableIdOrName'] },
+		{ key: 'data', display: 'section', label: 'Data', icon: 'code', props: ['keyColumns', 'rows'] },
+	],
 	outputSchema: upsertRowsActionOutputSchema,
 	async run(context) {
 		const { docId, tableIdOrName, keyColumns, rows, disableParsing, waitForCompletion } = context.propsValue;
 		const keys = rowInput.toStringList({ value: keyColumns, label: 'Key Columns' });
 		if (keys.length === 0) {
-			throw new Error('Give at least one key column. Use Add Rows if you only want to insert.');
+			throw new Error('Give at least one key column. Use Create Rows if you only want to insert.');
 		}
 		const rowList = rowInput.toRows({ value: rows, label: 'Rows' });
 		rowList.forEach((row, index) => {

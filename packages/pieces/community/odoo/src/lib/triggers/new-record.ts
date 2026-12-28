@@ -1,4 +1,4 @@
-import { createTrigger, Property, TriggerStrategy } from '@activepieces/pieces-framework';
+import { createTrigger, MarkdownVariant, Property, TriggerStrategy } from '@activepieces/pieces-framework';
 import { odooAuth } from '../auth';
 import { OdooClient } from '../common/client';
 import { odooPolling, PollSource } from '../common/polling';
@@ -6,7 +6,7 @@ import { odooProps } from '../common/props';
 import { odooDomain, odooInput } from '../common/values';
 
 function sourceOf(propsValue: { model: string; domain?: unknown; fields?: unknown[] }): PollSource {
-  const domain = odooDomain.parseDomain({ value: propsValue.domain, label: 'Filter domain' });
+  const domain = odooDomain.parseDomain({ value: propsValue.domain, label: 'Filter' });
   return {
     model: odooInput.toModelName(propsValue.model),
     dateField: 'create_date',
@@ -20,7 +20,7 @@ export const newRecordTrigger = createTrigger({
   auth: odooAuth,
   name: 'new_record',
   displayName: 'New Record',
-  description: 'Triggers when a new record is created in any Odoo model (contacts, orders, invoices, tasks...).',
+  description: 'Triggers when a record is created in the chosen Odoo model.',
   classification: 'READ',
   aiMetadata: {
     description:
@@ -29,15 +29,19 @@ export const newRecordTrigger = createTrigger({
   type: TriggerStrategy.POLLING,
   props: {
     model: odooProps.modelDropdown(),
+    filter_help: Property.MarkDown({
+      value:
+        'Example filter: `[["is_company", "=", true]]`. Archived records are included unless the filter mentions `active`.',
+      variant: MarkdownVariant.INFO,
+    }),
     domain: Property.Json({
-      displayName: 'Filter domain',
-      description:
-        'Optional. Only fire for records that match this Odoo domain, for example [["is_company", "=", true]]. Leave empty for every new record. Archived records are included unless the domain mentions active.',
+      displayName: 'Filter',
+      description: 'Odoo domain the record must match. Empty: every new record.',
       required: false,
     }),
     fields: Property.Array({
       displayName: 'Fields',
-      description: 'Optional. Field names to return, for example name, email. Leave empty for all fields except files and images.',
+      description: 'Field names to return. Empty: all except files and images.',
       required: false,
     }),
   },

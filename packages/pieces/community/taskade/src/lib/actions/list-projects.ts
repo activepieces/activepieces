@@ -19,16 +19,20 @@ export const listProjectsAction = createAction({
 			'Lists all projects in one Taskade workspace or folder (a workspace ID lists its home folder), with ID, name, archived state and link. Optionally keeps only names containing some text (case-insensitive) and can hide archived projects. Use to find a project ID by name. Read-only and idempotent.',
 		idempotent: true,
 	},
+	propertyGroups: [
+		{ key: 'destination', display: 'section', label: 'Destination', icon: 'inbox', props: ['folderId'] },
+		{ key: 'filter', display: 'section', label: 'Filter', icon: 'filter', props: ['nameContains', 'includeCompleted'] },
+	],
 	props: {
 		folderId: taskadeAiProps.folderId(),
 		nameContains: Property.ShortText({
 			displayName: 'Name Contains',
-			description: 'Only return projects whose name contains this text (case-insensitive).',
+			description: 'Only projects whose name contains this text. Case does not matter.',
 			required: false,
 		}),
 		includeCompleted: Property.Checkbox({
 			displayName: 'Include Archived Projects',
-			description: 'Include completed (archived) projects.',
+			description: 'Taskade archives a project when it is completed.',
 			required: false,
 			defaultValue: true,
 		}),

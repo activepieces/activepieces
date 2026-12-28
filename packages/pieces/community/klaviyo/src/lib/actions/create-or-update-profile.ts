@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { klaviyoAuth } from '../common/auth';
 import { isRecord, klaviyoApi } from '../common/client';
@@ -39,46 +39,177 @@ export const createOrUpdateProfile = createAction({
   },
   outputSchema: klaviyoOutputSchemas.upsertProfile,
   props: {
+    upsert_info: Property.MarkDown({
+      value: 'Updates the profile that matches the Profile ID, Email, Phone Number or External ID, or creates one. Empty fields keep their current value.',
+      variant: MarkdownVariant.INFO,
+    }),
     profile_id: Property.ShortText({
       displayName: 'Profile ID',
-      description: 'Optional. The Klaviyo profile ID to update. Find it with Find Profile by Email/Phone or List Profiles.',
+      description: 'The profile to update. Find it with Find Profile by Email/Phone.',
       required: false,
     }),
-    email: Property.ShortText({ displayName: 'Email', description: 'Email address.', required: false }),
-    phone_number: Property.ShortText({ displayName: 'Phone Number', description: 'Phone number in E.164 format (e.g. +15005550006).', required: false }),
-    external_id: Property.ShortText({ displayName: 'External ID', description: 'Your own identifier for this person.', required: false }),
-    first_name: Property.ShortText({ displayName: 'First Name', required: false }),
-    last_name: Property.ShortText({ displayName: 'Last Name', required: false }),
-    organization: Property.ShortText({ displayName: 'Organization', description: 'Company name.', required: false }),
-    locale: Property.ShortText({ displayName: 'Locale', description: 'Language tag (e.g. en-US).', required: false }),
-    title: Property.ShortText({ displayName: 'Job Title', required: false }),
-    image: Property.ShortText({ displayName: 'Image URL', required: false }),
-    address1: Property.ShortText({ displayName: 'Address 1', required: false }),
-    address2: Property.ShortText({ displayName: 'Address 2', required: false }),
-    city: Property.ShortText({ displayName: 'City', required: false }),
-    country: Property.ShortText({ displayName: 'Country', required: false }),
-    region: Property.ShortText({ displayName: 'Region/State', required: false }),
-    zip: Property.ShortText({ displayName: 'Zip Code', required: false }),
-    timezone: Property.ShortText({ displayName: 'Timezone', description: 'IANA timezone (e.g. America/New_York).', required: false }),
-    ip: Property.ShortText({ displayName: 'IP Address', required: false }),
-    latitude: Property.Number({ displayName: 'Latitude', required: false }),
-    longitude: Property.Number({ displayName: 'Longitude', required: false }),
+    email: Property.ShortText({
+      displayName: 'Email',
+      placeholder: 'jane@example.com',
+      required: false,
+      width: 'half',
+    }),
+    phone_number: Property.ShortText({
+      displayName: 'Phone Number',
+      description: 'E.164 format, with country code.',
+      placeholder: '+15005550006',
+      required: false,
+      width: 'half',
+    }),
+    external_id: Property.ShortText({
+      displayName: 'External ID',
+      description: 'Your own ID for this person, from another system.',
+      required: false,
+    }),
+    first_name: Property.ShortText({
+      displayName: 'First Name',
+      placeholder: 'Jane',
+      required: false,
+      width: 'half',
+    }),
+    last_name: Property.ShortText({
+      displayName: 'Last Name',
+      placeholder: 'Doe',
+      required: false,
+      width: 'half',
+    }),
+    organization: Property.ShortText({
+      displayName: 'Organization',
+      placeholder: 'Acme Inc.',
+      required: false,
+      width: 'half',
+    }),
+    title: Property.ShortText({
+      displayName: 'Job Title',
+      placeholder: 'Marketing Manager',
+      required: false,
+      width: 'half',
+    }),
+    locale: Property.ShortText({
+      displayName: 'Locale',
+      description: 'Language tag (IETF BCP 47).',
+      placeholder: 'en-US',
+      required: false,
+    }),
+    image: Property.ShortText({
+      displayName: 'Image URL',
+      placeholder: 'https://example.com/jane.jpg',
+      required: false,
+    }),
     custom_properties: Property.Object({
       displayName: 'Custom Properties',
-      description: 'Key-value pairs merged into the profile properties. Keys you leave out keep their values.',
+      description: 'Merged into the profile; keys you leave out keep their values.',
       required: false,
+    }),
+    address1: Property.ShortText({
+      displayName: 'Address 1',
+      placeholder: '123 Main St',
+      required: false,
+    }),
+    address2: Property.ShortText({
+      displayName: 'Address 2',
+      placeholder: 'Suite 400',
+      required: false,
+    }),
+    city: Property.ShortText({
+      displayName: 'City',
+      placeholder: 'New York',
+      required: false,
+      width: 'half',
+    }),
+    region: Property.ShortText({
+      displayName: 'Region/State',
+      placeholder: 'NY',
+      required: false,
+      width: 'half',
+    }),
+    zip: Property.ShortText({
+      displayName: 'Zip Code',
+      placeholder: '10001',
+      required: false,
+      width: 'half',
+    }),
+    country: Property.ShortText({
+      displayName: 'Country',
+      description: '2-letter ISO country code.',
+      placeholder: 'US',
+      required: false,
+      width: 'half',
+    }),
+    timezone: Property.ShortText({
+      displayName: 'Timezone',
+      description: 'IANA timezone name.',
+      placeholder: 'America/New_York',
+      required: false,
+      width: 'half',
+    }),
+    ip: Property.ShortText({
+      displayName: 'IP Address',
+      placeholder: '192.0.2.1',
+      required: false,
+      width: 'half',
+    }),
+    latitude: Property.Number({
+      displayName: 'Latitude',
+      description: 'Decimal degrees.',
+      required: false,
+      width: 'half',
+    }),
+    longitude: Property.Number({
+      displayName: 'Longitude',
+      description: 'Decimal degrees.',
+      required: false,
+      width: 'half',
     }),
     clear_fields: Property.StaticMultiSelectDropdown({
       displayName: 'Fields to Clear',
-      description: 'Fields to erase on the profile. Empty fields above keep their value.',
+      description: 'Fields to erase. Leave them empty above.',
       required: false,
-      options: { options: CLEARABLE_FIELDS },
+      options: {
+        options: CLEARABLE_FIELDS,
+      },
     }),
     include_subscriptions: klaviyoInputs.yesNoProp({
       displayName: 'Include Subscriptions',
-      description: 'Yes returns the profile consent status in the output. Leave empty for no.',
+      description: 'Yes adds subscription status to the step output.',
+      advanced: true,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'identify',
+      display: 'section',
+      label: 'Identifiers',
+      icon: 'user',
+      props: ['upsert_info', 'profile_id', 'email', 'phone_number', 'external_id'],
+    },
+    {
+      key: 'details',
+      display: 'section',
+      label: 'Details',
+      icon: 'type',
+      props: ['first_name', 'last_name', 'organization', 'title', 'locale', 'image', 'custom_properties'],
+    },
+    {
+      key: 'address',
+      display: 'section',
+      label: 'Address',
+      icon: 'location',
+      props: ['address1', 'address2', 'city', 'region', 'zip', 'country', 'timezone', 'ip', 'latitude', 'longitude'],
+    },
+    {
+      key: 'erase',
+      display: 'section',
+      label: 'Erase Fields',
+      icon: 'trash',
+      props: ['clear_fields'],
+    },
+  ],
   async run({ auth, propsValue }) {
     const profileId = klaviyoInputs.optionalText(propsValue.profile_id);
     const attributes = klaviyoInputs.profileAttributes(propsValue);

@@ -189,3 +189,23 @@ describe('oauth2Util.buildAuthorizationUrl', () => {
         expect(url.searchParams.has('scope')).toBe(false)
     })
 })
+
+describe('oauth2Util.removeRefreshTokenAndClientSecret', () => {
+    it('redacts the bot and the user refresh token and keeps the access tokens', () => {
+        const connection = {
+            value: {
+                type: 'CLOUD_OAUTH2',
+                access_token: 'bot',
+                refresh_token: 'bot-refresh',
+                data: { team: { id: 'T1' }, authed_user: { access_token: 'user', refresh_token: 'user-refresh' } },
+            },
+        } as never
+
+        expect(util.removeRefreshTokenAndClientSecret(connection).value).toEqual({
+            type: 'CLOUD_OAUTH2',
+            access_token: 'bot',
+            refresh_token: '(REDACTED)',
+            data: { team: { id: 'T1' }, authed_user: { access_token: 'user', refresh_token: '(REDACTED)' } },
+        })
+    })
+})

@@ -9,7 +9,7 @@ export const createGroup = createAction({
   name: 'create_group',
   classification: 'WRITE',
   displayName: 'Create Group',
-  description: 'Create a group (team) in an organization.',
+  description: 'Create a group of users in an organization.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -17,16 +17,18 @@ export const createGroup = createAction({
     idempotent: false,
   },
   props: {
-    organization_id: togglCommon.organization_id,
     workspace_id: togglCommon.workspace_id,
+    organization_id: togglCommon.organization_id,
     name: Property.ShortText({
       displayName: 'Group Name',
+      placeholder: 'Design Team',
       required: true,
     }),
     user_ids: Property.ShortText({
       displayName: 'Member Organization User IDs',
       description:
-        'Comma-separated IDs from List Organization Users.',
+        'Comma-separated id values (not user_id) from List Organization Users.',
+      placeholder: '101, 102',
       required: false,
     }),
     emoji: Property.ShortText({
@@ -36,6 +38,22 @@ export const createGroup = createAction({
       defaultValue: '👥',
     }),
   },
+  propertyGroups: [
+    {
+      key: 'org',
+      display: 'section',
+      label: 'Organization',
+      icon: 'users',
+      props: ['workspace_id', 'organization_id'],
+    },
+    {
+      key: 'group',
+      display: 'section',
+      label: 'Group',
+      icon: 'users',
+      props: ['name', 'user_ids', 'emoji'],
+    },
+  ],
   outputSchema: togglOutputSchemas.group,
   async run(context) {
     const auth = context.auth;

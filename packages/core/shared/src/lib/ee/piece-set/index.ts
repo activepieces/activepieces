@@ -64,6 +64,7 @@ export type ComponentSelection = z.infer<typeof ComponentSelection>
 export const CreatePieceSetRequestBody = z.object({
     name: z.string().min(1, { message: formErrors.required }),
     key: z.string().optional(),
+    pieces: PieceSelection.optional(),
 })
 export type CreatePieceSetRequestBody = z.infer<typeof CreatePieceSetRequestBody>
 

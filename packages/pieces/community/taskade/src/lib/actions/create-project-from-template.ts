@@ -19,6 +19,10 @@ export const createProjectFromTemplateAction = createAction({
 			'Creates a new Taskade project in a workspace or folder from a project template (get template IDs from List Project Templates). Returns the new project ID and link. Not idempotent: each call creates another project.',
 		idempotent: false,
 	},
+	propertyGroups: [
+		{ key: 'destination', display: 'section', label: 'Destination', icon: 'inbox', props: ['folderId'] },
+		{ key: 'template', display: 'section', label: 'Start From', icon: 'file', props: ['templateId'] },
+	],
 	props: {
 		folderId: taskadeAiProps.folderId({ description: 'Where to create the project. A workspace ID works for its home folder.' }),
 		templateId: Property.ShortText({

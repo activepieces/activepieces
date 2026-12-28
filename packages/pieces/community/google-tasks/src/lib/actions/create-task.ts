@@ -59,16 +59,16 @@ export const googleTasksCreateTaskAction = createAction({
 
     // parent / previous are QUERY params on tasks.insert, NOT body fields.
     const queryParams: Record<string, string> = {};
-    if (parent_task_id) {
-      queryParams['parent'] = parent_task_id;
+    if (parent_task_id?.trim()) {
+      queryParams['parent'] = parent_task_id.trim();
     }
-    if (previous_task_id) {
-      queryParams['previous'] = previous_task_id;
+    if (previous_task_id?.trim()) {
+      queryParams['previous'] = previous_task_id.trim();
     }
 
     const request: HttpRequest = {
       method: HttpMethod.POST,
-      url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${tasks_list}/tasks`,
+      url: `${googleTasksCommon.baseUrl}/tasks/v1/lists/${encodeURIComponent(String(tasks_list).trim())}/tasks`,
       authentication: {
         type: AuthenticationType.BEARER_TOKEN,
         token: authProp.access_token,

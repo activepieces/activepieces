@@ -215,6 +215,7 @@ const TestTriggerSection = React.memo(
           <>
             {showSampleDataViewer && (
               <TestSampleDataViewer
+                stepName={currentStep.name}
                 onRetest={fireTest}
                 isTrigger
                 hideCancel={true}

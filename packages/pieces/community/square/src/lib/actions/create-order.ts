@@ -20,11 +20,14 @@ export const createOrderAction = createAction({
   },
   props: {
     location_id: squareProps.location({ required: false }),
-    customer_id: squareProps.customer({ required: false, description: 'Optional. Type part of a name or email to search.' }),
+    customer_id: squareProps.customer({ required: false }),
     line_items: squareProps.lineItems(),
     reference_id: Property.ShortText({ displayName: 'Reference ID', description: 'Your own ID for this order, for example from your web shop.', required: false }),
     idempotency_key: squareProps.idempotencyKey(),
   },
+  propertyGroups: [
+    { key: 'order', display: 'section', label: 'Order', icon: 'location', props: ['location_id', 'customer_id', 'reference_id'] },
+  ],
   outputSchema: squareOutputSchemas.order,
   async run(context) {
     const p = context.propsValue;

@@ -40,6 +40,10 @@ export const newItemTriggerOutputSchema: OutputSchema = {
       label: 'GUID',
     },
     {
+      key: 'categories',
+      label: 'Categories',
+    },
+    {
       key: 'enclosures',
       label: 'Enclosures',
       labelKey: 'url',
@@ -58,7 +62,7 @@ export const newItemTriggerOutputSchema: OutputSchema = {
       ],
     },
     {
-      key: 'feed',
+      key: 'meta',
       label: 'Feed',
       value: 'meta',
       children: [
@@ -116,6 +120,11 @@ export const newItemListTriggerOutputSchema: OutputSchema = {
       label: 'Author',
     },
     {
+      key: 'pubDate',
+      label: 'Published Date',
+      format: 'datetime',
+    },
+    {
       key: 'date',
       label: 'Date',
       format: 'datetime',
@@ -138,6 +147,10 @@ export const newItemListTriggerOutputSchema: OutputSchema = {
     {
       key: 'guid',
       label: 'GUID',
+    },
+    {
+      key: 'categories',
+      label: 'Categories',
     },
     {
       key: 'enclosures',
@@ -255,6 +268,7 @@ export const rssReadFeedOutputSchema: OutputSchema = {
         { key: 'description', label: 'Description' },
         { key: 'site_url', label: 'Site URL', format: 'url' },
         { key: 'feed_url', label: 'Feed URL', format: 'url' },
+        { key: 'self_url', label: 'Declared Feed URL', format: 'url' },
         { key: 'language', label: 'Language' },
         { key: 'author', label: 'Author' },
         { key: 'updated_at', label: 'Updated At', format: 'datetime' },

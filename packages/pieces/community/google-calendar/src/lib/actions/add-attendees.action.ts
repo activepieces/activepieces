@@ -10,7 +10,7 @@ export const addAttendeesToEventAction = createAction({
   displayName: 'Add Attendees to Event',
   description: 'Adds guests to an existing event.',
   audience: 'both',
-  aiMetadata: { description: 'Adds one or more guests (by email) to an existing Google Calendar event, identified by calendar and event ID, preserving the current attendee list. Use to invite people to an event that already exists rather than recreating it. Not idempotent: re-running appends the same emails again, producing duplicate attendee entries.', idempotent: false },
+  aiMetadata: { description: 'Adds one or more guests (by email) to an existing Google Calendar event, identified by calendar and event ID, preserving the current attendee list. Use to invite people to an event that already exists rather than recreating it. Sends the invitation email to all guests unless Send Notifications says otherwise. Not idempotent: re-running appends the same emails again, producing duplicate attendee entries.', idempotent: false },
   propertyGroups: [
     {
       key: 'event',
@@ -24,7 +24,7 @@ export const addAttendeesToEventAction = createAction({
       display: 'section',
       label: 'Guests',
       icon: 'users',
-      props: ['attendees'],
+      props: ['attendees', 'send_notifications'],
     },
   ],
   props: {
@@ -39,17 +39,28 @@ export const addAttendeesToEventAction = createAction({
       description: 'One guest email per item.',
       required: true,
     }),
+    send_notifications: Property.StaticDropdown({
+      displayName: 'Send Notifications',
+      description: 'Who gets an email invitation for the added guests. Leave as All guests so people outside Google Calendar hear about the meeting.',
+      defaultValue: 'all',
+      options: {
+        options: [
+          { label: 'All guests', value: 'all' },
+          { label: 'External guests only', value: 'externalOnly' },
+          { label: 'No one', value: 'none' },
+        ],
+      },
+      required: false,
+    }),
   },
   outputSchema: eventOutputSchema,
   async run(context) {
-    const { calendar_id, eventId } = context.propsValue;
-    const attendeesInput = context.propsValue.attendees as string[];
+    const { calendar_id, eventId, send_notifications } = context.propsValue;
+    const attendeesInput = (context.propsValue.attendees ?? []).filter((email): email is string => typeof email === 'string' && email.trim().length > 0).map((email) => email.trim());
 
     const authClient = await createGoogleClient(context.auth);
     const calendar = googleCalendar({ version: 'v3', auth: authClient });
 
-    // Note that each patch request consumes three quota units;
-    // prefer using a get followed by an update
     const currentEvent = await calendar.events.get({
       calendarId: calendar_id,
       eventId: eventId,
@@ -63,6 +74,7 @@ export const addAttendeesToEventAction = createAction({
     const response = await calendar.events.update({
       calendarId: calendar_id!,
       eventId,
+      sendUpdates: send_notifications ?? 'all',
       requestBody: {
         ...currentEvent.data,
         attendees: attendeeFormattedList,

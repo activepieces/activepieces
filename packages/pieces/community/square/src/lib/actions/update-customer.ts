@@ -1,4 +1,4 @@
-import { createAction } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { squareAuth } from '../auth';
 import { squareInputs } from '../common/inputs';
 import { squareOps } from '../common/operations';
@@ -18,9 +18,16 @@ export const updateCustomerAction = createAction({
   },
   props: {
     customer_id: squareProps.customer({ required: true }),
-    ...squareProps.customerFields({ forUpdate: true }),
+    keep_info: Property.MarkDown({ value: 'Empty fields keep their current value.', variant: MarkdownVariant.INFO }),
+    ...squareProps.customerFields({ keepHint: false }),
     clear_fields: squareProps.clearCustomerFields(),
   },
+  propertyGroups: [
+    { key: 'customer', display: 'section', label: 'Customer to Update', icon: 'user', props: ['customer_id', 'keep_info'] },
+    { key: 'name', display: 'section', label: 'Name', icon: 'user', props: ['given_name', 'family_name', 'company_name', 'nickname'] },
+    { key: 'contact', display: 'section', label: 'Contact', icon: 'inbox', props: ['email_address', 'phone_number', 'birthday', 'reference_id', 'note'] },
+    { key: 'address', display: 'section', label: 'Address', icon: 'location', props: ['address_line_1', 'address_line_2', 'city', 'state', 'postal_code', 'country'] },
+  ],
   outputSchema: squareOutputSchemas.customer,
   async run(context) {
     const customerId = squareInputs.requireId({ value: context.propsValue.customer_id, label: 'Customer' });

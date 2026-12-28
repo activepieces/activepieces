@@ -1,6 +1,7 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import { codaAuth } from '../auth';
 import { codaClient } from '../common/types';
+import { codaProps } from '../common/ai-props';
 import { docIdDropdown, tableIdDropdown, tableRowsDynamicProps } from '../common/props';
 import { isNil } from '@activepieces/pieces-framework';
 import { updateRowActionOutputSchema } from '../output-schemas';
@@ -16,12 +17,17 @@ export const updateRowAction = createAction({
 	props: {
 		docId: docIdDropdown,
 		tableId: tableIdDropdown,
-		rowIdOrName: Property.ShortText({
-			displayName: 'Row ID or Name',
-			required: true,
+		rowIdOrName: codaProps.rowIdOrName(),
+		info: Property.MarkDown({
+			value: 'Fields left empty keep their current value.',
+			variant: MarkdownVariant.INFO,
 		}),
 		rowData: tableRowsDynamicProps,
 	},
+	propertyGroups: [
+		{ key: 'row', display: 'section', label: 'Row to update', icon: 'file', props: ['docId', 'tableId', 'rowIdOrName'] },
+		{ key: 'changes', display: 'section', label: 'Changes', icon: 'text', props: ['info', 'rowData'] },
+	],
 	outputSchema: updateRowActionOutputSchema,
 	async run(context) {
 		const { docId, tableId, rowIdOrName, rowData } = context.propsValue;

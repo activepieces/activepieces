@@ -23,7 +23,7 @@ export const sender = createPiece({
   auth: senderAuth,
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/sender.png',
-  authors: ['Ani-4x','sanket-a11y'],
+  authors: ['Ani-4x', 'sanket-a11y', 'Talaljaber'],
   categories: [PieceCategory.MARKETING],
   actions: [
     addUpdateSubscriberAction,
@@ -37,6 +37,12 @@ export const sender = createPiece({
     createCustomApiCallAction({
       auth: senderAuth,
       baseUrl: () => senderClient.baseUrl(),
+      props: {
+        url: {
+          description: `Full URL, or a path relative to ${senderClient.baseUrl()}`,
+          placeholder: '/subscribers',
+        },
+      },
       authMapping: async (auth) => ({
         Authorization: `Bearer ${auth.secret_text}`,
       }),
