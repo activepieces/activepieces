@@ -1,9 +1,14 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  MarkdownVariant,
+  Property,
+} from '@activepieces/pieces-framework';
 import { z } from 'zod';
 import { AttachmentMetaSchema } from '../common/types';
 import {
   tableDropdown,
   recordDropdown,
+  recordSysIdProp,
   createServiceNowClient,
   servicenowAuth,
 } from '../common/props';
@@ -37,19 +42,15 @@ export const attachFileToRecordAction = createAction({
   props: {
     table: tableDropdown,
     record: recordDropdown,
-    manual_sys_id: Property.ShortText({
-      displayName: 'Or Enter Sys ID Manually',
-      description: 'Enter the sys_id directly if not found in dropdown',
-      required: false,
-    }),
+    manual_sys_id: recordSysIdProp,
     file_name: Property.ShortText({
       displayName: 'File Name',
-      description: 'Name for the attachment',
+      description: 'Shown on the record, with its extension.',
+      placeholder: 'report.pdf',
       required: true,
     }),
     content_type: Property.StaticDropdown({
       displayName: 'Content Type',
-      description: 'File content type',
       required: true,
       options: {
         disabled: false,
@@ -95,22 +96,51 @@ export const attachFileToRecordAction = createAction({
         ],
       },
     }),
+    source_note: Property.MarkDown({
+      value: 'Fill in File Base64 or File Path. If you fill in both, the path is used.',
+      variant: MarkdownVariant.INFO,
+    }),
     fileBase64: Property.LongText({
       displayName: 'File Base64',
-      description: 'Base64 encoded file content (use this OR file path)',
+      description: "The file's content as Base64 text.",
       required: false,
     }),
     filePath: Property.ShortText({
       displayName: 'File Path',
-      description: 'Path to file on local system (use this OR base64)',
+      description:
+        'A path on the server that runs this flow, not on your computer.',
+      placeholder: '/tmp/report.pdf',
       required: false,
     }),
     encryption_context: Property.ShortText({
       displayName: 'Encryption Context',
-      description: 'Encryption context sys_id to restrict file access',
+      description: 'Sys ID of the context that limits who can open the file.',
       required: false,
+      advanced: true,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'target',
+      display: 'section',
+      label: 'Record',
+      icon: 'file',
+      props: ['table', 'record', 'manual_sys_id'],
+    },
+    {
+      key: 'file',
+      display: 'section',
+      label: 'File',
+      icon: 'paperclip',
+      props: [
+        'file_name',
+        'content_type',
+        'source_note',
+        'fileBase64',
+        'filePath',
+      ],
+    },
+  ],
   async run(context) {
     const {
       table,

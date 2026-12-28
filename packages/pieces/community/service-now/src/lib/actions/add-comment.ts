@@ -6,6 +6,7 @@ import {
   createServiceNowClient,
   servicenowAuth,
   resolveSysId,
+  recordSysIdProp,
 } from '../common/props';
 import { JOURNAL_ELEMENT } from '../common/journal';
 
@@ -25,30 +26,52 @@ export const addCommentAction = createAction({
   props: {
     table: tableDropdown,
     record: recordDropdown,
-    manual_sys_id: Property.ShortText({
-      displayName: 'Or Enter Sys ID Manually',
-      description: 'Enter the sys_id directly if not found in dropdown',
-      required: false,
-    }),
+    manual_sys_id: recordSysIdProp,
     comment_type: Property.StaticDropdown({
-      displayName: 'Type',
-      description: 'Customer-visible comment or internal work note',
+      displayName: 'Entry Type',
       required: true,
       defaultValue: JOURNAL_ELEMENT.COMMENTS,
+      display: 'cards',
       options: {
         disabled: false,
         options: [
-          { label: 'Customer-visible Comment', value: JOURNAL_ELEMENT.COMMENTS },
-          { label: 'Internal Work Note', value: JOURNAL_ELEMENT.WORK_NOTES },
+          {
+            label: 'Comment',
+            value: JOURNAL_ELEMENT.COMMENTS,
+            description: 'Customer sees',
+            icon: 'users',
+          },
+          {
+            label: 'Work Note',
+            value: JOURNAL_ELEMENT.WORK_NOTES,
+            description: 'Internal only',
+            icon: 'text',
+          },
         ],
       },
     }),
     comment: Property.LongText({
-      displayName: 'Comment',
-      description: 'The text to append to the record',
+      displayName: 'Text',
+      description: "Added to the record's activity log.",
       required: true,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'target',
+      display: 'section',
+      label: 'Record',
+      icon: 'file',
+      props: ['table', 'record', 'manual_sys_id'],
+    },
+    {
+      key: 'entry',
+      display: 'section',
+      label: 'Entry',
+      icon: 'text',
+      props: ['comment_type', 'comment'],
+    },
+  ],
   async run(context) {
     const { table, record, manual_sys_id, comment_type, comment } =
       context.propsValue;
