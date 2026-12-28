@@ -59,7 +59,7 @@ export const domain = Property.Dropdown({
 
 export const bitlinkDropdown = Property.Dropdown({
   displayName: 'Bitlink',
-  description: "Pick one of the group's 1,000 most recent Bitlinks, or enter a Bitlink ID such as bit.ly/abc123.",
+  description: 'Pick a recent Bitlink, or enter an ID such as bit.ly/abc123.',
   required: true,
   refreshers: ['group_guid'],
   auth: bitlyAuth,

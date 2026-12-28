@@ -1,4 +1,4 @@
-import { createTrigger, TriggerStrategy, Property } from '@activepieces/pieces-framework';
+import { createTrigger, isNil, Property, Store, TriggerStrategy } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { bitlyAuth } from '../common/auth';
 import { bitlyApiCall, BitlyAuthProps, requireGuid } from '../common/client';
@@ -76,23 +76,20 @@ export const newBitlinkCreatedTrigger = createTrigger({
   ],
 
   async onEnable(context) {
-    if (context.isRepublish && (await context.store.get<PollState>(STATE_KEY))) {
+    if (context.isRepublish && (await hasSavedState({ store: context.store }))) {
       return;
     }
     const guid = requireGuid({ value: context.propsValue.group_guid, label: 'Group' });
-    const response = await bitlyApiCall<{ links?: BitlyLink[] }>({
-      auth: context.auth.props,
-      method: HttpMethod.GET,
-      resourceUri: `/groups/${guid}/bitlinks`,
-      query: { size: PAGE_SIZE, archived: 'both' },
-      operation: 'list Bitlinks',
-    });
-    await context.store.put<PollState>(STATE_KEY, nextState({ previous: undefined, links: response.links ?? [] }));
+    const links = await fetchBaseline({ auth: context.auth.props, guid });
+    await context.store.put<PollState>(STATE_KEY, nextState({ previous: undefined, links }));
   },
 
   async onDisable(context) {
+    if (context.isRepublish) {
+      return;
+    }
     await context.store.delete(STATE_KEY);
-    await context.store.delete(LEGACY_STATE_KEY);
+    await deleteOldStates({ store: context.store });
   },
 
   async run(context) {
@@ -101,14 +98,10 @@ export const newBitlinkCreatedTrigger = createTrigger({
     const state = await context.store.get<PollState>(STATE_KEY);
     const { fresh, newState } = state
       ? await pollSinceCheckpoint({ auth: context.auth.props, guid, state })
-      : await pollLegacy({
-          auth: context.auth.props,
-          guid,
-          legacyIds: (await context.store.get<string[]>(LEGACY_STATE_KEY)) ?? undefined,
-        });
+      : await pollFromOldState({ auth: context.auth.props, guid, oldState: await readOldState({ store: context.store }) });
     await context.store.put<PollState>(STATE_KEY, newState);
     if (!state) {
-      await context.store.delete(LEGACY_STATE_KEY);
+      await deleteOldStates({ store: context.store });
     }
     const detectedAt = new Date().toISOString();
     return filterLinks({ links: fresh, titleFilter, tagFilter, includeArchived: includeArchived === true })
@@ -178,28 +171,75 @@ async function pollSinceCheckpoint({
   return { fresh, newState: nextState({ previous: state, links }) };
 }
 
-async function pollLegacy({
+async function pollFromOldState({
   auth,
   guid,
-  legacyIds,
+  oldState,
 }: {
   auth: BitlyAuthProps;
   guid: string;
-  legacyIds: string[] | undefined;
+  oldState: OldState | undefined;
 }): Promise<{ fresh: BitlyLink[]; newState: PollState }> {
-  const response = await bitlyApiCall<{ links?: BitlyLink[] }>({
-    auth,
-    method: HttpMethod.GET,
-    resourceUri: `/groups/${guid}/bitlinks`,
-    query: { size: PAGE_SIZE, archived: 'both' },
-    operation: 'list Bitlinks',
-  });
-  const links = response.links ?? [];
-  const known = new Set(legacyIds ?? links.map((link) => link.id));
-  return {
-    fresh: links.filter((link) => !known.has(link.id)),
-    newState: nextState({ previous: undefined, links }),
-  };
+  if (oldState === undefined) {
+    const links = await fetchBaseline({ auth, guid });
+    return { fresh: [], newState: nextState({ previous: undefined, links }) };
+  }
+  const known = new Set(oldState.ids);
+  const links =
+    oldState.createdAtSeconds === undefined
+      ? await fetchBackToKnown({ auth, guid, known })
+      : await fetchAllSince({ auth, guid, createdAfter: Math.max(0, oldState.createdAtSeconds - OVERLAP_SECONDS) });
+  const seenBefore = links.filter((link) => known.has(link.id));
+  const boundary = oldState.createdAtSeconds ?? newestCreatedSeconds(seenBefore);
+  const wasFullPage = seenBefore.length === 0 && oldState.ids.length >= OLD_PAGE_SIZE && oldState.createdAtSeconds === undefined;
+  const fresh = wasFullPage ? [] : links.filter((link) => !known.has(link.id) && createdSeconds(link) >= boundary);
+  return { fresh, newState: nextState({ previous: undefined, links }) };
+}
+
+async function fetchBackToKnown({ auth, guid, known }: { auth: BitlyAuthProps; guid: string; known: Set<string> }): Promise<BitlyLink[]> {
+  const pages: BitlyLink[][] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const { links, nextCursor } = await fetchPage({ auth, guid, cursor });
+    pages.push(links);
+    const collected = pages.flat();
+    const newestKnown = newestCreatedSeconds(collected.filter((link) => known.has(link.id)));
+    const windowStart = Math.min(newestKnown, newestCreatedSeconds(collected) - OVERLAP_SECONDS);
+    const reachedKnown = newestKnown > 0 && links.some((link) => createdSeconds(link) < windowStart);
+    cursor = nextCursor;
+    if (reachedKnown || !cursor) {
+      break;
+    }
+  }
+  return pages.flat();
+}
+
+async function fetchBaseline({ auth, guid }: { auth: BitlyAuthProps; guid: string }): Promise<BitlyLink[]> {
+  const { links, nextCursor } = await fetchPage({ auth, guid });
+  if (!nextCursor) {
+    return links;
+  }
+  const windowStart = Math.max(0, newestCreatedSeconds(links) - OVERLAP_SECONDS);
+  return [...links, ...(await fetchAllSince({ auth, guid, createdAfter: windowStart }))];
+}
+
+async function readOldState({ store }: { store: Store }): Promise<OldState | undefined> {
+  const pollState = await store.get<{ ids: string[]; createdAt?: number }>(OLD_POLL_STATE_KEY);
+  if (!isNil(pollState)) {
+    const createdAt = pollState.createdAt;
+    return { ids: pollState.ids, createdAtSeconds: isNil(createdAt) ? undefined : Math.floor(createdAt / 1000) };
+  }
+  const ids = await store.get<string[]>(OLD_IDS_KEY);
+  return isNil(ids) ? undefined : { ids, createdAtSeconds: undefined };
+}
+
+async function hasSavedState({ store }: { store: Store }): Promise<boolean> {
+  return !isNil(await store.get<PollState>(STATE_KEY)) || (await readOldState({ store })) !== undefined;
+}
+
+async function deleteOldStates({ store }: { store: Store }): Promise<void> {
+  await store.delete(OLD_POLL_STATE_KEY);
+  await store.delete(OLD_IDS_KEY);
 }
 
 async function fetchAllSince({
@@ -214,15 +254,9 @@ async function fetchAllSince({
   const pages: BitlyLink[][] = [];
   let cursor: string | undefined;
   for (let page = 0; page < MAX_PAGES; page++) {
-    const response = await bitlyApiCall<{ links?: BitlyLink[]; pagination?: BitlyPagination }>({
-      auth,
-      method: HttpMethod.GET,
-      resourceUri: `/groups/${guid}/bitlinks`,
-      query: { size: PAGE_SIZE, archived: 'both', created_after: createdAfter > 0 ? createdAfter : undefined, search_after: cursor },
-      operation: 'list Bitlinks',
-    });
-    pages.push(response.links ?? []);
-    cursor = response.pagination?.search_after || undefined;
+    const { links, nextCursor } = await fetchPage({ auth, guid, createdAfter, cursor });
+    pages.push(links);
+    cursor = nextCursor;
     if (!cursor) {
       return pages.flat();
     }
@@ -230,9 +264,29 @@ async function fetchAllSince({
   return pages.flat();
 }
 
+async function fetchPage({
+  auth,
+  guid,
+  createdAfter = 0,
+  cursor,
+}: {
+  auth: BitlyAuthProps;
+  guid: string;
+  createdAfter?: number;
+  cursor?: string;
+}): Promise<{ links: BitlyLink[]; nextCursor: string | undefined }> {
+  const response = await bitlyApiCall<{ links?: BitlyLink[]; pagination?: BitlyPagination }>({
+    auth,
+    method: HttpMethod.GET,
+    resourceUri: `/groups/${guid}/bitlinks`,
+    query: { size: PAGE_SIZE, archived: 'both', created_after: createdAfter > 0 ? createdAfter : undefined, search_after: cursor },
+    operation: 'list Bitlinks',
+  });
+  return { links: response.links ?? [], nextCursor: response.pagination?.search_after || undefined };
+}
+
 function nextState({ previous, links }: { previous: PollState | undefined; links: BitlyLink[] }): PollState {
-  const newest = links.reduce((max, link) => Math.max(max, createdSeconds(link)), previous?.checkpoint ?? 0);
-  const checkpoint = newest;
+  const checkpoint = Math.max(previous?.checkpoint ?? 0, newestCreatedSeconds(links));
   const windowStart = checkpoint - OVERLAP_SECONDS;
   const merged: Record<string, number> = {
     ...(previous?.seen ?? {}),
@@ -263,6 +317,10 @@ function filterLinks({
   );
 }
 
+function newestCreatedSeconds(links: BitlyLink[]): number {
+  return links.reduce((max, link) => Math.max(max, createdSeconds(link)), 0);
+}
+
 function createdSeconds(link: BitlyLink): number {
   if (!link.created_at) {
     return 0;
@@ -290,7 +348,9 @@ function toTriggerItem({ link, detectedAt }: { link: BitlyLink; detectedAt: stri
 }
 
 const STATE_KEY = 'bitly-new-bitlink-state';
-const LEGACY_STATE_KEY = 'bitly-last-bitlink-ids';
+const OLD_POLL_STATE_KEY = 'bitly-new-bitlink-poll-state';
+const OLD_IDS_KEY = 'bitly-last-bitlink-ids';
+const OLD_PAGE_SIZE = 50;
 const PAGE_SIZE = 100;
 const MAX_PAGES = 20;
 const OVERLAP_SECONDS = 120;
@@ -298,4 +358,9 @@ const OVERLAP_SECONDS = 120;
 type PollState = {
   checkpoint: number;
   seen: Record<string, number>;
+};
+
+type OldState = {
+  ids: string[];
+  createdAtSeconds: number | undefined;
 };

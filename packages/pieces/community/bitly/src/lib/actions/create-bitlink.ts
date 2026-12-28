@@ -43,7 +43,7 @@ export const createBitlinkAction = createAction({
       defaultValue: false,
     }),
     deeplink_info: Property.MarkDown({
-      value: 'The app deeplink is only added when all four fields below are filled.',
+      value: 'Fill all four fields below to add an app deeplink, or leave all of them empty.',
       variant: MarkdownVariant.WARNING,
     }),
     app_id: Property.ShortText({

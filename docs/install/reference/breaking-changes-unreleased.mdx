@@ -15,6 +15,7 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 After you upgrade:
 
 - **Update Bitlink**'s **Archived** field is now a Yes / No dropdown instead of a checkbox. Leaving it empty keeps the link's current archived state. Before, an unchecked box sent "not archived", so changing only the title or tags of an archived link quietly unarchived it. Saved steps where the box was unchecked now leave the archived state alone.
+- **Create Bitlink** fails when only some of the four mobile app deeplink fields are filled. Before, it created the link and left the deeplink out.
 - Bitly's own error message now shows on the failed step, instead of "Unknown error occurred".
 - The **New Bitlink Created** trigger's test returns your real links and fails on an invalid token, instead of returning sample links.
 
