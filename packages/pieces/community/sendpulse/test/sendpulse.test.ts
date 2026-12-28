@@ -185,7 +185,7 @@ describe('webhook triggers', () => {
   });
 
   test('onEnable throws when the create response has no webhook id', async () => {
-    stubHttp({ handler: (request) => tokenFor({ request }) ?? { status: 200, body: { success: true, data: [] } } });
+    stubHttp({ handler: (request) => tokenFor({ request }) ?? { status: 200, body: { success: true, data: [{ action: 'new_emails' }] } } });
     const store = memoryStore();
     await expect(runTrigger({ method: newSubscriberTrigger.onEnable, propsValue: { mailingListId: 1 }, store })).rejects.toThrow('no webhook ID');
     expect(store.data.has('webhook_id')).toBe(false);

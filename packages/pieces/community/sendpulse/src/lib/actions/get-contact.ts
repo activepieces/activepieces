@@ -2,7 +2,6 @@ import { HttpMethod } from '@activepieces/pieces-common';
 import { createAction, OutputSchema, Property } from '@activepieces/pieces-framework';
 import { isRecord, normalizeEmail, sendpulseApiCall, sendpulseErrorStatus } from '../common/client';
 import { sendpulseAuth } from '../common/auth';
-import { toContact } from '../common/contacts';
 
 function isNotFound(error: unknown): boolean {
   const status = sendpulseErrorStatus(error);
@@ -13,10 +12,20 @@ function isNotFound(error: unknown): boolean {
   return status === 400 && /not\s*found|does not exist|no such email/i.test(message);
 }
 
+function toVariables(value: unknown): Record<string, unknown> {
+  if (Array.isArray(value)) {
+    return Object.fromEntries(value.filter(isRecord).flatMap((item) => (typeof item['name'] === 'string' ? [[item['name'], item['value'] ?? null]] : [])));
+  }
+  return isRecord(value) ? value : {};
+}
+
 function toMembership(item: Record<string, unknown>) {
   return {
     book_id: item['book_id'] ?? item['address_book_id'] ?? null,
-    ...toContact(item),
+    email: item['email'] ?? null,
+    status: item['status'] ?? null,
+    status_explain: item['status_explain'] ?? null,
+    variables: toVariables(item['variables']),
   };
 }
 
@@ -30,7 +39,6 @@ const outputSchema: OutputSchema = {
       labelKey: 'book_id',
       listItems: [
         { key: 'book_id', label: 'Mailing List ID' },
-        { key: 'phone', label: 'Phone' },
         { key: 'status', label: 'Status' },
         { key: 'status_explain', label: 'Status Description' },
         { key: 'variables', label: 'Variables', dynamicKey: true },
@@ -47,7 +55,7 @@ export const getContactAction = createAction({
   description: 'Find a contact by email and see every mailing list it belongs to.',
   audience: 'both',
   aiMetadata: {
-    description: 'Looks up one email address across all SendPulse mailing lists and returns each list membership (mailing list ID, status, variables). Returns found: false with an empty lists array when the email is in no list; that is not an error. Read-only and idempotent.',
+    description: 'Looks up one email address across all SendPulse mailing lists and returns each list membership (mailing list ID, status, variables). The phone number is not included; List Mailing List Contacts returns it. Returns found: false with an empty lists array when the email is in no list; that is not an error. Read-only and idempotent.',
     idempotent: true,
   },
   props: {

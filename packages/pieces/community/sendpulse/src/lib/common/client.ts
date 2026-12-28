@@ -316,6 +316,9 @@ async function createWebhook({ auth, url, action }: { auth: SendPulseAuthProps; 
     body: { url, actions: [action] },
   });
   const id = findWebhookId({ response, action });
+  if (id === null && isRecord(response) && Array.isArray(response['data']) && response['data'].length === 0) {
+    throw new Error(`SendPulse did not create the webhook. It allows only one "${action}" webhook per account, so another flow or app probably uses it already. Turn off that flow, or delete the webhook in your SendPulse account, and try again.`);
+  }
   if (id === null) {
     throw new Error(`SendPulse create webhook returned no webhook ID for "${action}": ${JSON.stringify(response).slice(0, 500)}`);
   }

@@ -45,7 +45,7 @@ const variableDropdown = Property.Dropdown({
     try {
       const variables = await fetchVariables({ auth: auth.props, listId: parseMailingListId(mailingListId) });
       const options = variables
-        .filter((variable) => variable.name !== 'email')
+        .filter((variable) => variable.name.toLowerCase() !== 'email')
         .map((variable) => ({
           label: `${variable.name} (${variable.type})`,
           value: variable.name,
@@ -109,7 +109,7 @@ export const changeVariableForSubscriberAction = createAction({
     const auth = context.auth.props;
 
     const variables = await fetchVariables({ auth, listId });
-    const variableType = variables.find((variable) => variable.name === variableName)?.type ?? null;
+    const variableType = variables.find((variable) => variable.name.toLowerCase() === variableName.trim().toLowerCase())?.type ?? null;
     if (variableType) {
       assertValueMatchesType({ variableName, variableValue, variableType });
     }

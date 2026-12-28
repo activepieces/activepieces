@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { httpClient, HttpError, HttpRequest } from '@activepieces/pieces-common';
 import { clearSendPulseTokenCache } from '../src/lib/common/client';
-import { getContactAction } from '../src/lib/actions/get-contact';
 import { updateSubscriberAction } from '../src/lib/actions/update-subscriber';
 import { newSubscriberTrigger } from '../src/lib/triggers/new-subscriber';
 import { newUnsubscriberTrigger } from '../src/lib/triggers/new-unsubscriber';
@@ -248,12 +247,6 @@ describe('Update Subscriber errors', () => {
     const { error } = await runAction({ action: updateSubscriberAction, propsValue });
     expect(error).toMatch(/\(socket hang up\)\. It is unknown if this was applied: phone update\. Check the contact in SendPulse before retrying\.$/);
   });
-});
-
-test('Get Contact returns the phone as text', async () => {
-  stubHttp({ handler: () => ({ status: 200, body: [{ book_id: 7, email: 'jane.doe@example.com', phone: 15550100 }] }) });
-  const { value } = await runAction({ action: getContactAction, propsValue: { email: 'jane.doe@example.com' } });
-  expect(value).toMatchObject({ lists: [{ book_id: 7, phone: '15550100' }] });
 });
 
 describe('Updated Subscriber reading a long list', () => {
