@@ -9,7 +9,7 @@ export const attachFileAction = createAction({
   name: 'attach_file',
   classification: 'WRITE',
   displayName: 'Attach File',
-  description: 'Attach a file that is already in Podio to an item, task, comment or workspace.',
+  description: 'Attach a file already in Podio to an item, task, status update, comment or workspace.',
   audience: 'human',
   aiMetadata: { description: 'Attaches an already-uploaded Podio file to a target object — an item, task, status update, comment, or space — selected via the reference type and id. Use when linking an existing file to a Podio object; requires the file id, a space, and the target type/id. Not idempotent — each call adds another attachment.', idempotent: false },
   propertyGroups: [
