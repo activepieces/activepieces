@@ -7,6 +7,10 @@ import { CartloomAuthType } from './auth';
 
 type KeyValuePair = { [key: string]: string | boolean | number | undefined };
 
+export function cartloomBaseUrl(domain: string) {
+  return `https://${domain}.cartloom.com/api`;
+}
+
 const cartloomAPI = async (
   api: string,
   auth: CartloomAuthType,
@@ -14,12 +18,12 @@ const cartloomAPI = async (
 ) => {
   const request: HttpRequest = {
     method: HttpMethod.POST,
-    url: `https://${auth.domain}.cartloom.com/api${api}`,
+    url: `${cartloomBaseUrl(auth.domain)}${api}`,
     headers: {
       'Content-Type': 'application/x-www-form-urlencoded',
       'X-API-KEY': auth.apiKey,
     },
-    body: body,
+    body: withoutEmptyEntries(body),
   };
   const response = await httpClient.sendRequest(request);
 
@@ -30,8 +34,7 @@ const cartloomAPI = async (
   let data = Object.keys(response.body).map((key) => response.body[key]);
 
   const arrayTest = response.body['0'];
-  if (typeof arrayTest === 'undefined') {
-    // when response is an object, it is wrapped in an array
+  if (!Array.isArray(response.body) && typeof arrayTest === 'undefined') {
     data = [response.body];
   }
 
@@ -69,4 +72,12 @@ export async function createDiscount(
   data: KeyValuePair
 ) {
   return cartloomAPI('/discounts/add', auth, data);
+}
+
+function withoutEmptyEntries(body: KeyValuePair): KeyValuePair {
+  return Object.fromEntries(
+    Object.entries(body).filter(
+      ([, value]) => value !== undefined && value !== null
+    )
+  );
 }
