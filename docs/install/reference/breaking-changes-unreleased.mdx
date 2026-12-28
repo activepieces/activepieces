@@ -8,6 +8,49 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Bitly 0.4.0: the Bitlink actions are no longer AI agent tools, and Update Bitlink no longer unarchives links on its own
+
+**Create Bitlink**, **Update Bitlink**, **Archive Bitlink**, **Get Bitlink Details** and **Create QR Code** are now shown only in the flow builder. AI agents and MCP clients get a separate set of agent actions instead: List Groups, Search Bitlinks, Get Bitlink, Shorten URL, Update Bitlink, Get Bitlink Clicks, List QR Codes and Create QR Code.
+
+After you upgrade:
+
+- **Update Bitlink**'s **Archived** field is now a Yes / No dropdown instead of a checkbox. Leaving it empty keeps the link's current archived state. Before, an unchecked box sent "not archived", so changing only the title or tags of an archived link quietly unarchived it. Saved steps where the box was unchecked now leave the archived state alone.
+- Saved **Update Bitlink** steps where the box was checked lose that value when you change the version in the builder, so they no longer archive the link until you set the field again.
+- A true/false value of `false` mapped into **Archived** from another step changes nothing, because it looks the same as an old unchecked box. Before, it unarchived the link. A mapped `true` still archives it, and the text `no` or `false` makes the link active again.
+- **Create Bitlink** fails when only some of the four mobile app deeplink fields are filled. Before, it created the link and left the deeplink out.
+- Bitly's own error message now shows on the failed step, instead of "Unknown error occurred".
+- The **New Bitlink Created** trigger's test returns your real links and fails on an invalid token, instead of returning sample links.
+
+#### What you need to do
+
+- Agents that used the Bitly actions as tools: switch to the new agent actions.
+- Update Bitlink steps that archive a link: set **Archived** to **Yes** again after you upgrade.
+- Update Bitlink steps that were meant to unarchive a link: set **Archived** to **No**, or map the text `no`.
+
+#### SendPulse 0.3.0: Change Variable for Subscriber is no longer an AI agent tool, and partial updates now fail the step
+
+**Change Variable for Subscriber** is now shown only in the flow builder. AI agents and MCP clients use **Update Subscriber**, which sets one or more variables and the phone number in one call.
+
+After you upgrade:
+
+- **Update Subscriber** fails the step when either the phone update or the variables update fails, and the error says which part was already applied. Before, the step succeeded with `hasFailures: true`.
+- The **Updated Subscriber** trigger reads up to 5,000 contacts in the list instead of only the first 100, and fails the poll on a SendPulse error instead of returning nothing. Lists with more than 5,000 contacts now fail with an error that names the limit, because the trigger's saved state must fit in the 512 KB trigger storage. A check also fails, and is tried again at the next one, when reading the list takes more than 45 seconds.
+- **New Subscriber** and **New Unsubscriber** give a different output. New Subscriber now has the contact's email and a proper event ID; before, the email was missing and the ID started with `undefined`. In both triggers, `mailingListId` is now text instead of a number.
+- **New Subscriber** and **New Unsubscriber** match the list whether SendPulse sends its ID as text or as a number, and also read the newer SendPulse webhook format. Flows that missed events because of this now run.
+- Turning on **New Subscriber** or **New Unsubscriber** first removes earlier SendPulse webhooks of the same flow. When SendPulse cannot be reached or refuses the connection, turning on fails and the error names the webhook, so that events don't start two runs. Before, the earlier webhook stayed behind without a message.
+- **Updated Subscriber** starts from the list as it is when you publish the upgrade. Changes made to contacts between the last check and the upgrade are not sent.
+- **Change Variable for Subscriber** fails when SendPulse cannot return the list's variables. Before, it skipped the check of the value's type and sent the update.
+- The piece needs Activepieces 0.88.2 or later.
+
+#### What you need to do
+
+- Agents that used Change Variable for Subscriber as a tool: use Update Subscriber.
+- Flows that read `hasFailures` from Update Subscriber to handle a partial failure: handle the failed step instead, for example with the step's error handling settings.
+- Steps that use `mailingListId` or `id` from New Subscriber or New Unsubscriber: check that they accept text, and that nothing depends on the old ID.
+- New Subscriber or New Unsubscriber in more than one flow: SendPulse allows one webhook per event in an account, so only one flow with each trigger can be on. Turning on a second one now fails with an error that says so.
+- New Subscriber or New Unsubscriber can't be turned on because of an earlier webhook: check the connection and try again, or delete that webhook in your SendPulse account.
+- Updated Subscriber on lists with more than 5,000 contacts: split the list, or use the New Subscriber trigger.
+
 #### ClickUp 0.11.0: comments stay unassigned, triggers match differently, and one trigger is removed
 
 These changes apply to steps you move to 0.11.0:
