@@ -115,7 +115,10 @@ describe('apVersionUtil.getLatestRelease', () => {
         const fetchMock = stubFetch(redirectTo('https://github.com/activepieces/activepieces/releases/tag/0.95.0'))
         const apVersionUtil = await loadApVersionUtil()
         expect(await apVersionUtil.getLatestRelease()).toBe('0.95.0')
-        expect(fetchMock.mock.calls[0][0]).toBe('https://github.com/activepieces/activepieces/releases/latest')
+        expect(fetchMock).toHaveBeenCalledWith(
+            'https://github.com/activepieces/activepieces/releases/latest',
+            expect.objectContaining({ redirect: 'manual' }),
+        )
     })
 
     it('drops the hotfix suffix so it compares equal to the version a hotfix build reports', async () => {
