@@ -1,4 +1,4 @@
-import { formErrors, SAFE_STRING_PATTERN } from '@activepieces/core-utils';
+import { SAFE_STRING_PATTERN } from '@activepieces/core-utils';
 import {
   ApEdition,
   ApFlagId,
@@ -272,11 +272,11 @@ function ProjectSettingsForm({
               name="displayName"
               title={t('Project name')}
               rules={{
-                required: t(formErrors.required),
                 pattern: {
                   value: new RegExp(SAFE_STRING_PATTERN),
                   message: t("Names can't contain a dot or slash"),
                 },
+                validate: projectSettingsForm.validateName,
               }}
               render={(field, fieldState) => (
                 <Input

@@ -1,4 +1,4 @@
-import { isNil, tryCatch } from '@activepieces/core-utils';
+import { formErrors, isNil, tryCatch } from '@activepieces/core-utils';
 import {
   AppConnectionWithoutSensitiveData,
   PieceSet,
@@ -134,6 +134,9 @@ export const projectSettingsForm = {
         queryKey: globalConnectionsQueries.getGlobalConnectionsQueryKey([]),
       }),
     ]);
+  },
+  validateName(value: string): true | string {
+    return value.trim() !== '' || t(formErrors.required);
   },
   validateExternalId({
     value,
