@@ -1,5 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { chartlyAuth } from '../common/auth';
+import { chartImage } from '../common/chart-image';
 
 export const createChartAction = createAction({
   auth: chartlyAuth,
@@ -167,8 +168,7 @@ export const createChartAction = createAction({
 
     // Get the image data as base64
     const imageBuffer = await response.arrayBuffer();
-    const base64Image = Buffer.from(imageBuffer).toString('base64');
-    const dataUrl = `data:image/${format};base64,${base64Image}`;
+    const dataUrl = chartImage.toDataUrl({ image: imageBuffer, format });
 
     return {
       success: true,
