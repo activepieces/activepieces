@@ -56,7 +56,6 @@ export function ChatChrome() {
   const phone = windowSizeHooks.useIsPhone();
   const railed = full && !phone;
   const conversationId = useActiveConversationId();
-  const reduced = useReducedMotion();
   const [railOpen, setRailOpen] = useState(readRailOpen);
   const changeRailOpen = useCallback((open: boolean) => {
     setRailOpen(open);
@@ -67,28 +66,33 @@ export function ChatChrome() {
     });
   }, []);
   return (
-    <div className={full ? 'flex min-h-0 flex-1' : 'contents'}>
-      <AnimatePresence initial={false}>
-        {railed && railOpen && (
-          <motion.aside
-            key="chats"
+    <div className={full ? 'relative flex min-h-0 flex-1' : 'contents'}>
+      {railed && (
+        <>
+          <div className="absolute top-0 left-1 z-10 flex h-14 items-center gap-1 @chat-sm/chat:left-4">
+            <RailToggle open={railOpen} onOpenChange={changeRailOpen} />
+            {!railOpen && (
+              <motion.div {...titleFade()}>
+                <NewChatButton onClick={chatPanelUtils.startNewChat} />
+              </motion.div>
+            )}
+          </div>
+          <aside
             data-chat-rail=""
             aria-label={t('Chats')}
-            initial={{ width: 0, opacity: 0 }}
-            animate={{ width: RAIL_WIDTH_PX, opacity: 1 }}
-            exit={{ width: 0, opacity: 0 }}
-            transition={{
-              duration: reduced ? 0 : MOTION.move,
-              ease: MOTION.easeOut,
-            }}
-            className="shrink-0 overflow-hidden border-r bg-gray-1"
+            aria-hidden={!railOpen}
+            inert={!railOpen}
+            style={{ width: railOpen ? RAIL_WIDTH_PX : 0 }}
+            className={cn(
+              'shrink-0 overflow-hidden transition-[width]',
+              RAIL_MOTION,
+            )}
           >
             <div
               style={{ width: RAIL_WIDTH_PX }}
-              className="flex h-full flex-col"
+              className="flex h-full flex-col border-r bg-gray-1"
             >
-              <div className="flex h-14 shrink-0 items-center gap-2 pr-3 pl-4">
-                <RailToggle open onOpenChange={changeRailOpen} />
+              <div className="flex h-14 shrink-0 items-center gap-2 pr-3 pl-11 @chat-sm/chat:pl-14">
                 <h2 className="min-w-0 flex-1 truncate text-sm font-medium text-gray-12">
                   {t('Chats')}
                 </h2>
@@ -102,9 +106,9 @@ export function ChatChrome() {
                 />
               </div>
             </div>
-          </motion.aside>
-        )}
-      </AnimatePresence>
+          </aside>
+        </>
+      )}
       <div className={full ? 'flex min-w-0 flex-1 flex-col' : 'contents'}>
         <ChatPane railOpen={railOpen} onRailOpenChange={changeRailOpen} />
       </div>
@@ -220,7 +224,15 @@ function ChatPane({
             className="absolute top-2 left-1/2 h-1 w-9 -translate-x-1/2 rounded-full bg-gray-6"
           />
         )}
-        <div className="flex min-w-0 flex-1 items-center gap-1">
+        <div
+          style={{
+            marginLeft: railed && !railOpen ? RAIL_BUTTONS_WIDTH_PX : 0,
+          }}
+          className={cn(
+            'flex min-w-0 flex-1 items-center gap-1 transition-[margin-left]',
+            RAIL_MOTION,
+          )}
+        >
           {historyOpen ? (
             <motion.div
               key="history"
@@ -246,12 +258,6 @@ function ChatPane({
             </motion.div>
           ) : (
             <>
-              {railed && !railOpen && (
-                <>
-                  <RailToggle open={false} onOpenChange={onRailOpenChange} />
-                  <NewChatButton onClick={startFresh} />
-                </>
-              )}
               <ChatSwitcher
                 conversationId={conversationId}
                 layout={railed ? 'full' : sheet ? 'sheet' : 'dock'}
@@ -485,6 +491,9 @@ function HeaderButton({
 
 const HEADER_TOOLTIP_DELAY_MS = 500;
 const RAIL_WIDTH_PX = 288;
+const RAIL_BUTTONS_WIDTH_PX = 72;
+const RAIL_MOTION =
+  'duration-(--dur-move) ease-(--ease-ap-out) motion-reduce:transition-none in-data-[chat-move]:transition-none';
 const RAIL_OPEN_KEY = 'chat-rail-open';
 const TOGGLE_SHORTCUT: ShortcutProps = { shortcutKey: 'J', withCtrl: true };
 const NEW_CHAT_SHORTCUT: ShortcutProps = {

@@ -791,18 +791,16 @@ describe('Full-page chat header', () => {
     expect(screen.queryByRole('complementary', { name: 'Chats' })).toBeNull();
   });
 
-  it('moves History and New into the chats column when it is shown', async () => {
+  it('keeps the same History button and moves New into the chats column when it is shown', async () => {
     renderChrome({ fullPage: true });
     await screen.findByRole('heading', { name: 'Chat 1' });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show chats' }));
+    const toggle = screen.getByRole('button', { name: 'Show chats' });
+    fireEvent.click(toggle);
 
     const column = screen.getByRole('complementary', { name: 'Chats' });
-    expect(
-      within(column)
-        .getByRole('button', { name: 'Hide chats' })
-        .getAttribute('aria-pressed'),
-    ).toBe('true');
+    expect(screen.getByRole('button', { name: 'Hide chats' })).toBe(toggle);
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
     expect(screen.getAllByRole('button', { name: 'New chat' })).toEqual([
       within(column).getByRole('button', { name: 'New chat' }),
     ]);
