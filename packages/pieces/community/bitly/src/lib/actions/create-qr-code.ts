@@ -14,7 +14,7 @@ export const createQrCodeAction = createAction({
   name: 'create_qr_code',
   classification: 'WRITE',
   displayName: 'Create QR Code',
-  description: 'Generate a customized QR code for a Bitlink.',
+  description: 'Generate a customized QR code for a Bitlink or a long URL.',
   audience: 'human',
   outputSchema: qrCodeOutputSchema,
   aiMetadata: { description: 'Creates a styled QR code that points either to a raw long URL or to an existing Bitlink (selected via the destination type), with extensive optional customization of colors, dot patterns, corners, gradients, frames, branding, and error correction. Use to generate a scannable QR for a destination. Not idempotent: each call creates a new QR code.', idempotent: false },

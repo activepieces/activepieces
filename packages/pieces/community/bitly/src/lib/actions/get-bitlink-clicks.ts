@@ -19,7 +19,7 @@ export const getBitlinkClicksAction = createAction({
     bitlink: bitlinkDropdown,
     unit: Property.StaticDropdown<string>({
       displayName: 'Unit',
-      description: 'Time unit for the window. Defaults to day.',
+      description: 'Time unit for the window. Defaults to day. Click counts need a paid Bitly plan.',
       required: false,
       defaultValue: 'day',
       options: {

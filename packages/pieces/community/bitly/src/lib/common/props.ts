@@ -78,7 +78,7 @@ export const bitlinkDropdown = Property.Dropdown({
       return {
         disabled: false,
         options: links.map((link) => ({
-          label: `${link.title || 'Untitled'} (${link.id})${link.archived ? ' - archived' : ''}`,
+          label: `${link.archived ? 'Archived: ' : ''}${link.title || 'Untitled'} (${link.id})`,
           value: link.id,
         })),
       };
