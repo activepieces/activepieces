@@ -5,7 +5,7 @@ import { PiecesFilterType, ProjectIcon, ProjectType } from './project'
 export const UpdateProjectPlatformRequest = z.object({
     releasesEnabled: z.boolean().optional(),
     notifyFlowOwnerOnFailure: z.boolean().optional(),
-    displayName: z.string().regex(new RegExp(SAFE_STRING_PATTERN)).optional(),
+    displayName: z.string().trim().min(1).regex(new RegExp(SAFE_STRING_PATTERN)).optional(),
     externalId: z.string().optional(),
     metadata: z.optional(Metadata),
     icon: ProjectIcon.optional(),
@@ -24,7 +24,7 @@ export const UpdateProjectPlatformRequest = z.object({
 export type UpdateProjectPlatformRequest = z.infer<typeof UpdateProjectPlatformRequest>
 
 export const CreatePlatformProjectRequest = z.object({
-    displayName: z.string().regex(new RegExp(SAFE_STRING_PATTERN)),
+    displayName: z.string().trim().min(1).regex(new RegExp(SAFE_STRING_PATTERN)),
     externalId: Nullable(z.string()),
     metadata: Nullable(Metadata),
     maxConcurrentJobs: Nullable(z.number()),

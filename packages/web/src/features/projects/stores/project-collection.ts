@@ -52,6 +52,10 @@ export const projectCollection = createCollection<ProjectWithLimits, string>(
       for (const { original, modified } of transaction.mutations) {
         const request: UpdateProjectPlatformRequest = {
           ...omit(modified, ['isDefault']),
+          displayName:
+            modified.displayName === original.displayName
+              ? undefined
+              : modified.displayName,
           metadata: modified.metadata ?? undefined,
           externalId: modified.externalId?.trim() || undefined,
         };
