@@ -114,6 +114,9 @@ const RunInfoWidget = () => {
     memoryLimit: memoryLimit ?? -1,
     logSizeLimit: logSizeLimit ?? -1,
   });
+  const shortStatusText =
+    flowRunUtils.getStatusLabelOverride(run.status) ??
+    t(formatUtils.convertEnumToHumanReadable(run.status));
   const details = isRunTerminal ? runTimes(run) : '';
   const fullText = details ? `${statusText} - ${details}` : statusText;
   return (
@@ -124,49 +127,59 @@ const RunInfoWidget = () => {
       )}
       key={run.id + run.status}
     >
-      <div className="flex w-full min-w-0 items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center overflow-hidden text-sm">
-          <Icon className="size-5 mr-2 shrink-0" />
-          <TextWithTooltip tooltipMessage={fullText}>
-            <span className="shrink-0 font-medium text-gray-12">
-              {statusText}
-            </span>
-          </TextWithTooltip>
-          {failedIterations > 0 && (
-            <>
-              <span aria-hidden className="shrink-0 px-1.5 text-gray-11">
-                ·
-              </span>
-              <FailedIterationsButton count={failedIterations} />
-            </>
-          )}
-          {details && (
+      <div className="@container/run-bar w-full min-w-0">
+        <div className="flex min-w-0 items-center justify-between gap-2 @max-[14rem]/run-bar:flex-col @max-[14rem]/run-bar:items-start @max-[14rem]/run-bar:gap-1">
+          <div className="flex max-w-full min-w-0 items-center overflow-hidden text-sm @max-[14rem]/run-bar:flex-wrap">
+            <Icon className="size-5 mr-2 shrink-0 @max-[14rem]/run-bar:mr-1.5" />
             <TextWithTooltip tooltipMessage={fullText}>
-              <span className="min-w-0 flex-1 text-gray-12">
-                {`\u00a0- ${details}`}
+              <span className="shrink-0 font-medium text-gray-12">
+                <span className="@max-[14rem]/run-bar:hidden">
+                  {statusText}
+                </span>
+                <span className="hidden @max-[14rem]/run-bar:inline">
+                  {shortStatusText}
+                </span>
               </span>
             </TextWithTooltip>
-          )}
-          {isRunTerminal && !isTimelineEmpty(run.timeline) && (
-            <HoverCard openDelay={200} closeDelay={100}>
-              <HoverCardTrigger className="ml-1 inline-flex cursor-default items-center">
-                <Info className="size-4 text-gray-11" />
-              </HoverCardTrigger>
-              <HoverCardContent className="w-[28rem] p-3">
-                <TimelineBar timeline={run.timeline} />
-              </HoverCardContent>
-            </HoverCard>
-          )}
-        </div>
+            {failedIterations > 0 && (
+              <>
+                <span
+                  aria-hidden
+                  className="shrink-0 px-1.5 text-gray-11 @max-[14rem]/run-bar:hidden"
+                >
+                  ·
+                </span>
+                <FailedIterationsButton count={failedIterations} />
+              </>
+            )}
+            {details && (
+              <TextWithTooltip tooltipMessage={fullText}>
+                <span className="min-w-0 flex-1 text-gray-12 @max-[14rem]/run-bar:hidden">
+                  {`\u00a0- ${details}`}
+                </span>
+              </TextWithTooltip>
+            )}
+            {isRunTerminal && !isTimelineEmpty(run.timeline) && (
+              <HoverCard openDelay={200} closeDelay={100}>
+                <HoverCardTrigger className="ml-1 inline-flex cursor-default items-center @max-[14rem]/run-bar:hidden">
+                  <Info className="size-4 text-gray-11" />
+                </HoverCardTrigger>
+                <HoverCardContent className="w-[28rem] p-3">
+                  <TimelineBar timeline={run.timeline} />
+                </HoverCardContent>
+              </HoverCard>
+            )}
+          </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          <ResumeLiveFollowButton isRunTerminal={isRunTerminal} />
-          {run.failedStep && (
-            <JumpToFailedStepButton failedStepName={run.failedStep.name} />
-          )}
-          <EditFlowOrViewDraftButton
-            onCanvas={false}
-          ></EditFlowOrViewDraftButton>
+          <div className="flex shrink-0 items-center gap-2">
+            <ResumeLiveFollowButton isRunTerminal={isRunTerminal} />
+            {run.failedStep && (
+              <JumpToFailedStepButton failedStepName={run.failedStep.name} />
+            )}
+            <EditFlowOrViewDraftButton
+              onCanvas={false}
+            ></EditFlowOrViewDraftButton>
+          </div>
         </div>
       </div>
     </LargeWidgetWrapper>
