@@ -368,10 +368,10 @@ function PlatformFooterExtras() {
 
   return (
     <>
-      <SidebarSeparator className="mx-2 my-1" />
+      <SidebarSeparator className="mx-2 mt-1" />
       <div
         inert={state === 'collapsed' && !isMobile}
-        className={cn(sidebarStyles.hideWhenCollapsed, '-mt-1')}
+        className={sidebarStyles.hideWhenCollapsed}
       >
         <div className="min-h-0 overflow-hidden">
           <div className={cn('has-[*]:pt-1', sidebarStyles.fullRow)}>

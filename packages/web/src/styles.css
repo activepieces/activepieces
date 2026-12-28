@@ -1410,6 +1410,16 @@
   transition: width var(--dur-move) var(--ease-ap-out);
 }
 
+:root[data-chat-move='open'] [data-slot='sidebar-container'] {
+  --dur-move: var(--dur-open);
+  --ease-ap-out: var(--ease-ap-move);
+}
+
+:root[data-chat-move='close'] [data-slot='sidebar-container'] {
+  --dur-move: var(--dur-close);
+  --ease-ap-out: var(--ease-ap-move);
+}
+
 ::view-transition-group(*) {
   animation-duration: var(--dur-move);
   animation-timing-function: var(--ease-ap-out);
