@@ -1,8 +1,10 @@
 import querystring from 'querystring';
 import { HttpMethod, httpClient } from '@activepieces/pieces-common';
 import { chunk } from '@activepieces/pieces-framework';
-import { drive as googleDrive } from '@googleapis/drive';
+import { drive as googleDrive, drive_v3 } from '@googleapis/drive';
 import { GoogleDriveAuthValue, createGoogleClient, getAccessToken } from '../auth';
+import { driveDeadline } from './deadline';
+import { driveError } from './drive-error';
 import { common } from './index';
 
 export async function listDriveFiles<T = DriveTreeItem>({
@@ -15,7 +17,7 @@ export async function listDriveFiles<T = DriveTreeItem>({
   const listing = await listDriveFilesWithStatus<T>({ auth, params });
   if (listing.incompleteSearch) {
     throw new Error(
-      'Google Drive could not search every file in this folder. Try again, or turn off Include Team Drives.'
+      'Google Drive could not search every file in this folder. Try again.'
     );
   }
   return listing.files;
@@ -25,29 +27,20 @@ export async function resolveFolderScope({
   auth,
   folderId,
   includeTeamDrives,
+  includeTrashed,
 }: {
   auth: GoogleDriveAuthValue;
   folderId: string;
   includeTeamDrives: boolean;
-}): Promise<Record<string, string>> {
-  if (!includeTeamDrives) {
-    return {
-      supportsAllDrives: 'true',
-      includeItemsFromAllDrives: 'false',
-      corpora: 'user',
-    };
+  includeTrashed?: boolean;
+}): Promise<{ params: Record<string, string>; lookupError: unknown }> {
+  const { folder, lookupError } = await tryLookUpFolder({ auth, folderId });
+  if (lookupError && includeTeamDrives) {
+    throw lookupError;
   }
-  const drive = googleDrive({
-    version: 'v3',
-    auth: await createGoogleClient(auth),
-  });
-  const folder = await drive.files.get({
-    fileId: folderId,
-    fields: 'id, driveId',
-    supportsAllDrives: true,
-  });
-  const driveId = folder.data.driveId;
-  return driveId
+  assertNotInBin({ folder, folderId, includeTrashed });
+  const driveId = folder?.driveId;
+  const params: Record<string, string> = driveId
     ? {
         supportsAllDrives: 'true',
         includeItemsFromAllDrives: 'true',
@@ -56,9 +49,159 @@ export async function resolveFolderScope({
       }
     : {
         supportsAllDrives: 'true',
-        includeItemsFromAllDrives: 'true',
+        includeItemsFromAllDrives: includeTeamDrives ? 'true' : 'false',
         corpora: 'user',
       };
+  return { params, lookupError };
+}
+
+export async function resolveSearchScope({
+  auth,
+  folderId,
+  includeTeamDrives,
+  includeTrashed,
+}: {
+  auth: GoogleDriveAuthValue;
+  folderId: string | undefined;
+  includeTeamDrives: boolean;
+  includeTrashed: boolean;
+}): Promise<{ params: SearchParams; lookupError: unknown }> {
+  if (includeTeamDrives || !folderId) {
+    const { folder, lookupError } =
+      folderId && !includeTrashed
+        ? await tryLookUpFolder({ auth, folderId })
+        : { folder: undefined, lookupError: undefined };
+    assertNotInBin({ folder, folderId, includeTrashed });
+    return {
+      params: {
+        supportsAllDrives: true,
+        includeItemsFromAllDrives: includeTeamDrives,
+        corpora: includeTeamDrives ? 'allDrives' : 'user',
+      },
+      lookupError: driveError.isNoAccess(lookupError) ? undefined : lookupError,
+    };
+  }
+  const { folder, lookupError } = await tryLookUpFolder({ auth, folderId });
+  assertNotInBin({ folder, folderId, includeTrashed });
+  const driveId = folder?.driveId;
+  const params: SearchParams = driveId
+    ? {
+        supportsAllDrives: true,
+        includeItemsFromAllDrives: true,
+        corpora: 'drive',
+        driveId,
+      }
+    : {
+        supportsAllDrives: true,
+        includeItemsFromAllDrives: false,
+        corpora: 'user',
+      };
+  return { params, lookupError };
+}
+
+export function assertEmptyIsReal({
+  found,
+  lookupError,
+}: {
+  found: number;
+  lookupError: unknown;
+}): void {
+  if (found === 0 && lookupError) {
+    throw lookupError;
+  }
+}
+
+export async function assertFolderIsWatched({
+  auth,
+  folderId,
+  includeTeamDrives,
+  isRepublish = false,
+}: {
+  auth: GoogleDriveAuthValue;
+  folderId: string | undefined;
+  includeTeamDrives: boolean | undefined;
+  isRepublish?: boolean;
+}): Promise<void> {
+  if (!folderId) {
+    return;
+  }
+  const { folder, lookupError } = await tryLookUpFolder({ auth, folderId });
+  assertNotInBin({ folder, folderId });
+  const stops = includeTeamDrives
+    ? !isRepublish && !driveError.isNoAccess(lookupError)
+    : !isRepublish || driveError.statusOf(lookupError) === 404;
+  if (lookupError && stops) {
+    throw lookupError;
+  }
+  if (folder?.driveId && !includeTeamDrives) {
+    throw new Error(
+      'The chosen folder is in a shared drive. Turn on Include Team Drives, then try again.'
+    );
+  }
+}
+
+function assertNotInBin({
+  folder,
+  folderId,
+  includeTrashed,
+}: {
+  folder: drive_v3.Schema$File | undefined;
+  folderId: string | undefined;
+  includeTrashed?: boolean;
+}): void {
+  if (!folder?.trashed || includeTrashed) {
+    return;
+  }
+  const advice =
+    includeTrashed === undefined
+      ? 'Restore it in Google Drive or choose another folder.'
+      : 'Restore it in Google Drive, choose another folder, or turn on Include Trashed.';
+  throw new Error(
+    `The folder "${folder.name ?? folderId}" is in the bin. ${advice}`
+  );
+}
+
+async function tryLookUpFolder({
+  auth,
+  folderId,
+}: {
+  auth: GoogleDriveAuthValue;
+  folderId: string;
+}): Promise<FolderLookup> {
+  return lookUpFolder({ auth, folderId }).then(
+    (folder) => ({ folder, lookupError: undefined }),
+    (lookupError: unknown) => ({ folder: undefined, lookupError })
+  );
+}
+
+async function lookUpFolder({
+  auth,
+  folderId,
+}: {
+  auth: GoogleDriveAuthValue;
+  folderId: string;
+}): Promise<drive_v3.Schema$File | undefined> {
+  if (folderId === 'root') {
+    return undefined;
+  }
+  const drive = googleDrive({
+    version: 'v3',
+    auth: await createGoogleClient(auth),
+  });
+  const response = await driveDeadline.runWithin({
+    ms: driveDeadline.folderLookupMs,
+    message: 'Google Drive took too long to find the folder. Try again.',
+    call: (signal) =>
+      drive.files.get(
+        {
+          fileId: folderId,
+          fields: 'id, driveId, name, trashed',
+          supportsAllDrives: true,
+        },
+        { signal }
+      ),
+  });
+  return response.data;
 }
 
 export async function listDriveFilesRecursive({
@@ -67,17 +210,20 @@ export async function listDriveFilesRecursive({
   maxLevel,
   includeTrashed,
   includeTeamDrives,
+  fields = TREE_FIELDS,
 }: {
   auth: GoogleDriveAuthValue;
   rootFolderId: string;
   maxLevel: number;
   includeTrashed: boolean;
   includeTeamDrives: boolean;
+  fields?: string;
 }): Promise<{ files: DriveTreeItem[]; incompleteSearch: boolean }> {
-  const scope = await resolveFolderScope({
+  const { params: scope, lookupError } = await resolveFolderScope({
     auth,
     folderId: rootFolderId,
     includeTeamDrives,
+    includeTrashed,
   });
   const files: DriveTreeItem[] = [];
   let incompleteSearch = false;
@@ -94,7 +240,7 @@ export async function listDriveFilesRecursive({
         auth,
         params: {
           q: includeTrashed ? q : `${q} and trashed=false`,
-          fields: 'nextPageToken,incompleteSearch,files(id,kind,mimeType,name,trashed,parents)',
+          fields: `nextPageToken,incompleteSearch,files(${fields})`,
           ...scope,
           pageSize: '1000',
         },
@@ -112,6 +258,7 @@ export async function listDriveFilesRecursive({
 
     currentLevelParentIds = nextLevelParentIds;
   }
+  assertEmptyIsReal({ found: files.length, lookupError });
 
   return { files, incompleteSearch };
 }
@@ -155,6 +302,17 @@ async function listDriveFilesWithStatus<T>({
 }
 
 const PARENT_IDS_PER_QUERY = 50;
+const TREE_FIELDS = 'id,kind,mimeType,name,trashed,parents';
+
+type FolderLookup = {
+  folder: drive_v3.Schema$File | undefined;
+  lookupError: unknown;
+};
+
+type SearchParams = Pick<
+  drive_v3.Params$Resource$Files$List,
+  'supportsAllDrives' | 'includeItemsFromAllDrives' | 'corpora' | 'driveId'
+>;
 
 export type DriveTreeItem = {
   id: string;

@@ -1,6 +1,8 @@
 import { Property, createAction } from '@activepieces/pieces-framework';
 import { drive as googleDrive } from '@googleapis/drive';
 import { googleDriveAuth, createGoogleClient } from '../auth';
+import { driveDestination } from '../common/destination';
+import { driveFileFields } from '../common/file-fields';
 import { driveCopyFileOutputSchema } from '../output-schemas';
 
 export const driveCopyFile = createAction({
@@ -61,6 +63,10 @@ export const driveCopyFile = createAction({
     const mimeType = context.propsValue.convert_to;
 
     const drive = googleDrive({ version: 'v3', auth: authClient });
+    await driveDestination.assertUsable({
+      drive,
+      folderId: parentFolderId,
+    });
 
     const requestBody: any = {
       name: nameForNewFile,
@@ -76,6 +82,7 @@ export const driveCopyFile = createAction({
       auth: authClient,
       requestBody,
       supportsAllDrives: true,
+      fields: driveFileFields({ schema: driveCopyFileOutputSchema }),
     });
 
     if (response.status !== 200) {

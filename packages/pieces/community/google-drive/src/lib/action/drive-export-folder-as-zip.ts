@@ -9,7 +9,11 @@ import { ZipWriter, ZipWriterAddDataOptions } from '@zip.js/zip.js';
 import { extension } from 'mime-types';
 import { googleDriveAuth, GoogleDriveAuthValue, getAccessToken } from '../auth';
 import { common } from '../common';
-import { listDriveFiles, resolveFolderScope } from '../common/list-drive-files';
+import {
+  assertEmptyIsReal,
+  listDriveFiles,
+  resolveFolderScope,
+} from '../common/list-drive-files';
 
 // A zip is a sequential format. Only the entry holding the writer lock streams straight into the
 // archive -- that one is paced by backpressure and costs almost nothing. Every *other* in-flight
@@ -267,7 +271,7 @@ async function walk({
   scope: Record<string, string>;
   out: ZipFolderEntry[];
   errors: ExportError[];
-}): Promise<void> {
+}): Promise<number> {
   const children = await listFolderChildren({
     auth,
     folderId,
@@ -283,7 +287,7 @@ async function walk({
         sizeBytes: 0,
       });
     }
-    return;
+    return 0;
   }
 
   const resolvedChildren = children
@@ -333,6 +337,7 @@ async function walk({
         : UNKNOWN_SIZE_ESTIMATE,
     });
   }
+  return children.length;
 }
 
 async function collectZipEntries({
@@ -348,12 +353,12 @@ async function collectZipEntries({
 }): Promise<ZipFolderEntry[]> {
   const out: ZipFolderEntry[] = [];
   const errors: ExportError[] = [];
-  const scope = await resolveFolderScope({
+  const { params: scope, lookupError } = await resolveFolderScope({
     auth,
     folderId: rootFolderId,
     includeTeamDrives,
   });
-  await walk({
+  const found = await walk({
     auth,
     folderId: rootFolderId,
     relativePrefix: '',
@@ -362,6 +367,7 @@ async function collectZipEntries({
     out,
     errors,
   });
+  assertEmptyIsReal({ found, lookupError });
 
   // The whole tree is walked before failing, so a folder with several unrelated problems (unsafe
   // names, path collisions) surfaces all of them in one error instead of one fix-and-rerun cycle
@@ -503,7 +509,7 @@ export const driveExportFolderAsZip = createAction({
     }),
     includeTeamDrives: Property.Checkbox({
       displayName: 'Include Team Drives',
-      description: 'Also include shared drives, not only My Drive.',
+      description: 'Show shared drive folders in the list. IDs always work.',
       required: false,
       defaultValue: false,
     }),

@@ -1,20 +1,20 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { googleDriveAuth, createGoogleClient } from '../auth';
 import { drive as googleDrive } from '@googleapis/drive';
-import { extension } from 'mime-types';
+import { fileNaming } from '../common/file-name';
 import { driveExportWorkspaceFileOutputSchema } from '../output-schemas';
 
 export const driveExportWorkspaceFile = createAction({
   auth: googleDriveAuth,
   name: 'drive_export_workspace_file',
   classification: 'READ',
-  displayName: 'Export Google Doc/Sheet/Slides',
+  displayName: 'Export Google Doc/Sheet/Slides/Drawing',
   description:
-    'Export a native Google Workspace file (Doc/Sheet/Slides) to a chosen format.',
+    'Export a native Google Workspace file (Doc/Sheet/Slides/Drawing) to a chosen format.',
   audience: 'ai',
   aiMetadata: {
     description:
-      'Exports a native Google Workspace file (Doc/Sheet/Slides) to a caller-chosen format and returns the bytes. Use when you need a specific format such as PDF, HTML, CSV, or Markdown; for the default rendition or for ordinary binary files use `drive_download_file`. The chosen format must match the source type (Doc formats for a Doc, Sheet formats for a Sheet, etc.). Read-only. Export size is capped at ~10 MB by Drive.',
+      'Exports a native Google Workspace file (Doc/Sheet/Slides/Drawing) to a caller-chosen format and returns the bytes. Use when you need a specific format such as PDF, HTML, CSV, or Markdown; for the default rendition or for ordinary binary files use `drive_download_file`. The chosen format must match the source type (Doc formats for a Doc, Sheet formats for a Sheet, PNG or SVG only for a Drawing, etc.). Read-only. Export size is capped at ~10 MB by Drive.',
     idempotent: true,
   },
   outputSchema: driveExportWorkspaceFileOutputSchema,
@@ -28,7 +28,7 @@ export const driveExportWorkspaceFile = createAction({
     mime_type: Property.StaticDropdown({
       displayName: 'Export Format',
       description:
-        'The target format. It must match the source type: Doc formats for a Google Doc, Sheet formats for a Google Sheet, Slides formats for Google Slides. An incompatible pairing returns an error.',
+        'Must match the source type named after each format.',
       required: true,
       options: {
         options: [
@@ -38,7 +38,7 @@ export const driveExportWorkspaceFile = createAction({
             value:
               'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
           },
-          { label: 'PDF — Docs/Sheets/Slides', value: 'application/pdf' },
+          { label: 'PDF — Docs/Sheets/Slides/Drawings', value: 'application/pdf' },
           { label: 'HTML — Docs', value: 'text/html' },
           { label: 'Plain Text (TXT) — Docs', value: 'text/plain' },
           { label: 'Rich Text (RTF) — Docs', value: 'application/rtf' },
@@ -70,8 +70,8 @@ export const driveExportWorkspaceFile = createAction({
             label: 'OpenDocument Presentation (ODP) — Slides',
             value: 'application/vnd.oasis.opendocument.presentation',
           },
-          { label: 'PNG — Slides', value: 'image/png' },
-          { label: 'SVG — Slides', value: 'image/svg+xml' },
+          { label: 'PNG — Drawings', value: 'image/png' },
+          { label: 'SVG — Drawings', value: 'image/svg+xml' },
         ],
       },
     }),
@@ -93,11 +93,13 @@ export const driveExportWorkspaceFile = createAction({
         }
       );
 
-      const extensionResult = extension(mime_type);
-      const fileExtension = extensionResult ? '.' + extensionResult : '';
+      const extension = fileNaming.extensionFor({
+        name: '',
+        mimeType: mime_type,
+      });
 
       return context.files.write({
-        fileName: file_id + fileExtension,
+        fileName: extension ? `${file_id}.${extension}` : file_id,
         data: Buffer.from(result.data as any),
       });
     } catch (error: any) {

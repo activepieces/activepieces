@@ -31,6 +31,39 @@ These changes apply to steps you move to 0.11.0:
 - Flows that create a task when **Get Task by Name** finds nothing: check whether a closed task with the same name should count.
 - Flows with **Automation Created**: replace the trigger.
 
+#### Google Drive 0.15.0: empty searches, binned folders and shortcuts are handled differently
+
+Existing steps keep their version and do not change until you upgrade them. After you upgrade a Google Drive step:
+
+- **Find File or Folder** and **Search Files and Folders** no longer return items that are in the bin, and fail when **Search Text** is empty (they used to return the whole Drive).
+- **Find File or Folder** and **Search Files and Folders** now find files when **Parent Folder** is in a shared drive. They used to return nothing while **Include Team Drives** was off.
+- **List Files**, **List Folder Contents** and **Export Folder as Zip** now return the files of a shared drive folder while **Include Team Drives** is off. They used to return nothing.
+- **List Files**, **List Folder Contents**, **Export Folder as Zip**, **Find File or Folder** and **Search Files and Folders** fail when **Include Team Drives** is off, Google Drive cannot look up the chosen folder, and nothing was found. They used to return an empty result. With **Include Team Drives** on, the two search steps do the same for a passing error such as a time-out or a rate limit, but not when Google Drive says that your account has no access to the folder itself.
+- The same steps fail when the chosen folder itself is in the bin. They used to return an empty result. In the list and search steps, **Include Trashed** still reads such a folder.
+- **List Permissions** returns every permission of a shared drive item. It used to stop at the first 100.
+- Google Drawings (as PDF) and shortcuts to files are now downloaded. In **List Files** and **List Folder Contents** with **Download Files** on, `downloadedFiles` can have more entries, and a file that also has a shortcut in the folder is there twice. In the triggers with **Include File Content** on, a Drawing has content instead of an error.
+- **Share File or Folder** and **Share File with User** succeed with a **Note** when the item was shared and only the invitation email failed. They used to fail.
+- **Set Public Access** succeeds when the file is shared but the copy for **Download URL** fails. **Download URL** is then empty and **Download Error** says why. The step used to fail.
+- **Move File** fails when the destination is empty. It used to move the file to the root of My Drive.
+- Every step that saves, copies or moves into a folder fails when that folder is in the bin. The file used to land there and was deleted with the folder. These steps also fail, before they save anything, when a time-out, a rate limit or a Google Drive outage stops the check of that folder.
+- **New File** no longer fires for shortcuts.
+- **New or Updated File** reads several file types typed in one value with commas. Such a value used to match nothing, so the trigger can start to fire.
+- **New File**, **New Folder** and **New or Updated File** cannot be tested or turned on when the chosen folder is in a shared drive and **Include Team Drives** is off. They used to stay silent.
+- The same triggers cannot be tested or turned on when the chosen folder is in the bin, or when Google Drive cannot look it up. They used to stay silent. With **Include Team Drives** on, "not found" and "no access" do not stop them. When you publish again without changing the trigger, the folder is not checked. After an upgrade with the same settings it is, but a passing error does not stop them.
+- **Download File** and the list steps name files differently: `.mp3` instead of `.mpga`, `.mov` instead of `.qt`, `.md` instead of `.markdown`, and the extension from the Drive name when it fits the file type (`.jpg` stays `.jpg`) or when Google Drive reports no type, or one we do not recognise (`.dwg` is no longer `.bin`).
+- **Export Google Doc/Sheet/Slides/Drawing** saves Markdown as `.md` instead of `.markdown`.
+
+#### What you need to do
+
+- Flows that search for binned items: turn on **Include Trashed**.
+- Flows that move files to the root of My Drive with an empty destination: set the destination to `root`.
+- Flows that save into a binned folder: restore the folder, or choose another one.
+- Triggers on a shared drive folder: turn on **Include Team Drives** before you publish.
+- Triggers, list, search and zip steps on a binned or deleted folder: restore the folder, or choose another one, before you publish.
+- Flows that check a downloaded or exported file's extension: update the check.
+- Flows that loop over `downloadedFiles`: check that Drawings and shortcuts are welcome there.
+- Flows that handle a failed share: check **Note** to see that the email was not sent.
+
 #### Postiz 0.2.0: Create Post is no longer an AI agent tool
 
 **Create Post** is now shown only in the flow builder. AI agents and MCP clients get three single-purpose actions instead: Create Draft Post, Schedule Post and Publish Post Now, plus Get Channel Settings to read each channel's posting rules.
@@ -59,6 +92,18 @@ Three steps can also give a different result in flows you move to 0.3.0:
 **Custom API Call** now sends your access token only to `https` addresses on `bigcommerce.com`. A call to `http://api.bigcommerce.com` or to your own proxy no longer gets it, so change the address to `https://api.bigcommerce.com` or add the header yourself.
 
 To move a live flow back from 0.3.0 to 0.2.8 or older, turn it off first, then publish. BigCommerce allows one webhook per address, and those versions always ask for a new one.
+
+#### YouTube 0.10.0: Update Playlist keeps translations
+
+Existing steps keep their version and do not change until you upgrade them. After you upgrade, **Update Playlist** no longer deletes a playlist's translated titles and descriptions. Three cases behave differently:
+
+- A playlist that has translations but no default language: the step now fails and asks for **Default Language**. Before, it succeeded and the translations were lost.
+- The same playlist, when the step sets **Default Language** but the saved translation in that language differs from the current text: the step now fails and asks for **Title**, **Description** or both. Before, that translation was lost.
+- Changing **Default Language** to a language the playlist is already translated into: that translation becomes the title and description. Before, the old title was kept.
+
+#### What you need to do
+
+- In steps that update such playlists, set **Default Language** to the language the current title is written in. When you change the language, also fill in **Title** and **Description** if you do not want the saved translation.
 
 #### Bokio 0.2.0: five actions are no longer available to AI agents, and invalid enum values are corrected
 Create Invoice, Add Line Item to Invoice, Create an Item, Create a Journal Entry and Update an Invoice are now human-only steps. AI agents use the new tools instead: Create Draft Invoice, Add Invoice Line Item, Create Item, Create Journal Entry and Update Draft Invoice. Product type `service` is now sent as `services`, and item type `text` as `descriptionOnlyItem` (Bokio rejected the old values, so steps that used them were already failing). Update an Invoice now keeps any field you leave blank, including line items, instead of overwriting the whole invoice; it fails when no field is filled in, a currency other than the saved one now also needs a Currency Rate, a draft with a tax reduction can no longer move to another customer, and lines keep their values but no longer point to their saved item. Create Invoice in a currency other than SEK now needs a Currency Rate (it was saved with rate 1). The Invoice Type field on Create Invoice and Update an Invoice now only offers Invoice, because Bokio rejects Cash Invoice on create; an old Cash Invoice value is ignored. Create a Journal Entry now requires a title and balanced lines (Bokio already rejected entries without them). Find Customer now fails when only one of Filter Type and Filter Value is set, instead of listing every customer. Get Draft Invoice by Customer Name now fails when several customers share the name, instead of using the first one. Bokio steps, except Custom API Call, now check the server certificate: if your self-hosted instance reaches Bokio through a proxy that inspects TLS traffic, add the proxy's CA certificate to `NODE_EXTRA_CA_CERTS`, or these steps fail with a certificate error. Custom API Call adds the token only to https addresses on `api.bokio.se`.
