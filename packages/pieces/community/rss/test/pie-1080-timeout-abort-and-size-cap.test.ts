@@ -100,7 +100,7 @@ describe('PIE-1080: feed-client timeout does not cancel, no size cap', () => {
   });
 
   it('control: a normal feed still parses, for the trigger client and the Read Feed client', async () => {
-    const items = await rssFeedClient.fetchItems({ url: `${server.base}/small.xml` });
+    const { items } = await rssFeedClient.fetchItems({ url: `${server.base}/small.xml` });
     expect(items.map((item) => item.guid)).toEqual(['one']);
     const parsed = await rssFeedClient.fetchFeed({ url: `${server.base}/small.xml` });
     expect(parsed.items.map((item) => item.link)).toEqual(['https://h.test/one']);

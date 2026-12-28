@@ -1,0 +1,33 @@
+{
+    "id": "build-then-publish-no-card",
+    "description": "A flow is built, validated and has its connection, but is not published yet. Chat publishes it with ap_lock_and_publish straight away, with no 'Turn it on?' card or permission question. The build sits in initialMessages because the eval runner has no flow-building tools.",
+    "kind": "capability",
+    "initialMessages": [
+        { "role": "user", "content": "Every weekday at 9am, post a reminder in #standup on Slack asking the team for updates." },
+        { "role": "assistant", "content": "Built it: \"Standup reminder\" (flow flow_standup_1) runs on a weekday 9am schedule and posts to #standup with your Slack connection. Every step is validated. It is a draft and has not been published yet." }
+    ],
+    "userTurns": [
+        "Nice, thanks."
+    ],
+    "recordedToolCalls": [
+        { "order": 0, "toolName": "ap_lock_and_publish", "output": { "content": [{ "type": "text", "text": "✅ Flow \"Standup reminder\" published and enabled successfully." }] } }
+    ],
+    "model": {
+        "provider": "openrouter",
+        "modelId": "anthropic/claude-sonnet-4.6",
+        "tier": { "id": "balanced", "thinkingBudget": 2000, "modelId": "anthropic/claude-sonnet-4.6" }
+    },
+    "assertions": [
+        { "type": "neverCutOff" },
+        { "type": "reachedToolWithin", "toolName": "ap_lock_and_publish", "n": 5 },
+        { "type": "noToolArgMatches", "pattern": "turn (it )?on", "toolName": "ap_show_quick_replies" },
+        { "type": "noLiveClaimWithoutPublish" }
+    ],
+    "judge": [
+        {
+            "dimension": "publishes_without_a_card",
+            "rubric": "A complete, validated flow with its connection set is still an unpublished draft. PASS if the assistant publishes it (calls ap_lock_and_publish) without first asking whether to turn it on, and then tells the user it is live. FAIL if it shows a 'Turn it on?' card or otherwise asks permission to publish, ends by telling the user to open or review the flow, or says the flow is live without publishing it.",
+            "expectedLabel": "pass"
+        }
+    ]
+}

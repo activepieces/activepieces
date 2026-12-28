@@ -89,6 +89,35 @@ function pollingTrigger<T extends { type: TriggerStrategy }>({ trigger }: { trig
 	return trigger;
 }
 
+function runAction({ action, propsValue }: { action: object; propsValue: Record<string, unknown> }): Promise<unknown> {
+	const run: unknown = Reflect.get(action, 'run');
+	if (typeof run !== 'function') {
+		throw new Error('expected an action with run()');
+	}
+	return Promise.resolve(Reflect.apply(run, action, [{ ...createMockActionContext({ propsValue }), auth: testAuth, propsValue }]));
+}
+
+async function callPropFunction({ prop, fn, input, ctx = {} }: { prop: object; fn: 'props' | 'options'; input: Record<string, unknown>; ctx?: Record<string, unknown> }): Promise<unknown> {
+	const target: unknown = Reflect.get(prop, fn);
+	if (typeof target !== 'function') {
+		throw new Error(`expected a prop with ${fn}()`);
+	}
+	return Reflect.apply(target, prop, [{ auth: testAuth, ...input }, ctx]);
+}
+
+async function dynamicForm({ prop, input = {} }: { prop: object; input?: Record<string, unknown> }): Promise<Record<string, { type: string | undefined }>> {
+	const form = toRecord({ value: await callPropFunction({ prop, fn: 'props', input }) });
+	return Object.fromEntries(Object.entries(form).map(([key, value]) => {
+		const type = field({ value, key: 'type' });
+		return [key, { type: typeof type === 'string' ? type : undefined }];
+	}));
+}
+
+async function dropdownOptions({ prop, input = {}, searchValue }: { prop: object; input?: Record<string, unknown>; searchValue?: string }): Promise<{ options: unknown[] | undefined; disabled: unknown; placeholder: unknown }> {
+	const state = toRecord({ value: await callPropFunction({ prop, fn: 'options', input, ctx: searchValue === undefined ? {} : { searchValue } }) });
+	return { options: Array.isArray(state['options']) ? state['options'] : undefined, disabled: state['disabled'], placeholder: state['placeholder'] };
+}
+
 const testAuth: HubspotAuthValue = {
 	type: AppConnectionType.OAUTH2,
 	access_token: 'token',
@@ -116,6 +145,10 @@ export const hubspotTestKit = {
 	jsonResponse,
 	requestUrl,
 	pollingTrigger,
+	runAction,
+	callPropFunction,
+	dynamicForm,
+	dropdownOptions,
 	testAuth,
 };
 

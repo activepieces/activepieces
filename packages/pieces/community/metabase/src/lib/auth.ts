@@ -23,7 +23,7 @@ const baseProps = {
 const authProps = is_chromium_installed()
   ? {
       ...baseProps,
-      embeddingKey: Property.ShortText({
+      embeddingKey: PieceAuth.SecretText({
         displayName: 'Embedding key',
         description:
           'Needed if you want to generate a graph of a question (settings -> embedding -> static embedding).',

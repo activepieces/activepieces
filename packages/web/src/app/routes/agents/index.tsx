@@ -2,32 +2,25 @@ import {
   AgentListSort,
   AgentSummary,
   PROJECT_COLOR_PALETTE,
+  ProjectType,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import {
-  ArrowUp,
-  ChevronsUpDown,
-  LayoutGrid,
-  List,
-  Plus,
-  Search,
-  SearchX,
-} from 'lucide-react';
+import { ArrowUp, LayoutGrid, List, Plus, SearchX } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDebounce } from 'use-debounce';
 
 import { LockedFeatureGuard } from '@/app/components/locked-feature-guard';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
-import { SearchableSelect } from '@/components/custom/searchable-select';
-import { Button } from '@/components/ui/button';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
+  ALL_PROJECTS,
+  ProjectFilter,
+} from '@/components/custom/project-filter';
+import { ProjectPickerButton } from '@/components/custom/project-picker-button';
+import { SearchInput } from '@/components/custom/search-input';
+import { SortMenu, SortMenuOption } from '@/components/custom/sort-menu';
+import { ViewToggle, ViewToggleOption } from '@/components/custom/view-toggle';
+import { Button } from '@/components/ui/button';
 import {
   Empty,
   EmptyDescription,
@@ -46,7 +39,6 @@ import {
   useAgentsAvailable,
 } from '@/features/agents/hooks/agents-hooks';
 import { blankAgentUtils } from '@/features/agents/lib/blank-agent';
-import { NewBlankAgentButton } from '@/features/agents/new-blank-agent-button';
 import { getProjectName, projectCollectionUtils } from '@/features/projects';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 import { platformHooks } from '@/hooks/platform-hooks';
@@ -88,14 +80,6 @@ const TEMPLATE_STARTERS: TemplateStarter[] = [
   },
 ];
 
-const SORT_LABELS: Record<AgentListSort, string> = {
-  [AgentListSort.UPDATED]: 'Recently updated',
-  [AgentListSort.CREATED]: 'Recently created',
-  [AgentListSort.NAME]: 'Name',
-};
-
-const ALL_PROJECTS = 'all';
-
 const AgentsPage = () => {
   const agentsAvailable = useAgentsAvailable();
   return (
@@ -112,7 +96,7 @@ const AgentsPage = () => {
 
 const AgentsPageContent = () => {
   const [search, setSearch] = useState('');
-  const [layout, setLayout] = useState<'grid' | 'list'>('grid');
+  const [layout, setLayout] = useState<AgentsLayout>('grid');
   const [sort, setSort] = useState<AgentListSort>(AgentListSort.UPDATED);
   const [prompt, setPrompt] = useState('');
   const [viewProjectId, setViewProjectId] = useState<string>(ALL_PROJECTS);
@@ -151,11 +135,14 @@ const AgentsPageContent = () => {
     onError: () => undefined,
   });
 
+  const personalProjectId = (allProjects ?? []).find(
+    (entry) => entry.type === ProjectType.PERSONAL,
+  )?.id;
   const projectOptions = useMemo(
     () =>
       (allProjects ?? []).map((entry) => ({
-        value: entry.id,
-        label: getProjectName(entry),
+        id: entry.id,
+        name: getProjectName(entry),
       })),
     [allProjects],
   );
@@ -251,8 +238,9 @@ const AgentsPageContent = () => {
                 )}
           </p>
           {!chatEnabled ? (
-            <NewBlankAgentButton
-              projects={allProjects ?? []}
+            <ProjectPickerButton
+              projects={projectOptions}
+              defaultProjectId={personalProjectId}
               pending={createAgent.isPending}
               onCreate={createBlankAgent}
               variant="default"
@@ -348,8 +336,9 @@ const AgentsPageContent = () => {
                 </div>
               </div>
               {firstRun && (
-                <NewBlankAgentButton
-                  projects={allProjects ?? []}
+                <ProjectPickerButton
+                  projects={projectOptions}
+                  defaultProjectId={personalProjectId}
                   pending={createAgent.isPending}
                   onCreate={createBlankAgent}
                   variant="ghost"
@@ -391,83 +380,31 @@ const AgentsPageContent = () => {
               )}
             </div>
             <div className="ms-auto flex items-center gap-3">
-              <div className="flex h-8 w-[180px] shrink-0 items-center gap-2 rounded-full border border-gray-6 bg-gray-3 px-3">
-                <Search size={14} className="shrink-0 text-gray-11" />
-                <input
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder={t('Search agents')}
-                  className="w-full bg-transparent text-xs leading-4 outline-none placeholder:text-gray-11"
-                />
-              </div>
-              {(allProjects ?? []).length > 1 && (
-                <SearchableSelect
-                  value={viewProjectId}
-                  onChange={(value) => setViewProjectId(value ?? ALL_PROJECTS)}
-                  options={[
-                    { value: ALL_PROJECTS, label: t('All projects') },
-                    ...projectOptions,
-                  ]}
-                  placeholder={t('Search projects')}
-                  variant="outline"
-                  triggerClassName="h-8 w-[170px] rounded-md text-sm font-normal"
-                />
-              )}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    className="flex h-8 items-center gap-2 rounded-md border border-gray-6 px-3 text-sm leading-4 transition-colors hover:bg-gray-4"
-                  >
-                    {t(SORT_LABELS[sort])}
-                    <ChevronsUpDown size={14} className="text-gray-11" />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuRadioGroup
-                    value={sort}
-                    onValueChange={(value) => setSort(value as AgentListSort)}
-                  >
-                    {Object.entries(SORT_LABELS).map(([value, label]) => (
-                      <DropdownMenuRadioItem key={value} value={value}>
-                        {t(label)}
-                      </DropdownMenuRadioItem>
-                    ))}
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <div className="flex h-8 items-center gap-[2px] rounded-full border border-gray-6 p-[3px]">
-                <button
-                  type="button"
-                  aria-label={t('Grid view')}
-                  onClick={() => setLayout('grid')}
-                  className={cn(
-                    'flex h-6 w-8 shrink-0 items-center justify-center rounded-full',
-                    layout === 'grid' && 'bg-gray-3',
-                  )}
-                >
-                  <LayoutGrid
-                    size={15}
-                    className={cn(layout !== 'grid' && 'text-gray-11')}
-                  />
-                </button>
-                <button
-                  type="button"
-                  aria-label={t('List view')}
-                  onClick={() => setLayout('list')}
-                  className={cn(
-                    'flex h-6 w-8 shrink-0 items-center justify-center rounded-full',
-                    layout === 'list' && 'bg-gray-3',
-                  )}
-                >
-                  <List
-                    size={15}
-                    className={cn(layout !== 'list' && 'text-gray-11')}
-                  />
-                </button>
-              </div>
-              <NewBlankAgentButton
-                projects={allProjects ?? []}
+              <SearchInput
+                variant="pill"
+                value={search}
+                onChange={setSearch}
+                placeholder={t('Search agents')}
+                aria-label={t('Search agents')}
+              />
+              <ProjectFilter
+                projects={projectOptions}
+                value={viewProjectId}
+                onChange={setViewProjectId}
+              />
+              <SortMenu
+                value={sort}
+                onChange={setSort}
+                options={agentSortOptions()}
+              />
+              <ViewToggle
+                value={layout}
+                onChange={setLayout}
+                options={agentViewOptions()}
+              />
+              <ProjectPickerButton
+                projects={projectOptions}
+                defaultProjectId={personalProjectId}
                 pending={createAgent.isPending}
                 onCreate={createBlankAgent}
                 size="sm"
@@ -559,6 +496,23 @@ const AgentsEmptyState = ({
     </EmptyHeader>
   </Empty>
 );
+
+function agentSortOptions(): SortMenuOption<AgentListSort>[] {
+  return [
+    { value: AgentListSort.UPDATED, label: t('Recently updated') },
+    { value: AgentListSort.CREATED, label: t('Recently created') },
+    { value: AgentListSort.NAME, label: t('Name') },
+  ];
+}
+
+function agentViewOptions(): ViewToggleOption<AgentsLayout>[] {
+  return [
+    { value: 'grid', label: t('Grid view'), icon: LayoutGrid },
+    { value: 'list', label: t('List view'), icon: List },
+  ];
+}
+
+type AgentsLayout = 'grid' | 'list';
 
 type TemplateStarter = {
   label: string;
