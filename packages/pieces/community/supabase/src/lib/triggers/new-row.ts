@@ -1,5 +1,6 @@
 import { createTrigger, MarkdownVariant, Property, TriggerStrategy } from '@activepieces/pieces-framework';
 import { supabaseAuth } from '../auth';
+import { isRecord } from '../common/is-record';
 import { supabaseCommon } from '../common/props';
 import { newRowTriggerOutputSchema } from '../output-schemas';
 
@@ -39,13 +40,7 @@ export const newRow = createTrigger({
             variant: MarkdownVariant.INFO,
         }),
         table_name: supabaseCommon.table_name,
-        schema: Property.ShortText({
-            displayName: 'Schema',
-            description: 'Change only if the table is not in the public schema.',
-            required: false,
-            defaultValue: 'public',
-            advanced: true
-        })
+        schema: supabaseCommon.schema,
     },
     outputSchema: newRowTriggerOutputSchema,
     async onEnable(context) {
@@ -75,26 +70,33 @@ export const newRow = createTrigger({
     },
 
     async run(context) {
-        const payload = context.payload.body as any;
-        
-        if (!payload || typeof payload !== 'object') {
+        const payload = context.payload.body;
+
+        if (!isRecord(payload)) {
             throw new Error('Invalid webhook payload received from Supabase');
         }
 
-        if (!payload.type || !payload.table) {
+        if (!payload['type'] || !payload['table']) {
             throw new Error('Payload missing required Supabase webhook fields (type, table)');
         }
 
-        if (payload.type !== 'INSERT') {
-            throw new Error(`Expected INSERT event, received ${payload.type}`);
+        const schema = payload['schema'] || 'public';
+        const chosenSchema = context.propsValue.schema?.trim() || 'public';
+
+        if (payload['table'] !== context.propsValue.table_name || schema !== chosenSchema) {
+            return [];
+        }
+
+        if (payload['type'] !== 'INSERT') {
+            throw new Error(`Expected INSERT event, received ${payload['type']}`);
         }
 
         return [{
-            type: payload.type,
-            table: payload.table,
-            schema: payload.schema || 'public',
-            record: payload.record || null,
-            old_record: payload.old_record || null,
+            type: payload['type'],
+            table: payload['table'],
+            schema,
+            record: payload['record'] || null,
+            old_record: payload['old_record'] || null,
             timestamp: new Date().toISOString(),
             raw_payload: payload
         }];

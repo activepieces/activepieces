@@ -1,6 +1,6 @@
 import { createAction } from '@activepieces/pieces-framework';
-import { createClient } from '@supabase/supabase-js';
 import { supabaseAuth } from '../auth';
+import { supabaseClient } from '../common/client';
 import { listBucketsActionOutputSchema } from '../output-schemas';
 
 export const listBuckets = createAction({
@@ -18,7 +18,7 @@ export const listBuckets = createAction({
     outputSchema: listBucketsActionOutputSchema,
     async run(context) {
         const { url, apiKey } = context.auth.props;
-        const supabase = createClient(url, apiKey);
+        const supabase = supabaseClient.create({ auth: { url, apiKey } });
 
         const { data, error } = await supabase.storage.listBuckets();
 

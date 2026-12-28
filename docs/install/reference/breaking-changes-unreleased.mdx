@@ -8,6 +8,32 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Supabase 0.5.0: row steps treat blank, empty and wrong values differently
+
+These changes apply to steps you move to 0.5.0:
+
+- **Update Row** and **Upsert Row** no longer send empty lists or empty JSON objects. Use the new **Columns to Clear** field to empty a column.
+- **Create Row** sends an empty list or JSON object only when the column requires a value and has no default, or when your key cannot read the table's structure.
+- **Update Row** and **Upsert Row** fail with "Nothing to update" when every field is empty.
+- **Upsert Row** stops when the match value is blank, unless the match column is a primary key or has a generated default. It used to add a new row.
+- **Search Rows** returns rows in primary key order unless you choose another order. It makes one extra request to read the table's structure, and fails if Supabase keeps failing that request. Create, Update and Upsert Row can also make that request.
+- **Is one of** ignores spaces around values, and reads quoted values and lists.
+- The three **Count Rows** switches are gone. The number of changed rows is always in the output.
+- **New Row** ignores events from any table or schema other than the selected one.
+- **Upload File** refuses `#` and `%` in the file path, and stores files with their real type instead of `text/plain`.
+- New or re-saved connections refuse wrong keys and `sbp_` account tokens.
+- Once a step's fields are reloaded in the builder, JSON columns have a JSON field instead of a text field. JSON text such as `{"a":1}` is then stored as an object instead of as text. A value that is not a JSON object or list, such as `hello` or `5`, stops the step.
+- Once a step's fields are reloaded in the builder, dates are sent as written instead of being converted to UTC, so a date Supabase cannot read now fails the row. Also, long numbers and decimals are no longer rounded.
+
+#### What you need to do
+
+- Create Row and Update Row steps: open each yes/no field that shows False and clear it if you did not choose False yourself. Older versions saved False for fields nobody touched, and that value is still sent.
+- Create, Update and Upsert Row steps that write to a JSON column: give a JSON object or list, and check later steps that read the column as text.
+- Upsert Row steps: set the list columns again. They now have a list field, and the builder drops values saved in the old text field.
+- Update Row and Upsert Row steps that map an empty list to empty a column: select the column in **Columns to Clear** instead.
+- Flows with the **New Row** trigger: check that the selected table and schema match the Supabase webhook.
+- Buckets that allow only `text/plain`: allow the file types you upload.
+
 #### Postiz 0.2.0: Create Post is no longer an AI agent tool
 
 **Create Post** is now shown only in the flow builder. AI agents and MCP clients get three single-purpose actions instead: Create Draft Post, Schedule Post and Publish Post Now, plus Get Channel Settings to read each channel's posting rules.
