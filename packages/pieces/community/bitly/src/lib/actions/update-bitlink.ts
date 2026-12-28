@@ -28,7 +28,7 @@ export const updateBitlinkAction = createAction({
     }),
     archived: Property.StaticDropdown<string>({
       displayName: 'Archived',
-      description: 'Yes archives it, No makes it active again. Empty changes nothing.',
+      description: 'Yes archives, No restores. Empty or a mapped false changes nothing.',
       required: false,
       options: tristateOptions,
     }),

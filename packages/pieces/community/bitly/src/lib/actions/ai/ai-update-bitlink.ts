@@ -14,7 +14,7 @@ export const aiUpdateBitlinkAction = createAction({
   description: 'Change the title, tags or archive state of a Bitlink.',
   audience: 'ai',
   aiMetadata: {
-    description: 'Updates a Bitlink by Bitlink ID (e.g. bit.ly/abc123): new title, tags (replace all existing tags), or archived yes (stops redirecting) / no (restores). Fields left empty are not changed. At least one field is required. Idempotent: the same values give the same final state.',
+    description: 'Updates a Bitlink by Bitlink ID (e.g. bit.ly/abc123): new title, tags (replace all existing tags), or archived yes (marks it archived; the short link may keep opening its destination) / no (restores). Fields left empty are not changed. At least one field is required. Idempotent: the same values give the same final state.',
     idempotent: true,
   },
   outputSchema: bitlinkOutputSchema,

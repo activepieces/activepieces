@@ -372,8 +372,8 @@ export function buildQrDestination({ longUrl, bitlinkId }: { longUrl: unknown; b
   if (bitlink) {
     return { bitlink_id: normalizeBitlinkId(bitlink) };
   }
-  if (!url || !/^https?:\/\//i.test(url)) {
-    throw new Error("A destination is required: a Long URL starting with 'http://' or 'https://', or a Bitlink ID.");
+  if (!url) {
+    throw new Error('A destination is required: a Long URL or a Bitlink ID.');
   }
   return { long_url: url };
 }
