@@ -37,7 +37,7 @@ export const sendpulse = createPiece({
       auth: sendpulseAuth,
       baseUrl: () => SENDPULSE_BASE_URL,
       authMapping: async (auth) => {
-        const token = await getAccessToken({ auth: auth.props, useCache: true });
+        const token = await getAccessToken({ auth: auth.props, useCache: false });
         return {
           Authorization: `Bearer ${token}`,
         };

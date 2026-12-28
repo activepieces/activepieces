@@ -54,6 +54,17 @@ const outputSchema: OutputSchema = {
     { key: 'mailingListId', label: 'Mailing List ID' },
     { key: 'phoneUpdated', label: 'Phone Updated', format: 'boolean' },
     { key: 'variablesUpdated', label: 'Variables Updated' },
+    {
+      key: 'updates',
+      label: 'Updates',
+      listItems: [
+        { key: 'type', label: 'Type' },
+        { key: 'success', label: 'Success', format: 'boolean' },
+        { key: 'value', label: 'Phone Number' },
+        { key: 'count', label: 'Number of Variables', format: 'number' },
+      ],
+    },
+    { key: 'hasFailures', label: 'Has Failures', format: 'boolean' },
   ],
 };
 

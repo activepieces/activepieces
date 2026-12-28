@@ -19,24 +19,33 @@ function hashOf(value: string): string {
   return createHash('sha256').update(value).digest('hex').slice(0, HASH_LENGTH);
 }
 
+async function fetchPage({ auth, listId, limit, offset }: { auth: SendPulseAuthProps; listId: string; limit: number; offset: number }): Promise<unknown[]> {
+  const response = await sendpulseApiCall<unknown>({
+    method: HttpMethod.GET,
+    auth,
+    resourceUri: `/addressbooks/${listId}/emails`,
+    query: { limit, offset },
+    operation: 'list mailing list contacts',
+  });
+  if (!Array.isArray(response)) {
+    throw new Error(`SendPulse list mailing list contacts returned an unexpected response: ${JSON.stringify(response).slice(0, 300)}`);
+  }
+  return response;
+}
+
 async function fetchAllContacts({ auth, listId }: { auth: SendPulseAuthProps; listId: string }): Promise<Record<string, unknown>[]> {
   const contacts: Record<string, unknown>[] = [];
   for (let page = 0; page < MAX_PAGES; page++) {
-    const response = await sendpulseApiCall<unknown>({
-      method: HttpMethod.GET,
-      auth,
-      resourceUri: `/addressbooks/${listId}/emails`,
-      query: { limit: PAGE_SIZE, offset: page * PAGE_SIZE },
-      operation: 'list mailing list contacts',
-    });
-    if (!Array.isArray(response)) {
-      throw new Error(`SendPulse list mailing list contacts returned an unexpected response: ${JSON.stringify(response).slice(0, 300)}`);
-    }
+    const response = await fetchPage({ auth, listId, limit: PAGE_SIZE, offset: page * PAGE_SIZE });
     const items = response.filter(isRecord);
     contacts.push(...items);
     if (response.length < PAGE_SIZE) {
       return contacts;
     }
+  }
+  const beyondLimit = await fetchPage({ auth, listId, limit: 1, offset: MAX_PAGES * PAGE_SIZE });
+  if (beyondLimit.length === 0) {
+    return contacts;
   }
   throw new Error(`Mailing list ${listId} has more than ${MAX_PAGES * PAGE_SIZE} contacts, which is more than the Updated Subscriber trigger can track (its snapshot must stay under the ${STORE_LIMIT_KB} KB trigger storage limit).`);
 }

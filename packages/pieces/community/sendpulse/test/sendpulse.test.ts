@@ -158,10 +158,10 @@ describe('new actions', () => {
 describe('webhook triggers', () => {
   test('new subscriber reads the email from variables when the payload has no top-level email', async () => {
     const events = [
-      { event: 'new_emails', book_id: 869303, email: '', timestamp: 1795077550, source: 'address book', variables: { phone: '', Name: 'WH One', email: 'wh@x.co' } },
+      { event: 'new_emails', book_id: 123456, email: '', timestamp: 1700000000, source: 'address book', variables: { phone: '', Name: 'Jane', email: 'wh@x.co' } },
     ];
-    const result = await runTrigger({ method: newSubscriberTrigger.run, propsValue: { mailingListId: 869303 }, store: memoryStore(), body: events });
-    expect(result).toEqual([expect.objectContaining({ id: 'wh@x.co_1795077550', email: 'wh@x.co', mailingListId: '869303' })]);
+    const result = await runTrigger({ method: newSubscriberTrigger.run, propsValue: { mailingListId: 123456 }, store: memoryStore(), body: events });
+    expect(result).toEqual([expect.objectContaining({ id: 'wh@x.co_1700000000', email: 'wh@x.co', mailingListId: '123456' })]);
   });
 
   test('numeric list id matches the string book_id and filters other lists', async () => {
