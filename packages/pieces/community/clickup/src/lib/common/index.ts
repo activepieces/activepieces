@@ -110,7 +110,7 @@ export const clickupCommon = {
 
         const accessToken = getAccessTokenOrThrow(auth);
         const listsPerSpace = await Promise.all(
-          spaceIds.map((spaceId) => listAllLists(accessToken, spaceId))
+          spaceIds.map((spaceId) => listAllLists({ accessToken, spaceId }))
         );
         const lists = listsPerSpace.flat();
 
@@ -594,10 +594,13 @@ export async function listSpaces(accessToken: string, workspaceId: string) {
   ).body;
 }
 
-export async function listAllLists(
-  accessToken: string,
-  spaceId: string
-): Promise<ListOption[]> {
+export async function listAllLists({
+  accessToken,
+  spaceId,
+}: {
+  accessToken: string;
+  spaceId: string;
+}): Promise<ListOption[]> {
   const [{ folders }, folderless] = await Promise.all([
     listFolders(accessToken, spaceId),
     listFolderlessList(accessToken, spaceId),
