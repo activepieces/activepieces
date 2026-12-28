@@ -92,3 +92,55 @@ describe('apVersionUtil.versionsAreCompatible', () => {
         expect(apVersionUtil.versionsAreCompatible({ versionA: '0.0.0', versionB: '0.0.0' })).toBe(false)
     })
 })
+
+describe('apVersionUtil.getLatestRelease', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals()
+    })
+
+    function stubFetch(impl: () => Promise<unknown>): ReturnType<typeof vi.fn> {
+        const fetchMock = vi.fn(impl)
+        vi.stubGlobal('fetch', fetchMock)
+        return fetchMock
+    }
+
+    function redirectTo(location: string | null): () => Promise<unknown> {
+        return async () => ({
+            headers: new Headers(location === null ? {} : { location }),
+            json: async () => ({ version: '0.96.0' }),
+        })
+    }
+
+    it('reads the latest published release, not the version on main', async () => {
+        const fetchMock = stubFetch(redirectTo('https://github.com/activepieces/activepieces/releases/tag/0.95.0'))
+        const apVersionUtil = await loadApVersionUtil()
+        expect(await apVersionUtil.getLatestRelease()).toBe('0.95.0')
+        expect(fetchMock.mock.calls[0][0]).toBe('https://github.com/activepieces/activepieces/releases/latest')
+    })
+
+    it('drops the hotfix suffix so it compares equal to the version a hotfix build reports', async () => {
+        stubFetch(redirectTo('https://github.com/activepieces/activepieces/releases/tag/0.95.0-hotfix.1'))
+        const apVersionUtil = await loadApVersionUtil()
+        expect(await apVersionUtil.getLatestRelease()).toBe('0.95.0')
+    })
+
+    it('falls back to 0.0.0 when the request fails', async () => {
+        stubFetch(async () => {
+            throw new Error('network down')
+        })
+        const apVersionUtil = await loadApVersionUtil()
+        expect(await apVersionUtil.getLatestRelease()).toBe('0.0.0')
+    })
+
+    it('falls back to 0.0.0 when GitHub does not redirect to a release', async () => {
+        stubFetch(redirectTo(null))
+        const apVersionUtil = await loadApVersionUtil()
+        expect(await apVersionUtil.getLatestRelease()).toBe('0.0.0')
+    })
+
+    it('falls back to 0.0.0 when the tag is not a version', async () => {
+        stubFetch(redirectTo('https://github.com/activepieces/activepieces/releases/tag/nightly'))
+        const apVersionUtil = await loadApVersionUtil()
+        expect(await apVersionUtil.getLatestRelease()).toBe('0.0.0')
+    })
+})
