@@ -130,7 +130,6 @@ export const newBitlinkCreatedTrigger = createTrigger({
     tags: ['marketing', 'campaign', '2025'],
     isArchived: false,
     createdAt: '2025-01-15T09:30:00+0000',
-    modifiedAt: '2025-01-15T09:30:00+0000',
     customBitlinks: [],
     references: {
       group: 'Ba1bc23dE4F',
@@ -143,7 +142,6 @@ export const newBitlinkCreatedTrigger = createTrigger({
       tags: ['marketing', 'campaign', '2025'],
       archived: false,
       created_at: '2025-01-15T09:30:00+0000',
-      modified_at: '2025-01-15T09:30:00+0000',
       custom_bitlinks: [],
       references: {
         group: 'Ba1bc23dE4F',

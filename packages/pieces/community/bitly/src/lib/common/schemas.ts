@@ -21,16 +21,10 @@ const qrCodeFields: OutputSchema['fields'] = [
   { key: 'archived', label: 'Archived', format: 'boolean' },
   { key: 'is_customized', label: 'Customized', format: 'boolean' },
   { key: 'created', label: 'Created At', format: 'datetime' },
-  { key: 'modified', label: 'Modified At', format: 'datetime' },
+  { key: 'updated', label: 'Updated At', format: 'datetime' },
   { key: 'serialized_content', label: 'Encoded Content', format: 'url' },
-  {
-    key: 'destination',
-    label: 'Destination',
-    children: [
-      { key: 'long_url', label: 'Long URL', format: 'url' },
-      { key: 'bitlink_id', label: 'Bitlink ID' },
-    ],
-  },
+  { key: 'long_urls', label: 'Long URLs' },
+  { key: 'bitlink_id', label: 'Bitlink ID' },
 ];
 
 const clicksFields: OutputSchema['fields'] = [
@@ -87,7 +81,6 @@ export const newBitlinkOutputSchema: OutputSchema = {
     { key: 'tags', label: 'Tags' },
     { key: 'isArchived', label: 'Archived', format: 'boolean' },
     { key: 'createdAt', label: 'Created At', format: 'datetime' },
-    { key: 'modifiedAt', label: 'Modified At', format: 'datetime' },
     { key: 'customBitlinks', label: 'Custom Bitlinks' },
     { key: 'references', label: 'References', children: [{ key: 'group', label: 'Group URL', format: 'url' }] },
     { key: 'rawLinkData', label: 'Raw Bitlink', children: bitlinkFields },
