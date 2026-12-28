@@ -1,3 +1,4 @@
+import { DriveItem } from '@microsoft/microsoft-graph-types';
 import { microsoftSharePointAuth } from '../auth';
 import {
   createAction,
@@ -104,19 +105,19 @@ export const findFileAction = createAction({
     } else { 
         if (!searchQuery) throw new Error("Search Query is required when searching by name.");
         
-        let searchUrl = `/drives/${driveId}/`;
-        if (searchFolderId) {
-            searchUrl += `items/${searchFolderId}/`;
-        } else {
-            searchUrl += 'root/';
-        }
-        searchUrl += `search(q='${encodeURIComponent(searchQuery)}')`;
+        const searchUrl = `/drives/${driveId}/root/search(q='${encodeURIComponent(searchQuery)}')`;
 
         try {
-            const response = await client.api(searchUrl).get();
+            const folderIds = searchFolderId && searchFolderId !== 'root'
+                ? await listFolderAndSubfolderIds({ client, driveId, folderId: searchFolderId })
+                : undefined;
+            const response = await client.api(searchUrl).top(999).get();
+            const files: DriveItem[] = response.value || [];
             return {
                 success: true,
-                files: response.value || []
+                files: folderIds
+                    ? files.filter((file) => folderIds.has(file.parentReference?.id ?? ''))
+                    : files,
             };
         } catch (error: any) {
             throw new Error(`Failed to search for file: ${error.message || 'Unknown error'}`);
@@ -124,3 +125,35 @@ export const findFileAction = createAction({
     }
   },
 });
+
+async function listFolderAndSubfolderIds({
+  client,
+  driveId,
+  folderId,
+}: {
+  client: Client;
+  driveId: string;
+  folderId: string;
+}): Promise<Set<string>> {
+  const folderIds = new Set<string>([folderId]);
+  const queue = [folderId];
+  let requests = 0;
+  while (queue.length > 0 && requests < MAX_FOLDER_REQUESTS) {
+    const current = queue.shift();
+    let next: string | undefined = `/drives/${driveId}/items/${current}/children?$select=id,folder&$top=999`;
+    while (next && requests < MAX_FOLDER_REQUESTS) {
+      const page: { value: DriveItem[]; '@odata.nextLink'?: string } = await client.api(next).get();
+      requests++;
+      for (const item of page.value) {
+        if (item.folder && item.id) {
+          folderIds.add(item.id);
+          queue.push(item.id);
+        }
+      }
+      next = page['@odata.nextLink'];
+    }
+  }
+  return folderIds;
+}
+
+const MAX_FOLDER_REQUESTS = 50;
