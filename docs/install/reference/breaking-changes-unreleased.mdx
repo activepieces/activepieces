@@ -12,7 +12,7 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 These changes apply to steps you move to 0.5.0:
 
-- **Update Row** and **Upsert Row** no longer send empty lists or empty JSON objects. Use the new **Columns to Clear** field to empty a column.
+- **Update Row** and **Upsert Row** no longer send empty lists or empty JSON objects. Use the new **Columns to Clear** field to empty a column. An **Upsert Row** step that sends an empty list to a column that requires a value and has no default fails.
 - **Create Row** sends an empty list or JSON object only when the column requires a value and has no default, or when your key cannot read the table's structure.
 - **Update Row** and **Upsert Row** fail with "Nothing to update" when every field is empty.
 - **Upsert Row** stops when the match value is blank, unless the match column is a primary key or has a generated default. It used to add a new row.
@@ -29,7 +29,7 @@ These changes apply to steps you move to 0.5.0:
 
 - Create Row and Update Row steps: open each yes/no field that shows False and clear it if you did not choose False yourself. Older versions saved False for fields nobody touched, and that value is still sent.
 - Create, Update and Upsert Row steps that write to a JSON column: give a JSON object or list, and check later steps that read the column as text.
-- Upsert Row steps: set the list columns again. They now have a list field, and the builder drops values saved in the old text field.
+- Upsert Row steps: set the list columns again. They now have a list field, and the builder drops values saved in the old text field. The same goes for Create and Update Row steps in projects with a custom `get_table_columns` function that names the item type, such as `integer[]`.
 - Update Row and Upsert Row steps that map an empty list to empty a column: select the column in **Columns to Clear** instead.
 - Flows with the **New Row** trigger: check that the selected table and schema match the Supabase webhook.
 - Buckets that allow only `text/plain`: allow the file types you upload.
