@@ -1,7 +1,6 @@
 import { createPiece } from "@activepieces/pieces-framework";
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { podioAuth } from './lib/auth';
-import { podioClient } from './lib/common/client';
+import { podioCustomApiCall } from './lib/actions/custom-api-call';
 import { createItemAction } from './lib/actions/create-item';
 import { updateItemAction } from './lib/actions/update-item';
 import { createTaskAction } from './lib/actions/create-task';
@@ -24,7 +23,7 @@ export const podio = createPiece({
   auth: podioAuth,
   minimumSupportedRelease: '0.88.2',
   logoUrl: "https://cdn.activepieces.com/pieces/podio.png",
-  authors: ["sparkybug", "onyedikachi-david"],
+  authors: ["sparkybug", "onyedikachi-david", "Talaljaber"],
   actions: [
     createItemAction,
     updateItemAction,
@@ -36,13 +35,7 @@ export const podio = createPiece({
     findItemAction,
     findTaskAction,
     ...podioAiActions,
-    createCustomApiCallAction({
-      baseUrl: () => podioClient.baseUrl(),
-      auth: podioAuth,
-      authMapping: async (auth) => ({
-        Authorization: `Bearer ${auth.access_token}`,
-      }),
-    }),
+    podioCustomApiCall,
   ],
   triggers: [
     newItemTrigger,
