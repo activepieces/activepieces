@@ -114,6 +114,12 @@ export const square = createPiece({
     createCustomApiCallAction({
       baseUrl: () => squareClient.BASE_URL,
       auth: squareAuth,
+      props: {
+        url: {
+          description: `Full URL, or a path relative to ${squareClient.BASE_URL}`,
+          placeholder: '/v2/locations',
+        },
+      },
       authMapping: async (auth, propsValue) => {
         squareClient.assertSquareUrl({ url: squareShape.rec({ value: propsValue, key: 'url' })['url'] });
         return {

@@ -11,7 +11,7 @@ export const listNotifications = createAction({
   name: 'list_notifications',
   classification: 'SEARCH',
   displayName: 'List Notifications',
-  description: 'List your notifications (likes, reposts, follows, mentions, replies, quotes)',
+  description: 'List your likes, reposts, follows, mentions and replies',
   audience: 'both',
   outputSchema: notificationListOutputSchema,
   aiMetadata: {
@@ -20,10 +20,10 @@ export const listNotifications = createAction({
     idempotent: true,
   },
   props: {
-    reasons: blueskyProps.notificationReasonsProperty({ description: 'Only these notification types. Leave empty for all.' }),
+    reasons: blueskyProps.notificationReasonsProperty({ description: 'Only these types. Empty: all types.' }),
     unreadOnly: Property.Checkbox({
       displayName: 'Unread Only',
-      description: 'Only return notifications that are not yet marked as seen. A page can then hold fewer items than the limit.',
+      description: 'Skip notifications already seen. Pages can then come back short.',
       required: false,
       defaultValue: false,
     }),

@@ -1,5 +1,6 @@
 {
   "Policy-controlled payments for AI agents.": "Policy-controlled payments for AI agents.",
+  "API Key": "API Key",
   "To get your Sardis API key:\n1. Log in to your [Sardis Dashboard](https://sardis.sh/dashboard).\n2. Navigate to **Settings** -> **API Keys**.\n3. Copy your API key (starts with `sk_`).": "To get your Sardis API key:\n1. Log in to your [Sardis Dashboard](https://sardis.sh/dashboard).\n2. Navigate to **Settings** -> **API Keys**.\n3. Copy your API key (starts with `sk_`).",
   "Send Payment": "Send Payment",
   "Check Balance": "Check Balance",

@@ -46,6 +46,7 @@ import { editorSession } from '@/lib/editor-session';
 
 import { useBuilderStateContext, useBuilderStore } from '../builder-hooks';
 import { textMentionUtils } from '../piece-properties/text-input-with-mentions/text-input-utils';
+import { RightSideBarType } from '../types';
 
 import { flowCanvasUtils } from './utils/flow-canvas-utils';
 
@@ -497,6 +498,7 @@ export const useFocusOnStep = () => {
     currentRun?.steps ?? {},
   );
 
+  const store = useBuilderStore();
   const { fitView } = useReactFlow();
   const focusCurrentStep = useDebouncedCallback(() => {
     if (userManuallySelectedStepDuringRun) {
@@ -504,7 +506,9 @@ export const useFocusOnStep = () => {
     }
     if (!isNil(currentStep)) {
       fitView(flowCanvasUtils.createFocusStepInGraphParams(currentStep));
-      selectStep(currentStep, { fromAutoFocus: true });
+      if (!PANELS_THE_USER_OPENED.includes(store.getState().rightSidebar)) {
+        selectStep(currentStep, { fromAutoFocus: true });
+      }
     }
   }, 500);
 
@@ -512,6 +516,11 @@ export const useFocusOnStep = () => {
     focusCurrentStep();
   }, [currentStep, selectStep, fitView, userManuallySelectedStepDuringRun]);
 };
+
+const PANELS_THE_USER_OPENED: RightSideBarType[] = [
+  RightSideBarType.RUNS,
+  RightSideBarType.VERSIONS,
+];
 
 export const useResizeCanvas = (
   containerRef: React.RefObject<HTMLDivElement | null>,

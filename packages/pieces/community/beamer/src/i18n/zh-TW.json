@@ -1,5 +1,6 @@
 {
   "Engage users with targeted announcements": "Engage users with targeted announcements",
+  "API Key": "API 密钥",
   "API key acquired from your Beamer settings": "API key acquired from your Beamer settings",
   "Create Beamer Post ": "Create Beamer Post ",
   "Create New Feature Request ": "Create New Feature Request ",
@@ -35,8 +36,8 @@
   "Body Type": "Body Type",
   "Body": "正文内容",
   "Response is Binary": "Response is Binary ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "返回錯誤作為輸出",
+  "Timeout": "逾時",
   "Follow redirects": "Follow redirects",
   "Enter the Title of the post": "Enter the Title of the post",
   "Enter the description of the post": "Enter the description of the post",

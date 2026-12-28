@@ -1,5 +1,6 @@
 {
   "Time Tracking Software with Invoicing": "带发票的时间跟踪软件",
+  "Connection": "连接",
   "Get Clients": "获取客户",
   "Get Estimates": "获取估计",
   "Get Expenses": "获取费用",
@@ -43,8 +44,8 @@
   "Body Type": "正文类型",
   "Body": "正文内容",
   "Response is Binary": "响应是二进制的？",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "返回错误作为输出",
+  "Timeout": "超时",
   "Follow redirects": "跟随重定向",
   "Pass `true` to only return active clients and `false` to return inactive clients.": "通过`true`返回活动客户端和`false`返回不活动客户端。",
   "Only return clients that have been updated since the given date and time.": "仅返回自给定日期和时间以来更新过的客户端。",

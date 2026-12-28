@@ -1,5 +1,6 @@
 {
   "Secure content management and collaboration": "Sicheres Content-Management und Zusammenarbeit",
+  "Connection": "Verbindung",
   "Custom API Call": "Eigener API-Aufruf",
   "Make a custom API call to a specific endpoint": "Einen benutzerdefinierten API-Aufruf an einen bestimmten Endpunkt machen",
   "Method": "Methode",
@@ -8,8 +9,8 @@
   "Body Type": "Körpertyp",
   "Body": "Körper",
   "Response is Binary": "Antwort ist binär?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Fehler als Ausgabe zurückgeben",
+  "Timeout": "Zeitüberschreitung",
   "Follow redirects": "Weiterleitungen folgen",
   "Authorization headers are injected automatically from your connection.": "Autorisierungs-Header werden automatisch von Ihrer Verbindung injiziert.",
   "Appended to the URL as ?key=value.": "Wird als ?key=value an die URL angehängt.",

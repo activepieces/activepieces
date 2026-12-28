@@ -79,6 +79,9 @@ export const billingProvider = hooksFactory.create<BillingProvider>(() => ({
     startSelfServeTrial: async () => {
         return notStartedSelfServeTrial(SelfServeTrialState.INELIGIBLE)
     },
+    updateCustomerEmail: async () => {
+        return
+    },
 }))
 
 export async function assertCreditsAndAppSumoNotExceeded({ platformId, log }: { platformId: string, log: FastifyBaseLogger }): Promise<void> {
@@ -448,6 +451,13 @@ export type BillingProvider = {
     listUsageEvents(params: ListUsageEventsParams): Promise<UsageEventsPage>
     getSelfServeTrialInfo(params: GetSelfServeTrialInfoParams): Promise<SelfServeTrialInfo>
     startSelfServeTrial(platformId: string): Promise<SelfServeTrialInfo>
+    updateCustomerEmail(params: UpdateCustomerEmailParams): Promise<void>
+}
+
+export type UpdateCustomerEmailParams = {
+    platformId: string
+    previousEmail: string
+    email: string
 }
 
 export type GetSelfServeTrialInfoParams = {

@@ -99,7 +99,13 @@ export const bluesky = createPiece({
     createCustomApiCallAction({
       auth: blueskyAuth,
       baseUrl: (auth) => `${blueskyClient.normalizePdsHost(auth?.props.pdsHost)}/xrpc`,
-      description: 'Make a custom XRPC call to your Bluesky PDS, for example /app.bsky.actor.getProfile?actor=bsky.app',
+      description: 'Make a custom XRPC call to your Bluesky server',
+      props: {
+        url: {
+          description: 'Full URL on your Bluesky server, or a method path after /xrpc.',
+          placeholder: '/app.bsky.actor.getProfile?actor=bsky.app',
+        },
+      },
       authMapping: async (auth, propsValue) => {
         const pdsHost = blueskyClient.normalizePdsHost(auth.props.pdsHost);
         blueskyClient.assertSameOrigin({ url: customUrl(propsValue), pdsHost });

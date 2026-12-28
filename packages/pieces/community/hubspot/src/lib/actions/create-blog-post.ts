@@ -11,7 +11,7 @@ export const createBlogPostAction = createAction({
 	displayName: 'Create Blog Post',
 	description: 'Creates a draft or published post on a HubSpot blog.',
 	audience: 'both',
-	aiMetadata: { description: 'Create a post in a HubSpot CMS (COS) blog with title, slug, body, and featured image, then optionally publish it immediately when Status is set to publish rather than draft. Each call creates a new post, so it is not idempotent.', idempotent: false },
+	aiMetadata: { description: 'Create a post in a HubSpot CMS (COS) blog with title, slug and body (featured image and meta description are optional), then optionally publish it immediately when Status is set to publish rather than draft. Each call creates a new post, so it is not idempotent.', idempotent: false },
 	outputSchema: createBlogPostOutputSchema,
 	propertyGroups: [
 		{
@@ -77,12 +77,13 @@ export const createBlogPostAction = createAction({
 		}),
 		meta: Property.LongText({
 			displayName: 'Meta Description',
-			required: true,
+			required: false,
 		}),
 		imageUrl: Property.ShortText({
 			displayName: 'Featured Image URL',
 			placeholder: 'https://example.com/cover.png',
-			required: true,
+			description: 'Leave empty to create the post without a featured image.',
+			required: false,
 		}),
 	},
 	async run(context) {
@@ -96,33 +97,38 @@ export const createBlogPostAction = createAction({
 			body: {
 				blog_author_id: authorId,
 				content_group_id: contentGroupId,
-				featured_image: imageUrl,
-				use_featured_image: true,
+				...(imageUrl ? { featured_image: imageUrl, use_featured_image: true } : {}),
 				name: title,
 				slug: slug,
-				meta_description: meta,
+				...(meta ? { meta_description: meta } : {}),
 				post_body: body,
 				publish_immediately: status === 'PUBLISHED' ? true : undefined,
 			},
 		});
 
-		if (status === 'PUBLISHED') {
-			await httpClient.sendRequest({
-				method: HttpMethod.POST,
-				url: `https://api.hubapi.com/content/api/v2/blog-posts/${createdPost.body['id']}/publish-action`,
+		const postId = createdPost.body['id'];
+		try {
+			if (status === 'PUBLISHED') {
+				await httpClient.sendRequest({
+					method: HttpMethod.POST,
+					url: `https://api.hubapi.com/content/api/v2/blog-posts/${postId}/publish-action`,
+					authentication: { type: AuthenticationType.BEARER_TOKEN, token: getHubspotAccessToken(context.auth) },
+					body: {
+						action: 'schedule-publish',
+					},
+				});
+			}
+
+			const postDetails = await httpClient.sendRequest({
+				method: HttpMethod.GET,
+				url: `https://api.hubapi.com/content/api/v2/blog-posts/${postId}`,
 				authentication: { type: AuthenticationType.BEARER_TOKEN, token: getHubspotAccessToken(context.auth) },
-				body: {
-					action: 'schedule-publish',
-				},
 			});
+			return postDetails.body;
+		} catch (error) {
+			throw new Error(
+				`The blog post was created (ID ${postId}) but a follow-up step failed: ${error instanceof Error ? error.message : String(error)}. Do not re-run this step; open or publish post ${postId} in HubSpot instead.`,
+			);
 		}
-
-		const postDetails = await httpClient.sendRequest({
-			method: HttpMethod.GET,
-			url: `https://api.hubapi.com/content/api/v2/blog-posts/${createdPost.body['id']}`,
-			authentication: { type: AuthenticationType.BEARER_TOKEN, token: getHubspotAccessToken(context.auth) },
-		});
-
-        return postDetails.body
 	},
 });

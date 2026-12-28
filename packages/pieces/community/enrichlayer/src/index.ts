@@ -37,7 +37,7 @@ export const enrichlayer = createPiece({
   minimumSupportedRelease: '0.30.0',
   logoUrl: 'https://cdn.activepieces.com/pieces/enrichlayer.png',
   categories: [PieceCategory.SALES_AND_CRM],
-  authors: ['enrichlayer'],
+  authors: ['enrichlayer', 'OdaiAhmed99'],
   auth: enrichlayerAuth,
   actions: [
     getCompanyProfile,
@@ -69,7 +69,7 @@ export const enrichlayer = createPiece({
       auth: enrichlayerAuth,
       baseUrl: () => 'https://enrichlayer.com',
       authMapping: async (auth) => ({
-        Authorization: `Bearer ${auth.secret_text as string}`,
+        Authorization: `Bearer ${auth.secret_text}`,
       }),
     }),
   ],

@@ -1,5 +1,6 @@
 {
   "Chainalysis Screening API allows you to check if a blockchain address is sanctioned.": "Chainalysis Screening API 允许您检查区块链地址是否被制裁。",
+  "API Key": "API 密钥",
   "API Key for Chainalysis Screening API": "API Key for Chainalysis Screening API",
   "Check Address Sanctions": "检查地址制裁",
   "Check if an address is sanctioned": "检查地址是否已被批准",

@@ -1,5 +1,6 @@
 {
   "Post tweets and replies on X, formerly Twitter.": "Post tweets and replies on X, formerly Twitter.",
+  "Connection": "Connection",
   "API Key": "API Key",
   "API Key Secret": "API Key Secret",
   "Access Token": "Access Token",
@@ -22,7 +23,24 @@
   "An image, GIF or video. Add more images under Advanced.": "An image, GIF or video. Add more images under Advanced.",
   "Another image. GIFs and videos must be posted alone.": "Another image. GIFs and videos must be posted alone.",
   "The number at the end of the tweet's link, after /status/.": "The number at the end of the tweet's link, after /status/.",
+  "1712345678901234567": "1712345678901234567",
   "Tweet": "Tweet",
   "Reply to": "Reply to",
-  "Message": "Message"
+  "Message": "Message",
+  "Account": "Account",
+  "User ID": "User ID",
+  "Username": "Username",
+  "Display Name": "Display Name",
+  "Bio": "Bio",
+  "Created At": "Created At",
+  "Profile Image": "Profile Image",
+  "Verified": "Verified",
+  "Public Metrics": "Public Metrics",
+  "Followers": "Followers",
+  "Following": "Following",
+  "Posts": "Posts",
+  "Listed In": "Listed In",
+  "Likes Given": "Likes Given",
+  "Media Posted": "Media Posted",
+  "The X account this connection authenticates as.": "The X account this connection authenticates as."
 }

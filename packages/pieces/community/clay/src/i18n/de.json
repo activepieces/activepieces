@@ -1,5 +1,6 @@
 {
   "Search Clay's GTM database, and move table rows in and out of Clay.": "Durchsuche Clays GTM-Datenbank und verschiebe Tabellenzeilen in und aus Clay.",
+  "API Key": "API-Schlüssel",
   "Create a key from [Settings > Account > API keys (beta)](https://app.clay.com/workspaces/~/settings/account?accountTab=api-keys-beta), then paste it here.": "Erstelle einen Schlüssel über [Settings > Account > API keys (beta)](https://app.clay.com/workspaces/~/settings/account?accountTab=api-keys-beta), und füge ihn dann hier ein.",
   "Search Companies": "Search Companies",
   "Search People": "Search People",
@@ -839,6 +840,10 @@
   "HEAD": "HEAD",
   "Request": "Anfrage",
   "Data to send": "Zu sendende Daten",
+  "Accepted": "Akzeptiert",
+  "Clay Response": "Clay-Antwort",
+  "True when Clay accepted the row. Clay acknowledges receipt only, and the table's enrichment columns run afterwards, so this does not mean enrichment has finished.": "Wahr, wenn Clay die Zeile akzeptiert hat. Clay bestätigt nur den Empfang, und die Enrichment-Spalten der Tabelle laufen danach, daher bedeutet dies nicht, dass das Enrichment abgeschlossen ist.",
+  "Clay's own acknowledgement, passed through unchanged. Its shape follows the Send response as setting on the webhook source: an object such as {\"success\": true} for JSON, or the text OK for Plaintext.": "Clays eigene Bestätigung, unverändert weitergeleitet. Ihre Form folgt der Einstellung Antwort senden als auf der Webhook-Quelle: ein Objekt wie {\"success\": true} für JSON oder der Text OK für Plaintext.",
   "Row Received from Clay": "Von Clay empfangene Zeile",
   "Triggers when Clay sends a row to this flow.": "Wird ausgelöst, wenn Clay eine Zeile an diesen Flow sendet.",
   "Markdown": "Markdown",

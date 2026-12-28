@@ -21,33 +21,51 @@ export const xeroCreateManualJournal = createAction({
   outputSchema: xeroOutputSchemas.manualJournal,
   props: {
     tenant_id: props.tenant_id,
-    narration: Property.ShortText({ displayName: 'Narration', description: 'Description of the journal.', required: true }),
+    narration: Property.ShortText({ displayName: 'Narration', description: 'Shown on the journal, for example Accruals.', required: true }),
     journal_lines: Property.Json({
       displayName: 'Journal Lines',
       description:
-        'JSON array of lines, e.g. [{"LineAmount":100,"AccountCode":"400","Description":"Accrual"},{"LineAmount":-100,"AccountCode":"800"}]. Positive amounts are debits, negative are credits, and the total must be 0. Allowed keys: LineAmount, AccountCode, AccountID, Description, TaxType, TaxAmount, Tracking.',
+        'A JSON array of lines with LineAmount and AccountCode; positive amounts are debits, negative are credits, total 0.',
       required: true,
     }),
-    date: Property.ShortText({ displayName: 'Date (YYYY-MM-DD)', description: 'Defaults to today in Xero.', required: false }),
+    date: Property.ShortText({ displayName: 'Date', description: 'YYYY-MM-DD. Defaults to today.', placeholder: '2026-01-31', width: 'half', required: false }),
     status: Property.StaticDropdown({
       displayName: 'Status',
+      width: 'half',
       required: false,
       defaultValue: 'DRAFT',
       options: { options: [{ label: 'Draft', value: 'DRAFT' }, { label: 'Posted', value: 'POSTED' }] },
     }),
     line_amount_types: Property.StaticDropdown({
       displayName: 'Line Amount Types',
+      description: 'Whether unit amounts include tax.',
       required: false,
       options: {
         options: [
-          { label: 'Tax exclusive', value: 'Exclusive' },
-          { label: 'Tax inclusive', value: 'Inclusive' },
-          { label: 'No tax', value: 'NoTax' },
+          { label: 'Tax Exclusive', value: 'Exclusive' },
+          { label: 'Tax Inclusive', value: 'Inclusive' },
+          { label: 'No Tax', value: 'NoTax' },
         ],
       },
     }),
-    show_on_cash_basis_reports: Property.Checkbox({ displayName: 'Show on Cash Basis Reports', required: false }),
+    show_on_cash_basis_reports: Property.Checkbox({ displayName: 'Show on Cash Basis Reports', advanced: true, required: false }),
   },
+  propertyGroups: [
+    {
+      key: 'journal',
+      display: 'section',
+      label: 'Journal',
+      icon: 'file',
+      props: ['tenant_id', 'narration', 'date', 'status'],
+    },
+    {
+      key: 'lines',
+      display: 'section',
+      label: 'Lines',
+      icon: 'tag',
+      props: ['journal_lines', 'line_amount_types'],
+    },
+  ],
   async run(context) {
     const values = context.propsValue;
     const narration = xeroInput.requiredText({ value: values.narration, field: 'Narration' });

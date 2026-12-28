@@ -11,7 +11,7 @@
   "Virtual host name. Leave empty for the default \"/\".": "Nome do host virtual. Deixe em branco para o padrão \"/\".",
   "Connect with TLS. Most hosted brokers require this.": "Conecte com TLS. A maioria dos brokers hospedados exige isso.",
   "Optional. Base URL of the RabbitMQ Management plugin (for example http://localhost:15672). Uses the same username and password.": "Opcional. URL base do plugin RabbitMQ Management (por exemplo http://localhost:15672). Usa o mesmo nome de usuário e senha.",
-  "Connect to your RabbitMQ broker over AMQP. Add the Management API URL to let AI agents list queues, exchanges and bindings.": "Connect to your RabbitMQ broker over AMQP. Add the Management API URL to let AI agents list queues, exchanges and bindings.",
+  "Connect to your RabbitMQ broker over AMQP. Add the Management API URL to let AI agents list queues, exchanges and bindings.": "Conecte-se ao seu broker RabbitMQ via AMQP. Adicione a URL da API de gerenciamento para permitir que agentes de IA listem filas, exchanges e bindings.",
   "Send Message to Exchange": "EnviarMensagemPara-Troca",
   "Send Message to Queue": "EnviaMensagemPara/Fila",
   "Publish to Queue": "Publicar na fila",

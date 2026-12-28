@@ -37,8 +37,42 @@ describe('pageContextUtils.fromPath', () => {
       },
     });
 
-    expect(context?.label).toHaveLength(200);
-    expect(context?.stepName).toHaveLength(128);
+    expect(context?.kind).toBe('flow');
+    if (context?.kind !== 'flow') return;
+    expect(context.label).toHaveLength(200);
+    expect(context.stepName).toHaveLength(128);
+  });
+
+  it.each([
+    [
+      '/platform/ai/tiers',
+      { kind: 'platform-admin', doc: 'admin-guide/guides/ai-tiers' },
+    ],
+    [
+      '/platform/ai',
+      { kind: 'platform-admin', doc: 'admin-guide/guides/setup-ai-providers' },
+    ],
+    [
+      '/platform/connections/global',
+      { kind: 'platform-admin', doc: 'admin-guide/guides/global-connections' },
+    ],
+    ['/platform/setup', { kind: 'platform-admin' }],
+  ])(
+    'names the admin page %s by its guide, longest path first',
+    (pathname, expected) => {
+      expect(pageContextUtils.fromPath({ pathname, builder: null })).toEqual(
+        expected,
+      );
+    },
+  );
+
+  it.each([
+    '/platform/analytics',
+    '/platform/templates',
+    '/platform/triggers',
+    '/platform/usage',
+  ])('sends no admin context on %s, which the AI cannot read', (pathname) => {
+    expect(pageContextUtils.fromPath({ pathname, builder: null })).toBeNull();
   });
 
   it('names the table on a table page', () => {

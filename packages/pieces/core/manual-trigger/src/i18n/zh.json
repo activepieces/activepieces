@@ -1,7 +1,7 @@
 {
-  "Start a flow on demand with a button click.": "Start a flow on demand with a button click.",
+  "Start a flow on demand with a button click.": "通过点击按钮按需启动一个流程。",
   "Manual Trigger": "手动触发",
-  "Start the flow on demand with the Run Flow button": "Start the flow on demand with the Run Flow button",
+  "Start the flow on demand with the Run Flow button": "使用 Run Flow 按钮按需启动流程",
   "Markdown": "Markdown",
-  "Publish the flow, then click **Run Flow** on the canvas to start it.\n\nThis trigger passes no data, so later steps have nothing to map from it.": "Publish the flow, then click **Run Flow** on the canvas to start it.\n\nThis trigger passes no data, so later steps have nothing to map from it."
+  "Publish the flow, then click **Run Flow** on the canvas to start it.\n\nThis trigger passes no data, so later steps have nothing to map from it.": "先发布流程，然后在画布上点击 **Run Flow** 以启动它。\n\n此触发器不传递任何数据，因此后续步骤没有可从中映射的数据。"
 }

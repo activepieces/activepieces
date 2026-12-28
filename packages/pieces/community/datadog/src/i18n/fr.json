@@ -1,5 +1,6 @@
 {
   "Cloud monitoring and analytics platform": "Plateforme de surveillance et d'analyse du cloud",
+  "Connection": "Connexion",
   "Datadog API key": "Datadog API key",
   "Datadog App key (required for some endpoints)": "Clé d'application Datadog (requise pour certains terminaux)",
   "Site": "Site",
@@ -30,8 +31,8 @@
   "Body Type": "Body Type",
   "Body": "Body",
   "Response is Binary": "La réponse est Binaire ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Renvoyer l'erreur comme sortie",
+  "Timeout": "Délai d'expiration",
   "Follow redirects": "Suivre les redirections",
   "Logs to send to Datadog, must contain a `logs` key with an array of objects. Documentation: https://docs.datadoghq.com/api/latest/logs/#send-logs": "Logs à envoyer à Datadog, doit contenir une clé `logs` avec un tableau d'objets. Documentation : https://docs.datadoghq.com/api/latest/logs/#send-logs",
   "The message to send to Datadog": "Le message à envoyer à Datadog",

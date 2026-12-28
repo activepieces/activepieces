@@ -1,5 +1,6 @@
 {
   "Quiz-based product recommendation and lead capture platform.": "Quiz-based product recommendation and lead capture platform.",
+  "API Token": "API Token",
   "To get your Quizell API token:\n1. Log in to your [Quizell](https://quizell.com) account.\n2. Go to **Settings** in the left sidebar.\n3. Navigate to **API & Integrations**.\n4. Copy your API token from there.\n\nNeed help? See [Quizell API Docs](https://docs.quizell.com).": "To get your Quizell API token:\n1. Log in to your [Quizell](https://quizell.com) account.\n2. Go to **Settings** in the left sidebar.\n3. Navigate to **API & Integrations**.\n4. Copy your API token from there.\n\nNeed help? See [Quizell API Docs](https://docs.quizell.com).",
   "Create Customer": "Create Customer",
   "Update Customer": "Update Customer",

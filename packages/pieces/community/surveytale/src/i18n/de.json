@@ -9,7 +9,7 @@
   "Body Type": "Körpertyp",
   "Body": "Körper",
   "Response is Binary": "Antwort ist binär?",
-  "Return Error as Output": "Return Error as Output",
+  "Return Error as Output": "Fehler als Ausgabe zurückgeben",
   "Timeout": "Timeout",
   "Follow redirects": "Weiterleitungen folgen",
   "Authorization headers are injected automatically from your connection.": "Autorisierungs-Header werden automatisch von Ihrer Verbindung injiziert.",

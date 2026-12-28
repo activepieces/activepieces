@@ -1,5 +1,6 @@
 {
   "Business spend management — automate procurement, approvals, purchase orders, and ERP integrations with the Coupa Core API.": "Business spend management — automate procurement, approvals, purchase orders, and ERP integrations with the Coupa Core API.",
+  "Connection": "连接",
   "Coupa Instance URL": "Coupa Instance URL",
   "Client ID": "客户端ID",
   "Client Secret": "客户端密钥",
@@ -55,8 +56,8 @@
   "Body Type": "Body Type",
   "Body": "正文内容",
   "Response is Binary": "Response is Binary ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "將錯誤作為輸出傳回",
+  "Timeout": "逾時",
   "Follow redirects": "Follow redirects",
   "Coupa module to work with: Purchase Orders, Suppliers, or Contracts. Pick \"Custom resource\" to target any other endpoint.": "Coupa module to work with: Purchase Orders, Suppliers, or Contracts. Pick \"Custom resource\" to target any other endpoint.",
   "API resource segment when Module is **Custom resource**, e.g. `invoices` or `approvals`.": "API resource segment when Module is **Custom resource**, e.g. `invoices` or `approvals`.",

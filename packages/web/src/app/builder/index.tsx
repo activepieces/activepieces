@@ -143,6 +143,7 @@ const BuilderPage = () => {
   ]);
   const {
     pieceModel,
+    isLoading: pieceModelLoading,
     isNotFound: pieceModelNotFound,
     refetch: refetchPiece,
   } = piecesHooks.usePieceModelForStepSettings({
@@ -232,6 +233,7 @@ const BuilderPage = () => {
           <div ref={rightSidePanelRef} className="h-full w-full">
             <StepSettingsPanel
               pieceModel={pieceModel}
+              pieceModelLoading={pieceModelLoading}
               pieceModelNotFound={pieceModelNotFound}
             />
             {rightSidebar === RightSideBarType.RUNS && <RunsList />}

@@ -33,10 +33,6 @@ export function LiveReasoning({ text }: { text: string }) {
         opacity: 1,
         transition: { duration: MOTION.base, ease: MOTION.easeOut },
       }}
-      exit={{
-        opacity: 0,
-        transition: { duration: MOTION.fast, ease: MOTION.easeOut },
-      }}
     >
       <div
         ref={viewportRef}

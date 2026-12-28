@@ -6,7 +6,7 @@ import { birdAuth, BirdAuthValue } from './lib/auth';
 import { createCustomApiCallAction } from '@activepieces/pieces-common';
 
 export const messagebird = createPiece({
-  displayName: 'Bird',
+  displayName: 'MessageBird',
   description: 'Unified CRM for Marketing, Service & Payments',
   auth: birdAuth,
   minimumSupportedRelease: '0.30.0',

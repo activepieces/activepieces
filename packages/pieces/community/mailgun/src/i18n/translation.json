@@ -1,5 +1,6 @@
 {
   "Email delivery service for sending, receiving, and tracking emails": "Email delivery service for sending, receiving, and tracking emails",
+  "Mailgun Connection": "Mailgun Connection",
   "API Key": "API Key",
   "Region": "Region",
   "Your Mailgun private API key (starts with `key-`)": "Your Mailgun private API key (starts with `key-`)",

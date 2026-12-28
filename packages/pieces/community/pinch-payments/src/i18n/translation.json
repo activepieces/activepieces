@@ -1,5 +1,6 @@
 {
   "Australian payment processing platform for direct debits, credit cards, and recurring payments. Create payers, process payments, manage subscriptions, and handle payment sources with comprehensive webhook support.": "Australian payment processing platform for direct debits, credit cards, and recurring payments. Create payers, process payments, manage subscriptions, and handle payment sources with comprehensive webhook support.",
+  "Connection": "Connection",
   "Application ID": "Application ID",
   "Secret Key": "Secret Key",
   "Environment": "Environment",

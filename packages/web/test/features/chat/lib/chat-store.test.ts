@@ -1,12 +1,19 @@
 // @vitest-environment jsdom
-import { BuildPlanEvent } from '@activepieces/shared';
-import { describe, expect, it } from 'vitest';
+import { ActionPreviewEvent, BuildPlanEvent } from '@activepieces/shared';
+import { toast } from 'sonner';
+import { describe, expect, it, vi } from 'vitest';
 
+import { chatApi } from '@/features/chat/lib/chat-api';
 import {
   BuildState,
   chatBuildUtils,
   createChatStore,
 } from '@/features/chat/lib/chat-store';
+
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
+vi.mock('@/features/chat/lib/chat-api', () => ({
+  chatApi: { approveToolCall: vi.fn() },
+}));
 
 function event(override: Partial<BuildPlanEvent>): BuildPlanEvent {
   return {
@@ -99,5 +106,117 @@ describe('task panel auto-open', () => {
     store.getState().setConversationId('conv_2');
 
     expect(store.getState().taskPanelAutoOpen).toBe(true);
+  });
+});
+
+describe('approving an action', () => {
+  it('keeps its card as the running step until the receipt comes', () => {
+    vi.mocked(chatApi.approveToolCall).mockResolvedValueOnce(
+      undefined as never,
+    );
+    const preview = {
+      toolCallId: 'gate_1',
+      actionDisplayName: 'Send email',
+      pieceName: 'email',
+      input: {},
+      isBatch: false,
+    } as unknown as ActionPreviewEvent;
+    const store = createChatStore();
+    store.setState({ toolCallMeta: { gate_1: { actionPreview: preview } } });
+    store.getState().approveGate('gate_1');
+    expect(store.getState().toolCallMeta['gate_1']).toEqual({
+      approvedPreview: preview,
+    });
+  });
+});
+
+describe('gate decision failing', () => {
+  const preview = {
+    toolCallId: 'gate_1',
+    actionDisplayName: 'Send email',
+    pieceName: 'gmail',
+    input: {},
+  } as ActionPreviewEvent;
+
+  function storeWithGate() {
+    const store = createChatStore();
+    store.getState().setConversationId('conv_1');
+    store.setState({ toolCallMeta: { gate_1: { actionPreview: preview } } });
+    return store;
+  }
+
+  async function fail(run: () => void) {
+    vi.mocked(chatApi.approveToolCall).mockRejectedValueOnce(new Error('x'));
+    run();
+    await vi.waitFor(() => expect(chatApi.approveToolCall).toHaveBeenCalled());
+    await Promise.resolve();
+    await Promise.resolve();
+  }
+
+  it('brings the approval card back', async () => {
+    const store = storeWithGate();
+    await fail(() => store.getState().approveGate('gate_1'));
+    expect(store.getState().toolCallMeta['gate_1']?.actionPreview).toBe(
+      preview,
+    );
+    expect(store.getState().dismissedGateIds['gate_1']).toBeUndefined();
+  });
+
+  it('keeps a receipt that arrived first, with no error toast', async () => {
+    vi.mocked(toast.error).mockClear();
+    const store = storeWithGate();
+    vi.mocked(chatApi.approveToolCall).mockImplementationOnce(async () => {
+      store.setState({
+        toolCallMeta: {
+          gate_1: { actionReceipt: { status: 'success' } as never },
+        },
+      });
+      throw new Error('x');
+    });
+    store.getState().approveGate('gate_1');
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(store.getState().toolCallMeta['gate_1']?.actionPreview).toBe(
+      undefined,
+    );
+    expect(
+      store.getState().toolCallMeta['gate_1']?.actionReceipt,
+    ).toBeDefined();
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('does not restore after the conversation changed', async () => {
+    const store = storeWithGate();
+    vi.mocked(chatApi.approveToolCall).mockImplementationOnce(async () => {
+      store.getState().setConversationId('conv_2');
+      throw new Error('x');
+    });
+    store.getState().approveGate('gate_1');
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(store.getState().toolCallMeta['gate_1']).toBeUndefined();
+  });
+
+  it('does not restore after the interactions were reset mid-request', async () => {
+    const store = storeWithGate();
+    vi.mocked(chatApi.approveToolCall).mockImplementationOnce(async () => {
+      store.getState().resetInteractions();
+      throw new Error('x');
+    });
+    store.getState().approveGate('gate_1');
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(store.getState().toolCallMeta['gate_1']).toBeUndefined();
+  });
+
+  it('does not restore a card the user answered by typing', async () => {
+    const store = storeWithGate();
+    await fail(() =>
+      store.getState().rejectGate('gate_1', { restoreOnFailure: false }),
+    );
+    expect(store.getState().toolCallMeta['gate_1']).toBeUndefined();
   });
 });

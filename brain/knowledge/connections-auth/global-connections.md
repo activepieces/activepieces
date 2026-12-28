@@ -19,6 +19,7 @@ App connections scoped to a platform (`AppConnectionScope.PLATFORM`) rather than
 - Module gated via `platformMustHaveFeatureEnabled((p) => p.plan.globalConnectionsEnabled)`.
 - When shown to project users in the builder picker, the shared `list` call runs with the project's ID; `projectIds` membership, not the `scope` filter, decides visibility. A project member cannot delete one (`AUTHORIZATION`) or rename it (update runs with `scope: PROJECT`, so not found).
 - `preSelectForNewProjects` is a web hint only: the Create Project dialog pre-ticks those connections. The server links a new project only to the connections named in `globalConnectionExternalIds` (`platformProjectService.create`), so an API-created project gets none by default.
+- Every web surface that creates a global connection goes through `CreateOrEditConnectionDialog` with `isGlobalConnection` and no `reconnectConnection`. That one path renders `GlobalConnectionAccessFields` (All projects / Some projects) and shows External ID only when `plan.embeddingEnabled`. A surface that needs its own piece picker passes it as `pieceField` instead of building a second form; the edit dialog and the platform connection sheet use the same access fields.
 - `POST /` matches an existing row by `externalId` only when its `projectIds` contains every requested project. A new project in the list makes a second row with the same `externalId` (no unique index); change projects with `POST /:id`.
 
 ### Key files
@@ -28,7 +29,7 @@ Entry point: `globalConnectionModule`, registered twice in `packages/server/api/
 - `packages/server/api/src/app/app-connection/app-connection-service/` — shared `appConnectionService` the module delegates to with `scope: PLATFORM`
 - `packages/core/shared/src/lib/automation/app-connection/dto/` — `UpsertGlobalConnectionRequestBody`, `UpdateGlobalConnectionValueRequestBody`, `ListGlobalConnectionsRequestQuery`
 - `packages/core/shared/src/lib/automation/app-connection/app-connection.ts` — `AppConnectionScope`, `AppConnectionWithoutSensitiveData`
-- `packages/web/src/features/connections/` — api client, hooks and the edit dialog for global connections
+- `packages/web/src/features/connections/` — api client, hooks, the edit dialog and `GlobalConnectionAccessFields` for global connections
 - `packages/web/src/app/connections/` — create/reconnect dialog, shared with project connections (`isGlobalConnection`)
 - `packages/web/src/app/routes/platform/setup/connections/` — the Global Connections page (`/platform/connections/global`)
 - `packages/server/api/src/app/ee/projects/` — `platformProjectService` links global connections on project create and update

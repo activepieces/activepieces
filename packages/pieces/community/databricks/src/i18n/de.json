@@ -1,5 +1,6 @@
 {
   "Data and AI platform: query and load Unity Catalog tables, upload files to volumes and ask Genie questions.": "Daten- und KI-Plattform: Unity Catalog-Tabellen abfragen und laden, Dateien in Volumes hochladen und Genie-Fragen stellen.",
+  "Service Principal": "Dienstprinzipal",
   "Workspace URL": "Workspace-URL",
   "Client ID": "Kunden-ID",
   "Client Secret": "Kundengeheimnis",
@@ -99,5 +100,22 @@
   "DELETE": "LÖSCHEN",
   "HEAD": "HEAD",
   "Request": "Anfrage",
-  "Data to send": "Zu sendende Daten"
+  "Data to send": "Zu sendende Daten",
+  "Rows Affected": "Betroffene Zeilen",
+  "Rows Inserted": "Eingefügte Zeilen",
+  "Statement ID": "Anweisungs-ID",
+  "Rows Updated": "Aktualisierte Zeilen",
+  "Row Columns": "Spalten der Zeile",
+  "Column Names": "Spaltennamen",
+  "Rows Returned": "Zurückgegebene Zeilen",
+  "Truncated": "Gekürzt",
+  "Volume File Path": "Volume-Dateipfad",
+  "Corrupt Files Skipped": "Beschädigte Dateien übersprungen",
+  "Answer": "Antwort",
+  "Generated SQL": "Generiertes SQL",
+  "Query Description": "Abfragebeschreibung",
+  "Message ID": "Nachrichten-ID",
+  "Status": "Status",
+  "Each row is an object keyed by column name.": "Jede Zeile ist ein Objekt, das nach Spaltenname gekennzeichnet ist.",
+  "Rows returned by the query Genie ran, keyed by column name.": "Von der vom Genie ausgeführten Abfrage zurückgegebene Zeilen, gekennzeichnet nach Spaltenname."
 }

@@ -1,4 +1,4 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import { beehiivAuth } from '../common/auth';
 import { publicationId } from '../common/props';
 import { isNil } from '@activepieces/pieces-framework';
@@ -16,15 +16,15 @@ export const listPostsAction = createAction({
 	audience: 'both',
 	aiMetadata: {
 		description:
-			'Lists posts of a beehiiv publication (Publication ID from "List Publications"), filtered by Audience (all, free, premium), Platform (all, web, email, both), Status (all, draft, confirmed = published or scheduled, archived), Content Tags (any tag matches) and Slugs, sorted by Order By and Direction (default created, newest first). Agents should always set Limit (1-100) and Page (1-100): the result is { items, page, limit, total_pages, total_results, has_more }; call again with Page + 1 while has_more is true. With Limit and Page both empty it returns every match in items (fails past 10,000, or past 1,000 when Expand Results includes any content; narrow the filters). Expand Results adds stats or rendered HTML; content can be very large, so in lists request only Stats and use "Get Post" for one post body. Read-only.',
+			'Lists posts of a beehiiv publication (Publication ID from "List Publications"), filtered by Audience (all, free, premium), Platform (all, web, email, both), Status (all, draft, confirmed = published or scheduled, archived), Content Tags (any tag matches) and Slugs, sorted by Order By and Direction (default created, newest first). Agents should always set Limit (1-100) and Page (1-100): the result is { items, page, limit, total_pages, total_results, has_more }; call again with Page + 1 while has_more is true. With Limit and Page both empty it returns every match in items (fails past 10,000, or past 1,000 when Extra Data includes any content; narrow the filters). Extra Data adds stats or rendered HTML; content can be very large, so in lists request only Stats and use "Get Post" for one post body. Read-only.',
 		idempotent: true,
 	},
 	outputSchema: beehiivOutputSchemas.humanListPosts,
 	props: {
 		publicationId: publicationId,
 		expand: Property.StaticMultiSelectDropdown({
-			displayName: 'Expand Results',
-			description: 'Optionally expand the results by adding additional information.',
+			displayName: 'Extra Data',
+			description: 'Extra details to return with each post.',
 			required: false,
 			options: {
 				options: [
@@ -40,6 +40,8 @@ export const listPostsAction = createAction({
 		audience: Property.StaticDropdown({
 			displayName: 'Audience',
 			required: true,
+			defaultValue: 'all',
+			width: 'half',
 			options: {
 				options: [
 					{ label: 'All', value: 'all' },
@@ -51,6 +53,8 @@ export const listPostsAction = createAction({
 		platform: Property.StaticDropdown({
 			displayName: 'Platform',
 			required: true,
+			defaultValue: 'all',
+			width: 'half',
 			options: {
 				options: [
 					{ label: 'All', value: 'all' },
@@ -63,6 +67,7 @@ export const listPostsAction = createAction({
 		status: Property.StaticDropdown({
 			displayName: 'Status',
 			required: true,
+			defaultValue: 'all',
 			options: {
 				options: [
 					{ label: 'All', value: 'all' },
@@ -74,7 +79,7 @@ export const listPostsAction = createAction({
 		}),
 		content_tags: Property.Array({
 			displayName: 'Content Tags',
-			description: 'Filter posts by content tags. Returns posts with ANY of the specified tags.',
+			description: 'Only return posts with any of these tags.',
 			required: false,
 		}),
 		slugs: Property.Array({
@@ -105,22 +110,44 @@ export const listPostsAction = createAction({
 				],
 			},
 		}),
+		paging_info: Property.MarkDown({
+			value: 'Leave Limit and Page empty to get every post.',
+			variant: MarkdownVariant.INFO,
+		}),
 		limit: Property.Number({
 			displayName: 'Limit',
-			description: 'Number of posts to return (1-100, default 10).',
+			description: 'Posts per page, 1 to 100.',
 			required: false,
+			width: 'half',
 		}),
 		page: Property.Number({
 			displayName: 'Page',
-			description: 'Page number for pagination (default 1).',
+			description: 'Page number, starting at 1.',
 			required: false,
+			width: 'half',
 		}),
 	},
+	propertyGroups: [
+		{
+			key: 'posts',
+			display: 'section',
+			label: 'Posts',
+			icon: 'filter',
+			props: ['publicationId', 'audience', 'platform', 'status', 'content_tags', 'slugs'],
+		},
+		{
+			key: 'results',
+			display: 'section',
+			label: 'Results',
+			icon: 'sliders',
+			props: ['expand', 'order_by', 'direction', 'paging_info', 'limit', 'page'],
+		},
+	],
 	async run(context) {
 		const { publicationId, page, limit, status, platform, audience } = context.propsValue;
 		const apiKey = apiKeyOf(context.auth);
 		const path = `${pathFor(['publications', publicationId])}/posts`;
-		const expand = aiInput.textList({ value: context.propsValue.expand, label: 'Expand Results' });
+		const expand = aiInput.textList({ value: context.propsValue.expand, label: 'Extra Data' });
 		const query = {
 			audience,
 			platform,

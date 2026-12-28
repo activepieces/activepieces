@@ -1,21 +1,20 @@
-import { getHubspotAccessToken, hubspotAuth } from '../auth';
+import { hubspotAuth } from '../auth';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { staticListsDropdown } from '../common/props';
-import { HttpMethod } from '@activepieces/pieces-common';
-import { Client } from '@hubspot/api-client';
-import { FilterOperatorEnum, HubSpotAddContactsToListResponse } from '../common/types';
+import { contactListMemberships } from '../common/lists';
 
 export const removeContactFromListAction = createAction({
 	auth: hubspotAuth,
 	name: 'remove-contact-from-list',
 	classification: 'WRITE',
 	displayName: 'Remove Contact from List',
-	description: 'Removes a contact from a static list by email.',
+	description:
+		'Removes a contact from a static list by email. If the contact is already not in the list, the step still succeeds and returns alreadyNotInList: true.',
 	audience: 'both',
 	aiMetadata: {
 		description:
-			'Remove a contact, identified by email, from a specific static HubSpot list (this only works on static lists, not active/dynamic ones). Use to revoke list membership; it first resolves the email to a contact and errors if no such contact exists or if the contact was not a member of the list.',
-		idempotent: false,
+			'Remove a contact, identified by email, from a specific static HubSpot list (this only works on static lists, not active/dynamic ones). Use to revoke list membership; it first resolves the email to a contact and errors if no such contact exists or the list is not found. Safe to retry: a contact that is already not in the list is not an error, the step succeeds with alreadyNotInList: true and updated empty.',
+		idempotent: true,
 	},
 	propertyGroups: [
 		{
@@ -43,33 +42,30 @@ export const removeContactFromListAction = createAction({
 	},
 	async run(context) {
 		const { listId, email } = context.propsValue;
-
-		const client = new Client({ accessToken: getHubspotAccessToken(context.auth) });
-
-		const contact = await client.crm.contacts.searchApi.doSearch({
-			limit: 1,
-			filterGroups: [
-				{ filters: [{ propertyName: 'email', operator: FilterOperatorEnum.Eq, value: email }] },
-			],
-		});
-		if (contact.results.length === 0) {
+		const prepared = await contactListMemberships.prepare({ auth: context.auth, listId, email });
+		if (prepared.contactId === undefined) {
 			throw new Error(
 				`No contact with email '${email}' was found. Unable to remove unknown contact from list.`,
 			);
 		}
-		const apiResponse = await client.apiRequest({
-			path: `/contacts/v1/lists/${listId}/remove`,
-			method: HttpMethod.POST,
-			body: { vids: [contact.results[0].id] },
-			defaultJson: true,
+		const result = await contactListMemberships.updateMemberships({
+			client: prepared.client,
+			listId: prepared.listId,
+			operation: 'remove',
+			recordIds: [prepared.contactId],
 		});
-
-		const parsedResponse =(await apiResponse.json()) as HubSpotAddContactsToListResponse;
-		if(parsedResponse.updated.length === 0) {
+		if (result.recordIdsMissing.includes(prepared.contactId)) {
 			throw new Error(
-				`Contact with email '${email}' wasn't a member of list with id '${listId}'.`,
+				`HubSpot reported contact ${prepared.contactId} (${email}) as missing, so it was not removed from list '${prepared.listId}'.`,
 			);
 		}
-        return parsedResponse;
+		const output = contactListMemberships.toLegacyMembershipOutput({
+			listId: prepared.listId,
+			requestedIds: [prepared.contactId],
+			changedIds: result.recordIdsRemoved,
+			result,
+			invalidEmails: [],
+		});
+		return { ...output, alreadyNotInList: !result.recordIdsRemoved.includes(prepared.contactId) };
 	},
 });

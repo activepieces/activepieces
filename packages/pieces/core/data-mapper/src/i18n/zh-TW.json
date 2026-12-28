@@ -1,8 +1,10 @@
 {
-  "tools to manipulate data structure": "tools to manipulate data structure",
+  "Reshape data from earlier steps into a new object.": "將先前步驟中的資料重新整理成新的物件。",
   "Advanced Mapping": "Advanced Mapping",
-  "Map data from one format to another": "Map data from one format to another",
+  "Rename, pick or nest fields from earlier steps into one object.": "將先前步驟中的欄位重新命名、選取或巢狀化成一個物件。",
+  "Markdown": "Markdown",
   "Mapping": "Mapping",
-  "The mapping to use": "The mapping to use",
+  "This step returns the object below, with inserted values filled in.": "此步驟會回傳下方物件，並填入插入的值。",
+  "Keys become output fields. Put inserted text values in \"quotes\".": "鍵會成為輸出欄位。將插入的文字值放在「引號」中。",
   "Data Mapper": "資料映射器"
 }

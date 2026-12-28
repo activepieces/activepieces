@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import {
   HttpMethod,
   httpClient,
@@ -12,41 +12,52 @@ export const findUserAction = createAction({
   name: 'find-user',
   outputSchema: findUserOutputSchema,
   classification: 'SEARCH',
-  displayName: 'Find User(s)',
+  displayName: 'Find Users',
   description: 'Search users by email, name, role, or other criteria.',
   audience: 'human',
   aiMetadata: { description: 'Searches Zendesk users and returns matching records. A required search-type selector chooses the mode: match by email, name, role, organization, tag, or external ID, or pass a raw Zendesk search-syntax string via the Custom Query mode. Use to look up a user or resolve their ID before assigning tickets or adding comments; no matches returns an empty result set rather than an error. Read-only and idempotent.', idempotent: true },
+  propertyGroups: [
+    {
+      key: 'search',
+      display: 'section',
+      label: 'Search',
+      icon: 'filter',
+      props: ['search_type', 'search_info', 'email', 'name', 'role', 'organization', 'tag', 'external_id', 'custom_query'],
+    },
+  ],
   props: {
     search_type: Property.StaticDropdown({
       displayName: 'Search Type',
-      description: 'Choose how to search for users',
       required: true,
       options: {
         disabled: false,
         options: [
-          { label: 'Search by Email', value: 'email' },
-          { label: 'Search by Name', value: 'name' },
-          { label: 'Search by Role', value: 'role' },
-          { label: 'Search by Organization', value: 'organization' },
-          { label: 'Search by Tag', value: 'tag' },
-          { label: 'Search by External ID', value: 'external_id' },
+          { label: 'Email', value: 'email' },
+          { label: 'Name', value: 'name' },
+          { label: 'Role', value: 'role' },
+          { label: 'Organization', value: 'organization' },
+          { label: 'Tag', value: 'tag' },
+          { label: 'External ID', value: 'external_id' },
           { label: 'Custom Query', value: 'custom' },
         ],
       },
     }),
+    search_info: Property.MarkDown({
+      value: 'Fill only the field that matches Search Type.',
+      variant: MarkdownVariant.INFO,
+    }),
     email: Property.ShortText({
-      displayName: 'Email Address',
-      description: 'The email address of the user to search for',
+      displayName: 'Email',
+      placeholder: 'name@example.com',
       required: false,
     }),
     name: Property.ShortText({
       displayName: 'Name',
-      description: 'The name of the user to search for',
+      placeholder: 'Jane Doe',
       required: false,
     }),
     role: Property.StaticDropdown({
       displayName: 'Role',
-      description: 'Search users by role',
       required: false,
       options: {
         disabled: false,
@@ -59,33 +70,32 @@ export const findUserAction = createAction({
     }),
     organization: Property.ShortText({
       displayName: 'Organization',
-      description: 'Search users by organization name',
+      description: "Organization name.",
+      placeholder: 'Acme Inc',
       required: false,
     }),
     tag: Property.ShortText({
       displayName: 'Tag',
-      description: 'Search users containing this tag',
       required: false,
     }),
     external_id: Property.ShortText({
       displayName: 'External ID',
-      description: 'Search users by external ID',
       required: false,
     }),
     custom_query: Property.LongText({
       displayName: 'Custom Query',
-      description:
-        'Custom search query using Zendesk search syntax (e.g., "type:user role:agent")',
+      description: 'Zendesk search syntax. Used instead of the search fields above.',
+      placeholder: 'type:user role:agent',
       required: false,
     }),
     sort_by: Property.StaticDropdown({
       displayName: 'Sort By',
-      description: 'How to sort the results',
       required: false,
       options: {
         disabled: false,
+        placeholder: 'Relevance',
         options: [
-          { label: 'Relevance (Default)', value: 'relevance' },
+          { label: 'Relevance', value: 'relevance' },
           { label: 'Created Date', value: 'created_at' },
           { label: 'Updated Date', value: 'updated_at' },
         ],
@@ -93,12 +103,12 @@ export const findUserAction = createAction({
     }),
     sort_order: Property.StaticDropdown({
       displayName: 'Sort Order',
-      description: 'Sort order for results',
       required: false,
       options: {
         disabled: false,
+        placeholder: 'Descending',
         options: [
-          { label: 'Descending (Default)', value: 'desc' },
+          { label: 'Descending', value: 'desc' },
           { label: 'Ascending', value: 'asc' },
         ],
       },

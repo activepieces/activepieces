@@ -93,14 +93,14 @@ describe('stepResultFrom', () => {
     })
 })
 
-describe('stepResultFrom — a turn that produced output must not fail the flow step', () => {
+describe('stepResultFrom — an incomplete turn stops the flow step', () => {
     const at = '2026-08-05T00:00:00.000Z'
 
-    it('leaves the fatal signal unset even when it reports an incomplete reason', () => {
-        const result = stepResultFrom({ tools: [], prompt: 'do it', uiParts: [], timestamp: at, failure: 'The response reached the output limit before the agent finished' })
+    it('carries the reason as the failure the run-agent action throws, so later steps do not run on partial output', () => {
+        const result = stepResultFrom({ tools: [], prompt: 'do it', uiParts: [], timestamp: at, failure: 'The agent run was stopped before it finished' })
 
         expect(result.status).toBe('FAILED')
-        expect(result.failure).toBeUndefined()
+        expect(result.failure).toBe('The agent run was stopped before it finished')
     })
 })
 
@@ -165,17 +165,19 @@ describe('stepResultFrom — structured output reaches the flow', () => {
         expect(result.structuredOutput).toEqual({ sentiment: 'positive', score: 8 })
     })
 
-    it('carries it even when the run failed, so a later step is not left guessing', () => {
+    it('carries it even when the run failed, and lets the flow continue since later steps have what they need', () => {
         const result = stepResultFrom({ prompt: 'summarise', uiParts: [], timestamp: at, tools: [], structuredOutput: { score: 1 }, failure: 'ran out of room' })
 
         expect(result.structuredOutput).toEqual({ score: 1 })
         expect(result.status).toBe('FAILED')
+        expect(result).not.toHaveProperty('failure')
     })
 
     it('omits the key entirely when the step configured no fields', () => {
         const result = stepResultFrom({ prompt: 'summarise', uiParts: [], timestamp: at, tools: [] })
 
         expect(result).not.toHaveProperty('structuredOutput')
+        expect(result).not.toHaveProperty('failure')
     })
 })
 

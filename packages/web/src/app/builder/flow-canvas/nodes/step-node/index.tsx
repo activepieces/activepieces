@@ -29,6 +29,7 @@ import { StepNodeLogo } from './step-node-logo';
 import { ApStepNodeSkippedStatus } from './step-node-skipped-status';
 import { ApStepNodeStatusInDraft } from './step-node-status-in-draft';
 import { ApStepNodeStatusInRun } from './step-node-status-in-run';
+import { StepNodeVersionDot } from './step-node-version-dot';
 import { TriggerWidget } from './trigger-widget';
 
 const ApStepCanvasNode = React.memo(
@@ -195,7 +196,12 @@ const ApStepCanvasNode = React.memo(
                     isSkipped={isSkipped}
                     logoUrl={stepMetadata?.logoUrl ?? ''}
                     displayName={stepMetadata?.displayName ?? ''}
-                  />
+                  >
+                    <StepNodeVersionDot
+                      step={step}
+                      pieceDisplayName={stepMetadata?.displayName ?? ''}
+                    />
+                  </StepNodeLogo>
                 </div>
               ) : (
                 <div
@@ -206,7 +212,12 @@ const ApStepCanvasNode = React.memo(
                     isSkipped={isSkipped}
                     logoUrl={stepMetadata?.logoUrl ?? ''}
                     displayName={stepMetadata?.displayName ?? ''}
-                  />
+                  >
+                    <StepNodeVersionDot
+                      step={step}
+                      pieceDisplayName={stepMetadata?.displayName ?? ''}
+                    />
+                  </StepNodeLogo>
                   <StepNodeDisplayName
                     stepDisplayName={stepDisplayName}
                     stepIndex={stepIndex}

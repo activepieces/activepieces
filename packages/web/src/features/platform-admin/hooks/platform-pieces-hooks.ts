@@ -1,7 +1,10 @@
 import { PieceSelectorConfig } from '@activepieces/shared';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  MutationMeta,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { t } from 'i18next';
-import { toast } from 'sonner';
 
 import { platformApi } from '@/api/platforms-api';
 import { pieceCacheUtils, piecesApi } from '@/features/pieces';
@@ -18,8 +21,8 @@ export const platformPiecesMutations = {
   }) => {
     const queryClient = useQueryClient();
     return useMutation({
-      mutationFn: async (pieceName: string) => {
-        const newPinnedPieces = pinnedPieces.includes(pieceName)
+      mutationFn: async ({ pieceName, pinned }: TogglePinParams) => {
+        const newPinnedPieces = pinned
           ? pinnedPieces.filter((name) => name !== pieceName)
           : [...pinnedPieces, pieceName];
         await platformApi.update({ pinnedPieces: newPinnedPieces }, platformId);
@@ -27,29 +30,40 @@ export const platformPiecesMutations = {
       },
       onSuccess: () => {
         pieceCacheUtils.invalidatePieceCaches(queryClient);
-        toast.success(t('Your changes have been saved.'), { duration: 3000 });
+      },
+      meta: {
+        success: ({ displayName, pinned }: TogglePinParams) => ({
+          verb: pinned ? 'unpinned' : 'pinned',
+          name: displayName,
+        }),
       },
     });
   },
-  useUpdatePieceSelectorConfig: ({
+  useSavePieceSelector: ({
     platformId,
     refetch,
+    meta,
   }: {
     platformId: string;
     refetch: () => Promise<void>;
+    meta?: MutationMeta;
   }) => {
     const queryClient = useQueryClient();
     return useMutation({
-      mutationFn: async (pieceSelectorConfig: PieceSelectorConfig | null) => {
-        await platformApi.update({ pieceSelectorConfig }, platformId);
+      mutationFn: async (request: {
+        pieceSelectorConfig: PieceSelectorConfig | null;
+        pinnedPieces: string[];
+      }) => {
+        await platformApi.update(request, platformId);
         await refetch();
       },
       onSuccess: () => {
         pieceCacheUtils.invalidatePieceCaches(queryClient);
-        toast.success(t('Your changes have been saved.'), { duration: 3000 });
       },
-      onError: () => {
-        toast.error(t('Failed to save changes. Please try again.'));
+      meta: {
+        errorTitle: t("Couldn't save changes"),
+        success: { verb: 'saved', name: t('Piece selector') },
+        ...meta,
       },
     });
   },
@@ -61,12 +75,14 @@ export const platformPiecesMutations = {
       },
       onSuccess: () => {
         pieceCacheUtils.invalidatePieceCaches(queryClient);
-        toast.success(t('Pieces synced'), {
-          description: t(
-            'Pieces have been synced from the activepieces cloud.',
-          ),
-        });
       },
+      meta: { success: { verb: 'synced', name: t('Pieces') } },
     });
   },
+};
+
+type TogglePinParams = {
+  pieceName: string;
+  displayName: string;
+  pinned: boolean;
 };

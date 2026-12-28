@@ -256,7 +256,7 @@ export function ConversationList({
                 )}
                 onClick={() => handleClick(conv)}
               >
-                <span className="overflow-hidden text-ellipsis whitespace-nowrap pr-5 flex-1">
+                <span className="overflow-hidden text-ellipsis whitespace-nowrap pr-7 flex-1">
                   {chatUtils.displayTitle(conv.title)}
                 </span>
                 {indicator && (

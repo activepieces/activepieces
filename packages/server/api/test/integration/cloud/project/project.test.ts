@@ -17,6 +17,7 @@ import {
     mockAndSaveBasicSetup,
     mockBasicUser,
 } from '../../../helpers/mocks'
+import { createMemberContext, createTestContext } from '../../../helpers/test-context'
 import { setupTestEnvironment, teardownTestEnvironment } from '../../../helpers/test-setup'
 
 let app: FastifyInstance | null = null
@@ -473,6 +474,34 @@ describe('Project API', () => {
             const responseBody = response?.json()
             expect(responseBody.displayName).toBe(request.displayName)
             expect(responseBody.executionDataRetentionDays).toBeNull()
+        })
+
+        it('ignores maxConcurrentJobs and plan when the caller is not a platform admin', async () => {
+            const ctx = await createTestContext(app!, { plan: { billedTeamProjectsLimit: null } })
+
+            const adminResponse = await ctx.post(`/v1/projects/${ctx.project.id}`, {
+                maxConcurrentJobs: 1,
+                plan: { activeFlowsLimit: 1 },
+            })
+            expect(adminResponse.statusCode).toBe(StatusCodes.OK)
+            expect(adminResponse.json().maxConcurrentJobs).toBe(1)
+            expect(adminResponse.json().plan.activeFlowsLimit).toBe(1)
+
+            const projectAdminCtx = await createMemberContext(app!, ctx, {
+                projectRole: DefaultProjectRole.ADMIN,
+            })
+            const displayName = faker.animal.bird()
+            const memberResponse = await projectAdminCtx.post(`/v1/projects/${ctx.project.id}`, {
+                displayName,
+                maxConcurrentJobs: 500,
+                plan: { activeFlowsLimit: 10000 },
+            })
+
+            expect(memberResponse.statusCode).toBe(StatusCodes.OK)
+            const memberBody = memberResponse.json()
+            expect(memberBody.displayName).toBe(displayName)
+            expect(memberBody.maxConcurrentJobs).toBe(1)
+            expect(memberBody.plan.activeFlowsLimit).toBe(1)
         })
 
         it('Fails if user is not platform owner', async () => {

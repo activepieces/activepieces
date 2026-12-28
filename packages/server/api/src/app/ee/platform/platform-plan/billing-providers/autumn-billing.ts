@@ -7,7 +7,7 @@ import { AUTUMN_ENROLL_LOCK_TIMEOUT_SECONDS, getAutumnEnrollLockKey, getBillingE
 import { distributedLock, distributedStore } from '../../../../database/redis-connections'
 import { rejectedPromiseHandler } from '../../../../helper/promise-handler'
 import { system } from '../../../../helper/system/system'
-import { ActivateLicenseParams, ApplyAppSumoPlanParams, AppSumoAiCreditsUsage, BillingInfo, BillingOverview, BillingProvider, CreditCheckSpeed, CreditsAndAppSumoState, CreditsGateState, CreditsUsage, emptyBillingOverview, GetSelfServeTrialInfoParams, ShouldBlockOnCreditsParams, TrackFeatureParams } from '../../../../platform/billing-provider'
+import { ActivateLicenseParams, ApplyAppSumoPlanParams, AppSumoAiCreditsUsage, BillingInfo, BillingOverview, BillingProvider, CreditCheckSpeed, CreditsAndAppSumoState, CreditsGateState, CreditsUsage, emptyBillingOverview, GetSelfServeTrialInfoParams, ShouldBlockOnCreditsParams, TrackFeatureParams, UpdateCustomerEmailParams } from '../../../../platform/billing-provider'
 import { platformPlanTelemetry } from '../platform-plan-telemetry'
 import { assertSeatsNotBelowActiveUsers, platformPlanService } from '../platform-plan.service'
 import { selfServeTrialUtils } from '../self-serve-trial-utils'
@@ -209,6 +209,13 @@ export const autumnBillingProvider = (log: FastifyBaseLogger): BillingProvider =
         }
         return data
     },
+    updateCustomerEmail: async ({ platformId, previousEmail, email }: UpdateCustomerEmailParams) => {
+        const creds = await autumnConsole.getCreds(log, platformId)
+        if (isNil(creds)) {
+            return
+        }
+        await autumnConsole.updateCustomerEmail({ autumnCustomerId: creds.autumnCustomerId, previousEmail, email })
+    },
     startSelfServeTrial: async (platformId: string) => {
         const status = await distributedLock(log).runExclusive({
             key: getSelfServeTrialStartLockKey(platformId),
@@ -220,6 +227,9 @@ export const autumnBillingProvider = (log: FastifyBaseLogger): BillingProvider =
                 const current = await readSelfServeTrialInfo({ log, platformId, bypassCacheAndFetchFromProvider: false })
                 if (current.state !== SelfServeTrialState.ELIGIBLE) {
                     return current
+                }
+                if (await autumnUtils.hasHadSelfServeTrial({ log, platformId })) {
+                    throw new ActivepiecesError({ code: ErrorCode.SELF_SERVE_TRIAL_ALREADY_USED, params: {} })
                 }
                 const outcome = await autumnConsole.startSelfServeTrial(creds)
                 switch (outcome.result) {

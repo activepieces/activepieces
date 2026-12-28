@@ -4,7 +4,7 @@ import { Worker as BullMQWorker, Job, UnrecoverableError } from 'bullmq'
 import { FastifyBaseLogger } from 'fastify'
 import { Socket } from 'socket.io'
 import { accessTokenManager } from '../../authentication/lib/access-token-manager'
-import { redisConnections } from '../../database/redis-connections'
+import { redisConnections, redisHelper } from '../../database/redis-connections'
 import { engineResponseWatcher } from '../engine-response-watcher'
 import { QueueName } from '../job'
 import { jobMigrations } from '../migrations/job-data-migrations'
@@ -49,6 +49,7 @@ async function createBullMQWorker(queueName: string, log: FastifyBaseLogger): Pr
             drainDelay: DRAIN_DELAY_SECONDS,
         },
     )
+    redisHelper.logErrors({ emitter: worker, source: `worker:${queueName}` })
     await worker.waitUntilReady()
     await worker.startStalledCheckTimer()
 

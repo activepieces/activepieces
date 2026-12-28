@@ -19,12 +19,16 @@ export const copyProjectAction = createAction({
 			'Duplicates a Taskade project with all its tasks into a workspace or folder, optionally with a new title. Returns the copy\'s project ID and link. Not idempotent: each call makes another copy.',
 		idempotent: false,
 	},
+	propertyGroups: [
+		{ key: 'source', display: 'section', label: 'Source', icon: 'file', props: ['projectId'] },
+		{ key: 'copy', display: 'section', label: 'Copy', icon: 'send', props: ['folderId', 'projectTitle'] },
+	],
 	props: {
 		projectId: taskadeAiProps.projectId({ displayName: 'Project to Copy' }),
 		folderId: taskadeAiProps.folderId({ description: 'Where to put the copy. A workspace ID works for its home folder.' }),
 		projectTitle: Property.ShortText({
 			displayName: 'New Title',
-			description: 'Optional title for the copy. Leave empty to keep the original title.',
+			description: 'Empty keeps the original title.',
 			required: false,
 		}),
 	},

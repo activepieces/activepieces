@@ -1,5 +1,6 @@
 {
   "Web research APIs for AI: search, extract, multi-hop research tasks, entity discovery (FindAll), and web monitoring.": "Web research APIs for AI: search, extract, multi-hop research tasks, entity discovery (FindAll), and web monitoring.",
+  "API Key": "API Key",
   "\n**Get your Parallel API key:**\n\n1. Sign in at https://platform.parallel.ai\n2. Navigate to **API Keys**\n3. Create a new key and paste it here.\n  ": "\n**Get your Parallel API key:**\n\n1. Sign in at https://platform.parallel.ai\n2. Navigate to **API Keys**\n3. Create a new key and paste it here.\n  ",
   "Search the Web": "Search the Web",
   "Extract Web Content": "Extract Web Content",

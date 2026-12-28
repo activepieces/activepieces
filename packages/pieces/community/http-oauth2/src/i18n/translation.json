@@ -1,4 +1,5 @@
 {
+  "Connection": "Connection",
   "Authorize URL": "Authorize URL",
   "Token URL": "Token URL",
   "Scopes": "Scopes",
@@ -26,6 +27,7 @@
   "Route this request through an HTTP proxy.": "Route this request through an HTTP proxy.",
   "On a failed request, output the error instead of failing the step.": "On a failed request, output the error instead of failing the step.",
   "Seconds to wait for a response. Empty: up to the flow limit (10 min).": "Seconds to wait for a response. Empty: up to the flow limit (10 min).",
+  "https://api.example.com/v1/users": "https://api.example.com/v1/users",
   "GET": "GET",
   "POST": "POST",
   "PUT": "PUT",

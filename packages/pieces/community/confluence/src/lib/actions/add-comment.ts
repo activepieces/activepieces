@@ -13,12 +13,17 @@ export const addCommentAction = createAction({
 	description: 'Adds a footer comment to a page.',
 	audience: 'human',
 	aiMetadata: { description: 'Posts a new footer comment on a Confluence page, with the comment body given in storage (XHTML) format (plain text is accepted). Use to leave a top-level comment on a page; to respond to an existing comment use Reply to Comment instead. Not idempotent: each call adds another comment.', idempotent: false },
+	propertyGroups: [
+		{ key: 'page', display: 'section', label: 'Page', icon: 'file', props: ['spaceId', 'pageId'] },
+		{ key: 'comment', display: 'section', label: 'Comment', icon: 'reply', props: ['body'] },
+	],
 	props: {
 		spaceId: confluenceProps.spaceId({ required: true }),
 		pageId: confluenceProps.pageId({ required: true }),
 		body: Property.LongText({
 			displayName: 'Comment',
-			description: 'Comment body in storage (XHTML) format. Plain text works too.',
+			description: 'Plain text, or Confluence storage format (XHTML).',
+			placeholder: 'Looks good to me!',
 			required: true,
 		}),
 	},

@@ -18,16 +18,18 @@ export const saveDateAction = createAction({
     idempotent: true,
   },
   props: {
-    collection: totalcmsProps.collectionForSchema({ schema: 'date', label: 'Date' }),
-    object_id: totalcmsProps.objectIdText({
-      description: 'The ID of the date object. A new ID creates the object.',
-    }),
+    collection: totalcmsProps.collectionForSchema({ schema: 'date', label: 'Date', width: 'half' }),
+    object_id: totalcmsProps.objectIdText({ description: 'A new ID creates the object.', placeholder: 'launch-date', width: 'half' }),
     date: Property.DateTime({
       displayName: 'Date',
-      description: 'The date and time to store, for example 2026-12-31T18:00:00Z.',
+      placeholder: '2026-12-31T18:00:00Z',
       required: true,
     }),
   },
+  propertyGroups: [
+    { key: 'target', display: 'section', label: 'Object to Save', icon: 'inbox', props: ['collection', 'object_id'] },
+    { key: 'value', display: 'section', label: 'Value to Save', icon: 'calendar', props: ['date'] },
+  ],
   outputSchema: totalcmsOutputSchemas.date,
   async run(context) {
     const collection = totalcmsShape.requireId({ value: context.propsValue.collection, label: 'Collection ID' });

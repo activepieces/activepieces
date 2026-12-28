@@ -1,5 +1,6 @@
 {
   "3D printer fleet management: monitor printers, manage the print queue, track filament, and automate print jobs.": "3D printer fleet management: monitor printers, manage the print queue, track filament, and automate print jobs.",
+  "Connection": "Connection",
   "\nClick **Connect** below to authorize Activepieces to access your SimplyPrint account. The connection refreshes automatically. Revoke any time from **SimplyPrint → Panel → Settings → Connected apps**.\n": "\nClick **Connect** below to authorize Activepieces to access your SimplyPrint account. The connection refreshes automatically. Revoke any time from **SimplyPrint → Panel → Settings → Connected apps**.\n",
   "List Printers": "List Printers",
   "Get Farm Overview": "Get Farm Overview",

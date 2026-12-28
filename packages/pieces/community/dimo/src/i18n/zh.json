@@ -1,5 +1,6 @@
 {
   "DIMO is an open protocol using blockchain to establish universal digital vehicle identity, permissions, data transmission, vehicle control, and payments. Developers use DIMO to build apps based on connected vehicles around the world while the vehicle owners benefit from monetizing their vehicle data.": "DIMO是一个开放式的协议，使用区块链来建立通用的数字车辆特征、许可、数据传输、车辆控制和付款。 开发者使用DIMO构建基于世界各地连接的车辆的应用，而车辆所有者则得益于将其车辆数据货币化。",
+  "Connection": "连接",
   "Client ID": "客户端ID",
   "Redirect URI": "重定向 URI",
   "API Key": "API 密钥",

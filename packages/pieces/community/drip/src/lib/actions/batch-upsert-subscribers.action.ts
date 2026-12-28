@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { dripAuth } from '../auth';
 import { dripApi } from '../common/client';
 import { dripProps } from '../common/props';
@@ -10,7 +10,7 @@ const MAX_BATCH = 1000;
 export const batchUpsertSubscribersAction = createAction({
   auth: dripAuth,
   name: 'batch_upsert_subscribers',
-  displayName: 'Create or Update Subscribers (Batch)',
+  displayName: 'Batch Create or Update Subscribers',
   description: 'Creates or updates up to 1,000 subscribers in one request. Drip processes the batch in the background.',
   classification: 'WRITE',
   audience: 'both',
@@ -19,8 +19,13 @@ export const batchUpsertSubscribersAction = createAction({
       'Creates or updates up to 1,000 Drip subscribers in one call; each item is a subscriber object with an email or id plus optional fields such as first_name, tags or custom_fields. Drip processes the batch in the background (changes appear after a delay) and allows only 50 batch calls per hour. Matched on email or id, so repeating the same batch is idempotent.',
     idempotent: true,
   },
+  propertyGroups: [{ key: 'subscribers', display: 'section', label: 'Subscribers', icon: 'users', props: ['batchInfo', 'subscribers'] }],
   props: {
     accountId: dripProps.accountId(),
+    batchInfo: Property.MarkDown({
+      value: 'Drip processes the batch in the background, so the step returns no subscriber records.',
+      variant: MarkdownVariant.INFO,
+    }),
     subscribers: Property.Json({
       displayName: 'Subscribers',
       description:

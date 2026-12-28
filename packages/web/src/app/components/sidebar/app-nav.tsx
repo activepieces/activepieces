@@ -10,7 +10,6 @@ import {
 import { t } from 'i18next';
 import {
   Bot,
-  ChartLine,
   Compass,
   Lock,
   Shield,
@@ -59,6 +58,7 @@ import { MCP_CLIENT_BRANDING } from '../../routes/mcp-server/mcp-client-display'
 import { recordAccess } from '../global-search/access-history';
 import { mcpHooks } from '../project-settings/mcp-server/utils/mcp-hooks';
 
+import { AllItemsNavItems } from './all-items-nav-items';
 import { ApSidebarItem } from './ap-sidebar-item';
 import { sidebarStyles } from './sidebar-styles';
 
@@ -79,6 +79,7 @@ export function AppNav() {
               label={t('Agents')}
             />
           )}
+          <AllItemsNavItems />
           <ApSidebarItem
             type="link"
             to="/templates"
@@ -90,12 +91,6 @@ export function AppNav() {
                 userId: currentUser?.id,
               })
             }
-          />
-          <ApSidebarItem
-            type="link"
-            to="/impact"
-            icon={ChartLine}
-            label={t('Impact')}
           />
         </SidebarMenu>
       </SidebarGroup>

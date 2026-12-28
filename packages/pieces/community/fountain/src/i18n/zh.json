@@ -1,5 +1,6 @@
 {
   "Automate your complete HR hiring and onboarding workflow. Manage applicants, job openings, interview scheduling, and track progress through hiring stages with real-time webhooks.": "使您的全部人力资源雇用和在线工作流程自动化。管理申请人、职位空缺、面试时间安排，并通过实时网络钩子跟踪招聘阶段的进度。",
+  "Connection": "连接",
   "API Key": "API 密钥",
   "Base URL": "基本网址",
   "Enter your Fountain API key from Profile > Manage API Keys or Settings > Integrations & API Keys": "从配置文件 > 管理 API 密钥或设置 > 集成和 API 密钥中输入您的Fountain API 密钥",

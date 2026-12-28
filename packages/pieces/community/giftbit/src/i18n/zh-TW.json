@@ -1,5 +1,6 @@
 {
   "Send digital gift cards and rewards to recipients via email.": "Send digital gift cards and rewards to recipients via email.",
+  "API Token": "API Token",
   "Get your API token from Account → API keys in your Giftbit dashboard.": "Get your API token from Account → API keys in your Giftbit dashboard.",
   "Send Reward": "Send Reward",
   "Sends a gift card reward by email": "Sends a gift card reward by email",
@@ -33,5 +34,8 @@
   "Italy": "Italy",
   "Spain": "Spain",
   "Netherlands": "Netherlands",
-  "Belgium": "Belgium"
+  "Belgium": "Belgium",
+  "Email": "电子邮件地址",
+  "First Name": "First Name",
+  "Last Name": "名字"
 }

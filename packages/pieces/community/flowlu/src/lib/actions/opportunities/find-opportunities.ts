@@ -18,18 +18,18 @@ export const findOpportunitiesAction = createAction({
   },
   props: {
     search: flowluSharedProps.search(
-      'Text to look for in opportunity names and other text fields. Leave empty to list all.'
+      'Matches names and other text fields. Empty lists all.'
     ),
     pipeline_id: Property.ShortText({
       displayName: 'Pipeline ID',
       description:
-        'Only opportunities in this pipeline. Numeric ID from List Reference Values (pipelines).',
+        'Numeric ID, from List Reference Values (Sales pipelines).',
       required: false,
     }),
     pipeline_stage_id: Property.ShortText({
       displayName: 'Pipeline Stage ID',
       description:
-        'Only opportunities in this stage. Numeric ID from List Reference Values (pipeline_stages).',
+        'Numeric ID, from List Reference Values (Pipeline stages).',
       required: false,
     }),
     status: Property.StaticDropdown({
@@ -48,14 +48,35 @@ export const findOpportunitiesAction = createAction({
     }),
     assignee_id: Property.ShortText({
       displayName: 'Assignee User ID',
-      description:
-        'Only opportunities assigned to this user. Numeric user ID from List Users.',
+      description: 'Numeric user ID, from List Users.',
       required: false,
     }),
     order: flowluSharedProps.order(),
     page: flowluSharedProps.page(),
     limit: flowluSharedProps.limit(),
   },
+  propertyGroups: [
+    {
+      key: 'filters',
+      display: 'section',
+      label: 'Filters',
+      icon: 'filter',
+      props: [
+        'search',
+        'pipeline_id',
+        'pipeline_stage_id',
+        'status',
+        'assignee_id',
+      ],
+    },
+    {
+      key: 'results',
+      display: 'section',
+      label: 'Results',
+      icon: 'sliders',
+      props: ['limit'],
+    },
+  ],
   outputSchema: opportunityListOutputSchema,
   async run(context) {
     const props = context.propsValue;

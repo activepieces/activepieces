@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, isNil, Property } from '@activepieces/pieces-framework';
 import {
   HttpRequest,
   HttpMethod,
@@ -15,6 +15,8 @@ import { getCalendars } from '../common/helper';
 import { findFreeSlotsActionOutputSchema } from '../output-schemas';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
+import { calendarIdUtils } from '../common/calendar-id';
+import { freeBusyErrors } from '../common/free-busy-errors';
 
 dayjs.extend(utc);
 
@@ -75,30 +77,91 @@ function complement(
   return free.filter((interval) => interval.end > interval.start);
 }
 
-function clipToWorkingHours(
-  free: Interval[],
-  startHour: number,
-  endHour: number
-): Interval[] {
+function workingRangesForDay({
+  startHour,
+  endHour,
+}: {
+  startHour: number;
+  endHour: number;
+}): { from: number; to: number }[] {
+  if (endHour > startHour) {
+    return [{ from: startHour, to: endHour }];
+  }
+  return [
+    { from: 0, to: endHour },
+    { from: startHour, to: 24 },
+  ];
+}
+
+function clipToWorkingHours({
+  free,
+  startHour,
+  endHour,
+}: {
+  free: Interval[];
+  startHour: number;
+  endHour: number;
+}): Interval[] {
+  const ranges = workingRangesForDay({ startHour, endHour });
   const clipped: Interval[] = [];
   for (const interval of free) {
     let dayCursor = dayjs.utc(interval.start).startOf('day');
-    const intervalEnd = dayjs.utc(interval.end);
     while (dayCursor.valueOf() < interval.end) {
-      const workStart = dayCursor.add(startHour, 'hour');
-      const workEnd = dayCursor.add(endHour, 'hour');
-      const slotStart = Math.max(interval.start, workStart.valueOf());
-      const slotEnd = Math.min(interval.end, workEnd.valueOf());
-      if (slotEnd > slotStart) {
-        clipped.push({ start: slotStart, end: slotEnd });
+      for (const range of ranges) {
+        const slotStart = Math.max(
+          interval.start,
+          dayCursor.add(range.from, 'hour').valueOf()
+        );
+        const slotEnd = Math.min(
+          interval.end,
+          dayCursor.add(range.to, 'hour').valueOf()
+        );
+        if (slotEnd > slotStart) {
+          clipped.push({ start: slotStart, end: slotEnd });
+        }
       }
       dayCursor = dayCursor.add(1, 'day');
-      if (dayCursor.valueOf() > intervalEnd.valueOf()) {
-        break;
-      }
     }
   }
-  return clipped;
+  return mergeIntervals(clipped);
+}
+
+function toWorkingHours({
+  start,
+  end,
+}: {
+  start: unknown;
+  end: unknown;
+}): { startHour: number; endHour: number } | undefined {
+  if (isBlank(start) && isBlank(end)) {
+    return undefined;
+  }
+  if (isBlank(start) || isBlank(end)) {
+    return undefined;
+  }
+  const startHour = toHour({ field: 'Working Hours Start', value: start });
+  const endHour = toHour({ field: 'Working Hours End', value: end });
+  const fullDay = startHour === 0 && endHour === 24;
+  if (!fullDay && startHour % 24 === endHour % 24) {
+    throw new Error(
+      'Working Hours Start and Working Hours End are the same hour. Use different hours (an end before the start wraps past midnight, e.g. 22 to 6), or leave both empty for the full window.'
+    );
+  }
+  return { startHour, endHour };
+}
+
+function isBlank(value: unknown): boolean {
+  return isNil(value) || (typeof value === 'string' && value.trim() === '');
+}
+
+function toHour({ field, value }: { field: string; value: unknown }): number {
+  const hour = typeof value === 'number' ? value : typeof value === 'string' ? Number(value.trim()) : Number.NaN;
+  if (!Number.isInteger(hour) || hour < 0 || hour > 24) {
+    throw new Error(
+      `${field} "${String(value)}" must be a whole hour from 0 to 24 (UTC).`
+    );
+  }
+  return hour;
 }
 
 export const findFreeSlots = createAction({
@@ -160,15 +223,15 @@ export const findFreeSlots = createAction({
       required: false,
     }),
     working_hours_start: Property.Number({
-      displayName: 'Working Hours Start (hour 0-23)',
+      displayName: 'Working Hours Start (hour 0-24)',
       description:
-        'If set together with Working Hours End, each day\'s open slots are clipped to this hour range, interpreted in UTC (not the calendar\'s local time zone). Example: 9 for 09:00 UTC. Leave both unset to return slots across the full window.',
+        'If set together with Working Hours End, each day\'s open slots are clipped to this hour range, interpreted in UTC (not the calendar\'s local time zone). Example: 9 for 09:00 UTC. Whole hours 0-24. Ignored unless Working Hours End is also set; leave both unset to return slots across the full window.',
       required: false,
     }),
     working_hours_end: Property.Number({
-      displayName: 'Working Hours End (hour 0-23)',
+      displayName: 'Working Hours End (hour 0-24)',
       description:
-        'Upper bound of the daily working-hours window. Example: 17 for 5 PM. Ignored unless Working Hours Start is also set.',
+        'Upper bound of the daily working-hours window, in UTC. Example: 17 for 17:00 UTC. Whole hours 0-24. An end before the start wraps past midnight (e.g. 22 to 6). Ignored unless Working Hours Start is also set.',
       required: false,
     }),
   },
@@ -184,6 +247,8 @@ export const findFreeSlots = createAction({
     } = context.propsValue;
     const token = await getAccessToken(context.auth);
 
+    const workingHours = toWorkingHours({ start: working_hours_start, end: working_hours_end });
+
     const windowStart = dayjs(start_date).valueOf();
     const windowEnd = dayjs(end_date).valueOf();
     if (windowEnd <= windowStart) {
@@ -196,7 +261,7 @@ export const findFreeSlots = createAction({
       body: {
         timeMin: dayjs(start_date).toISOString(),
         timeMax: dayjs(end_date).toISOString(),
-        items: calendar_ids.map((id) => ({ id })),
+        items: calendar_ids.map((id) => ({ id: calendarIdUtils.decode(id) })),
       },
       authentication: {
         type: AuthenticationType.BEARER_TOKEN,
@@ -229,31 +294,22 @@ export const findFreeSlots = createAction({
     if (calendarErrors.length > 0) {
       throw new Error(
         `Could not read availability for calendar(s): ${calendarErrors
-          .map(
-            (entry) =>
-              `${entry.calendarId} (${entry.errors
-                .map((error) => error.reason)
-                .join(', ')})`
+          .map((entry) =>
+            freeBusyErrors.describeCalendar({ calendarId: entry.calendarId, reasons: entry.errors.map((error) => error.reason) })
           )
-          .join(
-            '; '
-          )}. A slot can only be marked free if every selected calendar is free, so free slots cannot be computed while any of them are unreadable. Verify the calendar IDs with List Calendars.`
+          .join('; ')}. A slot can only be marked free if every selected calendar is free, so free slots cannot be computed while any of them are unreadable.`
       );
     }
 
     const mergedBusy = mergeIntervals(allBusy);
     let freeIntervals = complement(mergedBusy, windowStart, windowEnd);
 
-    if (
-      working_hours_start !== undefined &&
-      working_hours_end !== undefined &&
-      working_hours_end > working_hours_start
-    ) {
-      freeIntervals = clipToWorkingHours(
-        freeIntervals,
-        working_hours_start,
-        working_hours_end
-      );
+    if (workingHours) {
+      freeIntervals = clipToWorkingHours({
+        free: freeIntervals,
+        startHour: workingHours.startHour,
+        endHour: workingHours.endHour,
+      });
     }
 
     if (min_duration_minutes !== undefined && min_duration_minutes > 0) {

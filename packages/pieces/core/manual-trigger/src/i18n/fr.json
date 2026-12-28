@@ -1,7 +1,7 @@
 {
-  "Start a flow on demand with a button click.": "Start a flow on demand with a button click.",
+  "Start a flow on demand with a button click.": "Démarrez un flux à la demande d'un clic sur un bouton.",
   "Manual Trigger": "Déclencheur manuel",
-  "Start the flow on demand with the Run Flow button": "Start the flow on demand with the Run Flow button",
+  "Start the flow on demand with the Run Flow button": "Démarrez le flux à la demande avec le bouton Run Flow",
   "Markdown": "Markdown",
-  "Publish the flow, then click **Run Flow** on the canvas to start it.\n\nThis trigger passes no data, so later steps have nothing to map from it.": "Publish the flow, then click **Run Flow** on the canvas to start it.\n\nThis trigger passes no data, so later steps have nothing to map from it."
+  "Publish the flow, then click **Run Flow** on the canvas to start it.\n\nThis trigger passes no data, so later steps have nothing to map from it.": "Publiez le flux, puis cliquez sur **Run Flow** sur le canevas pour le démarrer.\n\nCe déclencheur ne transmet aucune donnée, donc les étapes suivantes n'ont rien à mapper à partir de celui-ci."
 }

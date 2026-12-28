@@ -45,7 +45,6 @@ import {
   ChatContentColumn,
   PageSkeleton,
 } from './chat-panel/chat-content-column';
-import { ChatNotch } from './chat-panel/chat-notch';
 import {
   ChatPanel,
   useChatSheet,
@@ -53,6 +52,7 @@ import {
 } from './chat-panel/chat-window';
 import { GlobalSearchProvider } from './global-search/global-search-context';
 import { ProjectDashboardLayoutHeader } from './project-layout/project-dashboard-layout-header';
+import { ShellHeader, useShellHeaderShown } from './shell-header';
 import { AppSidebar } from './sidebar/app-sidebar';
 
 export function AppShellRoute() {
@@ -112,14 +112,14 @@ function AppShell({ handle }: { handle: RouteHandle }) {
   const isPlatformAdmin = useIsPlatformAdmin();
   const isPlatform = handle.shell === 'platform';
   const isBuilder = handle.shell === 'builder';
-  const chatWidth = useChatWidth();
   useEffect(() => layoutMove.watchKeyPresses(), []);
-  const tightInset = isBuilder && chatWidth !== 'left' && chatWidth !== 'right';
+  const headerShown = useShellHeaderShown(handle) && !embedded;
   const headerProjectId =
     handle.projectHeader === true && !isNil(projectId) && projectId !== ''
       ? projectId
       : null;
   const pageRef = usePageScrollReset();
+  const shellRef = useRef<HTMLDivElement>(null);
 
   if (handle.chat === 'full' && !chatOn) {
     return <Navigate to="/" replace />;
@@ -132,14 +132,15 @@ function AppShell({ handle }: { handle: RouteHandle }) {
   return (
     <GlobalSearchProvider>
       <div
+        ref={shellRef}
         className={cn(
           'flex h-full w-full overflow-hidden',
           !embedded && 'max-md:h-svh max-md:flex-col',
         )}
       >
-        <div className="contents" inert={chatWidth === 'sheet'}>
+        <BehindChatSheet>
           <AppSidebar mode={isPlatform ? 'platform' : 'app'} />
-        </div>
+        </BehindChatSheet>
         <div
           className={cn(
             'flex h-svh flex-1 min-w-0',
@@ -148,18 +149,15 @@ function AppShell({ handle }: { handle: RouteHandle }) {
           )}
         >
           <SidebarInset className="flex flex-col h-full overflow-hidden bg-gray-2">
-            <div
-              className={cn(
-                'relative flex-1 flex flex-col overflow-hidden',
-                !embedded &&
-                  (tightInset
-                    ? 'p-1.5'
-                    : 'pr-2 pt-3 pb-3 max-md:pl-2 max-md:pt-2'),
-              )}
+            <ShellFrame
+              handle={handle}
+              embedded={embedded}
+              headerShown={headerShown}
             >
               <div
+                data-page-card=""
                 className={cn(
-                  'relative flex h-full overflow-clip [view-transition-name:ap-card]',
+                  'relative flex min-h-0 flex-1 overflow-clip [view-transition-name:ap-card]',
                   isPlatform ? 'bg-(--admin-page)' : 'bg-gray-1',
                   !embedded && 'rounded-xl shadow-panel border',
                   embedded && isBuilder && 'border-l',
@@ -184,7 +182,7 @@ function AppShell({ handle }: { handle: RouteHandle }) {
                       })
                     }
                   >
-                    <ChatPanel />
+                    <ChatPanel pageRootRef={shellRef} />
                   </ErrorBoundary>
                 )}
                 <ChatContentColumn>
@@ -203,20 +201,53 @@ function AppShell({ handle }: { handle: RouteHandle }) {
                   </div>
                 </ChatContentColumn>
               </div>
-              {chatOn && (
-                <ChatNotch
-                  className={
-                    isBuilder ? 'bottom-1.5 left-1.5' : 'bottom-3 left-0'
-                  }
-                />
-              )}
-            </div>
+            </ShellFrame>
           </SidebarInset>
         </div>
       </div>
       {edition !== ApEdition.COMMUNITY && <ManagePlanDialog />}
       <SelfServeTrialDialog />
     </GlobalSearchProvider>
+  );
+}
+
+function BehindChatSheet({ children }: { children: React.ReactNode }) {
+  const sheet = useChatWidth() === 'sheet';
+  return (
+    <div className="contents" inert={sheet}>
+      {children}
+    </div>
+  );
+}
+
+function ShellFrame({
+  handle,
+  embedded,
+  headerShown,
+  children,
+}: {
+  handle: RouteHandle;
+  embedded: boolean;
+  headerShown: boolean;
+  children: React.ReactNode;
+}) {
+  const chatWidth = useChatWidth();
+  const tight =
+    handle.shell === 'builder' && chatWidth !== 'left' && chatWidth !== 'right';
+  return (
+    <div
+      className={cn(
+        'relative flex-1 flex flex-col overflow-hidden',
+        !embedded &&
+          (tight
+            ? 'px-1.5 pb-1.5 max-md:pt-1.5'
+            : 'pr-2 pb-3 max-md:pl-2 max-md:pt-2'),
+        !embedded && !headerShown && (tight ? 'md:pt-1.5' : 'md:pt-3'),
+      )}
+    >
+      {headerShown && <ShellHeader handle={handle} tight={tight} />}
+      {children}
+    </div>
   );
 }
 

@@ -36,32 +36,50 @@ export const runQueryAction = createAction({
       'Runs an arbitrary standard-SQL (or legacy-SQL) statement against BigQuery in a given project and returns the result rows, paginating up to the max-rows cap. Use it for any ad-hoc read or aggregation when no purpose-built action fits, or when you need full SQL control. Note that BigQuery SQL is not limited to reads — a DML/DDL statement passed here will mutate data — so idempotency depends on the query you supply; a plain SELECT is safe to repeat.',
     idempotent: false,
   },
+  propertyGroups: [
+    {
+      key: 'query',
+      display: 'section',
+      label: 'Query',
+      icon: 'code',
+      props: ['project_id', 'query'],
+    },
+    {
+      key: 'results',
+      display: 'section',
+      label: 'Results',
+      icon: 'sliders',
+      props: ['max_results'],
+    },
+  ],
   props: {
     project_id: projectIdProp,
     query: Property.LongText({
       displayName: 'SQL Query',
-      description:
-        'The SQL query to run. Uses standard SQL syntax. Example: `SELECT * FROM \\`my_dataset.my_table\\` LIMIT 100`',
+      description: 'Standard SQL. Name tables as dataset.table.',
+      placeholder: 'SELECT name, total FROM my_dataset.orders LIMIT 100',
       required: true,
     }),
     max_results: Property.Number({
       displayName: 'Max Rows',
-      description: 'Maximum number of rows to return (up to 10,000)',
+      description: 'Up to 10,000 rows; 1,000 when empty.',
       required: false,
       defaultValue: 1000,
     }),
     location: Property.ShortText({
       displayName: 'Location',
       description:
-        'Geographic location of your dataset (e.g. US, EU, us-central1). Leave blank for US.',
+        'Where the dataset lives. Empty: detected from the tables used.',
+      placeholder: 'US',
       required: false,
+      advanced: true,
     }),
     use_legacy_sql: Property.Checkbox({
       displayName: 'Use Legacy SQL',
-      description:
-        'Enable only if your query uses BigQuery Legacy SQL syntax (not recommended)',
+      description: 'Only for queries written in legacy SQL.',
       required: false,
       defaultValue: false,
+      advanced: true,
     }),
   },
   async run(context) {
@@ -84,6 +102,8 @@ export const runQueryAction = createAction({
       },
     });
 
+    const jobLocation = location || initialResponse.body.jobReference.location;
+
     let result = initialResponse.body;
     let schema: BQField[] = result.schema?.fields ?? [];
 
@@ -94,7 +114,7 @@ export const runQueryAction = createAction({
         token,
         project_id as string,
         jobId,
-        (location as string) ?? undefined
+        jobLocation
       );
       result = {
         ...polled,
@@ -116,7 +136,7 @@ export const runQueryAction = createAction({
         queryParams: {
           pageToken,
           maxResults: String(Math.min(remaining, 1000)),
-          ...(location ? { location } : {}),
+          ...(jobLocation ? { location: jobLocation } : {}),
         },
       });
       allRows.push(...(pageResponse.body.rows ?? []));

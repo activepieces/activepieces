@@ -10,7 +10,7 @@ export const newCampaignTrigger = createTrigger({
   name: 'new_campaign',
   classification: 'READ',
   displayName: 'New Campaign',
-  description: 'Fires when a new campaign is created in Sender',
+  description: 'Fires when a campaign is created',
   aiMetadata: {
     description: 'Fires when a new campaign is created in the connected Sender account, representing the newly created campaign (including drafts).',
   },

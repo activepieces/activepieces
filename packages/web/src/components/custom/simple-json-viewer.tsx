@@ -11,6 +11,7 @@ interface SimpleJsonViewerProps {
   hideCopyButton?: boolean;
   maxHeight?: number;
   fontSize?: string;
+  collapseDepth?: number;
 }
 
 export const SimpleJsonViewer: React.FC<SimpleJsonViewerProps> = ({
@@ -19,6 +20,7 @@ export const SimpleJsonViewer: React.FC<SimpleJsonViewerProps> = ({
   hideCopyButton = false,
   maxHeight = 400,
   fontSize = '14px',
+  collapseDepth,
 }) => {
   const { resolvedTheme } = useTheme();
 
@@ -79,7 +81,7 @@ export const SimpleJsonViewer: React.FC<SimpleJsonViewerProps> = ({
               name={false}
               quotesOnKeys={false}
               src={data}
-              collapsed={false}
+              collapsed={collapseDepth ?? false}
               displayObjectSize={false}
               iconStyle="triangle"
               shouldCollapse={false}

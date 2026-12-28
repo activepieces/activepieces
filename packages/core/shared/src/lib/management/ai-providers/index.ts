@@ -130,6 +130,12 @@ const ProviderConfigUnion = z.discriminatedUnion('provider', [
         config: OpenAICompatibleProviderConfig,
         auth: strictAuth(OpenAICompatibleProviderAuthConfig),
     }),
+    z.object({
+        displayName: z.string().min(1),
+        provider: z.literal(AIProviderName.VERCEL_GATEWAY),
+        config: OpenAiCompatibleVendorConfig,
+        auth: strictAuth(BaseAIProviderAuthConfig),
+    }),
 ])
 
 const StrictAIProviderAuthConfig = z.union([

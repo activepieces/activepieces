@@ -1,4 +1,5 @@
 {
+  "Coralogix Credentials": "Credenciales de Coralogix",
   "Personal/Team API Key": "Clave API personal/equipo",
   "Send-Your-Data API Key": "Enviar su clave API de datos",
   "Ingestion Region Domain": "Dominio de Región de Ingestión",
@@ -59,8 +60,8 @@
   "Body Type": "Tipo de cuerpo",
   "Body": "Cuerpo",
   "Response is Binary": "¿Respuesta es binaria?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Devolver error como salida",
+  "Timeout": "Tiempo agotado",
   "Follow redirects": "Seguir redirecciones",
   "The log message text or a JSON string.": "El texto del mensaje de registro o una cadena JSON.",
   "The application name for this log.": "El nombre de la aplicación para este registro.",

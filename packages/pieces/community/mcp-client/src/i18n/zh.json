@@ -1,8 +1,8 @@
 {
-  "Call tools on an external MCP server deterministically, without an LLM.": "Call tools on an external MCP server deterministically, without an LLM.",
-  "Call Tool": "Call Tool",
-  "Invoke a specific tool on an external MCP server and return its result.": "Invoke a specific tool on an external MCP server and return its result.",
-  "Tool": "Tool",
-  "Tool Inputs": "Tool Inputs",
-  "The tool to call. The list is loaded from the MCP server.": "The tool to call. The list is loaded from the MCP server."
+  "Call tools on an external MCP server deterministically, without an LLM.": "在不使用 LLM 的情况下，确定性地在外部 MCP 服务器上调用工具。",
+  "Call Tool": "调用工具",
+  "Invoke a specific tool on an external MCP server and return its result.": "在外部 MCP 服务器上调用一个特定工具并返回其结果。",
+  "Tool": "工具",
+  "Tool Inputs": "工具输入",
+  "The tool to call. The list is loaded from the MCP server.": "要调用的工具。列表从 MCP 服务器加载。"
 }

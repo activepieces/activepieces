@@ -34,6 +34,7 @@ export function useStreamingReducer({
   onStreamFinished,
   onStreamError,
   onStaleCheck,
+  onChunks,
 }: {
   onTitleUpdate: (title: string) => void;
   onToolProgress: (event: ToolProgressEvent) => void;
@@ -50,6 +51,7 @@ export function useStreamingReducer({
     errorCode?: string;
   }) => void;
   onStaleCheck: (conversationId: string) => void;
+  onChunks?: (chunks: readonly unknown[]) => void;
 }) {
   const socket = useSocket();
 
@@ -69,6 +71,8 @@ export function useStreamingReducer({
 
   const onTitleUpdateRef = useRef(onTitleUpdate);
   onTitleUpdateRef.current = onTitleUpdate;
+  const onChunksRef = useRef(onChunks);
+  onChunksRef.current = onChunks;
   const onToolProgressRef = useRef(onToolProgress);
   onToolProgressRef.current = onToolProgress;
   const onActionPreviewRef = useRef(onActionPreview);
@@ -278,6 +282,7 @@ export function useStreamingReducer({
             followAlong.startRun(followRunRef.current);
           }
           followAlong.onChunks(chunks);
+          onChunksRef.current?.(chunks);
           for (const chunk of chunks) {
             chunkBufferRef.current.push(chunk as UIMessageChunk);
           }

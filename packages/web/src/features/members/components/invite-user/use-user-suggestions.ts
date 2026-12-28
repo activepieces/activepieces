@@ -1,6 +1,7 @@
 import {
   InvitationStatus,
   PlatformRole,
+  ProjectType,
   UserWithMetaInformation,
 } from '@activepieces/shared';
 import { useMemo } from 'react';
@@ -8,6 +9,7 @@ import { useMemo } from 'react';
 import { projectMembersHooks } from '@/features/members/hooks/project-members-hooks';
 import { userInvitationsHooks } from '@/features/members/hooks/user-invitations-hooks';
 import { platformUserHooks } from '@/features/platform-admin/hooks/platform-user-hooks';
+import { projectCollectionUtils } from '@/features/projects/stores/project-collection';
 import { platformHooks } from '@/hooks/platform-hooks';
 import { userHooks } from '@/hooks/user-hooks';
 
@@ -45,7 +47,10 @@ export function useUserSuggestions({
   const { data: currentUser } = userHooks.useCurrentUser();
   const { data: platformUsersData } = platformUserHooks.useUsers();
   const { projectMembers } = projectMembersHooks.useProjectMembers();
-  const { invitations } = userInvitationsHooks.useInvitations();
+  const { project } = projectCollectionUtils.useCurrentProjectOrNull();
+  const { invitations } = userInvitationsHooks.useInvitations({
+    projectId: project?.type === ProjectType.TEAM ? project.id : null,
+  });
   const { platform } = platformHooks.useCurrentPlatform();
   const currentUserEmail = currentUser?.email.toLowerCase();
   const searchTerm = inputValue.trim();

@@ -1,4 +1,5 @@
-import { getHubspotAccessToken, hubspotAuth } from '../auth';
+import { hubspotAuth } from '../auth';
+import { createHubspotClient } from '../common/client';
 import { hubspotPolling } from '../common/polling';
 import { DedupeStrategy, Polling, pollingHelper } from '@activepieces/pieces-common';
 import {
@@ -9,9 +10,9 @@ import {
 } from '@activepieces/pieces-framework';
 import { MarkdownVariant } from '@activepieces/pieces-framework';
 import { customObjectDropdown, customObjectPropertiesDropdown } from '../common/props';
-import { Client } from '@hubspot/api-client';
 import { crmObjectOutputSchema } from '../output-schemas';
 import { AppConnectionValueForAuthProperty } from '@activepieces/pieces-framework';
+import { propertyList } from '../common/property-list';
 
 type Props = {
 	customObjectType?: string;
@@ -21,22 +22,12 @@ type Props = {
 const polling = {
 	strategy: DedupeStrategy.TIMEBASED,
 	async items({ auth, propsValue, lastFetchEpochMS, store }) {
-		const client = new Client({ accessToken: getHubspotAccessToken(auth), numberOfApiCallRetries: 3 });
+		const client = createHubspotClient(auth);
 
 		const customObjectType = propsValue.customObjectType as string;
 		const additionalPropertiesToRetrieve = propsValue.additionalPropertiesToRetrieve?.['values'];
 
-		let propertiesToRetrieve;
-		try {
-			if (Array.isArray(additionalPropertiesToRetrieve)) {
-				propertiesToRetrieve = additionalPropertiesToRetrieve;
-			}
-			if (typeof additionalPropertiesToRetrieve === 'string') {
-				propertiesToRetrieve = JSON.parse(additionalPropertiesToRetrieve as string);
-			}
-		} catch (error) {
-			propertiesToRetrieve = [];
-		}
+		const propertiesToRetrieve = propertyList.parse(additionalPropertiesToRetrieve);
 
 		return hubspotPolling.pollSearchTrigger({
 			store,
@@ -90,7 +81,7 @@ Pick more under **Advanced**.`,
 		await pollingHelper.onDisable(polling, context);
 	},
 	async test(context) {
-		return hubspotPolling.sampleOldestToNewest({ items: await pollingHelper.test(polling, context) });
+		return await pollingHelper.test(polling, context);
 	},
 	async run(context) {
 		return await hubspotPolling.poll({ polling, context });

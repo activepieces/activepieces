@@ -1,5 +1,6 @@
 {
   "Restaurant reservation and guest management platform": "Restaurant reservering en gast beheerplatform",
+  "API Key": "API Sleutel",
   "\nTo obtain your API key:\n\n1. Log in to your Formitable account\n2. Go to **Settings > Team**\n3. Create an API Key for your user\n4. Copy and paste the key here\n": "\nOm uw API-sleutel te verkrijgen:\n\n1. Meld u aan op uw Formiteerbare account\n2. Ga naar **Instellingen > Team**\n3. Maak een API-sleutel voor uw gebruiker\n4. Kopieer en plak de sleutel hier\n",
   "Booking Created": "Boeking gemaakt",
   "Booking Accepted": "Boeking geaccepteerd",

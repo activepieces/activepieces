@@ -7,7 +7,7 @@ import { SourceCode } from '../flows/actions/action'
 import { FlowVersion, FlowVersionState } from '../flows/flow-version'
 import { TriggerRunStatus } from '../flows/triggers/trigger-run'
 import { AgentEvent } from './agent-events'
-import { AgentPageContext, AgentPromptOverride, AgentRunSource, PersonalizationScope } from './job-data'
+import { AdminPageContext, AgentPromptOverride, ResourcePageContext, AgentRunSource, PersonalizationScope } from './job-data'
 import { ConsumeJobRequest, ConsumeJobResponse, WorkerMachineHealthcheckRequest } from './index'
 
 export type SubmitPayloadsRequest = {
@@ -19,6 +19,7 @@ export type SubmitPayloadsRequest = {
     streamStepProgress: StreamStepProgress
     parentRunId?: string
     failParentOnFailure?: boolean
+    reservedRunId?: string
 }
 
 export type SavePayloadRequest = {
@@ -136,7 +137,8 @@ export type GetAgentConfigRequest = {
     userId: string
     source?: AgentRunSource
     messageSource?: 'onboarding'
-    pageContext?: AgentPageContext
+    pageContext?: ResourcePageContext
+    adminPageContext?: AdminPageContext
     agentId?: string
     flowRunId?: string
     waitpointId?: string
@@ -152,7 +154,7 @@ export type GetAgentConfigRequest = {
 
 export type ResolvedAiToolConfig = {
     provider: string
-    apiKey: string
+    apiKey?: string
     config?: Record<string, unknown>
 }
 
@@ -253,6 +255,7 @@ export type ReadAgentFileRequest = {
     projectId?: string
     conversationId: string
     fileId: string
+    markReadForRunId?: string
 }
 
 export type SaveAgentFileResponse = {

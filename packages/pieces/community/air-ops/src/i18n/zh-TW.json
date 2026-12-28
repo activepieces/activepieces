@@ -1,5 +1,6 @@
 {
   "Build and deploy AI-powered workflows and agents.": "Build and deploy AI-powered workflows and agents.",
+  "API Key": "API 密钥",
   "Your API key can be found in the **Workspace Settings** section of your AirOps account.": "Your API key can be found in the **Workspace Settings** section of your AirOps account.",
   "Run Workflow": "Run Workflow",
   "Run Workflow (Async)": "Run Workflow (Async)",
@@ -20,8 +21,8 @@
   "Body Type": "Body Type",
   "Body": "正文内容",
   "Response is Binary": "Response is Binary ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "將錯誤作為輸出返回",
+  "Timeout": "逾時",
   "Follow redirects": "Follow redirects",
   "Select the workflow to execute.": "Select the workflow to execute.",
   "Input values for the workflow.": "Input values for the workflow.",

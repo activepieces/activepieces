@@ -15,7 +15,7 @@ export const xeroFindOrCreateContact = createAction({
   name: 'xero_find_or_create_contact',
   classification: 'WRITE',
   displayName: 'Find or Create Contact',
-  description: 'Finds or creates a specific contact.',
+  description: 'Finds a contact by exact name, or creates it if none matches.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -23,6 +23,15 @@ export const xeroFindOrCreateContact = createAction({
     idempotent: true,
   },
   outputSchema: xeroOutputSchemas.contactEnvelope,
+  propertyGroups: [
+    {
+      key: 'contact',
+      display: 'section',
+      label: 'Contact',
+      icon: 'user',
+      props: ['tenant_id', 'name', 'email'],
+    },
+  ],
   props: {
     tenant_id: props.tenant_id,
     name: props.contact_name(true),

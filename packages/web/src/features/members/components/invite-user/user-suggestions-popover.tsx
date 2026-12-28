@@ -1,6 +1,6 @@
 import { InvitationType } from '@activepieces/shared';
 import { t } from 'i18next';
-import { Globe, Mail, UserCheck } from 'lucide-react';
+import { CircleAlert, Globe, Mail, UserCheck } from 'lucide-react';
 import React, { useCallback, useRef, useState } from 'react';
 
 import { TagInput, TagMeta } from '@/components/custom/tag-input';
@@ -19,6 +19,8 @@ function UserSuggestionsPopover({
   invitationType,
   onOpenChange,
   existingEmails,
+  invalid,
+  failedEmails,
 }: UserSuggestionsPopoverProps) {
   const [inputValue, setInputValue] = useState('');
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -42,8 +44,18 @@ function UserSuggestionsPopover({
   const getTagMeta = useCallback(
     (email: string): TagMeta | undefined => {
       const trimmed = email.trim();
+      if (failedEmails?.has(trimmed.toLowerCase())) {
+        return {
+          className: INVALID_TAG_CLASS_NAME,
+          icon: <CircleAlert className="size-3 shrink-0" />,
+        };
+      }
       if (!formatUtils.emailRegex.test(trimmed)) {
-        return { tooltip: t('Invalid email') };
+        return {
+          className: INVALID_TAG_CLASS_NAME,
+          icon: <CircleAlert className="size-3 shrink-0" />,
+          tooltip: t('Invalid email'),
+        };
       }
       const existingStatus = existingEmails?.get(trimmed.toLowerCase());
       if (existingStatus === 'on-platform') {
@@ -73,7 +85,7 @@ function UserSuggestionsPopover({
         tooltip: isPlatformInvite ? t('New User') : t('New Member'),
       };
     },
-    [platformUserEmails, isPlatformInvite, existingEmails],
+    [platformUserEmails, isPlatformInvite, existingEmails, failedEmails],
   );
 
   const handleSelectUser = (email: string) => {
@@ -132,6 +144,7 @@ function UserSuggestionsPopover({
           onChange={onChange}
           type="email"
           showDescription={false}
+          aria-invalid={invalid}
           getTagMeta={getTagMeta}
           placeholder={placeholder}
           onInputChange={handleInputChange}
@@ -177,12 +190,16 @@ function UserSuggestionsPopover({
           </div>
         )}
       </div>
-      <p className="text-xs text-gray-11 mt-2">
-        {t('Separate email addresses with a space or comma.')}
-      </p>
+      {!invalid && (
+        <p className="text-xs text-gray-11 mt-2">
+          {t('Separate email addresses with a space or comma.')}
+        </p>
+      )}
     </Command>
   );
 }
+
+const INVALID_TAG_CLASS_NAME = 'text-danger-11 bg-danger-2 border-danger-6';
 
 const SKIPPED_TAG_CLASS_NAME =
   'text-gray-11 bg-transparent border-dashed border-gray-7';
@@ -197,6 +214,8 @@ type UserSuggestionsPopoverProps = {
   invitationType: InvitationType;
   onOpenChange?: (open: boolean) => void;
   existingEmails?: Map<string, ExistingEmailStatus>;
+  invalid?: boolean;
+  failedEmails?: Set<string>;
 };
 
 export { UserSuggestionsPopover };

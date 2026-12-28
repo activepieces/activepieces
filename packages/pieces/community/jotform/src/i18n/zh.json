@@ -130,8 +130,8 @@
   "Body Type": "正文类型",
   "Body": "正文内容",
   "Response is Binary": "响应是二进制的？",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "返回错误作为输出",
+  "Timeout": "超时",
   "Follow redirects": "跟随重定向",
   "Maximum number of forms to return.": "要返回的表单最大数量。",
   "Number of forms to skip, for pagination.": "要跳过的表单数量，用于分页。",
@@ -192,5 +192,8 @@
   "Data to send": "要发送的数据",
   "New Submission": "新建提交",
   "Triggers when someone submits a response to your form. Each form field is returned as a separate field using the question label as the key.": "当有人对您的表单提交答复时触发。每个表单字段都会以问题标签作为密钥作为单独的字段。",
-  "Form": "形式"
+  "Markdown": "Markdown",
+  "Form": "形式",
+  "Jotform sends each new submission to this flow as it arrives. Answers come through as fields named after their questions (for example `your_message`), and `pretty` holds every answer as text.": "Jotform 会在每次新的提交到达时将其发送到此流程。答案会以根据其问题命名的字段形式传入（例如 `your_message`），而 `pretty` 会将每个答案以文本形式保存。",
+  "The form whose new submissions start this flow.": "启动此流程的新提交所对应的表单。"
 }

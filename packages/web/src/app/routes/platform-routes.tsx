@@ -1,9 +1,11 @@
+import { t } from 'i18next';
 import React, { Suspense, useMemo } from 'react';
 import { matchRoutes, Navigate, useLocation } from 'react-router-dom';
 
 import { PageTitle } from '@/app/components/page-title';
 import { RouteLoadingBar } from '@/components/custom/route-loading-bar';
 import { Error, Success } from '@/features/billing';
+import { lazyWithRetry } from '@/lib/lazy-with-retry';
 import { shellHandles } from '@/lib/shell-handle';
 
 import { PlatformAdminGuard } from '../guards/platform-admin-guard';
@@ -17,6 +19,7 @@ import {
 import { useAdminControlClicks } from './platform/use-admin-control-clicks';
 import { useAdminPageViewed } from './platform/use-admin-page-viewed';
 
+const AnalyticsPage = lazyWithRetry(() => import('./impact'), 'analytics');
 const SettingsBilling = React.lazy(() =>
   import('./platform/billing').then((m) => ({ default: m.BillingPlanTab })),
 );
@@ -76,14 +79,14 @@ const GeneralPage = React.lazy(() =>
     default: m.GeneralPage,
   })),
 );
-const GlobalConnectionsTable = React.lazy(() =>
-  import('./platform/setup/connections').then((m) => ({
-    default: m.GlobalConnectionsTable,
-  })),
-);
 const PiecesListPage = React.lazy(() =>
   import('./platform/setup/pieces').then((m) => ({
     default: m.PiecesListTab,
+  })),
+);
+const PiecePage = React.lazy(() =>
+  import('./platform/setup/pieces/piece-page').then((m) => ({
+    default: m.PiecePage,
   })),
 );
 const PieceSetsPage = React.lazy(() =>
@@ -95,6 +98,11 @@ const PieceSetDetailsPage = React.lazy(() =>
   import('./platform/setup/pieces/piece-sets/piece-set-details-page').then(
     (m) => ({ default: m.PieceSetDetailsPage }),
   ),
+);
+const PieceSelectorPage = React.lazy(() =>
+  import('./platform/setup/pieces/selector').then((m) => ({
+    default: m.PieceSelectorPage,
+  })),
 );
 const PlatformTemplatesPage = React.lazy(() =>
   import('./platform/setup/templates').then((m) => ({
@@ -115,6 +123,29 @@ const AI_TAB_PATHS = {
   usage: 'usage',
 };
 const PIECES_TAB_PATHS = { pieces: '', 'piece-sets': 'piece-sets' };
+const PLATFORM_CRUMBS: [string, () => string][] = [
+  ['/platform/projects', () => t('Projects')],
+  ['/platform/users', () => t('Users')],
+  ['/platform/connections', () => t('Connections')],
+  ['/platform/analytics', () => t('Analytics')],
+  ['/platform/pieces', () => t('Pieces')],
+  ['/platform/templates', () => t('Templates')],
+  ['/platform/ai', () => t('AI Center')],
+  ['/platform/sso', () => t('Authentication')],
+  ['/platform/secret-managers', () => t('Secret Managers')],
+  ['/platform/audit-log/streaming', () => t('Event Streaming')],
+  ['/platform/audit-log', () => t('Audit Logs')],
+  ['/platform/api-keys', () => t('API Keys')],
+  ['/platform/embedding', () => t('Embedding')],
+  ['/platform/mcp', () => t('MCP Server')],
+  ['/platform/workers', () => t('Workers')],
+  ['/platform/health', () => t('Health')],
+  ['/platform/triggers', () => t('Triggers')],
+  ['/platform/general', () => t('General')],
+  ['/platform/billing', () => t('Billing & subscription')],
+  ['/platform/usage', () => t('Usage')],
+  ['/platform/configurations', () => t('Configurations')],
+];
 
 export const platformRoutes = [
   {
@@ -336,18 +367,32 @@ export const platformRoutes = [
     ),
   },
   {
-    path: '/platform/connections/global',
+    path: '/platform/pieces/selector',
     element: (
       <PlatformAdminGuard>
-        <PageTitle title="Global Connections">
-          <PlanFeatureSample feature="globalConnections">
-            <SuspenseWrapper>
-              <GlobalConnectionsTable />
-            </SuspenseWrapper>
-          </PlanFeatureSample>
+        <PageTitle title="Piece selector">
+          <SuspenseWrapper>
+            <PieceSelectorPage />
+          </SuspenseWrapper>
         </PageTitle>
       </PlatformAdminGuard>
     ),
+  },
+  {
+    path: '/platform/pieces/:pieceName',
+    element: (
+      <PlatformAdminGuard>
+        <PageTitle title="Piece">
+          <SuspenseWrapper>
+            <PiecePage />
+          </SuspenseWrapper>
+        </PageTitle>
+      </PlatformAdminGuard>
+    ),
+  },
+  {
+    path: '/platform/connections/global',
+    element: <LegacyPathRedirect />,
   },
   {
     path: '/platform/templates',
@@ -382,6 +427,18 @@ export const platformRoutes = [
         <PageTitle title="Billing">
           <SuspenseWrapper>
             <SettingsBilling />
+          </SuspenseWrapper>
+        </PageTitle>
+      </PlatformAdminGuard>
+    ),
+  },
+  {
+    path: '/platform/analytics',
+    element: (
+      <PlatformAdminGuard>
+        <PageTitle title="Analytics">
+          <SuspenseWrapper>
+            <AnalyticsPage />
           </SuspenseWrapper>
         </PageTitle>
       </PlatformAdminGuard>
@@ -661,8 +718,18 @@ export const platformRoutes = [
     '/platform/setup/*',
     '/platform/security/*',
     '/platform/infrastructure/*',
+    '/impact',
   ].map((path) => ({ path, element: <LegacyPathRedirect /> })),
-].map((route) => ({ ...route, handle: shellHandles.platform }));
+].map((route) => ({
+  ...route,
+  handle: {
+    ...shellHandles.platform,
+    crumb: PLATFORM_CRUMBS.find(
+      ([prefix]) =>
+        route.path === prefix || route.path.startsWith(`${prefix}/`),
+    )?.[1],
+  },
+}));
 
 function SuspenseWrapper({ children }: { children: React.ReactNode }) {
   const page = useAdminPage();

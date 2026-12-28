@@ -1,4 +1,5 @@
 import { isObject } from '@activepieces/core-utils';
+import { t } from 'i18next';
 import { useMatches } from 'react-router-dom';
 
 function useShellMatch(): { handle: RouteHandle; templateId?: string } {
@@ -45,15 +46,21 @@ const shellHandles = {
     allowAnonymous: true,
     standalone: 'sharedTemplate',
   },
-  chat: { shell: 'project', chat: 'full' },
+  chat: { shell: 'project', chat: 'full', crumb: () => t('Chat') },
   builder: { shell: 'builder' },
+  automationEditor: {
+    shell: 'builder',
+    crumb: () => t('Automations'),
+    crumbHref: '/automations',
+  },
+  runDetails: { shell: 'builder', crumb: () => t('Runs'), crumbHref: '/runs' },
   platform: { shell: 'platform' },
 } satisfies Record<string, RouteHandle>;
 
 const CHAT_ALLOWED: Record<RouteHandle['shell'], boolean> = {
   project: true,
   builder: true,
-  platform: false,
+  platform: true,
 };
 
 export {
@@ -71,4 +78,6 @@ export type RouteHandle = {
   allowAnonymous?: true;
   standalone?: 'sharedTemplate';
   redirectOnly?: true;
+  crumb?: () => string;
+  crumbHref?: string;
 };

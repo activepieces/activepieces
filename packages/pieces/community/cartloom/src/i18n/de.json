@@ -1,5 +1,6 @@
 {
   "Sell products beautifully": "Produkte wunderschön verkaufen",
+  "Connection": "Verbindung",
   "Cartloom Domain": "Warenkorb-Domain",
   "API Key": "API-Schlüssel",
   "Your cartloom domain will be the subdomain part of your Cartloom URL. Example: https://<strong>mycompany</strong>.cartloom.com": "Ihre Warenkorb-Domain wird der Subdomain-Teil Ihrer Cartloom-URL sein. Beispiel: https://<strong>mycompany</strong>.cartloom.com",
@@ -48,8 +49,8 @@
   "Body Type": "Körpertyp",
   "Body": "Körper",
   "Response is Binary": "Antwort ist binär?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Fehler als Ausgabe zurückgeben",
+  "Timeout": "Zeitüberschreitung",
   "Follow redirects": "Weiterleitungen folgen",
   "The invoice ID for the order you want to retrieve": "Die Rechnungsnummer für die Bestellung, die Sie abrufen möchten",
   "Enter the title of the discount": "Geben Sie den Titel des Rabatts ein",

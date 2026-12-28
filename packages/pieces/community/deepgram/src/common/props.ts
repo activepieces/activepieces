@@ -14,7 +14,7 @@ function sttModel({ description }: { description?: string } = {}) {
       if (!auth) {
         return {
           disabled: true,
-          placeholder: 'Enter your API key first',
+          placeholder: 'Select a connection first',
           options: [],
         };
       }
@@ -45,7 +45,7 @@ function ttsVoice({ description }: { description?: string } = {}) {
       if (!auth) {
         return {
           disabled: true,
-          placeholder: 'Enter your API key first',
+          placeholder: 'Select a connection first',
           options: [],
         };
       }
@@ -69,15 +69,14 @@ function project() {
   return Property.Dropdown({
     auth: deepgramAuth,
     displayName: 'Project',
-    description:
-      'The Deepgram project to use. Leave empty when your API key belongs to a single project.',
+    description: 'Leave empty if your API key has only one project.',
     required: false,
     refreshers: [],
     options: async ({ auth }) => {
       if (!auth) {
         return {
           disabled: true,
-          placeholder: 'Enter your API key first',
+          placeholder: 'Select a connection first',
           options: [],
         };
       }

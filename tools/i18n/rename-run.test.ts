@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test'
 import { fakeCrowdin, renameFixtures } from './fake-crowdin'
 import { jobSummary } from './job-summary'
+import { RenameEntry, ReviewIssueEntry } from './rename-journal'
 import { renameRun } from './rename-run'
 
 const { dropboxPiece, rewordingReviewIssue, collectJournalEntries } = renameFixtures
@@ -32,6 +33,42 @@ describe('renameRun.renamePieces', () => {
             translationIdsToReapproveOnUndo: [10],
             needsReview: true,
         })
+    })
+
+    it('journals a copy of the kept human translation when the sync may re-create the renamed string', async () => {
+        const { crowdin } = fakeCrowdin.create()
+        const { journalEntries, appendJournalEntry } = collectJournalEntries()
+
+        await renameRun.renamePieces({ crowdin, pieces: [dropboxPiece({ newEnglish: 'Send a file, e.g. "report.pdf".' })], appendJournalEntry })
+
+        expect(journalEntries.find(({ kind }) => kind === 'rename')).toMatchObject({
+            status: 'renamed',
+            keptLanguages: ['ja'],
+            languagesLeftUntranslated: ['de'],
+            translationsToRestore: [{ language: 'ja', text: 'ファイルをアップロード', approved: true }],
+        })
+    })
+
+    it('journals the languages already waiting for review when the sync may re-create the renamed string', async () => {
+        const { crowdin } = fakeCrowdin.create({ approvals: { ja: [], de: fakeCrowdin.DEFAULT_APPROVALS.de }, issues: [rewordingReviewIssue({ id: 50, language: 'ja' })] })
+        const { journalEntries, appendJournalEntry } = collectJournalEntries()
+
+        await renameRun.renamePieces({ crowdin, pieces: [dropboxPiece({ newEnglish: 'Send a file, e.g. "report.pdf".' })], appendJournalEntry })
+
+        expect(journalEntries.find(({ kind }) => kind === 'rename')).toMatchObject({
+            keptLanguages: ['ja'],
+            languagesWaitingForReview: ['ja'],
+            translationsToRestore: [{ language: 'ja', text: 'ファイルをアップロード', approved: false }],
+        })
+    })
+
+    it('journals no copy when the sync keeps the renamed string', async () => {
+        const { crowdin } = fakeCrowdin.create()
+        const { journalEntries, appendJournalEntry } = collectJournalEntries()
+
+        await renameRun.renamePieces({ crowdin, pieces: [dropboxPiece()], appendJournalEntry })
+
+        expect(journalEntries.find((entry): entry is RenameEntry => entry.kind === 'rename')?.translationsToRestore).toBeUndefined()
     })
 
     it('opens no review issue when translations and approvals are kept', async () => {
@@ -111,7 +148,7 @@ describe('renameRun.renamePieces', () => {
         ])
         expect(state.issues.map(({ targetLanguageId }) => targetLanguageId)).toEqual(['ja', 'de'])
         expect(totals).toMatchObject({ renamed: 1, failed: 1 })
-        expect(journalEntries.filter(({ kind, status }) => kind === 'review-issue' && status === 'opened').map(({ language }) => language)).toEqual(['ja', 'de'])
+        expect(journalEntries.filter((entry): entry is ReviewIssueEntry => entry.kind === 'review-issue' && entry.status === 'opened').map(({ language }) => language)).toEqual(['ja', 'de'])
     })
 
     it('reports apart a string of which Crowdin holds only the new English', async () => {
@@ -220,6 +257,6 @@ describe('renameRun.renamePieces', () => {
         expect(writes).toEqual(['PATCH /strings/2?updateOption=clear_translations_and_approvals'])
         expect(totals).toMatchObject({ renamed: 1, failed: 1 })
         expect(journalEntries.filter(({ kind }) => kind === 'rename').map(({ status }) => status)).toEqual(['error', 'renamed'])
-        expect(journalEntries.filter(({ stringId }) => stringId === 1).map(({ kind, status }) => `${kind} ${status}`)).toEqual(['pending patching', 'rename error'])
+        expect(journalEntries.filter((entry) => 'stringId' in entry && entry.stringId === 1).map(({ kind, status }) => `${kind} ${status}`)).toEqual(['pending patching', 'rename error'])
     })
 })

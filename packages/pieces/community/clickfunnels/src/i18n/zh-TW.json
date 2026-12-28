@@ -1,4 +1,5 @@
 {
+  "Connection": "连接",
   "Subdomain": "Subdomain",
   "API Key": "API 密钥",
   "Your ClickFunnels subdomain (e.g., if your URL is https://mycompany.myclickfunnels.com, enter \"mycompany\").": "Your ClickFunnels subdomain (e.g., if your URL is https://mycompany.myclickfunnels.com, enter \"mycompany\").",
@@ -41,8 +42,8 @@
   "Body Type": "Body Type",
   "Body": "正文内容",
   "Response is Binary": "Response is Binary ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "將錯誤作為輸出傳回",
+  "Timeout": "逾時",
   "Follow redirects": "Follow redirects",
   "The name or title of the opportunity.": "The name or title of the opportunity.",
   "Select the team": "Select the team",

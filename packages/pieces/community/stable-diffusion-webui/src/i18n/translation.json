@@ -1,5 +1,6 @@
 {
   "A web interface for Stable Diffusion": "A web interface for Stable Diffusion",
+  "Connection": "Connection",
   "Stable Diffusion web UI API base URL": "Stable Diffusion web UI API base URL",
   "Text to Image": "Text to Image",
   "Prompt": "Prompt",

@@ -1,6 +1,6 @@
 {
   "Streamline your scheduling": "Streamline your scheduling",
-  "To create a personal access token:\n1. In TidyCal, open [Manage API keys](https://tidycal.com/integrations/advanced) under Integrations.\n2. On the **Personal tokens** tab, click **Create token**, enter a name and click **Create**.\n3. Copy the token now: TidyCal shows it only once.\n\nAPI access needs a paid TidyCal plan.": "To create a personal access token:\n1. In TidyCal, open [Manage API keys](https://tidycal.com/integrations/advanced) under Integrations.\n2. On the **Personal tokens** tab, click **Create token**, enter a name and click **Create**.\n3. Copy the token now: TidyCal shows it only once.\n\nAPI access needs a paid TidyCal plan.",
+  "To create a personal access token:\n1. In TidyCal, open [Manage API keys](https://tidycal.com/integrations/advanced) under Integrations.\n2. On the **Personal tokens** tab, click **Create token**, enter a name and click **Create**.\n3. Copy the token now: TidyCal shows it only once.\n\nAPI access needs a paid TidyCal plan.": "若要建立個人存取權杖：\n1. 在 TidyCal 中，於整合下開啟 [管理 API 金鑰](https://tidycal.com/integrations/advanced)。\n2. 在 **個人權杖** 分頁中，按一下 **建立權杖**，輸入名稱，然後按一下 **建立**。\n3. 立即複製權杖：TidyCal 只會顯示一次。\n\nAPI 存取需要付費的 TidyCal 方案。",
   "Custom API Call": "自定义 API 呼叫",
   "Make a custom API call to a specific endpoint": "将一个自定义 API 调用到一个特定的终点",
   "Method": "方法",
@@ -33,7 +33,7 @@
   "Triggers when a new booking is created": "Triggers when a new booking is created",
   "Triggers when a new contact is created": "Triggers when a new contact is created",
   "Markdown": "Markdown",
-  "Checks TidyCal periodically and runs once for each canceled booking.": "Checks TidyCal periodically and runs once for each canceled booking.",
-  "Checks TidyCal periodically and runs once for each new booking.": "Checks TidyCal periodically and runs once for each new booking.",
-  "Checks TidyCal periodically and runs once for each new contact.": "Checks TidyCal periodically and runs once for each new contact."
+  "Checks TidyCal periodically and runs once for each canceled booking.": "定期檢查 TidyCal，並在每次取消預訂時執行一次。",
+  "Checks TidyCal periodically and runs once for each new booking.": "定期檢查 TidyCal，並在每次新預訂時執行一次。",
+  "Checks TidyCal periodically and runs once for each new contact.": "定期檢查 TidyCal，並在每次新聯絡人時執行一次。"
 }

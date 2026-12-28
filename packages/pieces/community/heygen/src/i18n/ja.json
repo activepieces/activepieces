@@ -1,5 +1,6 @@
 {
   "Generate and manage AI avatar videos using HeyGen.": "HeyGenを使用してAIアバターのビデオを生成・管理します。",
+  "API Key": "API キー",
   "You can obtain your API key by navigating to your Space Settings in HeyGen App.": "HeyGen Appのスペース設定に移動すると、APIキーを取得できます。",
   "Create Video from Template": "テンプレートからビデオを作成",
   "Retrieve Translated Video Status": "翻訳済み動画のステータスを取得する",
@@ -47,8 +48,8 @@
   "Body Type": "ボディタイプ",
   "Body": "本文",
   "Response is Binary": "応答はバイナリですか?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "エラーを出力として返す",
+  "Timeout": "タイムアウト",
   "Follow redirects": "リダイレクトをフォローする",
   "Select the template to generate the video.": "動画を生成するテンプレートを選択します。",
   "Title of the generated video.": "生成されたビデオのタイトル",

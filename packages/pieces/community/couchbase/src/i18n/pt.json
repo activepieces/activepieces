@@ -1,5 +1,6 @@
 {
   "NoSQL document database for modern applications": "Base de dados de documentos NoSQL para aplicações modernas",
+  "Connection": "Conexão",
   "Connection String": "String de conexão",
   "Username": "Usuário:",
   "Password": "Senha",
@@ -53,5 +54,18 @@
   "Majority and Persist on Master": "Maioria e Persistir em Mestre",
   "Persist to Majority (Safest)": "Persistir à Maioria (Mais Forte)",
   "Not Bounded (Fastest)": "Não Limitado (Mais Cheia)",
-  "Request Plus (Consistent)": "Pedido Plus (Consistente)"
+  "Request Plus (Consistent)": "Pedido Plus (Consistente)",
+  "Vector Expression": "Expressão Vetorial",
+  "Target Vector": "Vetor Alvo",
+  "Similarity Metric": "Métrica de Similaridade",
+  "Max Distance": "Distância Máxima",
+  "Use Precise Distance": "Usar Distância Precisa",
+  "Field path returning a vector (e.g., data.embedding)": "Caminho do campo que retorna um vetor (por exemplo, data.embedding)",
+  "Array of numbers to compare against (e.g., [0.1, 0.2, ...])": "Array de números para comparar (por exemplo, [0.1, 0.2, ...])",
+  "Maximum distance threshold": "Limiar máximo de distância",
+  "Use VECTOR_DISTANCE instead of APPROX_VECTOR_DISTANCE (slower but more accurate)": "Use VECTOR_DISTANCE em vez de APPROX_VECTOR_DISTANCE (mais lento, mas mais preciso)",
+  "Cosine": "Cosseno",
+  "Dot Product": "Produto escalar",
+  "Euclidean (L2)": "Euclidiana (L2)",
+  "Squared Euclidean": "Euclidiana ao quadrado"
 }

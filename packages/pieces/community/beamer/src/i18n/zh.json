@@ -1,5 +1,6 @@
 {
   "Engage users with targeted announcements": "让用户参与目标通知",
+  "API Key": "API 密钥",
   "API key acquired from your Beamer settings": "从 Beamer 设置获取 API 密钥",
   "Create Beamer Post ": "创建Beamer 帖子 ",
   "Create New Feature Request ": "创建新功能请求 ",
@@ -35,8 +36,8 @@
   "Body Type": "正文类型",
   "Body": "正文内容",
   "Response is Binary": "响应是二进制的？",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "将错误作为输出返回",
+  "Timeout": "超时",
   "Follow redirects": "跟随重定向",
   "Enter the Title of the post": "输入帖子的标题",
   "Enter the description of the post": "输入帖子描述",

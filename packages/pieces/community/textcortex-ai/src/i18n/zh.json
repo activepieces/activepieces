@@ -1,6 +1,6 @@
 {
   "AI-powered writing assistant for content creation, code generation, translations, and more using multiple AI models.": "用于内容创建、代码生成、翻译和更多使用多个AI模型的 AI驱动写作助手。",
-  "To get your TextCortex API key:\n1. Sign up for free at https://textcortex.com\n2. Go to your account settings\n3. Navigate to the API Key section\n4. Generate and copy your API key\n\nYour API key should start with 'gAAAAAB...'": "To get your TextCortex API key:\n1. Sign up for free at https://textcortex.com\n2. Go to your account settings\n3. Navigate to the API Key section\n4. Generate and copy your API key\n\nYour API key should start with 'gAAAAAB...'",
+  "To get your TextCortex API key:\n1. Sign up for free at https://textcortex.com\n2. Go to your account settings\n3. Navigate to the API Key section\n4. Generate and copy your API key\n\nYour API key should start with 'gAAAAAB...'": "要获取您的 TextCortex API key：\n1. 免费注册 https://textcortex.com\n2. 进入您的账户设置\n3. 导航到 API Key 部分\n4. 生成并复制您的 API key\n\n您的 API key 应以 'gAAAAAB...' 开头……",
   "Send Prompt": "发送提示",
   "Create Paraphrase": "创建参数",
   "Create Social Media Caption": "创建社交媒体标题",
@@ -55,8 +55,8 @@
   "Body Type": "正文类型",
   "Body": "正文内容",
   "Response is Binary": "响应是二进制的？",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "将错误作为输出返回",
+  "Timeout": "超时",
   "Follow redirects": "跟随重定向",
   "Enter the beginning of your text and AI will complete it (e.g., \"The benefits of renewable energy are\")": "输入您文本的开头，AI将完成它(例如\"可再生能源的好处\")",
   "The language model to use": "要使用的语言模式",

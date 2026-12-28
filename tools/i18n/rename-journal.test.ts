@@ -20,7 +20,7 @@ describe('renameJournal', () => {
     it('reads back every entry it wrote, in order, one JSON object per line with a timestamp', () => {
         const journalFile = journalFileInTemporaryDirectory()
         const appendJournalEntry = renameJournal.appenderTo({ journalFile })
-        const pendingEntry: JournalEntry = { kind: 'pending', pieceName: 'community/dropbox', status: 'patching', stringId: 1, textBefore: { identifier: 'Old', text: 'Old' }, textAfter: { identifier: 'New', text: 'New' } }
+        const pendingEntry: JournalEntry = { kind: 'pending', pieceName: 'community/dropbox', status: 'patching', fileId: 5, stringId: 1, textBefore: { identifier: 'Old', text: 'Old' }, textAfter: { identifier: 'New', text: 'New' }, updateOption: 'keep_translations_and_approvals', editKind: 'reworded', keptLanguages: [], needsReview: false, translationIdsToReapproveOnUndo: [] }
         const renameEntry: JournalEntry = { ...pendingEntry, kind: 'rename', status: 'renamed' }
 
         appendJournalEntry(pendingEntry)
@@ -35,7 +35,7 @@ describe('renameJournal', () => {
     })
 
     it('gives the pending and the finished entry of one rename the same identity', () => {
-        const pendingEntry: JournalEntry = { kind: 'pending', pieceName: 'community/dropbox', status: 'patching', stringId: 1, textBefore: { identifier: 'Old', text: 'Old' }, textAfter: { identifier: 'New', text: 'New' } }
+        const pendingEntry: JournalEntry = { kind: 'pending', pieceName: 'community/dropbox', status: 'patching', fileId: 5, stringId: 1, textBefore: { identifier: 'Old', text: 'Old' }, textAfter: { identifier: 'New', text: 'New' }, updateOption: 'keep_translations_and_approvals', editKind: 'reworded', keptLanguages: [], needsReview: false, translationIdsToReapproveOnUndo: [] }
         const secondRename: JournalEntry = { ...pendingEntry, kind: 'rename', status: 'renamed', textBefore: { identifier: 'New', text: 'New' }, textAfter: { identifier: 'Newer', text: 'Newer' } }
 
         expect(renameJournal.renameIdentityOf({ entry: { ...pendingEntry, kind: 'rename', status: 'renamed' } })).toBe(renameJournal.renameIdentityOf({ entry: pendingEntry }))

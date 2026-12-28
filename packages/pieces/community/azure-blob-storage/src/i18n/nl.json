@@ -1,4 +1,5 @@
 {
+  "Azure Blob Storage Auth": "Azure Blob Storage-authenticatie",
   "Connection String": "Connectie String",
   "You can obtain it from 'Security + networking -> Access Keys' menu.": "U kunt het verkrijgen via het 'Beveiliging + Netwerk-> Toegang Sleutels' menu.",
   "Authenticate with Azure Blob Storage using Account Name and Account Key": "Authenticeer met Azure Blob opslag met behulp van Account Naam en Account Key",

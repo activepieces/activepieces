@@ -43,8 +43,8 @@ export const knowledgeBaseController: FastifyPluginAsyncZod = async (fastify) =>
         }
 
         const service = knowledgeBaseService(request.log)
-        const embedFn = await service.embedderFor({ projectId: request.projectId, platformId: request.principal.platform.id })
-        const kbFile = await service.uploadFile({ projectId: request.projectId, data: file.data, fileName: file.filename, displayName, embedFn })
+        const embedder = await service.embedderFor({ projectId: request.projectId, platformId: request.principal.platform.id })
+        const kbFile = await service.uploadFile({ projectId: request.projectId, data: file.data, fileName: file.filename, displayName, embedder })
 
         return reply.status(StatusCodes.CREATED).send(kbFile)
     })
@@ -52,6 +52,7 @@ export const knowledgeBaseController: FastifyPluginAsyncZod = async (fastify) =>
     fastify.get('/', ListKnowledgeBaseFilesRequest, async (request) => {
         return knowledgeBaseService(request.log).listFiles({
             projectId: request.projectId,
+            platformId: request.principal.platform.id,
         })
     })
 
@@ -125,6 +126,7 @@ const CreateKnowledgeBaseFileRequest = {
         security: [SERVICE_KEY_SECURITY_OPENAPI],
         description: 'Register a file for knowledge base ingestion',
         body: z.object({
+            projectId: z.string().optional(),
             fileId: z.string(),
             displayName: z.string(),
         }),
@@ -302,6 +304,7 @@ const SearchKnowledgeBaseRequest = {
         security: [SERVICE_KEY_SECURITY_OPENAPI],
         description: 'Search knowledge base using vector similarity',
         body: z.object({
+            projectId: z.string().optional(),
             knowledgeBaseFileIds: z.array(z.string()),
             queryEmbedding: z.array(z.number()).length(EMBEDDING_DIMENSIONS),
             limit: z.number().int().min(1).max(100).optional().default(5),

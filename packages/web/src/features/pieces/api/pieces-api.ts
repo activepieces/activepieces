@@ -1,4 +1,3 @@
-import { LocalesEnum } from '@activepieces/core-utils';
 import {
   PieceMetadataModel,
   PieceMetadataModelSummary,
@@ -15,10 +14,11 @@ import {
   PackageType,
   PieceOptionRequest,
 } from '@activepieces/shared';
-import { t } from 'i18next';
+import i18next, { t } from 'i18next';
 
 import { internalErrorToast } from '@/components/ui/sonner';
 import { api } from '@/lib/api';
+import { localeUtils } from '@/lib/locale-utils';
 
 export const piecesApi = {
   list(request: ListPiecesRequestQuery): Promise<PieceMetadataModelSummary[]> {
@@ -29,7 +29,7 @@ export const piecesApi = {
   ): Promise<PieceMetadataModel> {
     return api.get<PieceMetadataModel>(`/v1/pieces/${request.name}`, {
       version: request.version ?? undefined,
-      locale: request.locale ?? LocalesEnum.ENGLISH,
+      locale: request.locale ?? localeUtils.activeLocale(i18next),
       projectId: request.projectId ?? undefined,
       audience: request.audience ?? undefined,
     });
@@ -81,7 +81,9 @@ export const piecesApi = {
     const formData = new FormData();
     formData.set('packageType', params.packageType);
     formData.set('pieceName', params.pieceName);
-    formData.set('pieceVersion', params.pieceVersion);
+    if (params.pieceVersion) {
+      formData.set('pieceVersion', params.pieceVersion);
+    }
     formData.set('scope', params.scope);
     if (params.packageType === PackageType.ARCHIVE) {
       const buffer = await (

@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { nuelinkAuths } from '../auth';
 import { nuelinkClient } from '../common/client';
 import { nuelinkPosts } from '../common/operations';
@@ -21,43 +21,53 @@ export const updatePost = createAction({
     brand: nuelinkProps.brand(),
     postId: Property.ShortText({
       displayName: 'Post ID',
-      description: 'The numeric ID of the post, from Create Post in Collection or List Posts.',
+      description: 'From Create Post in Collection or List Posts.',
+      placeholder: '12345',
       required: true,
+    }),
+    changesInfo: Property.MarkDown({
+      value: 'Fields left empty keep their current value.',
+      variant: MarkdownVariant.INFO,
     }),
     caption: Property.LongText({
       displayName: 'New Caption',
-      description: 'Replaces the post text (up to 3,000 characters). Leave empty to keep the current caption. Media is not changed.',
+      description: 'Replaces the post text (up to 3,000 characters). Media is kept.',
       required: false,
     }),
     publishMode: Property.StaticDropdown({
       displayName: 'New Publish Mode',
-      description: 'Leave empty to keep the current mode.',
       required: false,
       options: {
         options: [
           { label: 'Draft (stop it from publishing)', value: 'DRAFT' },
-          { label: 'Add to Queue', value: 'QUEUE' },
+          { label: 'Queue', value: 'QUEUE' },
           { label: 'Schedule', value: 'SCHEDULE' },
         ],
       },
     }),
     scheduledAt: Property.DateTime({
       displayName: 'Scheduled Time',
-      description: 'Required when New Publish Mode is Schedule, at least 10 minutes ahead; not allowed otherwise. Include a timezone offset.',
+      description: 'Only with Schedule, at least 10 min ahead. Include a timezone offset.',
       required: false,
+      width: 'half',
     }),
     queuePosition: Property.StaticDropdown({
       displayName: 'Queue Position',
-      description: 'Move a queued post to the front or back of its collection queue. Works on its own or with New Publish Mode = Add to Queue.',
+      description: 'Front publishes next. Use it alone or with Queue.',
       required: false,
+      width: 'half',
       options: {
         options: [
-          { label: 'Front (publish next)', value: 'FRONT' },
+          { label: 'Front', value: 'FRONT' },
           { label: 'Back', value: 'BACK' },
         ],
       },
     }),
   },
+  propertyGroups: [
+    { key: 'post', display: 'section', label: 'Post to update', icon: 'send', props: ['brand', 'postId'] },
+    { key: 'changes', display: 'section', label: 'Changes', icon: 'text', props: ['changesInfo', 'caption', 'publishMode', 'scheduledAt', 'queuePosition'] },
+  ],
   outputSchema: nuelinkOutputSchemas.updatePost,
   async run(context) {
     const apiKey = nuelinkClient.apiKeyOf({ auth: context.auth });

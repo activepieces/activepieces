@@ -130,8 +130,8 @@
   "Body Type": "Körpertyp",
   "Body": "Körper",
   "Response is Binary": "Antwort ist binär?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Fehler als Ausgabe zurückgeben",
+  "Timeout": "Zeitüberschreitung",
   "Follow redirects": "Weiterleitungen folgen",
   "Maximum number of forms to return.": "Maximale Anzahl der zurückzugebenden Formulare.",
   "Number of forms to skip, for pagination.": "Anzahl der zu überspringenden Formulare für die Paginierung.",
@@ -192,5 +192,8 @@
   "Data to send": "Zu sendende Daten",
   "New Submission": "Neue Einreichung",
   "Triggers when someone submits a response to your form. Each form field is returned as a separate field using the question label as the key.": "Wird ausgelöst, wenn jemand eine Antwort auf Ihr Formular absendet. Jedes Formularfeld wird als separates Feld mit der Fragebezeichnung als Schlüssel zurückgegeben.",
-  "Form": "Formular"
+  "Markdown": "Markdown",
+  "Form": "Formular",
+  "Jotform sends each new submission to this flow as it arrives. Answers come through as fields named after their questions (for example `your_message`), and `pretty` holds every answer as text.": "Jotform sendet jede neue Einsendung an diesen Flow, sobald sie eingeht. Die Antworten kommen als Felder mit den Namen der jeweiligen Fragen (zum Beispiel `your_message`) an, und `pretty` enthält jede Antwort als Text.",
+  "The form whose new submissions start this flow.": "Das Formular, dessen neue Einsendungen diesen Flow starten."
 }

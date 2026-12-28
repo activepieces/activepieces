@@ -1,5 +1,6 @@
 {
   "Engage users with targeted announcements": "ターゲットを絞ったアナウンスでユーザーをエンゲージする",
+  "API Key": "API キー",
   "API key acquired from your Beamer settings": "Beamerの設定から取得したAPIキー",
   "Create Beamer Post ": "ビームの投稿を作成 ",
   "Create New Feature Request ": "新しい機能リクエストを作成 ",
@@ -35,8 +36,8 @@
   "Body Type": "ボディタイプ",
   "Body": "本文",
   "Response is Binary": "応答はバイナリですか?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "エラーを出力として返す",
+  "Timeout": "タイムアウト",
   "Follow redirects": "リダイレクトをフォローする",
   "Enter the Title of the post": "投稿のタイトルを入力してください",
   "Enter the description of the post": "投稿の説明を入力してください",

@@ -19,9 +19,13 @@ export const getPdfFormFields = createAction({
 		idempotent: true,
 	},
 	outputSchema: pdfCoOutputSchemas.formFields,
+	propertyGroups: [
+		{ key: 'source', display: 'section', label: 'Source', icon: 'file', props: ['sourceUrl', 'sourceFile', 'sourceInfo'] },
+	],
 	props: {
 		sourceUrl: pdfCoProps.sourceUrl(),
 		sourceFile: pdfCoProps.sourceFile(),
+		sourceInfo: pdfCoProps.sourceInfo(),
 		...pdfCoProps.inlineRead(),
 	},
 	async run({ auth, propsValue }) {

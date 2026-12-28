@@ -1,5 +1,6 @@
 {
   "Automate lead management with PollyBot AI chatbot integration.": "Automate lead management with PollyBot AI chatbot integration.",
+  "Connection": "Connection",
   "PollyBot API Key": "PollyBot API Key",
   "Chatbot ID": "Chatbot ID",
   "Your API Key starting with `sk-workspace_...`. Find your API Key in your [PollyBot Dashboard Settings](https://pollybot.app/docs/authentication).": "Your API Key starting with `sk-workspace_...`. Find your API Key in your [PollyBot Dashboard Settings](https://pollybot.app/docs/authentication).",

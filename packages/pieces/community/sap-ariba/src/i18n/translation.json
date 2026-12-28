@@ -1,5 +1,6 @@
 {
   "Automate procurement, contracts, and invoices with SAP Ariba.": "Automate procurement, contracts, and invoices with SAP Ariba.",
+  "Connection": "Connection",
   "Application Key (APIKey)": "Application Key (APIKey)",
   "API Base URL": "API Base URL",
   "OAuth Client ID": "OAuth Client ID",

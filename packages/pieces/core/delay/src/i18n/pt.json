@@ -1,5 +1,5 @@
 {
-  "Pause your flow for a set duration or until a specific time": "Pause your flow for a set duration or until a specific time",
+  "Pause your flow for a set duration or until a specific time": "Pause seu fluxo por uma duração definida ou até um horário específico",
   "Delay For": "Atraso Para",
   "Delay Until": "Atraso Até",
   "Delays the execution of the next action for a given duration": "Atrasa a execução da próxima ação por uma determinada duração",
@@ -9,7 +9,7 @@
   "Markdown": "Markdown",
   "Date and Time": "Data e Hora",
   "\n**Note:** The maximum duration per step is {{pausedFlowTimeoutDays}} days.\n": "\n**Note:** The maximum duration per step is {{pausedFlowTimeoutDays}} days.\n",
-  "A time without a timezone is read as UTC.": "A time without a timezone is read as UTC.",
+  "A time without a timezone is read as UTC.": "Um horário sem fuso horário é interpretado como UTC.",
   "Seconds": "segundos",
   "Minutes": "minutos",
   "Hours": "horas",

@@ -1,5 +1,6 @@
 {
   "Publish and consume messages on an Apache Kafka cluster.": "Apache Kafka クラスターでメッセージを公開および消費します。",
+  "Connection": "接続",
   "Markdown": "Markdown",
   "Bootstrap servers": "ブートストラップサーバー",
   "Security protocol": "セキュリティプロトコル",
@@ -40,6 +41,8 @@
   "Optional text headers, for example source = checkout.": "オプションのテキストヘッダー。例: source = checkout。",
   "Optional partition number, starting at 0. Leave empty to let Kafka choose from the key.": "オプションのパーティション番号。0 から始まります。空欄のままにすると、Kafka がキーから選択します。",
   "Messages published in order. Each result includes that message key, partition, and offset.": "順番に公開されたメッセージ。各結果には、そのメッセージのキー、パーティション、オフセットが含まれます。",
+  "Offset": "オフセット",
+  "Published Messages": "公開済みメッセージ",
   "New message in topic": "トピック内の新しいメッセージ",
   "New messages in topic": "トピック内の新しいメッセージ",
   "Reads each new message on a topic, including its payload, key, partition, and offset. Messages are marked as read before the flow runs, so if a run fails, that message is not delivered again.": "トピック上の新しいメッセージをそれぞれ読み取り、payload、キー、パーティション、オフセットを含めます。メッセージはフローの実行前に既読としてマークされるため、実行が失敗してもそのメッセージは再配信されません。",
@@ -55,5 +58,8 @@
   "Used only when this consumer group has no committed offset yet. New messages only skips history. Beginning of the topic reads what is still retained.": "このコンシューマーグループにまだコミット済みオフセットがない場合にのみ使用されます。新しいメッセージのみでは履歴をスキップします。トピックの先頭では、まだ保持されているメッセージを読み取ります。",
   "Maximum messages included in one batch. Whole number from 1 to 500.": "1 回のバッチに含める最大メッセージ数。1 から 500 までの整数。",
   "New messages only": "新しいメッセージのみ",
-  "Beginning of the topic": "トピックの先頭"
+  "Beginning of the topic": "トピックの先頭",
+  "Payload": "ペイロード",
+  "Timestamp (Unix ms)": "タイムスタンプ（Unix ms）",
+  "Message Count": "メッセージ数"
 }
