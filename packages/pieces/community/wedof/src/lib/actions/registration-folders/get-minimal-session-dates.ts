@@ -9,7 +9,7 @@ export const getMinimalSessionDates = createAction({
   classification: 'READ',
   displayName: 'Date minimale de début de session de formation',
   description:
-    'Récupération des dates minimales de début de session de formation',
+    'Récupère les dates minimales de début de session de formation.',
   audience: 'both',
   aiMetadata: {
     description:

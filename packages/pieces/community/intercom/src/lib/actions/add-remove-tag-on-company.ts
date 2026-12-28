@@ -13,14 +13,21 @@ export const addOrRemoveTagOnCompanyAction = createAction({
 	description: 'Attach or remove a tag from a specific company.',
 	audience: 'human',
 	aiMetadata: { description: 'Attach or remove a tag (by tag name) on a company identified by its Intercom company ID; set the Untag flag to remove rather than add. Tags are created or reused by name. Adding a tag that is already there changes nothing; removing needs the tag to exist, so a retry after removal can fail and the action is not marked idempotent.', idempotent: false },
+	propertyGroups: [
+		{ key: 'company', display: 'section', label: 'Company', icon: 'users', props: ['companyId'] },
+		{ key: 'tag', display: 'section', label: 'Tag', icon: 'tag', props: ['tagName', 'untag'] },
+	],
 	props: {
-		companyId: companyIdProp('Company ID', true),
+		companyId: companyIdProp('Company', true),
 		tagName: Property.ShortText({
 			displayName: 'Tag Name',
+			description: 'Created if it does not exist yet, when adding.',
+			placeholder: 'VIP',
 			required: true,
 		}),
 		untag: Property.Checkbox({
-			displayName: 'Untag ?',
+			displayName: 'Remove Tag',
+			description: 'Turn on to remove the tag instead of adding it.',
 			required: false,
 			defaultValue: false,
 		}),
@@ -32,6 +39,9 @@ export const addOrRemoveTagOnCompanyAction = createAction({
 		const tagName = typeof existingTag?.['name'] === 'string' ? existingTag['name'] : context.propsValue.tagName;
 
 		if (context.propsValue.untag) {
+			if (!existingTag) {
+				throw new Error(`No tag named "${context.propsValue.tagName}" exists, so there is nothing to remove.`);
+			}
             const company = await client.companies.find({ company_id: context.propsValue.companyId! });
 
             const userDefinedCompanyId = company.company_id;

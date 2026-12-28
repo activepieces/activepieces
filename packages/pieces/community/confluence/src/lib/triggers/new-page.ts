@@ -35,7 +35,7 @@ export const newPageTrigger = createTrigger({
 	outputSchema: newPageOutputSchema,
 	classification: 'READ',
 	displayName: 'New Page',
-	description: 'Triggers when a new page is created.',
+	description: 'Triggers when a page is created in the selected space.',
 	aiMetadata: {
 		description: 'Fires when a new page is created in the selected Confluence space. Polls for recently created pages; each event represents one newly created page with its metadata.',
 	},

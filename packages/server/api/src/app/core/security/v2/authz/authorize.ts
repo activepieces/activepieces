@@ -4,6 +4,7 @@ import { FastifyBaseLogger } from 'fastify'
 import { userIdentityService } from '../../../../authentication/user-identity/user-identity-service'
 import { rbacService } from '../../../../ee/authentication/project-role/rbac-service'
 import { projectMemberService } from '../../../../ee/projects/project-members/project-member.service'
+import { userIdentityHelper } from '../../../../helper/user-identity-helper'
 import { userService } from '../../../../user/user-service'
 import { AuthorizationRouteSecurity, ProjectAuthorizationConfig } from '../../authorization/authorization'
 import { AuthorizationType, RouteKind } from '../../authorization/common'
@@ -92,6 +93,10 @@ async function assertPlatformIsOwnedByCurrentPrincipal(principal: Principal, log
 
 
 async function assertAccessToProject(principal: Principal, projectSecurity: ProjectAuthorizationConfig, log: FastifyBaseLogger): Promise<void> {
+    if (isNil(projectSecurity.projectId) && projectSecurity.projectIdOptional) {
+        await assertCanActAcrossProjects(principal, log)
+        return
+    }
     if (isNil(projectSecurity.projectId)) {
         throw new ActivepiecesError({
             code: ErrorCode.AUTHORIZATION,
@@ -101,6 +106,26 @@ async function assertAccessToProject(principal: Principal, projectSecurity: Proj
         })
     }
     await rbacService(log).assertPrinicpalAccessToProject({ principal, permission: projectSecurity.permission, projectId: projectSecurity.projectId })
+}
+
+
+async function assertCanActAcrossProjects(principal: Principal, log: FastifyBaseLogger): Promise<void> {
+    if (principal.type !== PrincipalType.USER) {
+        throw new ActivepiecesError({
+            code: ErrorCode.AUTHORIZATION,
+            params: {
+                message: 'Project ID is required',
+            },
+        })
+    }
+    if (await userIdentityHelper(log).isUserEmbedded(principal.id)) {
+        throw new ActivepiecesError({
+            code: ErrorCode.AUTHORIZATION,
+            params: {
+                message: 'Embedded users must provide a project ID',
+            },
+        })
+    }
 }
 
 

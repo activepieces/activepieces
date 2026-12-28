@@ -2,6 +2,7 @@ import { DuplicatePieceSetRequestBody } from '@activepieces/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { t } from 'i18next';
 import { useForm } from 'react-hook-form';
+import { useNavigate } from 'react-router-dom';
 import { z } from 'zod';
 
 import { adminLayout } from '@/app/components/admin';
@@ -41,9 +42,10 @@ const DuplicatePieceSetForm = ({
   sourceId: string;
   sourceName: string;
 }) => {
+  const navigate = useNavigate();
   const form = useForm<z.infer<typeof DuplicatePieceSetRequestBody>>({
     resolver: zodResolver(DuplicatePieceSetRequestBody),
-    defaultValues: { name: `${sourceName} (Copy)` },
+    defaultValues: { name: t('{name} (Copy)', { name: sourceName }) },
     mode: 'onChange',
   });
 
@@ -53,7 +55,12 @@ const DuplicatePieceSetForm = ({
   const handleSubmit = (data: z.infer<typeof DuplicatePieceSetRequestBody>) => {
     duplicateSet(
       { id: sourceId, name: data.name },
-      { onSuccess: () => onOpenChange(false) },
+      {
+        onSuccess: (pieceSet) => {
+          onOpenChange(false);
+          navigate(`/platform/pieces/piece-sets/${pieceSet.id}`);
+        },
+      },
     );
   };
 
@@ -70,7 +77,7 @@ const DuplicatePieceSetForm = ({
             <FormItem>
               <FormLabel>{t('Name')}</FormLabel>
               <FormControl>
-                <Input {...field} />
+                <Input {...field} autoFocus />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -107,7 +114,7 @@ export const DuplicatePieceSetDialog = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={adminLayout.dialog.sm}>
         <DialogHeader>
-          <DialogTitle>{t('Duplicate Piece Set')}</DialogTitle>
+          <DialogTitle>{t('Duplicate set')}</DialogTitle>
         </DialogHeader>
         <DuplicatePieceSetForm
           key={open ? 'open' : 'closed'}

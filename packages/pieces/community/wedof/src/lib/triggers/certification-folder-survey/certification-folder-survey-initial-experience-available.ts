@@ -7,10 +7,8 @@ export const certificationFolderSurveyInitialExperienceAvailable =
     auth: wedofAuth,
     name: 'certificationFolderSurveyInitialExperienceAvailable',
     classification: 'READ',
-    displayName:
-      'Enquête "Situation professionnelle en début de cursus" disponible',
-    description:
-      "Se déclenche lorsqu'un une enquête de début de cursus est disponible",
+    displayName: 'Enquête « Situation professionnelle en début de cursus » disponible',
+    description: 'Se déclenche quand une enquête de début de cursus est disponible.',
     aiMetadata: {
       description:
         "Fires when the Wedof start-of-program professional-situation survey (enquête de situation professionnelle en début de cursus) becomes available for a certification folder, meaning it can now be sent to or answered by the candidate. Emits the certification-folder survey record.",

@@ -1,15 +1,20 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import {
+  MarkdownVariant,
+  Property,
+  createAction,
+} from '@activepieces/pieces-framework';
 import { flowluAuth } from '../../auth';
 import { flowluCommon, makeClient } from '../../common';
 import { flowluInput } from '../../common/utils';
 import { flowluProps, flowluWire } from '../../common/props';
+import { flowluAccountGroups } from '../../common/account-groups';
 import { accountEnvelopeOutputSchema } from '../../output-schemas';
 
 export const updateContactAction = createAction({
   auth: flowluAuth,
   name: 'flowlu_update_contact',
   classification: 'WRITE',
-  displayName: 'Update CRM Account(Contact)',
+  displayName: 'Update CRM Contact',
   description: 'Updates an existing contact in CRM.',
   audience: 'human',
   aiMetadata: {
@@ -19,21 +24,48 @@ export const updateContactAction = createAction({
   },
   props: {
     id: flowluCommon.contact_id(true),
-    honorific_title_id: flowluCommon.honorific_title_id(false),
+    update_note: Property.MarkDown({
+      value: 'Fields left empty keep their current value.',
+      variant: MarkdownVariant.INFO,
+    }),
+    honorific_title_id: {
+      ...flowluCommon.honorific_title_id(false),
+      width: 'half',
+    },
     first_name: Property.ShortText({
       displayName: 'First Name',
       required: false,
+      width: 'half',
     }),
     middle_name: Property.ShortText({
       displayName: 'Middle Name',
       required: false,
+      width: 'half',
     }),
     last_name: Property.ShortText({
       displayName: 'Last Name',
       required: false,
+      width: 'half',
     }),
     ...flowluProps.account,
   },
+  propertyGroups: [
+    {
+      key: 'contact',
+      display: 'section',
+      label: 'Contact to Update',
+      icon: 'user',
+      props: [
+        'id',
+        'update_note',
+        'honorific_title_id',
+        'first_name',
+        'middle_name',
+        'last_name',
+      ],
+    },
+    ...flowluAccountGroups,
+  ],
   outputSchema: accountEnvelopeOutputSchema,
   async run(context) {
     const id = flowluInput.requireId({

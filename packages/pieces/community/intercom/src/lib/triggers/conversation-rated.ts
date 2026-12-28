@@ -6,8 +6,8 @@ import { conversationTriggerOutputSchema } from '../output-schemas';
 export const conversationRated = createTrigger({
 	name: 'conversationRated',
 	classification: 'READ',
-	displayName: 'Conversation was rated',
-	description: 'Triggers when a conversation is rated',
+	displayName: 'Conversation Rated',
+	description: 'Triggers when a conversation is rated.',
 	aiMetadata: {
 		description: 'Fires when a customer submits a rating for a conversation in Intercom, such as a CSAT score and optional remark left after the conversation. Outputs the conversation object including its conversation_rating details.',
 	},

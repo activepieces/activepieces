@@ -367,12 +367,12 @@ async function getUserMemory({ platformId, userId }: { platformId: string, userI
 async function memoryImportNudgeEligible({ platformId, userId }: { platformId: string, userId: string }): Promise<boolean> {
     const [row, chats] = await Promise.all([
         userMemoryRepo().findOneBy({ platformId, userId }),
-        conversationRepo().find({ select: { id: true }, where: { platformId, userId, source: AgentRunSource.CHAT }, take: 2 }),
+        conversationRepo().find({ select: { id: true }, where: { platformId, userId, source: AgentRunSource.CHAT }, take: MEMORY_IMPORT_NUDGE_LAST_CHAT + 1 }),
     ])
     const memoryIsEmpty = isNil(row?.instructions) && (row?.memories.length ?? 0) === 0
     const neverShown = isNil(row?.importNudgeShownAt)
-    const onFirstChat = chats.length === 1
-    return memoryIsEmpty && neverShown && onFirstChat
+    const inNudgeWindow = chats.length >= MEMORY_IMPORT_NUDGE_FIRST_CHAT && chats.length <= MEMORY_IMPORT_NUDGE_LAST_CHAT
+    return memoryIsEmpty && neverShown && inNudgeWindow
 }
 
 async function claimMemoryImportNudge({ platformId, userId }: { platformId: string, userId: string }): Promise<boolean> {
@@ -601,6 +601,9 @@ export const agentHelpers = {
     mergeMemories,
     saveUserMemory,
 }
+
+const MEMORY_IMPORT_NUDGE_FIRST_CHAT = 2
+const MEMORY_IMPORT_NUDGE_LAST_CHAT = 3
 
 const ABANDONED_FLOW_STEP_RESULT: AgentResult = { prompt: '', steps: [], status: AgentTaskStatus.FAILED, failure: 'The agent stopped responding before it finished. Run the flow again to retry this step.' }
 

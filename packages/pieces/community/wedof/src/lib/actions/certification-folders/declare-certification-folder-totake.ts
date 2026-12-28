@@ -8,9 +8,9 @@ export const declareCertificationFolderToTake = createAction({
   auth: wedofAuth,
   name: 'declareCertificationFolderToTake',
   classification: 'WRITE',
-  displayName: "Passer un dossier de certification à l'état : Prêt à passer",
+  displayName: 'Passer à « Prêt à passer » le dossier de certification',
   description:
-    "Change l'état d'un dossier de certification vers : Prêt à passer",
+    "Enregistre que le candidat peut passer l'examen, avec ses dates et son lieu.",
   audience: 'both',
   aiMetadata: {
     description:
@@ -21,33 +21,34 @@ export const declareCertificationFolderToTake = createAction({
     externalId: Property.ShortText({
       displayName: 'N° du dossier de certification',
       description:
-        'Sélectionner la propriété {externalId} du dossier de certification',
+        "Numéro externalId du dossier, souvent repris d'une étape précédente.",
       required: true,
     }),
     enrollmentDate: Property.DateTime({
-      displayName: "Date d'inscription à la certification",
-      description: 'Date au format YYYY-MM-DD.',
+      displayName: "Date d'inscription",
       required: false,
+      width: 'half',
     }),
     examinationDate: Property.DateTime({
-      displayName: "Date de passage de l'examen",
-      description: 'Date au format YYYY-MM-DD.',
+      displayName: "Date de début de l'examen",
       required: false,
+      width: 'half',
     }),
     examinationEndDate: Property.DateTime({
-      displayName: "Date de fin de passage de l'examen",
-      description: 'Date au format YYYY-MM-DD.',
+      displayName: "Date de fin de l'examen",
       required: false,
+      width: 'half',
     }),
-    examinationType: wedofCommon.examinationType,
+    examinationType: { ...wedofCommon.examinationType, width: 'half' },
     examinationPlace: Property.ShortText({
-      displayName: "Lieu de passage de l'examen",
+      displayName: "Lieu de l'examen",
       required: false,
     }),
     tiersTemps: Property.StaticDropdown({
-      displayName: "Tiers temps",
-      description: "Indique si le candidat a besoin d'un tiers temps",
+      displayName: 'Tiers temps',
+      description: "Indique si le candidat a besoin d'un tiers temps.",
       required: true,
+      display: 'cards',
       options: {
           disabled: false,
           options: [
@@ -64,9 +65,15 @@ export const declareCertificationFolderToTake = createAction({
     }),
     comment: Property.LongText({
       displayName: 'Commentaire',
+      description: "Note libre enregistrée avec le changement d'état.",
       required: false,
+      advanced: true,
     }),
   },
+  propertyGroups: [
+    { key: 'folder', display: 'section', label: 'Dossier', icon: 'file', props: ['externalId'] },
+    { key: 'exam', display: 'section', label: 'Examen', icon: 'calendar', props: ['tiersTemps', 'enrollmentDate', 'examinationType', 'examinationDate', 'examinationEndDate', 'examinationPlace'] },
+  ],
   async run(context) {
     const message = {
       enrollmentDate: context.propsValue.enrollmentDate

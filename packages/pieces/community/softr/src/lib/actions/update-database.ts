@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { SoftrAuth } from '../common/auth';
 import { softrClient } from '../common/client';
@@ -21,14 +21,16 @@ export const updateDatabase = createAction({
 	},
 	props: {
 		databaseId: databaseIdDropdown,
+		changesInfo: Property.MarkDown({
+			value: 'Anything left empty keeps its current value.',
+			variant: MarkdownVariant.INFO,
+		}),
 		name: Property.ShortText({
 			displayName: 'New Name',
-			description: 'Leave empty to keep the current name.',
 			required: false,
 		}),
 		description: Property.LongText({
 			displayName: 'New Description',
-			description: 'Leave empty to keep the current description.',
 			required: false,
 		}),
 	},

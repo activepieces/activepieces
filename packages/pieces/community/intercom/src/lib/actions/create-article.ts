@@ -1,5 +1,5 @@
 import { intercomAuth } from '../auth';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { commonProps, intercomClient } from '../common';
 import { collectionIdProp } from '../common/props';
 import { articleOutputSchema } from '../output-schemas';
@@ -12,13 +12,22 @@ export const createArticleAction = createAction({
 	description: 'Creates a new article in your Help Center.',
 	audience: 'human',
 	aiMetadata: { description: 'Create a new Help Center article with title, optional description and body, an author admin, and a draft or published state, optionally nested under a parent collection. Always creates a new article, so it is not idempotent and repeated calls produce duplicates.', idempotent: false },
+	propertyGroups: [
+		{ key: 'article', display: 'section', label: 'Article', icon: 'file', props: ['info', 'title', 'description', 'body'] },
+		{ key: 'publishing', display: 'section', label: 'Publishing', icon: 'send', props: ['authorId', 'state', 'collectionId'] },
+	],
 	props: {
+		info: Property.MarkDown({
+			value: 'The body accepts HTML.',
+			variant: MarkdownVariant.INFO,
+		}),
 		title: Property.LongText({
 			displayName: 'Title',
 			required: true,
 		}),
 		description: Property.ShortText({
 			displayName: 'Description',
+			description: 'Short summary shown under the title.',
 			required: false,
 		}),
 		body: Property.LongText({
@@ -29,16 +38,17 @@ export const createArticleAction = createAction({
 		state: Property.StaticDropdown({
 			displayName: 'State',
 			required: true,
+			display: 'cards',
 			defaultValue: 'draft',
 			options: {
 				disabled: false,
 				options: [
-					{ label: 'Draft', value: 'draft' },
-					{ label: 'Published', value: 'published' },
+					{ label: 'Draft', value: 'draft', icon: 'file' },
+					{ label: 'Published', value: 'published', icon: 'send' },
 				],
 			},
 		}),
-		collectionId: collectionIdProp('Parent Collection', false),
+		collectionId: collectionIdProp({ displayName: 'Parent Collection', required: false, description: 'Leave empty to keep the article outside any collection.' }),
 	},
 	outputSchema: articleOutputSchema,
 	async run(context) {

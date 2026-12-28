@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util'
 import { ActivepiecesAiBilling, ActivepiecesAiConsumerSource, ActivepiecesError, AdminChangeSummary, AiUsageEnvironment, AiUsageOrigin, ErrorCode, isNil, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
 import { aiUtils } from '@activepieces/server-utils'
-import { AGENT_SELF_EDIT_TOOLS, AGENT_SURFACE_TOOLS, AgentActionOutcome, AgentRunSource, agentToolClassification, ExecuteAgentToolRequest, ExecuteAgentToolResponse, ExecuteFlowToolRequest, ExecuteFlowToolResponse, ExecuteKnowledgeBaseToolRequest, ExecuteKnowledgeBaseToolResponse, ExecutePieceToolRequest, ExecutePieceToolResponse, FlowActionType, flowStructureUtil } from '@activepieces/shared'
+import { AGENT_SELF_EDIT_TOOLS, AGENT_SURFACE_TOOLS, AgentActionOutcome, agentApprovalRules, AgentRunSource, agentToolClassification, ExecuteAgentToolRequest, ExecuteAgentToolResponse, ExecuteFlowToolRequest, ExecuteFlowToolResponse, ExecuteKnowledgeBaseToolRequest, ExecuteKnowledgeBaseToolResponse, ExecutePieceToolRequest, ExecutePieceToolResponse, FlowActionType, flowStructureUtil } from '@activepieces/shared'
 import { embed, LanguageModel } from 'ai'
 import { FastifyBaseLogger } from 'fastify'
 import { agentApprovalGate } from '.././agent-approval-gate'
@@ -181,10 +181,11 @@ export const toolExecutionRpc = (log: FastifyBaseLogger) => ({
                 params: { message: `Tool "${input.toolName}" is only available to chat runs` },
             })
         }
-        if (AGENT_SELF_EDIT_TOOLS.includes(input.toolName) || input.toolName === 'ap_create_agent') {
+        if (agentApprovalRules.ruleFor(input.toolName) === 'whenTaintedOutsideChat') {
             const readAlready = await turnHasRead({ conversationId: input.conversationId ?? '', ...spreadIfDefined('runId', input.runId) })
-            const approvedByUser = readAlready && await approvedByHuman({ toolName: input.toolName, toolInput: input.toolInput, conversationId: input.conversationId, runId: input.runId })
-            if (readAlready && !approvedByUser) {
+            const mustBeApproved = agentApprovalRules.shouldAsk({ toolName: input.toolName, context: { source: input.source, tainted: readAlready } })
+            const approvedByUser = mustBeApproved && await approvedByHuman({ toolName: input.toolName, toolInput: input.toolInput, conversationId: input.conversationId, runId: input.runId })
+            if (mustBeApproved && !approvedByUser) {
                 log.warn({ tool: { name: input.toolName }, source: input.source, conversation: { id: input.conversationId } }, '[agentRpc#executeAgentTool] Refused a saved-agent change for a turn that already read something')
                 throw new ActivepiecesError({
                     code: ErrorCode.AUTHORIZATION,

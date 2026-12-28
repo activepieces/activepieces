@@ -1,6 +1,7 @@
 import { googleDriveAuth, createGoogleClient } from '../auth';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { drive as googleDrive } from '@googleapis/drive';
+import { driveDestination } from '../common/destination';
 import { driveMoveFileOutputSchema } from '../output-schemas';
 
 export const driveMoveFile = createAction({
@@ -26,17 +27,24 @@ export const driveMoveFile = createAction({
     folder_id: Property.ShortText({
       displayName: 'Destination Folder ID',
       description:
-        'The ID of the folder to move the file into. Resolve it via drive_search_files; leave empty for the root of My Drive.',
+        'From drive_search_files. Use "root" for My Drive.',
       required: true,
     }),
   },
   async run(context) {
     const fileId = context.propsValue.file_id;
-    const folderId = context.propsValue.folder_id;
+    const folderId = driveDestination.requireFolder({
+      folderId: context.propsValue.folder_id,
+      label: 'Destination Folder ID',
+    });
 
     const authClient = await createGoogleClient(context.auth);
 
     const drive = googleDrive({ version: 'v3', auth: authClient });
+    await driveDestination.assertUsable({
+      drive,
+      folderId,
+    });
 
     const file = await drive.files.get({
       fileId,

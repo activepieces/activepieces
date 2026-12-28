@@ -19,8 +19,8 @@ export const getProjectAction = createAction({
   props: {
     project_id: Property.ShortText({
       displayName: 'Project ID',
-      description:
-        'Numeric project ID, such as "42". Map it from an earlier step or from Find Projects.',
+      description: 'Numeric project ID, from Find Projects.',
+      placeholder: '42',
       required: true,
     }),
   },

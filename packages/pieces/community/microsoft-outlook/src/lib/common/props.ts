@@ -15,7 +15,7 @@ export const messageIdDropdown = (params: DropdownParams) =>
 	Property.Dropdown({
 		auth: microsoftOutlookAuth,
 		displayName: params.displayName,
-		description: params.description,
+		description: `${params.description} Lists your 50 newest emails. For an older email, map its message ID instead.`,
 		required: params.required,
 		refreshers: [],
 		options: async ({ auth }) => {
@@ -59,7 +59,7 @@ export const draftMessageIdDropdown = (params: DropdownParams) =>
 	Property.Dropdown({
 		auth: microsoftOutlookAuth,
 		displayName: params.displayName,
-		description: params.description,
+		description: `${params.description} Lists your 50 newest drafts. For an older draft, map its message ID instead.`,
 		required: params.required,
 		refreshers: [],
 		options: async ({ auth }) => {

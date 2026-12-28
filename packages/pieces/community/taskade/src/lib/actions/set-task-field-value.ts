@@ -20,6 +20,10 @@ export const setTaskFieldValueAction = createAction({
 			'Sets the value of one custom field on a Taskade task, or clears it when Clear Value is on. Get the field ID and, for Select fields, the option ID from List Custom Fields; number fields need a number. Setting the same value again changes nothing, so it is idempotent.',
 		idempotent: true,
 	},
+	propertyGroups: [
+		{ key: 'task', display: 'section', label: 'Task', icon: 'file', props: ['projectId', 'taskId'] },
+		{ key: 'field', display: 'section', label: 'Custom Field', icon: 'tag', props: ['fieldId', 'value', 'clearValue'] },
+	],
 	props: {
 		projectId: taskadeAiProps.projectId(),
 		taskId: taskadeAiProps.taskId(),
@@ -30,7 +34,7 @@ export const setTaskFieldValueAction = createAction({
 		}),
 		value: Property.ShortText({
 			displayName: 'Value',
-			description: 'Text, a number for number fields, or the option ID for Select fields. Required unless Clear Value is on.',
+			description: 'Text, a number, or a Select option. Needed unless Clear Value is on.',
 			required: false,
 		}),
 		clearValue: Property.Checkbox({

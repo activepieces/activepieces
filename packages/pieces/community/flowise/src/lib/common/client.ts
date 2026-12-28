@@ -3,7 +3,7 @@ import { HttpHeaders, HttpMethod, httpClient } from '@activepieces/pieces-common
 import type { FlowiseAuthValue } from './types';
 
 function baseUrl({ auth }: { auth: FlowiseAuthValue }): string {
-	return auth.props.base_url;
+	return auth.props.base_url.replace(/\/+$/, '');
 }
 
 async function request<T>({

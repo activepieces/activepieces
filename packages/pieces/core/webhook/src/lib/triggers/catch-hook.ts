@@ -52,10 +52,8 @@ export const catchWebhook = createTrigger({
     }),
     authType: Property.StaticDropdown<AuthType>({
       displayName: 'Authentication',
-      description: 'Requests that fail the check end as a failed run.',
       display: 'cards',
       required: true,
-      defaultValue: 'none',
       options: {
         disabled: false,
         options: [
@@ -113,6 +111,7 @@ export const catchWebhook = createTrigger({
                 description: 'Callers must send this password.',
                 required: true,
               }),
+              credentialNotSaved: credentialNotSavedNote(),
             };
             break;
           case AuthType.HEADER:
@@ -128,6 +127,7 @@ export const catchWebhook = createTrigger({
                 description: 'Requests must carry exactly this value.',
                 required: true,
               }),
+              credentialNotSaved: credentialNotSavedNote(),
             };
             break;
           case AuthType.HMAC:
@@ -246,9 +246,47 @@ export const catchWebhook = createTrigger({
         `Webhook authentication failed: request did not pass the configured ${authenticationType} check`
       );
     }
-    return [context.payload];
+    return [
+      removeVerifiedCredential({
+        authenticationType,
+        authFields: context.propsValue.authFields ?? {},
+        payload: context.payload,
+      }),
+    ];
   },
 });
+
+function credentialNotSavedNote() {
+  return Property.MarkDown({
+    value: 'Incoming credential headers are never saved.',
+    variant: MarkdownVariant.INFO,
+  });
+}
+
+function removeVerifiedCredential<
+  T extends { headers: Record<string, string> }
+>({
+  authenticationType,
+  authFields,
+  payload,
+}: {
+  authenticationType: AuthType;
+  authFields: DynamicPropsValue;
+  payload: T;
+}): T {
+  let credentialHeader: string | undefined;
+  if (authenticationType === AuthType.BASIC) {
+    credentialHeader = 'authorization';
+  } else if (authenticationType === AuthType.HEADER) {
+    credentialHeader = authFields['headerName']?.toLowerCase();
+  }
+  if (!credentialHeader || !(credentialHeader in payload.headers)) {
+    return payload;
+  }
+  const { [credentialHeader]: _verifiedCredential, ...headers } =
+    payload.headers;
+  return { ...payload, headers };
+}
 
 function verifyAuth(
   authenticationType: AuthType,

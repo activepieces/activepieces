@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { nuelinkAuths } from '../auth';
 import { nuelinkClient } from '../common/client';
 import { nuelinkPosts } from '../common/operations';
@@ -19,12 +19,18 @@ export const deletePost = createAction({
   },
   props: {
     brand: nuelinkProps.brand(),
+    deleteInfo: Property.MarkDown({
+      value: 'Deletes the post from Nuelink for good; copies on social networks stay. Needs "Allow AI to perform sensitive actions" turned on in Nuelink Settings → API.',
+      variant: MarkdownVariant.INFO,
+    }),
     postId: Property.ShortText({
       displayName: 'Post ID',
-      description: 'The numeric ID of the post to delete, from Create Post in Collection or List Posts.',
+      description: 'From Create Post in Collection or List Posts.',
+      placeholder: '12345',
       required: true,
     }),
   },
+  propertyGroups: [{ key: 'post', display: 'section', label: 'Post to delete', icon: 'trash', props: ['deleteInfo', 'brand', 'postId'] }],
   outputSchema: nuelinkOutputSchemas.deletePost,
   async run(context) {
     const apiKey = nuelinkClient.apiKeyOf({ auth: context.auth });

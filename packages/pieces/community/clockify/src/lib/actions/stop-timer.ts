@@ -10,7 +10,7 @@ export const stopTimerAction = createAction({
 	outputSchema: timeEntryOutputSchema,
 	classification: 'WRITE',
 	displayName: 'Stop Timer',
-	description: 'Stops currently running timer on specified workspace.',
+	description: 'Stops your running timer in a workspace.',
 	audience: 'human',
 	aiMetadata: {
 		description:

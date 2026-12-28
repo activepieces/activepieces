@@ -14,7 +14,6 @@ function errorText(error: unknown): string {
 export const domainIdDropdown = Property.Dropdown({
   auth: shortIoAuth,
   displayName: 'Domain',
-  description: 'Select the domain to use for the link',
   required: true,
   refreshers: ['auth'],
   options: async ({ auth }) => {
@@ -40,7 +39,7 @@ export const domainIdDropdown = Property.Dropdown({
 export const linkIdDropdown = Property.Dropdown({
   auth: shortIoAuth,
   displayName: 'Short Link',
-  description: 'Select the short link from the domain (the newest 1,500 links are listed).',
+  description: 'Lists the newest 1,500 links on the domain.',
   required: true,
   refreshers: ['auth', 'domain'],
   options: async ({ auth, domain }) => {
@@ -85,11 +84,14 @@ export const linkIdDropdown = Property.Dropdown({
 export const folderIdDropdown = Property.Dropdown({
   auth: shortIoAuth,
   displayName: 'Folder',
-  description: 'Select the folder to add the link to.',
+  description: 'Folder to keep the link in.',
   required: false,
   refreshers: ['auth', 'domain'],
   options: async ({ auth, domain }) => {
-    if (!auth || !domain) {
+    if (!auth) {
+      return { disabled: true, options: [], placeholder: 'Connect your Short.io account first' };
+    }
+    if (!domain) {
       return { disabled: true, options: [], placeholder: 'Select a domain first' };
     }
     try {
@@ -109,7 +111,7 @@ export const folderIdDropdown = Property.Dropdown({
         placeholder: 'Select a folder',
       };
     } catch (error) {
-      return { disabled: true, options: [], placeholder: `Error: Could not load folders. ${errorText(error)}` };
+      return { disabled: true, options: [], placeholder: `Error loading folders: ${errorText(error)}` };
     }
   },
 });

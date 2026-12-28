@@ -17,18 +17,44 @@ export const createTimeEntryAction = createAction({
 			'Logs a completed time entry on a Clockify workspace for an explicit start and end datetime, optionally tied to a project, task, tags, and billable flag. Use to record past or fixed-duration work rather than to start a live timer (use Start Timer for that). Not idempotent: each call adds a new entry.',
 		idempotent: false,
 	},
+	propertyGroups: [
+		{
+			key: 'where',
+			label: 'Where',
+			display: 'section',
+			icon: 'location',
+			props: ['workspaceId', 'projectId', 'taskId'],
+		},
+		{
+			key: 'time',
+			label: 'When',
+			display: 'section',
+			icon: 'calendar',
+			props: ['start', 'end'],
+		},
+		{
+			key: 'details',
+			label: 'Details',
+			display: 'section',
+			icon: 'text',
+			props: ['description', 'billable'],
+		},
+	],
 	props: {
 		workspaceId: clockifyProps.workspaceId({ required: true }),
 		start: Property.DateTime({
-			displayName: 'Start Datetime',
+			displayName: 'Start Time',
+			width: 'half',
 			required: true,
 		}),
 		end: Property.DateTime({
-			displayName: 'End Datetime',
+			displayName: 'End Time',
+			width: 'half',
 			required: true,
 		}),
 		description: Property.LongText({
-			displayName: 'Entry Description',
+			displayName: 'Description',
+			placeholder: 'What did you work on?',
 			required: false,
 		}),
 		projectId: clockifyProps.projectId({ required: false }),
@@ -37,7 +63,7 @@ export const createTimeEntryAction = createAction({
 			displayName: 'Billable',
 			required: false,
 		}),
-		tagIds: clockifyProps.tagIds({ required: false }),
+		tagIds: clockifyProps.tagIds({ required: false, advanced: true }),
 	},
 	async run(context) {
 		const { workspaceId, projectId, start, end, description, billable, taskId } =
