@@ -15,11 +15,11 @@ import { workdayProps } from '../common/props';
 import { workdayUtils } from '../common/utils';
 
 const props = {
+	sourceNotice: workdayProps.sourceNotice({}),
 	source: workdayProps.source({ required: false }),
 	module: workdayProps.module({
 		required: false,
-		description:
-			'Workday functional area: Recruiting, Onboarding, or HR Services & Time Tracking. Only used with the REST source.',
+		description: 'Only for REST, where it is required.',
 	}),
 	businessObject: workdayProps.businessObject({
 		required: true,
@@ -27,12 +27,11 @@ const props = {
 	}),
 	dateField: workdayProps.dateField({
 		required: false,
-		description:
-			'Field used to detect new/updated records (e.g. `lastFunctionallyUpdated`). Only used with the REST source.',
+		description: 'Only for REST. Date field that shows when a record changed.',
 	}),
 	additionalFilters: Property.Json({
-		displayName: 'Additional Filters (JSON)',
-		description: 'Optional REST query parameters. Only used with the REST source.',
+		displayName: 'Additional Filters',
+		description: 'Only for REST. Extra query parameters, as JSON.',
 		required: false,
 	}),
 };
@@ -119,6 +118,22 @@ export const newOrUpdatedBusinessObjectBatchTrigger = createTrigger({
 		description:
 			"Fires once per poll cycle carrying every Workday business object created or changed since the previous poll as a single batch. With the SOAP source (the default, needs ISU credentials) it uses Workday's transaction log for Worker, Job Profile, Position, Job Requisition, or Evergreen Requisition. With the REST source it polls a module's Worker, Case, or Time Entry collection or a custom REST path, judging recency by a configurable date field (default lastFunctionallyUpdated). Use when the whole changed set should be processed at once instead of one flow run per record.",
 	},
+	propertyGroups: [
+		{
+			key: 'object',
+			display: 'section',
+			label: 'Object',
+			icon: 'filter',
+			props: ['sourceNotice', 'source', 'module', 'businessObject'],
+		},
+		{
+			key: 'rest',
+			display: 'section',
+			label: 'REST options',
+			icon: 'sliders',
+			props: ['dateField', 'additionalFilters'],
+		},
+	],
 	props,
 	sampleData: {
 		total_count: 2,

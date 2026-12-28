@@ -1,16 +1,25 @@
 import { DedupeStrategy, Polling, pollingHelper } from '@activepieces/pieces-common';
 import {
 	AppConnectionValueForAuthProperty,
+	StaticPropsValue,
 	TriggerStrategy,
 	createTrigger,
 } from '@activepieces/pieces-framework';
 
 import { workdayAuth } from '../auth';
 import { workdayApi } from '../common/api';
+import { workdayProps } from '../common/props';
+
+const props = {
+	connectionNotice: workdayProps.connectionNotice({
+		connection: 'oauth',
+		extra: 'Checks up to 100 waiting tasks of the connected user.',
+	}),
+};
 
 const polling: Polling<
 	AppConnectionValueForAuthProperty<typeof workdayAuth>,
-	Record<string, never>
+	StaticPropsValue<typeof props>
 > = {
 	strategy: DedupeStrategy.LAST_ITEM,
 	items: async ({ auth }) => {
@@ -32,11 +41,12 @@ export const newInboxTaskTrigger = createTrigger({
 		description:
 			'Fires when a new business-process task awaiting the connected user’s action appears in their Workday inbox, detected by polling transactions awaiting action. Represents a pending approval/review assignment. Use to auto-handle or notify on incoming Workday tasks (pair with the Approve Task action).',
 	},
-	props: {},
+	props,
 	sampleData: {
-		id: 'task-001',
-		descriptor: 'Approve Time Off Request',
-		assignedDate: '2026-04-01T08:00:00Z',
+		businessProcess: {
+			id: '6a8c0e2a4c6e4a8c9e1a3c5e7a9c1e3a',
+			descriptor: 'Time Off Request: John Smith',
+		},
 	},
 	type: TriggerStrategy.POLLING,
 	async test(context) {

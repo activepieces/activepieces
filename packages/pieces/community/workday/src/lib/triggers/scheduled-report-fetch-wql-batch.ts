@@ -3,6 +3,8 @@ import dayjs from 'dayjs';
 import { DedupeStrategy, Polling, pollingHelper } from '@activepieces/pieces-common';
 import {
 	AppConnectionValueForAuthProperty,
+	MarkdownVariant,
+	Property,
 	StaticPropsValue,
 	TriggerStrategy,
 	createTrigger,
@@ -14,8 +16,23 @@ import { workdayProps } from '../common/props';
 import { workdayUtils } from '../common/utils';
 
 const props = {
-	query: workdayProps.wqlQuery({ required: true }),
-	dateField: workdayProps.dateField({ required: false }),
+	queryNotice: Property.MarkDown({
+		value:
+			'The query must return the date column named below, with a time. If the column is missing, misspelt or holds only a date, new rows are missed. A test does not check the column.',
+		variant: MarkdownVariant.WARNING,
+	}),
+	connectionNotice: workdayProps.connectionNotice({ connection: 'oauth' }),
+	query: Property.LongText({
+		displayName: 'WQL Query',
+		description: 'Workday Query Language, similar to SQL.',
+		placeholder: 'SELECT worker, createdMoment FROM allWorkers',
+		required: true,
+	}),
+	dateField: workdayProps.dateField({
+		required: false,
+		description:
+			'The date column in your query. Empty: lastFunctionallyUpdated.',
+	}),
 };
 
 const polling: Polling<
@@ -75,6 +92,15 @@ export const scheduledReportFetchWqlBatchTrigger = createTrigger({
 		description:
 			'Fires on every poll with the rows of a Workday Query Language (WQL) query that are newer than the previous run, delivered as one batch. Recency is judged by a configurable date field, defaulting to lastFunctionallyUpdated, so the query must select that column. Use for scheduled WQL extracts; use Scheduled Report Fetch (Batch) when the data comes from a published report definition instead.',
 	},
+	propertyGroups: [
+		{
+			key: 'query',
+			display: 'section',
+			label: 'Query',
+			icon: 'code',
+			props: ['queryNotice', 'connectionNotice', 'query', 'dateField'],
+		},
+	],
 	props,
 	sampleData: {
 		total_count: 1,
