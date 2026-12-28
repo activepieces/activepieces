@@ -3,6 +3,7 @@ import dayjs from 'dayjs';
 import { DedupeStrategy, Polling, pollingHelper } from '@activepieces/pieces-common';
 import {
 	AppConnectionValueForAuthProperty,
+	MarkdownVariant,
 	Property,
 	StaticPropsValue,
 	TriggerStrategy,
@@ -11,18 +12,24 @@ import {
 
 import { workdayAuth } from '../auth';
 import { workdayApi } from '../common/api';
+import { workdayProps } from '../common/props';
 
 const props = {
+	queryNotice: Property.MarkDown({
+		value:
+			'The query must return the date column named below, with a time. If the column is missing, misspelt or holds only a date, new rows are missed.',
+		variant: MarkdownVariant.WARNING,
+	}),
+	connectionNotice: workdayProps.connectionNotice({ connection: 'oauth' }),
 	query: Property.LongText({
 		displayName: 'WQL Query',
-		description:
-			'The Workday Query Language (WQL) query to execute. Must include a date/timestamp column for deduplication.',
+		description: 'Workday Query Language, similar to SQL.',
+		placeholder: 'SELECT worker, createdMoment FROM allWorkers',
 		required: true,
 	}),
 	dateField: Property.ShortText({
 		displayName: 'Date Field Name',
-		description:
-			'The name of the date/timestamp field in your query results used for detecting new records (e.g., "createdDate").',
+		description: 'Must match the date column in your query, e.g. createdMoment.',
 		required: true,
 		defaultValue: 'createdDate',
 	}),
@@ -34,9 +41,11 @@ const polling: Polling<
 > = {
 	strategy: DedupeStrategy.TIMEBASED,
 	items: async ({ auth, propsValue, lastFetchEpochMS }) => {
-		const page = await workdayApi.runWql({ auth, query: propsValue.query });
+		const isTest = lastFetchEpochMS === 0;
+		const items = isTest
+			? (await workdayApi.runWql({ auth, query: propsValue.query })).data ?? []
+			: await workdayApi.runWqlAll({ auth, query: propsValue.query });
 		const dateField = propsValue.dateField;
-		const items = page.data ?? [];
 		return items.flatMap((item) => {
 			const dateValue = item[dateField];
 			if (typeof dateValue !== 'string') return [];
@@ -56,6 +65,15 @@ export const runWqlQueryTrigger = createTrigger({
 		description:
 			'Fires when a custom Workday Query Language (WQL) query returns rows newer than the last poll, judged by a caller-named date/timestamp field. General-purpose change detector for any Workday dataset; use when no dedicated trigger fits. The query must select a date column and you must name it in the Date Field input.',
 	},
+	propertyGroups: [
+		{
+			key: 'query',
+			display: 'section',
+			label: 'Query',
+			icon: 'code',
+			props: ['queryNotice', 'connectionNotice', 'query', 'dateField'],
+		},
+	],
 	props,
 	sampleData: {
 		id: 'record-001',

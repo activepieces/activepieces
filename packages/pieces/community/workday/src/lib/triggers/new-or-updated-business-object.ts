@@ -15,11 +15,11 @@ import { workdayProps } from '../common/props';
 import { workdayUtils } from '../common/utils';
 
 const props = {
+	sourceNotice: workdayProps.sourceNotice({}),
 	source: workdayProps.source({ required: false }),
 	module: workdayProps.module({
 		required: false,
-		description:
-			'Workday functional area: Recruiting, Onboarding, or HR Services & Time Tracking. Only used with the REST source.',
+		description: 'Only for REST, where it is required.',
 	}),
 	businessObject: workdayProps.businessObject({
 		required: true,
@@ -27,12 +27,11 @@ const props = {
 	}),
 	dateField: workdayProps.dateField({
 		required: false,
-		description:
-			'Field used to detect new/updated records (e.g. `lastFunctionallyUpdated`). Only used with the REST source.',
+		description: 'Only for REST. Date field that shows when a record changed.',
 	}),
 	additionalFilters: Property.Json({
-		displayName: 'Additional Filters (JSON)',
-		description: 'Optional REST query parameters. Only used with the REST source.',
+		displayName: 'Additional Filters',
+		description: 'Only for REST. Extra query parameters, as JSON.',
 		required: false,
 	}),
 };
@@ -72,13 +71,14 @@ const polling: Polling<
 			updatedSince: updatedAfter,
 			...workdayUtils.toQueryParams({ value: propsValue.additionalFilters }),
 		};
-		queryParams['limit'] = isTest ? '10' : '50';
 
-		const records = await workdayApi.listBusinessObjects({
-			auth,
-			businessObject,
-			query: queryParams,
-		});
+		const records = isTest
+			? await workdayApi.listBusinessObjects({
+					auth,
+					businessObject,
+					query: { ...queryParams, limit: '10' },
+			  })
+			: await workdayApi.searchBusinessObjects({ auth, businessObject, query: queryParams });
 
 		return records.map((record) => {
 			const timestamp =
@@ -102,6 +102,22 @@ export const newOrUpdatedBusinessObjectTrigger = createTrigger({
 		description:
 			"Fires once per Workday business object created or changed since the last poll. With the SOAP source (the default, needs ISU credentials) it uses Workday's transaction log for Worker, Job Profile, Position, Job Requisition, or Evergreen Requisition. With the REST source it polls a module's Worker, Case, or Time Entry collection or a custom REST path, judging recency by a configurable date field (default lastFunctionallyUpdated) with optional JSON filters. Use when downstream work should run per record; use the batch variant to handle all changed records in one run.",
 	},
+	propertyGroups: [
+		{
+			key: 'object',
+			display: 'section',
+			label: 'Object',
+			icon: 'filter',
+			props: ['sourceNotice', 'source', 'module', 'businessObject'],
+		},
+		{
+			key: 'rest',
+			display: 'section',
+			label: 'REST options',
+			icon: 'sliders',
+			props: ['dateField', 'additionalFilters'],
+		},
+	],
 	props,
 	sampleData: {
 		job_requisition_id: '3aa5550b7fe348b98d7b5741afc65534',

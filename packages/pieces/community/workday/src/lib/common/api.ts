@@ -368,12 +368,13 @@ async function findSupplierPayments({
 	}
 
 	const whereClause = conditions.length > 0 ? ` WHERE ${conditions.join(' AND ')}` : '';
-	return await runWql({
+	const rows = await runWqlAll({
 		auth,
 		query: `SELECT supplierPayment FROM supplierPayments(dataSourceFilter = supplierPaymentsFilter, company = (${companyIds.join(
 			', ',
 		)}))${whereClause}`,
 	});
+	return { total: rows.length, data: rows };
 }
 
 async function listInboxTasks({ auth }: { auth: WorkdayAuthValue }): Promise<WorkdayRecord[]> {
