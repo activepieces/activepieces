@@ -28,7 +28,8 @@ export const clickupUpdateTimeEntry = createAction({
     }),
     description: Property.LongText({
       displayName: 'Description',
-      description: 'New note for the time entry.',
+      description:
+        'New note for the time entry. Send a single space to clear it.',
       required: false,
     }),
     start: Property.DateTime({
@@ -56,7 +57,9 @@ export const clickupUpdateTimeEntry = createAction({
     const auth = getAccessTokenOrThrow(context.auth);
 
     const body: Record<string, unknown> = {};
-    if (description !== undefined) body['description'] = description;
+    if (typeof description === 'string') {
+      body['description'] = description.trim() === '' ? '' : description;
+    }
     if (start) body['start'] = dayjs(start).valueOf();
     if (duration !== undefined) body['duration'] = duration;
     if (billable !== undefined) body['billable'] = billable;

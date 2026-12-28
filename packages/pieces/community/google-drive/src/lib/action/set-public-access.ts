@@ -10,7 +10,7 @@ export const setPublicAccess = createAction({
   classification: 'WRITE',
   description: 'Let anyone with the link open a file or folder.',
   audience: 'human',
-  aiMetadata: { description: 'Makes a Drive file or folder accessible to anyone with the link at the chosen role (reader, commenter, or writer) and returns its shareable view/download URL. Use to publish a resource publicly. Requires the file/folder ID. Not idempotent: each call adds a new anyone-with-link permission.', idempotent: false },
+  aiMetadata: { description: 'Makes a Drive file or folder accessible to anyone with the link at the chosen role (reader, commenter, or writer) and returns its Google Drive links. downloadUrl is a copy stored in Activepieces; if the copy fails it is null and downloadError says why. Use to publish a resource publicly. Requires the file/folder ID. Not idempotent: each call adds a new anyone-with-link permission.', idempotent: false },
   displayName: 'Set Public Access',
   props: {
     fileId: Property.ShortText({
@@ -50,6 +50,7 @@ export const setPublicAccess = createAction({
       fileId: fileId,
       requestBody: permission,
       supportsAllDrives: true,
+      fields: 'kind,id,type,role,allowFileDiscovery',
     });
 
     const file = await drive.files.get({
@@ -58,16 +59,30 @@ export const setPublicAccess = createAction({
       supportsAllDrives: true,
     });
 
+    const shared = {
+      ...res.data,
+      webViewLink: file.data.webViewLink,
+      webContentLink: file.data.webContentLink,
+    };
+
     if (file.data.mimeType === 'application/vnd.google-apps.folder') {
-      return { ...res.data, webViewLink: file.data.webViewLink, downloadUrl: null };
+      return { ...shared, downloadUrl: null };
     }
 
-    const content = await downloadFileFromDrive({
-      auth: context.auth,
-      files: context.files,
-      fileId,
-      fileName: file.data.name ?? undefined,
-    });
-    return { ...res.data, downloadUrl: content };
+    try {
+      const downloadUrl = await downloadFileFromDrive({
+        auth: context.auth,
+        files: context.files,
+        fileId,
+        fileName: file.data.name ?? undefined,
+      });
+      return { ...shared, downloadUrl };
+    } catch (error) {
+      return {
+        ...shared,
+        downloadUrl: null,
+        downloadError: error instanceof Error ? error.message : String(error),
+      };
+    }
   },
 });

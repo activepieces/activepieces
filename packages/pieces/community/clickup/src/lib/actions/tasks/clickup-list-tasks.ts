@@ -1,13 +1,10 @@
 import { HttpMethod, getAccessTokenOrThrow } from '@activepieces/pieces-common';
-import {
-  OAuth2PropertyValue,
-  Property,
-  createAction,
-} from '@activepieces/pieces-framework';
+import { Property, createAction } from '@activepieces/pieces-framework';
 import qs from 'qs';
 import { clickupAuth } from '../../auth';
-import { callClickUpApi, clickupCommon, listTags } from '../../common';
+import { callClickUpApi, clickupCommon } from '../../common';
 import { ClickupTask } from '../../common/models';
+import { clickupTaskTags } from '../../common/task-tags';
 import { filterWorkspaceTasksOutputSchema } from '../../output-schemas';
 
 export const clickupListTasksAi = createAction({
@@ -35,33 +32,8 @@ export const clickupListTasksAi = createAction({
       'Assignee Id',
       'ID of assignee for Clickup Task'
     ),
-    tags: Property.MultiSelectDropdown({
-      auth: clickupAuth,
-      displayName: 'Tags',
+    tags: clickupTaskTags.property({
       description: 'The tags to filter for',
-      refreshers: ['space_id', 'workspace_id'],
-      required: false,
-      options: async ({ auth, workspace_id, space_id }) => {
-        if (!auth || !workspace_id || !space_id) {
-          return {
-            disabled: true,
-            placeholder:
-              'connect your account first and select workspace and space',
-            options: [],
-          };
-        }
-        const accessToken = getAccessTokenOrThrow(auth as OAuth2PropertyValue);
-        const response = await listTags(accessToken, space_id as string);
-        return {
-          disabled: false,
-          options: response.tags.map((tag) => {
-            return {
-              label: tag.name,
-              value: encodeURIComponent(tag.name),
-            };
-          }),
-        };
-      },
     }),
 
     page: Property.Number({
@@ -80,6 +52,12 @@ export const clickupListTasksAi = createAction({
       displayName: 'Include Closed',
       description:
         'Include or exclude closed tasks. By default, they are excluded.',
+      required: false,
+      defaultValue: false,
+    }),
+    subtasks: Property.Checkbox({
+      displayName: 'Include Subtasks',
+      description: 'Include subtasks. By default, they are excluded.',
       required: false,
       defaultValue: false,
     }),
@@ -118,6 +96,7 @@ export const clickupListTasksAi = createAction({
       page: params.page,
       reverse: params.reverse,
       include_closed: params.include_closed,
+      subtasks: params.subtasks,
       order_by: params.order_by,
     };
 

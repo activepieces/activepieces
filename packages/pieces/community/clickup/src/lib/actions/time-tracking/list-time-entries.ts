@@ -1,11 +1,10 @@
 import { HttpMethod, getAccessTokenOrThrow } from '@activepieces/pieces-common';
 import { Property, createAction } from '@activepieces/pieces-framework';
-import dayjs from 'dayjs';
-import qs from 'qs';
 import { clickupAuth } from '../../auth';
 import { callClickUpApi, clickupCommon } from '../../common';
 import { ClickupTask } from '../../common/models';
 import { listTimeEntriesOutputSchema } from '../../output-schemas';
+import { timeEntriesQuery } from './time-entries-query';
 
 export const clickupListTimeEntries = createAction({
   auth: clickupAuth,
@@ -16,7 +15,7 @@ export const clickupListTimeEntries = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'List tracked time entries across a ClickUp workspace, optionally narrowed by date range, assignee, and a single scope (task, list, folder, or space). Pick this to report on or audit logged time over a period; use Get Time Entry for one known entry ID or Get Running Time Entry for the timer in progress. Read-only and idempotent; scope filters are mutually exclusive (task takes precedence over list, folder, then space).',
+      'List tracked time entries across a ClickUp workspace, optionally narrowed by date range, assignee, and a single scope (task, list, folder, or space). Pick this to report on or audit logged time over a period; use Get Time Entry for one known entry ID or Get Running Time Entry for the timer in progress. Read-only and idempotent; scope filters are mutually exclusive (task takes precedence over list, folder, then space). Without dates it returns the last 30 days, and without an assignee only the entries of the connected user.',
     idempotent: true,
   },
   outputSchema: listTimeEntriesOutputSchema,
@@ -25,11 +24,13 @@ export const clickupListTimeEntries = createAction({
 
     start_date: Property.DateTime({
       displayName: 'Start date',
-      description: '',
+      description:
+        'Entries from this moment on. Leave empty to start 30 days before the end date.',
       required: false,
     }),
     end_date: Property.DateTime({
       displayName: 'End date',
+      description: 'Entries up to this moment. Leave empty for now.',
       required: false,
     }),
 
@@ -41,7 +42,7 @@ export const clickupListTimeEntries = createAction({
     assignee: clickupCommon.assignee_id(
       false,
       'Assignee Id',
-      'ID of assignee for Clickup Task'
+      'The person who logged the time. Leave empty to get only the entries of the connected user.'
     ),
 
     include_task_tags: Property.Checkbox({
@@ -60,48 +61,25 @@ export const clickupListTimeEntries = createAction({
     }),
   },
   async run(context) {
-    const { task_id, list_id, folder_id, space_id, workspace_id, ...params } =
+    const { workspace_id, space_id, folder_id, list_id, task_id, ...params } =
       context.propsValue;
-    const auth = getAccessTokenOrThrow(context.auth);
-
-    // `assignee` is a multi-select (array), but an agent may pass a single
-    // scalar id. Normalize to an array before joining so a scalar input does
-    // not crash with `.join is not a function`.
-    const assigneeList =
-      params.assignee == null
-        ? undefined
-        : Array.isArray(params.assignee)
-        ? params.assignee
-        : [params.assignee];
-
-    const query: Record<string, unknown> = {
-      assignee: assigneeList?.join(','),
-      include_task_tags: params.include_task_tags,
-      include_location_names: params.include_location_names,
-    };
-
-    if (params.start_date)
-      query['start_date'] = dayjs(params.start_date).valueOf();
-
-    if (params.end_date) query['end_date'] = dayjs(params.end_date).valueOf();
-
-    if (task_id) {
-      query['task_id'] = task_id;
-    } else if (list_id) {
-      query['list_id'] = list_id;
-    } else if (folder_id) {
-      query['project_id'] = folder_id;
-    } else if (space_id) {
-      query['space_id'] = space_id;
-    }
+    const query = timeEntriesQuery.build({
+      assignee: params.assignee,
+      startDate: params.start_date,
+      endDate: params.end_date,
+      taskId: task_id,
+      listId: list_id,
+      folderId: folder_id,
+      spaceId: space_id,
+      includeTaskTags: params.include_task_tags,
+      includeLocationNames: params.include_location_names,
+    });
 
     return (
       await callClickUpApi<ClickupTask>(
         HttpMethod.GET,
-        `team/${workspace_id}/time_entries?${decodeURIComponent(
-          qs.stringify(query)
-        )}`,
-        auth,
+        `team/${workspace_id}/time_entries?${query}`,
+        getAccessTokenOrThrow(context.auth),
         undefined,
         undefined,
         {
