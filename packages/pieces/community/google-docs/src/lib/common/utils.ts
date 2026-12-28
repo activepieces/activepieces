@@ -121,6 +121,37 @@ function groupBulletRuns(placed: PlacedParagraph[]): Array<{ startIndex: number;
 	}, []);
 }
 
+function findMergedCell({
+	document,
+	tableStartIndex,
+	rowIndex,
+	columnIndex,
+}: {
+	document: docs_v1.Schema$Document;
+	tableStartIndex: number;
+	rowIndex: number;
+	columnIndex: number;
+}): { rowSpan: number; columnSpan: number } | null {
+	const table = (document.body?.content ?? []).find((element) => element.table && element.startIndex === tableStartIndex)?.table;
+	const cells = (table?.tableRows ?? []).flatMap((row, headRow) =>
+		(row.tableCells ?? []).map((cell, headColumn) => ({
+			headRow,
+			headColumn,
+			rowSpan: cell.tableCellStyle?.rowSpan ?? 1,
+			columnSpan: cell.tableCellStyle?.columnSpan ?? 1,
+		}))
+	);
+	const covering = cells.find(
+		(cell) =>
+			(cell.rowSpan > 1 || cell.columnSpan > 1) &&
+			rowIndex >= cell.headRow &&
+			rowIndex < cell.headRow + cell.rowSpan &&
+			columnIndex >= cell.headColumn &&
+			columnIndex < cell.headColumn + cell.columnSpan
+	);
+	return covering ? { rowSpan: covering.rowSpan, columnSpan: covering.columnSpan } : null;
+}
+
 function formatError({ error, action }: { error: unknown; action: string }): string {
 	const details: GoogleDocsApiError = typeof error === 'object' && error !== null ? error : {};
 	const status = details.response?.status ?? details.code;
@@ -133,7 +164,7 @@ function formatError({ error, action }: { error: unknown; action: string }): str
 	return `Failed to ${action} the document${status ? ` (${status})` : ''}:${suffix || ' unknown error'}`;
 }
 
-export const googleDocsUtils = { escapeDriveQueryLiteral, markdownToBatchRequests, formatError };
+export const googleDocsUtils = { escapeDriveQueryLiteral, markdownToBatchRequests, findMergedCell, formatError };
 
 type MarkdownParagraph = {
 	text: string;
