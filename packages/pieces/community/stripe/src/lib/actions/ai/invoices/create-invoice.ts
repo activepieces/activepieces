@@ -36,7 +36,7 @@ export const stripeCreateInvoiceAi = createAction({
     collection_method: Property.StaticDropdown({
       displayName: 'Collection Method',
       description:
-        "How to collect payment. 'charge_automatically' (default) charges the customer's default payment method when finalized; 'send_invoice' emails the customer a payable invoice (requires Days Until Due) and is the only method that lets you later call Send Invoice.",
+        "How to collect payment. 'charge_automatically' (default) charges the customer's default payment method once the invoice is finalized with Auto Advance = Yes; 'send_invoice' emails the customer a payable invoice (requires Days Until Due) and is the only method that lets you later call Send Invoice.",
       required: false,
       options: {
         options: [
@@ -48,7 +48,7 @@ export const stripeCreateInvoiceAi = createAction({
     days_until_due: Property.Number({
       displayName: 'Days Until Due',
       description:
-        "Number of days until the invoice is due. Required when Collection Method is 'send_invoice'.",
+        "Number of days until the invoice is due. Required when Collection Method is 'send_invoice'. Given without a Collection Method, the invoice is set to 'send_invoice'.",
       required: false,
     }),
   },
@@ -62,28 +62,30 @@ export const stripeCreateInvoiceAi = createAction({
       days_until_due,
     } = context.propsValue;
 
-    if (
-      collection_method === 'send_invoice' &&
-      (days_until_due === undefined || days_until_due === null)
-    ) {
+    const hasDaysUntilDue =
+      days_until_due !== undefined && days_until_due !== null;
+    const method =
+      collection_method || (hasDaysUntilDue ? 'send_invoice' : undefined);
+
+    if (method === 'send_invoice' && !hasDaysUntilDue) {
       throw new Error(
         "days_until_due is required when collection_method is 'send_invoice'."
+      );
+    }
+    if (method === 'charge_automatically' && hasDaysUntilDue) {
+      throw new Error(
+        "Days Until Due only applies when Collection Method is 'send_invoice'."
       );
     }
 
     const body: { [key: string]: unknown } = {
       customer: customer_id,
       currency,
+      pending_invoice_items_behavior: 'include',
     };
     if (description) body.description = description;
-    if (collection_method) body.collection_method = collection_method;
-    if (
-      collection_method === 'send_invoice' &&
-      days_until_due !== undefined &&
-      days_until_due !== null
-    ) {
-      body.days_until_due = days_until_due;
-    }
+    if (method) body.collection_method = method;
+    if (hasDaysUntilDue) body.days_until_due = days_until_due;
 
     const response = await stripeClient.request({
       auth: context.auth,
