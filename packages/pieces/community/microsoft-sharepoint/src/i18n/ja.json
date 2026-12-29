@@ -471,13 +471,12 @@
   "Leave empty to copy to the top level of the library.": "空欄のままにすると、ライブラリの最上位レベルにコピーされます。",
   "Leave empty to keep the original name.": "コピーしたファイルの新しい名前です（例：report-copy.xlsx）。空欄にすると、元の名前のままです。",
   "What to do if the destination has an item with this name.": "送信先にこの名前の項目がある場合の処理です。",
-  "Pick \"Root\" for the top level of the library.": "ライブラリの最上位には「Root」を選択します。",
+  "Pick \"Root Folder\" for the top level of the library.": "ライブラリの最上位には「Root Folder」を選択します。",
   "Only files at the top level of the library are listed.": "ライブラリの最上位レベルにあるファイルのみが一覧表示されます。",
   "Leave empty to keep the file's name.": "ファイル名をそのままにするには、空欄にしてください。",
   "Used with By Path. The path from the library root.": "By Path と併用します。ライブラリのルートからのパス。",
   "Used with By Name. A file name or keyword.": "By Name と併用します。ファイル名またはキーワード。",
   "Used with By Name. Leave empty to search the whole library.": "By Name と併用します。空欄のままにすると、ライブラリ全体が検索されます。",
-  "Pick \"Root Folder\" for the top level of the library.": "ライブラリの最上位には「Root Folder」を選択します。",
   "Adds each item's SharePoint column values. Slower.": "各項目の SharePoint 列の値を追加します。遅くなります。",
   "Most items to return. The API returns up to 200 by default.": "返す項目の最大数。API は既定で最大 200 件を返します。",
   "Comma-separated properties to return.": "カンマ区切りで返すプロパティ。",
@@ -957,7 +956,6 @@
   "Triggers when a list is created or updated in a site.": "サイト内でリストが作成または更新されたときにトリガーします。",
   "Folder to Monitor": "モニターするフォルダ",
   "The folder whose direct subfolders are watched.": "直下のサブフォルダーが監視されるフォルダー。",
-  "Only subfolders that exist when the flow is turned on are watched.": "フローがオンになった時点で存在するサブフォルダーのみが監視されます。",
   "Due Date": "期限",
   "Priority": "優先度"
 }
