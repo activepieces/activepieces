@@ -14,7 +14,7 @@ export const searchDocumentsAction = createAction({
 	audience: 'ai',
 	aiMetadata: {
 		description:
-			"Searches Drive for Google Docs documents by name and/or full-text content, returning multiple ordered results with their IDs. Pick this over Find Document to discover documents by their content (not just an exact name) or to get more than one match; Find Document returns only the first name match and can also create-if-missing. Read-only and idempotent. At least one of name/content text is required.",
+			"Searches Drive for Google Docs documents by name and/or full-text content, returning multiple ordered results with their IDs. Pick this over Find Document to discover documents by their content (not just an exact name) or to get more than one match; Find Document returns only the first name match and can also create-if-missing. Read-only and idempotent. At least one of name/content text is required. A content search always comes back in relevance order, so order_by is ignored for it.",
 		idempotent: true,
 	},
 	outputSchema: searchDocumentsActionOutputSchema,
@@ -39,7 +39,7 @@ export const searchDocumentsAction = createAction({
 		}),
 		order_by: Property.StaticDropdown({
 			displayName: 'Order By',
-			description: 'How to sort the results.',
+			description: 'How to sort the results. Ignored when Content Contains is set: Google then always sorts by relevance.',
 			required: false,
 			defaultValue: 'modifiedTime desc',
 			options: {
@@ -95,7 +95,7 @@ export const searchDocumentsAction = createAction({
 		try {
 			const response = await drive.files.list({
 				q: query,
-				orderBy: order_by ?? 'modifiedTime desc',
+				orderBy: full_text_contains ? 'modifiedTime desc' : order_by ?? 'modifiedTime desc',
 				pageSize,
 				pageToken: page_token || undefined,
 				supportsAllDrives: true,
@@ -123,7 +123,7 @@ export const searchDocumentsAction = createAction({
 			const error = e as { code?: number; message?: string };
 			if (error.code === 403) {
 				throw new Error(
-					'Permission denied searching Drive. Ensure the connected account has Drive access.'
+					`Google Drive refused the search (403): ${error.message ?? 'permission denied'}. Check that the connected account has Drive access.`
 				);
 			}
 			throw e;
