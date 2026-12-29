@@ -66,13 +66,64 @@ describe('tableV2NewRecordFields.toNewRecordFields', () => {
     ).toEqual({ fields: {}, matchesFilters: false });
   });
 
-  it('does not match when two filters need different values for one Field', () => {
+  it('fills the first value that every filter on the Field accepts', () => {
     expect(
       newRecordFields([
         { fieldExternalId: 'amount', operator: TableV2FilterOperator.GT, value: '5' },
         { fieldExternalId: 'amount', operator: TableV2FilterOperator.LT, value: '10' },
       ]),
-    ).toEqual({ fields: { amount: 6 }, matchesFilters: false });
+    ).toEqual({ fields: { amount: 6 }, matchesFilters: true });
+    expect(
+      newRecordFields([
+        { fieldExternalId: 'amount', operator: TableV2FilterOperator.GT, value: '5' },
+        { fieldExternalId: 'amount', operator: TableV2FilterOperator.EQ, value: '7' },
+      ]),
+    ).toEqual({ fields: { amount: 7 }, matchesFilters: true });
+  });
+
+  it('does not match when no filled value passes every filter on the Field', () => {
+    expect(
+      newRecordFields([
+        { fieldExternalId: 'amount', operator: TableV2FilterOperator.EQ, value: '5' },
+        { fieldExternalId: 'amount', operator: TableV2FilterOperator.EQ, value: '6' },
+      ]),
+    ).toEqual({ fields: { amount: 5 }, matchesFilters: false });
+  });
+
+  it('checks the filled value against the negative filters on the same Field', () => {
+    expect(
+      newRecordFields([
+        { fieldExternalId: 'name', operator: TableV2FilterOperator.CO, value: 'ann' },
+        { fieldExternalId: 'name', operator: TableV2FilterOperator.NEQ, value: 'ann' },
+      ]),
+    ).toEqual({ fields: { name: 'ann' }, matchesFilters: false });
+    expect(
+      newRecordFields([
+        { fieldExternalId: 'name', operator: TableV2FilterOperator.CO, value: 'ann' },
+        { fieldExternalId: 'name', operator: TableV2FilterOperator.NEQ, value: 'bob' },
+      ]),
+    ).toEqual({ fields: { name: 'ann' }, matchesFilters: true });
+    expect(
+      newRecordFields([
+        { fieldExternalId: 'status', operator: TableV2FilterOperator.EXISTS },
+        { fieldExternalId: 'status', operator: TableV2FilterOperator.NONE_OF, value: ['done'] },
+      ]),
+    ).toEqual({ fields: { status: 'Done' }, matchesFilters: false });
+  });
+
+  it('trims text filter values the way the server does', () => {
+    expect(
+      newRecordFields([
+        { fieldExternalId: 'name', operator: TableV2FilterOperator.EQ, value: ' ann ' },
+        { fieldExternalId: 'status', operator: TableV2FilterOperator.ANY_OF, value: [' Todo '] },
+      ]),
+    ).toEqual({ fields: { name: 'ann', status: 'Todo' }, matchesFilters: true });
+  });
+
+  it('does not match a strict comparison that the filled number cannot pass', () => {
+    expect(
+      newRecordFields([{ fieldExternalId: 'amount', operator: TableV2FilterOperator.GT, value: '9007199254740992' }]),
+    ).toEqual({ fields: { amount: 9007199254740992 }, matchesFilters: false });
   });
 
   it('fills nothing when the filters have an OR group', () => {
