@@ -29,9 +29,9 @@ import { TableV2SortList } from './table-v2-sort-list';
 
 export function TableV2ViewBar({ heading }: TableV2ViewBarProps) {
   const fields = tablesV2UiHooks.useLoadedFields();
-  const [openPopover, openViewPopover, closeViewPopover] =
+  const [shownPopover, openViewPopover, closeViewPopover] =
     tablesV2UiHooks.useTableViewStateContext((state) => [
-      state.openPopover,
+      state.shownPopover,
       state.openViewPopover,
       state.closeViewPopover,
     ]);
@@ -51,7 +51,7 @@ export function TableV2ViewBar({ heading }: TableV2ViewBarProps) {
         {heading}
         <div className="ms-auto flex items-center gap-0.5">
           <Popover
-            open={openPopover === ViewPopover.SORT_PICKER}
+            open={shownPopover === ViewPopover.SORT_PICKER}
             onOpenChange={(open) =>
               open
                 ? openViewPopover(
@@ -92,7 +92,7 @@ export function TableV2ViewBar({ heading }: TableV2ViewBarProps) {
           <div className="flex flex-wrap items-center gap-1.5 pt-2">
             {sort.length > 0 && (
               <Popover
-                open={openPopover === ViewPopover.SORT_LIST}
+                open={shownPopover === ViewPopover.SORT_LIST}
                 onOpenChange={(open) =>
                   open
                     ? openViewPopover(ViewPopover.SORT_LIST)
