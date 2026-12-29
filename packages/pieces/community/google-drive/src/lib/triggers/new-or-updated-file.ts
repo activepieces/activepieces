@@ -15,6 +15,7 @@ import { googleDriveAuth } from '../auth';
 import { common } from '../common';
 import { drivePoll, PollEntry } from '../common/drive-poll';
 import { DriveFile, driveFileContent } from '../common/file-content';
+import { assertFolderIsWatched } from '../common/list-drive-files';
 import { newOrUpdatedFileTriggerOutputSchema } from '../output-schemas';
 
 export const newOrUpdatedFile = createTrigger({
@@ -37,12 +38,13 @@ export const newOrUpdatedFile = createTrigger({
     parentFolder: common.parentFolderDropdown({
       displayName: 'Folder',
       description: common.watchFolderHint,
+      required: false,
     }),
     include_team_drives: common.properties.include_team_drives,
     file_types: Property.StaticMultiSelectDropdown({
       displayName: 'File Types',
       description:
-        'Empty watches every type. Use Dynamic value to add other MIME types.',
+        'Empty watches all. Dynamic value takes commas: image/gif, image/webp',
       required: false,
       options: {
         options: [
@@ -82,6 +84,12 @@ export const newOrUpdatedFile = createTrigger({
   outputSchema: newOrUpdatedFileTriggerOutputSchema,
   type: TriggerStrategy.POLLING,
   onEnable: async (context) => {
+    await assertFolderIsWatched({
+      auth: context.auth,
+      folderId: context.propsValue.parentFolder,
+      includeTeamDrives: context.propsValue.include_team_drives,
+      isRepublish: context.isRepublish,
+    });
     await pollingHelper.onEnable(
       buildPolling({ listingDeadline: Date.now() + common.listingBudgetMs }),
       context
@@ -107,7 +115,7 @@ export const newOrUpdatedFile = createTrigger({
       list: async ({ from, maxFiles, positions }) => {
         const scope = {
           parent: context.propsValue.parentFolder,
-          mimeTypes: context.propsValue.file_types,
+          mimeTypes: mimeTypesOf(context.propsValue.file_types),
           excludeShortcuts: true,
           includeTeamDrive: context.propsValue.include_team_drives,
           deadline: startedAt + common.listingBudgetMs,
@@ -149,6 +157,11 @@ export const newOrUpdatedFile = createTrigger({
     });
   },
   test: async (context) => {
+    await assertFolderIsWatched({
+      auth: context.auth,
+      folderId: context.propsValue.parentFolder,
+      includeTeamDrives: context.propsValue.include_team_drives,
+    });
     const startedAt = Date.now();
     const deadline = startedAt + driveFileContent.budgetMs;
     const items = await pollingHelper.test(
@@ -192,7 +205,7 @@ function buildPolling({
         {
           parent: propsValue.parentFolder,
           changedSince: isTestMode ? undefined : lastFetchEpochMS,
-          mimeTypes: propsValue.file_types,
+          mimeTypes: mimeTypesOf(propsValue.file_types),
           excludeShortcuts: true,
           includeTeamDrive: propsValue.include_team_drives,
           maxPages: isTestMode ? common.testSampleMaxPages : undefined,
@@ -213,6 +226,14 @@ function buildPolling({
         }));
     },
   };
+}
+
+function mimeTypesOf(entries: string[] | string | undefined): string[] {
+  return [entries ?? []]
+    .flat()
+    .flatMap((entry) => String(entry ?? '').split(','))
+    .map((mimeType) => mimeType.trim())
+    .filter((mimeType) => mimeType.length > 0);
 }
 
 function changeEntry({
