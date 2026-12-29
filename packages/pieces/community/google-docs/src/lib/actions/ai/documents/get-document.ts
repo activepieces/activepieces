@@ -13,7 +13,7 @@ export const getDocumentAction = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Fetches the full content and structure of a Google Docs document by its ID — the raw document JSON including body elements and their character indices. Use when an agent needs the complete structure, e.g. to locate element indices before editing. For only the readable text use Get Document Plaintext; for just the body end index use Get Document End Index. Requires the document ID; read-only and idempotent.',
+      'Fetches the full content and structure of a Google Docs document by its ID — the raw document JSON including body elements and their character indices. The content is under tabs, one entry per tab with its tabId, title and documentTab (body, headers, footers, styles); nested tabs are under childTabs. A one-tab document has one entry. Use when an agent needs the complete structure, e.g. to locate element indices before editing. For only the readable text use Get Document Plaintext; for just the body end index use Get Document End Index. Requires the document ID; read-only and idempotent.',
     idempotent: true,
   },
   outputSchema: readDocumentActionOutputSchema,
@@ -28,7 +28,7 @@ export const getDocumentAction = createAction({
     const { documentId } = context.propsValue;
     const { docs } = await googleDocsClient.create({ auth: context.auth });
     try {
-      const response = await docs.documents.get({ documentId });
+      const response = await docs.documents.get({ documentId, includeTabsContent: true });
       return response.data;
     } catch (error) {
       throw new Error(googleDocsUtils.formatError({ error, action: 'read' }));
