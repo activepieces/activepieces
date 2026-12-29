@@ -471,13 +471,12 @@
   "Leave empty to copy to the top level of the library.": "Leer lassen, um in die oberste Ebene der Bibliothek zu kopieren.",
   "Leave empty to keep the original name.": "Leer lassen, um den ursprünglichen Namen beizubehalten.",
   "What to do if the destination has an item with this name.": "Was zu tun ist, wenn das Ziel ein Element mit diesem Namen hat.",
-  "Pick \"Root\" for the top level of the library.": "Wählen Sie \"Root\" für die oberste Ebene der Bibliothek aus.",
+  "Pick \"Root Folder\" for the top level of the library.": "Wählen Sie \"Root Folder\" für die oberste Ebene der Bibliothek aus.",
   "Only files at the top level of the library are listed.": "Es werden nur Dateien auf der obersten Ebene der Bibliothek aufgelistet.",
   "Leave empty to keep the file's name.": "Leer lassen, um den Namen der Datei beizubehalten.",
   "Used with By Path. The path from the library root.": "Verwendet mit By Path. Der Pfad vom Stammverzeichnis der Bibliothek aus.",
   "Used with By Name. A file name or keyword.": "Verwendet mit By Name. Ein Dateiname oder Schlüsselwort.",
   "Used with By Name. Leave empty to search the whole library.": "Verwendet mit By Name. Leer lassen, um die gesamte Bibliothek zu durchsuchen.",
-  "Pick \"Root Folder\" for the top level of the library.": "Wählen Sie \"Root Folder\" für die oberste Ebene der Bibliothek aus.",
   "Adds each item's SharePoint column values. Slower.": "Fügt die SharePoint-Spaltenwerte jedes Elements hinzu. Langsamer.",
   "Most items to return. The API returns up to 200 by default.": "Maximale Anzahl der zurückzugebenden Elemente. Die API gibt standardmäßig bis zu 200 zurück.",
   "Comma-separated properties to return.": "Durch Kommas getrennte zurückzugebende Eigenschaften.",
@@ -957,7 +956,6 @@
   "Triggers when a list is created or updated in a site.": "Wird ausgelöst, wenn eine Liste in einer Site erstellt oder aktualisiert wird.",
   "Folder to Monitor": "Zu überwachender Ordner",
   "The folder whose direct subfolders are watched.": "Der Ordner, dessen direkte Unterordner überwacht werden.",
-  "Only subfolders that exist when the flow is turned on are watched.": "Nur Unterordner, die existieren, wenn der Flow aktiviert wird, werden überwacht.",
   "Due Date": "Fälligkeitsdatum",
   "Priority": "Priorität"
 }
