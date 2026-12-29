@@ -8,6 +8,19 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Groq 0.7.0: Transcribe Audio and Translate Audio return an object when Response Format is Text
+
+After you upgrade:
+
+- With **Response Format** set to **Text**, **Transcribe Audio** and **Translate Audio** return an object with a `text` field. Before, they returned the plain text itself, so **Transcribed Text** and **Translated Text** were empty in later steps.
+- **Create Speech** offers only WAV, and no longer sends **Speed** and **Sample Rate**, because Groq's voice models do not support them.
+- **Ask AI** tries the model you chose first, and uses the replacement of a retired model only when Groq says that the model is gone.
+
+#### What you need to do
+
+- If a later step uses the whole result of **Transcribe Audio** or **Translate Audio** with the Text format: select **Transcribed Text** or **Translated Text** instead.
+- If **Create Speech** has another audio format selected: choose WAV.
+
 #### Supabase 0.5.0: row steps treat blank, empty and wrong values differently
 
 These changes apply to steps you move to 0.5.0:
