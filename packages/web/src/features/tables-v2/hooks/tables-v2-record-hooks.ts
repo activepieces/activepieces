@@ -23,6 +23,7 @@ import { internalErrorToast } from '@/components/ui/sonner';
 
 import { RecordDraft, tablesV2Api } from '../api/tables-v2-api';
 import { tableV2GridRows } from '../lib/table-v2-grid-rows';
+import { tableV2PendingChanges } from '../lib/table-v2-pending-changes';
 import { RecordPages, tableV2RecordPages } from '../lib/table-v2-record-pages';
 import { tableV2SaveErrors } from '../lib/table-v2-save-errors';
 import { tablesV2QueryKeys } from '../lib/tables-v2-query-keys';
@@ -32,39 +33,6 @@ import { tablesV2UiHooks } from './tables-v2-ui-hooks';
 
 const RECORDS_PAGE_SIZE = 200;
 const MAX_RECORDS_PER_REQUEST = 200;
-
-function waitForPendingChanges({
-  queryClient,
-  tableExternalId,
-  signal,
-}: {
-  tableExternalId: string;
-  queryClient: QueryClient;
-  signal: AbortSignal;
-}): Promise<void> {
-  const mutationKey = tablesV2QueryKeys.pendingChanges({ tableExternalId });
-  const hasPendingChanges = () => queryClient.isMutating({ mutationKey }) > 0;
-  if (!hasPendingChanges()) {
-    return Promise.resolve();
-  }
-  return new Promise((resolve, reject) => {
-    const stopWaiting = () => {
-      unsubscribe();
-      signal.removeEventListener('abort', onAbort);
-    };
-    const onAbort = () => {
-      stopWaiting();
-      reject(signal.reason);
-    };
-    const unsubscribe = queryClient.getMutationCache().subscribe(() => {
-      if (!hasPendingChanges()) {
-        stopWaiting();
-        resolve();
-      }
-    });
-    signal.addEventListener('abort', onAbort);
-  });
-}
 
 function refreshRecordCount({
   queryClient,
@@ -150,7 +118,11 @@ export const tablesV2RecordHooks = {
       initialPageParam: undefined,
       getNextPageParam: (lastPage) => lastPage.next ?? undefined,
       queryFn: async ({ pageParam, signal }) => {
-        await waitForPendingChanges({ queryClient, tableExternalId, signal });
+        await tableV2PendingChanges.waitUntilSettled({
+          queryClient,
+          tableExternalId,
+          signal,
+        });
         return tablesV2Api.listRecords({
           tableExternalId,
           request: {
