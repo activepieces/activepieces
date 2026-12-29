@@ -60,7 +60,7 @@ export const tablesV2Hooks = {
     const queryClient = useQueryClient();
     const tableKey = tablesV2QueryKeys.table({ tableExternalId });
     return useMutation({
-      ...tablesV2QueryKeys.pendingChangesQueue({ tableExternalId }),
+      ...tablesV2QueryKeys.pendingChangesMutationOptions({ tableExternalId }),
       mutationFn: (name: string) =>
         tablesV2Api.update({ tableExternalId, request: { name } }),
       onMutate: (name) => {

@@ -24,6 +24,7 @@ import { internalErrorToast } from '@/components/ui/sonner';
 import { RecordDraft, tablesV2Api } from '../api/tables-v2-api';
 import { tableV2GridRows } from '../lib/table-v2-grid-rows';
 import { RecordPages, tableV2RecordPages } from '../lib/table-v2-record-pages';
+import { tableV2SaveErrors } from '../lib/table-v2-save-errors';
 import { tablesV2QueryKeys } from '../lib/tables-v2-query-keys';
 
 import { tablesV2Hooks } from './tables-v2-hooks';
@@ -171,7 +172,7 @@ export const tablesV2RecordHooks = {
     const { tableExternalId, filters } =
       tablesV2UiHooks.useViewSortAndFilters();
     return useMutation({
-      ...tablesV2QueryKeys.pendingChangesQueue({ tableExternalId }),
+      ...tablesV2QueryKeys.pendingChangesMutationOptions({ tableExternalId }),
       mutationFn: async (
         recordDrafts: RecordDraft[],
       ): Promise<TableV2Record[]> => {
@@ -282,7 +283,7 @@ export const tablesV2RecordHooks = {
       tablesV2UiHooks.useViewSortAndFilters();
     const recordsKey = tablesV2QueryKeys.records({ tableExternalId });
     return useMutation({
-      ...tablesV2QueryKeys.pendingChangesQueue({ tableExternalId }),
+      ...tablesV2QueryKeys.pendingChangesMutationOptions({ tableExternalId }),
       mutationFn: async (recordIds: string[]) => {
         for (const ids of chunk(recordIds, MAX_RECORDS_PER_REQUEST)) {
           await tablesV2Api.deleteRecords({
@@ -359,7 +360,7 @@ export const tablesV2RecordHooks = {
       );
 
     return useMutation({
-      ...tablesV2QueryKeys.pendingChangesQueue({ tableExternalId }),
+      ...tablesV2QueryKeys.pendingChangesMutationOptions({ tableExternalId }),
       mutationKey,
       mutationFn: async (changes: CellChange[]) => {
         for (const records of chunk(
@@ -405,12 +406,13 @@ export const tablesV2RecordHooks = {
           );
         }
       },
-      onError: (_error, changes) => {
+      onError: (error, changes) => {
+        isViewReloadNeededRef.current = true;
         writeCellValuesToQueryData({
           changes,
           pickValue: (change) => change.previousValue,
         });
-        internalErrorToast();
+        tableV2SaveErrors.showToast(error);
       },
       onSettled: () => {
         const isLastPendingSave = queryClient.isMutating({ mutationKey }) === 1;
