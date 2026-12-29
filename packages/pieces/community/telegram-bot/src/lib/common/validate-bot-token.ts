@@ -10,6 +10,8 @@ export async function validateBotToken({
     const response = await httpClient.sendRequest<{ ok?: boolean } | undefined>({
       method: HttpMethod.GET,
       url: telegramCommons.buildMethodUrl({ botToken, methodName: 'getMe' }),
+      timeout: 10000,
+      retries: 2,
     });
     if (response.body?.ok === true) {
       return { valid: true };

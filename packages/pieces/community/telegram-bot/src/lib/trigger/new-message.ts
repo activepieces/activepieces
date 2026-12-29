@@ -89,7 +89,7 @@ export const telegramNewMessage = createTrigger({
     const botToken = context.auth.secret_text;
     try {
       const registeredUrl = await telegramCommons.getWebhookUrl({ botToken });
-      if (registeredUrl === context.webhookUrl) {
+      if (registeredUrl && pathOf(registeredUrl) === pathOf(context.webhookUrl)) {
         await telegramCommons.unsubscribeWebhook(botToken);
       }
     } finally {
@@ -121,6 +121,10 @@ export const telegramNewMessage = createTrigger({
     return await getLatestUpdates({ botToken, updateTypes });
   },
 });
+
+function pathOf(url: string): string {
+  return URL.canParse(url) ? new URL(url).pathname : url;
+}
 
 function botIdOf(botToken: string): string | undefined {
   return /^(\d+):/.exec(botToken.trim())?.[1];

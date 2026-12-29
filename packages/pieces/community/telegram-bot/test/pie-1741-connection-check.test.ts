@@ -56,6 +56,16 @@ describe('PIE-1741 checking the connection', () => {
     });
   });
 
+  test('a short outage does not refuse a right token', async () => {
+    let calls = 0;
+    stubTelegram(() => {
+      calls += 1;
+      return calls < 3 ? { status: 502, body: { ok: false } } : {};
+    });
+    expect(await validate(BOT_TOKEN)).toEqual({ valid: true });
+    expect(calls).toBe(3);
+  });
+
   test('a busy Telegram is not reported as a wrong token', async () => {
     const description = 'Too Many Requests: retry after 5';
     stubTelegram(() => telegramError({ description, status: 429 }));

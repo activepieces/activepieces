@@ -38,6 +38,18 @@ describe('PIE-1733 turning a flow off', () => {
     expect(bot.webhookUrl).toBe(FLOW_B);
   });
 
+  test('its own webhook is removed after the address of the server changed', async () => {
+    const { bot } = fakeBot({ webhookUrl: 'https://old.example:443/flow-A' });
+    await flow(FLOW_A).disable();
+    expect(bot.webhookUrl).toBe('');
+  });
+
+  test('the webhook of another flow stays after the address of the server changed', async () => {
+    const { bot } = fakeBot({ webhookUrl: 'https://old.example/flow-B' });
+    await flow(FLOW_A).disable();
+    expect(bot.webhookUrl).toBe('https://old.example/flow-B');
+  });
+
   test('a bot without a webhook is left alone', async () => {
     const { bot } = fakeBot();
     await flow(FLOW_A).disable();
