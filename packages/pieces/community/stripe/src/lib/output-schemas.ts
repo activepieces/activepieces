@@ -104,7 +104,11 @@ const priceFields: OutputSchema['fields'] = [
     children: [
       { key: 'interval', label: 'Interval' },
       { key: 'interval_count', label: 'Interval Count', format: 'number' },
-      { key: 'trial_period_days', label: 'Trial Period Days', format: 'number' },
+      {
+        key: 'trial_period_days',
+        label: 'Trial Period Days',
+        format: 'number',
+      },
       { key: 'usage_type', label: 'Usage Type' },
     ],
   },
@@ -163,7 +167,11 @@ const taxRateFields: OutputSchema['fields'] = [
   { key: 'description', label: 'Description' },
   { key: 'active', label: 'Active', format: 'boolean' },
   { key: 'percentage', label: 'Percentage', format: 'number' },
-  { key: 'effective_percentage', label: 'Effective Percentage', format: 'number' },
+  {
+    key: 'effective_percentage',
+    label: 'Effective Percentage',
+    format: 'number',
+  },
   { key: 'inclusive', label: 'Inclusive', format: 'boolean' },
   { key: 'country', label: 'Country' },
   { key: 'state', label: 'State' },
@@ -179,7 +187,11 @@ const paymentMethodFields: OutputSchema['fields'] = [
   { key: 'id', label: 'Payment Method ID' },
   { key: 'type', label: 'Type' },
   { key: 'customer', label: 'Customer' },
-  { key: 'billing_details', label: 'Billing Details', children: billingDetailsFields },
+  {
+    key: 'billing_details',
+    label: 'Billing Details',
+    children: billingDetailsFields,
+  },
   { key: 'card', label: 'Card', children: cardFields },
   { key: 'created', label: 'Created', format: 'datetime' },
   { key: 'livemode', label: 'Live Mode', format: 'boolean' },
@@ -229,7 +241,11 @@ const chargeFields: OutputSchema['fields'] = [
   { key: 'receipt_email', label: 'Receipt Email', format: 'email' },
   { key: 'receipt_number', label: 'Receipt Number' },
   { key: 'calculated_statement_descriptor', label: 'Statement Descriptor' },
-  { key: 'billing_details', label: 'Billing Details', children: billingDetailsFields },
+  {
+    key: 'billing_details',
+    label: 'Billing Details',
+    children: billingDetailsFields,
+  },
   {
     key: 'payment_method_details',
     label: 'Payment Method Details',
@@ -344,12 +360,24 @@ const creditNoteFields: OutputSchema['fields'] = [
   { key: 'invoice', label: 'Invoice' },
   { key: 'memo', label: 'Memo' },
   { key: 'subtotal', label: 'Subtotal', format: 'number' },
-  { key: 'subtotal_excluding_tax', label: 'Subtotal Excluding Tax', format: 'number' },
+  {
+    key: 'subtotal_excluding_tax',
+    label: 'Subtotal Excluding Tax',
+    format: 'number',
+  },
   { key: 'total', label: 'Total', format: 'number' },
-  { key: 'total_excluding_tax', label: 'Total Excluding Tax', format: 'number' },
+  {
+    key: 'total_excluding_tax',
+    label: 'Total Excluding Tax',
+    format: 'number',
+  },
   { key: 'discount_amount', label: 'Discount Amount', format: 'number' },
   { key: 'pre_payment_amount', label: 'Pre-Payment Amount', format: 'number' },
-  { key: 'post_payment_amount', label: 'Post-Payment Amount', format: 'number' },
+  {
+    key: 'post_payment_amount',
+    label: 'Post-Payment Amount',
+    format: 'number',
+  },
   { key: 'pdf', label: 'PDF', format: 'url' },
   { key: 'created', label: 'Created', format: 'datetime' },
   { key: 'effective_at', label: 'Effective At', format: 'datetime' },
@@ -396,13 +424,25 @@ const paymentLinkFields: OutputSchema['fields'] = [
   { key: 'active', label: 'Active', format: 'boolean' },
   { key: 'url', label: 'URL', format: 'url' },
   { key: 'currency', label: 'Currency' },
-  { key: 'allow_promotion_codes', label: 'Allow Promotion Codes', format: 'boolean' },
+  {
+    key: 'allow_promotion_codes',
+    label: 'Allow Promotion Codes',
+    format: 'boolean',
+  },
   { key: 'billing_address_collection', label: 'Billing Address Collection' },
   { key: 'customer_creation', label: 'Customer Creation' },
   { key: 'payment_method_collection', label: 'Payment Method Collection' },
   { key: 'submit_type', label: 'Submit Type' },
-  { key: 'application_fee_amount', label: 'Application Fee Amount', format: 'number' },
-  { key: 'application_fee_percent', label: 'Application Fee Percent', format: 'number' },
+  {
+    key: 'application_fee_amount',
+    label: 'Application Fee Amount',
+    format: 'number',
+  },
+  {
+    key: 'application_fee_percent',
+    label: 'Application Fee Percent',
+    format: 'number',
+  },
   { key: 'livemode', label: 'Live Mode', format: 'boolean' },
   { key: 'metadata', label: 'Metadata', dynamicKey: true },
 ];
@@ -416,7 +456,11 @@ const disputeFields: OutputSchema['fields'] = [
   { key: 'charge', label: 'Charge' },
   { key: 'payment_intent', label: 'Payment Intent' },
   { key: 'balance_transaction', label: 'Balance Transaction' },
-  { key: 'is_charge_refundable', label: 'Is Charge Refundable', format: 'boolean' },
+  {
+    key: 'is_charge_refundable',
+    label: 'Is Charge Refundable',
+    format: 'boolean',
+  },
   {
     key: 'evidence_details',
     label: 'Evidence Details',
@@ -496,8 +540,16 @@ const subscriptionItemFields: OutputSchema['fields'] = [
   { key: 'id', label: 'Subscription Item ID' },
   { key: 'quantity', label: 'Quantity', format: 'number' },
   { key: 'subscription', label: 'Subscription' },
-  { key: 'current_period_start', label: 'Current Period Start', format: 'datetime' },
-  { key: 'current_period_end', label: 'Current Period End', format: 'datetime' },
+  {
+    key: 'current_period_start',
+    label: 'Current Period Start',
+    format: 'datetime',
+  },
+  {
+    key: 'current_period_end',
+    label: 'Current Period End',
+    format: 'datetime',
+  },
   { key: 'price', label: 'Price', children: priceFields },
   { key: 'created', label: 'Created', format: 'datetime' },
   { key: 'metadata', label: 'Metadata', dynamicKey: true },
@@ -514,10 +566,18 @@ const subscriptionFields: OutputSchema['fields'] = [
   { key: 'default_payment_method', label: 'Default Payment Method' },
   { key: 'quantity', label: 'Quantity', format: 'number' },
   { key: 'start_date', label: 'Start Date', format: 'datetime' },
-  { key: 'billing_cycle_anchor', label: 'Billing Cycle Anchor', format: 'datetime' },
+  {
+    key: 'billing_cycle_anchor',
+    label: 'Billing Cycle Anchor',
+    format: 'datetime',
+  },
   { key: 'cancel_at', label: 'Cancel At', format: 'datetime' },
   { key: 'canceled_at', label: 'Canceled At', format: 'datetime' },
-  { key: 'cancel_at_period_end', label: 'Cancel At Period End', format: 'boolean' },
+  {
+    key: 'cancel_at_period_end',
+    label: 'Cancel At Period End',
+    format: 'boolean',
+  },
   { key: 'ended_at', label: 'Ended At', format: 'datetime' },
   { key: 'trial_start', label: 'Trial Start', format: 'datetime' },
   { key: 'trial_end', label: 'Trial End', format: 'datetime' },
@@ -628,18 +688,34 @@ export const customerOutputSchema: OutputSchema = { fields: customerFields };
 export const productOutputSchema: OutputSchema = { fields: productFields };
 export const priceOutputSchema: OutputSchema = { fields: priceFields };
 export const couponOutputSchema: OutputSchema = { fields: couponFields };
-export const promotionCodeOutputSchema: OutputSchema = { fields: promotionCodeFields };
+export const promotionCodeOutputSchema: OutputSchema = {
+  fields: promotionCodeFields,
+};
 export const taxRateOutputSchema: OutputSchema = { fields: taxRateFields };
-export const paymentMethodOutputSchema: OutputSchema = { fields: paymentMethodFields };
-export const paymentIntentOutputSchema: OutputSchema = { fields: paymentIntentFields };
+export const paymentMethodOutputSchema: OutputSchema = {
+  fields: paymentMethodFields,
+};
+export const paymentIntentOutputSchema: OutputSchema = {
+  fields: paymentIntentFields,
+};
 export const chargeOutputSchema: OutputSchema = { fields: chargeFields };
 export const refundOutputSchema: OutputSchema = { fields: refundFields };
-export const invoiceItemOutputSchema: OutputSchema = { fields: invoiceItemFields };
+export const invoiceItemOutputSchema: OutputSchema = {
+  fields: invoiceItemFields,
+};
 export const invoiceOutputSchema: OutputSchema = { fields: invoiceFields };
-export const subscriptionOutputSchema: OutputSchema = { fields: subscriptionFields };
-export const creditNoteOutputSchema: OutputSchema = { fields: creditNoteFields };
-export const paymentLinkOutputSchema: OutputSchema = { fields: paymentLinkFields };
-export const checkoutSessionOutputSchema: OutputSchema = { fields: checkoutSessionFields };
+export const subscriptionOutputSchema: OutputSchema = {
+  fields: subscriptionFields,
+};
+export const creditNoteOutputSchema: OutputSchema = {
+  fields: creditNoteFields,
+};
+export const paymentLinkOutputSchema: OutputSchema = {
+  fields: paymentLinkFields,
+};
+export const checkoutSessionOutputSchema: OutputSchema = {
+  fields: checkoutSessionFields,
+};
 export const disputeOutputSchema: OutputSchema = { fields: disputeFields };
 export const payoutOutputSchema: OutputSchema = { fields: payoutFields };
 export const eventOutputSchema: OutputSchema = { fields: eventFields };
@@ -666,29 +742,62 @@ export const customerListOutputSchema = listSchema(customerFields, 'email');
 export const productListOutputSchema = listSchema(productFields, 'name');
 export const priceListOutputSchema = listSchema(priceFields, 'id');
 export const couponListOutputSchema = listSchema(couponFields, 'name');
-export const promotionCodeListOutputSchema = listSchema(promotionCodeFields, 'code');
-export const taxRateListOutputSchema = listSchema(taxRateFields, 'display_name');
-export const paymentMethodListOutputSchema = listSchema(paymentMethodFields, 'id');
-export const paymentIntentListOutputSchema = listSchema(paymentIntentFields, 'id');
+export const promotionCodeListOutputSchema = listSchema(
+  promotionCodeFields,
+  'code'
+);
+export const taxRateListOutputSchema = listSchema(
+  taxRateFields,
+  'display_name'
+);
+export const paymentMethodListOutputSchema = listSchema(
+  paymentMethodFields,
+  'id'
+);
+export const paymentIntentListOutputSchema = listSchema(
+  paymentIntentFields,
+  'id'
+);
 export const chargeListOutputSchema = listSchema(chargeFields, 'id');
 export const refundListOutputSchema = listSchema(refundFields, 'id');
 export const invoiceListOutputSchema = listSchema(invoiceFields, 'number');
-export const invoiceLineListOutputSchema = listSchema(invoiceLineFields, 'description');
-export const subscriptionListOutputSchema = listSchema(subscriptionFields, 'id');
-export const subscriptionItemListOutputSchema = listSchema(subscriptionItemFields, 'id');
-export const creditNoteListOutputSchema = listSchema(creditNoteFields, 'number');
+export const invoiceLineListOutputSchema = listSchema(
+  invoiceLineFields,
+  'description'
+);
+export const subscriptionListOutputSchema = listSchema(
+  subscriptionFields,
+  'id'
+);
+export const subscriptionItemListOutputSchema = listSchema(
+  subscriptionItemFields,
+  'id'
+);
+export const creditNoteListOutputSchema = listSchema(
+  creditNoteFields,
+  'number'
+);
 export const paymentLinkListOutputSchema = listSchema(paymentLinkFields, 'id');
-export const checkoutSessionListOutputSchema = listSchema(checkoutSessionFields, 'id');
+export const checkoutSessionListOutputSchema = listSchema(
+  checkoutSessionFields,
+  'id'
+);
 export const disputeListOutputSchema = listSchema(disputeFields, 'id');
 export const payoutListOutputSchema = listSchema(payoutFields, 'id');
 export const transferListOutputSchema = listSchema(transferFields, 'id');
 export const eventListOutputSchema = listSchema(eventFields, 'type');
-export const balanceTransactionListOutputSchema = listSchema(balanceTransactionFields, 'id');
+export const balanceTransactionListOutputSchema = listSchema(
+  balanceTransactionFields,
+  'id'
+);
 
 export const chargeSearchOutputSchema = searchSchema(chargeFields, 'id');
 export const customerSearchOutputSchema = searchSchema(customerFields, 'email');
 export const invoiceSearchOutputSchema = searchSchema(invoiceFields, 'number');
-export const paymentIntentSearchOutputSchema = searchSchema(paymentIntentFields, 'id');
+export const paymentIntentSearchOutputSchema = searchSchema(
+  paymentIntentFields,
+  'id'
+);
 export const priceSearchOutputSchema = searchSchema(priceFields, 'id');
 export const productSearchOutputSchema = searchSchema(productFields, 'name');
 
@@ -698,7 +807,11 @@ export const subscriptionSearchOutputSchema: OutputSchema = {
     { key: 'count', label: 'Count', format: 'number' },
     { key: 'total_fetched', label: 'Total Fetched', format: 'number' },
     { key: 'requests_made', label: 'Requests Made', format: 'number' },
-    { key: 'has_more_available', label: 'Has More Available', format: 'boolean' },
+    {
+      key: 'has_more_available',
+      label: 'Has More Available',
+      format: 'boolean',
+    },
     {
       key: 'subscriptions',
       label: 'Subscriptions',

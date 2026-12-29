@@ -1,3 +1,10 @@
+import type { AppConnectionType } from '@activepieces/pieces-framework';
+
+export type StripeAuthValue = {
+  type: AppConnectionType.SECRET_TEXT;
+  secret_text: string;
+};
+
 export interface StripeWebhookInformation {
   webhookId: string;
 }

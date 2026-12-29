@@ -1,11 +1,7 @@
+import { stripeClient } from '../common/client';
 import { createAction, Property } from '@activepieces/pieces-framework';
-import {
-  httpClient,
-  HttpMethod,
-  AuthenticationType,
-} from '@activepieces/pieces-common';
-import { stripeAuth } from '../..';
-import { stripeCommon } from '../common';
+import { HttpMethod } from '@activepieces/pieces-common';
+import { stripeAuth } from '../auth';
 
 import { productOutputSchema } from '../output-schemas';
 export const stripeCreateProduct = createAction({
@@ -93,23 +89,18 @@ export const stripeCreateProduct = createAction({
     }
     if (metadata && typeof metadata === 'object') {
       Object.keys(metadata).forEach((key) => {
-        body[`metadata[${key}]`] = (metadata as Record<string, string>)[key];
+        body[`metadata[${key}]`] = metadata[key];
       });
     }
 
-    const response = await httpClient.sendRequest({
+    const response = await stripeClient.request({
+      auth: context.auth,
       method: HttpMethod.POST,
-      url: `${stripeCommon.baseUrl}/products`,
-      authentication: {
-        type: AuthenticationType.BEARER_TOKEN,
-        token: context.auth.secret_text,
-      },
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
+      path: '/products',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: body,
     });
 
-    return response.body;
+    return response;
   },
 });
