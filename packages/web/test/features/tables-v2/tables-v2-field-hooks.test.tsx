@@ -39,6 +39,23 @@ describe('Tables v2 Field moves', () => {
     expect(shownOrder(result.current)).toEqual(['note', 'name']);
   });
 
+  it('reloads the Fields only after the changes queued behind a move are saved, so a rename made during the move keeps its name', async () => {
+    const server = fakeServer();
+    const { result, queryClient } = renderFieldHooks();
+
+    act(() => result.current.moveField.mutate({ field: NAME, position: 1 }));
+    await waitFor(() => expect(tablesV2Api.updateField).toHaveBeenCalled());
+    const queuedChange = startQueuedChange(queryClient);
+
+    server.finishMove();
+    await waitFor(() => expect(queuedChange.hasStarted()).toBe(true));
+    await act(async () => undefined);
+    expect(server.listCallCount()).toBe(0);
+
+    queuedChange.finish();
+    await waitFor(() => expect(server.listCallCount()).toBe(1));
+  });
+
   it('takes the undo step of a move back out when the move fails', async () => {
     const server = fakeServer();
     const { result } = renderFieldHooks();
@@ -81,6 +98,30 @@ function fakeServer() {
     finishMove: () => act(() => finishMove()),
     failMove: () => act(() => failMove()),
     listCallCount: () => vi.mocked(tablesV2Api.listFields).mock.calls.length,
+  };
+}
+
+function startQueuedChange(queryClient: QueryClient) {
+  let started = false;
+  let finish: () => void = () => undefined;
+  queryClient
+    .getMutationCache()
+    .build(queryClient, {
+      ...tablesV2QueryKeys.pendingChangesMutationOptions({
+        tableExternalId: TABLE,
+      }),
+      mutationFn: () => {
+        started = true;
+        return new Promise<void>((resolve) => {
+          finish = () => resolve();
+        });
+      },
+    })
+    .execute(undefined)
+    .catch(() => undefined);
+  return {
+    hasStarted: () => started,
+    finish: () => act(() => finish()),
   };
 }
 
