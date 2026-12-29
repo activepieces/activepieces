@@ -65,3 +65,20 @@ export interface StripePaymentLink {
   id: string;
   url: string;
 }
+
+export type StripeAddress = Partial<
+  Record<
+    'line1' | 'line2' | 'city' | 'state' | 'postal_code' | 'country',
+    string | null
+  >
+>;
+
+export type StripeList<T> = {
+  data: T[];
+  has_more: boolean;
+};
+
+export type StripeInvoice = {
+  id: string;
+  lines: StripeList<{ id: string }>;
+};

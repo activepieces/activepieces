@@ -1,3 +1,5 @@
+import { stripeApi } from '../../../common/api';
+import { stripeUtils } from '../../../common/utils';
 import { stripeClient } from '../../../common/client';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
@@ -78,16 +80,20 @@ export const stripeUpdateCustomerAi = createAction({
     if (propsValue.postal_code) address.postal_code = propsValue.postal_code;
     if (propsValue.country) address.country = propsValue.country;
 
-    Object.keys(address).forEach((key) => {
-      body[`address[${key}]`] = address[key];
-    });
+    if (Object.keys(address).length > 0) {
+      body.address = await stripeApi.mergeCustomerAddress({
+        auth: context.auth,
+        customerId: customer,
+        address,
+      });
+    }
 
     const response = await stripeClient.request({
       auth: context.auth,
       method: HttpMethod.POST,
       path: `/customers/${customer}`,
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: body,
+      body: stripeUtils.toFormBody(body),
     });
 
     return response;

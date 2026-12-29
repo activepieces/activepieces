@@ -398,7 +398,21 @@ const checkoutSessionFields: OutputSchema['fields'] = [
   { key: 'amount_total', label: 'Amount Total', format: 'number' },
   { key: 'currency', label: 'Currency' },
   { key: 'customer', label: 'Customer' },
-  { key: 'customer_email', label: 'Customer Email', format: 'email' },
+  {
+    key: 'customer_details',
+    label: 'Customer Details',
+    children: [
+      { key: 'email', label: 'Email', format: 'email' },
+      { key: 'name', label: 'Name' },
+      { key: 'phone', label: 'Phone' },
+      { key: 'address', label: 'Address', children: addressFields },
+    ],
+  },
+  {
+    key: 'customer_email',
+    label: 'Prefilled Customer Email',
+    format: 'email',
+  },
   { key: 'payment_intent', label: 'Payment Intent' },
   { key: 'subscription', label: 'Subscription' },
   { key: 'invoice', label: 'Invoice' },

@@ -59,4 +59,13 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return prototype === Object.prototype || prototype === null;
 }
 
-export const stripeUtils = { toFormBody, triStateValue };
+function imageUrls({ images }: { images: unknown[] }): string[] {
+  return images
+    .flat(Infinity)
+    .filter(
+      (image): image is string =>
+        typeof image === 'string' && image.trim() !== ''
+    );
+}
+
+export const stripeUtils = { toFormBody, triStateValue, imageUrls };

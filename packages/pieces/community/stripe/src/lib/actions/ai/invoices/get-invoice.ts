@@ -1,6 +1,5 @@
-import { stripeClient } from '../../../common/client';
+import { stripeApi } from '../../../common/api';
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { HttpMethod } from '@activepieces/pieces-common';
 import { stripeAuth } from '../../../auth';
 
 import { invoiceOutputSchema } from '../../../output-schemas';
@@ -28,12 +27,9 @@ export const stripeGetInvoice = createAction({
   async run(context) {
     const { invoice_id } = context.propsValue;
 
-    const response = await stripeClient.request({
+    return await stripeApi.getInvoice({
       auth: context.auth,
-      method: HttpMethod.GET,
-      path: `/invoices/${invoice_id}`,
+      invoiceId: invoice_id,
     });
-
-    return response;
   },
 });

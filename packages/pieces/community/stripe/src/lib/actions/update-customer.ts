@@ -1,3 +1,4 @@
+import { stripeApi } from '../common/api';
 import { stripeUtils } from '../common/utils';
 import { stripeProps } from '../common/props';
 import { stripeClient } from '../common/client';
@@ -122,7 +123,11 @@ export const stripeUpdateCustomer = createAction({
     if (propsValue.country) address.country = propsValue.country;
 
     if (Object.keys(address).length > 0) {
-      body.address = address;
+      body.address = await stripeApi.mergeCustomerAddress({
+        auth: context.auth,
+        customerId: customer,
+        address,
+      });
     }
 
     const response = await stripeClient.request({

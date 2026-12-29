@@ -1,3 +1,4 @@
+import { stripeUtils } from '../common/utils';
 import { stripeClient } from '../common/client';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
@@ -83,7 +84,7 @@ export const stripeCreateProduct = createAction({
     if (url) body.url = url;
 
     if (images && Array.isArray(images)) {
-      images.forEach((image, index) => {
+      stripeUtils.imageUrls({ images }).forEach((image, index) => {
         body[`images[${index}]`] = image;
       });
     }

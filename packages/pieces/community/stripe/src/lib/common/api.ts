@@ -1,6 +1,11 @@
 import { HttpMethod } from '@activepieces/pieces-common';
 import { stripeClient } from './client';
-import type { StripeAuthValue } from './types';
+import type {
+  StripeAddress,
+  StripeAuthValue,
+  StripeInvoice,
+  StripeList,
+} from './types';
 
 async function subscribeWebhook({
   auth,
@@ -40,4 +45,60 @@ async function unsubscribeWebhook({
   });
 }
 
-export const stripeApi = { subscribeWebhook, unsubscribeWebhook };
+async function mergeCustomerAddress({
+  auth,
+  customerId,
+  address,
+}: {
+  auth: StripeAuthValue;
+  customerId: string;
+  address: StripeAddress;
+}): Promise<StripeAddress> {
+  const customer = await stripeClient.request<{
+    address: StripeAddress | null;
+  }>({
+    auth,
+    method: HttpMethod.GET,
+    path: `/customers/${customerId}`,
+  });
+  return { ...customer.address, ...address };
+}
+
+async function getInvoice({
+  auth,
+  invoiceId,
+}: {
+  auth: StripeAuthValue;
+  invoiceId: string;
+}): Promise<StripeInvoice> {
+  const invoice = await stripeClient.request<StripeInvoice>({
+    auth,
+    method: HttpMethod.GET,
+    path: `/invoices/${invoiceId}`,
+  });
+  const lines = [...invoice.lines.data];
+  let hasMore = invoice.lines.has_more;
+  for (let page = 0; hasMore && page < MAX_LINE_PAGES; page++) {
+    const next = await stripeClient.request<StripeList<{ id: string }>>({
+      auth,
+      method: HttpMethod.GET,
+      path: `/invoices/${invoiceId}/lines`,
+      query: { limit: '100', starting_after: lines[lines.length - 1].id },
+    });
+    lines.push(...next.data);
+    hasMore = next.has_more;
+  }
+  return {
+    ...invoice,
+    lines: { ...invoice.lines, data: lines, has_more: hasMore },
+  };
+}
+
+export const stripeApi = {
+  subscribeWebhook,
+  unsubscribeWebhook,
+  mergeCustomerAddress,
+  getInvoice,
+};
+
+const MAX_LINE_PAGES = 50;
