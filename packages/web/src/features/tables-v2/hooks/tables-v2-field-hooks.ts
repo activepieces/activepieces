@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { tablesV2Api } from '../api/tables-v2-api';
 import { FieldMove, tableV2FieldUpdates } from '../lib/table-v2-field-updates';
 import { HistoryEntry, HistoryEntryKind } from '../lib/table-v2-history';
+import { tableV2PendingChanges } from '../lib/table-v2-pending-changes';
 import { tableV2SaveErrors } from '../lib/table-v2-save-errors';
 import { tablesV2QueryKeys } from '../lib/tables-v2-query-keys';
 
@@ -34,11 +35,13 @@ function useMoveFieldWithoutHistoryEntry() {
     onError: (error) => tableV2SaveErrors.showToast(error),
     onSettled: () => {
       const isLastPendingMove = queryClient.isMutating({ mutationKey }) === 1;
-      if (isLastPendingMove) {
-        queryClient
-          .invalidateQueries({ queryKey: fieldsKey })
-          .catch(() => undefined);
+      if (!isLastPendingMove) {
+        return;
       }
+      tableV2PendingChanges
+        .waitUntilSettled({ queryClient, tableExternalId })
+        .then(() => queryClient.invalidateQueries({ queryKey: fieldsKey }))
+        .catch(() => undefined);
     },
   });
 }
