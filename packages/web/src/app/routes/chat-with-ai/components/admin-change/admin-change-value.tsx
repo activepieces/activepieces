@@ -1,7 +1,8 @@
 import { AdminChangeText, AdminChangeValue } from '@activepieces/core-utils';
-import { ColorName, PROJECT_COLOR_PALETTE } from '@activepieces/shared';
+import { PROJECT_COLOR_PALETTE } from '@activepieces/shared';
 import i18next, { t } from 'i18next';
 
+import { colorNameUtils } from '@/lib/color-name-utils';
 import { formatUtils } from '@/lib/format-utils';
 
 import { adminChangeFormat } from '../../lib/admin-change-format';
@@ -24,14 +25,15 @@ export function AdminChangeValueView({
           tooltip={value.hex}
         />
       );
-    case 'projectColor': {
-      const color = PROJECT_COLOR_PALETTE[value.color as ColorName];
-      return color ? (
-        <Swatch color={color.color} name={projectColorName(value.color)} />
+    case 'projectColor':
+      return colorNameUtils.isColorName(value.color) ? (
+        <Swatch
+          color={PROJECT_COLOR_PALETTE[value.color].color}
+          name={colorNameUtils.findLabel(value.color)}
+        />
       ) : (
         <span>{t('Custom color')}</span>
       );
-    }
     case 'list':
       return (
         <Text text={listText(value.items, value.total)} oneLine={oneLine} />
@@ -119,24 +121,6 @@ function Swatch({
       <span className="truncate">{name}</span>
     </span>
   );
-}
-
-function projectColorName(color: string): string {
-  const names: Record<string, string> = {
-    RED: t('Red'),
-    BLUE: t('Blue'),
-    YELLOW: t('Yellow'),
-    PURPLE: t('Purple'),
-    GREEN: t('Green'),
-    PINK: t('Pink'),
-    VIOLET: t('Violet'),
-    ORANGE: t('Orange'),
-    DARK_GREEN: t('Dark green'),
-    CYAN: t('Cyan'),
-    LAVENDER: t('Lavender'),
-    DEEP_ORANGE: t('Deep orange'),
-  };
-  return names[color] ?? t('Custom color');
 }
 
 const LIST_PREVIEW = 3;
