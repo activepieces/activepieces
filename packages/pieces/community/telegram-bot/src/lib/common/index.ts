@@ -46,21 +46,6 @@ const buildMessageThreadIdProp = () =>
     required: false,
   });
 
-const buildParseModeProp = () =>
-  Property.StaticDropdown({
-    displayName: 'Format',
-    description: 'How the message text should be parsed by Telegram.',
-    required: false,
-    options: {
-      options: [
-        { label: 'Markdown (V2)', value: 'MarkdownV2' },
-        { label: 'HTML', value: 'HTML' },
-        { label: 'Plain Text', value: 'None' },
-      ],
-    },
-    defaultValue: 'MarkdownV2',
-  });
-
 const buildReplyMarkupProp = () =>
   Property.Json({
     required: false,
@@ -141,6 +126,11 @@ const buildFormParseModeProp = ({
     options: {
       options: [
         {
+          label: 'Plain Text',
+          value: 'None',
+          icon: 'text',
+        },
+        {
           label: 'MarkdownV2',
           value: 'MarkdownV2',
           icon: 'markdown',
@@ -150,14 +140,9 @@ const buildFormParseModeProp = ({
           value: 'HTML',
           icon: 'code',
         },
-        {
-          label: 'Plain Text',
-          value: 'None',
-          icon: 'text',
-        },
       ],
     },
-    defaultValue: 'MarkdownV2',
+    defaultValue: 'None',
   });
 
 const buildFormFormatLinkInstructions = () =>
@@ -219,6 +204,43 @@ const resolveParseMode = (value: string | undefined): string | undefined => {
   return value;
 };
 
+const TELEGRAM_API_URL = 'https://api.telegram.org';
+
+const buildMethodUrl = ({
+  botToken,
+  methodName,
+}: {
+  botToken: string;
+  methodName: string;
+}) => `${TELEGRAM_API_URL}/bot${botToken.trim()}/${methodName}`;
+
+const buildFileUrl = ({
+  botToken,
+  filePath,
+}: {
+  botToken: string;
+  filePath: string;
+}) => `${TELEGRAM_API_URL}/file/bot${botToken.trim()}/${filePath}`;
+
+const getWebhookUrl = async ({
+  botToken,
+}: {
+  botToken: string;
+}): Promise<string | undefined> => {
+  const response = await httpClient.sendRequest<GetWebhookInfoResponse>({
+    method: HttpMethod.GET,
+    url: buildMethodUrl({ botToken, methodName: 'getWebhookInfo' }),
+  });
+  return response.body.result?.url;
+};
+
+type GetWebhookInfoResponse = {
+  ok: boolean;
+  result?: {
+    url?: string;
+  };
+};
+
 export type SetWebhookRequest = {
   ip_address: string;
   max_connections: number;
@@ -228,8 +250,11 @@ export type SetWebhookRequest = {
 };
 
 export const telegramCommons = {
+  buildMethodUrl,
+  buildFileUrl,
+  getWebhookUrl,
   getApiUrl: (auth: AppConnectionValueForAuthProperty<typeof telegramBotAuth>, methodName: string) => {
-    return `https://api.telegram.org/bot${auth.secret_text}/${methodName}`;
+    return buildMethodUrl({ botToken: auth.secret_text, methodName });
   },
   subscribeWebhook: async (
     botToken: string,
@@ -238,7 +263,7 @@ export const telegramCommons = {
   ) => {
     const request: HttpRequest = {
       method: HttpMethod.POST,
-      url: `https://api.telegram.org/bot${botToken}/setWebhook`,
+      url: buildMethodUrl({ botToken, methodName: 'setWebhook' }),
       body: {
         allowed_updates: [],
         url: webhookUrl,
@@ -251,7 +276,7 @@ export const telegramCommons = {
   unsubscribeWebhook: async (botToken: string) => {
     const request: HttpRequest = {
       method: HttpMethod.GET,
-      url: `https://api.telegram.org/bot${botToken}/deleteWebhook`,
+      url: buildMethodUrl({ botToken, methodName: 'deleteWebhook' }),
     };
     return await httpClient.sendRequest(request);
   },
@@ -259,7 +284,6 @@ export const telegramCommons = {
   formatLinkInstructions: buildFormatLinkInstructions,
   chatIdProp: buildChatIdProp,
   messageThreadIdProp: buildMessageThreadIdProp,
-  parseModeProp: buildParseModeProp,
   replyMarkupProp: buildReplyMarkupProp,
   disableNotificationProp: buildDisableNotificationProp,
   protectContentProp: buildProtectContentProp,
