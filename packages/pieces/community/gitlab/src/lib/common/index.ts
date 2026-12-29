@@ -51,6 +51,7 @@ export const gitlabCommon = {
     Property.Dropdown({
       auth: gitlabAuth,
       displayName: 'Project',
+      description: 'Projects you are a member of.',
       required,
       refreshers: [],
       refreshOnSearch: true,
@@ -58,7 +59,7 @@ export const gitlabCommon = {
         if (!auth) {
           return {
             disabled: true,
-            placeholder: 'Setup authentication first',
+            placeholder: 'Connect your GitLab account first',
             options: [],
           };
         }
@@ -71,7 +72,7 @@ export const gitlabCommon = {
             disabled: false,
             options,
             placeholder: truncated
-              ? 'Showing your most recently active projects. Type to search for others.'
+              ? 'Type to search for more projects'
               : undefined,
           };
         } catch (error) {

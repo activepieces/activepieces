@@ -8,9 +8,10 @@ vi.mock('../../../../src/app/pieces/metadata/piece-metadata-service', () => ({
     pieceMetadataService: (): { getOrThrow: typeof getOrThrow } => ({ getOrThrow }),
 }))
 
-vi.mock('../../../../src/app/mcp/tools/mcp-utils', () => ({
-    mcpUtils: { executePropertyResolution },
-}))
+vi.mock('../../../../src/app/mcp/tools/mcp-utils', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('../../../../src/app/mcp/tools/mcp-utils')>()
+    return { mcpUtils: { ...actual.mcpUtils, executePropertyResolution } }
+})
 
 import { system } from '../../../../src/app/helper/system/system'
 import { buildFlowReview, FlowProblem, FlowStepState } from '../../../../src/app/mcp/tools/build-flow-review'

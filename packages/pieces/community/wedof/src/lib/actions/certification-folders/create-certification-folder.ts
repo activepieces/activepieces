@@ -8,8 +8,8 @@ export const createCertificationFolder = createAction({
   auth: wedofAuth,
   name: 'createCertificationFolder',
   classification: 'WRITE',
-  displayName: "Créer un dossier de certification hors CPF",
-  description: "Permet de créer un nouveau dossier de certification",
+  displayName: 'Créer un dossier de certification hors CPF',
+  description: 'Crée un dossier de certification pour un apprenant, hors CPF.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -18,33 +18,34 @@ export const createCertificationFolder = createAction({
   },
   props: {
     certifInfo: Property.ShortText({
-      displayName: 'N° du certification',
-      description:'Le certifInfo de la certification sélectionnée',
+      displayName: 'N° certifInfo',
+      description: 'Identifiant certifInfo de la certification.',
       required: true,
+      width: 'half',
     }),
     attendeeId: Property.ShortText({
-      displayName: "L'ID de l'apprenant",
-      description:"ID de l'apprenant sélectionné",
+      displayName: "ID de l'apprenant",
       required: true,
+      width: 'half',
     }),
     optionName: Property.ShortText({
-        displayName: "Option si appliquée",
+        displayName: 'Option',
+        description: 'Si la certification propose des options.',
         required: false,
     }),
     enrollmentDate : Property.DateTime({
-            displayName: "Date d'inscription à la certification",
-            description: 'Date au format YYYY-MM-DD - peut être modifié dans les états toRegister, registered, toTake, toControl',
+            displayName: "Date d'inscription",
             required: false,
           }),
     dataProvider: Property.StaticDropdown({
-      displayName: "Type de financement",
-      description: "Type de financement du dossier de certification",
+      displayName: 'Type de financement',
       required: true,
+      display: 'cards',
       options: {
         options: [
             { label: 'Individuel', value: 'individual' },
             { label: 'OPCO', value: 'opco' },
-            { label: 'Pôle Emploi', value: 'poleEmploi' },
+            { label: 'France Travail', value: 'poleEmploi' },
             { label: 'Entreprise', value: 'company' }
         ],
         disabled: false,
@@ -52,13 +53,13 @@ export const createCertificationFolder = createAction({
     }),
     type: Property.StaticDropdown({
       displayName: "Dossier à l'initiative de",
-      description: "Initiative à laquelle l'inscription a été réalisée",
+      description: "Initiative à laquelle l'inscription a été réalisée.",
       required: false,
       options: {
         options: [
             { label: 'Certifié(e)', value: 'CERTIFIE' },
             { label: 'Organisme de formation', value: 'OF' },
-            { label: 'Pôle Emploi', value: 'POLE_EMPLOI' },
+            { label: 'France Travail', value: 'POLE_EMPLOI' },
             { label: 'Employeur', value: 'EMPLOYEUR' },
             { label: 'Autre', value: 'AUTRE' }
         ],
@@ -66,8 +67,8 @@ export const createCertificationFolder = createAction({
       },
     }),
     accesModality: Property.StaticDropdown({
-      displayName: "accessModality",
-      description: "Si accessModality est de type VAE, accessModalityVae doit être déclaré",
+      displayName: "Modalité d'accès",
+      description: "Si la modalité est VAE, choisissez aussi la modalité VAE.",
       required: false,
       options: {
         options: [
@@ -75,36 +76,43 @@ export const createCertificationFolder = createAction({
             { label: 'Formation initiale apprentissage', value: 'FORMATION_INITIALE_APPRENTISSAGE' },
             { label: 'Formation continue hors contrat de professionnalisation', value: 'FORMATION_CONTINUE_HORS_CONTRAT_DE_PROFESSIONNALISATION' },
             { label: 'Formation continue contrat de professionnalisation', value: 'FORMATION_CONTINUE_CONTRAT_DE_PROFESSIONNALISATION' },
-            { label: 'Vae', value: 'VAE' },
-            { label: 'Equivalence (Diplome etranger)', value: 'EQUIVALENCE_(DIPLOME_ETRANGER)' },
+            { label: 'VAE', value: 'VAE' },
+            { label: 'Équivalence (diplôme étranger)', value: 'EQUIVALENCE_(DIPLOME_ETRANGER)' },
             { label: 'Candidat libre', value: 'CANDIDAT_LIBRE' },
         ],
         disabled: false,
       },
     }),
     accesModalityVae: Property.StaticDropdown({
-      displayName: "accessModality Vae",
-      description: "Requis si la valeur accessModality est 'VAE'",
+      displayName: 'Modalité VAE',
+      description: "Si la modalité d'accès est VAE.",
       required: false,
       options: {
         options: [
-            { label: 'Congés Vae', value: 'CONGES_VAE' },
-            { label: 'Vae classique', value: 'VAE_CLASSIQUE' }
+            { label: 'Congés VAE', value: 'CONGES_VAE' },
+            { label: 'VAE classique', value: 'VAE_CLASSIQUE' }
         ],
         disabled: false,
       },
     }),
     tags: Property.Array({
       displayName: 'Tags',
-      description: 'Liste de tags associée au dossier de certification, uniquement pour le certificateur',
+      description: 'Réservés au certificateur.',
       required: false,
     }),
     metadata: Property.Array({
       displayName: 'Données personnalisées',
-      description: 'tableau associatif clé - valeur, disponible uniquement pour le certificateur',
+      description: 'Paires clé - valeur, réservées au certificateur.',
       required: false,
     })
   },
+  propertyGroups: [
+    { key: 'certification', display: 'section', label: 'Certification', icon: 'file', props: ['certifInfo', 'attendeeId'] },
+    { key: 'funding', display: 'section', label: 'Financement', icon: 'tag', props: ['dataProvider', 'type'] },
+    { key: 'enrollment', display: 'section', label: 'Inscription', icon: 'calendar', props: ['optionName', 'enrollmentDate'] },
+    { key: 'access', display: 'section', label: "Modalité d'accès", icon: 'sliders', props: ['accesModality', 'accesModalityVae'] },
+    { key: 'data', display: 'section', label: 'Données', icon: 'tag', props: ['tags', 'metadata'] },
+  ],
   async run(context) {
     const message = {
         certifInfo: context.propsValue.certifInfo ?? null,

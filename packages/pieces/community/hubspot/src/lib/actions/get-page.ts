@@ -1,6 +1,6 @@
+import { Client } from '@hubspot/api-client';
 import { getHubspotAccessToken, hubspotAuth } from '../auth';
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { Client } from '@hubspot/api-client';
 import { pageType } from '../common/props';
 import { pageOutputSchema } from '../output-schemas';
 
@@ -36,12 +36,26 @@ export const getPageAction = createAction({
 	},
 	async run(context) {
 		const { pageId, pageType } = context.propsValue;
+		const pagePath = pageType === 'site_page' ? 'site-pages' : 'landing-pages';
 		const client = new Client({ accessToken: getHubspotAccessToken(context.auth) });
-
-		if (pageType === 'site_page') {
-			return await client.cms.pages.sitePagesApi.getById(pageId);
-		} else {
-			return await client.cms.pages.landingPagesApi.getById(pageId);
+		const response = await client.apiRequest({
+			method: 'GET',
+			path: `/cms/v3/pages/${pagePath}/${encodeURIComponent(pageId)}`,
+		});
+		const body: unknown = await response.json().catch(() => undefined);
+		if (!response.ok) {
+			throw new Error(`HubSpot could not return page ${pageId} (status ${response.status}): ${vendorMessage({ body })}`);
 		}
+		if (body === undefined) {
+			throw new Error(`HubSpot returned no page data for page ${pageId} (status ${response.status}).`);
+		}
+		return body;
 	},
 });
+
+function vendorMessage({ body }: { body: unknown }): string {
+	if (typeof body === 'object' && body !== null && 'message' in body && typeof body.message === 'string') {
+		return body.message;
+	}
+	return 'no error message';
+}

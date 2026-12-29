@@ -12,6 +12,7 @@ export const discourseAuth = PieceAuth.CustomAuth({
   props: {
     api_key: PieceAuth.SecretText({
       displayName: 'API Key',
+      description: 'Created in Admin → Advanced → API Keys.',
       required: true,
     }),
     api_username: Property.ShortText({
@@ -21,8 +22,8 @@ export const discourseAuth = PieceAuth.CustomAuth({
     }),
     website_url: Property.ShortText({
       displayName: 'Website URL',
-      description:
-        'Base URL of your forum, for example https://forum.example.com or https://example.com/forum for a subfolder install. Must use https.',
+      description: "Your forum's https address, including any subfolder.",
+      placeholder: 'https://forum.example.com',
       required: true,
     }),
   },

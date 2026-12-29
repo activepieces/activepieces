@@ -19,7 +19,7 @@ export const clickupGetTaskAi = createAction({
   outputSchema: taskOutputSchema,
   props: {
     task_id: Property.ShortText({
-      description: 'The ID of the task to get',
+      description: 'The ID of the task to get. Custom task IDs such as DEV-42 are not accepted.',
       displayName: 'Task ID',
       required: true,
     }),

@@ -1,5 +1,6 @@
 import { FieldControlMode } from '@activepieces/core-piece-types'
 import { PiecePropertyMap, PropertyType } from '@activepieces/pieces-framework'
+import { zodSchema } from 'ai'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { ActivepiecesError } from '@activepieces/core-utils'
@@ -144,6 +145,22 @@ describe('pieceInputPlan.schemaForWave', () => {
         const parsed = schema.safeParse({ rows: [{ name: 'a', extra: 'kept' }] })
         expect(parsed.success).toBe(true)
         expect(parsed.data?.rows).toEqual([{ name: 'a', extra: 'kept' }])
+    })
+
+    it('asks for Object and JSON inputs as JSON text, since providers close every object, and parses the answer', async () => {
+        const properties = props({
+            headers: prop({ type: PropertyType.OBJECT, required: false }),
+            body: prop({ type: PropertyType.JSON, required: true }),
+        })
+        const schema = await schemaFor(properties, ['headers', 'body'])
+
+        expect(await zodSchema(schema).jsonSchema).toMatchObject({
+            required: ['headers', 'body'],
+            properties: { headers: { anyOf: [{ type: 'string' }, { type: 'null' }] }, body: { type: 'string' } },
+        })
+        expect(schema.parse({ headers: '{"X-Team":"sales"}', body: '[{"a":1}]' })).toStrictEqual({ headers: { 'X-Team': 'sales' }, body: [{ a: 1 }] })
+        expect(schema.parse({ headers: null, body: { a: 1 } })).toStrictEqual({ headers: null, body: { a: 1 } })
+        expect(schema.safeParse({ headers: null, body: '"text"' }).success).toBe(false)
     })
 
     it('makes an optional property nullable and keeps a required one strict', async () => {

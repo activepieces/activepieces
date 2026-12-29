@@ -45,10 +45,10 @@ export const newCustomObjectPropertyChangeTrigger = createTrigger({
 	name: 'new-custom-object-property-change',
 	classification: 'READ',
 	displayName: 'New Custom Object Property Change',
-	description: 'Triggers when a specified property is updated on a custom object.',
+	description: 'Triggers when a specified property is updated on a custom object (not when a record is created with it set).',
 	aiMetadata: {
 		description:
-			'Fires when the chosen property changes on a record of the selected HubSpot custom object type. Each event represents one custom-object record whose selected property was modified since the last poll, returning the record with the watched property. Clearing the watched property also fires. Use to react to specific field updates on a custom object rather than every change.',
+			'Fires when the chosen property changes on a record of the selected HubSpot custom object type. Each event represents one custom-object record whose selected property was modified since the last poll, returning the record with the watched property. Clearing the watched property also fires. A record created with the property already set does not fire; only later edits do. Use to react to specific field updates on a custom object rather than every change.',
 	},
 	propertyGroups: [
 		{

@@ -1,5 +1,5 @@
 import { ActivepiecesAiBilling, AIProviderName, isNil, spreadIfDefined } from '@activepieces/core-utils'
-import { activepiecesAiCost, aiUtils, FlowStepMetadata } from '@activepieces/server-utils'
+import { activepiecesAiCost, aiUtils, FlowStepMetadata, vercelGatewayModels } from '@activepieces/server-utils'
 import { AI_PROVIDER_CAPABILITIES, AiProviderCredentials, GenerateImageJobData, getEffectiveProviderAndModel, ResolveAiProviderResponse } from '@activepieces/shared'
 import { generateImage, generateText, ImageModel, ImageModelResponseMetadata, ImagePart, LanguageModel } from 'ai'
 import { JobContext } from '../../types'
@@ -38,13 +38,14 @@ export async function getGeneratedImage({ credentials, providerConfigId, modelId
     abortSignal?: AbortSignal
     adminChosenImageModelId?: string
 }): Promise<GeneratedImage> {
-    const model = createImageCapableModel({ credentials, providerConfigId, modelId, flowStep, billing, turnAlreadyCharged, adminChosenImageModelId })
     const { provider: effectiveProvider } = getEffectiveProviderAndModel({ provider: credentials.provider, model: modelId })
     const resolvedProvider = effectiveProvider ?? credentials.provider
+    const throughText = await generatesThroughText({ provider: credentials.provider, resolvedProvider, modelId })
+    const model = createImageCapableModel({ credentials, providerConfigId, modelId, flowStep, billing, turnAlreadyCharged, adminChosenImageModelId, throughText })
     const hasInputImages = inputImages.length > 0
 
     return withImageInputErrorContext({ modelId, hasInputImages }, async () => {
-        if (GENERATES_IMAGES_THROUGH_TEXT.has(resolvedProvider)) {
+        if (throughText) {
             if (model.kind !== 'language') {
                 throw new Error(`Model "${modelId}" resolves to ${resolvedProvider}, which generates images through text, but the provider returned an image-only model`)
             }
@@ -53,7 +54,7 @@ export async function getGeneratedImage({ credentials, providerConfigId, modelId
         if (model.kind !== 'image') {
             throw new Error(`Provider ${resolvedProvider} does not support image models`)
         }
-        const { image, responses } = await generateImage({
+        const { image, responses, providerMetadata } = await generateImage({
             model: model.model,
             abortSignal,
             ...spreadIfDefined('aspectRatio', aspectRatio),
@@ -63,7 +64,7 @@ export async function getGeneratedImage({ credentials, providerConfigId, modelId
             providerOptions: { [resolvedProvider]: { ...stripLegacyImageField(advancedOptions) } } as Parameters<typeof generateImage>[0]['providerOptions'],
         })
         const report = turnAlreadyCharged ? activepiecesAiCost.reportUsageOnly : activepiecesAiCost.reportFixedCredits
-        report({ billing, provider: credentials.provider, modelId, ...spreadIfDefined('providerConfigId', providerConfigId), ...spreadIfDefined('observedCostUsd', observedImageCostOf({ provider: credentials.provider, responses })) })
+        report({ billing, provider: credentials.provider, modelId, ...spreadIfDefined('providerConfigId', providerConfigId), ...spreadIfDefined('observedCostUsd', observedImageCostOf({ provider: credentials.provider, responses }) ?? activepiecesAiCost.vercelGatewayCostOf(providerMetadata)) })
         return image
     })
 }
@@ -72,7 +73,14 @@ export function imageBytesOf(image: GeneratedImage): Buffer {
     return !isNil(image.base64) && image.base64.length > 0 ? Buffer.from(image.base64, 'base64') : Buffer.from(image.uint8Array)
 }
 
-function createImageCapableModel({ credentials, providerConfigId, modelId, flowStep, billing, turnAlreadyCharged, adminChosenImageModelId }: {
+async function generatesThroughText({ provider, resolvedProvider, modelId }: { provider: AIProviderName, resolvedProvider: string, modelId: string }): Promise<boolean> {
+    if (provider === AIProviderName.VERCEL_GATEWAY) {
+        return !await vercelGatewayModels.isImageOnly({ modelId })
+    }
+    return GENERATES_IMAGES_THROUGH_TEXT.has(resolvedProvider)
+}
+
+function createImageCapableModel({ credentials, providerConfigId, modelId, flowStep, billing, turnAlreadyCharged, adminChosenImageModelId, throughText }: {
     credentials: AiProviderCredentials
     providerConfigId?: string
     modelId: string
@@ -80,11 +88,13 @@ function createImageCapableModel({ credentials, providerConfigId, modelId, flowS
     billing: ActivepiecesAiBilling
     turnAlreadyCharged: boolean
     adminChosenImageModelId?: string
+    throughText: boolean
 }): ImageCapableModel {
     if (!AI_PROVIDER_CAPABILITIES[credentials.provider].supportsImageGeneration) {
         throw new Error(`Provider ${credentials.provider} does not support image models`)
     }
-    const imageModel = aiUtils.createModelForImages({ credentials, modelId, flowStep, platformId: billing.platformId, ...spreadIfDefined('providerConfigId', providerConfigId), ...spreadIfDefined('adminChosenImageModelId', adminChosenImageModelId) })
+    const gatewayTextModel = credentials.provider === AIProviderName.VERCEL_GATEWAY && throughText
+    const imageModel = gatewayTextModel ? undefined : aiUtils.createModelForImages({ credentials, modelId, flowStep, platformId: billing.platformId, ...spreadIfDefined('providerConfigId', providerConfigId), ...spreadIfDefined('adminChosenImageModelId', adminChosenImageModelId) })
     if (!isNil(imageModel)) {
         return { kind: 'image', model: imageModel }
     }

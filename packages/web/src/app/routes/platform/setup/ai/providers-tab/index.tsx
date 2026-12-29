@@ -753,6 +753,7 @@ const PROVIDERS_BY_IMPORTANCE: AIProviderName[] = [
   AIProviderName.XAI,
   AIProviderName.DEEPSEEK,
   AIProviderName.OPENROUTER,
+  AIProviderName.VERCEL_GATEWAY,
   AIProviderName.QWEN,
   AIProviderName.NVIDIA,
   AIProviderName.MOONSHOT,

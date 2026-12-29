@@ -1,4 +1,8 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import {
+  MarkdownVariant,
+  Property,
+  createAction,
+} from '@activepieces/pieces-framework';
 import { flowluAuth } from '../../auth';
 import { flowluCommon, makeClient } from '../../common';
 import { flowluLinks } from '../../common/links';
@@ -21,6 +25,10 @@ export const updateOpportunityAction = createAction({
   },
   props: {
     id: flowluCommon.opportunity_id(true),
+    update_note: Property.MarkDown({
+      value: 'Fields left empty keep their current value.',
+      variant: MarkdownVariant.INFO,
+    }),
     name: Property.ShortText({
       displayName: 'Title',
       required: false,
@@ -29,7 +37,7 @@ export const updateOpportunityAction = createAction({
     status: Property.StaticDropdown({
       displayName: 'Status',
       description:
-        'Set to Won or Lost to close the opportunity, or In progress to reopen it. Moving it to Won or Lost sets the close date to today; an opportunity that already has that status keeps its close date. Leave empty to keep the current status.',
+        'Won or Lost closes it dated today, unless it already has that status.',
       required: false,
       options: {
         disabled: false,
@@ -47,6 +55,50 @@ export const updateOpportunityAction = createAction({
       required: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'opportunity',
+      display: 'section',
+      label: 'Opportunity to Update',
+      icon: 'tag',
+      props: [
+        'id',
+        'update_note',
+        'name',
+        'budget',
+        'source_id',
+        'description',
+      ],
+    },
+    {
+      key: 'dates',
+      display: 'section',
+      label: 'Dates',
+      icon: 'calendar',
+      props: ['start_date', 'deadline'],
+    },
+    {
+      key: 'people',
+      display: 'section',
+      label: 'People',
+      icon: 'users',
+      props: ['assignee_id', 'customer_id', 'contact_id'],
+    },
+    {
+      key: 'pipeline',
+      display: 'section',
+      label: 'Pipeline',
+      icon: 'filter',
+      props: ['pipeline_id', 'pipeline_stage_id'],
+    },
+    {
+      key: 'status',
+      display: 'section',
+      label: 'Status',
+      icon: 'sliders',
+      props: ['status', 'closing_status_id', 'closing_comment'],
+    },
+  ],
   outputSchema: opportunityEnvelopeOutputSchema,
   async run(context) {
     const { id: rawId, status: rawStatus, ...props } = context.propsValue;

@@ -16,7 +16,7 @@ export const getClickupChannelMessages = createAction({
   classification: 'SEARCH',
   description: 'Get the latest messages in a chat channel.',
   audience: 'both',
-  aiMetadata: { description: 'Read-only: list the messages in a ClickUp Chat channel, given the workspace and channel IDs, with an optional limit (1-100) and markdown or plain-text content format. Use to read channel history; does not post anything. Safe to call repeatedly.', idempotent: true },
+  aiMetadata: { description: 'Read-only: list the messages in a ClickUp Chat channel, given the workspace and channel IDs, with an optional limit (1-100) and markdown or plain-text content format. When next_cursor is in the output, pass it as the cursor to read older messages. Use to read channel history; does not post anything. Safe to call repeatedly.', idempotent: true },
   displayName: 'Get Channel Messages',
   props: {
     workspace_id: clickupCommon.workspace_id(),
@@ -52,18 +52,23 @@ export const getClickupChannelMessages = createAction({
       },
       defaultValue: 'text/md',
     }),
+    cursor: Property.ShortText({
+      description: 'To read the next page, map next_cursor from an earlier run.',
+      displayName: 'Next Page Cursor',
+      required: false,
+    }),
   },
 
   outputSchema: channelMessagesOutputSchema,
   async run(configValue) {
     await propsValidation.validateZod(configValue.propsValue, {
-      limit: z.number().check(
+      limit: z.nullish(z.number().check(
         z.minimum(1, 'You can fetch between 1 and 100 messages'),
         z.maximum(100, 'You can fetch between 1 and 100 messages')
-      ),
+      )),
     });
 
-    const { workspace_id, channel_id, limit, content_format } =
+    const { workspace_id, channel_id, limit, content_format, cursor } =
       configValue.propsValue;
 
     const response = await callClickUpApi3(
@@ -71,10 +76,11 @@ export const getClickupChannelMessages = createAction({
       `workspaces/${workspace_id}/chat/channels/${channel_id}/messages`,
       getAccessTokenOrThrow(configValue.auth),
       undefined,
-      {
+      clickupCommon.withoutEmptyValues({
         limit,
         content_format,
-      }
+        cursor,
+      })
     );
 
     return response.body;

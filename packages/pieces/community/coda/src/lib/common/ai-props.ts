@@ -3,7 +3,8 @@ import { Property } from '@activepieces/pieces-framework';
 function docId() {
 	return Property.ShortText({
 		displayName: 'Doc ID or Link',
-		description: 'The doc ID (for example AbC123xyZ) or the doc\'s browser link. Use List Docs to find it.',
+		description: 'The doc\'s ID or browser link. Use List Docs to find it.',
+		placeholder: 'AbC123xyZ or https://coda.io/d/…',
 		required: true,
 	});
 }
@@ -11,15 +12,17 @@ function docId() {
 function tableIdOrName() {
 	return Property.ShortText({
 		displayName: 'Table ID or Name',
-		description: 'The table ID (starts with "grid-" or "table-") or its exact name. IDs are safer: names can change or repeat. Use List Tables to find it.',
+		description: 'The table ID (grid-… or table-…) or its exact name. IDs are safer.',
+		placeholder: 'grid-AbC123 or Tasks',
 		required: true,
 	});
 }
 
 function rowIdOrName() {
 	return Property.ShortText({
-		displayName: 'Row ID',
-		description: 'The row ID (starts with "i-"), for example from List Rows. A display-column value also works, but if several rows share it Coda picks one at random.',
+		displayName: 'Row ID or Name',
+		description: 'Row ID (i-…) or display-column value. Coda picks one if several match.',
+		placeholder: 'i-AbC123',
 		required: true,
 	});
 }
@@ -27,7 +30,8 @@ function rowIdOrName() {
 function pageIdOrName() {
 	return Property.ShortText({
 		displayName: 'Page ID or Name',
-		description: 'The page ID (starts with "canvas-") or its exact name. Use List Pages to find it.',
+		description: 'The page ID (canvas-…) or its exact name. Use List Pages to find it.',
+		placeholder: 'canvas-AbC123 or Roadmap',
 		required: true,
 	});
 }
@@ -35,7 +39,7 @@ function pageIdOrName() {
 function limit({ max, defaultValue }: { max: number; defaultValue: number }) {
 	return Property.Number({
 		displayName: 'Limit',
-		description: `How many items to return in this page (1-${max}).`,
+		description: `How many items to return in this page, up to ${max}.`,
 		required: false,
 		defaultValue,
 	});
@@ -44,16 +48,18 @@ function limit({ max, defaultValue }: { max: number; defaultValue: number }) {
 function pageToken() {
 	return Property.ShortText({
 		displayName: 'Page Token',
-		description: 'Leave empty for the first page. To get the next page, pass the Next Page Token from the previous result.',
+		description: 'Empty for the first page; for the next, use the last Next Page Token.',
 		required: false,
+		advanced: true,
 	});
 }
 
 function waitForCompletion() {
 	return Property.Checkbox({
 		displayName: 'Wait for Coda to Apply',
-		description: 'Coda applies changes in the background. When on, the step waits up to 30 seconds until the change is applied; if it takes longer, the step still succeeds with Completed = false and you can check later with Get Mutation Status.',
+		description: 'Waits up to 30 seconds for Coda to apply the change. If slower, Completed is false.',
 		required: false,
+		advanced: true,
 		defaultValue: true,
 	});
 }
@@ -63,11 +69,12 @@ function contentFormat() {
 		displayName: 'Content Format',
 		required: false,
 		defaultValue: 'markdown',
+		display: 'cards',
 		options: {
 			disabled: false,
 			options: [
-				{ label: 'Markdown', value: 'markdown' },
-				{ label: 'HTML', value: 'html' },
+				{ label: 'Markdown', value: 'markdown', description: 'Simple', icon: 'markdown' },
+				{ label: 'HTML', value: 'html', description: 'Styled', icon: 'code' },
 			],
 		},
 	});

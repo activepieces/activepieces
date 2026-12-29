@@ -12,6 +12,7 @@ import { MarkdownVariant } from '@activepieces/pieces-framework';
 import { customObjectDropdown, customObjectPropertiesDropdown } from '../common/props';
 import { crmObjectOutputSchema } from '../output-schemas';
 import { AppConnectionValueForAuthProperty } from '@activepieces/pieces-framework';
+import { propertyList } from '../common/property-list';
 
 type Props = {
 	customObjectType?: string;
@@ -26,17 +27,7 @@ const polling = {
 		const customObjectType = propsValue.customObjectType as string;
 		const additionalPropertiesToRetrieve = propsValue.additionalPropertiesToRetrieve?.['values'];
 
-		let propertiesToRetrieve;
-		try {
-			if (Array.isArray(additionalPropertiesToRetrieve)) {
-				propertiesToRetrieve = additionalPropertiesToRetrieve;
-			}
-			if (typeof additionalPropertiesToRetrieve === 'string') {
-				propertiesToRetrieve = JSON.parse(additionalPropertiesToRetrieve as string);
-			}
-		} catch (error) {
-			propertiesToRetrieve = [];
-		}
+		const propertiesToRetrieve = propertyList.parse(additionalPropertiesToRetrieve);
 
 		return hubspotPolling.pollSearchTrigger({
 			store,

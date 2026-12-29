@@ -1,4 +1,4 @@
-import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
 import { constantContactAuth } from '../auth';
 import { contactOutputSchema } from '../common/output-schemas';
 import { ContactPollConfig, SAMPLE_UNSUBSCRIBED_CONTACT, contactPolling } from '../common/polling';
@@ -15,7 +15,12 @@ export const contactUnsubscribedTrigger = createTrigger({
       'Fires once per contact whose email permission changed to unsubscribed, with the opt-out date, source (Contact or Account) and reason in email_address.',
   },
   type: TriggerStrategy.POLLING,
-  props: {},
+  props: {
+    notice: Property.MarkDown({
+      variant: MarkdownVariant.INFO,
+      value: 'Fires when a contact unsubscribes or the account unsubscribes them.',
+    }),
+  },
   outputSchema: contactOutputSchema,
   sampleData: SAMPLE_UNSUBSCRIBED_CONTACT,
   async onEnable(context) {

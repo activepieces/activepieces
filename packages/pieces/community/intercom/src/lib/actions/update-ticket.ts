@@ -1,5 +1,5 @@
 import { intercomAuth } from '../auth';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { commonProps, intercomRequest } from '../common';
 import { resolveAdminId } from '../common/client';
 import { ticketIdProp, ticketPropertiesProp, ticketTypeIdProp } from '../common/props';
@@ -16,12 +16,33 @@ export const updateTicketAction = createAction({
 	description: 'Updates an existing ticket.',
 	audience: 'human',
 	aiMetadata: { description: 'Modify an existing ticket by ID: change its open flag, state (in progress / waiting on customer / resolved), snooze time, assigned admin, and ticket-type attributes. Updating with the same values converges on the same result, so it is effectively idempotent. To create a new ticket instead, use Create Ticket.', idempotent: true },
+	propertyGroups: [
+		{
+			key: 'ticket',
+			display: 'section',
+			label: 'Ticket',
+			icon: 'inbox',
+			props: ['info', 'ticketTypeId', 'ticketId', 'ticketProperties'],
+		},
+		{
+			key: 'status',
+			display: 'section',
+			label: 'Status',
+			icon: 'sliders',
+			props: ['state', 'isOpen', 'snoozedTill', 'assignedAdminId'],
+		},
+	],
 	props: {
-		ticketTypeId: ticketTypeIdProp('Ticket Type', true),
+		info: Property.MarkDown({
+			value: 'Empty fields keep their current value.',
+			variant: MarkdownVariant.INFO,
+		}),
+		ticketTypeId: ticketTypeIdProp({ displayName: 'Ticket Type', required: true, description: 'Lists tickets of this type and loads their fields.' }),
 		ticketId: ticketIdProp('Ticket', true),
-		ticketProperties: ticketPropertiesProp('Ticket Properties', true),
+		ticketProperties: ticketPropertiesProp({ displayName: 'Ticket Fields', required: true, mode: 'update' }),
 		isOpen: Property.Checkbox({
-			displayName: 'Is Open',
+			displayName: 'Reopen Ticket',
+			description: 'Turn on to reopen a closed ticket. Off leaves it as it is.',
 			required: false,
 		}),
 		state: Property.StaticDropdown({
@@ -82,7 +103,7 @@ export const updateTicketAction = createAction({
 			method: HttpMethod.PUT,
 			path: ['tickets', ticketId],
 			body: {
-				open: isOpen,
+				open: isOpen === true ? true : undefined,
 				state: state || undefined,
 				snoozed_until: snoozedTill ? dayjs(snoozedTill).unix() : undefined,
 				assignment,

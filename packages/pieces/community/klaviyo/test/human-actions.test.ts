@@ -293,7 +293,7 @@ describe('klaviyo human actions', () => {
     expect(seen[0].body).toEqual({ data: { type: 'profile', attributes: { email: 'a@b.com', properties: { tier: 'gold' } } } });
     await trackEvent.run(context({ propsValue: { metric_name: 'X', email: 'a@b.com', properties: '{"OrderId":"1"}' } }));
     expect(seen[1].body).toMatchObject({ data: { attributes: { properties: { OrderId: '1' } } } });
-    await expect(trackEvent.run(context({ propsValue: { metric_name: 'X', email: 'a@b.com', properties: 'not json' } }))).rejects.toThrow('Properties must be a JSON object.');
+    await expect(trackEvent.run(context({ propsValue: { metric_name: 'X', email: 'a@b.com', properties: 'not json' } }))).rejects.toThrow('Event Properties must be a JSON object.');
   });
 
   test('qa: find tag by name escapes quotes and backslashes in the contains filter', async () => {

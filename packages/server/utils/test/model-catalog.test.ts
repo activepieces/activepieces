@@ -74,6 +74,13 @@ describe('modelCatalog.lookup', () => {
         await expect(lookup(provider, modelId)).resolves.toBeUndefined()
     })
 
+    it('still loads a catalog that carries a provider this server does not know yet', async () => {
+        get.mockResolvedValue({ data: { ...CATALOG, providers: { ...CATALOG.providers, 'provider-from-a-newer-release': { 'some-model': { contextTokens: 1 } } } } })
+
+        await expect(lookup(AIProviderName.OPENAI, 'gpt-5.5'))
+            .resolves.toEqual(CATALOG.providers[AIProviderName.OPENAI]['gpt-5.5'])
+    })
+
     it('fetches once for concurrent lookups', async () => {
         const modelCatalog = await freshCatalog()
         await Promise.all(Array.from({ length: 25 }, () => modelCatalog.load()))

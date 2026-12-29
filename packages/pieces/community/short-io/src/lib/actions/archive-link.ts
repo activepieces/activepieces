@@ -8,7 +8,7 @@ export const archiveLinkAction = createAction({
   auth: shortIoAuth,
   name: 'archive_link',
   displayName: 'Archive Short Link',
-  description: 'Archive a short link (hide it from the dashboard; the short URL keeps redirecting).',
+  description: 'Hide a short link from the dashboard. Its short URL keeps working.',
   audience: 'both',
   classification: 'WRITE',
   aiMetadata: {

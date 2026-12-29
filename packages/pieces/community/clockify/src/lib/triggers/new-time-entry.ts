@@ -1,5 +1,10 @@
 import { QueryParams } from '@activepieces/pieces-common';
-import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
+import {
+	createTrigger,
+	MarkdownVariant,
+	Property,
+	TriggerStrategy,
+} from '@activepieces/pieces-framework';
 import { isNil } from '@activepieces/pieces-framework';
 import { clockifyAuth } from '../auth';
 import { clockifyApi } from '../common/api';
@@ -20,10 +25,23 @@ export const newTimeEntryTrigger = createTrigger({
 			'Fires when a new time entry is created, emitting the entry. Scope is narrowed by the optional project and task: with neither set it watches the whole workspace, with a project it watches that project, and with a task it watches that task.',
 	},
 	type: TriggerStrategy.WEBHOOK,
+	propertyGroups: [
+		{
+			key: 'where',
+			display: 'section',
+			label: 'Where',
+			icon: 'location',
+			props: ['workspaceId', 'projectId', 'taskId', 'scopeInfo'],
+		},
+	],
 	props: {
 		workspaceId: clockifyProps.workspaceId({ required: true }),
 		projectId: clockifyProps.projectId({ required: false }),
 		taskId: clockifyProps.taskId({ required: false }),
+		scopeInfo: Property.MarkDown({
+			value: 'Leave Project and Task empty to watch the whole workspace.',
+			variant: MarkdownVariant.INFO,
+		}),
 	},
 	async onEnable(context) {
 		const { workspaceId, projectId, taskId } = context.propsValue;

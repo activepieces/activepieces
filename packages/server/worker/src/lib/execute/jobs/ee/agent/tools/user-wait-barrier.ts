@@ -1,4 +1,5 @@
 import { partition } from '@activepieces/core-utils'
+import { agentApprovalRules } from '@activepieces/shared'
 import { ToolExecutionOptions, ToolSet } from 'ai'
 import { toolHasExecute } from './tool-primitives'
 
@@ -69,20 +70,9 @@ const ASKS_USER_TOOLS = new Set([
     'ap_show_mcp_reconnect',
 ])
 
-const MAY_WAIT_FOR_USER_TOOLS = new Set([
-    'ap_test_flow',
-    'ap_delete_records',
-    'ap_delete_table',
-    'ap_delete_flow',
-    'ap_manage_fields',
-    'ap_send_email',
-    'ap_execute_action',
-    'ap_remember',
-    'ap_add_agent_tool',
-    'ap_remove_agent_tool',
-    'ap_update_agent',
-    'ap_create_agent',
-])
+const GATED_TOOLS_NOT_HELD_AS_GATES = new Set(['ap_platform_write'])
+
+const MAY_WAIT_FOR_USER_TOOLS = new Set(agentApprovalRules.toolsThatMayAsk().filter((toolName) => !GATED_TOOLS_NOT_HELD_AS_GATES.has(toolName)))
 
 const NEVER_HELD_TOOLS = new Set([
     'ap_update_thinking_status',

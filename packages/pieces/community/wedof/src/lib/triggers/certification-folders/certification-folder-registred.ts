@@ -7,7 +7,7 @@ export const certificationFolderRegistred = createTrigger({
   name: 'certificationFolderRegistred',
   classification: 'READ',
   displayName: 'Dossier de certification enregistré',
-  description: "Se déclenche lorsqu'un dossier de certification est enregistré",
+  description: 'Se déclenche quand un dossier de certification est enregistré.',
   aiMetadata: {
     description:
       "Fires when a Wedof certification folder (dossier de certification) transitions to the 'registered' (enregistré) state, meaning the candidate has been registered for the certification. Emits the full certification-folder record.",

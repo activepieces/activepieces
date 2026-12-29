@@ -1,12 +1,11 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { wordpressCommon } from '../common';
 import {
-  httpClient,
   HttpMethod,
   HttpRequest,
   AuthenticationType,
 } from '@activepieces/pieces-common';
 import { wordpressAuth } from '../..';
+import { wordpressApi } from '../common/client';
 import { createPageActionOutputSchema } from '../output-schemas';
 
 export const createWordPressPage = createAction({
@@ -92,9 +91,6 @@ export const createWordPressPage = createAction({
     }),
   },
   async run(context) {
-    if (!(await wordpressCommon.urlExists(context.auth.props.website_url.trim()))) {
-      throw new Error('Website url is invalid: ' + context.auth.props.website_url);
-    }
     const requestBody: Record<string, unknown> = {};
     if (context.propsValue.date) {
       requestBody['date'] = context.propsValue.date;
@@ -122,7 +118,7 @@ export const createWordPressPage = createAction({
     requestBody['title'] = context.propsValue.title;
     const request: HttpRequest = {
       method: HttpMethod.POST,
-      url: `${context.auth.props.website_url.trim()}/wp-json/wp/v2/pages`,
+      url: `${wordpressApi.normalizeSiteUrl(context.auth.props.website_url)}/wp-json/wp/v2/pages`,
       authentication: {
         type: AuthenticationType.BASIC,
         username: context.auth.props.username,
@@ -130,7 +126,7 @@ export const createWordPressPage = createAction({
       },
       body: requestBody,
     };
-    const response = await httpClient.sendRequest<
+    const response = await wordpressApi.sendRequest<
       { id: string; name: string }[]
     >(request);
     return response;

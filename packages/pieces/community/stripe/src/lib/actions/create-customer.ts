@@ -1,7 +1,8 @@
+import { stripeUtils } from '../common/utils';
+import { stripeClient } from '../common/client';
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
-import { stripeAuth } from '../..';
-import { stripeCommon } from '../common';
+import { HttpMethod } from '@activepieces/pieces-common';
+import { stripeAuth } from '../auth';
 
 import { customerOutputSchema } from '../output-schemas';
 export const stripeCreateCustomer = createAction({
@@ -98,14 +99,12 @@ export const stripeCreateCustomer = createAction({
         country: context.propsValue.country,
       },
     };
-    const response = await httpClient.sendRequest({
+    const response = await stripeClient.request({
+      auth: context.auth,
       method: HttpMethod.POST,
-      url: 'https://api.stripe.com/v1/customers',
-      headers: {
-        Authorization: 'Bearer ' + context.auth.secret_text,
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body: stripeCommon.toFormBody({
+      path: '/customers',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: stripeUtils.toFormBody({
         email: customer.email,
         name: customer.name,
         description: customer.description,
@@ -113,6 +112,6 @@ export const stripeCreateCustomer = createAction({
         address: customer.address,
       }),
     });
-    return response.body;
+    return response;
   },
 });

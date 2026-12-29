@@ -1,11 +1,7 @@
+import { stripeApi } from '../common/api';
+import { stripeProps } from '../common/props';
 import { createAction } from '@activepieces/pieces-framework';
-import {
-  httpClient,
-  HttpMethod,
-  AuthenticationType,
-} from '@activepieces/pieces-common';
-import { stripeAuth } from '../..';
-import { stripeCommon } from '../common';
+import { stripeAuth } from '../auth';
 
 import { invoiceOutputSchema } from '../output-schemas';
 export const stripeRetrieveInvoice = createAction({
@@ -21,21 +17,15 @@ export const stripeRetrieveInvoice = createAction({
     idempotent: true,
   },
   props: {
-    invoice_id: stripeCommon.invoice, 
+    invoice_id: stripeProps.invoice({ required: true }),
   },
   outputSchema: invoiceOutputSchema,
   async run(context) {
     const { invoice_id } = context.propsValue;
 
-    const response = await httpClient.sendRequest({
-      method: HttpMethod.GET,
-      url: `${stripeCommon.baseUrl}/invoices/${invoice_id}`,
-      authentication: {
-        type: AuthenticationType.BEARER_TOKEN,
-        token: context.auth.secret_text,
-      },
+    return await stripeApi.getInvoice({
+      auth: context.auth,
+      invoiceId: invoice_id,
     });
-
-    return response.body;
   },
 });

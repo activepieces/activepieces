@@ -8,9 +8,11 @@ import { windowSizeHooks } from './window-size-hooks';
 function run({
   update,
   waitForRoute,
+  motion = '',
 }: {
   update: () => void;
   waitForRoute: boolean;
+  motion?: LayoutMotion;
 }): void {
   if (applying) {
     update();
@@ -35,7 +37,7 @@ function run({
   );
   if (!move) return;
   active = move;
-  root.dataset.chatMove = '';
+  root.dataset.chatMove = motion;
   move.finished
     .finally(() => {
       if (active !== move) return;
@@ -117,6 +119,8 @@ export const layoutMove = {
   routeCommitted,
   watchKeyPresses,
 };
+
+type LayoutMotion = '' | 'open' | 'close';
 
 type LayoutTransition = {
   finished: Promise<void>;

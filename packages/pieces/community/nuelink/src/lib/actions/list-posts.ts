@@ -23,8 +23,9 @@ export const listPosts = createAction({
     collection: nuelinkProps.collection({ required: false, description: 'Only list posts of this collection. Leave empty for all collections.' }),
     view: Property.StaticDropdown({
       displayName: 'Show',
-      description: 'Which kind of posts to list. Leave empty for all.',
+      description: 'Leave empty for every kind.',
       required: false,
+      width: 'half',
       options: {
         options: [
           { label: 'Queued', value: 'QUEUE' },
@@ -36,23 +37,28 @@ export const listPosts = createAction({
     }),
     postType: Property.StaticDropdown({
       displayName: 'Post Type',
+      description: 'Leave empty for every type.',
       required: false,
+      width: 'half',
       options: { options: POST_TYPES.map((type) => ({ label: titleCase({ text: type }), value: type })) },
     }),
     createdFrom: Property.DateTime({
       displayName: 'Created From',
-      description: 'Only posts created at or after this time. A time without a timezone is read as UTC.',
+      description: 'At or after this time (UTC if no timezone).',
       required: false,
+      width: 'half',
     }),
     createdTo: Property.DateTime({
       displayName: 'Created To',
-      description: 'Only posts created at or before this time. A time without a timezone is read as UTC.',
+      description: 'At or before this time (UTC if no timezone).',
       required: false,
+      width: 'half',
     }),
     sortBy: Property.StaticDropdown({
       displayName: 'Sort By',
       required: false,
       defaultValue: 'id',
+      width: 'half',
       options: {
         options: [
           { label: 'Post ID', value: 'id' },
@@ -67,6 +73,11 @@ export const listPosts = createAction({
     page: nuelinkProps.page(),
     perPage: nuelinkProps.perPage(),
   },
+  propertyGroups: [
+    { key: 'scope', display: 'section', label: 'Posts to list', icon: 'filter', props: ['brand', 'collection', 'view', 'postType'] },
+    { key: 'created', display: 'section', label: 'Created between', icon: 'calendar', props: ['createdFrom', 'createdTo'] },
+    { key: 'paging', display: 'section', label: 'Sort and page', icon: 'sliders', props: ['sortBy', 'sortOrder', 'page', 'perPage'] },
+  ],
   outputSchema: nuelinkOutputSchemas.listPosts,
   async run(context) {
     const apiKey = nuelinkClient.apiKeyOf({ auth: context.auth });

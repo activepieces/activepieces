@@ -1,6 +1,6 @@
 import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
-import { createClient } from '@supabase/supabase-js';
 import { supabaseAuth } from '../auth';
+import { supabaseClient } from '../common/client';
 import { createUserActionOutputSchema } from '../output-schemas';
 
 export const createUser = createAction({
@@ -69,7 +69,7 @@ export const createUser = createAction({
     async run(context) {
         const { email, phone, password, emailConfirm, userMetadata } = context.propsValue;
         const { url, apiKey } = context.auth.props;
-        const supabase = createClient(url, apiKey);
+        const supabase = supabaseClient.create({ auth: { url, apiKey } });
 
         if (!email && !phone) {
             throw new Error('Either Email or Phone must be provided.');

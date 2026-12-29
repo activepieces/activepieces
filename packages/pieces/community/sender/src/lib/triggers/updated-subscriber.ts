@@ -12,7 +12,7 @@ export const updatedSubscriberTrigger = createTrigger({
   outputSchema: senderSubscriberTriggerOutputSchema,
   classification: 'READ',
   displayName: 'Updated Subscriber',
-  description: "Fires when a subscriber's data (fields) is updated",
+  description: "Fires when a subscriber's details change",
   aiMetadata: {
     description: "Fires when an existing subscriber's data or custom fields are updated in the connected Sender account, representing the changed contact.",
   },

@@ -21,6 +21,9 @@ export const deleteObjectAction = createAction({
     collection: totalcmsProps.collection(),
     object_id: totalcmsProps.object({ description: 'The object to delete. This cannot be undone.' }),
   },
+  propertyGroups: [
+    { key: 'target', display: 'section', label: 'Object to Delete', icon: 'trash', props: ['collection', 'object_id'] },
+  ],
   outputSchema: totalcmsOutputSchemas.deleted,
   async run(context) {
     const collection = totalcmsShape.requireId({ value: context.propsValue.collection, label: 'Collection' });

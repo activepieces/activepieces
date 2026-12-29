@@ -22,6 +22,7 @@ export const createFolderAction = createAction({
     domain: shortIoAiProps.domain(),
     name: Property.ShortText({
       displayName: 'Folder Name',
+      placeholder: 'Campaigns',
       required: true,
     }),
   },

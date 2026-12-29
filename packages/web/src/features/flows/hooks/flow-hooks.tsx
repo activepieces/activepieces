@@ -444,21 +444,24 @@ export const flowHooks = {
   },
   useStartFromScratch: (folderId: string) => {
     const navigate = useNavigate();
-    return useMutation<PopulatedFlow, Error, void>({
-      mutationFn: async () => {
+    return useMutation<PopulatedFlow, Error, StartFromScratchRequest | void>({
+      mutationFn: async (request) => {
         const folder =
           folderId !== UncategorizedFolderId
             ? await foldersApi.get(folderId)
             : undefined;
         const flow = await flowsApi.create({
-          projectId: authenticationSession.getProjectId()!,
+          projectId:
+            request?.projectId ?? authenticationSession.getProjectId()!,
           displayName: t('Untitled'),
           folderName: folder?.displayName,
         });
         return flow;
       },
       onSuccess: (flow) => {
-        navigate(`/flows/${flow.id}?${NEW_FLOW_QUERY_PARAM}=true`);
+        navigate(
+          `/projects/${flow.projectId}/flows/${flow.id}?${NEW_FLOW_QUERY_PARAM}=true`,
+        );
       },
     });
   },
@@ -688,3 +691,5 @@ type UseChangeFlowStatusParams = {
 };
 
 const FLOWS_PAGE_SIZE = 1000;
+
+type StartFromScratchRequest = { projectId: string };

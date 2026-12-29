@@ -9,20 +9,21 @@ export default createAction({
     classification: 'WRITE',
     auth: odooAuth,
     displayName: 'Custom Create Record',
-    description: 'Create a new record in the specified model',
+    description: 'Create a record in any Odoo model from a JSON object.',
     audience: 'human',
     aiMetadata: { description: 'Creates a new record in any Odoo model via the XML-RPC create call, given a model name and a JSON object of field names to values, and returns the new record id. Use this generic writer when no model-specific create action fits. Not idempotent — each call inserts a new record.', idempotent: false },
     outputSchema: createRecordOutputSchema,
     props: {
         model: Property.ShortText({
             displayName: 'Model',
-            description: "Model name. e.g.: res.partner",
+            description: 'Technical model name.',
+            placeholder: 'res.partner',
             required: true,
             defaultValue: 'res.partner',
         }),
         fields: Property.Json({
             displayName: 'Fields and Values',
-            description: 'JSON object of field names and their corresponding values',
+            description: 'Field names and values as a JSON object.',
             required: true,
             defaultValue: {
                 "name": "New Partner",

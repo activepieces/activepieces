@@ -5,8 +5,15 @@ import {
   AuthenticationType,
 } from '@activepieces/pieces-common';
 import FormData from 'form-data';
-import { googleDriveAuth, getAccessToken } from '../auth';
+import { drive as googleDrive } from '@googleapis/drive';
+import {
+  googleDriveAuth,
+  createGoogleClient,
+  getAccessToken,
+} from '../auth';
 import mime from 'mime-types';
+import { driveDestination } from '../common/destination';
+import { driveFileFields } from '../common/file-fields';
 import { driveUploadFileOutputSchema } from '../output-schemas';
 
 export const driveUploadFile = createAction({
@@ -41,6 +48,15 @@ export const driveUploadFile = createAction({
     }),
   },
   async run(context) {
+    const drive = googleDrive({
+      version: 'v3',
+      auth: await createGoogleClient(context.auth),
+    });
+    await driveDestination.assertUsable({
+      drive,
+      folderId: context.propsValue.parent_folder_id,
+    });
+
     const fileData = context.propsValue.file;
     const mimeType = mime.lookup(fileData.extension ? fileData.extension : '');
 
@@ -65,6 +81,7 @@ export const driveUploadFile = createAction({
       queryParams: {
         uploadType: 'multipart',
         supportsAllDrives: 'true',
+        fields: driveFileFields({ schema: driveUploadFileOutputSchema }),
       },
       body: form,
       headers: {

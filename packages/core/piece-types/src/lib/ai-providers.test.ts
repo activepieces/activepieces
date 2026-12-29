@@ -39,6 +39,7 @@ describe('AI_PROVIDER_CAPABILITIES', () => {
             AIProviderName.LITELLM,
             AIProviderName.OPENAI,
             AIProviderName.OPENROUTER,
+            AIProviderName.VERCEL_GATEWAY,
         ].sort())
     })
 })

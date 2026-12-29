@@ -2,6 +2,7 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import { googleDriveAuth, createGoogleClient } from '../auth';
 import { common } from '../common';
 import { drive as googleDrive } from '@googleapis/drive';
+import { driveDestination } from '../common/destination';
 import { createNewGdriveFolderActionOutputSchema } from '../output-schemas';
 
 export const googleDriveCreateNewFolder = createAction({
@@ -19,13 +20,17 @@ export const googleDriveCreateNewFolder = createAction({
       placeholder: 'Invoices 2026',
     }),
     parentFolder: common.properties.parentFolder,
-    include_team_drives: common.properties.include_team_drives,
+    include_team_drives: common.properties.team_drive_folders_in_list,
   },
   outputSchema: createNewGdriveFolderActionOutputSchema,
   async run(context) {
     const authClient = await createGoogleClient(context.auth);
 
     const drive = googleDrive({ version: 'v3', auth: authClient });
+    await driveDestination.assertUsable({
+      drive,
+      folderId: context.propsValue.parentFolder,
+    });
 
     const response = await drive.files.create({
       requestBody: {
@@ -35,7 +40,7 @@ export const googleDriveCreateNewFolder = createAction({
           ? { parents: [context.propsValue.parentFolder] }
           : {}),
       },
-      supportsAllDrives: context.propsValue.include_team_drives,
+      supportsAllDrives: true,
     });
 
     return response.data;
