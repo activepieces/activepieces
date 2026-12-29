@@ -20,7 +20,7 @@ export const createPin = createAction({
   audience: 'human',
   aiMetadata: {
     description:
-      'Creates a Pin on a Pinterest board by uploading media from a hosted image/video URL (or base64 image). Use to publish visual content to a board the user owns. Requires a valid board_id and a media source; each call creates a new Pin, so it is not idempotent.',
+      'Creates a Pin on a Pinterest board from a hosted image URL or a base64 image; this action cannot publish video. Use to publish visual content to a board the user owns. Requires a valid board_id and an image; each call creates a new Pin, so it is not idempotent. Product tags are added in a second request after the Pin is created: if Pinterest refuses them the step fails, but the Pin already exists.',
     idempotent: false,
   },
   propertyGroups: [
@@ -125,13 +125,14 @@ export const createPin = createAction({
     product_tags: pinIdMultiSelectDropdown,
     note: Property.ShortText({
       displayName: 'Note',
-      description: 'Private note only you can see.',
+      description: 'Pinterest no longer supports notes. This is not saved.',
       required: false,
       advanced: true,
     }),
     is_removable: Property.Checkbox({
-      displayName: 'Removable',
-      description: 'Marks an ad-only Pin that can be removed later.',
+      displayName: 'Ad-Only Pin',
+      description:
+        "Goes to your Ad-only Pins board instead of the chosen one, and is not shown on your profile.",
       required: false,
       defaultValue: false,
       advanced: true,
