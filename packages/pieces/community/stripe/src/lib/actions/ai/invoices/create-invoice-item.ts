@@ -26,13 +26,14 @@ export const stripeCreateInvoiceItem = createAction({
     amount: Property.Number({
       displayName: 'Amount',
       description:
-        'The amount in the smallest currency unit (e.g., 1050 for $10.50). Raw integer, not a decimal.',
-      required: true,
+        'The amount in the smallest currency unit (e.g., 1050 for $10.50). Raw integer, not a decimal. Required, with Currency, when no Price ID is given.',
+      required: false,
     }),
     currency: Property.ShortText({
       displayName: 'Currency',
-      description: 'The three-letter ISO currency code (e.g., usd).',
-      required: true,
+      description:
+        'The three-letter ISO currency code (e.g., usd). Required, with Amount, when no Price ID is given.',
+      required: false,
     }),
     description: Property.LongText({
       displayName: 'Description',
@@ -60,8 +61,12 @@ export const stripeCreateInvoiceItem = createAction({
       customer,
     };
 
+    if (!price && (amount === undefined || amount === null || !currency)) {
+      throw new Error('Give a Price ID, or both Amount and Currency.');
+    }
+
     if (price) {
-      body.price = price;
+      body['pricing[price]'] = price;
     } else {
       body.amount = amount;
       body.currency = currency;

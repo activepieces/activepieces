@@ -10,7 +10,8 @@ export const stripeCreateInvoice = createAction({
   classification: 'WRITE',
   auth: stripeAuth,
   displayName: 'Create Invoice',
-  description: 'Create a draft invoice for a customer.',
+  description:
+    'Create a draft invoice for a customer, billing their pending invoice items.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -63,6 +64,7 @@ export const stripeCreateInvoice = createAction({
         customer: invoice.customer,
         currency: invoice.currency,
         description: invoice.description,
+        pending_invoice_items_behavior: 'include',
       }),
     });
     return response;
