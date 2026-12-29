@@ -129,9 +129,11 @@ export const tablesV2RecordHooks = {
       sort,
       filters,
     });
-    const sortedFieldIds = new Set(sort.map((key) => key.fieldExternalId));
-    const viewFieldIds = new Set([
-      ...sortedFieldIds,
+    const sortedFieldExternalIds = new Set(
+      sort.map((key) => key.fieldExternalId),
+    );
+    const viewFieldExternalIds = new Set([
+      ...sortedFieldExternalIds,
       ...(isNil(filters) ? [] : tableV2FilterGroup.conditionsOf(filters)).map(
         (condition) => condition.fieldExternalId,
       ),
@@ -176,11 +178,11 @@ export const tablesV2RecordHooks = {
         isViewReloadNeededRef.current ||=
           tableV2RecordPages.findChangedRecordIds({
             changes,
-            fieldIds: viewFieldIds,
+            fieldExternalIds: viewFieldExternalIds,
           }).size > 0;
         const editedRecordIds = tableV2RecordPages.findChangedRecordIds({
           changes,
-          fieldIds: sortedFieldIds,
+          fieldExternalIds: sortedFieldExternalIds,
         });
         await restartRunningReloads({ queryClient, tableExternalId });
         const recordPagesBeforeEdit =
