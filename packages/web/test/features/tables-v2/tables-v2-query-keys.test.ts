@@ -49,8 +49,9 @@ function buildEveryKey(): unknown[] {
     }),
     tablesV2QueryKeys.viewRecordCount({ tableExternalId, filters: undefined }),
     tablesV2QueryKeys.pendingChanges({ tableExternalId }),
-    tablesV2QueryKeys.pendingChangesQueue({ tableExternalId }),
+    tablesV2QueryKeys.pendingChangesMutationOptions({ tableExternalId }),
     tablesV2QueryKeys.saveCells({ tableExternalId }),
+    tablesV2QueryKeys.moveField({ tableExternalId }),
   ];
 }
 

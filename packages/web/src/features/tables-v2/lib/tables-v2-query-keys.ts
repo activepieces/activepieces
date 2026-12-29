@@ -43,7 +43,11 @@ export const tablesV2QueryKeys = {
     tableExternalId,
     'pending-changes',
   ],
-  pendingChangesQueue: ({ tableExternalId }: { tableExternalId: string }) => ({
+  pendingChangesMutationOptions: ({
+    tableExternalId,
+  }: {
+    tableExternalId: string;
+  }) => ({
     scope: {
       id: `tables-v2-pending-changes-${authenticationSession.getProjectId()}-${tableExternalId}`,
     },
@@ -60,6 +64,13 @@ export const tablesV2QueryKeys = {
     tableExternalId,
     'pending-changes',
     'save-cells',
+  ],
+  moveField: ({ tableExternalId }: { tableExternalId: string }) => [
+    'tables-v2',
+    authenticationSession.getProjectId(),
+    tableExternalId,
+    'pending-changes',
+    'move-field',
   ],
 };
 
