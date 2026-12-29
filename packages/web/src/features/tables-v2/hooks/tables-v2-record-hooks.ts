@@ -11,10 +11,10 @@ import {
 import { useRef } from 'react';
 
 import { CellChange } from '@/components/custom/data-grid/lib/data-grid-types';
-import { internalErrorToast } from '@/components/ui/sonner';
 
 import { tablesV2Api } from '../api/tables-v2-api';
 import { RecordPages, tableV2RecordPages } from '../lib/table-v2-record-pages';
+import { tableV2SaveErrors } from '../lib/table-v2-save-errors';
 import { tablesV2QueryKeys } from '../lib/tables-v2-query-keys';
 
 import { tablesV2UiHooks } from './tables-v2-ui-hooks';
@@ -161,7 +161,7 @@ export const tablesV2RecordHooks = {
       );
 
     return useMutation({
-      ...tablesV2QueryKeys.pendingChangesQueue({ tableExternalId }),
+      ...tablesV2QueryKeys.pendingChangesMutationOptions({ tableExternalId }),
       mutationKey,
       mutationFn: async (changes: CellChange[]) => {
         for (const records of chunk(
@@ -207,12 +207,13 @@ export const tablesV2RecordHooks = {
           );
         }
       },
-      onError: (_error, changes) => {
+      onError: (error, changes) => {
+        isViewReloadNeededRef.current = true;
         writeCellValuesToQueryData({
           changes,
           pickValue: (change) => change.previousValue,
         });
-        internalErrorToast();
+        tableV2SaveErrors.showToast(error);
       },
       onSettled: () => {
         const isLastPendingSave = queryClient.isMutating({ mutationKey }) === 1;
