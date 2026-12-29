@@ -93,12 +93,33 @@ describe('Tables v2 records list reloads', () => {
 
     await waitFor(() => expect(server.listCallCount()).toBe(3));
   });
+
+  it('reloads the view after a failed save, so values the server already stored show', async () => {
+    const server = fakeServer({ name: 'Zulu' });
+    const { result } = renderRecordHooks();
+    await waitFor(() => expect(server.listCallCount()).toBe(1));
+    server.answerList();
+    await waitFor(() => expect(shownName(result.current)).toBe('Zulu'));
+
+    act(() =>
+      result.current.saveCells.mutate([
+        { rowId: RECORD_ID, columnId: 'name', previousValue: 'Zulu', newValue: 'Alpha' },
+      ]),
+    );
+    await waitFor(() => expect(tablesV2Api.updateRecords).toHaveBeenCalled());
+    server.failSaveAfterStoring();
+
+    await waitFor(() => expect(server.listCallCount()).toBe(2));
+    server.answerList();
+    await waitFor(() => expect(shownName(result.current)).toBe('Alpha'));
+  });
 });
 
 function fakeServer({ name }: { name: string }) {
   let storedName = name;
   const listAnswers: (() => void)[] = [];
   let finishSave = () => undefined;
+  let failSaveAfterStoring = () => undefined;
   vi.mocked(tablesV2Api.listRecords).mockImplementation(() => {
     const nameAtRequest = storedName;
     return new Promise((resolve) => {
@@ -107,16 +128,21 @@ function fakeServer({ name }: { name: string }) {
   });
   vi.mocked(tablesV2Api.updateRecords).mockImplementation(
     () =>
-      new Promise((resolve) => {
+      new Promise((resolve, reject) => {
         finishSave = () => {
           storedName = 'Alpha';
           resolve({ records: [] });
+        };
+        failSaveAfterStoring = () => {
+          storedName = 'Alpha';
+          reject(new Error('the next chunk failed'));
         };
       }),
   );
   return {
     answerList: () => act(() => listAnswers.shift()?.()),
     finishSave: () => act(() => finishSave()),
+    failSaveAfterStoring: () => act(() => failSaveAfterStoring()),
     listCallCount: () => vi.mocked(tablesV2Api.listRecords).mock.calls.length,
   };
 }
