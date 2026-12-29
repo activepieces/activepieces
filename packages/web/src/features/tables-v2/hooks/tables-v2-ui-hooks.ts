@@ -57,6 +57,15 @@ export function createTableViewStore({
         }),
         redoEntries: [],
       }),
+    removeHistoryEntry: ({ entry }) =>
+      set({
+        undoEntries: get().undoEntries.filter(
+          (candidate) => candidate !== entry,
+        ),
+        redoEntries: get().redoEntries.filter(
+          (candidate) => candidate !== entry,
+        ),
+      }),
     takeHistoryEntry: (direction) => {
       const { undoEntries, redoEntries } = get();
       switch (direction) {
@@ -82,13 +91,17 @@ export function createTableViewStore({
         }
       }
     },
-    openPopover: null,
-    openFilterFieldId: null,
-    openViewPopover: (openPopover) =>
-      set({ openPopover, openFilterFieldId: null }),
-    openFilter: (openFilterFieldId) =>
-      set({ openPopover: ViewPopover.FILTER, openFilterFieldId }),
-    closeViewPopover: () => set({ openPopover: null, openFilterFieldId: null }),
+    shownPopover: null,
+    shownFilterFieldExternalId: null,
+    openViewPopover: (popover) =>
+      set({ shownPopover: popover, shownFilterFieldExternalId: null }),
+    openFilter: (fieldExternalId) =>
+      set({
+        shownPopover: ViewPopover.FILTER,
+        shownFilterFieldExternalId: fieldExternalId,
+      }),
+    closeViewPopover: () =>
+      set({ shownPopover: null, shownFilterFieldExternalId: null }),
   }));
 }
 
@@ -196,9 +209,10 @@ type TableViewStore = {
     entry: HistoryEntry;
     mergesIntoLastEntry?: boolean;
   }) => void;
+  removeHistoryEntry: (params: { entry: HistoryEntry }) => void;
   takeHistoryEntry: (direction: HistoryDirection) => HistoryEntry | undefined;
-  openPopover: ViewPopover | null;
-  openFilterFieldId: string | null;
+  shownPopover: ViewPopover | null;
+  shownFilterFieldExternalId: string | null;
   openViewPopover: (popover: ViewPopover) => void;
   openFilter: (fieldExternalId: string) => void;
   closeViewPopover: () => void;

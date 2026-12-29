@@ -4786,5 +4786,7 @@
   "Is not empty": "Is not empty",
   "Is on or after": "Is on or after",
   "Is on or before": "Is on or before",
-  "Starts with": "Starts with"
+  "Starts with": "Starts with",
+  "This Table is busy with another change. Try again in a few seconds.": "This Table is busy with another change. Try again in a few seconds.",
+  "A value no longer fits its Field. Refresh the page and try again.": "A value no longer fits its Field. Refresh the page and try again."
 }

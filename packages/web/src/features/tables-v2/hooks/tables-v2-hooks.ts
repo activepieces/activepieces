@@ -8,9 +8,9 @@ import {
 } from '@tanstack/react-query';
 
 import { api } from '@/lib/api';
-import { authenticationSession } from '@/lib/authentication-session';
 
 import { tablesV2Api } from '../api/tables-v2-api';
+import { tablesV2QueryKeys } from '../lib/tables-v2-query-keys';
 
 export const tablesV2Hooks = {
   useTable: ({ tableExternalId }: { tableExternalId: string }) =>
@@ -61,26 +61,6 @@ function retryUnlessTableNotFound(failureCount: number, error: Error) {
     failureCount < MAX_QUERY_RETRIES
   );
 }
-
-const tablesV2QueryKeys = {
-  table: ({ tableExternalId }: { tableExternalId: string }) => [
-    'tables-v2',
-    authenticationSession.getProjectId(),
-    tableExternalId,
-  ],
-  fields: ({ tableExternalId }: { tableExternalId: string }) => [
-    'tables-v2',
-    authenticationSession.getProjectId(),
-    tableExternalId,
-    'fields',
-  ],
-  records: ({ tableExternalId }: { tableExternalId: string }) => [
-    'tables-v2',
-    authenticationSession.getProjectId(),
-    tableExternalId,
-    'records',
-  ],
-};
 
 const RECORDS_PAGE_SIZE = 200;
 const MAX_QUERY_RETRIES = 3;
