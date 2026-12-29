@@ -471,13 +471,12 @@
   "Leave empty to copy to the top level of the library.": "Deixe em branco para copiar para o nível superior da biblioteca.",
   "Leave empty to keep the original name.": "Deixe em branco para manter o nome original.",
   "What to do if the destination has an item with this name.": "O que fazer se o destino tiver um item com este nome.",
-  "Pick \"Root\" for the top level of the library.": "Escolha \"Root\" para o nível superior da biblioteca.",
+  "Pick \"Root Folder\" for the top level of the library.": "Escolha \"Root Folder\" para o nível superior da biblioteca.",
   "Only files at the top level of the library are listed.": "Somente arquivos no nível superior da biblioteca são listados.",
   "Leave empty to keep the file's name.": "Deixe em branco para manter o nome do arquivo.",
   "Used with By Path. The path from the library root.": "Usado com Por caminho. O caminho a partir da raiz da biblioteca.",
   "Used with By Name. A file name or keyword.": "Usado com Por nome. Um nome de arquivo ou palavra-chave.",
   "Used with By Name. Leave empty to search the whole library.": "Usado com Por nome. Deixe em branco para pesquisar em toda a biblioteca.",
-  "Pick \"Root Folder\" for the top level of the library.": "Escolha \"Root Folder\" para o nível superior da biblioteca.",
   "Adds each item's SharePoint column values. Slower.": "Adiciona os valores das colunas do SharePoint de cada item. Mais lento.",
   "Most items to return. The API returns up to 200 by default.": "Máximo de itens a retornar. A API retorna até 200 por padrão.",
   "Comma-separated properties to return.": "Propriedades separadas por vírgula a retornar.",
@@ -957,7 +956,6 @@
   "Triggers when a list is created or updated in a site.": "Aciona quando uma lista é criada ou atualizada em um site.",
   "Folder to Monitor": "Pasta para Monitorar",
   "The folder whose direct subfolders are watched.": "A pasta cujas subpastas diretas são monitoradas.",
-  "Only subfolders that exist when the flow is turned on are watched.": "Apenas subpastas que existirem quando o flow for ativado são monitoradas.",
   "Due Date": "Data de vencimento",
   "Priority": "Prioridade"
 }
