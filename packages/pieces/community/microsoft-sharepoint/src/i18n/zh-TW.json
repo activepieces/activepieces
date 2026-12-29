@@ -471,13 +471,12 @@
   "Leave empty to copy to the top level of the library.": "留空以複製到文件庫頂層。",
   "Leave empty to keep the original name.": "留空以保留原始名稱。",
   "What to do if the destination has an item with this name.": "如果目的地已有同名項目，請執行的動作。",
-  "Pick \"Root\" for the top level of the library.": "選擇 \"Root\" 作為程式庫的頂層。",
+  "Pick \"Root Folder\" for the top level of the library.": "選擇 \"Root Folder\" 作為程式庫的頂層。",
   "Only files at the top level of the library are listed.": "僅列出文件庫頂層中的檔案。",
   "Leave empty to keep the file's name.": "留空以保留檔案名稱。",
   "Used with By Path. The path from the library root.": "與 By Path 搭配使用。來自文件庫根目錄的路徑。",
   "Used with By Name. A file name or keyword.": "與 By Name 搭配使用。檔案名稱或關鍵字。",
   "Used with By Name. Leave empty to search the whole library.": "與 By Name 搭配使用。留空以搜尋整個文件庫。",
-  "Pick \"Root Folder\" for the top level of the library.": "選擇 \"Root Folder\" 作為程式庫的頂層。",
   "Adds each item's SharePoint column values. Slower.": "加入每個項目的 SharePoint 欄位值。速度較慢。",
   "Most items to return. The API returns up to 200 by default.": "要傳回的最多項目數。API 預設最多傳回 200 個。",
   "Comma-separated properties to return.": "要傳回的以逗號分隔屬性。",
@@ -957,7 +956,6 @@
   "Triggers when a list is created or updated in a site.": "Triggers when a list is created or updated in a site.",
   "Folder to Monitor": "Folder to Monitor",
   "The folder whose direct subfolders are watched.": "其直接子資料夾會被監視的資料夾。",
-  "Only subfolders that exist when the flow is turned on are watched.": "僅監看在流程啟用時已存在的子資料夾。",
   "Due Date": "Due Date",
   "Priority": "Priority"
 }
