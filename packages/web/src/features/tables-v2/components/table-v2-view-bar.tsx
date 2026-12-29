@@ -41,14 +41,14 @@ export function TableV2ViewBar({ heading }: TableV2ViewBarProps) {
   const [
     viewFilters,
     changeViewSettings,
-    openPopover,
+    shownPopover,
     openViewPopover,
     openFilter,
     closeViewPopover,
   ] = tablesV2UiHooks.useTableViewStateContext((state) => [
     state.viewSettings.filters,
     state.changeViewSettings,
-    state.openPopover,
+    state.shownPopover,
     state.openViewPopover,
     state.openFilter,
     state.closeViewPopover,
@@ -123,7 +123,7 @@ export function TableV2ViewBar({ heading }: TableV2ViewBarProps) {
         {heading}
         <div className="ms-auto flex items-center gap-0.5">
           <Popover
-            open={openPopover === ViewPopover.FILTER_PICKER}
+            open={shownPopover === ViewPopover.FILTER_PICKER}
             onOpenChange={(open) =>
               open
                 ? openViewPopover(ViewPopover.FILTER_PICKER)
@@ -150,7 +150,7 @@ export function TableV2ViewBar({ heading }: TableV2ViewBarProps) {
             </PopoverContent>
           </Popover>
           <Popover
-            open={openPopover === ViewPopover.SORT_PICKER}
+            open={shownPopover === ViewPopover.SORT_PICKER}
             onOpenChange={(open) =>
               open
                 ? openViewPopover(
@@ -214,7 +214,7 @@ export function TableV2ViewBar({ heading }: TableV2ViewBarProps) {
             {sort.length > 0 && (
               <>
                 <Popover
-                  open={openPopover === ViewPopover.SORT_LIST}
+                  open={shownPopover === ViewPopover.SORT_LIST}
                   onOpenChange={(open) =>
                     open
                       ? openViewPopover(ViewPopover.SORT_LIST)
@@ -271,7 +271,7 @@ export function TableV2ViewBar({ heading }: TableV2ViewBarProps) {
             />
             {(unfilteredFields.length > 0 || advancedFilter === null) && (
               <Popover
-                open={openPopover === ViewPopover.ADD_FILTER}
+                open={shownPopover === ViewPopover.ADD_FILTER}
                 onOpenChange={(open) =>
                   open
                     ? openViewPopover(ViewPopover.ADD_FILTER)
