@@ -471,13 +471,12 @@
   "Leave empty to copy to the top level of the library.": "Leave empty to copy to the top level of the library.",
   "Leave empty to keep the original name.": "Leave empty to keep the original name.",
   "What to do if the destination has an item with this name.": "What to do if the destination has an item with this name.",
-  "Pick \"Root\" for the top level of the library.": "Pick \"Root\" for the top level of the library.",
+  "Pick \"Root Folder\" for the top level of the library.": "Pick \"Root Folder\" for the top level of the library.",
   "Only files at the top level of the library are listed.": "Only files at the top level of the library are listed.",
   "Leave empty to keep the file's name.": "Leave empty to keep the file's name.",
   "Used with By Path. The path from the library root.": "Used with By Path. The path from the library root.",
   "Used with By Name. A file name or keyword.": "Used with By Name. A file name or keyword.",
   "Used with By Name. Leave empty to search the whole library.": "Used with By Name. Leave empty to search the whole library.",
-  "Pick \"Root Folder\" for the top level of the library.": "Pick \"Root Folder\" for the top level of the library.",
   "Adds each item's SharePoint column values. Slower.": "Adds each item's SharePoint column values. Slower.",
   "Most items to return. The API returns up to 200 by default.": "Most items to return. The API returns up to 200 by default.",
   "Comma-separated properties to return.": "Comma-separated properties to return.",
@@ -957,7 +956,6 @@
   "Triggers when a list is created or updated in a site.": "Triggers when a list is created or updated in a site.",
   "Folder to Monitor": "Folder to Monitor",
   "The folder whose direct subfolders are watched.": "The folder whose direct subfolders are watched.",
-  "Only subfolders that exist when the flow is turned on are watched.": "Only subfolders that exist when the flow is turned on are watched.",
   "Due Date": "Due Date",
   "Priority": "Priority"
 }
