@@ -3,6 +3,7 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import { groqAuth } from '../../auth';
 import { groqAiProps } from '../../common/ai-props';
 import { groqClient } from '../../common/client';
+import { groqUtils } from '../../common/utils';
 import { groqCreateResponseOutputSchema } from '../../output-schemas';
 
 export const createResponseAction = createAction({
@@ -32,7 +33,7 @@ export const createResponseAction = createAction({
     }),
     maxOutputTokens: Property.Number({
       displayName: 'Max Output Tokens',
-      description: 'Upper limit on generated tokens, reasoning included.',
+      description: "Includes reasoning. When empty, Groq's own low limit cuts long replies.",
       required: false,
     }),
     temperature: Property.Number({
@@ -73,27 +74,29 @@ export const createResponseAction = createAction({
     additionalFields: groqAiProps.additionalFields({ required: false }),
   },
   async run({ auth, propsValue }) {
-    if (!propsValue.input && !propsValue.additionalFields?.['input']) {
+    if (!groqUtils.isSet(propsValue.input) && !groqUtils.isSet(propsValue.additionalFields?.['input'])) {
       throw new Error('Set Input, or "input" in Additional Fields.');
     }
     return await groqClient.request({
       auth,
       method: HttpMethod.POST,
       path: '/responses',
-      body: {
-        ...propsValue.additionalFields,
-        model: propsValue.modelId,
-        ...(propsValue.input ? { input: propsValue.input } : {}),
-        instructions: propsValue.instructions,
-        max_output_tokens: propsValue.maxOutputTokens,
-        temperature: propsValue.temperature,
-        top_p: propsValue.topP,
-        reasoning: propsValue.reasoningEffort ? { effort: propsValue.reasoningEffort } : undefined,
-        text: propsValue.jsonSchema
-          ? { format: { type: 'json_schema', ...propsValue.jsonSchema } }
-          : undefined,
-        tools: propsValue.tools,
-      },
+      body: groqUtils.requestBody({
+        additionalFields: propsValue.additionalFields,
+        fields: {
+          model: propsValue.modelId,
+          input: propsValue.input,
+          instructions: propsValue.instructions,
+          max_output_tokens: propsValue.maxOutputTokens,
+          temperature: propsValue.temperature,
+          top_p: propsValue.topP,
+          reasoning: propsValue.reasoningEffort ? { effort: propsValue.reasoningEffort } : undefined,
+          text: groqUtils.isSet(propsValue.jsonSchema)
+            ? { format: { type: 'json_schema', ...propsValue.jsonSchema } }
+            : undefined,
+          tools: propsValue.tools,
+        },
+      }),
     });
   },
 });
