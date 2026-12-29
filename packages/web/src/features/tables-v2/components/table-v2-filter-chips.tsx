@@ -37,14 +37,14 @@ export function TableV2FilterChips({
   onViewFiltersChange,
 }: TableV2FilterChipsProps) {
   const [
-    openPopover,
-    openFilterFieldId,
+    shownPopover,
+    shownFilterFieldExternalId,
     openViewPopover,
     openFilter,
     closeViewPopover,
   ] = tablesV2UiHooks.useTableViewStateContext((state) => [
-    state.openPopover,
-    state.openFilterFieldId,
+    state.shownPopover,
+    state.shownFilterFieldExternalId,
     state.openViewPopover,
     state.openFilter,
     state.closeViewPopover,
@@ -69,7 +69,7 @@ export function TableV2FilterChips({
     <>
       {advancedFilter !== null && (
         <Popover
-          open={openPopover === ViewPopover.ADVANCED_FILTER}
+          open={shownPopover === ViewPopover.ADVANCED_FILTER}
           onOpenChange={(open) =>
             open
               ? openViewPopover(ViewPopover.ADVANCED_FILTER)
@@ -119,8 +119,8 @@ export function TableV2FilterChips({
           <Popover
             key={filter.fieldExternalId}
             open={
-              openPopover === ViewPopover.FILTER &&
-              openFilterFieldId === filter.fieldExternalId
+              shownPopover === ViewPopover.FILTER &&
+              shownFilterFieldExternalId === filter.fieldExternalId
             }
             onOpenChange={(open) => {
               if (!open) {
