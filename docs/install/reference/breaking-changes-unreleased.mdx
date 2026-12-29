@@ -8,6 +8,18 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Telegram Bot 0.10.0: five AI read actions fail on a Telegram error, and Request Approval Message is no longer an AI agent tool
+
+After you upgrade:
+
+- The AI actions **Get Bot Info**, **Get Chat**, **Get Chat Member**, **Get Chat Member Count** and **Get Chat Administrators** now fail when Telegram returns an error, and show Telegram's message. Before, the step succeeded and returned an object with `ok: false`.
+- AI agents and MCP clients can no longer use **Request Approval Message** as a direct tool, because it pauses the flow and always failed there. It stays available as a flow step.
+
+#### What you need to do
+
+- If a flow reads `ok: false` from one of these five actions: use the step's error handling instead.
+- If an agent has **Request Approval Message** as a tool: remove it, and put the approval in a flow.
+
 #### Supabase 0.5.0: row steps treat blank, empty and wrong values differently
 
 These changes apply to steps you move to 0.5.0:
