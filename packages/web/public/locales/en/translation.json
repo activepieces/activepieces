@@ -4794,5 +4794,7 @@
   "{count} sorts": "{count} sorts",
   "{max} sorts is the limit": "{max} sorts is the limit",
   "Drag to change the sort order": "Drag to change the sort order",
-  "Search for a field…": "Search for a field…"
+  "Search for a field…": "Search for a field…",
+  "This Table is busy with another change. Try again in a few seconds.": "This Table is busy with another change. Try again in a few seconds.",
+  "A value no longer fits its Field. Refresh the page and try again.": "A value no longer fits its Field. Refresh the page and try again."
 }
