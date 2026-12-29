@@ -181,21 +181,37 @@ async function addProductTags({
           : requestedTags,
     };
   } catch (error) {
-    const reason = error instanceof Error ? error.message : 'Unknown error';
+    const reason = toReason(error);
+    try {
+      await deletePinOperation({
+        accessToken,
+        pin_id: pin['id'],
+        ad_account_id: adAccountId,
+      });
+    } catch (deleteError) {
+      throw new Error(
+        `Pin ${pin['id']} was created, but the product tags could not be added: ${reason}. The Pin could not be deleted either: ${toReason(
+          deleteError
+        )}. Running the step again creates another Pin.`
+      );
+    }
     throw new Error(
-      `Pin ${pin['id']} was created, but Pinterest refused the product tags: ${reason.replace(
-        /\.$/,
-        ''
-      )}. Running the step again creates another Pin.`
+      `The product tags could not be added, so the new Pin was deleted: ${reason}.`
     );
   }
 }
 
+function toReason(error: unknown): string {
+  const message = error instanceof Error ? error.message : 'Unknown error';
+  return message.replace(/\.$/, '');
+}
+
 function toProductTagPinIds(value: unknown): string[] {
-  const values = Array.isArray(value) ? value : String(value ?? '').split(',');
+  const values: unknown[] = Array.isArray(value) ? value : [value];
   const pinIds = new Set(
     values
-      .map((pinId: unknown) => String(pinId ?? '').trim())
+      .flatMap((entry) => String(entry ?? '').split(','))
+      .map((pinId) => pinId.trim())
       .filter(isNonEmptyString)
   );
 

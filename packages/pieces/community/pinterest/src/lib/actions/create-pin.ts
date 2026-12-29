@@ -20,7 +20,7 @@ export const createPin = createAction({
   audience: 'human',
   aiMetadata: {
     description:
-      'Creates a Pin on a Pinterest board from a hosted image URL or a base64 image; this action cannot publish video. Use to publish visual content to a board the user owns. Requires a valid board_id and an image; each call creates a new Pin, so it is not idempotent. Product tags are added in a second request after the Pin is created: if Pinterest refuses them the step fails, but the Pin already exists.',
+      'Creates a Pin on a Pinterest board from a hosted image URL or a base64 image; this action cannot publish video. Use to publish visual content to a board the user owns. Requires a valid board_id and an image; each call creates a new Pin, so it is not idempotent. Product tags are added in a second request after the Pin is created: if that fails, the new Pin is deleted and the step fails.',
     idempotent: false,
   },
   propertyGroups: [

@@ -159,7 +159,7 @@ describe('PIE-1697 Create Pin with mapped product tags', () => {
     expect(calls).toHaveLength(1);
   });
 
-  test('a network error on the tags still says that the Pin exists', async () => {
+  test('when the network fails on the tags and on the delete, the error names the Pin', async () => {
     const replies = [new Response(JSON.stringify({ id: '9' }))];
     vi.stubGlobal('fetch', async () => {
       const reply = replies.shift();

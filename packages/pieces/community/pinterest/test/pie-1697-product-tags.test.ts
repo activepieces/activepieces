@@ -56,8 +56,8 @@ describe('PIE-1697 Create Pin with product tags', () => {
     expect(calls).toHaveLength(1);
   });
 
-  test('refused tags say that the Pin exists, and why they were refused', async () => {
-    mock({
+  test('refused tags delete the new Pin and say why they were refused', async () => {
+    const calls = mock({
       status: 400,
       body: {
         code: 1,
@@ -65,15 +65,57 @@ describe('PIE-1697 Create Pin with product tags', () => {
         details: { product_tags: [{ pin_id: '5', error_message: 'PIN_IS_PRIVATE' }] },
       },
     });
-    await expect(run({ product_tags: ['5'] })).rejects.toThrow(
-      'Pin 9 was created, but Pinterest refused the product tags: Bad Request: Ineligible product tags. (5: PIN_IS_PRIVATE). Running the step again creates another Pin.'
+    await expect(run({ product_tags: ['5'], ad_account_id: '77' })).rejects.toThrow(
+      /^The product tags could not be added, so the new Pin was deleted: Bad Request: Ineligible product tags\. \(5: PIN_IS_PRIVATE\)\.$/
     );
+    expect(calls).toHaveLength(3);
+    expect(calls[2]).toMatchObject({ method: 'DELETE', path: '/pins/9', query: { ad_account_id: '77' } });
+  });
+
+  test('four tries with refused tags leave no Pin behind', async () => {
+    const pins = new Set<string>();
+    let created = 0;
+    pinterestTest.mockPinterest(({ method, path }) => {
+      if (method === 'POST' && path === '/pins') {
+        created += 1;
+        pins.add(String(created));
+        return { body: { id: String(created) } };
+      }
+      if (method === 'DELETE') {
+        pins.delete(path.replace('/pins/', ''));
+        return { body: {} };
+      }
+      return { status: 400, body: { code: 1, message: 'Ineligible product tags.' } };
+    });
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      await expect(run({ product_tags: ['5'] })).rejects.toThrow(/the new Pin was deleted/);
+    }
+    expect(created).toBe(4);
+    expect([...pins]).toEqual([]);
+  });
+
+  test('a Pin that cannot be deleted is named, with both reasons', async () => {
+    pinterestTest.mockPinterest(({ method, path }) => {
+      if (method === 'DELETE') {
+        return { status: 500, body: { code: 1, message: 'Try later.' } };
+      }
+      return path === '/pins' ? { body: { id: '9' } } : { status: 400, body: { code: 1, message: 'Ineligible product tags.' } };
+    });
+    await expect(run({ product_tags: ['5'] })).rejects.toThrow(
+      /^Pin 9 was created, but the product tags could not be added: .*Ineligible product tags\. The Pin could not be deleted either: .*Try later\. Running the step again creates another Pin\.$/
+    );
+  });
+
+  test('Pin IDs in one text with commas are separate tags', async () => {
+    const calls = mock({ body: { product_tags: [] } });
+    await run({ product_tags: ['5, 6'] });
+    expect(calls[1].body).toEqual({ product_tags: [{ pin_id: '5' }, { pin_id: '6' }] });
   });
 
   test('no tagging access does not send the user to a new connection', async () => {
     mock({ status: 403, body: { code: 29, message: 'No access.' } });
     const failed = run({ product_tags: ['5'] });
-    await expect(failed).rejects.toThrow(/Pin 9 was created.*No access\. Running the step again/);
+    await expect(failed).rejects.toThrow(/the new Pin was deleted: .*No access\.$/);
     await expect(failed).rejects.not.toThrow(/new Pinterest connection/);
   });
 
@@ -85,9 +127,12 @@ describe('PIE-1697 Create Pin with product tags', () => {
 });
 
 function mock(tagReply: PinterestReply) {
-  return pinterestTest.mockPinterest(({ path }) =>
-    path === '/pins' ? { body: { id: '9', title: 'Summer salad' } } : tagReply
-  );
+  return pinterestTest.mockPinterest(({ method, path }) => {
+    if (method === 'DELETE') {
+      return { body: {} };
+    }
+    return path === '/pins' ? { body: { id: '9', title: 'Summer salad' } } : tagReply;
+  });
 }
 
 function run(input: { product_tags: string[] | undefined; ad_account_id?: string }) {
