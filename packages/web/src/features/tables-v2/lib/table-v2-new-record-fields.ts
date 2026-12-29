@@ -23,9 +23,11 @@ function toNewRecordFields({
   if (hasOrGroup(filters)) {
     return { fields: {}, matchesFilters: false };
   }
-  const fieldById = new Map(fields.map((field) => [field.externalId, field]));
+  const fieldByExternalId = new Map(
+    fields.map((field) => [field.externalId, field]),
+  );
   const filled = tableV2FilterGroup.conditionsOf(filters).map((condition) => {
-    const field = fieldById.get(condition.fieldExternalId);
+    const field = fieldByExternalId.get(condition.fieldExternalId);
     return {
       fieldExternalId: condition.fieldExternalId,
       value: isNil(field)
@@ -33,16 +35,16 @@ function toNewRecordFields({
         : buildNewRecordValue({ condition, field }),
     };
   });
-  const valuesByFieldId = Map.groupBy(
+  const valuesByFieldExternalId = Map.groupBy(
     filled.filter(({ value }) => !isNil(value)),
     ({ fieldExternalId }) => fieldExternalId,
   );
-  const hasConflict = [...valuesByFieldId.values()].some(
+  const hasConflict = [...valuesByFieldExternalId.values()].some(
     (fieldValues) => new Set(fieldValues.map(({ value }) => value)).size > 1,
   );
   return {
     fields: Object.fromEntries(
-      [...valuesByFieldId].map(([fieldExternalId, fieldValues]) => [
+      [...valuesByFieldExternalId].map(([fieldExternalId, fieldValues]) => [
         fieldExternalId,
         fieldValues[0]?.value,
       ]),
