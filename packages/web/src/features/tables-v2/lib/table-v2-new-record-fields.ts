@@ -10,6 +10,8 @@ import {
 } from '@activepieces/shared';
 import dayjs from 'dayjs';
 
+import { tableV2FilterCondition } from './table-v2-filter-condition';
+
 function toNewRecordFields({
   filters,
   fields,
@@ -26,31 +28,28 @@ function toNewRecordFields({
   const fieldByExternalId = new Map(
     fields.map((field) => [field.externalId, field]),
   );
-  const filled = tableV2FilterGroup.conditionsOf(filters).map((condition) => {
-    const field = fieldByExternalId.get(condition.fieldExternalId);
-    return {
-      fieldExternalId: condition.fieldExternalId,
-      value: isNil(field)
-        ? undefined
-        : buildNewRecordValue({ condition, field }),
-    };
-  });
-  const valuesByFieldExternalId = Map.groupBy(
-    filled.filter(({ value }) => !isNil(value)),
-    ({ fieldExternalId }) => fieldExternalId,
+  const conditionsByFieldExternalId = Map.groupBy(
+    tableV2FilterGroup.conditionsOf(filters),
+    (condition) => condition.fieldExternalId,
   );
-  const hasConflict = [...valuesByFieldExternalId.values()].some(
-    (fieldValues) => new Set(fieldValues.map(({ value }) => value)).size > 1,
+  const filled = [...conditionsByFieldExternalId].map(
+    ([fieldExternalId, conditions]) => {
+      const field = fieldByExternalId.get(fieldExternalId);
+      return {
+        fieldExternalId,
+        ...(isNil(field)
+          ? { value: undefined, matchesFilters: false }
+          : fillField({ field, conditions })),
+      };
+    },
   );
   return {
     fields: Object.fromEntries(
-      [...valuesByFieldExternalId].map(([fieldExternalId, fieldValues]) => [
-        fieldExternalId,
-        fieldValues[0]?.value,
-      ]),
+      filled
+        .filter(({ value }) => !isNil(value))
+        .map(({ fieldExternalId, value }) => [fieldExternalId, value]),
     ),
-    matchesFilters:
-      !hasConflict && filled.every(({ value }) => value !== undefined),
+    matchesFilters: filled.every(({ matchesFilters }) => matchesFilters),
   };
 }
 
@@ -61,6 +60,26 @@ function hasOrGroup(group: TableV2FilterGroup): boolean {
       (item) => tableV2FilterGroup.isGroup(item) && hasOrGroup(item),
     )
   );
+}
+
+function fillField({
+  field,
+  conditions,
+}: {
+  field: TableV2FieldResponse;
+  conditions: TableV2FilterCondition[];
+}): FilledField {
+  const proposedValues = conditions
+    .map((condition) => buildNewRecordValue({ condition, field }))
+    .filter((value) => !isNil(value));
+  const acceptedValue = [...proposedValues, null].find((value) =>
+    conditions.every((condition) =>
+      tableV2FilterCondition.acceptsValue({ condition, field, value }),
+    ),
+  );
+  return acceptedValue === undefined
+    ? { value: proposedValues[0], matchesFilters: false }
+    : { value: acceptedValue, matchesFilters: true };
 }
 
 function buildNewRecordValue({
@@ -78,14 +97,14 @@ function buildNewRecordValue({
     case TableV2FilterOperator.NOT_CO_MATCH_CASE:
     case TableV2FilterOperator.NONE_OF:
     case TableV2FilterOperator.NONE_OF_MATCH_CASE:
-      return null;
+      return undefined;
     case TableV2FilterOperator.EXISTS:
       return field.type === FieldType.STATIC_DROPDOWN
         ? field.options[0]?.value
         : undefined;
     case TableV2FilterOperator.ANY_OF:
     case TableV2FilterOperator.ANY_OF_MATCH_CASE:
-      return condition.value[0];
+      return condition.value[0]?.trim();
     case TableV2FilterOperator.EQ:
     case TableV2FilterOperator.EQ_MATCH_CASE:
     case TableV2FilterOperator.CO:
@@ -120,7 +139,9 @@ function buildNewRecordValueForComparisonFilter({
   switch (field.type) {
     case FieldType.TEXT:
     case FieldType.STATIC_DROPDOWN:
-      return isGreaterThan || isLessThan ? undefined : String(filterValue);
+      return isGreaterThan || isLessThan
+        ? undefined
+        : String(filterValue).trim();
     case FieldType.NUMBER: {
       const number = Number(filterValue);
       if (!Number.isFinite(number)) {
@@ -162,5 +183,10 @@ export const tableV2NewRecordFields = {
 
 type NewRecordFields = {
   fields: Record<string, unknown>;
+  matchesFilters: boolean;
+};
+
+type FilledField = {
+  value: unknown;
   matchesFilters: boolean;
 };
