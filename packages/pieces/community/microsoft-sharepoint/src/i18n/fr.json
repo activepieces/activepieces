@@ -471,13 +471,12 @@
   "Leave empty to copy to the top level of the library.": "Laissez vide pour copier au niveau supérieur de la bibliothèque.",
   "Leave empty to keep the original name.": "Laissez vide pour conserver le nom d'origine.",
   "What to do if the destination has an item with this name.": "Que faire si la destination contient un élément portant ce nom.",
-  "Pick \"Root\" for the top level of the library.": "Choisissez \"Root\" pour le niveau supérieur de la bibliothèque.",
+  "Pick \"Root Folder\" for the top level of the library.": "Choisissez \"Root Folder\" pour le niveau supérieur de la bibliothèque.",
   "Only files at the top level of the library are listed.": "Seuls les fichiers au niveau supérieur de la bibliothèque sont listés.",
   "Leave empty to keep the file's name.": "Laissez vide pour conserver le nom du fichier.",
   "Used with By Path. The path from the library root.": "Utilisé avec Par chemin. Le chemin depuis la racine de la bibliothèque.",
   "Used with By Name. A file name or keyword.": "Utilisé avec Par nom. Un nom de fichier ou un mot-clé.",
   "Used with By Name. Leave empty to search the whole library.": "Utilisé avec Par nom. Laissez vide pour rechercher dans toute la bibliothèque.",
-  "Pick \"Root Folder\" for the top level of the library.": "Choisissez \"Root Folder\" pour le niveau supérieur de la bibliothèque.",
   "Adds each item's SharePoint column values. Slower.": "Ajoute les valeurs de colonnes SharePoint de chaque élément. Plus lent.",
   "Most items to return. The API returns up to 200 by default.": "Nombre maximal d'éléments à renvoyer. L'API renvoie jusqu'à 200 par défaut.",
   "Comma-separated properties to return.": "Propriétés à renvoyer, séparées par des virgules.",
@@ -957,7 +956,6 @@
   "Triggers when a list is created or updated in a site.": "Déclenche quand une liste est créée ou mise à jour dans un site.",
   "Folder to Monitor": "Dossier à surveiller",
   "The folder whose direct subfolders are watched.": "Le dossier dont les sous-dossiers directs sont surveillés.",
-  "Only subfolders that exist when the flow is turned on are watched.": "Seuls les sous-dossiers qui existent lorsque le flux est activé sont surveillés.",
   "Due Date": "Date d'échéance",
   "Priority": "Priorité"
 }
