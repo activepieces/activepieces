@@ -471,13 +471,12 @@
   "Leave empty to copy to the top level of the library.": "留空则复制到库的顶层。",
   "Leave empty to keep the original name.": "留空则保留原名称。",
   "What to do if the destination has an item with this name.": "如果目标中已有同名项目，该怎么处理。",
-  "Pick \"Root\" for the top level of the library.": "库的顶层请选择“Root”。",
+  "Pick \"Root Folder\" for the top level of the library.": "库的顶层请选择“Root Folder”。",
   "Only files at the top level of the library are listed.": "仅列出库顶层的文件。",
   "Leave empty to keep the file's name.": "留空则保留文件名。",
   "Used with By Path. The path from the library root.": "与按路径一起使用。来自库根目录的路径。",
   "Used with By Name. A file name or keyword.": "与按名称一起使用。文件名或关键字。",
   "Used with By Name. Leave empty to search the whole library.": "与按名称一起使用。留空则搜索整个库。",
-  "Pick \"Root Folder\" for the top level of the library.": "库的顶层请选择“Root Folder”。",
   "Adds each item's SharePoint column values. Slower.": "添加每个项目的 SharePoint 列值。较慢。",
   "Most items to return. The API returns up to 200 by default.": "要返回的最大项目数。API 默认返回最多 200 项。",
   "Comma-separated properties to return.": "要返回的以逗号分隔的属性。",
@@ -957,7 +956,6 @@
   "Triggers when a list is created or updated in a site.": "在站点中创建或更新列表时触发。",
   "Folder to Monitor": "要监视的文件夹",
   "The folder whose direct subfolders are watched.": "监视其直接子文件夹的文件夹。",
-  "Only subfolders that exist when the flow is turned on are watched.": "仅监视在流程开启时已存在的子文件夹。",
   "Due Date": "截止日期",
   "Priority": "优先权"
 }
