@@ -32,7 +32,7 @@ export function TableV2OptionMenu({
   const [setOptionToDelete] = tablesV2UiHooks.useTableViewStateContext(
     (state) => [state.setOptionToDelete],
   );
-  const selectedColor = option.color ?? null;
+  const selectedColor = tableV2OptionColor.toChoice(option.color);
 
   function rename(value: string) {
     const trimmed = value.trim();

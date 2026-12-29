@@ -46,14 +46,14 @@ function filterOutRecords({
 
 function findChangedRecordIds({
   changes,
-  fieldIds,
+  fieldExternalIds,
 }: {
   changes: CellChange[];
-  fieldIds: Set<string>;
+  fieldExternalIds: Set<string>;
 }): Set<string> {
   return new Set(
     changes
-      .filter((change) => fieldIds.has(change.columnId))
+      .filter((change) => fieldExternalIds.has(change.columnId))
       .map((change) => change.rowId),
   );
 }
