@@ -11,7 +11,7 @@ export const telegramSendPollAction = createAction({
   displayName: 'Send Poll',
   description: 'Send a poll or a quiz to a chat.',
   audience: 'human',
-  aiMetadata: { description: 'Posts a native Telegram poll (regular or quiz) to a chat with 2–10 answer options. Use to collect votes or run a quiz; quiz polls require a correct_option_id and cannot allow multiple answers, and open_period and close_date are mutually exclusive. Not idempotent: each call creates a new poll.', idempotent: false },
+  aiMetadata: { description: 'Posts a native Telegram poll (regular or quiz) to a chat with 1–12 answer options. Use to collect votes or run a quiz; quiz polls require a correct_option_id and cannot allow multiple answers, and open_period and close_date are mutually exclusive. Not idempotent: each call creates a new poll.', idempotent: false },
   propertyGroups: [
     { key: 'send_to', display: 'section', label: 'Send to', icon: 'send', props: ['instructions', 'chat_id'] },
     {
@@ -46,7 +46,7 @@ export const telegramSendPollAction = createAction({
     }),
     options: Property.Array({
       displayName: 'Options',
-      description: '2 to 10 answers, each up to 100 characters.',
+      description: '1 to 12 answers, each up to 100 characters.',
       required: true,
     }),
     type: Property.StaticDropdown({
@@ -122,8 +122,8 @@ export const telegramSendPollAction = createAction({
   outputSchema: sendPollActionOutputSchema,
   async run(ctx) {
     const options = (ctx.propsValue.options ?? []).map((option) => String(option));
-    if (options.length < 2 || options.length > 10) {
-      throw new Error('A poll requires between 2 and 10 options.');
+    if (options.length < 1 || options.length > 12) {
+      throw new Error('A poll requires between 1 and 12 options.');
     }
     const pollType = ctx.propsValue.type ?? 'regular';
     const correctOptionId = ctx.propsValue.correct_option_id;
