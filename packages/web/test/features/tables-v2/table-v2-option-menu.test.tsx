@@ -31,17 +31,30 @@ describe('Tables v2 option menu', () => {
 
     expect(onRowClick).not.toHaveBeenCalled();
   });
+
+  it('checks Orange for an option stored as DEEP_ORANGE', async () => {
+    renderMenu({
+      onUpdate: vi.fn(),
+      onRowClick: vi.fn(),
+      option: { ...OPTION, color: ColorName.DEEP_ORANGE },
+    });
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Open option menu' }), { key: 'Enter' });
+
+    expect(countIcons(await screen.findByRole('menuitem', { name: 'Orange' }))).toBe(1);
+    expect(countIcons(screen.getByRole('menuitem', { name: 'Default' }))).toBe(0);
+  });
 });
 
-function renderMenu({ onUpdate, onRowClick }: RenderMenuParams) {
+function renderMenu({ onUpdate, onRowClick, option = OPTION }: RenderMenuParams) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <TableV2ViewStoreProvider tableExternalId="orders">
         <div role="option" aria-selected={false} onClick={onRowClick}>
           <TableV2OptionMenu
             fieldExternalId="status"
-            option={OPTION}
-            optionValues={[OPTION.value]}
+            option={option}
+            optionValues={[option.value]}
             onUpdate={onUpdate}
           >
             <button type="button" aria-label="Open option menu" />
@@ -52,9 +65,14 @@ function renderMenu({ onUpdate, onRowClick }: RenderMenuParams) {
   );
 }
 
+function countIcons(element: HTMLElement): number {
+  return element.querySelectorAll('svg').length;
+}
+
 const OPTION: TableV2FieldOptionResponse = { id: 'opt_open', value: 'Open', color: null };
 
 type RenderMenuParams = {
   onUpdate: (option: TableV2FieldOptionResponse) => void;
   onRowClick: () => void;
+  option?: TableV2FieldOptionResponse;
 };
