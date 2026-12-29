@@ -471,13 +471,12 @@
   "Leave empty to copy to the top level of the library.": "Déjalo vacío para copiar al nivel superior de la biblioteca.",
   "Leave empty to keep the original name.": "Déjalo vacío para conservar el nombre original.",
   "What to do if the destination has an item with this name.": "Qué hacer si el destino tiene un elemento con este nombre.",
-  "Pick \"Root\" for the top level of the library.": "Seleccione \"Root\" para el nivel superior de la biblioteca.",
+  "Pick \"Root Folder\" for the top level of the library.": "Seleccione \"Root Folder\" para el nivel superior de la biblioteca.",
   "Only files at the top level of the library are listed.": "Solo se enumeran los archivos del nivel superior de la biblioteca.",
   "Leave empty to keep the file's name.": "Déjalo vacío para conservar el nombre del archivo.",
   "Used with By Path. The path from the library root.": "Usado con By Path. La ruta desde la raíz de la biblioteca.",
   "Used with By Name. A file name or keyword.": "Usado con By Name. Un nombre de archivo o palabra clave.",
   "Used with By Name. Leave empty to search the whole library.": "Usado con By Name. Déjalo vacío para buscar en toda la biblioteca.",
-  "Pick \"Root Folder\" for the top level of the library.": "Seleccione \"Root Folder\" para el nivel superior de la biblioteca.",
   "Adds each item's SharePoint column values. Slower.": "Agrega los valores de columna de SharePoint de cada elemento. Más lento.",
   "Most items to return. The API returns up to 200 by default.": "Máximo de elementos a devolver. La API devuelve hasta 200 de forma predeterminada.",
   "Comma-separated properties to return.": "Propiedades separadas por comas para devolver.",
@@ -957,7 +956,6 @@
   "Triggers when a list is created or updated in a site.": "Dispara cuando una lista es creada o actualizada en un sitio.",
   "Folder to Monitor": "Carpeta para el seguidor",
   "The folder whose direct subfolders are watched.": "La carpeta cuyas subcarpetas directas se supervisan.",
-  "Only subfolders that exist when the flow is turned on are watched.": "Solo se supervisan las subcarpetas que existen cuando se activa el flujo.",
   "Due Date": "Fecha de fin",
   "Priority": "Prioridad"
 }
