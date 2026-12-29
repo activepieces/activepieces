@@ -471,13 +471,12 @@
   "Leave empty to copy to the top level of the library.": "Laat leeg om naar het hoogste niveau van de bibliotheek te kopiëren.",
   "Leave empty to keep the original name.": "Laat leeg om de oorspronkelijke naam te behouden.",
   "What to do if the destination has an item with this name.": "Wat te doen als de bestemming een item met deze naam heeft.",
-  "Pick \"Root\" for the top level of the library.": "Kies \"Root\" voor het hoogste niveau van de bibliotheek.",
+  "Pick \"Root Folder\" for the top level of the library.": "Kies \"Root Folder\" voor het hoogste niveau van de bibliotheek.",
   "Only files at the top level of the library are listed.": "Alleen bestanden op het hoogste niveau van de bibliotheek worden weergegeven.",
   "Leave empty to keep the file's name.": "Laat leeg om de bestandsnaam te behouden.",
   "Used with By Path. The path from the library root.": "Gebruikt met Op pad. Het pad vanaf de hoofdmap van de bibliotheek.",
   "Used with By Name. A file name or keyword.": "Gebruikt met Op naam. Een bestandsnaam of trefwoord.",
   "Used with By Name. Leave empty to search the whole library.": "Gebruikt met Op naam. Laat leeg om de hele bibliotheek te doorzoeken.",
-  "Pick \"Root Folder\" for the top level of the library.": "Kies \"Root Folder\" voor het hoogste niveau van de bibliotheek.",
   "Adds each item's SharePoint column values. Slower.": "Voegt de SharePoint-kolomwaarden van elk item toe. Trager.",
   "Most items to return. The API returns up to 200 by default.": "Maximum aantal items om terug te geven. De API retourneert standaard maximaal 200.",
   "Comma-separated properties to return.": "Door komma's gescheiden eigenschappen om terug te geven.",
@@ -957,7 +956,6 @@
   "Triggers when a list is created or updated in a site.": "Triggert wanneer een lijst wordt aangemaakt of bijgewerkt in een site.",
   "Folder to Monitor": "Map om te monitoren",
   "The folder whose direct subfolders are watched.": "De map waarvan de directe submappen worden bewaakt.",
-  "Only subfolders that exist when the flow is turned on are watched.": "Alleen submappen die bestaan wanneer de flow wordt ingeschakeld, worden bewaakt.",
   "Due Date": "Inleverdatum",
   "Priority": "Prioriteit"
 }
