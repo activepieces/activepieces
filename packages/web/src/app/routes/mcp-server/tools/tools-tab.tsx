@@ -1,4 +1,9 @@
-import { ApFlagId, isNil, SuggestionType } from '@activepieces/shared';
+import {
+  ApFlagId,
+  isNil,
+  PieceAudienceFilter,
+  SuggestionType,
+} from '@activepieces/shared';
 import { t } from 'i18next';
 import { useMemo, useState } from 'react';
 
@@ -9,6 +14,7 @@ import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state'
 import { SearchInput } from '@/components/custom/search-input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useAgentsAvailable } from '@/features/agents/hooks/agents-hooks';
 import { piecesHooks } from '@/features/pieces/hooks/pieces-hooks';
 import { flagsHooks } from '@/hooks/flags-hooks';
 
@@ -49,9 +55,11 @@ export function ToolsTab({
   const { data: toolSearchEnabled } = flagsHooks.useFlag<boolean>(
     ApFlagId.TOOL_SEARCH_ENABLED,
   );
+  const agentsEnabled = useAgentsAvailable();
   const { pieces } = piecesHooks.usePieces({
     projectId: selectedProjectId ?? undefined,
     suggestionType: SuggestionType.ACTION,
+    audience: PieceAudienceFilter.AI,
     enabled: !isNil(selectedProjectId),
   });
 
@@ -59,8 +67,9 @@ export function ToolsTab({
     () =>
       getToolCategories({
         toolSearchEnabled: toolSearchEnabled ?? false,
+        agentsEnabled,
       }).reduce((total, category) => total + category.tools.length, 0),
-    [toolSearchEnabled],
+    [toolSearchEnabled, agentsEnabled],
   );
   const pieceCount = useMemo(
     () => (isNil(pieces) ? null : piecesUtils.countReachablePieces({ pieces })),

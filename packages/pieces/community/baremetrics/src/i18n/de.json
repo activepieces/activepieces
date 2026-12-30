@@ -1,5 +1,9 @@
 {
   "Analytics and metrics platform for subscription businesses. Create customers, plans, and subscriptions to track your revenue and customer data.": "Analytik und Metrik-Plattform für Abonnements. Erstellen Sie Kunden, Pläne und Abonnements um Ihre Einnahmen und Kundendaten zu verfolgen.",
+  "Connect your Baremetrics account using OAuth2. Requires approval from Baremetrics support to get Client ID and Client Secret.": "Verbinden Sie Ihr Baremetrics-Konto über OAuth2. Erfordert die Genehmigung durch den Baremetrics-Support, um Client ID und Client Secret zu erhalten.",
+  "API key found in Baremetrics Settings area": "API-Schlüssel im Bereich Baremetrics-Einstellungen gefunden",
+  "Connection": "Verbindung",
+  "API Key": "API-Schlüssel",
   "Create Customer": "Kunde erstellen",
   "Create Plan": "Plan erstellen",
   "Create Subscription": "Abonnement erstellen",
@@ -57,5 +61,9 @@
   "Unix timestamp of when this customer was created": "Unix-Zeitstempel von wann dieser Kunde erstellt wurde",
   "Day": "Tag",
   "Month": "Monat",
-  "Year": "Jahr"
+  "Year": "Jahr",
+  "Addon ID": "Addon-ID",
+  "Your unique ID for this addon": "Ihre eindeutige ID für dieses Addon",
+  "Addon amount (in cents)": "Addon-Betrag (in Cent)",
+  "Addon quantity": "Addon-Menge"
 }

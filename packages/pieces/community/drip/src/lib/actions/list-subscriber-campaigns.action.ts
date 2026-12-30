@@ -8,7 +8,7 @@ export const listSubscriberCampaignsAction = createAction({
   auth: dripAuth,
   name: 'list_subscriber_campaigns',
   displayName: "List Subscriber's Email Series",
-  description: 'Lists the Email Series Campaign subscriptions of one subscriber.',
+  description: 'Lists the Email Series one subscriber is on.',
   classification: 'SEARCH',
   audience: 'both',
   aiMetadata: {
@@ -16,6 +16,10 @@ export const listSubscriberCampaignsAction = createAction({
       "Lists one subscriber's Drip Email Series Campaign subscriptions (by email or subscriber ID): campaign ID, status, whether the series is complete and the last email sent. Use to check which sequences a contact is in before adding or removing them. Read-only and idempotent.",
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'subscriber', display: 'section', label: 'Subscriber', icon: 'user', props: ['subscriber'] },
+    { key: 'paging', display: 'section', label: 'Paging', icon: 'sliders', props: ['page', 'perPage'] },
+  ],
   props: {
     accountId: dripProps.accountId(),
     subscriber: dripProps.subscriber(),

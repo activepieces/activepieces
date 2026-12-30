@@ -4,7 +4,7 @@ import {
   Property,
   OAuth2PropertyValue,
 } from '@activepieces/pieces-framework';
-import { fetchAllPages, isNonEmptyString, isRecord } from '.';
+import { buildPath, fetchAllPages, isNonEmptyString, isRecord } from '.';
 import { getAccessTokenOrThrow } from '@activepieces/pieces-common';
 import { pinterestAuth } from './auth';
 
@@ -62,11 +62,7 @@ export const boardIdDropdown = Property.Dropdown({
             : `Showing the first ${options.length} boards. Type to search.`,
       });
     } catch (error) {
-      return {
-        disabled: true,
-        placeholder: 'Error loading boards. Please try again.',
-        options: [],
-      };
+      return toLoadErrorState({ list: 'boards', error });
     }
   },
 });
@@ -107,11 +103,7 @@ export const pinIdDropdown = Property.Dropdown({
             : `Showing the first ${options.length} Pins. Type to search.`,
       });
     } catch (error) {
-      return {
-        disabled: true,
-        placeholder: 'Error loading pins. Please try again.',
-        options: [],
-      };
+      return toLoadErrorState({ list: 'Pins', error });
     }
   },
 });
@@ -148,11 +140,7 @@ export const adAccountIdDropdown = Property.Dropdown({
         truncatedPlaceholder: `Showing the first ${options.length} ad accounts. Type to filter.`,
       });
     } catch (error) {
-      return {
-        disabled: true,
-        placeholder: 'Error loading ad accounts. Please try again.',
-        options: [],
-      };
+      return toLoadErrorState({ list: 'ad accounts', error });
     }
   },
 });
@@ -162,8 +150,8 @@ export const boardSectionIdDropdown = Property.Dropdown({
   displayName: 'Board Section',
   description: 'Leave empty to save the Pin to the board itself.',
   required: false,
-  refreshers: ['auth', 'board_id'],
-  options: async ({ auth, board_id }) => {
+  refreshers: ['auth', 'board_id', 'ad_account_id'],
+  options: async ({ auth, board_id, ad_account_id }) => {
     if (!auth) {
       return {
         disabled: true,
@@ -184,7 +172,9 @@ export const boardSectionIdDropdown = Property.Dropdown({
       const accessToken = getAccessTokenOrThrow(auth as OAuth2PropertyValue);
       const boardSections = await fetchAllPages({
         accessToken,
-        path: `/boards/${board_id}/sections`,
+        path: buildPath(`/boards/${board_id}/sections`, {
+          ad_account_id: toAdAccountId(ad_account_id),
+        }),
         maxPages: 10,
       });
       const options = toNamedOptions(boardSections.items);
@@ -196,11 +186,7 @@ export const boardSectionIdDropdown = Property.Dropdown({
         truncatedPlaceholder: `Showing the first ${options.length} sections. Type to filter.`,
       });
     } catch (error) {
-      return {
-        disabled: true,
-        placeholder: 'Error loading board sections. Please try again.',
-        options: [],
-      };
+      return toLoadErrorState({ list: 'board sections', error });
     }
   },
 });
@@ -208,7 +194,7 @@ export const boardSectionIdDropdown = Property.Dropdown({
 export const pinIdMultiSelectDropdown = Property.MultiSelectDropdown({
   auth: pinterestAuth,
   displayName: 'Product Tag Pins',
-  description: 'Pins whose products to tag. Needs product tagging access.',
+  description: 'Pins whose products to tag, up to 24. Needs product tagging access.',
   required: false,
   advanced: true,
   refreshers: ['auth', 'ad_account_id'],
@@ -243,12 +229,22 @@ export const pinIdMultiSelectDropdown = Property.MultiSelectDropdown({
             : `Showing the first ${options.length} Pins. Type to search.`,
       });
     } catch (error) {
-      return {
-        disabled: true,
-        placeholder: 'Error loading pins. Please try again.',
-        options: [],
-      };
+      return toLoadErrorState({ list: 'Pins', error });
     }
+  },
+});
+
+export const sourceDropdown = Property.StaticDropdown({
+  displayName: 'Source',
+  required: false,
+  description:
+    'ALL, YOUR_PINS or OTHER_PINS. Empty means all, including Pins others made from your sites.',
+  options: {
+    options: [
+      { label: 'All', value: 'ALL' },
+      { label: 'Your Pins', value: 'YOUR_PINS' },
+      { label: 'Other Pins', value: 'OTHER_PINS' },
+    ],
   },
 });
 
@@ -264,10 +260,10 @@ async function fetchPins({
   if (search.length === 0) {
     return fetchAllPages({
       accessToken,
-      path:
-        adAccountId.length > 0
-          ? `/pins?ad_account_id=${encodeURIComponent(adAccountId)}`
-          : '/pins',
+      path: buildPath('/pins', {
+        include_protected_pins: 'true',
+        ad_account_id: adAccountId,
+      }),
     });
   }
 
@@ -308,6 +304,21 @@ function toDropdownState({
   return {
     disabled: false,
     options,
+  };
+}
+
+function toLoadErrorState({
+  list,
+  error,
+}: {
+  list: string;
+  error: unknown;
+}): DropdownState<string> {
+  const reason = error instanceof Error ? error.message : 'Please try again.';
+  return {
+    disabled: true,
+    placeholder: `Could not load ${list}. ${reason}`,
+    options: [],
   };
 }
 

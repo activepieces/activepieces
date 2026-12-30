@@ -1,5 +1,6 @@
 {
   "Schedule, manage and publish social media content with FeedHive.": "Programma, beheer en publiceer social media content met FeedHive.",
+  "API Key": "API Sleutel",
   "To get your FeedHive API key:\n1. Log in to your FeedHive account.\n2. Go to **Settings** → **Account** (or **Workspace**).\n3. Find the **API Key** section and copy your key.\n\nYour key starts with `fh_`.": "Om je FeedHive API-sleutel te krijgen:\n1. Log in op je FeedHive account.\n2. Ga naar **Instellingen** → **Account** (of **Workspace**).\n3. Vind de **API Key** sectie en kopieer je sleutel.\n\nJe sleutel begint met `fh_`.",
   "Create Post": "Post aanmaken",
   "Update Post": "Bericht bijwerken",
@@ -41,8 +42,8 @@
   "Body Type": "Type lichaam",
   "Body": "Lichaam",
   "Response is Binary": "Antwoord is binair?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Retourfout als uitvoer",
+  "Timeout": "Time-out",
   "Follow redirects": "Volg omleidingen",
   "The main content of your post.": "De belangrijkste inhoud van je bericht.",
   "Choose \"Draft\" to save without scheduling, or \"Scheduled\" to set a publish date.": "Kies \"Concept\" om op te slaan zonder te plannen, of \"Geplande\" om een publicatiedatum in te stellen.",

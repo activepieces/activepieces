@@ -1,5 +1,9 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  MarkdownVariant,
+  Property,
+} from '@activepieces/pieces-framework';
 import { deepgramAuth } from '../common/auth';
 import { DEEPGRAM_TIMEOUTS, deepgramClient } from '../common/client';
 import { deepgramProjects } from '../common/projects';
@@ -22,6 +26,10 @@ export const listProjectMembersAction = createAction({
   },
   outputSchema: listMembersOutputSchema,
   props: {
+    adminInfo: Property.MarkDown({
+      value: 'Needs an admin or owner API key.',
+      variant: MarkdownVariant.INFO,
+    }),
     project: deepgramProps.project(),
   },
   async run(context) {

@@ -25,7 +25,7 @@ export const retableCommon = {
           return {
             disabled: true,
             options: [],
-            placeholder: 'Please connect your account',
+            placeholder: 'Please connect your account first',
           };
         }
         const response = await httpClient.sendRequest<{
@@ -39,6 +39,13 @@ export const retableCommon = {
             ApiKey: auth.secret_text,
           },
         });
+        if (response.body.data.workspaces.length === 0) {
+          return {
+            disabled: false,
+            options: [],
+            placeholder: 'No workspaces found. Create one first.',
+          };
+        }
         return {
           disabled: false,
           options: response.body.data.workspaces.map((workspace) => {
@@ -57,11 +64,18 @@ export const retableCommon = {
       required,
       refreshers: ['workspace_id'],
       options: async ({ auth, workspace_id }) => {
-        if (!auth || !workspace_id) {
+        if (!auth) {
           return {
             disabled: true,
             options: [],
-            placeholder: 'Please connect your account and select workspace',
+            placeholder: 'Please connect your account first',
+          };
+        }
+        if (!workspace_id) {
+          return {
+            disabled: true,
+            options: [],
+            placeholder: 'Please select a workspace first',
           };
         }
 
@@ -78,6 +92,13 @@ export const retableCommon = {
             ApiKey: auth.secret_text,
           },
         });
+        if (response.body.data.projects.length === 0) {
+          return {
+            disabled: false,
+            options: [],
+            placeholder: 'No projects found in this workspace.',
+          };
+        }
         return {
           disabled: false,
           options: response.body.data.projects.map((project) => {
@@ -92,15 +113,23 @@ export const retableCommon = {
   retable_id: (required = true) =>
         Property.Dropdown({
       auth: retableAuth,
-      displayName: 'Retable',
+      displayName: 'Table',
+      description: 'The table in the project, called a retable in Retable.',
       required,
       refreshers: ['project_id'],
       options: async ({ auth, project_id }) => {
-        if (!auth || !project_id) {
+        if (!auth) {
           return {
             disabled: true,
             options: [],
-            placeholder: 'Please connect your account and select project',
+            placeholder: 'Please connect your account first',
+          };
+        }
+        if (!project_id) {
+          return {
+            disabled: true,
+            options: [],
+            placeholder: 'Please select a project first',
           };
         }
         const response = await httpClient.sendRequest<{
@@ -116,6 +145,13 @@ export const retableCommon = {
             ApiKey: auth.secret_text,
           },
         });
+        if (response.body.data.retables.length === 0) {
+          return {
+            disabled: false,
+            options: [],
+            placeholder: 'No tables found in this project.',
+          };
+        }
         return {
           disabled: false,
           options: response.body.data.retables.map((retable) => {
@@ -132,20 +168,16 @@ export const retableCommon = {
     displayName: 'Fields',
     required: true,
     refreshers: ['retable_id'],
-    props: async ({ auth, retable_id }) => {
+    props: async ({ auth, retable_id }): Promise<DynamicPropsValue> => {
       if (!auth || !retable_id) {
-        return {
-          disabled: true,
-          options: [],
-          placeholder: 'Please connect your account and select retable',
-        };
+        return {};
       }
       const fields: DynamicPropsValue = {};
       const retable = await httpClient.sendRequest<{ data: RetableTable }>({
         method: HttpMethod.GET,
         url: `${retableCommon.baseUrl}/retable/${retable_id}`,
         headers: {
-          ApiKey: auth as unknown as string,
+          ApiKey: auth.secret_text,
         },
       });
       retable.body.data.columns.forEach((field: RetableField) => {

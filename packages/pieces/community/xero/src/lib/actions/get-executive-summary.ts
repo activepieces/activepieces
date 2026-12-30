@@ -18,14 +18,23 @@ export const xeroGetExecutiveSummary = createAction({
     idempotent: true,
   },
   outputSchema: xeroOutputSchemas.report,
+  propertyGroups: [
+    {
+      key: 'period',
+      display: 'section',
+      label: 'Period',
+      icon: 'calendar',
+      props: ['tenant_id', 'date'],
+    },
+  ],
   props: {
     tenant_id: props.tenant_id,
-    date: Property.ShortText({ displayName: 'Month Date (YYYY-MM-DD)', description: 'Any date in the month to report on.', required: false }),
+    date: Property.ShortText({ displayName: 'Month', description: 'Any date in the month, YYYY-MM-DD.', placeholder: '2026-01-31', required: false }),
   },
   async run(context) {
     const values = context.propsValue;
     const params = {
-      date: xeroInput.parseDateInput({ value: values.date, field: 'Month Date' }),
+      date: xeroInput.parseDateInput({ value: values.date, field: 'Month' }),
     };
     return xeroReports.fetchReport({
       accessToken: context.auth.access_token,

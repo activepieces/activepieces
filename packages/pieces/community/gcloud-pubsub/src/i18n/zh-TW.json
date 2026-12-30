@@ -1,0 +1,21 @@
+{
+  "Google Cloud's event streaming service": "Google Cloud's event streaming service",
+  "Connection": "连接",
+  "Service Account Key": "服務帳戶金鑰",
+  "The full contents of the downloaded JSON key file.": "已下載的 JSON 金鑰檔案的完整內容。",
+  "\nConnect with a Google Cloud service account key.\n\n1. Open [Service Accounts](https://console.cloud.google.com/iam-admin/serviceaccounts) in the Google Cloud Console.\n2. In the project that holds your topics, create or pick a service account and give it the **Pub/Sub Editor** role.\n3. Open its **Keys** tab, then **Add key** → **Create new key** → **JSON**.\n4. Paste the whole downloaded file below.\n": "\n使用 Google Cloud 服務帳戶金鑰連接。\n\n1. 在 Google Cloud Console 中開啟 [Service Accounts](https://console.cloud.google.com/iam-admin/serviceaccounts)。\n2. 在持有您的 topics 的專案中，建立或選取一個服務帳戶，並授予它 **Pub/Sub Editor** 角色。\n3. 開啟其 **Keys** 分頁，然後依序選取 **Add key** → **Create new key** → **JSON**。\n4. 將下載的整個檔案貼到下方。\n",
+  "Publish Message": "發布訊息",
+  "Sends a message to a Pub/Sub topic.": "將訊息傳送到 Pub/Sub topic。",
+  "Topic": "Topic",
+  "Message": "Message",
+  "Key-value pairs sent as the JSON message body.": "以 JSON 訊息本文傳送的鍵值配對。",
+  "New Message": "New Message",
+  "Triggers when a message is published to a topic.": "當訊息發布到 topic 時觸發。",
+  "Markdown": "Markdown",
+  "Subscription Name": "Subscription name",
+  "Acknowledgement Deadline": "確認截止時間",
+  "A push subscription with this name is created when you test or turn on the flow, and deleted when the flow turns off.": "當您測試或啟用流程時，會建立具有此名稱的推送訂閱，並在流程關閉時刪除。",
+  "Letters, numbers and dashes, starting with a letter. Must be new.": "以字母開頭的字母、數字和破折號。必須是新的。",
+  "Seconds Pub/Sub waits for a reply before resending a message (10–600).": "Pub/Sub 等待回覆後才重新傳送訊息的秒數（10–600）。",
+  "e.g. new-orders": "例如 new-orders"
+}

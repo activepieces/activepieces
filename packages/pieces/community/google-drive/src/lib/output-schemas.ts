@@ -92,6 +92,51 @@ export const getFileOrFolderByIdActionOutputSchema: OutputSchema = {
       key: 'kind',
       label: 'Kind',
     },
+    {
+      key: 'webViewLink',
+      label: 'View Link',
+      format: 'url',
+    },
+    {
+      key: 'webContentLink',
+      label: 'Download Link',
+      format: 'url',
+    },
+    {
+      key: 'size',
+      label: 'Size',
+      format: 'filesize',
+    },
+    {
+      key: 'createdTime',
+      label: 'Created Time',
+      format: 'datetime',
+    },
+    {
+      key: 'modifiedTime',
+      label: 'Modified Time',
+      format: 'datetime',
+    },
+    {
+      key: 'parents',
+      label: 'Parent Folder IDs',
+    },
+    {
+      key: 'owners',
+      label: 'Owners',
+      labelKey: 'displayName',
+      listItems: [
+        {
+          key: 'displayName',
+          label: 'Name',
+        },
+        {
+          key: 'emailAddress',
+          label: 'Email',
+          format: 'email',
+        },
+      ],
+    },
   ],
 };
 
@@ -133,6 +178,11 @@ export const listFilesActionOutputSchema: OutputSchema = {
           label: 'Downloaded File URL',
           value: 'downloadedFile',
           format: 'url',
+        },
+        {
+          key: 'downloadError',
+          label: 'Download Error',
+          value: 'downloadError',
         },
       ],
     },
@@ -399,6 +449,20 @@ export const setPublicAccessActionOutputSchema: OutputSchema = {
       key: 'kind',
       label: 'Kind',
     },
+    {
+      key: 'webViewLink',
+      label: 'View Link',
+      format: 'url',
+    },
+    {
+      key: 'webContentLink',
+      label: 'Download Link',
+      format: 'url',
+    },
+    {
+      key: 'downloadError',
+      label: 'Download Error',
+    },
   ],
 };
 
@@ -413,8 +477,21 @@ export const updatePermissionsActionOutputSchema: OutputSchema = {
             label: 'Type',
         },
         {
+            key: 'emailAddress',
+            label: 'Email',
+            format: 'email',
+        },
+        {
+            key: 'displayName',
+            label: 'Name',
+        },
+        {
             key: 'id',
             label: 'Permission ID',
+        },
+        {
+            key: 'note',
+            label: 'Note',
         },
     ],
 };
@@ -744,6 +821,10 @@ export const driveListFilesOutputSchema: OutputSchema = {
           label: 'Downloaded File URL',
           format: 'url',
         },
+        {
+          key: 'downloadError',
+          label: 'Download Error',
+        },
       ],
     },
     {
@@ -759,6 +840,7 @@ export const driveSearchFilesOutputSchema: OutputSchema = {
     {
       key: 'files',
       label: 'Search Results',
+      value: '',
       labelKey: 'name',
       listItems: [
         {
@@ -1240,6 +1322,10 @@ export const driveShareFileOutputSchema: OutputSchema = {
         },
       ],
     },
+    {
+      key: 'note',
+      label: 'Note',
+    },
   ],
 };
 
@@ -1330,36 +1416,66 @@ export const driveSetPublicAccessOutputSchema: OutputSchema = {
         },
       ],
     },
+    {
+      key: 'webViewLink',
+      label: 'View Link',
+      format: 'url',
+    },
+    {
+      key: 'webContentLink',
+      label: 'Download Link',
+      format: 'url',
+    },
+    {
+      key: 'downloadUrl',
+      label: 'Download URL',
+      format: 'url',
+    },
+    {
+      key: 'downloadError',
+      label: 'Download Error',
+    },
   ],
 };
 
 export const driveUpdatePermissionOutputSchema: OutputSchema = {
   fields: [
     {
-      key: 'id',
-      label: 'Permission ID',
+      key: 'updated',
+      label: 'Updated',
+      format: 'boolean',
     },
     {
-      key: 'type',
-      label: 'Type',
-    },
-    {
-      key: 'role',
-      label: 'Role',
-    },
-    {
-      key: 'emailAddress',
-      label: 'Email Address',
-      format: 'email',
-    },
-    {
-      key: 'displayName',
-      label: 'Display Name',
-    },
-    {
-      key: 'photoLink',
-      label: 'Photo',
-      format: 'image',
+      key: 'permission',
+      label: 'Permission',
+      children: [
+        {
+          key: 'id',
+          label: 'Permission ID',
+        },
+        {
+          key: 'type',
+          label: 'Type',
+        },
+        {
+          key: 'role',
+          label: 'Role',
+        },
+        {
+          key: 'emailAddress',
+          label: 'Email Address',
+          format: 'email',
+        },
+        {
+          key: 'displayName',
+          label: 'Display Name',
+        },
+        {
+          key: 'photoLink',
+          label: 'Photo',
+          format: 'image',
+        },
+      ],
     },
   ],
 };

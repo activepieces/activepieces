@@ -57,7 +57,7 @@ describe('LiteLLM AI provider', () => {
         expect(created?.statusCode).toBe(StatusCodes.OK)
         expect(request).toHaveBeenCalledWith(expect.objectContaining({ url: 'https://litellm.example.com/v1/model/info' }))
         const models = await listModels({ id: created?.json().id })
-        expect(models.map((model) => model.id).sort()).toEqual(['ap-fast', 'prod-image'])
+        expect(models.map((model) => [model.id, model.type]).sort()).toEqual([['ap-fast', 'text'], ['embed', 'embedding'], ['prod-image', 'image']])
         expect(models.find((model) => model.id === 'ap-fast')?.metadata).toMatchObject({ contextTokens: 272000, supportsToolCalling: true, realModelId: 'gpt-5.4-mini' })
     })
 

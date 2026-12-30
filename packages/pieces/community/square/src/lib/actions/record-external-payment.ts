@@ -29,32 +29,40 @@ export const recordExternalPaymentAction = createAction({
     source: Property.StaticDropdown({
       displayName: 'Payment Type',
       required: true,
+      display: 'cards',
       defaultValue: 'CASH',
       options: {
         options: [
-          { label: 'Cash', value: 'CASH' },
-          { label: 'Other (outside Square)', value: 'EXTERNAL' },
+          { label: 'Cash', value: 'CASH', description: 'Paid in cash' },
+          { label: 'Other', value: 'EXTERNAL', description: 'Outside Square' },
         ],
       },
     }),
-    amount: Property.ShortText({ displayName: 'Amount', description: 'For example 12.50.', required: true }),
-    currency: Property.ShortText({ displayName: 'Currency', description: 'Leave empty to use the location currency.', required: false }),
+    amount: Property.ShortText({ displayName: 'Amount', placeholder: '12.50', required: true, width: 'half' }),
+    currency: Property.ShortText({ displayName: 'Currency', description: 'Leave empty to use the location currency.', placeholder: 'USD', required: false, width: 'half' }),
     external_type: Property.StaticDropdown({
       displayName: 'External Type',
       description: 'For Other payments: how the money was received.',
       required: false,
+      width: 'half',
       options: {
         options: EXTERNAL_TYPES.map((value) => ({ label: value.replace(/_/g, ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase()), value })),
       },
     }),
-    external_source: Property.ShortText({ displayName: 'External Source', description: 'For Other payments: the provider, for example "Venmo" or "Bank of X".', required: false }),
+    external_source: Property.ShortText({ displayName: 'External Source', description: 'For Other payments: the provider.', placeholder: 'Venmo', required: false, width: 'half' }),
     location_id: Property.ShortText({ displayName: 'Location ID', description: 'Leave empty to use the main location.', required: false }),
-    order_id: Property.ShortText({ displayName: 'Order ID', description: 'Optional order this payment pays for.', required: false }),
-    customer_id: Property.ShortText({ displayName: 'Customer ID', required: false }),
+    order_id: Property.ShortText({ displayName: 'Order ID', description: 'Optional order this payment pays for.', required: false, width: 'half' }),
+    customer_id: Property.ShortText({ displayName: 'Customer ID', required: false, width: 'half' }),
     reference_id: Property.ShortText({ displayName: 'Reference ID', required: false }),
     note: Property.ShortText({ displayName: 'Note', required: false }),
     idempotency_key: squareProps.idempotencyKey(),
   },
+  propertyGroups: [
+    { key: 'payment', display: 'section', label: 'Payment', icon: 'send', props: ['source', 'amount', 'currency'] },
+    { key: 'other', display: 'section', label: 'Other Payment', icon: 'sliders', props: ['external_type', 'external_source'] },
+    { key: 'links', display: 'section', label: 'Linked Records', icon: 'paperclip', props: ['location_id', 'order_id', 'customer_id'] },
+    { key: 'details', display: 'section', label: 'Details', icon: 'text', props: ['reference_id', 'note'] },
+  ],
   outputSchema: squareOutputSchemas.payment,
   async run(context) {
     const p = context.propsValue;

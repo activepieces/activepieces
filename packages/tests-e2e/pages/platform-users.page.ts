@@ -5,9 +5,7 @@ export class PlatformUsersPage extends BasePage {
   url = '/platform/users';
 
   async open(): Promise<void> {
-    const listed = this.page.waitForResponse(isUsersList);
-    await this.visit();
-    expect((await listed).status(), 'The users request failed').toBe(200);
+    await this.openWithStatus('ACTIVE');
   }
 
   async deactivate({ email, userId }: { email: string; userId: string }): Promise<void> {
@@ -18,6 +16,7 @@ export class PlatformUsersPage extends BasePage {
     expect(response.status(), `Deactivating ${email} failed: ${await response.text()}`).toBe(200);
     const user: { status: string } = await response.json();
     expect(user.status).toBe('INACTIVE');
+    await this.openWithStatus('INACTIVE');
     await expect(this.row(email)).toContainText('Deactivated');
   }
 
@@ -34,6 +33,14 @@ export class PlatformUsersPage extends BasePage {
 
   row(email: string): Locator {
     return this.page.getByRole('row').filter({ has: this.page.getByText(email, { exact: true }) });
+  }
+
+  private async openWithStatus(status: 'ACTIVE' | 'INACTIVE'): Promise<void> {
+    const listed = this.page.waitForResponse((response) => isUsersList(response) && new URL(response.url()).searchParams.getAll('status').join() === status);
+    await this.page.goto(`${this.url}?status=${status}&limit=${MAX_PAGE_SIZE}`);
+    const response = await listed;
+    expect(response.status(), `The ${status} users request failed`).toBe(200);
+    expect(new URL(response.url()).searchParams.get('limit'), `The users table ignored limit=${MAX_PAGE_SIZE}: it must be one of the web PAGE_SIZE_OPTIONS`).toBe(String(MAX_PAGE_SIZE));
   }
 }
 
@@ -108,8 +115,12 @@ export class ProjectRolesPage extends BasePage {
 }
 
 function isUsersList(response: Response): boolean {
-  return response.request().method() === 'GET' && new URL(response.url()).pathname === '/api/v1/users';
+  return response.request().method() === 'GET' && new URL(response.url()).pathname === USERS_TABLE_PATH;
 }
+
+const USERS_TABLE_PATH = '/api/v1/users/with-invitations';
+
+const MAX_PAGE_SIZE = 50;
 
 function isRolesList(response: Response): boolean {
   return response.request().method() === 'GET' && new URL(response.url()).pathname === ROLES_PATH;

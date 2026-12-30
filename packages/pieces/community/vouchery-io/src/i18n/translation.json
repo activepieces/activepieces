@@ -1,5 +1,6 @@
 {
   "Vouchery is a  voucher and gift card management platform.": "Vouchery is a  voucher and gift card management platform.",
+  "API Key": "API Key",
   "Vouchery-io API Key": "Vouchery-io API Key",
   "Create a voucher": "Create a voucher",
   "Create Customer": "Create Customer",
@@ -66,6 +67,9 @@
   "PUT": "PUT",
   "DELETE": "DELETE",
   "HEAD": "HEAD",
+  "Category Name": "Category Name",
+  "tag": "tag",
+  "Name of the category": "Name of the category",
   "Request": "Request",
   "Data to send": "Data to send"
 }

@@ -1,4 +1,4 @@
-import { createTrigger, Property, TriggerStrategy } from '@activepieces/pieces-framework';
+import { createTrigger, MarkdownVariant, Property, TriggerStrategy } from '@activepieces/pieces-framework';
 import { odooAuth } from '../auth';
 import { odooApps } from '../common/app-fields';
 import { OdooClient } from '../common/client';
@@ -44,8 +44,7 @@ export const newLeadTrigger = createTrigger({
   props: {
     lead_type: Property.StaticDropdown({
       displayName: 'Type',
-      description:
-        'Leads only exist when "Leads" is turned on in CRM settings; otherwise every record is an opportunity. For leads, the type and team are checked while the record is new (until a record created more than 5 minutes later exists), so later changes do not fire. "Opportunities only" also fires when a lead is converted to an opportunity after the trigger was turned on, and checks the team on every poll, so an opportunity moved into the chosen team later fires then (once; the last 2,000 fired opportunities are remembered).',
+      description: 'Leads only exist when Leads is turned on in CRM settings.',
       required: false,
       defaultValue: 'any',
       options: {
@@ -59,8 +58,13 @@ export const newLeadTrigger = createTrigger({
     team_id: odooProps.fixedModelDropdown({
       model: 'crm.team',
       displayName: 'Sales Team',
-      description: 'Optional. Only fire for this sales team.',
+      description: 'Only fire for this sales team.',
       required: false,
+    }),
+    lead_help: Property.MarkDown({
+      value:
+        '"Opportunities only" fires once for each opportunity created, or lead converted, after the trigger was turned on, including one moved into the chosen team later.',
+      variant: MarkdownVariant.INFO,
     }),
   },
   outputSchema: leadOutputSchema,

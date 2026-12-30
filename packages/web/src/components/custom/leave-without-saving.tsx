@@ -45,10 +45,14 @@ export function useWarnBeforeLosingChanges({
 
 export function LeaveWithoutSavingDialog({
   open,
+  saving = false,
+  description,
   onKeepEditing,
   onDiscard,
 }: {
   open: boolean;
+  saving?: boolean;
+  description?: string;
   onKeepEditing: () => void;
   onDiscard: () => void;
 }) {
@@ -61,19 +65,30 @@ export function LeaveWithoutSavingDialog({
     >
       <DialogContent className="max-w-[420px]">
         <DialogHeader>
-          <DialogTitle>{t('Leave without saving?')}</DialogTitle>
+          <DialogTitle>
+            {saving ? t('Leave while saving?') : t('Leave without saving?')}
+          </DialogTitle>
           <DialogDescription>
-            {t(
-              'These edits have not gone live yet. Leave now and they are discarded.',
-            )}
+            {saving
+              ? t(
+                  "Your changes are still saving. If you leave, you won't see whether they saved.",
+                )
+              : description ??
+                t(
+                  'These edits have not gone live yet. Leave now and they are discarded.',
+                )}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="outline" onClick={onKeepEditing}>
-            {t('Keep editing')}
+          <Button
+            variant="outline"
+            className={saving ? undefined : 'text-danger-11'}
+            onClick={onDiscard}
+          >
+            {saving ? t('Leave anyway') : t('Discard changes')}
           </Button>
-          <Button variant="destructive" onClick={onDiscard}>
-            {t('Discard changes')}
+          <Button onClick={onKeepEditing}>
+            {saving ? t('Stay') : t('Keep editing')}
           </Button>
         </DialogFooter>
       </DialogContent>

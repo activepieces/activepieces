@@ -32,10 +32,10 @@ export const googleBigQuery = createPiece({
   displayName: 'Google BigQuery',
   description:
     'Query, analyze, and stream data into Google BigQuery — the fully managed, serverless data warehouse',
-  minimumSupportedRelease: '0.36.1',
+  minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/google-bigquery.png',
   categories: [PieceCategory.BUSINESS_INTELLIGENCE],
-  authors: ['AhmadTash'],
+  authors: ['AhmadTash', 'Talaljaber'],
   auth: bigQueryAuth,
   actions: [
     runQueryAction,
@@ -50,6 +50,12 @@ export const googleBigQuery = createPiece({
     createCustomApiCallAction({
       baseUrl: () => BASE_URL,
       auth: bigQueryAuth,
+      props: {
+        url: {
+          description: `Full URL, or a path after ${BASE_URL}`,
+          placeholder: '/projects/my-project/datasets',
+        },
+      },
       authMapping: async (auth) => ({
         Authorization: `Bearer ${await getAccessToken(
           auth as BigQueryAuthValue

@@ -54,6 +54,7 @@ const props = {
 
       try {
         const airtable: AirtableTable = await airtableCommon.fetchTable({
+          rateLimitRetries: airtableCommon.dropdownRateLimitRetries,
           token: auth.secret_text,
           baseId: base as string,
           tableId: tableId as string,
@@ -79,11 +80,10 @@ const props = {
           options,
         };
       } catch (e) {
-        console.debug(e);
         return {
           disabled: true,
           options: [],
-          placeholder: "Could not load. Check the token's scopes.",
+          placeholder: airtableCommon.dropdownErrorPlaceholder(e),
         };
       }
     },
@@ -119,6 +119,7 @@ async function resolveTriggerField({
     label: 'Trigger Field',
     rememberedFieldId:
       remembered?.saved === saved ? remembered.fieldId : undefined,
+    rateLimitRetries: airtableCommon.triggerRateLimitRetries,
   });
   if (/[{}]/.test(field.name)) {
     throw new Error(
@@ -260,14 +261,12 @@ async function fieldIdsByName({
   propsValue: UpdatedRecordProps;
 }): Promise<FieldIdsByName | null> {
   try {
-    const table: AirtableTable | undefined = await airtableCommon.fetchTable({
+    const table: AirtableTable = await airtableCommon.fetchTable({
       token: auth.secret_text,
       baseId: propsValue.base,
       tableId: propsValue.tableId,
+      rateLimitRetries: airtableCommon.triggerRateLimitRetries,
     });
-    if (isNil(table)) {
-      return null;
-    }
     return new Map(table.fields.map((field) => [field.name, field.id]));
   } catch {
     return null;

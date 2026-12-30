@@ -1,5 +1,6 @@
 {
   "AI-powered visual recognition": "Reconhecimento visual fortalecido com IA",
+  "PAT Key": "Chave PAT",
   "\nFollow these instructions to get your Clarifai (Personal Access Token) PAT Key:\n1. Go to the [security tab](https://clarifai.com/settings/security) in your Clarifai account and generate a new PAT token.\n2. Copy the PAT token and paste it in the PAT Key field.\n": "\nSiga estas instruções para obter sua Chave PAT do Clarifai (Token de Acesso Pessoal:\n1. Vá para a [aba de segurança](https://clarifai.com/settings/security) na sua conta Clarifai e gere um novo token PAT.\n2. Copie o token PAT e cole-o no campo Chave do PAT.\n",
   "Ask LLM": "Perguntar LLM",
   "Ask IGM": "Pergunte ao IGM",
@@ -35,8 +36,8 @@
   "Body Type": "Tipo de Corpo",
   "Body": "Conteúdo",
   "Response is Binary": "A resposta é binária ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Retornar erro como saída",
+  "Timeout": "Tempo esgotado",
   "Follow redirects": "Seguir redirecionamentos",
   "The model which will generate the response. If the model is not listed, get the model id from the clarifai website. Example : 'GPT-4' you can get the model id from here [https://clarifai.com/openai/chat-completion/models/GPT-4](https://clarifai.com/openai/chat-completion/models/GPT-4)": "O modelo que irá gerar a resposta. Se o modelo não estiver listado, obtenha o ID do modelo no site clarifado. Exemplo: 'GPT-4' você pode obter o modelo de ajuda a partir daqui [https://clarifai.com/openai/chat-completion/models/GPT-4](https://clarifai.com/openai/chat-completion/models/GPT-4)",
   "The prompt to send to the model.": "O prompt para enviar para o modelo.",

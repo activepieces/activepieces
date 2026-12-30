@@ -1,5 +1,6 @@
 {
   "Workforce management platform for scheduling and forecasting": "スケジューリングと予測のための労働力管理プラットフォーム",
+  "API Key": "API キー",
   "You can obtain API key by navigating to [Settings->API](https://app.assembledhq.com/settings/api) page.": "[Settings->API](https://app.assembledhq.com/settings/apiページ) に移動して、API キーを取得できます。",
   "Custom API Call": "カスタムAPI呼び出し",
   "Custom GraphQL": "カスタムGraphQL",
@@ -19,8 +20,8 @@
   "Body Type": "ボディタイプ",
   "Body": "本文",
   "Response is Binary": "応答はバイナリですか?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "エラーを出力として返す",
+  "Timeout": "タイムアウト",
   "Follow redirects": "リダイレクトをフォローする",
   "Query": "クエリ",
   "Parameters": "パラメータ",

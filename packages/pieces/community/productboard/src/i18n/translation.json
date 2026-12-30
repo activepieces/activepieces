@@ -1,5 +1,6 @@
 {
   "Productboard is a product management tool that helps you manage your product roadmap and features.": "Productboard is a product management tool that helps you manage your product roadmap and features.",
+  "API Key": "API Key",
   "Your Productboard API Key.\n\nTo obtain your API Key:\n1. Go to https://app.productboard.com/\n2. Log in to your account\n3. Go to Settings → Integrations → Public API\n4. Generate a new API Key\n5. Copy the Key and paste it here": "Your Productboard API Key.\n\nTo obtain your API Key:\n1. Go to https://app.productboard.com/\n2. Log in to your account\n3. Go to Settings → Integrations → Public API\n4. Generate a new API Key\n5. Copy the Key and paste it here",
   "Create Feature": "Create Feature",
   "Create Note": "Create Note",
@@ -43,6 +44,7 @@
   "New description for the feature.": "New description for the feature.",
   "Whether the feature is archived.": "Whether the feature is archived.",
   "Subfeature": "Subfeature",
+  "Tag": "Tag",
   "New Feature": "New Feature",
   "New Note": "New Note",
   "Updated Feature": "Updated Feature",

@@ -101,6 +101,37 @@ describe('POST /v1/pieces — private piece installation (EE)', () => {
         expect(saved.archiveId).toBeDefined()
     })
 
+    it('should reject a piece version that does not support the running release', async () => {
+        interactionSpy.mockResolvedValue({
+            status: EngineResponseStatus.OK,
+            response: { ...mockPieceMetadata, minimumSupportedRelease: '999.0.0' },
+            error: undefined,
+        })
+        const ctx = await createTestContext(app!, { plan: { customPiecesEnabled: true } })
+
+        const formData = new FormData()
+        formData.append(
+            'pieceArchive',
+            new Blob([tgzBuffer], { type: 'application/gzip' }),
+            'private-piece-test.tgz',
+        )
+        formData.append('pieceName', PIECE_NAME)
+        formData.append('pieceVersion', PIECE_VERSION)
+        formData.append('packageType', PackageType.ARCHIVE)
+        formData.append('scope', PieceScope.PLATFORM)
+
+        const response = await ctx.inject({
+            method: 'POST',
+            url: '/api/v1/pieces',
+            body: formData,
+        })
+
+        expect(response.statusCode).toBe(StatusCodes.CONFLICT)
+        expect(response.json().params.message).toContain('does not support Activepieces')
+        const saved = await databaseConnection().getRepository('piece_metadata').findOneBy({ name: PIECE_NAME, platformId: ctx.platform.id })
+        expect(saved).toBeNull()
+    })
+
     it('should reject the install when the plan has custom pieces disabled', async () => {
         const ctx = await createTestContext(app!, { plan: { customPiecesEnabled: false } })
 

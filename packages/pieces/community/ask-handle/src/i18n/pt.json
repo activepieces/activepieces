@@ -1,4 +1,5 @@
 {
+  "API Key": "Chave de API",
   "\nTo get your API Key:\n\n1. Go to https://dashboard.askhandle.com\n2. Sign in to your account\n3. Navigate to API settings\n4. Create or copy your API token\n5. Paste it here\n": "\nTo get your API Key:\n\n1. Go to https://dashboard.askhandle.com\n2. Sign in to your account\n3. Navigate to API settings\n4. Create or copy your API token\n5. Paste it here\n",
   "Create Message": "Criar mensagem",
   "Create Lead": "Criar Potencial",

@@ -52,6 +52,20 @@ describe('linkedinCommon.getCompanies', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('sends an active LinkedIn-Version to /rest/ (202511 was sunset on 2026-11-16)', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockResolvedValueOnce(
+      aclResponse([aclElement({ organizationId: 7, role: 'ADMINISTRATOR' })])
+    );
+    const fetchMock = vi.fn(lookupResponse);
+    vi.stubGlobal('fetch', fetchMock);
+
+    await linkedinCommon.getCompanies('token');
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(String(url)).toContain('/rest/organizations');
+    expect(new Headers(init?.headers).get('LinkedIn-Version')).toBe('202611');
+  });
+
   it('rejects when LinkedIn fails to list the roles', async () => {
     vi.spyOn(httpClient, 'sendRequest').mockRejectedValueOnce(
       new Error('request failed')
@@ -93,7 +107,10 @@ function aclResponse(elements: ReturnType<typeof aclElement>[]) {
   return { status: 200, headers: {}, body: { elements } };
 }
 
-async function lookupResponse(url: string | URL | Request): Promise<Response> {
+async function lookupResponse(
+  url: string | URL | Request,
+  _init?: RequestInit
+): Promise<Response> {
   const match = /ids=List\(([^)]*)\)/.exec(String(url));
   const ids = match === null ? [] : match[1].split(',');
   const results = Object.fromEntries(

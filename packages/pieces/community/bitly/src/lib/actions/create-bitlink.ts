@@ -1,8 +1,9 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
-import { bitlyApiCall } from '../common/client';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
+import { bitlyApiCall, requireGuid } from '../common/client';
 import { bitlyAuth } from '../common/auth';
-import { groupGuid, domain } from '../common/props';
+import { groupGuid, domain, optionalText, toStringList } from '../common/props';
+import { bitlinkOutputSchema } from '../common/schemas';
 
 export const createBitlinkAction = createAction({
   auth: bitlyAuth,
@@ -10,12 +11,14 @@ export const createBitlinkAction = createAction({
   classification: 'WRITE',
   displayName: 'Create Bitlink',
   description: 'Shorten a long URL with optional customization.',
-  audience: 'both',
+  audience: 'human',
+  outputSchema: bitlinkOutputSchema,
   aiMetadata: { description: 'Shortens a long URL into a Bitlink, optionally setting title, tags, custom branded domain, and mobile app deeplinks. Use to create a trackable short link from a destination URL (must start with http:// or https://). Not idempotent: each call creates a link, though Bitly may return an existing Bitlink for the same URL unless Force New Link is enabled.', idempotent: false },
   props: {
     long_url: Property.ShortText({
       displayName: 'Long URL',
-      description: 'The URL to shorten (must include http:// or https://).',
+      description: 'The page to open. Must start with http:// or https://.',
+      placeholder: 'https://example.com/landing-page',
       required: true,
     }),
     group_guid: groupGuid,
@@ -25,39 +28,47 @@ export const createBitlinkAction = createAction({
     },
     title: Property.ShortText({
       displayName: 'Title',
-      description: 'Custom title for the Bitlink.',
+      description: 'Shown in your Bitly account.',
       required: false,
     }),
     tags: Property.Array({
       displayName: 'Tags',
-      description: 'Tags to apply to the Bitlink.',
+      description: 'Labels for finding the link in Bitly.',
       required: false,
     }),
     force_new_link: Property.Checkbox({
       displayName: 'Force New Link',
-      description: 'Create new link even if one exists for this URL.',
+      description: 'Create a new link even if this URL already has one.',
       required: false,
       defaultValue: false,
     }),
-    // Mobile App Deeplink Configuration
+    deeplink_info: Property.MarkDown({
+      value: 'Fill all four fields below to add an app deeplink, or leave all of them empty.',
+      variant: MarkdownVariant.WARNING,
+    }),
     app_id: Property.ShortText({
-      displayName: 'Mobile App ID',
-      description: 'Mobile app identifier (e.g., com.yourapp.name).',
+      displayName: 'App ID',
+      description: 'Bundle or package ID.',
+      placeholder: 'com.example.app',
       required: false,
+      width: 'half',
     }),
     app_uri_path: Property.ShortText({
-      displayName: 'App URI Path',
-      description: 'Path within the mobile app (e.g., /product/123).',
+      displayName: 'App Path',
+      description: 'Path inside the app.',
+      placeholder: '/product/123',
       required: false,
+      width: 'half',
     }),
     install_url: Property.LongText({
       displayName: 'App Install URL',
-      description: 'URL where users can install the mobile app.',
+      description: 'Where people without the app can install it.',
+      placeholder: 'https://apps.apple.com/app/id123456789',
       required: false,
     }),
     install_type: Property.StaticDropdown({
       displayName: 'Install Type',
-      description: 'How to handle app installation.',
+      description: 'What happens when the app is not installed.',
       required: false,
       options: {
         disabled: false,
@@ -69,91 +80,89 @@ export const createBitlinkAction = createAction({
       },
     }),
   },
+  propertyGroups: [
+    {
+      key: 'link',
+      display: 'section',
+      label: 'Link',
+      icon: 'send',
+      props: ['long_url', 'group_guid', 'domain'],
+    },
+    {
+      key: 'details',
+      display: 'section',
+      label: 'Details',
+      icon: 'tag',
+      props: ['title', 'tags', 'force_new_link'],
+    },
+    {
+      key: 'deeplink',
+      display: 'section',
+      label: 'Mobile App Deeplink',
+      icon: 'sliders',
+      props: ['deeplink_info', 'app_id', 'app_uri_path', 'install_url', 'install_type'],
+    },
+  ],
   async run(context) {
-    const {
-      long_url,
-      group_guid,
-      domain,
-      title,
-      tags,
-      force_new_link,
-      app_id,
-      app_uri_path,
-      install_url,
-      install_type,
-    } = context.propsValue;
-
-    try {
-      // Pre-flight validation
-      if (!long_url.startsWith('http://') && !long_url.startsWith('https://')) {
-        throw new Error(
-          "Invalid Long URL. It must start with 'http://' or 'https://'."
-        );
-      }
-
-      const body: Record<string, unknown> = { long_url };
-
-      if (group_guid) {
-        body['group_guid'] = group_guid;
-      }
-      if (domain) {
-        body['domain'] = domain;
-      }
-      if (title) {
-        body['title'] = title;
-      }
-      if (tags && tags.length > 0) {
-        body['tags'] = tags;
-      }
-      if (force_new_link) {
-        body['force_new_link'] = force_new_link;
-      }
-      
-      // Build deeplinks array if app configuration is provided
-      if (app_id && app_uri_path && install_url && install_type) {
-        body['deeplinks'] = [
-          {
-            app_id,
-            app_uri_path,
-            install_url,
-            install_type,
-          },
-        ];
-      }
-
-      return await bitlyApiCall({
-        method: HttpMethod.POST,
-        auth: context.auth.props,
-        resourceUri: '/bitlinks',
-        body,
-      });
-    } catch (error: any) {
-      const errorMessage =
-        error.response?.data?.description ||
-        error.response?.data?.message ||
-        error.message;
-
-      if (error.response?.status === 429) {
-        throw new Error(
-          'Rate limit exceeded. Please wait before trying again.'
-        );
-      }
-
-      if (error.response?.status === 422) {
-        throw new Error(
-          `Unprocessable Entity: ${errorMessage}. Please check the format of your Long URL or other inputs.`
-        );
-      }
-
-      if (error.response?.status === 401 || error.response?.status === 403) {
-        throw new Error(
-          `Authentication failed or forbidden: ${errorMessage}. Please check your Access Token and permissions.`
-        );
-      }
-
-      throw new Error(
-        `Failed to create Bitlink: ${errorMessage || 'Unknown error occurred'}`
-      );
+    const { long_url, group_guid, domain, title, tags, force_new_link } = context.propsValue;
+    const deeplinkValues = {
+      app_id: optionalText(context.propsValue.app_id),
+      app_uri_path: optionalText(context.propsValue.app_uri_path),
+      install_url: optionalText(context.propsValue.install_url),
+      install_type: optionalText(context.propsValue.install_type),
+    };
+    const filled = Object.values(deeplinkValues).filter((v) => v !== undefined).length;
+    if (filled > 0 && filled < 4) {
+      throw new Error('To add a mobile deeplink, fill App ID, App Path, App Install URL and Install Type together.');
     }
+    return bitlyApiCall({
+      method: HttpMethod.POST,
+      auth: context.auth.props,
+      resourceUri: '/bitlinks',
+      body: buildShortenBody({
+        longUrl: long_url,
+        groupGuid: group_guid,
+        domain,
+        title,
+        tags,
+        forceNewLink: force_new_link === true,
+        deeplinks: filled === 4 ? [deeplinkValues] : undefined,
+      }),
+      operation: 'create Bitlink',
+    });
   },
 });
+
+export function buildShortenBody({
+  longUrl,
+  groupGuid,
+  domain,
+  title,
+  tags,
+  forceNewLink,
+  deeplinks,
+}: {
+  longUrl: unknown;
+  groupGuid: unknown;
+  domain: unknown;
+  title: unknown;
+  tags: unknown;
+  forceNewLink: boolean;
+  deeplinks: Record<string, string | undefined>[] | undefined;
+}): Record<string, unknown> {
+  const url = optionalText(longUrl);
+  if (!url || !/^https?:\/\//i.test(url)) {
+    throw new Error("Invalid Long URL. It must start with 'http://' or 'https://'.");
+  }
+  const guid = optionalText(groupGuid);
+  const tagList = toStringList(tags);
+  return {
+    long_url: url,
+    ...(guid ? { group_guid: requireGuid({ value: guid, label: 'Group GUID' }) } : {}),
+    ...(optionalText(domain) ? { domain: optionalText(domain) } : {}),
+    ...(optionalText(title) ? { title: optionalText(title) } : {}),
+    ...(tagList && tagList.length > 0 ? { tags: tagList } : {}),
+    ...(forceNewLink ? { force_new_link: true } : {}),
+    ...(deeplinks ? { deeplinks } : {}),
+  };
+}

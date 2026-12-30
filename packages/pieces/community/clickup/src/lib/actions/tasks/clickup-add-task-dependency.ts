@@ -19,19 +19,19 @@ export const clickupAddTaskDependencyAi = createAction({
   props: {
     task_id: Property.ShortText({
       displayName: 'Task ID',
-      description: 'The task that the dependency is set on.',
+      description: 'The task that the dependency is set on. Custom task IDs such as DEV-42 are not accepted.',
       required: true,
     }),
     depends_on: Property.ShortText({
       displayName: 'Depends On',
       description:
-        'The ID of the task that must be done first (it blocks this task). Provide exactly one of Depends On or Blocks.',
+        'The ID of the task that must be done first (it blocks this task). Provide exactly one of Depends On or Blocks. Custom task IDs such as DEV-42 are not accepted.',
       required: false,
     }),
     dependency_of: Property.ShortText({
       displayName: 'Blocks',
       description:
-        'The ID of the task that this task blocks. Provide exactly one of Depends On or Blocks.',
+        'The ID of the task that this task blocks. Provide exactly one of Depends On or Blocks. Custom task IDs such as DEV-42 are not accepted.',
       required: false,
     }),
   },

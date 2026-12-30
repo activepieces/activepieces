@@ -1,5 +1,6 @@
 {
   "Restaurant reservation and guest management platform": "レストラン予約・ゲスト管理プラットフォーム",
+  "API Key": "API キー",
   "\nTo obtain your API key:\n\n1. Log in to your Formitable account\n2. Go to **Settings > Team**\n3. Create an API Key for your user\n4. Copy and paste the key here\n": "\nTo obtain your API key:\n\n1. Log in to your Formitable account\n2. Go to **Settings > Team**\n3. Create an API Key for your user\n4. Copy and paste the key here\n",
   "Booking Created": "作成された予約",
   "Booking Accepted": "予約が承認されました",

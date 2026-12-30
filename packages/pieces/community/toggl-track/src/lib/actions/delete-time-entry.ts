@@ -9,7 +9,7 @@ export const deleteTimeEntry = createAction({
   name: 'delete_time_entry',
   classification: 'DESTRUCTIVE',
   displayName: 'Delete Time Entry',
-  description: 'Delete a time entry.',
+  description: 'Permanently delete a time entry.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -20,10 +20,20 @@ export const deleteTimeEntry = createAction({
     workspace_id: togglCommon.workspace_id,
     time_entry_id: Property.ShortText({
       displayName: 'Time Entry ID',
-      description: 'The ID of the time entry to delete.',
+      description: 'From Find Time Entry or a trigger\'s output.',
+      placeholder: '3456789012',
       required: true,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'entry',
+      display: 'section',
+      label: 'Time entry to delete',
+      icon: 'trash',
+      props: ['workspace_id', 'time_entry_id'],
+    },
+  ],
   outputSchema: togglOutputSchemas.deleted,
   async run(context) {
     const auth = context.auth;

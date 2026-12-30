@@ -13,7 +13,7 @@ export const driveSetPublicAccess = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Makes a file or folder accessible to anyone with the link at the chosen role and returns its shareable view/download URL. Use to publish a resource publicly; to share with a named person instead use drive_share_file. Each call adds a new anyone-with-link permission.',
+      'Makes a file or folder accessible to anyone with the link at the chosen role and returns its Google Drive links. downloadUrl is a copy stored in Activepieces; if the copy fails it is null and downloadError says why. Use to publish a resource publicly; to share with a named person instead use drive_share_file. Each call adds a new anyone-with-link permission.',
     idempotent: false,
   },
   outputSchema: driveSetPublicAccessOutputSchema,
@@ -53,6 +53,7 @@ export const driveSetPublicAccess = createAction({
       fileId: fileId,
       requestBody: permission,
       supportsAllDrives: true,
+      fields: 'kind,id,type,role,allowFileDiscovery,permissionDetails',
     });
 
     const file = await drive.files.get({
@@ -61,16 +62,30 @@ export const driveSetPublicAccess = createAction({
       supportsAllDrives: true,
     });
 
+    const shared = {
+      ...res.data,
+      webViewLink: file.data.webViewLink,
+      webContentLink: file.data.webContentLink,
+    };
+
     if (file.data.mimeType === 'application/vnd.google-apps.folder') {
-      return { ...res.data, webViewLink: file.data.webViewLink, downloadUrl: null };
+      return { ...shared, downloadUrl: null };
     }
 
-    const content = await downloadFileFromDrive({
-      auth: context.auth,
-      files: context.files,
-      fileId,
-      fileName: file.data.name ?? undefined,
-    });
-    return { ...res.data, downloadUrl: content };
+    try {
+      const downloadUrl = await downloadFileFromDrive({
+        auth: context.auth,
+        files: context.files,
+        fileId,
+        fileName: file.data.name ?? undefined,
+      });
+      return { ...shared, downloadUrl };
+    } catch (error) {
+      return {
+        ...shared,
+        downloadUrl: null,
+        downloadError: error instanceof Error ? error.message : String(error),
+      };
+    }
   },
 });

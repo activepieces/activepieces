@@ -23,7 +23,7 @@ export const getFolderAction = createAction({
     domain: shortIoAiProps.domain(),
     folderId: Property.ShortText({
       displayName: 'Folder ID',
-      description: 'The folder ID, e.g. the FolderId field of a link.',
+      description: "From List Folders, or a link's FolderId.",
       required: true,
     }),
   },

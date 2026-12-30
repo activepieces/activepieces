@@ -10,7 +10,7 @@ export const getUserDetailsAction = createAction({
   name: 'get-user-details',
   classification: 'READ',
   displayName: 'Get User Details',
-  description: 'Retrieves profile information by ID.',
+  description: "Gets a Fireflies user's profile by user ID.",
   audience: 'both',
   aiMetadata: {
     description:
@@ -21,6 +21,7 @@ export const getUserDetailsAction = createAction({
   props: {
     userId: Property.ShortText({
       displayName: 'User ID',
+      description: "Map it from an earlier step, such as a meeting's user ID.",
       required: true,
     }),
   },

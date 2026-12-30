@@ -43,7 +43,7 @@ export const findLatestCommentAction = createAction({
     ticket_id: ticketIdDropdown,
     include_private: Property.Checkbox({
       displayName: 'Include Private Comments',
-      description: 'Include private internal comments in the search',
+      description: 'Also consider internal notes.',
       required: false,
       defaultValue: false,
     }),

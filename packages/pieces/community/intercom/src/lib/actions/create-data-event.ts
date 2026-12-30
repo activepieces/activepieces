@@ -1,5 +1,5 @@
 import { intercomAuth } from '../auth';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { intercomClient } from '../common';
 import dayjs from 'dayjs';
 import { dataEventOutputSchema } from '../output-schemas';
@@ -16,16 +16,21 @@ export const createDataEventAction = createAction({
 			'Submit a data (tracking) event against a contact, identified by their Intercom ID, external User ID, or email. Records something the contact did (an event name) with an optional metadata payload of string values. Each call logs a new event, so it is not idempotent.',
 		idempotent: false,
 	},
+	propertyGroups: [
+		{ key: 'contact', display: 'section', label: 'Contact', icon: 'user', props: ['identifierType', 'identifierValue'] },
+		{ key: 'event', display: 'section', label: 'Event', icon: 'calendar', props: ['info', 'eventName', 'metadata'] },
+	],
 	props: {
 		identifierType: Property.StaticDropdown({
 			displayName: 'Identify Contact By',
 			required: true,
+			display: 'cards',
 			defaultValue: 'email',
 			options: {
 				disabled: false,
 				options: [
 					{ label: 'Email', value: 'email' },
-					{ label: 'Intercom Contact ID', value: 'id' },
+					{ label: 'Intercom ID', value: 'id' },
 					{ label: 'User ID', value: 'user_id' },
 				],
 			},
@@ -34,20 +39,25 @@ export const createDataEventAction = createAction({
 			displayName: 'Identifier Value',
 			required: true,
 		}),
+		info: Property.MarkDown({
+			value: 'Metadata values are sent as text.',
+			variant: MarkdownVariant.INFO,
+		}),
 		eventName: Property.ShortText({
 			displayName: 'Event Name',
-			description: 'The name of the event that occurred.',
+			placeholder: 'order-completed',
 			required: true,
-		}),
-		createdAt: Property.DateTime({
-			displayName: 'Created At',
-			description: 'When the event happened. Defaults to now if left empty.',
-			required: false,
 		}),
 		metadata: Property.Object({
 			displayName: 'Metadata',
 			description: 'Optional key/value pairs describing the event.',
 			required: false,
+		}),
+		createdAt: Property.DateTime({
+			displayName: 'Created At',
+			description: 'When the event happened. Defaults to now if left empty.',
+			required: false,
+			advanced: true,
 		}),
 	},
 	outputSchema: dataEventOutputSchema,

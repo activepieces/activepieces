@@ -1,8 +1,8 @@
-import { extension, extensions } from 'mime-types';
 import { googleDriveAuth } from '../auth';
 import { Property, createAction } from '@activepieces/pieces-framework';
-import { DriveTreeItem, listDriveFilesRecursive } from '../common/list-drive-files';
-import { downloadFileFromDrive } from '../common/get-file-content';
+import { downloadListedFiles } from '../common/download-listed-files';
+import { listDriveFilesRecursive } from '../common/list-drive-files';
+import { driveFileFields } from '../common/file-fields';
 import { driveListFilesOutputSchema } from '../output-schemas';
 
 interface ListFilesResult {
@@ -47,14 +47,14 @@ export const driveListFiles = createAction({
     }),
     download_files: Property.Checkbox({
       displayName: 'Download Files',
-      description: 'Download all file contents in a list',
+      description: 'Also download each file. A failed download sets downloadError on it.',
       required: false,
       defaultValue: false,
     }),
     include_team_drives: Property.Checkbox({
       displayName: 'Include Team Drives',
       description:
-        'Determines if folders from Team Drives should be included in the results.',
+        'No longer needed. Shared drive folders are listed either way.',
       defaultValue: false,
       required: false,
     }),
@@ -75,48 +75,22 @@ export const driveListFiles = createAction({
       maxLevel: depthLevel,
       includeTrashed: context.propsValue.include_trashed ?? false,
       includeTeamDrives: context.propsValue.include_team_drives ?? false,
+      fields: `${driveFileFields({
+        schema: driveListFilesOutputSchema,
+        listKey: 'files',
+      })},parents`,
     });
     const files = listing.files;
     result.incompleteSearch = listing.incompleteSearch;
 
-    // If downloadFiles is enabled, download each file and return a new file object carrying the URL
     if (context.propsValue.download_files) {
-      const processedFiles: (DriveTreeItem & { downloadedFile?: string })[] = [];
-
-      for (const file of files) {
-        // Skip folders when downloading
-        if (file.mimeType === 'application/vnd.google-apps.folder') {
-          processedFiles.push(file);
-          continue;
-        }
-
-        const safeName = isGoogleNativeFile(file.mimeType)
-          ? file.name
-          : nameWithExtension({ name: file.name, mimeType: file.mimeType });
-
-        try {
-          const downloadedFile = await downloadFileFromDrive({
-            auth: context.auth,
-            files: context.files,
-            fileId: file.id,
-            fileName: safeName,
-          });
-          processedFiles.push({ ...file, downloadedFile });
-        } catch (error) {
-          console.warn(
-            `Failed to download file ${file.name}: ${
-              error instanceof Error ? error.message : 'Download failed'
-            }`
-          );
-          processedFiles.push(file);
-        }
-      }
-
-      result.files = processedFiles;
-      // Kept for backward compatibility; each URL now also lives on its file's `downloadedFile`
-      result.downloadedFiles = processedFiles
-        .map((f) => f.downloadedFile)
-        .filter((url): url is string => url !== undefined);
+      const downloaded = await downloadListedFiles({
+        auth: context.auth,
+        files: context.files,
+        items: files,
+      });
+      result.files = downloaded.files;
+      result.downloadedFiles = downloaded.downloadedFiles;
     } else {
       result.files = files;
     }
@@ -124,25 +98,3 @@ export const driveListFiles = createAction({
     return result;
   },
 });
-
-function isGoogleNativeFile(mimeType: string): boolean {
-  return mimeType.startsWith('application/vnd.google-apps.');
-}
-
-function nameWithExtension({
-  name,
-  mimeType,
-}: {
-  name: string;
-  mimeType: string;
-}): string {
-  const correctExtension = extension(mimeType);
-  const knownExtensions =
-    extensions[mimeType] ?? (correctExtension ? [correctExtension] : []);
-  const hasKnownExtension = knownExtensions.some((knownExtension) =>
-    name.toLowerCase().endsWith(`.${knownExtension}`)
-  );
-  return correctExtension && !hasKnownExtension
-    ? `${name}.${correctExtension}`
-    : name;
-}

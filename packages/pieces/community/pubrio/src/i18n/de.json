@@ -160,8 +160,8 @@
   "Body Type": "Körpertyp",
   "Body": "Körper",
   "Response is Binary": "Antwort ist binär?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Fehler als Ausgabe zurückgeben",
+  "Timeout": "Zeitüberschreitung",
   "Follow redirects": "Weiterleitungen folgen",
   "LinkedIn company URLs": "LinkedIn Firmen-URLs",
   "Location codes": "Standortcodes",
@@ -247,8 +247,8 @@
   "PUT": "PUT",
   "DELETE": "LÖSCHEN",
   "HEAD": "HEAD",
-  "Request": "Request",
-  "Data to send": "Data to send",
+  "Request": "Anfrage",
+  "Data to send": "Zu sendende Daten",
   "Monitor Event (Webhook)": "Ereignis überwachen (Webhook)",
   "Triggers once per signal (signal_first mode) or once per company (company_first mode) when a Pubrio monitor fires. Copy the webhook URL into your Pubrio monitor destination configuration.": "Trigger einmal pro Signal (signal_first mode) oder einmal pro Unternehmen (company_first mode) wenn ein Pubrio Monitor brennt. Kopieren Sie die Webhook URL in Ihre Pubrio Zielkonfiguration."
 }

@@ -7,7 +7,7 @@ export const commentCreatedTrigger = createTrigger({
 	auth: taskadeAuth,
 	name: 'comment_created',
 	displayName: 'New Comment',
-	description: 'Fires when a comment is added to a task. Needs a Taskade Pro plan or above.',
+	description: 'Fires when a comment is added to a task.',
 	classification: 'READ',
 	aiMetadata: {
 		description:

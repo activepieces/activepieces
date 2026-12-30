@@ -7,32 +7,38 @@ export const createCertificationPartnerAudit = createAction({
   auth: wedofAuth,
   name: 'createCertificationPartnerAudit',
   classification: 'WRITE',
-  displayName: "Créer un audit sur un partenariat de certification",
-  description: "Permet de créer un audit sur un partenariat de certification",
+  displayName: "Créer un audit sur un partenariat",
+  description: "Crée un audit sur le partenariat d'un organisme avec une certification.",
   audience: 'both',
   aiMetadata: {
     description:
       "Create an audit on a single certification partnership in Wedof, using an audit template chosen from those available for the certification. Pick this to audit one specific partner identified by SIRET; use create-general-audit to audit all active partners of a certification at once. Each call creates a new audit, so it is not idempotent. Requires the certification's certifInfo, the partner's SIRET, and a template id.",
     idempotent: false,
   },
+  propertyGroups: [
+    { key: 'audit', display: 'section', label: 'Audit', icon: 'file', props: ['certifInfo', 'siret', 'templateId'] },
+  ],
   props: {
     certifInfo: Property.ShortText({
       displayName: 'N° certifInfo',
-      description: "Permet de n'obtenir que les modèles liés à la certification considérée",
+      description: 'Identifiant certifInfo de la certification.',
       required: true,
+      width: 'half',
     }),
     siret: Property.ShortText({
-      displayName: 'N° de siret',
-      description:
-        'Sélectionner le SIRET du partenaire',
+      displayName: 'SIRET du partenaire',
+      description: "SIRET à 14 chiffres de l'organisme partenaire.",
+      placeholder: '12345678900012',
       required: true,
+      width: 'half',
     }),
     templateId: Property.DynamicProperties({
       auth: wedofAuth,
-      displayName: "Type du modèle d'audit",
+      displayName: "Modèle d'audit",
       refreshers: ['certifInfo'],
       required: true,
       props: async ({ auth, certifInfo }) => {
+        if (!auth) return {};
         if (!certifInfo) {
           console.error('certifInfo is undefined');
           return {};
@@ -44,7 +50,7 @@ export const createCertificationPartnerAudit = createAction({
             queryParams: { certifInfo: certifInfo as unknown as string },
             headers: {
               'Content-Type': 'application/json',
-              'X-Api-Key': auth as unknown as string,
+              'X-Api-Key': auth.secret_text,
             },
           });
     

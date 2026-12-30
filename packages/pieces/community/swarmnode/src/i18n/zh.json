@@ -1,5 +1,5 @@
 {
-  "You can obtain your API key from [Settings](https://app.swarmnode.ai/settings/api-keys/).": "You can obtain your API key from [Settings](https://app.swarmnode.ai/settings/api-keys/).",
+  "You can obtain your API key from [Settings](https://app.swarmnode.ai/settings/api-keys/).": "你可以从[设置](https://app.swarmnode.ai/settings/api-keys/)获取你的 API 密钥。",
   "Execute Agent": "执行代理",
   "Get Execution": "开始执行",
   "Custom API Call": "自定义 API 呼叫",
@@ -15,8 +15,8 @@
   "Body Type": "正文类型",
   "Body": "正文内容",
   "Response is Binary": "响应是二进制的？",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "将错误作为输出返回",
+  "Timeout": "超时",
   "Follow redirects": "跟随重定向",
   "Authorization headers are injected automatically from your connection.": "授权头自动从您的连接中注入。",
   "Appended to the URL as ?key=value.": "作为 ?key=value 附加到 URL 上。",

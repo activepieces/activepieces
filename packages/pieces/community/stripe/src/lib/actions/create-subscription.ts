@@ -1,15 +1,9 @@
-import {
-  createAction,
-  isNil,
-  Property,
-} from '@activepieces/pieces-framework';
-import {
-  httpClient,
-  HttpMethod,
-  AuthenticationType,
-} from '@activepieces/pieces-common';
-import { stripeAuth } from '../..';
-import { stripeCommon } from '../common';
+import { stripeUtils } from '../common/utils';
+import { stripeProps } from '../common/props';
+import { stripeClient } from '../common/client';
+import { createAction, isNil, Property } from '@activepieces/pieces-framework';
+import { HttpMethod } from '@activepieces/pieces-common';
+import { stripeAuth } from '../auth';
 
 import { subscriptionOutputSchema } from '../output-schemas';
 export const stripeCreateSubscription = createAction({
@@ -41,7 +35,7 @@ export const stripeCreateSubscription = createAction({
     },
   ],
   props: {
-    customer: stripeCommon.customer,
+    customer: stripeProps.customer({ required: true }),
     items: Property.Array({
       displayName: 'Items',
       description: 'The prices to subscribe the customer to.',
@@ -110,7 +104,7 @@ export const stripeCreateSubscription = createAction({
       customer,
       items,
       collection_method,
-      days_until_due, 
+      days_until_due,
       trial_period_days,
       default_payment_method,
       metadata,
@@ -123,7 +117,7 @@ export const stripeCreateSubscription = createAction({
     const body: Record<string, unknown> = {
       customer,
       collection_method,
-      days_until_due, 
+      days_until_due,
       trial_period_days,
       default_payment_method,
       metadata,
@@ -145,19 +139,14 @@ export const stripeCreateSubscription = createAction({
       });
     }
 
-    const response = await httpClient.sendRequest({
+    const response = await stripeClient.request({
+      auth: context.auth,
       method: HttpMethod.POST,
-      url: `${stripeCommon.baseUrl}/subscriptions`,
-      authentication: {
-        type: AuthenticationType.BEARER_TOKEN,
-        token: context.auth.secret_text,
-      },
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body: stripeCommon.toFormBody(body),
+      path: '/subscriptions',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: stripeUtils.toFormBody(body),
     });
 
-    return response.body;
+    return response;
   },
 });

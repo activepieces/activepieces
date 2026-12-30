@@ -12,6 +12,7 @@ export type CallableFlowRequest = {
 export type CallableFlowResponse = {
     status: 'success' | 'error';
     data: unknown;
+    runId?: string;
 }
 
 export const MOCK_CALLBACK_IN_TEST_FLOW_URL = 'MOCK';
@@ -137,6 +138,7 @@ export async function dispatchToSubflow({
 export async function deliverSubflowResponse({
     callbackUrl,
     response,
+    runId,
 }: DeliverSubflowResponseParams): Promise<void> {
     const acknowledgement = await httpClient.sendRequest<SubflowCallbackAck>({
         method: HttpMethod.POST,
@@ -144,6 +146,7 @@ export async function deliverSubflowResponse({
         body: {
             status: 'success',
             data: response,
+            runId,
         },
         retries: 10,
     });
@@ -172,6 +175,7 @@ type DispatchToSubflowParams = {
 type DeliverSubflowResponseParams = {
     callbackUrl: string;
     response: unknown;
+    runId: string;
 }
 
 type SubflowCallbackAck = {

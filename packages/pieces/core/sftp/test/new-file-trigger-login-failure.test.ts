@@ -8,7 +8,10 @@ const { sftpClient, ftpClient } = vi.hoisted(() => ({
 }));
 
 vi.mock('ssh2-sftp-client', () => ({ default: vi.fn(function () { return sftpClient }) }));
-vi.mock('basic-ftp', () => ({ Client: vi.fn(function () { return ftpClient }) }));
+vi.mock('basic-ftp', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('basic-ftp')>()),
+  Client: vi.fn(function () { return ftpClient }),
+}));
 
 const LOGIN_REFUSED = 'All configured authentication methods failed';
 

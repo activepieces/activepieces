@@ -24,20 +24,36 @@ export const moveFileAction = createAction({
     description: 'Moves a file to a different folder within the same SharePoint drive, optionally renaming it in the process; select the root to move to the drive top level. Use to relocate an existing file rather than copy it. Idempotent: moving a file already at the destination (with the same name) leaves it where it is.',
     idempotent: true,
   },
+  propertyGroups: [
+    {
+      key: 'file',
+      display: 'section',
+      label: 'File',
+      icon: 'file',
+      props: ['siteId', 'driveId', 'fileId'],
+    },
+    {
+      key: 'moveTo',
+      display: 'section',
+      label: 'Move To',
+      icon: 'send',
+      props: ['destinationFolderId', 'newName'],
+    },
+  ],
   props: {
     siteId: microsoftSharePointCommon.siteId,
     driveId: microsoftSharePointCommon.driveId,
     fileId: Property.Dropdown({
       auth: microsoftSharePointAuth,
       displayName: 'File to Move',
-      description: 'The file you want to move.',
+      description: 'Only files at the top level of the library are listed.',
       required: true,
       refreshers: ['siteId', 'driveId'],
       options: async ({ auth, siteId, driveId }) => {
         if (!auth || !siteId || !driveId) {
           return {
             disabled: true,
-            placeholder: 'Select a site and drive first.',
+            placeholder: 'Please select a site and library first.',
             options: [],
           };
         }
@@ -73,55 +89,16 @@ export const moveFileAction = createAction({
         return { disabled: false, options };
       },
     }),
-    destinationFolderId: Property.Dropdown({
-      auth: microsoftSharePointAuth,
+    destinationFolderId: microsoftSharePointCommon.createFolderDropdown({
       displayName: 'Destination Folder',
-      description: 'The folder to move the file into. Select "Root" to move to the top level of the drive.',
+      description: 'Pick "Root Folder" for the top level of the library.',
       required: true,
-      refreshers: ['siteId', 'driveId'],
-      options: async ({ auth, siteId, driveId }) => {
-        if (!auth || !siteId || !driveId) {
-          return {
-            disabled: true,
-            placeholder: 'Select a site and drive first.',
-            options: [],
-          };
-        }
-        const authValue = auth as PiecePropValueSchema<
-          typeof microsoftSharePointAuth
-        >;
-        const cloud = (authValue as OAuth2PropertyValue).props?.['cloud'] as string | undefined;
-        const client = Client.initWithMiddleware({
-          authProvider: {
-            getAccessToken: () => Promise.resolve(authValue.access_token),
-          },
-          baseUrl: getGraphBaseUrl(cloud),
-        });
-        const options: DropdownOption<string>[] = [
-          { label: 'Root', value: 'root' },
-        ];
-        let response: PageCollection = await client
-          .api(
-            // `/drives/${driveId}/root/children?$filter=folder ne null&$select=id,name`
-            `/sites/${siteId}/drives/${driveId}/root/children?$filter=folder ne null&$select=id,name`
-          )
-          .get();
-        while (response.value.length > 0) {
-          for (const item of response.value as DriveItem[]) {
-            options.push({ label: item.name!, value: item.id! });
-          }
-          if (response['@odata.nextLink']) {
-            response = await client.api(response['@odata.nextLink']).get();
-          } else {
-            break;
-          }
-        }
-        return { disabled: false, options };
-      },
+      includeRoot: true,
     }),
     newName: Property.ShortText({
-      displayName: 'New Name (Optional)',
-      description: 'Provide a new name to rename the file during the move.',
+      displayName: 'New Name',
+      description: "Leave empty to keep the file's name.",
+      placeholder: 'report-final.docx',
       required: false,
     }),
   },

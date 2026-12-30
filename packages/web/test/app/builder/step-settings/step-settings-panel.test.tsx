@@ -296,7 +296,11 @@ function renderPanel(store: BuilderStore) {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <BuilderStateContext.Provider value={store}>
-        <StepSettingsPanel pieceModel={undefined} pieceModelNotFound={false} />
+        <StepSettingsPanel
+          pieceModel={undefined}
+          pieceModelLoading={false}
+          pieceModelNotFound={false}
+        />
       </BuilderStateContext.Provider>
     </QueryClientProvider>,
   );

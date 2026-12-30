@@ -319,7 +319,14 @@ export const pinAnalyticsActionOutputSchema: OutputSchema = {
           key: 'summary_metrics',
           label: 'Summary Metrics',
           description:
-            'Totals for the requested range, keyed by the metric names that were asked for.',
+            'Totals for the requested range, keyed by the metric names that were asked for. Comments and reactions are under Lifetime Metrics.',
+          dynamicKey: true,
+        },
+        {
+          key: 'lifetime_metrics',
+          label: 'Lifetime Metrics',
+          description:
+            'Totals since the Pin was created, such as TOTAL_COMMENTS and TOTAL_REACTIONS.',
           dynamicKey: true,
         },
         {

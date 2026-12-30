@@ -1,4 +1,5 @@
-import { getHubspotAccessToken, hubspotAuth } from '../auth';
+import { hubspotAuth } from '../auth';
+import { createHubspotClient } from '../common/client';
 import { hubspotPolling } from '../common/polling';
 import {
 	createTrigger,
@@ -8,7 +9,6 @@ import { getDefaultPropertiesForObject, standardObjectPropertiesDropdown } from 
 import { OBJECT_TYPE } from '../common/constants';
 import { DedupeStrategy, Polling, pollingHelper } from '@activepieces/pieces-common';
 
-import { Client } from '@hubspot/api-client';
 import { crmObjectOutputSchema } from '../output-schemas';
 import { AppConnectionValueForAuthProperty } from '@activepieces/pieces-framework';
 
@@ -19,7 +19,7 @@ type Props = {
 const polling = {
 	strategy: DedupeStrategy.TIMEBASED,
 	async items({ auth, propsValue, lastFetchEpochMS, store }) {
-		const client = new Client({ accessToken: getHubspotAccessToken(auth), numberOfApiCallRetries: 3 });
+		const client = createHubspotClient(auth);
 		const propertyToCheck = propsValue.propertyName as string;
 		const propertiesToRetrieve = [...getDefaultPropertiesForObject(OBJECT_TYPE.CONTACT), propertyToCheck];
 
@@ -40,10 +40,10 @@ export const newContactPropertyChangeTrigger = createTrigger({
 	name: 'new-contact-property-change',
 	classification: 'READ',
 	displayName: 'New Contact Property Change',
-	description: 'Triggers when a specified property is updated on a contact.',
+	description: 'Triggers when a specified property is updated on a contact (not when a record is created with it set).',
 	aiMetadata: {
 		description:
-			'Fires when the chosen property changes on any HubSpot contact. Each event represents one contact whose selected property was modified since the last poll, returning the contact with its default properties and the watched property. Clearing the watched property also fires. Use to react to specific field updates (e.g. lifecycle stage, lead status) rather than every contact change.',
+			'Fires when the chosen property changes on any HubSpot contact. Each event represents one contact whose selected property was modified since the last poll, returning the contact with its default properties and the watched property. Clearing the watched property also fires. A record created with the property already set does not fire; only later edits do. Use to react to specific field updates (e.g. lifecycle stage, lead status) rather than every contact change.',
 	},
 	props: {
 		propertyName: standardObjectPropertiesDropdown(
@@ -65,7 +65,7 @@ export const newContactPropertyChangeTrigger = createTrigger({
 		await pollingHelper.onDisable(polling, context);
 	},
 	async test(context) {
-		return hubspotPolling.sampleOldestToNewest({ items: await pollingHelper.test(polling, context) });
+		return await pollingHelper.test(polling, context);
 	},
 	async run(context) {
 		return await hubspotPolling.poll({ polling, context });

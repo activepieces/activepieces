@@ -1,4 +1,5 @@
 {
+  "API Key": "Clave API",
   "You can obtain your API key from the [DETECTING-AI.COM Dashboard](https://detecting-ai.com) in the API section.": "Puedes obtener tu clave API del [panel de control DETECTING-AI.COM ] (https://detecting-ai.com) en la sección API.",
   "Detect AI Content": "Detect AI Content",
   "Check Plagiarism": "Comprobar Plagio",
@@ -17,8 +18,8 @@
   "Body Type": "Tipo de cuerpo",
   "Body": "Cuerpo",
   "Response is Binary": "¿Respuesta es binaria?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Devolver error como salida",
+  "Timeout": "Tiempo agotado",
   "Follow redirects": "Seguir redirecciones",
   "Authorization headers are injected automatically from your connection.": "Las cabeceras de autorización se inyectan automáticamente desde tu conexión.",
   "Appended to the URL as ?key=value.": "Se añade a la URL como ?key=value.",

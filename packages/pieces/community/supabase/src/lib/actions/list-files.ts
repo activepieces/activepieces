@@ -1,6 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { type SupabaseClient } from '@supabase/supabase-js';
 import { supabaseAuth } from '../auth';
+import { supabaseClient } from '../common/client';
 import { listFilesActionOutputSchema } from '../output-schemas';
 
 export const listFiles = createAction({
@@ -32,7 +33,7 @@ export const listFiles = createAction({
     async run(context) {
         const { bucket, path } = context.propsValue;
         const { url, apiKey } = context.auth.props;
-        const supabase = createClient(url, apiKey);
+        const supabase = supabaseClient.create({ auth: { url, apiKey } });
 
         const files = await listAllFiles({
             bucketApi: supabase.storage.from(bucket),

@@ -3,6 +3,7 @@ import { HttpMethod } from '@activepieces/pieces-common';
 import { groqAuth } from '../auth';
 import { groqClient } from '../common/client';
 import { groqProps } from '../common/props';
+import { groqUtils } from '../common/utils';
 import { transcribeAudioActionOutputSchema } from '../output-schemas';
 
 export const transcribeAudioAction = createAction({
@@ -12,7 +13,7 @@ export const transcribeAudioAction = createAction({
 	classification: 'READ',
 	displayName: 'Transcribe Audio',
 	description: 'Turn speech in an audio file into text, in the language spoken.',
-	aiMetadata: { description: 'Runs Groq speech-to-text (Whisper) over an uploaded audio file and returns the spoken content transcribed in its original language; a response-format prop switches between plain text, JSON, and verbose JSON with segment timings. Choose this over the sibling Translate Audio action whenever the transcript must stay in the language that was spoken, since Translate Audio always renders English. Requires an audio file (flac, mp3, mp4, mpeg, mpga, m4a, ogg, wav, webm) and a Whisper model, with an optional ISO-639-1 language hint that improves accuracy; not idempotent: each call re-runs the model and may return slightly different text.', idempotent: false },
+	aiMetadata: { description: 'Runs Groq speech-to-text (Whisper) over an uploaded audio file and returns the spoken content transcribed in its original language; the words are always in the text field of the output, and a response-format prop can add segment timings (verbose JSON). Choose this over the sibling Translate Audio action whenever the transcript must stay in the language that was spoken, since Translate Audio always renders English. Requires an audio file (flac, mp3, mp4, mpeg, mpga, m4a, ogg, wav, webm) and a Whisper model, with an optional ISO-639-1 language hint that improves accuracy; not idempotent: each call re-runs the model and may return slightly different text.', idempotent: false },
 	propertyGroups: [
 		{ key: 'recording', display: 'section', label: 'Recording', icon: 'paperclip', props: ['file'] },
 		{ key: 'settings', display: 'section', label: 'Settings', icon: 'sliders', props: ['model'] },
@@ -52,7 +53,7 @@ export const transcribeAudioAction = createAction({
 		responseFormat: Property.StaticDropdown({
 			displayName: 'Response Format',
 			required: false,
-			description: 'Text returns the words alone; Verbose JSON adds segment timings.',
+			description: 'Text returns only the text field; Verbose JSON adds segment timings.',
 			defaultValue: 'json',
 			options: {
 				disabled: false,
@@ -68,23 +69,21 @@ export const transcribeAudioAction = createAction({
 	async run({ auth, propsValue }) {
 		const { file, model, language, prompt, temperature, responseFormat } = propsValue;
 
-		const formData = new FormData();
-		formData.append('file', new Blob([new Uint8Array(file.data)]), file.filename);
-		formData.append('model', model);
-
-		if (language) formData.append('language', language);
-		if (prompt) formData.append('prompt', prompt);
-		if (temperature !== undefined) formData.append('temperature', temperature.toString());
-		if (responseFormat) formData.append('response_format', responseFormat);
-
-		return await groqClient.request({
+		const request = {
 			auth,
 			method: HttpMethod.POST,
 			path: '/audio/transcriptions',
 			headers: {
 				'Content-Type': 'multipart/form-data',
 			},
-			body: formData,
-		});
+			body: groqUtils.audioFileForm({
+				file,
+				fields: { model, language, prompt, temperature, response_format: responseFormat },
+			}),
+		};
+		if (responseFormat === 'text') {
+			return { text: await groqClient.requestText(request) };
+		}
+		return await groqClient.request(request);
 	},
 });

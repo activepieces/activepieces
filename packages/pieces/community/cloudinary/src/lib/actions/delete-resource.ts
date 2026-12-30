@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { cloudinaryAuth } from '../common/auth';
 import { resourceTypeDropdown, publicIdsDropdown, tagsDropdown } from '../common/props';
 import { HttpMethod } from '@activepieces/pieces-common';
@@ -12,41 +12,58 @@ export const deleteResource = createAction({
   description: 'Permanently delete images, videos, or files from Cloudinary.',
   audience: 'human',
   aiMetadata: { description: 'Permanently deletes Cloudinary assets, selected either by a list of public IDs, by a tag, or by a public-ID prefix. Use to remove media from the account; this is a destructive bulk operation, so confirm the selection before calling. Not idempotent: it mutates account state and can also strip derived assets or invalidate the CDN cache.', idempotent: false },
+  propertyGroups: [
+    { key: 'mode', display: 'section', label: 'What to Delete', icon: 'trash', props: ['deletion_mode', 'mode_info', 'resource_type'] },
+    { key: 'public_ids', display: 'section', label: 'By Public IDs', icon: 'file', props: ['public_ids_dropdown', 'public_ids_manual'] },
+    { key: 'tag', display: 'section', label: 'By Tag', icon: 'tag', props: ['tag_dropdown', 'tag_manual'] },
+    { key: 'prefix', display: 'section', label: 'By Prefix', icon: 'text', props: ['prefix'] },
+  ],
   props: {
     deletion_mode: Property.StaticDropdown({
-      displayName: 'Deletion Mode',
-      description: 'Choose how to specify assets for deletion',
+      displayName: 'Delete By',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { label: 'By Public IDs', value: 'public_ids' },
-          { label: 'By Tag', value: 'tag' },
-          { label: 'By Prefix', value: 'prefix' },
+          { label: 'Public IDs', value: 'public_ids', description: 'Pick or type', icon: 'file' },
+          { label: 'Tag', value: 'tag', description: 'Has the tag', icon: 'tag' },
+          { label: 'Prefix', value: 'prefix', description: 'Starts with', icon: 'text' },
         ],
       },
       defaultValue: 'public_ids',
     }),
+    mode_info: Property.MarkDown({
+      value: 'Only the section that matches Delete By is used.',
+      variant: MarkdownVariant.INFO,
+    }),
     resource_type: resourceTypeDropdown,
-    public_ids_dropdown: publicIdsDropdown,
+    public_ids_dropdown: publicIdsDropdown({
+      displayName: 'Public IDs',
+      description: 'Lists your 100 most recent assets of this type.',
+    }),
     public_ids_manual: Property.LongText({
-      displayName: 'Manual Public IDs',
-      description: 'Or type comma-separated public IDs manually (up to 100). Example: image1,image2,folder/image3',
+      displayName: 'Typed Public IDs',
+      description: 'Comma-separated, up to 100. Used when none are picked above.',
+      placeholder: 'image1, folder/image2',
       required: false,
     }),
     tag_dropdown: tagsDropdown,
     tag_manual: Property.ShortText({
-      displayName: 'Manual Tag',
-      description: 'Or type tag name manually to delete all assets with this tag (up to 1000 assets)',
+      displayName: 'Typed Tag',
+      description: 'Used when no tag is picked above.',
+      placeholder: 'old-campaign',
       required: false,
     }),
     prefix: Property.ShortText({
-      displayName: 'Prefix',
-      description: 'Delete all assets whose public ID starts with this prefix (up to 1000 assets)',
+      displayName: 'Starts With',
+      description: 'Delete every asset whose public ID starts with this, up to 1,000.',
+      placeholder: 'old-campaign/',
       required: false,
     }),
     type: Property.StaticDropdown({
       displayName: 'Delivery Type',
-      description: 'The delivery type of assets to delete',
+      description: 'Leave as Upload unless the assets are private. Not used with Tag.',
+      advanced: true,
       required: false,
       options: {
         options: [
@@ -59,13 +76,15 @@ export const deleteResource = createAction({
     }),
     keep_original: Property.Checkbox({
       displayName: 'Keep Original',
-      description: 'Delete only derived assets, keep the original',
+      description: 'Delete only the generated versions and keep the original.',
+      advanced: true,
       required: false,
       defaultValue: false,
     }),
     invalidate: Property.Checkbox({
       displayName: 'Invalidate CDN Cache',
-      description: 'Whether to invalidate CDN cached copies. Takes a few minutes to propagate.',
+      description: 'Also remove cached copies from the CDN; takes a few minutes.',
+      advanced: true,
       required: false,
       defaultValue: false,
     }),

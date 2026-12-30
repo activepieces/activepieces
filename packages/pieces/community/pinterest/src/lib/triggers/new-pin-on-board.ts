@@ -2,44 +2,33 @@ import {
   createTrigger,
   TriggerStrategy,
   Property,
-  OAuth2PropertyValue,
   Store,
   isNil,
 } from '@activepieces/pieces-framework';
-import { HttpMethod, getAccessTokenOrThrow } from '@activepieces/pieces-common';
-import dayjs from 'dayjs';
-import { makeRequest } from '../common';
+import { getAccessTokenOrThrow } from '@activepieces/pieces-common';
+import {
+  isBookmarkRefused,
+  ListPage,
+  POLL_BUDGET_MS,
+  readListPage,
+} from '../common';
 import { pinterestAuth } from '../common/auth';
+import { Checkpoint, DatedItem, pollCheckpoint } from '../common/checkpoint';
 import { adAccountIdDropdown, boardIdDropdown } from '../common/props';
 import { newPinOnBoardTriggerOutputSchema } from '../output-schemas';
 
-const PAGE_SIZE = 100; // Pinterest's documented max is 250.
-
-// Bounds the requests one poll can make; a larger backlog drains across polls.
-const MAX_PAGES_PER_POLL = 10;
-const MAX_SAMPLE_PAGES = 10;
-
-const LAST_POLL_KEY = 'lastPoll';
-const PENDING_BOOKMARK_KEY = 'pendingBookmark';
-const PENDING_MAX_EPOCH_KEY = 'pendingMaxEpoch';
-
-type PinsPage = {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  items: any[];
-  bookmark?: string;
-};
-
-type SweepProps = {
-  board_id: string;
-  ad_account_id?: string;
-  creative_types?: string[];
-};
-
-async function fetchPage(
-  accessToken: string,
-  { board_id, ad_account_id, creative_types }: SweepProps,
-  bookmark: string | undefined
-): Promise<PinsPage> {
+async function fetchPage({
+  accessToken,
+  props,
+  bookmark,
+  deadline,
+}: {
+  accessToken: string;
+  props: SweepProps;
+  bookmark: string | undefined;
+  deadline: number;
+}): Promise<ListPage> {
+  const { board_id, ad_account_id, creative_types } = props;
   const searchParams = new URLSearchParams();
   searchParams.append('page_size', PAGE_SIZE.toString());
   if (bookmark) {
@@ -54,62 +43,59 @@ async function fetchPage(
     });
   }
 
-  const response = await makeRequest(
+  return readListPage({
     accessToken,
-    HttpMethod.GET,
-    `/boards/${board_id}/pins?${searchParams.toString()}`
-  );
-  return { items: response.items || [], bookmark: response.bookmark };
+    path: `/boards/${board_id}/pins?${searchParams.toString()}`,
+    deadline,
+  });
 }
-
-type SweepResult = {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  pins: any[];
-  maxEpoch: number;
-  /** Reached the checkpoint or ran out of bookmark, so nothing older is unread. */
-  complete: boolean;
-  nextBookmark?: string;
-};
 
 // Assumes GET /boards/{id}/pins returns newest-first, matching observed
 // behaviour; Pinterest's API reference does not document a sort order.
-async function sweep(
-  accessToken: string,
-  props: SweepProps,
-  lastPoll: number,
-  startBookmark: string | undefined,
-  carriedMaxEpoch: number
-): Promise<SweepResult> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const pins: any[] = [];
-  let maxEpoch = carriedMaxEpoch;
+async function sweep({
+  accessToken,
+  props,
+  checkpoint,
+  startBookmark,
+  carriedNewest,
+  deadline,
+}: {
+  accessToken: string;
+  props: SweepProps;
+  checkpoint: Checkpoint;
+  startBookmark: string | undefined;
+  carriedNewest: Checkpoint;
+  deadline: number;
+}): Promise<SweepResult> {
+  const pins = new Map<string, DatedItem>();
+  let newest = carriedNewest;
   let bookmark = startBookmark;
   let pageCount = 0;
 
   for (;;) {
-    const page = await fetchPage(accessToken, props, bookmark);
+    const page = await fetchPage({ accessToken, props, bookmark, deadline });
     pageCount++;
     bookmark = page.bookmark;
 
-    for (const item of page.items) {
-      const epoch = dayjs(item.created_at).valueOf();
-      maxEpoch = Math.max(maxEpoch, epoch);
-      if (epoch > lastPoll) {
-        pins.push(item);
-      }
-    }
+    const items = pollCheckpoint.toDatedItems(page.items);
+    newest = pollCheckpoint.advance({ checkpoint: newest, items });
+    items
+      .filter((item) => pollCheckpoint.isNew({ item, checkpoint }))
+      .forEach((item) => pins.set(item.id, item));
 
     // Everything past this point is already seen, whatever the bookmark says.
-    const reachedCheckpoint = page.items.some(
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (item: any) => dayjs(item.created_at).valueOf() <= lastPoll
-    );
-    if (reachedCheckpoint || isNil(bookmark)) {
-      return { pins, maxEpoch, complete: true };
+    if (
+      bookmark === undefined ||
+      items.some((item) => isBehind({ item, checkpoint }))
+    ) {
+      return { pins: [...pins.values()], newest };
     }
 
-    if (pageCount >= MAX_PAGES_PER_POLL) {
-      return { pins, maxEpoch, complete: false, nextBookmark: bookmark };
+    if (
+      pageCount >= MAX_PAGES_PER_POLL ||
+      deadline - Date.now() < MIN_PAGE_BUDGET_MS
+    ) {
+      return { pins: [...pins.values()], newest, nextBookmark: bookmark };
     }
 
     // Rate limiting awareness
@@ -117,15 +103,21 @@ async function sweep(
   }
 }
 
-async function readCheckpoint(store: Store): Promise<number> {
-  const stored = await store.get<number>(LAST_POLL_KEY);
-  if (!isNil(stored)) {
-    return stored;
-  }
-  // onEnable seeds this; fall back to watching from now rather than failing.
-  const now = Date.now();
-  await store.put(LAST_POLL_KEY, now);
-  return now;
+function isBehind({
+  item,
+  checkpoint,
+}: {
+  item: DatedItem;
+  checkpoint: Checkpoint;
+}): boolean {
+  return checkpoint.ids === null
+    ? item.epoch <= checkpoint.epoch
+    : item.epoch < checkpoint.epoch;
+}
+
+async function clearPending({ store }: { store: Store }): Promise<void> {
+  await store.delete(PENDING_BOOKMARK_KEY);
+  await pollCheckpoint.clear({ store, keys: PENDING_KEYS });
 }
 
 export const newPinOnBoard = createTrigger({
@@ -192,88 +184,113 @@ export const newPinOnBoard = createTrigger({
   },
   type: TriggerStrategy.POLLING,
   async test(context) {
-    const accessToken = getAccessTokenOrThrow(
-      context.auth as OAuth2PropertyValue
-    );
-    const props = context.propsValue as SweepProps;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const pins: any[] = [];
+    const accessToken = getAccessTokenOrThrow(context.auth);
+    const deadline = Date.now() + POLL_BUDGET_MS;
+    const pins: Record<string, unknown>[] = [];
     let bookmark: string | undefined = undefined;
     let pageCount = 0;
 
     do {
-      const page = await fetchPage(accessToken, props, bookmark);
+      const page: ListPage = await fetchPage({
+        accessToken,
+        props: context.propsValue,
+        bookmark,
+        deadline,
+      });
       pins.push(...page.items);
       bookmark = page.bookmark;
       pageCount++;
     } while (bookmark && pageCount < MAX_SAMPLE_PAGES && pins.length < 5);
 
-    return pins
-      .sort(
-        (a, b) => dayjs(b.created_at).valueOf() - dayjs(a.created_at).valueOf()
-      )
-      .slice(0, 5);
+    return pollCheckpoint.newestFirst(pins).slice(0, 5);
   },
   async onEnable(context) {
-    if (context.isRepublish && !isNil(await context.store.get(LAST_POLL_KEY))) {
+    const { store, isRepublish } = context;
+    if (isRepublish && (await pollCheckpoint.canContinue({ store }))) {
       return;
     }
-    await context.store.put(LAST_POLL_KEY, Date.now());
-    await context.store.delete(PENDING_BOOKMARK_KEY);
-    await context.store.delete(PENDING_MAX_EPOCH_KEY);
+    await pollCheckpoint.start({ store });
+    await clearPending({ store });
   },
-  async onDisable(context) {
-    if (context.isRepublish) {
-      return;
-    }
-    await context.store.delete(PENDING_BOOKMARK_KEY);
-    await context.store.delete(PENDING_MAX_EPOCH_KEY);
+  async onDisable() {
+    return;
   },
   async run(context) {
-    const { store } = context;
-    const accessToken = getAccessTokenOrThrow(
-      context.auth as OAuth2PropertyValue
-    );
-    const props = context.propsValue as SweepProps;
+    const { store, propsValue: props } = context;
+    const accessToken = getAccessTokenOrThrow(context.auth);
+    const deadline = Date.now() + POLL_BUDGET_MS;
+    const keys = pollCheckpoint.LAST_POLL_KEYS;
 
-    const lastPoll = await readCheckpoint(store);
+    // onEnable seeds this; fall back to watching from now rather than failing.
+    const checkpoint =
+      (await pollCheckpoint.read({ store, keys })) ??
+      (await pollCheckpoint.start({ store }));
     const pendingBookmark = await store.get<string>(PENDING_BOOKMARK_KEY);
-    const carriedMaxEpoch =
-      (await store.get<number>(PENDING_MAX_EPOCH_KEY)) ?? lastPoll;
+    const pendingNewest = await pollCheckpoint.read({
+      store,
+      keys: PENDING_KEYS,
+    });
 
     let result: SweepResult;
     try {
-      result = await sweep(
+      result = await sweep({
         accessToken,
         props,
-        lastPoll,
-        pendingBookmark ?? undefined,
-        carriedMaxEpoch
-      );
+        checkpoint,
+        startBookmark: pendingBookmark ?? undefined,
+        carriedNewest: pendingNewest ?? checkpoint,
+        deadline,
+      });
     } catch (error) {
-      // A resume bookmark can expire between polls; retry from the newest page.
-      // Safe because the checkpoint has not moved. Anything else propagates.
-      if (isNil(pendingBookmark)) {
+      if (isNil(pendingBookmark) || !isBookmarkRefused(error)) {
         throw error;
       }
-      await store.delete(PENDING_BOOKMARK_KEY);
-      await store.delete(PENDING_MAX_EPOCH_KEY);
-      result = await sweep(accessToken, props, lastPoll, undefined, lastPoll);
+      result = await sweep({
+        accessToken,
+        props,
+        checkpoint,
+        startBookmark: undefined,
+        carriedNewest: checkpoint,
+        deadline,
+      });
     }
 
-    if (result.complete) {
-      await store.put(LAST_POLL_KEY, Math.max(lastPoll, result.maxEpoch));
-      await store.delete(PENDING_BOOKMARK_KEY);
-      await store.delete(PENDING_MAX_EPOCH_KEY);
+    if (result.nextBookmark === undefined) {
+      await pollCheckpoint.save({ store, keys, checkpoint: result.newest });
+      await clearPending({ store });
     } else {
       // Checkpoint stays put: older pins may still qualify, and advancing now
       // would leave them permanently behind it. Next poll resumes here.
       await store.put(PENDING_BOOKMARK_KEY, result.nextBookmark);
-      await store.put(PENDING_MAX_EPOCH_KEY, result.maxEpoch);
+      await pollCheckpoint.save({
+        store,
+        keys: PENDING_KEYS,
+        checkpoint: result.newest,
+      });
     }
 
-    return result.pins.sort(
-      (a, b) => dayjs(b.created_at).valueOf() - dayjs(a.created_at).valueOf()
-    );
+    return pollCheckpoint.newestFirst(result.pins.map(({ data }) => data));
   },
 });
+
+const PAGE_SIZE = 100; // Pinterest's documented max is 250.
+
+// Bounds the requests one poll can make; a larger backlog drains across polls.
+const MAX_PAGES_PER_POLL = 10;
+const MAX_SAMPLE_PAGES = 10;
+const MIN_PAGE_BUDGET_MS = 15_000;
+
+const PENDING_BOOKMARK_KEY = 'pendingBookmark';
+const PENDING_KEYS = { epoch: 'pendingMaxEpoch', ids: 'pendingMaxIds' };
+
+type SweepProps = {
+  board_id: string;
+  ad_account_id?: string;
+  creative_types?: string[];
+};
+
+type SweepResult = {
+  pins: DatedItem[];
+  newest: Checkpoint;
+  nextBookmark?: string;
+};

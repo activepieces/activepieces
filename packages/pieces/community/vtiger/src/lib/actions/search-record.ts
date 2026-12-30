@@ -32,7 +32,7 @@ export const searchRecords = createAction({
   classification: 'SEARCH',
   auth: vtigerAuth,
   displayName: 'Search Records',
-  description: 'Search for a record.',
+  description: 'Find records whose fields match the values you enter.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -44,9 +44,9 @@ export const searchRecords = createAction({
     elementType: elementTypeProperty,
     fields: Property.DynamicProperties({
       auth: vtigerAuth,
-      displayName: 'Search Fields',
-      description: 'Enter your filter criteria. Unchecked checkboxes are ignored.',
-      required: true,
+      displayName: 'Filters',
+      description: 'Text and picked values match part of a field. Unchecked boxes are ignored.',
+      required: false,
       refreshers: ['elementType'],
       props: async ({ auth, elementType }) => {
         const module = propText(elementType);
@@ -57,9 +57,10 @@ export const searchRecords = createAction({
       },
     }),
     limit: Property.Number({
-      displayName: 'Limit',
-      description: `Enter the maximum number of records to return (default and maximum ${SEARCH_MAX}).`,
+      displayName: 'Max Records',
+      description: `Most records to return, up to ${SEARCH_MAX}.`,
       required: false,
+      defaultValue: SEARCH_MAX,
     }),
   },
   async run({ propsValue, auth }) {

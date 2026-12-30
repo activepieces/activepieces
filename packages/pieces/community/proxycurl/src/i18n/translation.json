@@ -1,5 +1,6 @@
 {
   "Enrich LinkedIn people and company profiles with Proxycurl.": "Enrich LinkedIn people and company profiles with Proxycurl.",
+  "Proxycurl API Key": "Proxycurl API Key",
   "\nTo use Proxycurl:\n1. Sign in to your Proxycurl account at https://nubela.co/proxycurl.\n2. Open your dashboard and copy your API key.\n3. Paste the API key here.\n\nAuthentication note:\n- Proxycurl's public SDK/docs show Bearer token authorization for API requests.\n": "\nTo use Proxycurl:\n1. Sign in to your Proxycurl account at https://nubela.co/proxycurl.\n2. Open your dashboard and copy your API key.\n3. Paste the API key here.\n\nAuthentication note:\n- Proxycurl's public SDK/docs show Bearer token authorization for API requests.\n",
   "Get Person Profile": "Get Person Profile",
   "Get Company Profile": "Get Company Profile",

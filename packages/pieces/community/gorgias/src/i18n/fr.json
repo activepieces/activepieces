@@ -1,5 +1,6 @@
 {
   "Helpdesk platform for ecommerce teams to manage tickets, customers, and support conversations.": "Plateforme de support pour les équipes de commerce électronique afin de gérer les tickets, les clients et de soutenir les conversations.",
+  "Gorgias": "Gorgias",
   "Helpdesk Domain": "Domaine du Helpdesk",
   "Email Address": "Adresse e-mail",
   "API Key": "Clé API",
@@ -48,8 +49,8 @@
   "Body Type": "Body Type",
   "Body": "Body",
   "Response is Binary": "La réponse est Binaire ?",
-  "Return Error as Output": "Return Error as Output",
-  "Timeout": "Timeout",
+  "Return Error as Output": "Renvoyer l'erreur comme sortie",
+  "Timeout": "Délai d'expiration",
   "Follow redirects": "Suivre les redirections",
   "The sender address for the initial message, typically the customer email.": "L'adresse de l'expéditeur du message initial, généralement l'e-mail du client.",
   "The recipient address for the initial message.": "L'adresse du destinataire du message initial.",

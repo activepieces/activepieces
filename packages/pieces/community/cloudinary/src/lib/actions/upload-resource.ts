@@ -28,21 +28,27 @@ export const uploadResource = createAction({
   description: 'Upload a new image, video, or file to Cloudinary.',
   audience: 'human',
   aiMetadata: { description: 'Uploads a file (image, video, or raw) to Cloudinary, optionally placing it in a folder, tagging it, and assigning a public ID. Use to ingest media into the account before transforming, delivering, or referencing it. Not idempotent: each call uploads the file and, unless overwrite is enabled with a fixed public_id, creates a distinct asset.', idempotent: false },
+  propertyGroups: [
+    { key: 'file', display: 'section', label: 'File', icon: 'file', props: ['file', 'public_id'] },
+    { key: 'organize', display: 'section', label: 'Organize', icon: 'tag', props: ['folder', 'tags'] },
+    { key: 'options', display: 'section', label: 'Options', icon: 'sliders', props: ['overwrite', 'use_filename'] },
+  ],
   props: {
     file: Property.File({
       displayName: 'File',
-      description: 'The file to upload to Cloudinary.',
+      description: 'Images and videos are detected by extension; others upload as raw.',
       required: true,
     }),
     public_id: Property.ShortText({
       displayName: 'Public ID',
-      description: 'The public ID for the uploaded resource. If not specified, a random ID will be generated.',
+      description: 'Name for the asset. Leave empty for a random ID.',
+      placeholder: 'summer-sale/banner',
       required: false,
     }),
     folder: Property.Dropdown({
       auth: cloudinaryAuth,
       displayName: 'Folder',
-      description: 'Select an existing folder or type a new folder path (e.g., "samples/animals")',
+      description: 'Leave empty to upload to the root folder.',
       required: false,
       refreshers: ['auth'],
       options: async ({ auth }) => {
@@ -67,13 +73,13 @@ export const uploadResource = createAction({
                 value: folder.path,
               })),
             ],
-            placeholder: 'Select a folder or type a new path',
+            placeholder: 'Select a folder',
           };
         } catch (error) {
           return {
             disabled: true,
             options: [],
-            placeholder: 'Error loading folders - you can still type a folder path',
+            placeholder: "Couldn't load folders. Check your connection.",
           };
         }
       },
@@ -81,7 +87,7 @@ export const uploadResource = createAction({
     tags: Property.MultiSelectDropdown({
       auth: cloudinaryAuth,
       displayName: 'Tags',
-      description: 'Select existing tags or type new ones',
+      description: 'Labels to attach to the asset.',
       required: false,
       refreshers: ['auth'],
       options: async ({ auth }) => {
@@ -103,26 +109,26 @@ export const uploadResource = createAction({
               label: tag,
               value: tag,
             })),
-            placeholder: 'Select existing tags or type new ones',
+            placeholder: 'Select tags',
           };
         } catch (error) {
           return {
             disabled: true,
             options: [],
-            placeholder: 'Error loading tags - you can still type tags manually',
+            placeholder: "Couldn't load tags. Check your connection.",
           };
         }
       },
     }),
     overwrite: Property.Checkbox({
       displayName: 'Overwrite',
-      description: 'Whether to overwrite existing assets with the same public ID.',
+      description: 'Replace an asset that already has this public ID.',
       required: false,
       defaultValue: true,
     }),
     use_filename: Property.Checkbox({
       displayName: 'Use Original Filename',
-      description: 'Whether to use the original file name as the public ID.',
+      description: 'Name the asset after the uploaded file, plus a random suffix.',
       required: false,
       defaultValue: false,
     }),

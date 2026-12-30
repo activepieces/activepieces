@@ -1,0 +1,7 @@
+{
+  "AI popup builder that turns website visitors into leads and customers.": "將網站訪客轉換為潛在客戶和客戶的 AI 彈出式視窗建立工具。",
+  "New Lead": "New Lead",
+  "Triggers when a Poper popup captures a new lead.": "當 Poper 彈出式視窗擷取到新的潛在客戶時觸發。",
+  "Markdown": "Markdown",
+  "1. In [Poper](https://app.poper.ai/), open your popup and click **Edit Popup**.\n2. Open the **Integrations** tab and choose **Webhooks**.\n3. Name the webhook and paste this URL:\n   ```text\n   {{webhookUrl}}\n   ```\n4. Click **Connect**, then save the popup.\n": "1. 在 [Poper](https://app.poper.ai/) 中，開啟你的彈出式視窗，然後點擊 **Edit Popup**。\n2. 開啟 **Integrations** 分頁並選擇 **Webhooks**。\n3. 為 webhook 命名，並貼上此 URL：\n   ```text\n   {{webhookUrl}}\n   ```\n4. 點擊 **Connect**，然後儲存該彈出式視窗。\n"
+}

@@ -12,7 +12,7 @@ export const clickupUpdateChecklistItem = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Update a single ClickUp checklist item: rename it, mark it resolved/unresolved, reassign it, or nest it under another item as a parent. Requires the checklist ID and the checklist item ID. This sets the item to the supplied end state, so repeating the same update is idempotent.',
+      'Update a single ClickUp checklist item: rename it, mark it resolved/unresolved, reassign or unassign it, nest it under another item as a parent, or move it back to the top level. Requires the checklist ID and the checklist item ID. This sets the item to the supplied end state, so repeating the same update is idempotent.',
     idempotent: true,
   },
   displayName: 'Update Checklist Item',
@@ -43,16 +43,36 @@ export const clickupUpdateChecklistItem = createAction({
       displayName: 'Assignee',
       required: false,
     }),
+    remove_assignee: Property.Checkbox({
+      displayName: 'Remove Assignee',
+      description: 'Unassign the item. Assignee is then ignored.',
+      required: false,
+      defaultValue: false,
+    }),
     parent: Property.ShortText({
       description:
         'The ID of another checklist item to nest this one under as a child',
       displayName: 'Parent Item ID',
       required: false,
     }),
+    move_to_top_level: Property.Checkbox({
+      displayName: 'Move to Top Level',
+      description:
+        'Take the item out of its parent item. Parent Item ID is then ignored.',
+      required: false,
+      defaultValue: false,
+    }),
   },
   async run(configValue) {
-    const { checklist_id, checklist_item_id, name, assignee, parent } =
-      configValue.propsValue;
+    const {
+      checklist_id,
+      checklist_item_id,
+      name,
+      assignee,
+      remove_assignee,
+      parent,
+      move_to_top_level,
+    } = configValue.propsValue;
     const resolved = clickupCommon.optionalBooleanValue(
       configValue.propsValue.resolved
     );
@@ -64,10 +84,14 @@ export const clickupUpdateChecklistItem = createAction({
     if (resolved !== undefined) {
       body['resolved'] = resolved;
     }
-    if (assignee !== undefined && assignee !== null) {
+    if (remove_assignee) {
+      body['assignee'] = null;
+    } else if (assignee !== undefined && assignee !== null) {
       body['assignee'] = assignee;
     }
-    if (parent !== undefined && parent !== null && parent !== '') {
+    if (move_to_top_level) {
+      body['parent'] = null;
+    } else if (parent !== undefined && parent !== null && parent !== '') {
       body['parent'] = parent;
     }
 

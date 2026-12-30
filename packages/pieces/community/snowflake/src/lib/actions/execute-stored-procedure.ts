@@ -25,7 +25,7 @@ export const executeStoredProcedureAction = createAction({
     procedure_name: Property.Dropdown({
       auth: snowflakeAuth,
       displayName: 'Stored Procedure',
-      description: 'Select the stored procedure to call.',
+      description: 'Shown with its argument types, so overloads stay apart.',
       refreshers: ['database', 'schema'],
       required: true,
       options: async ({ auth, database, schema }) => {
@@ -78,8 +78,7 @@ export const executeStoredProcedureAction = createAction({
     arguments: Property.Array({
       displayName: 'Arguments',
       description:
-        'Positional arguments to pass to the stored procedure in order. ' +
-        'Leave empty if the procedure takes no arguments.',
+        'Values passed to the procedure, in order. Empty if it takes none.',
       required: false,
     }),
   },

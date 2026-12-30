@@ -187,11 +187,11 @@ List configured AI providers and their available models. Use this to discover va
 
 ### ap_list_tables
 
-List all tables in the project with their fields (name, type, id) and row counts.
+List all tables in the project with their fields (name, type, id, externalId) and row counts.
 
 | Input | Type | Required | Description |
 |-------|------|----------|-------------|
-| — | — | — | No inputs required |
+| `name` | string | No | Only tables whose name contains this text (case-insensitive) |
 
 ### ap_list_folders
 
@@ -209,6 +209,7 @@ Query records from a table with optional filtering.
 |-------|------|----------|-------------|
 | `tableId` | string | Yes | The table ID |
 | `filters` | array | No | Filter conditions (fieldName, operator, value) |
+| `fields` | array | No | Field names to return (default: all fields) |
 | `limit` | number | No | Max records (default 50, max 500) |
 
 **Filter operators:** `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `co` (contains), `exists`, `not_exists`

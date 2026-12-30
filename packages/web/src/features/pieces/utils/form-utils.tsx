@@ -49,6 +49,7 @@ import {
   AUTHENTICATION_PROPERTY_NAME,
   OAuth2GrantType,
 } from '@activepieces/shared';
+import deepEqual from 'deep-equal';
 import { t } from 'i18next';
 import { z, ZodObject, ZodType } from 'zod';
 
@@ -256,6 +257,173 @@ function getDefaultValueForProperties({
       existingInput[AUTHENTICATION_PROPERTY_NAME];
   }
   return defaultValues;
+}
+
+function removeValuesThatDoNotFit({
+  props,
+  input,
+  propertySettings,
+  onlyCheckKinds,
+}: {
+  props: PiecePropertyMap | OAuth2Props;
+  input: Record<string, unknown>;
+  propertySettings?: Record<string, PropertySettings>;
+  onlyCheckKinds?: ValueKind[];
+}): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(input).filter(([propertyName, value]) =>
+      shouldKeepValue({
+        property: props[propertyName],
+        value,
+        dynamicInputModeToggled:
+          propertySettings?.[propertyName]?.type ===
+          PropertyExecutionType.DYNAMIC,
+        onlyCheckKinds,
+      }),
+    ),
+  );
+}
+
+function valueFitsProperty({
+  property,
+  value,
+  dynamicInputModeToggled,
+}: {
+  property: PieceProperty;
+  value: unknown;
+  dynamicInputModeToggled: boolean;
+}): boolean {
+  const expectedKind = getExpectedValueKind({
+    property,
+    dynamicInputModeToggled,
+  });
+  if (isNil(value)) {
+    return true;
+  }
+  if (!dynamicInputModeToggled && isMissingFromOptions({ property, value })) {
+    return false;
+  }
+  return valueFitsKind({ property, value, expectedKind });
+}
+
+function valueFitsKind({
+  property,
+  value,
+  expectedKind,
+}: {
+  property: PieceProperty;
+  value: unknown;
+  expectedKind: ValueKind | null;
+}): boolean {
+  if (isNil(value) || isNil(expectedKind)) {
+    return true;
+  }
+  if (getValueKind(value) === expectedKind) {
+    return true;
+  }
+  const fieldAcceptsThisText =
+    typeof value === 'string' &&
+    parseDynamicValue({ property, value }) === value;
+  return fieldAcceptsThisText;
+}
+
+function isMissingFromOptions({
+  property,
+  value,
+}: {
+  property: PieceProperty;
+  value: unknown;
+}): boolean {
+  if (isNil(value) || value === '') {
+    return false;
+  }
+  switch (property.type) {
+    case PropertyType.STATIC_DROPDOWN:
+      return !isOptionOrMapping({ options: property.options.options, value });
+    case PropertyType.STATIC_MULTI_SELECT_DROPDOWN:
+      return (
+        Array.isArray(value) &&
+        value.some(
+          (item) =>
+            !isOptionOrMapping({
+              options: property.options.options,
+              value: item,
+            }),
+        )
+      );
+    default:
+      return false;
+  }
+}
+
+function isOptionOrMapping({
+  options,
+  value,
+}: {
+  options: { value: unknown }[];
+  value: unknown;
+}): boolean {
+  const isMapping =
+    typeof value === 'string' && extractMustacheTokens(value).length > 0;
+  return isMapping || options.some((option) => deepEqual(option.value, value));
+}
+
+function getExpectedValueKind({
+  property,
+  dynamicInputModeToggled,
+}: {
+  property: PieceProperty;
+  dynamicInputModeToggled: boolean;
+}): ValueKind | null {
+  if (property.type === PropertyType.JSON) {
+    return null;
+  }
+  return getValueKind(
+    getDefaultPropertyValue({ property, dynamicInputModeToggled }),
+  );
+}
+
+function shouldKeepValue({
+  property,
+  value,
+  dynamicInputModeToggled,
+  onlyCheckKinds,
+}: {
+  property: PieceProperty | undefined;
+  value: unknown;
+  dynamicInputModeToggled: boolean;
+  onlyCheckKinds: ValueKind[] | undefined;
+}): boolean {
+  if (isNil(property)) {
+    return true;
+  }
+  const expectedKind = getExpectedValueKind({
+    property,
+    dynamicInputModeToggled,
+  });
+  const kindIsChecked =
+    isNil(onlyCheckKinds) ||
+    (!isNil(expectedKind) && onlyCheckKinds.includes(expectedKind));
+  if (!kindIsChecked) {
+    return true;
+  }
+  return valueFitsProperty({ property, value, dynamicInputModeToggled });
+}
+
+function getValueKind(value: unknown): ValueKind | null {
+  if (isNil(value)) {
+    return null;
+  }
+  if (Array.isArray(value)) {
+    return ValueKind.LIST;
+  }
+  if (typeof value === 'object') {
+    return ValueKind.OBJECT;
+  }
+  if (typeof value === 'boolean') {
+    return ValueKind.TRUE_OR_FALSE;
+  }
+  return ValueKind.TEXT;
 }
 
 const EXTERNAL_ID_SCHEMA = z
@@ -672,4 +840,16 @@ export const formUtils = {
   buildConnectionSchema,
   getDefaultPropertyValue,
   parseDynamicValue,
+  removeValuesThatDoNotFit,
+  valueFitsProperty,
+  valueFitsKind,
+  isMissingFromOptions,
+  getExpectedValueKind,
 };
+
+export enum ValueKind {
+  LIST = 'LIST',
+  OBJECT = 'OBJECT',
+  TRUE_OR_FALSE = 'TRUE_OR_FALSE',
+  TEXT = 'TEXT',
+}

@@ -10,7 +10,7 @@ import {
 } from '@activepieces/shared';
 import { useQueries } from '@tanstack/react-query';
 import { t } from 'i18next';
-import { Database, SearchXIcon, Variable } from 'lucide-react';
+import { Database, Sigma, Variable } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDebounce } from 'use-debounce';
@@ -21,6 +21,7 @@ import { OutputSchema } from '@/components/custom/smart-output-viewer/types';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { VirtualizedList } from '@/components/ui/virtualized-list';
 import { pieceQueryKey, piecesApi } from '@/features/pieces';
+import { useShellShowsProject } from '@/features/workspace/lib/use-shell-shows-project';
 import { cn } from '@/lib/utils';
 
 import { ScrollArea } from '../../../components/ui/scroll-area';
@@ -31,11 +32,17 @@ import {
   DataSelectorSizeState,
   DataSelectorSizeTogglers,
 } from './data-selector-size-togglers';
+import { FunctionsTab } from './functions-tab';
+import { NoSearchResults } from './no-search-results';
 import { pathHelpers } from './path-helpers';
 import { DataSelectorTreeNode } from './type';
+import { useClearStaleInsertMention } from './use-clear-stale-insert-mention';
 import { dataSelectorUtils } from './utils';
 import { schemaTreeUtils } from './utils-schema';
 import { VariablesTab } from './variables-tab';
+
+const DOCKED_HEIGHT = 450;
+const CANVAS_TOP_CLEARANCE = 224;
 
 type StepInfo = (FlowAction | FlowTrigger) & { dfsIndex: number };
 
@@ -137,6 +144,14 @@ const DataSelector = ({ parentHeight, parentWidth }: DataSelectorProps) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [viewMode, setViewMode] = useState<'friendly' | 'advanced'>('friendly');
   const [showDataSelector, setShowDataSelector] = useState(false);
+  const shellShowsProject = useShellShowsProject();
+  const dockedHeight =
+    shellShowsProject && parentHeight > 0
+      ? Math.max(
+          Math.min(DOCKED_HEIGHT, parentHeight - CANVAS_TOP_CLEARANCE),
+          0,
+        )
+      : DOCKED_HEIGHT;
 
   const { steps, sampleData, isFocusInsideListMapperModeInput } =
     useBuilderStateContext(getStepsAndData);
@@ -146,7 +161,21 @@ const DataSelector = ({ parentHeight, parentWidth }: DataSelectorProps) => {
   const selectedStepName = useBuilderStateContext(
     (state) => state.selectedStep ?? '',
   );
-  const defaultTab = isTriggerSelected ? 'variables' : 'data';
+  const canInsertFunctions = useBuilderStateContext(
+    (state) => !isNil(state.functionInsertTarget),
+  );
+  const defaultTab: DataSelectorTab = isTriggerSelected ? 'variables' : 'data';
+  const [tabState, setTabState] = useState<TabState>({
+    defaultTab,
+    tab: defaultTab,
+  });
+  const storedTab =
+    tabState.defaultTab === defaultTab ? tabState.tab : defaultTab;
+  const activeTab =
+    storedTab === 'functions' && !canInsertFunctions ? defaultTab : storedTab;
+  const setActiveTab = (tab: DataSelectorTab) => {
+    setTabState({ defaultTab, tab });
+  };
 
   const piecePairs = useMemo(
     () =>
@@ -372,13 +401,20 @@ const DataSelector = ({ parentHeight, parentWidth }: DataSelectorProps) => {
     [expansionScope],
   );
 
-  const checkFocus = useCallback(() => {
+  const checkFocus = useCallback((event: FocusEvent) => {
+    const focusTarget =
+      event.type === 'focusout'
+        ? event.relatedTarget ?? document.activeElement
+        : event.target;
+    const focusedElement = focusTarget instanceof Element ? focusTarget : null;
     const isTextMentionInputFocused =
       (!isNil(containerRef.current) &&
-        containerRef.current.contains(document.activeElement)) ||
-      doesElementHaveAnInputThatUsesMentions(document.activeElement);
+        containerRef.current.contains(focusedElement)) ||
+      doesElementHaveAnInputThatUsesMentions(focusedElement);
     setShowDataSelector(isTextMentionInputFocused);
   }, []);
+
+  useClearStaleInsertMention({ dataSelectorRef: containerRef });
 
   useEffect(() => {
     document.addEventListener('focusin', checkFocus);
@@ -414,7 +450,7 @@ const DataSelector = ({ parentHeight, parentWidth }: DataSelectorProps) => {
             dataSelectorSize === DataSelectorSizeState.COLLAPSED
               ? '0px'
               : dataSelectorSize === DataSelectorSizeState.DOCKED
-              ? '450px'
+              ? `${dockedHeight}px`
               : `${parentHeight - 100}px`,
           width:
             dataSelectorSize !== DataSelectorSizeState.EXPANDED
@@ -425,7 +461,16 @@ const DataSelector = ({ parentHeight, parentWidth }: DataSelectorProps) => {
       >
         <Tabs
           key={defaultTab}
-          defaultValue={defaultTab}
+          value={activeTab}
+          onValueChange={(value) =>
+            setActiveTab(
+              dataSelectorUtils.pickOrDefault({
+                value,
+                options: DATA_SELECTOR_TABS,
+                fallback: defaultTab,
+              }),
+            )
+          }
           className="h-full flex flex-col gap-0"
         >
           <TabsList
@@ -448,6 +493,16 @@ const DataSelector = ({ parentHeight, parentWidth }: DataSelectorProps) => {
               <Variable className="w-4 h-4" />
               {t('Variables')}
             </TabsTrigger>
+            {canInsertFunctions && (
+              <TabsTrigger
+                value="functions"
+                variant="outline"
+                className="gap-2 px-3 py-2 hover:text-gray-12 rounded-none"
+              >
+                <Sigma className="w-4 h-4" />
+                {t('Functions')}
+              </TabsTrigger>
+            )}
           </TabsList>
 
           <TabsContent
@@ -488,21 +543,19 @@ const DataSelector = ({ parentHeight, parentWidth }: DataSelectorProps) => {
                 )}
               />
               {filteredNodes.length === 0 && (
-                <div className="flex items-center justify-center gap-2 mt-5  flex-col">
-                  <SearchXIcon className="w-[35px] h-[35px]"></SearchXIcon>
-                  <div className="text-center font-semibold">
-                    {t('No matching data')}
-                  </div>
-                  <div className="text-center ">
-                    {t('Try adjusting your search')}
-                  </div>
-                </div>
+                <NoSearchResults title={t('No matching data')} />
               )}
             </ScrollArea>
           </TabsContent>
 
           <TabsContent value="variables" className="flex-1 min-h-0 mt-2">
             <VariablesTab />
+          </TabsContent>
+
+          <TabsContent value="functions" className="flex-1 min-h-0 mt-2">
+            {showDataSelector && (
+              <FunctionsTab onInserted={() => setActiveTab(defaultTab)} />
+            )}
           </TabsContent>
         </Tabs>
       </div>
@@ -511,6 +564,19 @@ const DataSelector = ({ parentHeight, parentWidth }: DataSelectorProps) => {
 };
 
 DataSelector.displayName = 'DataSelector';
+
+const DATA_SELECTOR_TABS: DataSelectorTab[] = [
+  'data',
+  'variables',
+  'functions',
+];
+
+type DataSelectorTab = 'data' | 'variables' | 'functions';
+
+type TabState = {
+  defaultTab: DataSelectorTab;
+  tab: DataSelectorTab;
+};
 
 const EMPTY_OVERRIDES: ReadonlyMap<string, boolean> = new Map();
 

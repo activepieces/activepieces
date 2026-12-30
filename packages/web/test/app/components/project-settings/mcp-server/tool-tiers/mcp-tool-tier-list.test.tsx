@@ -45,6 +45,10 @@ vi.mock('@/hooks/flags-hooks', () => ({
   flagsHooks: { useFlag: () => ({ data: false }) },
 }));
 
+vi.mock('@/features/agents/hooks/agents-hooks', () => ({
+  useAgentsAvailable: () => true,
+}));
+
 vi.mock('use-debounce', async () => {
   const { useMemo, useRef } = await import('react');
   return {

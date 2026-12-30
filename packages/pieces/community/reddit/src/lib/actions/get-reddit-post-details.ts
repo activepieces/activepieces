@@ -10,13 +10,14 @@ export const getRedditPostDetails = createAction({
   outputSchema: getRedditPostDetailsOutputSchema,
   classification: 'READ',
   displayName: 'Get Post Details',
-  description: 'Fetch detailed information about a specific Reddit post using its ID.',
+  description: 'Get the title, text, score and other details of one post.',
   audience: 'human',
   aiMetadata: { description: 'Looks up one specific Reddit post by its ID and returns its full metadata (title, author, body, score, counts, flags). Use it when you already have a post ID and need details for that single post, not to browse a subreddit. Accepts the ID with or without the t3_ prefix. Read-only and idempotent.', idempotent: true },
   props: {
     post_id: Property.ShortText({
       displayName: 'Post ID',
-      description: 'The ID of the Reddit post (e.g. "t3_abc123" or "abc123")',
+      description: "The ID after /comments/ in the post's link.",
+      placeholder: 'abc123',
       required: true,
     }),
   },

@@ -1,4 +1,5 @@
 {
+  "Connection": "Connection",
   "API Key": "API Key",
   "Application ID": "Application ID",
   "Your Knack API Key available in the Settings section of the Builder.": "Your Knack API Key available in the Settings section of the Builder.",
@@ -78,5 +79,23 @@
   "DELETE": "DELETE",
   "HEAD": "HEAD",
   "Request": "Request",
-  "Data to send": "Data to send"
+  "Data to send": "Data to send",
+  "Delete": "Delete",
+  "Deleted": "Deleted",
+  "Found": "Found",
+  "Record": "Record",
+  "Message": "Message",
+  "Objects": "Objects",
+  "Object Name": "Object Name",
+  "Field Key": "Field Key",
+  "Field Name": "Field Name",
+  "Field Type": "Field Type",
+  "Required": "Required",
+  "Unique": "Unique",
+  "Options": "Options",
+  "Records": "Records",
+  "Total Records": "Total Records",
+  "Total Pages": "Total Pages",
+  "Current Page": "Current Page",
+  "Values keyed by Knack field key (field_N formatted, field_N_raw structured).": "Values keyed by Knack field key (field_N formatted, field_N_raw structured)."
 }

@@ -9,7 +9,7 @@ export const createIssueAction = createAction({
   auth: gitlabAuth,
   name: 'create_issue',
   classification: 'WRITE',
-  description: 'Create a project issue',
+  description: 'Creates an issue in a GitLab project.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -20,11 +20,14 @@ export const createIssueAction = createAction({
   props: {
     projectId: gitlabCommon.projectId(),
     title: Property.ShortText({
-      displayName: 'Issue Title',
+      displayName: 'Title',
+      placeholder: 'Login page returns a 500 error',
       required: true,
     }),
     description: Property.LongText({
-      displayName: 'Issue Description',
+      displayName: 'Description',
+      description: 'Markdown is supported.',
+      placeholder: 'Steps to reproduce, expected and actual result',
       required: false,
     }),
   },
@@ -35,7 +38,7 @@ export const createIssueAction = createAction({
       method: 'POST',
       path: `${projectPath(String(propsValue.projectId))}/issues`,
       body: {
-        title: requireText({ value: propsValue.title, label: 'Issue Title' }),
+        title: requireText({ value: propsValue.title, label: 'Title' }),
         description: optionalText(propsValue.description),
       },
     });
