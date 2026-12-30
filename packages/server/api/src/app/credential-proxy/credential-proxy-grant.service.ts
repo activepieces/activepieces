@@ -10,7 +10,6 @@ import { EncryptedObject, encryptUtils } from '../helper/encryption'
 import { system } from '../helper/system/system'
 import { AppSystemProp } from '../helper/system/system-props'
 import { pieceMetadataService } from '../pieces/metadata/piece-metadata-service'
-import { AllowedHosts, allowedHostsResolver } from './allowed-hosts-resolver'
 import { credentialFieldExtractor } from './credential-field-extractor'
 import { credentialProxyAuth } from './credential-proxy-auth'
 
@@ -23,7 +22,7 @@ export const credentialProxyGrantService = (log: FastifyBaseLogger) => ({
         if (PIECES_DELIVERED_REAL_CREDENTIALS.has(connection.pieceName)) {
             return connection.value
         }
-        const { fields, allowedHosts, allowAnyHost } = await describeConnection({ connection, log })
+        const { fields } = await describeConnection({ connection, log })
         if (fields.length === 0) {
             return connection.value
         }
@@ -37,8 +36,6 @@ export const credentialProxyGrantService = (log: FastifyBaseLogger) => ({
                 pieceName: connection.pieceName,
                 pieceVersion: connection.pieceVersion,
                 fields,
-                allowedHosts,
-                allowAnyHost,
             },
         })
         return credentialFieldExtractor.applyPlaceholders({
@@ -67,8 +64,6 @@ export const credentialProxyGrantService = (log: FastifyBaseLogger) => ({
             grantId: grant.grantId,
             pieceName: grant.pieceName,
             fields,
-            allowedHosts: live.allowedHosts,
-            allowAnyHost: live.allowAnyHost,
             expiresAt: grant.expiresAt,
         }
     },
@@ -90,9 +85,7 @@ function grantNotFound(grantId: string): ActivepiecesError {
 
 async function describeConnection({ connection, log }: { connection: AppConnection, log: FastifyBaseLogger }): Promise<ConnectionDescription> {
     const pieceAuth = needsPieceAuth(connection.value) ? await loadPieceAuth({ connection, log }) : undefined
-    const fields = credentialFieldExtractor.extract({ value: connection.value, pieceAuth })
-    const excludedPropKeys = new Set(fields.flatMap((field) => (field.path[0] === 'props' && !isNil(field.path[1]) ? [field.path[1]] : [])))
-    return { fields, ...allowedHostsResolver.resolve({ value: connection.value, excludedPropKeys }) }
+    return { fields: credentialFieldExtractor.extract({ value: connection.value, pieceAuth }) }
 }
 
 async function issueOrReuse({ subject, record }: IssueOrReuseParams): Promise<CredentialGrantRecord> {
@@ -118,8 +111,6 @@ async function issueOrReuse({ subject, record }: IssueOrReuseParams): Promise<Cr
 function isReusable({ existing, record }: { existing: CredentialGrantRecord, record: IssueOrReuseParams['record'] }): boolean {
     const expiresSoon = existing.expiresAt - Date.now() < GRANT_REISSUE_WINDOW_MS
     const sameShape = JSON.stringify(existing.fields) === JSON.stringify(record.fields)
-        && JSON.stringify(existing.allowedHosts) === JSON.stringify(record.allowedHosts)
-        && existing.allowAnyHost === record.allowAnyHost
     return !expiresSoon && sameShape
 }
 
@@ -244,7 +235,7 @@ type IssueOrReuseParams = {
     record: Omit<CredentialGrantRecord, 'grantId' | 'expiresAt'>
 }
 
-type ConnectionDescription = AllowedHosts & {
+type ConnectionDescription = {
     fields: CredentialGrantField[]
 }
 
