@@ -56,8 +56,6 @@ describe('Credential proxy', () => {
             expect(resolved.json()).toMatchObject({
                 grantId: ref.grantId,
                 fields: [{ index: ref.fieldIndex, value: 'real-secret' }],
-                allowedHosts: [],
-                allowAnyHost: true,
             })
         })
 
@@ -107,7 +105,7 @@ describe('Credential proxy', () => {
             expect(resolved.json().fields).toEqual([{ index: 0, value: 'hunter2' }])
         })
 
-        it('placeholders only the custom-auth props declared secret, and derives allowed hosts from URL props', async () => {
+        it('placeholders only the custom-auth props declared secret', async () => {
             const ctx = await createTestContext(app)
             const piece = createMockPieceMetadata({
                 packageType: PackageType.REGISTRY,
@@ -149,11 +147,7 @@ describe('Credential proxy', () => {
             expect(credentialPlaceholder.containsAny(props.signing_secret)).toBe(true)
             const [ref] = credentialPlaceholder.parse(props.signing_secret)
             const resolved = await resolveAsProxy({ ctx, grantId: ref.grantId })
-            expect(resolved.json()).toMatchObject({
-                pieceName: piece.name,
-                allowedHosts: ['acme.example.com'],
-                allowAnyHost: false,
-            })
+            expect(resolved.json()).toMatchObject({ pieceName: piece.name })
             expect(resolved.json().fields).toEqual([{ index: 0, value: 'shh' }])
         })
         it('placeholders every OAuth2 token copy and redacts the refresh token copies', async () => {
@@ -272,9 +266,9 @@ describe('Credential proxy', () => {
             const [ref] = credentialPlaceholder.parse(response.json().value.props.api_key)
 
             await saveCustomAuth({ base_url: 'https://new.example.com', api_key: 'new-key' })
-            const rehosted = await resolveAsProxy({ ctx, grantId: ref.grantId })
-            expect(rehosted.statusCode).toBe(StatusCodes.OK)
-            expect(rehosted.json()).toMatchObject({ fields: [{ index: 0, value: 'new-key' }], allowedHosts: ['new.example.com'] })
+            const reconnected = await resolveAsProxy({ ctx, grantId: ref.grantId })
+            expect(reconnected.statusCode).toBe(StatusCodes.OK)
+            expect(reconnected.json()).toMatchObject({ fields: [{ index: 0, value: 'new-key' }] })
 
             await db.save('app_connection', {
                 ...connection,

@@ -1,6 +1,6 @@
 import { isNil } from '@activepieces/core-utils'
 import { apVersionUtil } from '@activepieces/server-utils'
-import { CredentialProxyPolicy, ExecutionMode, NetworkMode, WorkerGroupScope, WorkerMachineHealthcheckRequest, WorkerMachineStatus, WorkerMachineType, WorkerMachineWithStatus, WorkerSettingsResponse } from '@activepieces/shared'
+import { ExecutionMode, NetworkMode, WorkerGroupScope, WorkerMachineHealthcheckRequest, WorkerMachineStatus, WorkerMachineType, WorkerMachineWithStatus, WorkerSettingsResponse } from '@activepieces/shared'
 
 import { FastifyBaseLogger } from 'fastify'
 import { credentialProxyAuth } from '../../credential-proxy/credential-proxy-auth'
@@ -58,7 +58,6 @@ async function buildSettingsResponse(_log: FastifyBaseLogger): Promise<WorkerSet
         PAGE_ONCALL_WEBHOOK: system.get(AppSystemProp.PAGE_ONCALL_WEBHOOK),
         APP_VERSION: apVersionUtil.getCurrentRelease(),
         CREDENTIAL_PROXY_ENABLED: credentialProxyAuth.isConfigured(),
-        CREDENTIAL_PROXY_POLICY: system.getOrThrow<CredentialProxyPolicy>(AppSystemProp.CREDENTIAL_PROXY_POLICY),
     }
     settingsCache.set(cacheKey, settings)
     return settings

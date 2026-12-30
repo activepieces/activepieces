@@ -1,10 +1,5 @@
 import { z } from 'zod'
 
-export enum CredentialProxyPolicy {
-    PERMISSIVE = 'PERMISSIVE',
-    STRICT = 'STRICT',
-}
-
 export enum CredentialDelivery {
     PLACEHOLDER = 'PLACEHOLDER',
     REAL = 'REAL',
@@ -25,8 +20,6 @@ export const CredentialGrantRecord = z.object({
     pieceName: z.string(),
     pieceVersion: z.string(),
     fields: z.array(CredentialGrantField),
-    allowedHosts: z.array(z.string()),
-    allowAnyHost: z.boolean(),
     expiresAt: z.number(),
 })
 export type CredentialGrantRecord = z.infer<typeof CredentialGrantRecord>
@@ -47,8 +40,6 @@ export const ResolveCredentialGrantResponse = z.object({
     grantId: z.string(),
     pieceName: z.string().optional(),
     fields: z.array(ResolvedCredentialField),
-    allowedHosts: z.array(z.string()),
-    allowAnyHost: z.boolean(),
     expiresAt: z.number(),
 })
 export type ResolveCredentialGrantResponse = z.infer<typeof ResolveCredentialGrantResponse>
