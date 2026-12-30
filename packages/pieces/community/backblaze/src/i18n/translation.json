@@ -66,6 +66,6 @@
   "text/plain": "text/plain",
   "application/json": "application/json",
   "New File": "New File",
-  "Trigger when a new file is uploaded.": "Trigger when a new file is uploaded.",
+  "Triggers when a file is uploaded. Uploading over an existing file triggers again. A file that appears with an upload time over 24 hours older than the newest one, e.g. from bucket replication, does not.": "Triggers when a file is uploaded. Uploading over an existing file triggers again. A file that appears with an upload time over 24 hours older than the newest one, e.g. from bucket replication, does not.",
   "Folder Path": "Folder Path"
 }
