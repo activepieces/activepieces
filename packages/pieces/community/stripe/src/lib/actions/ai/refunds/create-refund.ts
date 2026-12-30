@@ -1,4 +1,5 @@
 import { stripeClient } from '../../../common/client';
+import { stripeApi } from '../../../common/api';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { stripeAuth } from '../../../auth';
@@ -57,7 +58,11 @@ export const stripeCreateRefundAi = createAction({
     };
 
     if (amount !== undefined && amount !== null) {
-      body.amount = Math.round(amount * 100);
+      body.amount = await stripeApi.refundAmount({
+        auth: context.auth,
+        paymentIntentId: payment_intent,
+        amount,
+      });
     }
     if (reason) {
       body.reason = reason;

@@ -1,4 +1,5 @@
 import { stripeClient } from '../../../common/client';
+import { stripeUtils } from '../../../common/utils';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { stripeAuth } from '../../../auth';
@@ -13,7 +14,7 @@ export const stripeCreatePaymentIntentAi = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Creates a Stripe PaymentIntent for an amount and currency, optionally tied to a customer. Leave it unconfirmed to get a client secret for client-side completion, or set confirm with a payment method ID (and return URL) to charge immediately. Amount is a decimal in the major currency unit (e.g. 10.50 for $10.50). Not idempotent: each call starts a separate payment.',
+      'Creates a Stripe PaymentIntent for an amount and currency, optionally tied to a customer. Leave it unconfirmed to get a client secret for client-side completion, or set confirm with a payment method ID (and return URL) to charge immediately. A confirmed payment can come back with status requires_action and nothing charged; only status succeeded means the money was taken. Amount is a decimal in the major currency unit (e.g. 10.50 for $10.50). Not idempotent: each call starts a separate payment.',
     idempotent: false,
   },
   props: {
@@ -43,7 +44,7 @@ export const stripeCreatePaymentIntentAi = createAction({
     confirm: Property.Checkbox({
       displayName: 'Confirm Payment Immediately',
       description:
-        'If true, Stripe attempts to charge the provided payment method. Requires a Payment Method ID and a Return URL.',
+        'If true, Stripe attempts to charge the provided payment method. Requires a Payment Method ID and a Return URL. Check the returned status: only succeeded means the money was taken; requires_action means the buyer must still confirm with their bank.',
       required: false,
       defaultValue: false,
     }),
@@ -101,10 +102,8 @@ export const stripeCreatePaymentIntentAi = createAction({
       );
     }
 
-    const amountInCents = Math.round(amount * 100);
-
     const body: { [key: string]: unknown } = {
-      amount: amountInCents,
+      amount: stripeUtils.toStripeAmount({ amount, currency }),
       currency: currency,
     };
 

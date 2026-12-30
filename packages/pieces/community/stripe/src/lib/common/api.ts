@@ -1,5 +1,6 @@
 import { HttpMethod } from '@activepieces/pieces-common';
 import { stripeClient } from './client';
+import { stripeUtils } from './utils';
 import type {
   StripeAddress,
   StripeAuthValue,
@@ -94,11 +95,32 @@ async function getInvoice({
   };
 }
 
+async function refundAmount({
+  auth,
+  paymentIntentId,
+  amount,
+}: {
+  auth: StripeAuthValue;
+  paymentIntentId: string;
+  amount: number;
+}): Promise<number> {
+  const paymentIntent = await stripeClient.request<{ currency: string }>({
+    auth,
+    method: HttpMethod.GET,
+    path: `/payment_intents/${paymentIntentId}`,
+  });
+  return stripeUtils.toStripeAmount({
+    amount,
+    currency: paymentIntent.currency,
+  });
+}
+
 export const stripeApi = {
   subscribeWebhook,
   unsubscribeWebhook,
   mergeCustomerAddress,
   getInvoice,
+  refundAmount,
 };
 
 const MAX_LINE_PAGES = 50;

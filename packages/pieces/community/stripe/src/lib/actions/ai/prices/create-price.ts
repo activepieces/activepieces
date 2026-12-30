@@ -1,4 +1,5 @@
 import { stripeClient } from '../../../common/client';
+import { stripeUtils } from '../../../common/utils';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { stripeAuth } from '../../../auth';
@@ -66,11 +67,12 @@ export const stripeCreatePriceAi = createAction({
       recurring_interval_count,
     } = context.propsValue;
 
-    const unitAmountInCents = Math.round(unit_amount * 100);
-
     const body: { [key: string]: unknown } = {
       product: product,
-      unit_amount: unitAmountInCents,
+      unit_amount: stripeUtils.toStripeAmount({
+        amount: unit_amount,
+        currency,
+      }),
       currency: currency,
     };
 

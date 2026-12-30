@@ -51,6 +51,31 @@ function flattenFormField({
   return [[key, String(value)]];
 }
 
+function toStripeAmount({
+  amount,
+  currency,
+}: {
+  amount: number;
+  currency: string;
+}): number {
+  return Math.round(amount * minorUnitsPerMajor({ currency }));
+}
+
+function fromStripeAmount({
+  amount,
+  currency,
+}: {
+  amount: number;
+  currency: string;
+}): string {
+  const perMajor = minorUnitsPerMajor({ currency });
+  return (amount / perMajor).toFixed(perMajor === 1 ? 0 : 2);
+}
+
+function minorUnitsPerMajor({ currency }: { currency: string }): number {
+  return ZERO_DECIMAL_CURRENCIES.includes(currency.toLowerCase()) ? 1 : 100;
+}
+
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null) {
     return false;
@@ -68,4 +93,28 @@ function imageUrls({ images }: { images: unknown[] }): string[] {
     );
 }
 
-export const stripeUtils = { toFormBody, triStateValue, imageUrls };
+const ZERO_DECIMAL_CURRENCIES = [
+  'bif',
+  'clp',
+  'djf',
+  'gnf',
+  'jpy',
+  'kmf',
+  'krw',
+  'mga',
+  'pyg',
+  'rwf',
+  'vnd',
+  'vuv',
+  'xaf',
+  'xof',
+  'xpf',
+];
+
+export const stripeUtils = {
+  toFormBody,
+  triStateValue,
+  imageUrls,
+  toStripeAmount,
+  fromStripeAmount,
+};

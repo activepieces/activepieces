@@ -1,5 +1,8 @@
 import { OutputSchema } from '@activepieces/pieces-framework';
 
+const AMOUNT_IN_SMALLEST_UNIT =
+  "In the currency's smallest unit, e.g. 1099 for $10.99. Divide by 100 before mapping it into a Stripe step's amount, except for currencies without cents such as JPY.";
+
 function listSchema(
   itemFields: OutputSchema['fields'],
   labelKey: string
@@ -60,7 +63,12 @@ const customerFields: OutputSchema['fields'] = [
   { key: 'description', label: 'Description' },
   { key: 'phone', label: 'Phone' },
   { key: 'address', label: 'Address', children: addressFields },
-  { key: 'balance', label: 'Balance', format: 'number' },
+  {
+    key: 'balance',
+    label: 'Balance',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
   { key: 'currency', label: 'Currency' },
   { key: 'delinquent', label: 'Delinquent', format: 'boolean' },
   { key: 'invoice_prefix', label: 'Invoice Prefix' },
@@ -92,7 +100,12 @@ const priceFields: OutputSchema['fields'] = [
   { key: 'currency', label: 'Currency' },
   { key: 'product', label: 'Product' },
   { key: 'nickname', label: 'Nickname' },
-  { key: 'unit_amount', label: 'Unit Amount', format: 'number' },
+  {
+    key: 'unit_amount',
+    label: 'Unit Amount',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
   { key: 'unit_amount_decimal', label: 'Unit Amount Decimal' },
   { key: 'type', label: 'Type' },
   { key: 'billing_scheme', label: 'Billing Scheme' },
@@ -120,7 +133,12 @@ const priceFields: OutputSchema['fields'] = [
 const couponFields: OutputSchema['fields'] = [
   { key: 'id', label: 'Coupon ID' },
   { key: 'name', label: 'Name' },
-  { key: 'amount_off', label: 'Amount Off', format: 'number' },
+  {
+    key: 'amount_off',
+    label: 'Amount Off',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
   { key: 'percent_off', label: 'Percent Off', format: 'number' },
   { key: 'currency', label: 'Currency' },
   { key: 'duration', label: 'Duration' },
@@ -152,7 +170,12 @@ const promotionCodeFields: OutputSchema['fields'] = [
         label: 'First Time Transaction',
         format: 'boolean',
       },
-      { key: 'minimum_amount', label: 'Minimum Amount', format: 'number' },
+      {
+        key: 'minimum_amount',
+        label: 'Minimum Amount',
+        format: 'number',
+        description: AMOUNT_IN_SMALLEST_UNIT,
+      },
       { key: 'minimum_amount_currency', label: 'Minimum Amount Currency' },
     ],
   },
@@ -200,9 +223,24 @@ const paymentMethodFields: OutputSchema['fields'] = [
 
 const paymentIntentFields: OutputSchema['fields'] = [
   { key: 'id', label: 'Payment Intent ID' },
-  { key: 'amount', label: 'Amount', format: 'number' },
-  { key: 'amount_received', label: 'Amount Received', format: 'number' },
-  { key: 'amount_capturable', label: 'Amount Capturable', format: 'number' },
+  {
+    key: 'amount',
+    label: 'Amount',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
+  {
+    key: 'amount_received',
+    label: 'Amount Received',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
+  {
+    key: 'amount_capturable',
+    label: 'Amount Capturable',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
   { key: 'currency', label: 'Currency' },
   { key: 'status', label: 'Status' },
   { key: 'customer', label: 'Customer' },
@@ -223,9 +261,24 @@ const paymentIntentFields: OutputSchema['fields'] = [
 
 const chargeFields: OutputSchema['fields'] = [
   { key: 'id', label: 'Charge ID' },
-  { key: 'amount', label: 'Amount', format: 'number' },
-  { key: 'amount_captured', label: 'Amount Captured', format: 'number' },
-  { key: 'amount_refunded', label: 'Amount Refunded', format: 'number' },
+  {
+    key: 'amount',
+    label: 'Amount',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
+  {
+    key: 'amount_captured',
+    label: 'Amount Captured',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
+  {
+    key: 'amount_refunded',
+    label: 'Amount Refunded',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
   { key: 'currency', label: 'Currency' },
   { key: 'status', label: 'Status' },
   { key: 'paid', label: 'Paid', format: 'boolean' },
@@ -286,9 +339,24 @@ const chargeFields: OutputSchema['fields'] = [
 
 const balanceTransactionFields: OutputSchema['fields'] = [
   { key: 'id', label: 'Balance Transaction ID' },
-  { key: 'amount', label: 'Amount', format: 'number' },
-  { key: 'net', label: 'Net', format: 'number' },
-  { key: 'fee', label: 'Fee', format: 'number' },
+  {
+    key: 'amount',
+    label: 'Amount',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
+  {
+    key: 'net',
+    label: 'Net',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
+  {
+    key: 'fee',
+    label: 'Fee',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
   { key: 'currency', label: 'Currency' },
   { key: 'status', label: 'Status' },
   { key: 'type', label: 'Type' },
@@ -302,7 +370,12 @@ const balanceTransactionFields: OutputSchema['fields'] = [
     label: 'Fee Details',
     labelKey: 'description',
     listItems: [
-      { key: 'amount', label: 'Amount', format: 'number' },
+      {
+        key: 'amount',
+        label: 'Amount',
+        format: 'number',
+        description: AMOUNT_IN_SMALLEST_UNIT,
+      },
       { key: 'currency', label: 'Currency' },
       { key: 'type', label: 'Type' },
       { key: 'description', label: 'Description' },
@@ -312,7 +385,12 @@ const balanceTransactionFields: OutputSchema['fields'] = [
 
 const refundFields: OutputSchema['fields'] = [
   { key: 'id', label: 'Refund ID' },
-  { key: 'amount', label: 'Amount', format: 'number' },
+  {
+    key: 'amount',
+    label: 'Amount',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
   { key: 'currency', label: 'Currency' },
   { key: 'status', label: 'Status' },
   { key: 'charge', label: 'Charge' },
@@ -327,7 +405,12 @@ const refundFields: OutputSchema['fields'] = [
 
 const invoiceItemFields: OutputSchema['fields'] = [
   { key: 'id', label: 'Invoice Item ID' },
-  { key: 'amount', label: 'Amount', format: 'number' },
+  {
+    key: 'amount',
+    label: 'Amount',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
   { key: 'currency', label: 'Currency' },
   { key: 'customer', label: 'Customer' },
   { key: 'invoice', label: 'Invoice' },
@@ -351,7 +434,12 @@ const invoiceItemFields: OutputSchema['fields'] = [
 const creditNoteFields: OutputSchema['fields'] = [
   { key: 'id', label: 'Credit Note ID' },
   { key: 'number', label: 'Number' },
-  { key: 'amount', label: 'Amount', format: 'number' },
+  {
+    key: 'amount',
+    label: 'Amount',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
   { key: 'currency', label: 'Currency' },
   { key: 'status', label: 'Status' },
   { key: 'type', label: 'Type' },
@@ -359,24 +447,47 @@ const creditNoteFields: OutputSchema['fields'] = [
   { key: 'customer', label: 'Customer' },
   { key: 'invoice', label: 'Invoice' },
   { key: 'memo', label: 'Memo' },
-  { key: 'subtotal', label: 'Subtotal', format: 'number' },
+  {
+    key: 'subtotal',
+    label: 'Subtotal',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
   {
     key: 'subtotal_excluding_tax',
     label: 'Subtotal Excluding Tax',
     format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
   },
-  { key: 'total', label: 'Total', format: 'number' },
+  {
+    key: 'total',
+    label: 'Total',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
   {
     key: 'total_excluding_tax',
     label: 'Total Excluding Tax',
     format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
   },
-  { key: 'discount_amount', label: 'Discount Amount', format: 'number' },
-  { key: 'pre_payment_amount', label: 'Pre-Payment Amount', format: 'number' },
+  {
+    key: 'discount_amount',
+    label: 'Discount Amount',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
+  {
+    key: 'pre_payment_amount',
+    label: 'Pre-Payment Amount',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
   {
     key: 'post_payment_amount',
     label: 'Post-Payment Amount',
     format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
   },
   { key: 'pdf', label: 'PDF', format: 'url' },
   { key: 'created', label: 'Created', format: 'datetime' },
@@ -394,8 +505,18 @@ const checkoutSessionFields: OutputSchema['fields'] = [
   { key: 'url', label: 'URL', format: 'url' },
   { key: 'success_url', label: 'Success URL', format: 'url' },
   { key: 'cancel_url', label: 'Cancel URL', format: 'url' },
-  { key: 'amount_subtotal', label: 'Amount Subtotal', format: 'number' },
-  { key: 'amount_total', label: 'Amount Total', format: 'number' },
+  {
+    key: 'amount_subtotal',
+    label: 'Amount Subtotal',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
+  {
+    key: 'amount_total',
+    label: 'Amount Total',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
   { key: 'currency', label: 'Currency' },
   { key: 'customer', label: 'Customer' },
   {
@@ -422,9 +543,24 @@ const checkoutSessionFields: OutputSchema['fields'] = [
     key: 'total_details',
     label: 'Total Details',
     children: [
-      { key: 'amount_discount', label: 'Amount Discount', format: 'number' },
-      { key: 'amount_shipping', label: 'Amount Shipping', format: 'number' },
-      { key: 'amount_tax', label: 'Amount Tax', format: 'number' },
+      {
+        key: 'amount_discount',
+        label: 'Amount Discount',
+        format: 'number',
+        description: AMOUNT_IN_SMALLEST_UNIT,
+      },
+      {
+        key: 'amount_shipping',
+        label: 'Amount Shipping',
+        format: 'number',
+        description: AMOUNT_IN_SMALLEST_UNIT,
+      },
+      {
+        key: 'amount_tax',
+        label: 'Amount Tax',
+        format: 'number',
+        description: AMOUNT_IN_SMALLEST_UNIT,
+      },
     ],
   },
   { key: 'expires_at', label: 'Expires At', format: 'datetime' },
@@ -451,6 +587,7 @@ const paymentLinkFields: OutputSchema['fields'] = [
     key: 'application_fee_amount',
     label: 'Application Fee Amount',
     format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
   },
   {
     key: 'application_fee_percent',
@@ -463,7 +600,12 @@ const paymentLinkFields: OutputSchema['fields'] = [
 
 const disputeFields: OutputSchema['fields'] = [
   { key: 'id', label: 'Dispute ID' },
-  { key: 'amount', label: 'Amount', format: 'number' },
+  {
+    key: 'amount',
+    label: 'Amount',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
   { key: 'currency', label: 'Currency' },
   { key: 'status', label: 'Status' },
   { key: 'reason', label: 'Reason' },
@@ -492,7 +634,12 @@ const disputeFields: OutputSchema['fields'] = [
 
 const payoutFields: OutputSchema['fields'] = [
   { key: 'id', label: 'Payout ID' },
-  { key: 'amount', label: 'Amount', format: 'number' },
+  {
+    key: 'amount',
+    label: 'Amount',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
   { key: 'currency', label: 'Currency' },
   { key: 'status', label: 'Status' },
   { key: 'type', label: 'Type' },
@@ -514,8 +661,18 @@ const payoutFields: OutputSchema['fields'] = [
 
 const transferFields: OutputSchema['fields'] = [
   { key: 'id', label: 'Transfer ID' },
-  { key: 'amount', label: 'Amount', format: 'number' },
-  { key: 'amount_reversed', label: 'Amount Reversed', format: 'number' },
+  {
+    key: 'amount',
+    label: 'Amount',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
+  {
+    key: 'amount_reversed',
+    label: 'Amount Reversed',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
   { key: 'currency', label: 'Currency' },
   { key: 'description', label: 'Description' },
   { key: 'destination', label: 'Destination' },
@@ -615,10 +772,20 @@ const subscriptionFields: OutputSchema['fields'] = [
 const invoiceLineFields: OutputSchema['fields'] = [
   { key: 'id', label: 'Line ID' },
   { key: 'description', label: 'Description' },
-  { key: 'amount', label: 'Amount', format: 'number' },
+  {
+    key: 'amount',
+    label: 'Amount',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
   { key: 'currency', label: 'Currency' },
   { key: 'quantity', label: 'Quantity', format: 'number' },
-  { key: 'subtotal', label: 'Subtotal', format: 'number' },
+  {
+    key: 'subtotal',
+    label: 'Subtotal',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
   { key: 'invoice', label: 'Invoice' },
   {
     key: 'period',
@@ -645,11 +812,36 @@ const invoiceFields: OutputSchema['fields'] = [
   { key: 'description', label: 'Description' },
   { key: 'collection_method', label: 'Collection Method' },
   { key: 'billing_reason', label: 'Billing Reason' },
-  { key: 'amount_due', label: 'Amount Due', format: 'number' },
-  { key: 'amount_paid', label: 'Amount Paid', format: 'number' },
-  { key: 'amount_remaining', label: 'Amount Remaining', format: 'number' },
-  { key: 'subtotal', label: 'Subtotal', format: 'number' },
-  { key: 'total', label: 'Total', format: 'number' },
+  {
+    key: 'amount_due',
+    label: 'Amount Due',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
+  {
+    key: 'amount_paid',
+    label: 'Amount Paid',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
+  {
+    key: 'amount_remaining',
+    label: 'Amount Remaining',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
+  {
+    key: 'subtotal',
+    label: 'Subtotal',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
+  {
+    key: 'total',
+    label: 'Total',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
   { key: 'attempt_count', label: 'Attempt Count', format: 'number' },
   { key: 'attempted', label: 'Attempted', format: 'boolean' },
   { key: 'auto_advance', label: 'Auto Advance', format: 'boolean' },
@@ -661,8 +853,18 @@ const invoiceFields: OutputSchema['fields'] = [
   { key: 'hosted_invoice_url', label: 'Hosted Invoice URL', format: 'url' },
   { key: 'invoice_pdf', label: 'Invoice PDF', format: 'url' },
   { key: 'receipt_number', label: 'Receipt Number' },
-  { key: 'starting_balance', label: 'Starting Balance', format: 'number' },
-  { key: 'ending_balance', label: 'Ending Balance', format: 'number' },
+  {
+    key: 'starting_balance',
+    label: 'Starting Balance',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
+  {
+    key: 'ending_balance',
+    label: 'Ending Balance',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
   {
     key: 'status_transitions',
     label: 'Status Transitions',
@@ -694,7 +896,12 @@ const invoiceFields: OutputSchema['fields'] = [
 ];
 
 const balanceAmountFields: OutputSchema['fields'] = [
-  { key: 'amount', label: 'Amount', format: 'number' },
+  {
+    key: 'amount',
+    label: 'Amount',
+    format: 'number',
+    description: AMOUNT_IN_SMALLEST_UNIT,
+  },
   { key: 'currency', label: 'Currency' },
 ];
 

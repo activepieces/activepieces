@@ -1,4 +1,5 @@
 import { stripeProps } from '../common/props';
+import { stripeUtils } from '../common/utils';
 import { stripeClient } from '../common/client';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
@@ -72,7 +73,8 @@ export const stripeCreatePaymentIntent = createAction({
     }),
     confirm: Property.Checkbox({
       displayName: 'Charge Now',
-      description: 'Charge the payment method right away.',
+      description:
+        'Charge the payment method right away. Only a Status of succeeded means the money was taken: requires_action means the bank is waiting for the buyer to confirm.',
       required: false,
       defaultValue: false,
       reveals: ['return_url'],
@@ -116,10 +118,8 @@ export const stripeCreatePaymentIntent = createAction({
       throw new Error('Add a Return URL, or turn off Charge Now.');
     }
 
-    const amountInCents = Math.round(amount * 100);
-
     const body: { [key: string]: unknown } = {
-      amount: amountInCents,
+      amount: stripeUtils.toStripeAmount({ amount, currency }),
       currency: currency,
     };
 

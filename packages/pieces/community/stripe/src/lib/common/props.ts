@@ -3,6 +3,7 @@ import { DropdownState, Property } from '@activepieces/pieces-framework';
 import { Stripe } from 'stripe';
 import { stripeAuth } from '../auth';
 import { stripeClient } from './client';
+import { stripeUtils } from './utils';
 import {
   StripeCustomerSearchResult,
   StripePaymentIntentSearchResult,
@@ -43,7 +44,10 @@ function invoice<R extends boolean>({
               const customer = expandedCustomer({ customer: invoice.customer });
               const customerName =
                 customer?.name || customer?.email || 'Unknown Customer';
-              const amount = (invoice.total / 100).toFixed(2);
+              const amount = stripeUtils.fromStripeAmount({
+                amount: invoice.total,
+                currency: invoice.currency,
+              });
               const label = `Invoice #${
                 invoice.number || invoice.id
               } for ${customerName} (${amount} ${invoice.currency.toUpperCase()})`;
@@ -241,7 +245,10 @@ function payout<R extends boolean>({
           const arrivalDate = new Date(
             payout.arrival_date * 1000
           ).toLocaleDateString();
-          const amount = (payout.amount / 100).toFixed(2);
+          const amount = stripeUtils.fromStripeAmount({
+            amount: payout.amount,
+            currency: payout.currency,
+          });
           const label = `Payout on ${arrivalDate} - ${amount} ${payout.currency.toUpperCase()} (${
             payout.status
           })`;
@@ -299,7 +306,10 @@ function paymentIntent<R extends boolean>({
               intent.customer?.name ||
               intent.customer?.email ||
               'Unknown Customer';
-            const amount = (intent.amount / 100).toFixed(2);
+            const amount = stripeUtils.fromStripeAmount({
+              amount: intent.amount,
+              currency: intent.currency,
+            });
             const label = `Payment from ${customerInfo} - ${amount} ${intent.currency.toUpperCase()}`;
             return {
               value: intent.id,

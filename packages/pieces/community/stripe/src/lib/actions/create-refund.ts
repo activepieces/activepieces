@@ -1,4 +1,5 @@
 import { stripeProps } from '../common/props';
+import { stripeApi } from '../common/api';
 import { stripeClient } from '../common/client';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
@@ -23,15 +24,26 @@ export const stripeCreateRefund = createAction({
       display: 'section',
       label: 'Refund',
       icon: 'tag',
-      props: ['payment_intent', 'amount', 'reason'],
+      props: ['payment_intent', 'refund_type', 'amount', 'reason'],
     },
   ],
   props: {
     payment_intent: stripeProps.paymentIntent({ required: true }),
+    refund_type: Property.StaticDropdown({
+      displayName: 'Refund Type',
+      description: 'Partial refunds only the Amount below.',
+      required: false,
+      defaultValue: 'full',
+      options: {
+        options: [
+          { label: 'Full Payment', value: 'full' },
+          { label: 'Partial', value: 'partial' },
+        ],
+      },
+    }),
     amount: Property.Number({
       displayName: 'Amount',
-      description:
-        'Amount to refund, e.g. 12.99. Empty refunds the full payment.',
+      description: 'Amount to refund when Refund Type is Partial, e.g. 12.99.',
       required: false,
     }),
     reason: Property.StaticDropdown({
@@ -54,14 +66,29 @@ export const stripeCreateRefund = createAction({
   },
   outputSchema: refundOutputSchema,
   async run(context) {
-    const { payment_intent, amount, reason, metadata } = context.propsValue;
+    const { payment_intent, refund_type, amount, reason, metadata } =
+      context.propsValue;
+    const hasAmount = amount !== undefined && amount !== null;
+
+    if (refund_type === 'partial' && !hasAmount) {
+      throw new Error(
+        'Add an Amount to refund, or set Refund Type to Full Payment.'
+      );
+    }
+    if (refund_type === 'full' && hasAmount) {
+      throw new Error('Clear Amount, or set Refund Type to Partial.');
+    }
 
     const body: { [key: string]: unknown } = {
       payment_intent: payment_intent,
     };
 
-    if (amount !== undefined && amount !== null) {
-      body.amount = Math.round(amount * 100);
+    if (hasAmount) {
+      body.amount = await stripeApi.refundAmount({
+        auth: context.auth,
+        paymentIntentId: payment_intent,
+        amount,
+      });
     }
     if (reason) {
       body.reason = reason;
