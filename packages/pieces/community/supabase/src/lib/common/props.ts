@@ -1,649 +1,234 @@
-import { Property, DynamicPropsValue, MarkdownVariant } from "@activepieces/pieces-framework";
-import { createClient } from "@supabase/supabase-js";
+import { DropdownOption, DynamicPropsValue, Property } from '@activepieces/pieces-framework';
 import { supabaseAuth } from '../auth';
-
-async function getColumnOptions(auth: any, table_name: string) {
-  try {
-    const { url, apiKey } =auth.props
-    const supabase = createClient(url, apiKey);
-    
-    try {
-      const { data: columns, error } = await supabase.rpc('get_table_columns', { 
-        p_table_name: table_name 
-      });
-      
-      if (!error && columns && columns.length > 0) {
-        return columns.map((col: any) => ({
-          label: `${col.column_name} (${col.data_type})`,
-          value: col.column_name
-        }));
-      }
-    } catch (rpcError) {
-      // Continue to OpenAPI fallback
-    }
-    
-    const response = await fetch(`${url}/rest/v1/`, {
-      method: 'GET',
-      headers: {
-        'apikey': apiKey,
-        'Authorization': `Bearer ${apiKey}`,
-        'Accept': 'application/openapi+json'
-      }
-    });
-
-    if (response.ok) {
-      const openApiSpec = await response.json();
-      const definitions = openApiSpec.definitions || openApiSpec.components?.schemas || {};
-      const tableDefinition = definitions[table_name];
-      
-      if (tableDefinition && tableDefinition.properties) {
-        return Object.entries(tableDefinition.properties).map(([columnName, columnDef]: [string, any]) => {
-          const type = columnDef.type || 'unknown';
-          return {
-            label: `${columnName} (${type})`,
-            value: columnName
-          };
-        });
-      }
-    }
-    
-    return [];
-  } catch (error) {
-    return [];
-  }
-}
+import { DEFAULT_SCHEMA } from './client';
+import { supabaseRows } from './rows';
+import { SupabaseColumn, supabaseSchema } from './schema';
 
 export const supabaseCommon = {
+  schema: Property.ShortText({
+    displayName: 'Schema',
+    description: 'Change only if the table is not in the public schema.',
+    required: false,
+    defaultValue: DEFAULT_SCHEMA,
+    advanced: true,
+  }),
+
   table_name: Property.Dropdown({
     auth: supabaseAuth,
-
     displayName: 'Table',
     description: 'Only tables exposed through the Supabase Data API are listed.',
     required: true,
-    refreshers: [],
-    options: async ({ auth }) => {
+    refreshers: ['schema'],
+    options: async ({ auth, schema }) => {
       if (!auth) {
-        return {
-          disabled: true,
-          options: [],
-          placeholder: 'Connect your account first.'
-        };
+        return unavailable('Connect your account first.');
       }
-
       try {
-        const { url, apiKey } = auth.props;
-        const supabase = createClient(url, apiKey);
-        
-        try {
-          const { data: tables, error } = await supabase.rpc('get_public_tables');
-          if (!error && tables) {
-            const tableOptions = tables.map((table: any) => ({
-              label: table.table_name || table.name || table,
-              value: table.table_name || table.name || table
-            }));
-            return {
-              disabled: false,
-              options: tableOptions
-            };
-          } else if (error) {
-            console.log('RPC get_public_tables error:', error);
-          }
-        } catch (rpcError) {
-          console.log('RPC function not available, using OpenAPI spec');
-        }
-        
-        let openApiSpec: any;
-        try {
-          const response = await fetch(`${url}/rest/v1/`, {
-            method: 'GET',
-            headers: {
-              'apikey': apiKey,
-              'Authorization': `Bearer ${apiKey}`,
-              'Accept': 'application/openapi+json'
-            }
-          });
-
-          if (!response.ok) {
-            return {
-              disabled: true,
-              options: [],
-              placeholder: 'Error loading tables. Please check your connection and permissions.'
-            };
-          }
-          openApiSpec = await response.json();
-        } catch (fetchError) {
-          return {
-            disabled: true,
-            options: [],
-            placeholder: 'Network error. Please check your connection.'
-          };
-        }
-        const paths = openApiSpec.paths || {};
-        
-        const tableNames = Object.keys(paths)
-          .filter(path => path.startsWith('/') && !path.includes('{') && path !== '/rpc')
-          .map(path => path.substring(1))
-          .filter(name => name && !name.includes('/'))
-          .sort();
-
-        if (tableNames.length === 0) {
-          return {
-            disabled: true,
-            options: [],
-            placeholder: 'No tables found in your database.'
-          };
-        }
-
-        const tableOptions = tableNames.map(name => ({
-          label: name,
-          value: name
-        }));
-
-        return {
-          disabled: false,
-          options: tableOptions
-        };
+        const tables = await supabaseSchema.tables({ auth: auth.props, schema: textOf(schema) });
+        return tables.length === 0
+          ? unavailable('No tables found in this schema.')
+          : { disabled: false, options: tables.map((name) => ({ label: name, value: name })) };
       } catch (error) {
-        return {
-          disabled: true,
-          options: [],
-          placeholder: 'Error loading tables. Please check your connection.'
-        };
+        return unavailable(messageOf(error));
       }
-    }
+    },
   }),
 
-  table_columns: Property.DynamicProperties({
-    auth: supabaseAuth,
-    displayName: 'Row Data',
-    description: 'Pick a table to load one field per column.',
+  filter_column: columnDropdown({
+    displayName: 'Column',
+    description: 'Rows are matched on this column.',
     required: true,
-    refreshers: ['table_name'],
-    props: async (propsValue) => {
-      const { auth, table_name } = propsValue;
-      const properties: DynamicPropsValue = {};
-
-      if (!auth || !table_name) {
-        return properties;
-      }
-
-      try {
-        const { url, apiKey } =auth.props
-        const supabase = createClient(url, apiKey);
-        
-        let columns: any[] = [];
-        
-        try {
-          const { data: rpcColumns, error } = await supabase.rpc('get_table_columns', { 
-            p_table_name: table_name as unknown as string 
-          });
-          
-          if (!error && rpcColumns && rpcColumns.length > 0) {
-            columns = rpcColumns;
-          } else if (error) {
-            console.log('RPC get_table_columns error:', error);
-          }
-        } catch (rpcError) {
-          console.log('RPC function not available for columns');
-        }
-        
-        if (columns.length === 0) {
-          let openApiSpec: any;
-          try {
-            const response = await fetch(`${url}/rest/v1/`, {
-              method: 'GET',
-              headers: {
-                'apikey': apiKey,
-                'Authorization': `Bearer ${apiKey}`,
-                'Accept': 'application/openapi+json'
-              }
-            });
-
-            if (!response.ok) {
-              properties['error'] = Property.MarkDown({
-                value: `Error loading columns for table "${table_name}". Please check your connection and permissions.`,
-                variant: MarkdownVariant.WARNING
-              });
-              return properties;
-            }
-            openApiSpec = await response.json();
-          } catch (fetchError) {
-            properties['error'] = Property.MarkDown({
-              value: `Network error loading columns for table "${table_name}". Please check your connection.`,
-              variant: MarkdownVariant.WARNING
-            });
-            return properties;
-          }
-          const definitions = openApiSpec.definitions || openApiSpec.components?.schemas || {};
-
-          const tableDefinition = definitions[table_name as unknown as string];
-          if (!tableDefinition || !tableDefinition.properties) {
-            properties['info'] = Property.MarkDown({
-              value: `No columns found for table "${table_name}". Please check if the table exists.`,
-              variant: MarkdownVariant.INFO
-            });
-            return properties;
-          }
-
-          columns = Object.entries(tableDefinition.properties).map(([columnName, columnDef]: [string, any]) => {
-            let dataType = 'text';
-            
-            if (columnDef.type) {
-              dataType = columnDef.type;
-              
-              if (columnDef.type === 'array') {
-                dataType = 'array';
-              }
-              else if (columnDef.format) {
-                if (columnDef.format === 'date-time' || columnDef.format === 'timestamp') {
-                  dataType = 'timestamp';
-                } else if (columnDef.format === 'date') {
-                  dataType = 'date';
-                } else if (columnDef.format === 'uuid') {
-                  dataType = 'uuid';
-                } else if (columnDef.format === 'bigint') {
-                  dataType = 'bigint';
-                }
-              }
-            }
-            
-            return {
-              column_name: columnName,
-              data_type: dataType,
-              is_nullable: !tableDefinition.required?.includes(columnName) ? 'YES' : 'NO',
-              column_default: columnDef.default ?? null
-            };
-          });
-        }
-
-        for (const column of columns) {
-          if (!column.data_type) {
-            continue;
-          }
-          
-          const hasDefault = hasColumnDefault(column.column_default);
-          const isRequired = column.is_nullable === 'NO' && !hasDefault;
-          const description = `Column type: ${column.data_type}.${isRequired ? ' Required.' : ''}`;
-          const textDescription = `${description}${hasDefault ? ' Leave empty to use the column default.' : ''}`;
-
-          switch (column.data_type.toLowerCase()) {
-            case 'integer':
-            case 'bigint':
-            case 'smallint':
-            case 'numeric':
-            case 'decimal':
-            case 'real':
-            case 'double precision':
-              properties[column.column_name] = Property.Number({
-                displayName: column.column_name,
-                description: textDescription,
-                required: false
-              });
-              break;
-
-            case 'boolean':
-              properties[column.column_name] = Property.Checkbox({
-                displayName: column.column_name,
-                description,
-                required: false
-              });
-              break;
-
-            case 'date':
-            case 'timestamp':
-            case 'timestamp with time zone':
-            case 'timestamp without time zone':
-              if (column.column_name.includes('created_at') || column.column_name.includes('updated_at')) {
-                properties[column.column_name] = Property.ShortText({
-                  displayName: column.column_name,
-                  description: textDescription,
-                  required: false
-                });
-              } else {
-                properties[column.column_name] = Property.DateTime({
-                  displayName: column.column_name,
-                  description: textDescription,
-                  required: false
-                });
-              }
-              break;
-
-            case 'json':
-            case 'jsonb':
-            case 'object':
-              properties[column.column_name] = Property.Json({
-                displayName: column.column_name,
-                description,
-                required: false
-              });
-              break;
-
-            case 'array':
-            case '_text':
-            case 'text[]':
-              properties[column.column_name] = Property.Array({
-                displayName: column.column_name,
-                description,
-                required: false
-              });
-              break;
-
-            case 'uuid':
-              properties[column.column_name] = Property.ShortText({
-                displayName: column.column_name,
-                description: textDescription,
-                required: false
-              });
-              break;
-
-            case 'string':
-            case 'text':
-            case 'varchar':
-            case 'character varying':
-            case 'char':
-            case 'character':
-            default:
-              if (column.column_name.toLowerCase().includes('email') || column.column_name.toLowerCase().includes('id')) {
-                properties[column.column_name] = Property.ShortText({
-                  displayName: column.column_name,
-                  description: textDescription,
-                  required: false
-                });
-              } else {
-                properties[column.column_name] = Property.LongText({
-                  displayName: column.column_name,
-                  description: textDescription,
-                  required: false
-                });
-              }
-              break;
-          }
-        }
-
-        return properties;
-      } catch (error) {
-        properties['error'] = Property.MarkDown({
-          value: `Error loading columns for table "${table_name}". Please check your connection and permissions.`,
-          variant: MarkdownVariant.WARNING
-        });
-        return properties;
-      }
-    }
   }),
 
-  update_fields: Property.DynamicProperties({
-    auth: supabaseAuth,
-    displayName: 'New Values',
-    description: 'Pick a table to load one field per column.',
+  match_column: columnDropdown({
+    displayName: 'Match Column',
+    description: 'A unique column. Rows with the same value here are updated.',
     required: true,
-    refreshers: ['table_name'],
-    props: async (propsValue) => {
-      const { auth, table_name } = propsValue;
-      const properties: DynamicPropsValue = {};
-
-      if (!auth || !table_name) {
-        return properties;
-      }
-
-      try {
-        const { url, apiKey } =auth.props
-        const supabase = createClient(url, apiKey);
-        
-        let columns: any[] = [];
-        
-        try {
-          const { data: rpcColumns, error } = await supabase.rpc('get_table_columns', { 
-            p_table_name: table_name as unknown as string 
-          });
-          
-          if (!error && rpcColumns && rpcColumns.length > 0) {
-            columns = rpcColumns;
-          }
-        } catch (rpcError) {
-          // RPC function doesn't exist, continue to OpenAPI fallback
-        }
-        
-        if (columns.length === 0) {
-          let openApiSpec: any;
-          try {
-            const response = await fetch(`${url}/rest/v1/`, {
-              method: 'GET',
-              headers: {
-                'apikey': apiKey,
-                'Authorization': `Bearer ${apiKey}`,
-                'Accept': 'application/openapi+json'
-              }
-            });
-
-            if (!response.ok) {
-              properties['error'] = Property.MarkDown({
-                value: `Error loading columns for table "${table_name}". Please check your connection and permissions.`,
-                variant: MarkdownVariant.WARNING
-              });
-              return properties;
-            }
-            openApiSpec = await response.json();
-          } catch (fetchError) {
-            properties['error'] = Property.MarkDown({
-              value: `Network error loading columns for table "${table_name}". Please check your connection.`,
-              variant: MarkdownVariant.WARNING
-            });
-            return properties;
-          }
-          const definitions = openApiSpec.definitions || openApiSpec.components?.schemas || {};
-
-          const tableDefinition = definitions[table_name as unknown as string];
-          if (!tableDefinition || !tableDefinition.properties) {
-            properties['info'] = Property.MarkDown({
-              value: `No columns found for table "${table_name}". Please check if the table exists.`,
-              variant: MarkdownVariant.INFO
-            });
-            return properties;
-          }
-
-          columns = Object.entries(tableDefinition.properties).map(([columnName, columnDef]: [string, any]) => {
-            let dataType = 'text';
-            if (columnDef.type) {
-              dataType = columnDef.type;
-              if (columnDef.type === 'array') {
-                dataType = 'array';
-              } else if (columnDef.format) {
-                if (columnDef.format === 'date-time' || columnDef.format === 'timestamp') {
-                  dataType = 'timestamp';
-                } else if (columnDef.format === 'date') {
-                  dataType = 'date';
-                } else if (columnDef.format === 'uuid') {
-                  dataType = 'uuid';
-                } else if (columnDef.format === 'bigint') {
-                  dataType = 'bigint';
-                }
-              }
-            }
-            
-            return {
-              column_name: columnName,
-              data_type: dataType,
-              is_nullable: !tableDefinition.required?.includes(columnName) ? 'YES' : 'NO',
-              column_default: columnDef.default ?? null
-            };
-          });
-        }
-
-        for (const column of columns) {
-          if (!column.data_type) continue;
-          
-          if (
-            column.column_name === 'id' ||
-            column.column_name.includes('created_at') ||
-            column.column_name.includes('updated_at')
-          ) {
-            continue;
-          }
-
-          const description = `Column type: ${column.data_type}.`;
-
-          switch (column.data_type.toLowerCase()) {
-            case 'integer':
-            case 'bigint':
-            case 'smallint':
-            case 'numeric':
-            case 'decimal':
-            case 'real':
-            case 'double precision':
-              properties[column.column_name] = Property.Number({
-                displayName: column.column_name,
-                description,
-                required: false
-              });
-              break;
-            
-            case 'boolean':
-              properties[column.column_name] = Property.Checkbox({
-                displayName: column.column_name,
-                description: `${description} Saved as off unless you switch it on.`,
-                required: false
-              });
-              break;
-
-            case 'date':
-            case 'timestamp':
-            case 'timestamp with time zone':
-            case 'timestamp without time zone':
-              properties[column.column_name] = Property.DateTime({
-                displayName: column.column_name,
-                description,
-                required: false
-              });
-              break;
-
-            case 'json':
-            case 'jsonb':
-            case 'object':
-              properties[column.column_name] = Property.Json({
-                displayName: column.column_name,
-                description: `${description} Left empty, it is saved as {}.`,
-                required: false
-              });
-              break;
-
-            case 'array':
-            case '_text':
-            case 'text[]':
-              properties[column.column_name] = Property.Array({
-                displayName: column.column_name,
-                description: `${description} Left empty, it is saved as an empty list.`,
-                required: false
-              });
-              break;
-
-            default:
-              if (column.column_name.toLowerCase().includes('email')) {
-                properties[column.column_name] = Property.ShortText({
-                  displayName: column.column_name,
-                  description,
-                  required: false
-                });
-              } else {
-                properties[column.column_name] = Property.LongText({
-                  displayName: column.column_name,
-                  description,
-                  required: false
-                });
-              }
-              break;
-          }
-        }
-
-        return properties;
-      } catch (error) {
-        properties['error'] = Property.MarkDown({
-          value: `Error loading columns for table "${table_name}". Please check your connection and permissions.`,
-          variant: MarkdownVariant.WARNING
-        });
-        return properties;
-      }
-    }
+    likelyKeysFirst: true,
   }),
 
-  upsert_fields: Property.DynamicProperties({
+  order_by: columnDropdown({
+    displayName: 'Order By',
+    description: 'Leave empty to order by the primary key. A publishable or Anonymous key cannot read the primary key, so pick a unique column when you read more than one page.',
+    required: false,
+  }),
+
+  columns_to_clear: Property.MultiSelectDropdown({
     auth: supabaseAuth,
-      displayName: 'Row Data',
-    description: 'Pick a table to load one field per column.',
-    required: true,
-    refreshers: ['table_name', 'on_conflict'],
-    props: async (propsValue) => {
-      const { auth, table_name } = propsValue;
-      const properties: DynamicPropsValue = {};
+    displayName: 'Columns to Clear',
+    description: 'These columns are emptied, even if they have a value above. A list or JSON column that cannot be null becomes [] or {}; every other column becomes null.',
+    required: false,
+    refreshers: ['schema', 'table_name'],
+    options: ({ auth, schema, table_name }) => loadColumnOptions({ auth, schema, table: table_name }),
+  }),
 
-      if (!auth || !table_name) {
-        return properties;
-      }
-
-      try {
-        const { url, apiKey } =auth.props
-        const supabase = createClient(url, apiKey);
-        
-        let columns: any[] = [];
-        
-        try {
-          const { data: rpcColumns, error } = await supabase.rpc('get_table_columns', { 
-            p_table_name: table_name as unknown as string 
-          });
-          if (!error && rpcColumns && rpcColumns.length > 0) {
-            columns = rpcColumns;
-          }
-        } catch (rpcError) {
-          console.log('RPC function not available for upsert columns');
-        }
-        
-        if (columns.length === 0) {
-          const response = await fetch(`${url}/rest/v1/`, {
-            method: 'GET',
-            headers: {
-              'apikey': apiKey,
-              'Authorization': `Bearer ${apiKey}`,
-              'Accept': 'application/openapi+json'
-            }
-          });
-
-          if (response.ok) {
-            const openApiSpec = await response.json();
-            const definitions = openApiSpec.definitions || openApiSpec.components?.schemas || {};
-            const tableDefinition = definitions[table_name as unknown as string];
-            
-            if (tableDefinition && tableDefinition.properties) {
-              columns = Object.entries(tableDefinition.properties).map(([columnName, columnDef]: [string, any]) => ({
-                column_name: columnName,
-                data_type: columnDef.type || 'text',
-                is_nullable: !tableDefinition.required?.includes(columnName) ? 'YES' : 'NO',
-                column_default: columnDef.default ?? null
-              }));
-            }
-          }
-        }
-
-        for (const column of columns) {
-          if (!column.data_type) continue;
-
-          const isRequired = column.is_nullable === 'NO' && !hasColumnDefault(column.column_default);
-          properties[column.column_name] = Property.LongText({
-            displayName: column.column_name,
-            description: `Column type: ${column.data_type}.${isRequired ? ' Required.' : ''}`,
-            required: false
-          });
-        }
-      } catch (error) {
-        properties['error'] = Property.MarkDown({
-          value: `Error loading columns for table "${table_name}".`,
-          variant: MarkdownVariant.WARNING
-        });
-      }
-
-      return properties;
-    }
-  })
+  table_columns: rowFields({ displayName: 'Row Data', showRequired: true, showDefault: true, emptyHelp: 'not-sent' }),
+  update_fields: rowFields({ displayName: 'New Values', emptyHelp: 'unchanged' }),
+  upsert_fields: rowFields({ displayName: 'Row Data', showRequired: true, emptyHelp: 'unchanged' }),
 };
 
-function hasColumnDefault(columnDefault: unknown): boolean {
-  return columnDefault !== null && columnDefault !== undefined;
+function columnDropdown<Required extends boolean>({
+  displayName,
+  description,
+  required,
+  likelyKeysFirst = false,
+}: ColumnDropdownParams<Required>) {
+  return Property.Dropdown<string, Required, typeof supabaseAuth>({
+    auth: supabaseAuth,
+    displayName,
+    description,
+    required,
+    refreshers: ['schema', 'table_name'],
+    options: ({ auth, schema, table_name }) =>
+      loadColumnOptions({ auth, schema, table: table_name, likelyKeysFirst }),
+  });
 }
+
+function rowFields({ displayName, emptyHelp, showRequired = false, showDefault = false }: RowFieldsParams) {
+  return Property.DynamicProperties({
+    auth: supabaseAuth,
+    displayName,
+    description: 'Pick a table to load one field per column.',
+    required: true,
+    refreshers: ['schema', 'table_name'],
+    props: async ({ auth, schema, table_name }): Promise<DynamicPropsValue> => {
+      const table = textOf(table_name);
+      if (!auth || !table) {
+        return {};
+      }
+      const columns = await supabaseSchema.columns({ auth: auth.props, schema: textOf(schema), table });
+      return Object.fromEntries(
+        columns.map((column) => {
+          const isRequired = !column.isNullable && !column.hasDefault;
+          const required = showRequired && isRequired ? requiredHelp(column) : '';
+          const fallback = showDefault && column.hasDefault ? 'Leave empty to use the column default.' : '';
+          return [column.name, fieldFor({
+            column,
+            help: [required, fallback],
+            emptyHelp: emptyHelp === 'not-sent' && isRequired ? 'saved' : emptyHelp,
+          })];
+        })
+      );
+    },
+  });
+}
+
+function requiredHelp({ isPrimaryKey }: SupabaseColumn): string {
+  return isPrimaryKey ? 'Required, unless Supabase numbers the rows itself.' : 'Required.';
+}
+
+function fieldFor({ column, help, emptyHelp }: FieldParams) {
+  const type = column.type.toLowerCase();
+  const typeName = TYPE_ALIASES[type] ?? type;
+  const describe = (hint = '') => [`Column type: ${column.type}.`, hint, ...help].filter(Boolean).join(' ');
+  const base = { displayName: column.name, required: false };
+
+  const kind = supabaseRows.columnKind(type);
+
+  if (kind === 'list') {
+    return Property.Array({ ...base, description: describe(`An empty list ${EMPTY_HELP[emptyHelp]}`) });
+  }
+  if (kind === 'json') {
+    return Property.Json({ ...base, description: describe(`An empty {} ${EMPTY_HELP[emptyHelp]}`) });
+  }
+  if (type === 'boolean') {
+    return Property.StaticDropdown({
+      ...base,
+      description: describe(),
+      options: {
+        options: [
+          { label: 'True', value: true },
+          { label: 'False', value: false },
+        ],
+      },
+    });
+  }
+  if (SAFE_NUMBER_TYPES.includes(typeName)) {
+    return Property.Number({ ...base, description: describe() });
+  }
+  if (type === 'date') {
+    return Property.ShortText({ ...base, description: describe('Write it as 2026-12-25.') });
+  }
+  if (type.startsWith('timestamp') || type === 'date-time') {
+    return Property.ShortText({ ...base, description: describe('Write it as 2026-12-25T14:30:00Z.') });
+  }
+  const isShort = SHORT_TEXT_TYPES.includes(typeName) || /email|(?:^|[^a-z])id(?:[^a-z]|$)/i.test(column.name) || /[a-z]I[dD]$/.test(column.name);
+  return isShort
+    ? Property.ShortText({ ...base, description: describe() })
+    : Property.LongText({ ...base, description: describe() });
+}
+
+async function loadColumnOptions({ auth, schema, table, likelyKeysFirst = false }: ColumnOptionsParams) {
+  const tableName = textOf(table);
+  if (!auth || !tableName) {
+    return unavailable('Please select a table first');
+  }
+  try {
+    const columns = await supabaseSchema.columns({ auth: auth.props, schema: textOf(schema), table: tableName });
+    const ordered = likelyKeysFirst ? [...columns].sort((a, b) => keyRank(a) - keyRank(b)) : columns;
+    return {
+      disabled: false,
+      options: ordered.map(({ name, type }) => ({ label: `${name} (${type})`, value: name })),
+    };
+  } catch (error) {
+    return unavailable(messageOf(error));
+  }
+}
+
+function keyRank({ name, isPrimaryKey }: SupabaseColumn): number {
+  if (isPrimaryKey || name === 'id') {
+    return 0;
+  }
+  if (name.includes('_id')) {
+    return 1;
+  }
+  return name === 'email' ? 2 : 3;
+}
+
+function unavailable(placeholder: string): UnavailableOptions {
+  return { disabled: true, options: [], placeholder };
+}
+
+function textOf(value: unknown): string | undefined {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : 'Could not reach Supabase.';
+}
+
+const EMPTY_HELP = {
+  saved: 'is saved as it is.',
+  'not-sent': 'is not sent.',
+  unchanged: 'leaves the column unchanged. To empty it, use Columns to Clear.',
+};
+const TYPE_ALIASES: Record<string, string> = {
+  int2: 'smallint',
+  int16: 'smallint',
+  int4: 'integer',
+  int32: 'integer',
+  int8: 'bigint',
+  int64: 'bigint',
+  float: 'real',
+  float4: 'real',
+  float8: 'double precision',
+  double: 'double precision',
+};
+const SAFE_NUMBER_TYPES = ['integer', 'smallint', 'real', 'double precision'];
+const SHORT_TEXT_TYPES = ['bigint', 'numeric', 'decimal', 'number', 'uuid'];
+
+type ColumnDropdownParams<Required extends boolean> = {
+  displayName: string;
+  description: string;
+  required: Required;
+  likelyKeysFirst?: boolean;
+};
+type FieldParams = { column: SupabaseColumn; help: string[]; emptyHelp: keyof typeof EMPTY_HELP };
+type RowFieldsParams = { displayName: string; emptyHelp: 'not-sent' | 'unchanged'; showRequired?: boolean; showDefault?: boolean };
+type ColumnOptionsParams = {
+  auth: { props: { url: string; apiKey: string } } | undefined;
+  schema: unknown;
+  table: unknown;
+  likelyKeysFirst?: boolean;
+};
+type UnavailableOptions = { disabled: boolean; options: DropdownOption<string>[]; placeholder: string };

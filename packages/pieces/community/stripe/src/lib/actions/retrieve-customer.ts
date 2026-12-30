@@ -1,11 +1,7 @@
+import { stripeClient } from '../common/client';
 import { createAction, Property } from '@activepieces/pieces-framework';
-import {
-  AuthenticationType,
-  httpClient,
-  HttpMethod,
-} from '@activepieces/pieces-common';
-import { stripeAuth } from '../..';
-import { stripeCommon } from '../common';
+import { HttpMethod } from '@activepieces/pieces-common';
+import { stripeAuth } from '../auth';
 
 import { customerOutputSchema } from '../output-schemas';
 export const stripeRetrieveCustomer = createAction({
@@ -23,7 +19,8 @@ export const stripeRetrieveCustomer = createAction({
   props: {
     id: Property.ShortText({
       displayName: 'Customer ID',
-      description: "Starts with cus_. Find it on the customer's page in Stripe.",
+      description:
+        "Starts with cus_. Find it on the customer's page in Stripe.",
       placeholder: 'cus_...',
       required: true,
     }),
@@ -32,15 +29,12 @@ export const stripeRetrieveCustomer = createAction({
   async run(context) {
     const { id } = context.propsValue;
 
-    const response = await httpClient.sendRequest({
+    const response = await stripeClient.request({
+      auth: context.auth,
       method: HttpMethod.GET,
-      url: `${stripeCommon.baseUrl}/customers/${encodeURIComponent(id)}`,
-      authentication: {
-        type: AuthenticationType.BEARER_TOKEN,
-        token: context.auth.secret_text,
-      },
+      path: `/customers/${encodeURIComponent(id)}`,
     });
 
-    return response.body;
+    return response;
   },
 });
