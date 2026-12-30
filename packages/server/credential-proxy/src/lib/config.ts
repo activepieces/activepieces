@@ -24,11 +24,16 @@ function apiUrlOf(env: NodeJS.ProcessEnv): string {
     return `${origin.replace(/\/+$/, '')}/api`
 }
 
-function operatorCaOf(env: NodeJS.ProcessEnv): OperatorCa {
-    return {
-        certPem: readFileSync(readOrThrow({ env, prop: CredentialProxyProp.CA_CERT_FILE }), 'utf8'),
-        keyPem: readFileSync(readOrThrow({ env, prop: CredentialProxyProp.CA_KEY_FILE }), 'utf8'),
+function operatorCaOf(env: NodeJS.ProcessEnv): OperatorCa | null {
+    const certFile = read({ env, prop: CredentialProxyProp.CA_CERT_FILE })
+    const keyFile = read({ env, prop: CredentialProxyProp.CA_KEY_FILE })
+    if (isNil(certFile) && isNil(keyFile)) {
+        return null
     }
+    if (isNil(certFile) || isNil(keyFile)) {
+        throw new Error(`${CredentialProxyProp.CA_CERT_FILE} and ${CredentialProxyProp.CA_KEY_FILE} must be set together`)
+    }
+    return { certPem: readFileSync(certFile, 'utf8'), keyPem: readFileSync(keyFile, 'utf8') }
 }
 
 function portOf({ raw, prop }: { raw: string, prop: CredentialProxyProp }): number {
@@ -85,7 +90,7 @@ export type ProxyConfig = {
     mitmPorts: Set<number>
     passthroughHosts: string[]
     upstreamTlsInsecure: boolean
-    operatorCa: OperatorCa
+    operatorCa: OperatorCa | null
     blockPrivateNetworks: boolean
     ssrfAllowList: string[]
 }
