@@ -40,6 +40,8 @@ export const ResolveCredentialGrantResponse = z.object({
     grantId: z.string(),
     pieceName: z.string().optional(),
     fields: z.array(ResolvedCredentialField),
+    connectionExternalId: z.string(),
+    allowedHosts: z.array(z.string()),
     expiresAt: z.number(),
 })
 export type ResolveCredentialGrantResponse = z.infer<typeof ResolveCredentialGrantResponse>

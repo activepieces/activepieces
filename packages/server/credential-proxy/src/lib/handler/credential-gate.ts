@@ -1,12 +1,13 @@
 import { CredentialPlaceholderRef, ResolveCredentialGrantResponse } from '@activepieces/core-execution'
 import { isNil, unique } from '@activepieces/core-utils'
+import { ApLogger } from '@activepieces/server-utils'
 import { GrantResolver } from '../grants/grant-resolver'
 import { HostAndPort, hostUtils } from '../network/host-utils'
 import { credentialSubstitution, OutboundHead } from './credential-substitution'
 import { ProxyRejection, proxyRejections } from './proxy-rejections'
 
 export const credentialGate = {
-    create({ grants }: CreateParams): CredentialGate {
+    create({ grants, log }: CreateParams): CredentialGate {
         return {
             async admit({ head, hostHeader, destination, engineToken }) {
                 const placeholders = credentialSubstitution.findPlaceholders(head)
@@ -27,6 +28,11 @@ export const credentialGate = {
                 const resolved = resolutions.flatMap((resolution) => (resolution.status === 'resolved' ? [resolution.grant] : []))
                 if (resolved.length < grantIds.length) {
                     return { admitted: false, rejection: proxyRejections.unknownCredential }
+                }
+                const denied = resolved.find((grant) => !hostUtils.matchesAny({ host: destination.host, patterns: grant.allowedHosts }))
+                if (!isNil(denied)) {
+                    log.warn({ piece: { name: denied.pieceName }, connection: { externalId: denied.connectionExternalId }, upstream: { host: destination.host } }, 'Blocked a credential from reaching a host its connection does not allow')
+                    return { admitted: false, rejection: proxyRejections.hostNotAllowed({ connectionExternalId: denied.connectionExternalId, host: destination.host }) }
                 }
                 const secrets = secretsOf({ placeholders, grants: resolved })
                 if (placeholders.some(({ placeholder }) => !secrets.has(placeholder))) {
@@ -67,4 +73,5 @@ type AdmitParams = {
 
 type CreateParams = {
     grants: GrantResolver
+    log: ApLogger
 }

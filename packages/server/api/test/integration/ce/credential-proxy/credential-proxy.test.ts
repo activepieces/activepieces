@@ -376,6 +376,24 @@ describe('Credential proxy', () => {
             expect(refused.map(({ statusCode }) => statusCode)).toEqual(Array(4).fill(StatusCodes.NOT_FOUND))
         })
 
+        it('resolves a grant with the hosts stored on its connection, read live', async () => {
+            const ctx = await createTestContext(app)
+            const connection = createMockConnection({ platformId: ctx.platform.id, projectIds: [ctx.project.id] }, ctx.user.id)
+            await db.save('app_connection', {
+                ...connection,
+                value: await encryptUtils.encryptObject({ type: AppConnectionType.SECRET_TEXT, secret_text: 'real-secret' }),
+            })
+            const response = await fetchAsEngine({ ctx, externalId: connection.externalId })
+            const [ref] = credentialPlaceholder.parse(response.json().value.secret_text)
+
+            const withoutHosts = await resolveAsProxy({ ctx, grantId: ref.grantId })
+            expect(withoutHosts.json()).toMatchObject({ connectionExternalId: connection.externalId, allowedHosts: [] })
+
+            await db.update('app_connection', connection.id, { allowedHosts: ['api.example.com'] })
+            const withHosts = await resolveAsProxy({ ctx, grantId: ref.grantId })
+            expect(withHosts.json()).toMatchObject({ allowedHosts: ['api.example.com'] })
+        })
+
         it('returns 404 for an unknown grant', async () => {
             const response = await resolveAsProxy({ ctx: await createTestContext(app), grantId: apId() })
             expect(response.statusCode).toBe(StatusCodes.NOT_FOUND)

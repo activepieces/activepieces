@@ -2,7 +2,7 @@ import { connect, Socket } from 'node:net'
 import { Duplex } from 'node:stream'
 import tls from 'node:tls'
 import { afterEach, describe, expect, it } from 'vitest'
-import { ENGINE_TOKEN, exchange, GRANT_ID, Harness, openTls, openTunnel, PLACEHOLDER, resolvedGrant, send, startHarness, UPSTREAM_HOST } from './helpers/harness'
+import { CONNECTION_EXTERNAL_ID, ENGINE_TOKEN, exchange, GRANT_ID, Harness, openTls, openTunnel, PLACEHOLDER, resolvedGrant, send, startHarness, UPSTREAM_HOST } from './helpers/harness'
 
 let harness: Harness
 
@@ -118,6 +118,30 @@ describe('clients that do not wait for the tunnel to open', () => {
 
 describe('refusals', () => {
     const withKey = { headers: { 'x-key': PLACEHOLDER } }
+
+    it.each([
+        ['a host the connection does not list', ['api.other.test']],
+        ['every host when the connection lists none', []],
+    ])('refuses %s', async (_name, allowedHosts) => {
+        harness = await startHarness({ grant: resolvedGrant({ allowedHosts }) })
+
+        const reply = await send({ harness, ...withKey })
+
+        expect(reply.status).toBe(403)
+        expect(JSON.parse(reply.body)).toMatchObject({ code: 'HOST_NOT_ALLOWED', message: expect.stringContaining(CONNECTION_EXTERNAL_ID) })
+        expect(JSON.parse(reply.body).message).toContain(UPSTREAM_HOST)
+        expect(harness.received).toHaveLength(0)
+        expect(harness.log.warn.mock.calls[0][0]).toMatchObject({ connection: { externalId: CONNECTION_EXTERNAL_ID }, upstream: { host: UPSTREAM_HOST } })
+        expect(JSON.stringify(harness.log.warn.mock.calls)).not.toContain('real-secret')
+    })
+
+    it('allows a host matched by a wildcard entry', async () => {
+        harness = await startHarness({ grant: resolvedGrant({ allowedHosts: ['*.example.test'] }) })
+
+        await send({ harness, ...withKey })
+
+        expect(harness.received).toHaveLength(1)
+    })
 
     it('refuses a Host header naming somewhere other than the tunnel destination', async () => {
         harness = await startHarness()

@@ -61,6 +61,11 @@ export const AppConnectionEntity = new EntitySchema<AppConnectionSchema>({
         pieceVersion: {
             type: String,
         },
+        allowedHosts: {
+            type: String,
+            array: true,
+            nullable: true,
+        },
         preSelectForNewProjects: {
             type: Boolean,
             nullable: false,
