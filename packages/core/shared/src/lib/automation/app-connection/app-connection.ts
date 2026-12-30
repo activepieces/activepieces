@@ -112,6 +112,7 @@ export type AppConnection<Type extends AppConnectionType = AppConnectionType> = 
     metadata: Metadata | null
     pieceVersion: string
     preSelectForNewProjects: boolean
+    allowedHosts?: string[] | null
 }
 
 export const AppConnectionWithoutSensitiveData = z.object({
@@ -130,6 +131,7 @@ export const AppConnectionWithoutSensitiveData = z.object({
     flowIds: Nullable(z.array(ApId)),
     pieceVersion: z.string(),
     preSelectForNewProjects: z.boolean(),
+    allowedHosts: Nullable(z.array(z.string())),
     usingSecretManager: z.boolean(),
 }).describe('App connection is a connection to an external app.')
 export type AppConnectionWithoutSensitiveData = z.infer<typeof AppConnectionWithoutSensitiveData>

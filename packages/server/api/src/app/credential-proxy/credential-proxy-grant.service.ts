@@ -69,6 +69,8 @@ export const credentialProxyGrantService = (log: FastifyBaseLogger) => ({
             grantId: grant.grantId,
             pieceName: grant.pieceName,
             fields,
+            connectionExternalId: grant.connectionExternalId,
+            allowedHosts: live.allowedHosts,
             expiresAt: grant.expiresAt,
         }
     },
@@ -160,7 +162,7 @@ async function currentStateOf({ grant, log }: { grant: CredentialGrantRecord, lo
             throwOnFailure: false,
         }),
     }
-    return { value: resolved.value, ...await describeConnection({ connection: resolved, log }) }
+    return { value: resolved.value, allowedHosts: connection.allowedHosts ?? [], ...await describeConnection({ connection: resolved, log }) }
 }
 
 async function loadPieceAuth({ connection, log }: { connection: AppConnection, log: FastifyBaseLogger }): Promise<PieceMetadataModel['auth']> {
@@ -252,4 +254,5 @@ type ConnectionDescription = {
 
 type LiveGrantState = ConnectionDescription & {
     value: Record<string, unknown>
+    allowedHosts: string[]
 }

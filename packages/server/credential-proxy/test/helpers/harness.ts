@@ -18,6 +18,7 @@ export const GRANT_ID = 'a'.repeat(21)
 export const PLACEHOLDER = `apcred1_${GRANT_ID}_000`
 export const ENGINE_TOKEN = 'engine-token'
 export const UPSTREAM_HOST = 'api.example.test'
+export const CONNECTION_EXTERNAL_ID = 'connection-test'
 
 export async function startHarness({ grant, config, blockPrivateNetworks = false }: HarnessParams = {}): Promise<Harness> {
     const upstreamCa = testCertificateAuthority()
@@ -64,10 +65,10 @@ export async function startHarness({ grant, config, blockPrivateNetworks = false
     }
 }
 
-export function resolvedGrant({ secret = 'real-secret' }: { secret?: string } = {}): GrantResolution {
+export function resolvedGrant({ secret = 'real-secret', allowedHosts = [UPSTREAM_HOST] }: { secret?: string, allowedHosts?: string[] } = {}): GrantResolution {
     return {
         status: 'resolved',
-        grant: { grantId: GRANT_ID, pieceName: 'piece-test', fields: [{ index: 0, value: secret }], expiresAt: Date.now() + 60_000 },
+        grant: { grantId: GRANT_ID, pieceName: 'piece-test', fields: [{ index: 0, value: secret }], connectionExternalId: CONNECTION_EXTERNAL_ID, allowedHosts, expiresAt: Date.now() + 60_000 },
     }
 }
 
@@ -169,7 +170,7 @@ function issueLeaf({ issuer, host }: { issuer: CaKeyPair, host: string }): Secur
 function baseConfig(): ProxyConfig {
     return {
         secret: 'secret', apiUrl: 'http://unused/api', port: 0, mitmPorts: new Set(), passthroughHosts: [],
-        upstreamTlsInsecure: true, blockPrivateNetworks: false, ssrfAllowList: [],
+        upstreamTlsInsecure: true, operatorCa: generateCa(), blockPrivateNetworks: false, ssrfAllowList: [],
     }
 }
 

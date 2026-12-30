@@ -10,6 +10,9 @@ export const proxyRejections = {
     cleartextCredential: { status: 403, code: 'CLEARTEXT_CREDENTIAL', message: 'Connection credentials are only sent over HTTPS' },
     egressBlocked: { status: 403, code: 'EGRESS_BLOCKED', message: 'The target is a private, loopback or reserved address' },
     resolverUnavailable: { status: 502, code: 'CREDENTIAL_RESOLUTION_FAILED', message: 'The connection credential could not be resolved, try again' },
+    hostNotAllowed({ connectionExternalId, host }: { connectionExternalId: string, host: string }): ProxyRejection {
+        return { status: 403, code: 'HOST_NOT_ALLOWED', message: `The connection "${connectionExternalId}" does not allow its credential to be sent to ${host}` }
+    },
     upstreamFailed(error: NodeJS.ErrnoException): ProxyRejection {
         if (error instanceof EgressBlockedError) {
             return proxyRejections.egressBlocked

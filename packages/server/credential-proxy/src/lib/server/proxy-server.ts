@@ -19,7 +19,7 @@ import { engineTokenHeader } from './engine-token'
 
 export const proxyServer = {
     async start({ config, ca, grants, guard, log }: StartParams): Promise<RunningProxy> {
-        const gate = credentialGate.create({ grants })
+        const gate = credentialGate.create({ grants, log })
         const upstream = upstreamClient.create({ guard, tlsInsecure: config.upstreamTlsInsecure })
         const tunnels = new WeakMap<Duplex, Tunnel>()
         const openSockets = new Set<net.Socket>()

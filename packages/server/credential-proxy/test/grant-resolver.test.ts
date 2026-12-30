@@ -21,7 +21,7 @@ beforeEach(async () => {
         }
         requests.push({ authorization: request.headers.authorization, url: request.url, body: JSON.parse(Buffer.concat(chunks).toString()) })
         response.writeHead(status, { 'content-type': 'application/json' })
-        response.end(JSON.stringify({ grantId: GRANT_ID, fields: [{ index: 0, value: 's' }], expiresAt }))
+        response.end(JSON.stringify({ grantId: GRANT_ID, fields: [{ index: 0, value: 's' }], connectionExternalId: 'c', allowedHosts: [], expiresAt }))
     })
     apiUrl = `http://127.0.0.1:${await listen(server)}/api`
 })

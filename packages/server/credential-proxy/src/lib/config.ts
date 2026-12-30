@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { NetworkMode } from '@activepieces/core-execution'
 import { isNil } from '@activepieces/core-utils'
 
@@ -11,6 +12,7 @@ export const proxyConfig = {
                 .map((raw) => portOf({ raw, prop: CredentialProxyProp.MITM_PORTS }))),
             passthroughHosts: csv(read({ env, prop: CredentialProxyProp.PASSTHROUGH_HOSTS })).map((host) => host.toLowerCase()),
             upstreamTlsInsecure: read({ env, prop: CredentialProxyProp.UPSTREAM_TLS_INSECURE }) === 'true',
+            operatorCa: operatorCaOf(env),
             blockPrivateNetworks: read({ env, prop: CredentialProxyProp.NETWORK_MODE }) === NetworkMode.STRICT,
             ssrfAllowList: csv(read({ env, prop: CredentialProxyProp.SSRF_ALLOW_LIST })),
         }
@@ -20,6 +22,13 @@ export const proxyConfig = {
 function apiUrlOf(env: NodeJS.ProcessEnv): string {
     const origin = read({ env, prop: CredentialProxyProp.API_URL }) ?? readOrThrow({ env, prop: CredentialProxyProp.FRONTEND_URL })
     return `${origin.replace(/\/+$/, '')}/api`
+}
+
+function operatorCaOf(env: NodeJS.ProcessEnv): OperatorCa {
+    return {
+        certPem: readFileSync(readOrThrow({ env, prop: CredentialProxyProp.CA_CERT_FILE }), 'utf8'),
+        keyPem: readFileSync(readOrThrow({ env, prop: CredentialProxyProp.CA_KEY_FILE }), 'utf8'),
+    }
 }
 
 function portOf({ raw, prop }: { raw: string, prop: CredentialProxyProp }): number {
@@ -56,10 +65,17 @@ export enum CredentialProxyProp {
     API_URL = 'AP_CREDENTIAL_PROXY_API_URL',
     FRONTEND_URL = 'AP_FRONTEND_URL',
     UPSTREAM_TLS_INSECURE = 'AP_CREDENTIAL_PROXY_UPSTREAM_TLS_INSECURE',
+    CA_CERT_FILE = 'AP_CREDENTIAL_PROXY_CA_CERT_FILE',
+    CA_KEY_FILE = 'AP_CREDENTIAL_PROXY_CA_KEY_FILE',
     PASSTHROUGH_HOSTS = 'AP_CREDENTIAL_PROXY_PASSTHROUGH_HOSTS',
     MITM_PORTS = 'AP_CREDENTIAL_PROXY_MITM_PORTS',
     NETWORK_MODE = 'AP_NETWORK_MODE',
     SSRF_ALLOW_LIST = 'AP_SSRF_ALLOW_LIST',
+}
+
+export type OperatorCa = {
+    certPem: string
+    keyPem: string
 }
 
 export type ProxyConfig = {
@@ -69,6 +85,7 @@ export type ProxyConfig = {
     mitmPorts: Set<number>
     passthroughHosts: string[]
     upstreamTlsInsecure: boolean
+    operatorCa: OperatorCa
     blockPrivateNetworks: boolean
     ssrfAllowList: string[]
 }
