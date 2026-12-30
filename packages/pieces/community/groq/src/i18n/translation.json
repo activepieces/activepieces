@@ -86,7 +86,7 @@
   "Spellings or earlier text in English to guide the translation.": "Spellings or earlier text in English to guide the translation.",
   "Groq model ID, e.g. \"openai/gpt-oss-20b\". Use List Models to find the IDs on this account.": "Groq model ID, e.g. \"openai/gpt-oss-20b\". Use List Models to find the IDs on this account.",
   "The conversation as a JSON array of messages, oldest first, e.g. [{\"role\": \"system\", \"content\": \"Be brief.\"}, {\"role\": \"user\", \"content\": \"Hello\"}]. Roles: system, user, assistant, tool.": "The conversation as a JSON array of messages, oldest first, e.g. [{\"role\": \"system\", \"content\": \"Be brief.\"}, {\"role\": \"user\", \"content\": \"Hello\"}]. Roles: system, user, assistant, tool.",
-  "Includes reasoning. When empty, Groq's own low limit cuts long replies.": "Includes reasoning. Set it for long replies: Groq's default is low.",
+  "Includes reasoning. When empty, Groq's own low limit cuts long replies.": "Includes reasoning. When empty, Groq's own low limit cuts long replies.",
   "Sampling temperature from 0 to 2. Lower is more focused. Defaults to 1.": "Sampling temperature from 0 to 2. Lower is more focused. Defaults to 1.",
   "Nucleus sampling from 0 to 1. Set this or Temperature, not both. Defaults to 1.": "Nucleus sampling from 0 to 1. Set this or Temperature, not both. Defaults to 1.",
   "Up to 4 strings that end generation. The reply does not include them.": "Up to 4 strings that end generation. The reply does not include them.",
