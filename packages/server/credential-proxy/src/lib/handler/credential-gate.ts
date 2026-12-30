@@ -1,22 +1,12 @@
 import { CredentialPlaceholderRef, ResolveCredentialGrantResponse } from '@activepieces/core-execution'
 import { isNil, unique } from '@activepieces/core-utils'
-import { ApLogger } from '@activepieces/server-utils'
 import { GrantResolver } from '../grants/grant-resolver'
 import { HostAndPort, hostUtils } from '../network/host-utils'
-import { boundedCache } from '../utils/bounded-cache'
 import { credentialSubstitution, OutboundHead } from './credential-substitution'
 import { ProxyRejection, proxyRejections } from './proxy-rejections'
 
 export const credentialGate = {
-    create({ grants, log }: CreateParams): CredentialGate {
-        const warned = boundedCache<true>({ maxEntries: MAX_REMEMBERED_WARNINGS })
-        const warnUnrestricted = ({ grant, host }: { grant: ResolveCredentialGrantResponse, host: string }): void => {
-            const key = `${grant.grantId}:${host}`
-            if (isNil(warned.get(key))) {
-                warned.set({ key, value: true, ttlMs: WARNING_INTERVAL_MS })
-                log.warn({ piece: { name: grant.pieceName }, upstream: { host } }, 'Credential sent to a host its connection does not restrict')
-            }
-        }
+    create({ grants }: CreateParams): CredentialGate {
         return {
             async admit({ head, hostHeader, destination, engineToken }) {
                 const placeholders = credentialSubstitution.findPlaceholders(head)
@@ -38,16 +28,10 @@ export const credentialGate = {
                 if (resolved.length < grantIds.length) {
                     return { admitted: false, rejection: proxyRejections.unknownCredential }
                 }
-                const denied = resolved.find((grant) => !grant.allowAnyHost && !hostUtils.matchesAny({ host: destination.host, patterns: grant.allowedHosts }))
-                if (!isNil(denied)) {
-                    log.warn({ piece: { name: denied.pieceName }, upstream: { host: destination.host } }, 'Blocked a credential from reaching a host its connection does not allow')
-                    return { admitted: false, rejection: proxyRejections.hostNotAllowed }
-                }
                 const secrets = secretsOf({ placeholders, grants: resolved })
                 if (placeholders.some(({ placeholder }) => !secrets.has(placeholder))) {
                     return { admitted: false, rejection: proxyRejections.unknownCredential }
                 }
-                resolved.filter((grant) => grant.allowAnyHost).forEach((grant) => warnUnrestricted({ grant, host: destination.host }))
                 return { admitted: true, head: credentialSubstitution.apply({ head, secrets }) }
             },
         }
@@ -66,9 +50,6 @@ function secretsOf({ placeholders, grants }: { placeholders: CredentialPlacehold
     }))
 }
 
-const MAX_REMEMBERED_WARNINGS = 5_000
-const WARNING_INTERVAL_MS = 60 * 60 * 1000
-
 export type CredentialGate = {
     admit(params: AdmitParams): Promise<Admission>
 }
@@ -86,5 +67,4 @@ type AdmitParams = {
 
 type CreateParams = {
     grants: GrantResolver
-    log: ApLogger
 }

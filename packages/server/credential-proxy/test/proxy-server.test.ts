@@ -119,28 +119,6 @@ describe('clients that do not wait for the tunnel to open', () => {
 describe('refusals', () => {
     const withKey = { headers: { 'x-key': PLACEHOLDER } }
 
-    it('refuses a host the connection does not allow', async () => {
-        harness = await startHarness({ grant: resolvedGrant({ allowedHosts: ['api.other.test'] }) })
-
-        const reply = await send({ harness, ...withKey })
-
-        expect(reply.status).toBe(403)
-        expect(JSON.parse(reply.body).code).toBe('HOST_NOT_ALLOWED')
-        expect(harness.received).toHaveLength(0)
-    })
-
-    it('allows any host with one warning when the connection does not restrict hosts', async () => {
-        harness = await startHarness({ grant: resolvedGrant({ allowedHosts: [], allowAnyHost: true }) })
-
-        await send({ harness, ...withKey })
-        await send({ harness, ...withKey })
-
-        expect(harness.received).toHaveLength(2)
-        expect(harness.log.warn).toHaveBeenCalledTimes(1)
-        expect(harness.log.warn.mock.calls[0][0]).toMatchObject({ piece: { name: 'piece-test' }, upstream: { host: UPSTREAM_HOST } })
-        expect(JSON.stringify(harness.log.warn.mock.calls)).not.toContain('real-secret')
-    })
-
     it('refuses a Host header naming somewhere other than the tunnel destination', async () => {
         harness = await startHarness()
 

@@ -65,10 +65,10 @@ export async function startHarness({ grant, config, blockPrivateNetworks = false
     }
 }
 
-export function resolvedGrant({ secret = 'real-secret', allowedHosts = [UPSTREAM_HOST], allowAnyHost = false }: { secret?: string, allowedHosts?: string[], allowAnyHost?: boolean }): GrantResolution {
+export function resolvedGrant({ secret = 'real-secret' }: { secret?: string } = {}): GrantResolution {
     return {
         status: 'resolved',
-        grant: { grantId: GRANT_ID, pieceName: 'piece-test', fields: [{ index: 0, value: secret }], allowedHosts, allowAnyHost, expiresAt: Date.now() + 60_000 },
+        grant: { grantId: GRANT_ID, pieceName: 'piece-test', fields: [{ index: 0, value: secret }], expiresAt: Date.now() + 60_000 },
     }
 }
 

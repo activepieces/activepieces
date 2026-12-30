@@ -7,7 +7,6 @@ export const proxyRejections = {
     hostMismatch: { status: 403, code: 'HOST_MISMATCH', message: 'The Host header does not match the host this connection was opened to' },
     missingEngineToken: { status: 403, code: 'ENGINE_TOKEN_MISSING', message: 'The connection credential can only be used from inside a running job' },
     unknownCredential: { status: 403, code: 'CREDENTIAL_UNKNOWN', message: 'The connection credential is unknown, expired or belongs to another job' },
-    hostNotAllowed: { status: 403, code: 'HOST_NOT_ALLOWED', message: 'The connection does not allow its credential to be sent to this host' },
     cleartextCredential: { status: 403, code: 'CLEARTEXT_CREDENTIAL', message: 'Connection credentials are only sent over HTTPS' },
     egressBlocked: { status: 403, code: 'EGRESS_BLOCKED', message: 'The target is a private, loopback or reserved address' },
     resolverUnavailable: { status: 502, code: 'CREDENTIAL_RESOLUTION_FAILED', message: 'The connection credential could not be resolved, try again' },
