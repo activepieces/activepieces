@@ -138,6 +138,15 @@ describe('jsonToCsvAction', () => {
     expect(result).toBe('a,b\n1,\n2,3\n');
   });
 
+  test('writes boolean false as 0 and keeps true as 1', async () => {
+    const jsonArray = [{ a: true, b: false, c: null }];
+    const ctx = createMockActionContext({
+      propsValue: { markdown: '', json_array: jsonArray, delimiter_type: ',' },
+    });
+    const result = await jsonToCsvAction.run(ctx);
+    expect(result).toBe('a,b,c\n1,0,\n');
+  });
+
   test('returns an empty string for an empty array', async () => {
     const ctx = createMockActionContext({
       propsValue: { markdown: '', json_array: [], delimiter_type: ',' },
