@@ -169,7 +169,7 @@ function issueLeaf({ issuer, host }: { issuer: CaKeyPair, host: string }): Secur
 function baseConfig(): ProxyConfig {
     return {
         secret: 'secret', apiUrl: 'http://unused/api', port: 0, mitmPorts: new Set(), passthroughHosts: [],
-        upstreamTlsInsecure: true, blockPrivateNetworks: false, ssrfAllowList: [],
+        upstreamTlsInsecure: true, operatorCa: generateCa(), blockPrivateNetworks: false, ssrfAllowList: [],
     }
 }
 
