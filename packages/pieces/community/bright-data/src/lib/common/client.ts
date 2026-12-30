@@ -5,7 +5,7 @@ async function request({ apiKey, method, path, queryParams, body, timeoutMs = 60
   try {
     return await httpClient.sendRequest<unknown>({
       method,
-      url: `${BRIGHT_DATA_API_URL}${path}`,
+      url: `${path === REQUEST_PATH ? BRIGHT_DATA_REQUEST_URL : BRIGHT_DATA_API_URL}${path}`,
       headers: { Authorization: `Bearer ${apiKey.trim()}`, 'User-Agent': USER_AGENT },
       queryParams,
       body,
@@ -21,7 +21,7 @@ async function request({ apiKey, method, path, queryParams, body, timeoutMs = 60
 async function requestThroughZone({ apiKey, product, zone, body, timeoutMs, responseType }: ZoneRequestParams): Promise<HttpResponse<unknown>> {
   const chosenZone = zone?.trim();
   const name = chosenZone || DEFAULT_ZONES[product];
-  const send = () => request({ apiKey, method: HttpMethod.POST, path: '/request', body: { ...body, zone: name, format: 'raw' }, timeoutMs, responseType });
+  const send = () => request({ apiKey, method: HttpMethod.POST, path: REQUEST_PATH, body: { ...body, zone: name, format: 'raw' }, timeoutMs, responseType });
   try {
     return await send();
   } catch (error) {
@@ -145,7 +145,12 @@ const ACCOUNT_ERROR_STATUSES = [401, 402, 403];
 
 const USER_AGENT = 'activepieces-brightdata/0.0.1';
 
+const REQUEST_PATH = '/request';
+
 export const BRIGHT_DATA_API_URL = 'https://api.brightdata.com';
+
+// SERP API and Web Unlocker requests have their own host.
+export const BRIGHT_DATA_REQUEST_URL = 'https://ub.api.brightdata.com';
 
 export const brightDataClient = {
   request,

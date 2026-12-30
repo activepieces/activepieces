@@ -7,7 +7,7 @@ import { runScraperAction } from './lib/actions/run-scraper';
 import { searchWebAction } from './lib/actions/search-web';
 import { brightDataAuth } from './lib/auth';
 import { brightDataApiCall } from './lib/common/api-call';
-import { BRIGHT_DATA_API_URL } from './lib/common/client';
+import { BRIGHT_DATA_API_URL, BRIGHT_DATA_REQUEST_URL } from './lib/common/client';
 
 export const brightData = createPiece({
   displayName: 'Bright Data',
@@ -29,7 +29,7 @@ export const brightData = createPiece({
       authMapping: async (auth, propsValue) => brightDataApiCall.authHeaders({ apiKey: auth.secret_text, url: propsValue['url'] }),
       props: {
         url: {
-          description: `A path such as /zone/get_active_zones, or a full URL on ${BRIGHT_DATA_API_URL}. Your API key is only sent there.`,
+          description: `A path such as /zone/get_active_zones, or a full URL on ${BRIGHT_DATA_API_URL} or ${BRIGHT_DATA_REQUEST_URL} (search and page requests). Your API key is only sent there.`,
         },
       },
     }),

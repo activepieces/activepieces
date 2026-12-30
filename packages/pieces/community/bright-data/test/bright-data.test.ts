@@ -53,6 +53,7 @@ describe('Search the Web', () => {
       { position: 1, title: 'One', url: 'https://www.one.com/p?id=1', description: 'First', source: 'one.com', is_direct_url: true, engine: 'google' },
       { position: 2, title: 'Two', url: 'https://www.google.com/goto?url=x', description: '', source: 'two.com', is_direct_url: false, engine: 'google' },
     ]);
+    expect(fetchMock.mock.calls[0][0]).toBe('https://ub.api.brightdata.com/request');
     expect(sentBody(0)).toMatchObject({ zone: 'activepieces_serp', url: 'https://www.google.com/search?q=shoes+%26+boots&brd_json=1&gl=de' });
     expect(fetchMock.mock.calls[0][1].headers).toMatchObject({ Authorization: 'Bearer test-key' });
   });
@@ -205,11 +206,11 @@ describe('Scrapers', () => {
 });
 
 describe('Custom API Call', () => {
-  test.each(['/zone/get_active_zones', 'https://api.brightdata.com/status', { url: '/status' }])('sends the key to %s', (url) => {
+  test.each(['/zone/get_active_zones', 'https://api.brightdata.com/status', 'https://ub.api.brightdata.com/request', { url: '/status' }])('sends the key to %s', (url) => {
     expect(brightDataApiCall.authHeaders({ apiKey: 'k', url })).toEqual({ Authorization: 'Bearer k' });
   });
 
-  test.each(['https://evil.com/x', 'http://api.brightdata.com/x', 'https://api.brightdata.com.evil.com', 'https://api.brightdata.com@evil.com', '//evil.com', { url: 'https://evil.com' }])('refuses to send the key to %s', (url) => {
+  test.each(['https://evil.com/x', 'http://api.brightdata.com/x', 'https://api.brightdata.com.evil.com', 'https://ub.api.brightdata.com.evil.com', 'https://api.brightdata.com@evil.com', '//evil.com', { url: 'https://evil.com' }])('refuses to send the key to %s', (url) => {
     expect(() => brightDataApiCall.authHeaders({ apiKey: 'k', url })).toThrow('only sends your API key');
   });
 });
