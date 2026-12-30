@@ -87,8 +87,8 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
 # Copy remaining source code (turbo config, etc.)
 COPY . .
 
-# Build frontend, engine, server API, and worker
-RUN NODE_OPTIONS=--max-old-space-size=4096 npx turbo run build --filter=web --filter=@activepieces/engine --filter=api --filter=worker
+# Build frontend, engine, server API, worker, and credential proxy
+RUN NODE_OPTIONS=--max-old-space-size=4096 npx turbo run build --filter=web --filter=@activepieces/engine --filter=api --filter=worker --filter=credential-proxy
 
 # Source maps are off unless AP_BUILD_SOURCEMAP=true: there is no upload step yet, so
 # they'd be ~21MB of output that this layer deletes anyway. Turning them on adds about
@@ -157,7 +157,7 @@ LABEL service=activepieces
 
 # WORKER containers have no HTTP server; treat them as healthy (probe only the app).
 HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=5 \
-    CMD [ "$AP_CONTAINER_TYPE" = "WORKER" ] && exit 0 || curl -fsS "http://localhost:${AP_PORT:-80}/api/v1/health" || exit 1
+    CMD [ "$AP_CONTAINER_TYPE" = "WORKER" ] && exit 0; [ "$AP_CONTAINER_TYPE" = "CREDENTIAL_PROXY" ] && { curl -fsS "http://localhost:${AP_CREDENTIAL_PROXY_PORT:-3128}/healthz" || exit 1; exit 0; }; curl -fsS "http://localhost:${AP_PORT:-80}/api/v1/health" || exit 1
 
 ENTRYPOINT ["tini", "--", "./docker-entrypoint.sh"]
 EXPOSE 80
