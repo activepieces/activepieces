@@ -8,6 +8,27 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Pinterest 0.4.0: the New Board and New Follower triggers check every page, and some steps return different results
+
+After you upgrade:
+
+- The **New Board** trigger reads all your boards on every check. Before, it stopped at the first page without a new board and could miss some. The first check can therefore start runs for boards it missed earlier. **Page Size** is no longer used, and an account with more than 5,000 boards gets an error.
+- The **New Follower** trigger no longer starts runs for old followers when somebody unfollows you. A follower who changes their username now starts a run. On an account with more than 5,000 followers, only the first 5,000 are compared.
+- **List Pins** also returns the Pins on your protected boards, such as ad-only Pins.
+- **List Following** returns only the accounts you follow directly, not accounts where you follow just a board.
+- **Create Pin** now adds the product tags. If they cannot be added, the step deletes the new Pin and fails. If the Pin cannot be deleted either, the error gives its ID. The step also fails, without creating a Pin, when a tag is not a numeric Pin ID or there are more than 24. **Note** is no longer sent, because Pinterest does not support it.
+- **Ad-Only Pin** in **Create Pin** (it was called **Removable**) puts the Pin on your Ad-only Pins board and ignores the board you chose. Before, Pinterest refused such a Pin.
+- **Update Board Details** offers **Public** and **Secret**. **Protected** is gone, because Pinterest refuses it on an update.
+- New connections ask for two more permissions, to write to secret boards.
+- The **New Board** and **New Pin on Board** triggers read Pinterest's dates as UTC. Before, they used the time zone of your server.
+
+#### What you need to do
+
+- To create or change secret boards and their Pins: add a new Pinterest connection and select it in the step. Reconnecting an old connection is not enough.
+- If a flow uses **Create Pin** with product tags: check that each tag is a public product Pin from a website you claimed on Pinterest. Otherwise the step now fails.
+- If a flow uses **List Following** or **List Pins**: check that the steps after it still fit the new results.
+- If your server does not run in UTC: turn flows that use **New Board** or **New Pin on Board** off and on again after the upgrade. Otherwise they can repeat or skip a few hours of items once.
+
 #### Groq 0.7.0: Transcribe Audio and Translate Audio return an object when Response Format is Text
 
 After you upgrade:
