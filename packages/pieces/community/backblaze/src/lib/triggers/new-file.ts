@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { _Object, ListObjectsV2CommandOutput, S3 } from '@aws-sdk/client-s3';
 import {
   Property,
@@ -14,16 +15,16 @@ export const newBackBlazeFileTrigger = createTrigger({
   name: 'new_backblaze_file',
   classification: 'READ',
   displayName: 'New File',
-  description: 'Trigger when a new file is uploaded.',
+  description: 'Triggers when a file is uploaded. Uploading over an existing file triggers again. A file that appears with an upload time over 24 hours older than the newest one, e.g. from bucket replication, does not.',
   aiMetadata: {
     description:
-      'Fires when a new object appears in the configured Backblaze B2 (S3-compatible) bucket, discovered by polling the bucket listing and comparing last-modified times. An optional folder path restricts watching to objects inside that folder. Each event represents one newly seen object; an overwritten object fires again.',
+      'Fires when a new object appears in the configured Backblaze B2 (S3-compatible) bucket, discovered by polling the bucket listing and comparing last-modified times. An optional folder path restricts watching to objects inside that folder. Each event represents one newly seen object; an overwritten object fires again. An object that appears with an upload time more than 24 hours older than the newest one, such as a replicated file, does not fire. Files that were there when the flow was turned on do not fire, and a folder with more than 50,000 files cannot be watched.',
   },
   outputSchema: backblazeNewFileOutputSchema,
   props: {
     folderPath: Property.ShortText({
       displayName: 'Folder Path',
-      description: 'Only watch files inside this folder, e.g. "invoices" or "invoices/2024".',
+      description: 'Only watch files inside this folder, e.g. "invoices" or "invoices/2024". Set one if the bucket holds more than 50,000 files, the most this trigger can check.',
       required: false,
     }),
   },
@@ -33,34 +34,23 @@ export const newBackBlazeFileTrigger = createTrigger({
     if (context.isRepublish && existing) {
       return;
     }
-    await context.store.put<PollState>(STATE_KEY, { lastModifiedMs: Date.now(), seenKeys: [] });
+    await saveBaseline(context);
   },
-  onDisable: async (context) => {
-    await context.store.delete(STATE_KEY);
-    await context.store.delete(LEGACY_KEY);
+  onDisable: async () => {
+    return;
   },
   run: async (context) => {
-    const stored = await readState({ store: context.store });
-    const legacyItem = stored ? null : await context.store.get<unknown>(LEGACY_KEY);
-    if (!stored && (legacyItem === null || legacyItem === undefined)) {
-      await context.store.put<PollState>(STATE_KEY, { lastModifiedMs: Date.now(), seenKeys: [] });
+    const state = await readState({ store: context.store });
+    if (!state) {
+      await saveBaseline(context);
       return [];
     }
     const objects = await listAllObjects({
       auth: context.auth.props,
       folderPath: context.propsValue.folderPath,
     });
-    const state = stored ?? seedFromLegacy({ legacyItem, objects });
-    if (!state) {
-      await context.store.put<PollState>(STATE_KEY, { lastModifiedMs: Date.now(), seenKeys: [] });
-      await context.store.delete(LEGACY_KEY);
-      return [];
-    }
     const { items, nextState } = selectNewObjects({ objects, state });
     await context.store.put<PollState>(STATE_KEY, nextState);
-    if (!stored) {
-      await context.store.delete(LEGACY_KEY);
-    }
     return items;
   },
   test: async (context) => {
@@ -119,6 +109,20 @@ async function listAllObjects({
   );
 }
 
+async function saveBaseline({
+  auth,
+  propsValue,
+  store,
+}: {
+  auth: { props: BackBlazeAuthProps };
+  propsValue: { folderPath?: string };
+  store: Store;
+}): Promise<void> {
+  const objects = await listAllObjects({ auth: auth.props, folderPath: propsValue.folderPath });
+  await store.put<PollState>(STATE_KEY, checkpointOf({ objects, previous: { cutoffMs: 0, seen: [] } }));
+  await store.delete(LEGACY_KEY);
+}
+
 function selectNewObjects({
   objects,
   state,
@@ -126,63 +130,43 @@ function selectNewObjects({
   objects: _Object[];
   state: PollState;
 }): { items: NewFileItem[]; nextState: PollState } {
-  const seen = new Set(state.seenKeys);
+  const seen = new Set(state.seen);
   const fresh = objects
-    .filter((object) => {
-      const ms = toMs(object.LastModified);
-      if (ms > state.lastModifiedMs) {
-        return true;
-      }
-      return ms === state.lastModifiedMs && !seen.has(object.Key ?? '');
-    })
+    .filter((object) => toMs(object.LastModified) >= state.cutoffMs && !seen.has(uploadId(object)))
     .sort((a, b) => toMs(a.LastModified) - toMs(b.LastModified));
-  const maxMs = fresh.reduce(
-    (acc, object) => (toMs(object.LastModified) > acc ? toMs(object.LastModified) : acc),
-    state.lastModifiedMs,
-  );
-  const boundaryKeys = objects
-    .filter((object) => toMs(object.LastModified) === maxMs)
-    .map((object) => object.Key ?? '');
-  const carriedKeys = maxMs === state.lastModifiedMs ? state.seenKeys : [];
   return {
     items: fresh.map(toItem),
-    nextState: {
-      lastModifiedMs: maxMs,
-      seenKeys: Array.from(new Set([...carriedKeys, ...boundaryKeys])),
-    },
+    nextState: checkpointOf({ objects, previous: state }),
   };
 }
 
-function seedFromLegacy({
-  legacyItem,
+function checkpointOf({
   objects,
+  previous,
 }: {
-  legacyItem: unknown;
   objects: _Object[];
-}): PollState | null {
-  if (typeof legacyItem === 'string' && legacyItem !== '') {
-    const match = objects.find((object) => object.Key === legacyItem);
-    return match?.LastModified ? { lastModifiedMs: match.LastModified.getTime(), seenKeys: [legacyItem] } : null;
-  }
-  if (typeof legacyItem === 'object' && legacyItem !== null && 'Key' in legacyItem && typeof legacyItem.Key === 'string') {
-    const lastModified = 'LastModified' in legacyItem ? parseLegacyDate(legacyItem.LastModified) : null;
-    if (lastModified !== null) {
-      return { lastModifiedMs: lastModified, seenKeys: [legacyItem.Key] };
-    }
-    return seedFromLegacy({ legacyItem: legacyItem.Key, objects });
-  }
-  return null;
+  previous: PollState;
+}): PollState {
+  const newestFirst = [...new Set([...previous.seen, ...objects.map(uploadId)])]
+    .map((id) => ({ id, ms: uploadMs(id) }))
+    .sort((a, b) => b.ms - a.ms);
+  const overlapStartMs = (newestFirst[0]?.ms ?? 0) - OVERLAP_MS;
+  const firstDropped = newestFirst[MAX_SEEN];
+  const capStartMs = firstDropped ? firstDropped.ms + 1 : 0;
+  const cutoffMs = Math.max(previous.cutoffMs, overlapStartMs, capStartMs, 0);
+  return {
+    cutoffMs,
+    seen: newestFirst.filter(({ ms }) => ms >= cutoffMs).map(({ id }) => id),
+  };
 }
 
-function parseLegacyDate(value: unknown): number | null {
-  if (value instanceof Date) {
-    return Number.isNaN(value.getTime()) ? null : value.getTime();
-  }
-  if (typeof value === 'string' || typeof value === 'number') {
-    const ms = new Date(value).getTime();
-    return Number.isNaN(ms) ? null : ms;
-  }
-  return null;
+function uploadId(object: _Object): string {
+  const keyHash = createHash('sha256').update(object.Key ?? '').digest('base64url').slice(0, KEY_HASH_LENGTH);
+  return `${toMs(object.LastModified).toString(36)}.${keyHash}`;
+}
+
+function uploadMs(id: string): number {
+  return parseInt(id.split('.')[0], 36);
 }
 
 function toMs(date: Date | undefined): number {
@@ -204,14 +188,14 @@ async function readState({ store }: { store: Store }): Promise<PollState | null>
   if (
     typeof value === 'object' &&
     value !== null &&
-    'lastModifiedMs' in value &&
-    typeof value.lastModifiedMs === 'number' &&
-    'seenKeys' in value &&
-    Array.isArray(value.seenKeys)
+    'cutoffMs' in value &&
+    typeof value.cutoffMs === 'number' &&
+    'seen' in value &&
+    Array.isArray(value.seen)
   ) {
     return {
-      lastModifiedMs: value.lastModifiedMs,
-      seenKeys: value.seenKeys.filter((key): key is string => typeof key === 'string'),
+      cutoffMs: value.cutoffMs,
+      seen: value.seen.filter((id): id is string => typeof id === 'string'),
     };
   }
   return null;
@@ -220,12 +204,15 @@ async function readState({ store }: { store: Store }): Promise<PollState | null>
 const STATE_KEY = 'backblaze_new_file_state';
 const LEGACY_KEY = 'lastItem';
 const MAX_PAGES = 50;
+const OVERLAP_MS = 24 * 60 * 60 * 1000;
+const MAX_SEEN = 20000;
+const KEY_HASH_LENGTH = 11;
 
-export const newFileTriggerInternals = { selectNewObjects, normalizePrefix, seedFromLegacy };
+export const newFileTriggerInternals = { selectNewObjects, MAX_SEEN, LEGACY_KEY };
 
 type PollState = {
-  lastModifiedMs: number;
-  seenKeys: string[];
+  cutoffMs: number;
+  seen: string[];
 };
 
 type NewFileItem = {

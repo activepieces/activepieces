@@ -63,8 +63,8 @@ function isTextContentType(contentType: string | undefined): boolean {
   if (!contentType) {
     return false;
   }
-  const type = contentType.toLowerCase();
-  return type.startsWith('text/') || TEXT_TYPE_MARKERS.some((marker) => type.includes(marker));
+  const type = contentType.split(';')[0].trim().toLowerCase();
+  return type.startsWith('text/') || TEXT_TYPES.has(type) || TEXT_TYPE_SUFFIXES.some((suffix) => type.endsWith(suffix));
 }
 
 function toIso(date: Date | undefined): string | null {
@@ -80,6 +80,23 @@ function isMissing(error: unknown): boolean {
   return name === 'NoSuchKey' || (name === 'NotFound' && status === 404);
 }
 
-const TEXT_TYPE_MARKERS = ['json', 'xml', 'csv', 'yaml', 'javascript', 'markdown', 'ndjson'];
+const TEXT_TYPE_SUFFIXES = ['+json', '+xml', '+yaml'];
+const TEXT_TYPES = new Set([
+  'application/json',
+  'application/ndjson',
+  'application/x-ndjson',
+  'application/jsonl',
+  'application/jsonlines',
+  'application/x-jsonlines',
+  'application/x-json',
+  'application/x-csv',
+  'application/xml',
+  'application/csv',
+  'application/yaml',
+  'application/x-yaml',
+  'application/javascript',
+  'application/x-javascript',
+  'application/markdown',
+]);
 
 export const backblazeAiCommon = { call, toActionError, isTextContentType, toIso, copySource, isMissing };
