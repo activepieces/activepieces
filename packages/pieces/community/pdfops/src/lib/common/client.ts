@@ -6,7 +6,7 @@ export const CLIENT_TAG = 'activepieces';
 // The API refuses a multipart request over 4.5 MB (the hosting platform limit).
 const MAX_UPLOAD_BYTES = 4_500_000;
 // One uploaded file may be at most 4 MB.
-const MAX_FILE_BYTES = 4 * 1024 * 1024;
+export const MAX_FILE_BYTES = 4 * 1024 * 1024;
 const TIMEOUT_MS = 120_000;
 
 const HINTS: Record<number, string> = {
@@ -38,12 +38,15 @@ export function describeError(error: unknown): PdfopsError {
 	const code = typeof body['error'] === 'string' ? body['error'] : undefined;
 	const details = typeof body['details'] === 'string' ? body['details'] : undefined;
 	const text = details ?? code ?? 'the request failed';
-	const parts = [`PDFops error (HTTP ${status}${code === undefined ? '' : `, ${code}`}): ${text}`];
-	const hint = HINTS[status];
-	if (hint !== undefined) {
+	// A link PDFops could not download answers 502, but the fix is in the step input, so report it as a rejected request.
+	const linkFailed = code === 'source_fetch_failed';
+	const prefix = linkFailed ? 'PDFops error (source_fetch_failed)' : `PDFops error (HTTP ${status}${code === undefined ? '' : `, ${code}`})`;
+	const parts = [`${prefix}: ${text}`];
+	const hint = code === 'no_text_layer' ? 'In a flow, read a scanned page with Extract Text and OCR turned on.' : HINTS[status];
+	if (hint !== undefined && !(status === 401 && text.includes('pdfops.dev/pricing'))) {
 		parts.push(hint);
 	}
-	return new PdfopsError(parts.map((part) => (/[.!?"]$/.test(part.trim()) ? part.trim() : `${part.trim()}.`)).join(' '), status);
+	return new PdfopsError(parts.map((part) => (/[.!?"]$/.test(part.trim()) ? part.trim() : `${part.trim()}.`)).join(' '), linkFailed ? 400 : status);
 }
 
 export async function request({

@@ -1,6 +1,7 @@
 import { HttpMethod } from '@activepieces/pieces-common';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { pdfopsAuth } from '../auth';
+import { fileOutputSchema } from '../common/output-schemas';
 import { assertHttpsUrl, assertUploadSize, isFileLike, pdfBlob, readRecord, request } from '../common/client';
 import { writeFileResult } from '../common/output';
 
@@ -16,6 +17,7 @@ export const mergePdfs = createAction({
 			'Merges 2 to 20 PDFs, given as files and/or public HTTPS links, into one PDF in the order listed (files first, then links). Use to combine documents; form fields are not kept. Each call uses PDFops quota and writes a new file.',
 		idempotent: false,
 	},
+	outputSchema: fileOutputSchema,
 	props: {
 		files: Property.Array({
 			displayName: 'PDF Files',

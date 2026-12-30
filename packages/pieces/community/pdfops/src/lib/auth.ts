@@ -5,7 +5,7 @@ import { PdfopsError, request } from './common/client';
 export const pdfopsAuth = PieceAuth.SecretText({
 	displayName: 'API Key',
 	description: `To get your PDFops API key:
-1. Open [pdfops.dev/pricing](https://pdfops.dev/pricing) and create a free key, or use a paid plan's key.
+1. Open [pdfops.dev/pricing](https://pdfops.dev/pricing?utm_source=activepieces&utm_medium=integration&utm_campaign=credential) and create a free key, or use a paid plan's key.
 2. Copy the key and paste it here.`,
 	required: true,
 	validate: async ({ auth }) => {

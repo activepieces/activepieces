@@ -1,6 +1,7 @@
 import { HttpMethod } from '@activepieces/pieces-common';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { pdfopsAuth } from '../auth';
+import { splitOutputSchema } from '../common/output-schemas';
 import { readRecord, requestJson } from '../common/client';
 import { writeFileResult } from '../common/output';
 import { addPdfSource, pdfSourceProps } from '../common/props';
@@ -17,6 +18,7 @@ export const splitPdf = createAction({
 			'Splits a PDF into up to 100 parts, either by page ranges (one part per comma group) or every N pages, and returns each part as a file. Fill exactly one of Ranges or Every. The combined parts must fit in about 3 MB; for one output PDF use Extract Pages. Each call uses PDFops quota and writes a new file.',
 		idempotent: false,
 	},
+	outputSchema: splitOutputSchema,
 	props: {
 		...pdfSourceProps,
 		ranges: Property.ShortText({

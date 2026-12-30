@@ -4,11 +4,15 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockActionContext } from '../../../framework/src/lib/test';
+import { createInvoice } from '../src/lib/actions/create-invoice';
 import { extractPages } from '../src/lib/actions/extract-pages';
 import { extractText } from '../src/lib/actions/extract-text';
 import { fillPdfForm } from '../src/lib/actions/fill-pdf-form';
+import { getFormFields } from '../src/lib/actions/get-form-fields';
 import { htmlToPdf } from '../src/lib/actions/html-to-pdf';
 import { mergePdfs } from '../src/lib/actions/merge-pdfs';
+import { officeToPdf } from '../src/lib/actions/office-to-pdf';
+import { parseInvoice } from '../src/lib/actions/parse-invoice';
 import { splitPdf } from '../src/lib/actions/split-pdf';
 import { pdfopsAuth } from '../src/lib/auth';
 
@@ -232,6 +236,80 @@ describe('Split PDF', () => {
 		expect((sent().body as FormData).get('every')).toBe('2');
 		await expect(run({ action: splitPdf, propsValue: { file: pdfFile() } }).result).rejects.toThrow('exactly one');
 		await expect(run({ action: splitPdf, propsValue: { file: pdfFile(), ranges: '1', every: 2 } }).result).rejects.toThrow('exactly one');
+	});
+});
+
+describe('Get PDF Form Fields', () => {
+	it('posts the PDF to inspect and returns the field list', async () => {
+		const body = { count: 1, fields: [{ name: 'Name', type: 'text' }], fillTemplate: { Name: '' } };
+		send.mockResolvedValueOnce(reply(body, 'application/json'));
+		await expect(run({ action: getFormFields, propsValue: { file: pdfFile() } }).result).resolves.toEqual(body);
+		expect(sent()).toMatchObject({ method: HttpMethod.POST, url: 'https://pdfops.dev/api/inspect' });
+		expect(((sent().body as FormData).get('pdf') as File).name).toBe('form.pdf');
+	});
+});
+
+describe('Parse Invoice PDF', () => {
+	it('posts a link to parse-invoice and returns the JSON', async () => {
+		const body = { invoice_number: 'INV-1', grand_total: 10 };
+		send.mockResolvedValueOnce(reply(body, 'application/json'));
+		await expect(run({ action: parseInvoice, propsValue: { pdfUrl: 'https://example.com/i.pdf' } }).result).resolves.toEqual(body);
+		expect(sent().url).toBe('https://pdfops.dev/api/parse-invoice');
+		expect((sent().body as FormData).get('pdf_url')).toBe('https://example.com/i.pdf');
+	});
+});
+
+describe('Create Invoice PDF', () => {
+	const items = [{ description: 'Design', quantity: 2, unit_price: 450 }];
+
+	it('sends only the filled fields and names the file after the invoice number', async () => {
+		send.mockResolvedValueOnce(reply(PDF));
+		const { result } = run({ action: createInvoice, propsValue: { from: 'A', to: 'B', items, invoiceNumber: 'INV-7', taxRate: 0, date: '', currency: undefined } });
+		await expect(result).resolves.toMatchObject({ file_name: 'INV-7.pdf' });
+		expect(sent().url).toBe('https://pdfops.dev/api/invoice');
+		expect(sent().headers['Content-Type']).toBe('application/json');
+		expect(sent().body).toEqual({ from: 'A', to: 'B', items, invoice_number: 'INV-7', tax_rate: 0 });
+	});
+
+	it('names the file invoice.pdf without a number', async () => {
+		send.mockResolvedValueOnce(reply(PDF));
+		await expect(run({ action: createInvoice, propsValue: { from: 'A', to: 'B', items } }).result).resolves.toMatchObject({ file_name: 'invoice.pdf' });
+	});
+});
+
+describe('Convert Word to PDF', () => {
+	it('uploads the file under the file field and writes a PDF with the same stem', async () => {
+		send.mockResolvedValueOnce(reply(PDF));
+		const { result } = run({ action: officeToPdf, propsValue: { file: { filename: 'report.docx', data: PDF } } });
+		await expect(result).resolves.toMatchObject({ file_name: 'report.pdf' });
+		expect(sent().url).toBe('https://pdfops.dev/api/office-to-pdf');
+		expect(((sent().body as FormData).get('file') as File).name).toBe('report.docx');
+	});
+
+	it('refuses a file over 4 MB without suggesting a URL input it does not have', async () => {
+		const big = { filename: 'big.docx', data: Buffer.alloc(4 * 1024 * 1024 + 1) };
+		await expect(run({ action: officeToPdf, propsValue: { file: big } }).result).rejects.toThrow(/^big\.docx is over the 4 MB limit for conversion\.$/);
+		expect(send).not.toHaveBeenCalled();
+	});
+});
+
+describe('error wording', () => {
+	it('reports a link that could not be downloaded as a rejected request, not an outage', async () => {
+		send.mockRejectedValueOnce(failure(502, { error: 'source_fetch_failed', details: 'Fetching example.com failed: HTTP 404.' }));
+		const { result } = run({ action: extractPages, propsValue: { pdfUrl: 'https://example.com/a.pdf', pages: '1' } });
+		await expect(result).rejects.toMatchObject({ status: 400, message: 'PDFops error (source_fetch_failed): Fetching example.com failed: HTTP 404.' });
+	});
+
+	it('points a scanned invoice at Extract Text with OCR', async () => {
+		send.mockRejectedValueOnce(failure(422, { error: 'no_text_layer', details: 'page 1 has no text layer (a scan).' }));
+		const { result } = run({ action: parseInvoice, propsValue: { file: pdfFile() } });
+		await expect(result).rejects.toThrow('Extract Text and OCR turned on.');
+	});
+
+	it('does not repeat the key hint when the API message already links to it', async () => {
+		send.mockRejectedValueOnce(failure(401, { error: 'invalid_api_key', details: 'Get a fresh one at https://pdfops.dev/pricing' }));
+		const { result } = run({ action: extractPages, propsValue: { file: pdfFile(), pages: '1' } });
+		await expect(result).rejects.toMatchObject({ message: 'PDFops error (HTTP 401, invalid_api_key): Get a fresh one at https://pdfops.dev/pricing.' });
 	});
 });
 

@@ -1,6 +1,7 @@
 import { HttpMethod } from '@activepieces/pieces-common';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { pdfopsAuth } from '../auth';
+import { fileOutputSchema } from '../common/output-schemas';
 import { request } from '../common/client';
 import { writeFileResult } from '../common/output';
 import { addPdfSource, pdfSourceProps } from '../common/props';
@@ -17,6 +18,7 @@ export const extractPages = createAction({
 			'Creates one new PDF from the listed pages of a PDF, in the listed order; repeating a page duplicates it, so it also reorders. Use Split PDF instead to get several parts. Each call uses PDFops quota and writes a new file.',
 		idempotent: false,
 	},
+	outputSchema: fileOutputSchema,
 	props: {
 		...pdfSourceProps,
 		pages: Property.ShortText({

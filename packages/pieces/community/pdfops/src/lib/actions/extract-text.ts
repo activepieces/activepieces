@@ -1,6 +1,7 @@
 import { HttpMethod } from '@activepieces/pieces-common';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { pdfopsAuth } from '../auth';
+import { textOutputSchema } from '../common/output-schemas';
 import { requestJson } from '../common/client';
 import { addPdfSource, pdfSourceProps } from '../common/props';
 
@@ -8,7 +9,7 @@ export const extractText = createAction({
 	auth: pdfopsAuth,
 	name: 'extract_text',
 	displayName: 'Extract Text',
-	description: 'Read the text, lines and tables of a PDF as JSON, with optional OCR for scanned pages.',
+	description: 'Extract text from PDF pages, with lines and tables as JSON and optional OCR for scanned pages.',
 	audience: 'both',
 	classification: 'READ',
 	aiMetadata: {
@@ -16,6 +17,7 @@ export const extractText = createAction({
 			'Returns per-page text in reading order, positioned lines and detected tables from a PDF as JSON, up to 200 pages per call. Turn on OCR to read scanned pages (English only, about 12 pages per call; continue with the returned nextPage). Each call uses PDFops quota.',
 		idempotent: true,
 	},
+	outputSchema: textOutputSchema,
 	props: {
 		...pdfSourceProps,
 		pages: Property.ShortText({

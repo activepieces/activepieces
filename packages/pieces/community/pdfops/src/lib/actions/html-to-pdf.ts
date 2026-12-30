@@ -1,6 +1,7 @@
 import { HttpMethod } from '@activepieces/pieces-common';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { pdfopsAuth } from '../auth';
+import { fileOutputSchema } from '../common/output-schemas';
 import { request } from '../common/client';
 import { writeFileResult } from '../common/output';
 import { stemOf } from '../common/props';
@@ -17,6 +18,7 @@ export const htmlToPdf = createAction({
 			'Renders an HTML string (up to 1 MB, JavaScript off, no URL input) to a PDF of up to 50 pages and returns it as a file. Use to turn generated markup such as invoices or reports into a PDF. Counts as 5 calls against PDFops quota and writes a new file.',
 		idempotent: false,
 	},
+	outputSchema: fileOutputSchema,
 	props: {
 		html: Property.LongText({
 			displayName: 'HTML',
