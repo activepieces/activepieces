@@ -1,26 +1,13 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { proxyConfig } from '../src/lib/config'
-
-const dir = mkdtempSync(join(tmpdir(), 'credential-proxy-config-'))
-const certFile = join(dir, 'ca.pem')
-const keyFile = join(dir, 'ca.key')
-writeFileSync(certFile, 'cert-pem')
-writeFileSync(keyFile, 'key-pem')
 
 const required = {
     AP_CREDENTIAL_PROXY_SECRET: 'shared',
     AP_FRONTEND_URL: 'https://ap.example.test/',
-    AP_CREDENTIAL_PROXY_CA_CERT_FILE: certFile,
-    AP_CREDENTIAL_PROXY_CA_KEY_FILE: keyFile,
 }
 
-afterAll(() => rmSync(dir, { recursive: true, force: true }))
-
 describe('proxyConfig', () => {
-    it('needs only the secret, the app url and the CA files', () => {
+    it('needs only the secret and the app url', () => {
         expect(proxyConfig.load(required)).toEqual({
             secret: 'shared',
             apiUrl: 'https://ap.example.test/api',
@@ -28,7 +15,6 @@ describe('proxyConfig', () => {
             mitmPorts: new Set([443]),
             passthroughHosts: [],
             upstreamTlsInsecure: false,
-            operatorCa: { certPem: 'cert-pem', keyPem: 'key-pem' },
             blockPrivateNetworks: false,
             ssrfAllowList: [],
         })
@@ -54,8 +40,6 @@ describe('proxyConfig', () => {
     it.each([
         ['an empty secret', { AP_CREDENTIAL_PROXY_SECRET: ' ' }, 'AP_CREDENTIAL_PROXY_SECRET'],
         ['an invalid port', { AP_CREDENTIAL_PROXY_PORT: 'abc' }, 'AP_CREDENTIAL_PROXY_PORT'],
-        ['a missing CA certificate', { AP_CREDENTIAL_PROXY_CA_CERT_FILE: '' }, 'AP_CREDENTIAL_PROXY_CA_CERT_FILE'],
-        ['a missing CA key', { AP_CREDENTIAL_PROXY_CA_KEY_FILE: '' }, 'AP_CREDENTIAL_PROXY_CA_KEY_FILE'],
     ])('refuses %s', (_name, env, message) => {
         expect(() => proxyConfig.load({ ...required, ...env })).toThrow(message)
     })
