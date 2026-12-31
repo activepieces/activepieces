@@ -14,7 +14,7 @@ vi.mock('@activepieces/pieces-common', async (importOriginal) => {
   };
 });
 
-vi.mock('../src/index', () => ({ stripeAuth: { type: 'SECRET_TEXT' } }));
+vi.mock('../src/lib/auth', () => ({ stripeAuth: { type: 'SECRET_TEXT' } }));
 
 import { HttpMethod } from '@activepieces/pieces-common';
 import {
@@ -25,13 +25,13 @@ import {
   InputPropertyMap,
   PropertyType,
 } from '@activepieces/pieces-framework';
-import { stripeUpdateProduct } from '../src/lib/actions/update-product';
-import { stripeUpdatePrice } from '../src/lib/actions/update-price';
-import { stripeUpdateSubscription } from '../src/lib/actions/update-subscription';
-import { stripeFinalizeInvoice } from '../src/lib/actions/finalize-invoice';
-import { stripeCreateProductAi } from '../src/lib/actions/create-product-ai';
-import { stripeCreatePromotionCode } from '../src/lib/actions/create-promotion-code';
-import { stripeCapturePaymentIntent } from '../src/lib/actions/capture-payment-intent';
+import { stripeUpdateProduct } from '../src/lib/actions/ai/products/update-product';
+import { stripeUpdatePrice } from '../src/lib/actions/ai/prices/update-price';
+import { stripeUpdateSubscription } from '../src/lib/actions/ai/subscriptions/update-subscription';
+import { stripeFinalizeInvoice } from '../src/lib/actions/ai/invoices/finalize-invoice';
+import { stripeCreateProductAi } from '../src/lib/actions/ai/products/create-product';
+import { stripeCreatePromotionCode } from '../src/lib/actions/ai/promotion-codes/create-promotion-code';
+import { stripeCapturePaymentIntent } from '../src/lib/actions/ai/payment-intents/capture-payment-intent';
 
 const auth: { type: AppConnectionType.SECRET_TEXT; secret_text: string } = {
   type: AppConnectionType.SECRET_TEXT,
@@ -454,14 +454,18 @@ describe('mapped text', () => {
         action: stripeUpdateProduct,
         propsValue: { product_id: 'prod_1', active: 'archive' },
       })
-    ).rejects.toThrow('Active must be Yes, No or Leave unchanged, got "archive".');
+    ).rejects.toThrow(
+      'Active must be Yes, No or Leave unchanged, got "archive".'
+    );
 
     await expect(
       runAction({
         action: stripeFinalizeInvoice,
         propsValue: { invoice_id: 'in_1', auto_advance: 1 },
       })
-    ).rejects.toThrow('Auto Advance must be Yes, No or Leave unchanged, got 1.');
+    ).rejects.toThrow(
+      'Auto Advance must be Yes, No or Leave unchanged, got 1.'
+    );
 
     expect(sendRequest).not.toHaveBeenCalled();
   });

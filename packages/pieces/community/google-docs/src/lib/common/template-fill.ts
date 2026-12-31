@@ -7,6 +7,7 @@ export const templateFill = {
   plan,
   summarize,
   imageLabel,
+  listTabs,
 };
 
 function resolveFormat(value: unknown): PlaceholderFormat {

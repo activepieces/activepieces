@@ -14,7 +14,7 @@ export const insertTextAction = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Inserts text into a Google Docs document. If "index" is omitted the text is appended to the end of the document body; if "index" is provided the text is inserted at that character index — obtain a valid index from Get Document End Index first (indices cannot be guessed, must fall inside an existing paragraph, and must be below the body end index). Not idempotent: each call inserts the text again.',
+      'Inserts text into a Google Docs document. Writes into the document body, or into a header, footer or footnote when "segmentId" is set to the ID returned by Create Header, Create Footer or Create Footnote. If "index" is omitted the text is appended to the end of that segment; if "index" is provided the text is inserted at that character index — obtain a valid index from Get Document End Index first (indices cannot be guessed, must fall inside an existing paragraph, and must be below the body end index). Not idempotent: each call inserts the text again.',
     idempotent: false,
   },
   outputSchema: insertTextActionOutputSchema,
@@ -29,6 +29,12 @@ export const insertTextAction = createAction({
       description: 'The text to insert.',
       required: true,
     }),
+    segmentId: Property.ShortText({
+      displayName: 'Segment ID',
+      description:
+        'The ID of a header, footer or footnote to write into, as returned by Create Header, Create Footer or Create Footnote. Leave empty to write into the document body.',
+      required: false,
+    }),
     index: Property.Number({
       displayName: 'Index',
       description:
@@ -38,12 +44,13 @@ export const insertTextAction = createAction({
   },
   async run(context) {
     const { documentId, text, index } = context.propsValue;
+    const segmentId = context.propsValue.segmentId || undefined;
     const { docs } = await googleDocsClient.create({ auth: context.auth });
 
     const request: docs_v1.Schema$Request =
       index === undefined || index === null
-        ? { insertText: { text, endOfSegmentLocation: {} } }
-        : { insertText: { text, location: { index } } };
+        ? { insertText: { text, endOfSegmentLocation: { segmentId } } }
+        : { insertText: { text, location: { index, segmentId } } };
 
     try {
       await docs.documents.batchUpdate({

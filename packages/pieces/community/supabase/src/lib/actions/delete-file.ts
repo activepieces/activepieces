@@ -1,6 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { createClient } from '@supabase/supabase-js';
 import { supabaseAuth } from '../auth';
+import { supabaseClient } from '../common/client';
 import { deleteFileActionOutputSchema } from '../output-schemas';
 
 export const deleteFile = createAction({
@@ -31,7 +31,7 @@ export const deleteFile = createAction({
     async run(context) {
         const { bucket, paths } = context.propsValue;
         const { url, apiKey } = context.auth.props;
-        const supabase = createClient(url, apiKey);
+        const supabase = supabaseClient.create({ auth: { url, apiKey } });
 
         const { data, error } = await supabase.storage.from(bucket).remove(paths as string[]);
 
