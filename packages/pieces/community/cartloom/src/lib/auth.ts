@@ -7,17 +7,18 @@ import { getProducts } from './api';
 export type CartloomAuthType = { apiKey: string; domain: string };
 
 export const cartloomAuth = PieceAuth.CustomAuth({
-  description: 'Cartloom Authentication',
+  description:
+    'To get your API key:\n1. Log in to your Cartloom Seller Admin.\n2. Go to **Setup > Restful API**.\n3. Copy the API key and paste it below.',
   props: {
     domain: Property.ShortText({
       displayName: 'Cartloom Domain',
-      description:
-        'Your cartloom domain will be the subdomain part of your Cartloom URL. Example: https://<strong>mycompany</strong>.cartloom.com',
+      description: 'For https://mycompany.cartloom.com, enter mycompany.',
+      placeholder: 'mycompany',
       required: true,
     }),
     apiKey: PieceAuth.SecretText({
       displayName: 'API Key',
-      description: 'The API key for your Cartloom account',
+      description: 'From Setup > Restful API in your Cartloom Seller Admin.',
       required: true
     }),
   },

@@ -13,7 +13,7 @@ export const getDiscountAction = createAction({
   props: {
     discountId: Property.ShortText({
       displayName: 'Discount ID',
-      description: 'Enter the ID of the discount you want to retrieve',
+      description: 'Copy it from the output of a Get All Discounts step.',
       required: true,
     }),
   },

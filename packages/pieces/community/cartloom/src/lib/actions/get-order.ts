@@ -13,7 +13,7 @@ export const getOrderAction = createAction({
   props: {
     invoice: Property.ShortText({
       displayName: 'Invoice ID',
-      description: 'The invoice ID for the order you want to retrieve',
+      description: 'Copy it from Cartloom or from a Get Orders by Date step.',
       required: true,
     }),
   },

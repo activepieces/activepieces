@@ -1,7 +1,7 @@
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { createPiece } from '@activepieces/pieces-framework';
 import { PieceCategory } from '@activepieces/pieces-framework';
 import { createDiscountAction } from './lib/actions/create-discount';
+import { cartloomCustomApiCall } from './lib/actions/custom-api-call';
 import { getDiscountAction } from './lib/actions/get-discount';
 import { getAllDiscountsAction } from './lib/actions/get-discounts';
 import { getOrderAction } from './lib/actions/get-order';
@@ -14,10 +14,10 @@ export const cartloom = createPiece({
   displayName: 'Cartloom',
   description: 'Sell products beautifully',
   auth: cartloomAuth,
-  minimumSupportedRelease: '0.30.0',
+  minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/cartloom.png',
   categories: [PieceCategory.COMMERCE],
-  authors: ["joeworkman","kishanprmr","MoShizzle","abuaboud"],
+  authors: ["joeworkman","kishanprmr","MoShizzle","abuaboud","Talaljaber"],
   actions: [
     getProductsAction,
     getOrderAction,
@@ -26,14 +26,7 @@ export const cartloom = createPiece({
     getAllDiscountsAction,
     getOrderDateAction,
     getOrderEmailAction,
-    createCustomApiCallAction({
-      baseUrl: (auth) =>
-        `https://${auth?.props.domain}.cartloom.com/api`, // Replace with the actual base URL
-      auth: cartloomAuth,
-      authMapping: async (auth) => ({
-        'X-API-KEY': auth.props.apiKey,
-      }),
-    }),
+    cartloomCustomApiCall,
   ],
   triggers: [],
 });
