@@ -10,14 +10,14 @@ function parseOrderItems(json: unknown): { product_key: string; quantity: number
   try {
     parsed = text === '' ? null : JSON.parse(text);
   } catch {
-    throw new Error('Order Items JSON is not valid JSON. Example: [{"quantity":1,"product_key":"my-product","discount":"0"}]');
+    throw new Error('Products is not valid JSON. Example: [{"quantity":1,"product_key":"my-product","discount":"0"}]');
   }
   const list = Array.isArray(json) ? json : parsed;
   if (!Array.isArray(list) || list.length === 0) {
-    throw new Error('Order Items JSON must be a non-empty array of items.');
+    throw new Error('Products must be a non-empty array of items.');
   }
   if (list.length > MAX_ITEMS) {
-    throw new Error(`Order Items JSON can hold at most ${MAX_ITEMS} items.`);
+    throw new Error(`Products can hold at most ${MAX_ITEMS} items.`);
   }
   return list.map((item, index) => {
     const row = `Order item ${index + 1}`;
@@ -65,33 +65,36 @@ function legacyProps() {
   return {
     client_id: invoiceNinjaProps.clientDropdown({ required: true }),
     purchase_order_no: Property.ShortText({
-      displayName: 'Purchase Order Number',
-      description: 'Descriptive text or number (optional).',
+      displayName: 'PO Number',
+      placeholder: 'PO-2026-001',
       required: false,
+      width: 'half',
     }),
     discount: Property.Number({
-      displayName: 'Invoice Discount',
-      description: 'Discount for the whole invoice. 0 = none.',
+      displayName: 'Discount',
+      description: 'Whole-invoice discount. 0 for none.',
       defaultValue: 0,
       required: true,
     }),
     discount_type: Property.StaticDropdown({
-      displayName: 'Type of discount',
-      description: 'Amount or percentage. Applies to line items and invoice.',
+      displayName: 'Discount Type',
+      description: 'Applies to the invoice and its items.',
       defaultValue: true,
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { label: 'Amount', value: true },
-          { label: 'Percentage', value: false },
+          { label: 'Amount', value: true, description: 'A fixed amount off' },
+          { label: 'Percentage', value: false, description: 'A percentage off' },
         ],
       },
     }),
-    public_notes: Property.LongText({ displayName: 'Public notes', description: 'Visible in the client portal (optional).', required: false }),
-    private_notes: Property.LongText({ displayName: 'Private notes', description: 'Not visible to the client (optional).', required: false }),
+    public_notes: Property.LongText({ displayName: 'Public Notes', description: 'Shown to the client on the invoice.', required: false }),
+    private_notes: Property.LongText({ displayName: 'Private Notes', description: 'Only your team sees these notes.', required: false }),
     order_items_json: Property.LongText({
-      displayName: 'Order Items JSON',
-      description: 'Each item references an existing product key; price, description and tax come from the product. e.g. [{ "quantity":1,"product_key":"product key", "discount": "0" }]',
+      displayName: 'Products',
+      description: 'JSON list of product keys; price and tax come from each product.',
+      placeholder: '[{"product_key": "design", "quantity": 1, "discount": 0}]',
       required: true,
     }),
   };

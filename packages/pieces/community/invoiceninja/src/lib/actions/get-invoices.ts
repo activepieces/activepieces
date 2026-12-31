@@ -17,22 +17,23 @@ export const getInvoices = createAction({
   props: {
     invoiceStatus: Property.StaticDropdown({
       displayName: 'Invoice Status',
-      description: 'Select the invoice status for filtering.',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { label: 'Unpaid Invoices', value: 'unpaid' },
-          { label: 'Paid Invoices', value: 'paid' },
-          { label: 'Overdue Invoices', value: 'overdue' },
-          { label: 'All Invoices', value: 'all' },
+          { label: 'Unpaid', value: 'unpaid', description: 'Not fully paid yet' },
+          { label: 'Paid', value: 'paid', description: 'Fully paid' },
+          { label: 'Overdue', value: 'overdue', description: 'Past the due date' },
+          { label: 'All', value: 'all', description: 'Every invoice' },
         ],
       },
     }),
     clientID: invoiceNinjaProps.clientDropdown({ required: false, displayName: 'Client' }),
     numberOfResults: Property.Number({
       displayName: 'Max Results',
-      description: `Maximum number of invoices to return (1-${MAX_RESULTS}). Default ${MAX_RESULTS}.`,
+      description: `Default and maximum ${MAX_RESULTS}.`,
       required: false,
+      advanced: true,
     }),
   },
   async run({ auth, propsValue }) {
