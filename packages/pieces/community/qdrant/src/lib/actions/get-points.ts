@@ -10,7 +10,7 @@ export const getPoints = createAction({
   name: 'get_points',
   classification: 'SEARCH',
   displayName: 'Get Points',
-  description: 'Get the points of a specific collection',
+  description: 'Get points by ID, or the first 10 that match a payload filter.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -27,14 +27,10 @@ export const getPoints = createAction({
     const collectionName = propsValue.collectionName;
 
     if (propsValue.getPointsBy === 'Ids') {
-      let ids = JSON.parse(propsValue.infosToGetPoint['ids']);
-      try {
-        ids = JSON.parse(ids);
-      } catch {
-        null;
-      }
       return await client.retrieve(collectionName, {
-        ids: ids instanceof Array ? ids : [ids],
+        ids: qdrantUtils.parsePointIds({
+          text: propsValue.infosToGetPoint['ids'],
+        }),
       });
     } else {
       return await client.scroll(collectionName, {

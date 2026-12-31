@@ -12,7 +12,7 @@ export const deletePoints = createAction({
   outputSchema: qdrantUpdateResultOutputSchema,
   classification: 'DESTRUCTIVE',
   displayName: 'Delete Points',
-  description: 'Delete points of a specific collection',
+  description: 'Delete points from a collection by ID or payload filter.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -29,12 +29,18 @@ export const deletePoints = createAction({
 
     const collectionName = propsValue.collectionName;
     if (propsValue.getPointsBy === 'Ids') {
-      const ids = JSON.parse(propsValue.infosToGetPoint['ids']);
       return await client.delete(collectionName, {
-        points: ids instanceof Array ? ids : [ids],
+        points: qdrantUtils.parsePointIds({
+          text: propsValue.infosToGetPoint['ids'],
+        }),
       });
     }
-    const filter = qdrantUtils.convertToFilter({
+    if (propsValue.getPointsBy !== 'Filtering') {
+      throw new Error(
+        `Select Points By must be Ids or Filtering, not "${propsValue.getPointsBy}". Nothing was deleted.`
+      );
+    }
+    const filter = qdrantUtils.convertToDeleteFilter({
       must: propsValue.infosToGetPoint['must'],
       must_not: propsValue.infosToGetPoint['must_not'],
     });
