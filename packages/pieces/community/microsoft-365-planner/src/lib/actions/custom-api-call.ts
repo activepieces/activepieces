@@ -1,218 +1,84 @@
-import { createCustomApiCallAction, httpClient, HttpMethod, toFailsafeOutput } from '@activepieces/pieces-common';
-import { createAction, OutputSchema } from '@activepieces/pieces-framework';
+import { createCustomApiCallAction, toFailsafeOutput } from '@activepieces/pieces-common';
+import { createAction } from '@activepieces/pieces-framework';
 import { microsoft365PlannerAuth } from '../auth';
 import { microsoft365PlannerClient } from '../common/client';
-
-const CONTENT_TYPE_EXTENSIONS: Record<string, string> = {
-  'application/json': 'json',
-  'application/pdf': 'pdf',
-  'application/xml': 'xml',
-  'text/xml': 'xml',
-  'application/zip': 'zip',
-  'application/gzip': 'gz',
-  'application/x-tar': 'tar',
-  'application/octet-stream': 'bin',
-  'application/msword': 'doc',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
-  'application/vnd.ms-excel': 'xls',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
-  'application/vnd.ms-powerpoint': 'ppt',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',
-  'application/rtf': 'rtf',
-  'application/javascript': 'js',
-  'application/x-www-form-urlencoded': 'bin',
-  'text/plain': 'txt',
-  'text/html': 'html',
-  'text/css': 'css',
-  'text/csv': 'csv',
-  'text/calendar': 'ics',
-  'text/markdown': 'md',
-  'image/png': 'png',
-  'image/jpeg': 'jpeg',
-  'image/jpg': 'jpg',
-  'image/gif': 'gif',
-  'image/webp': 'webp',
-  'image/svg+xml': 'svg',
-  'image/bmp': 'bmp',
-  'image/tiff': 'tiff',
-  'image/x-icon': 'ico',
-  'image/vnd.microsoft.icon': 'ico',
-  'image/heic': 'heic',
-  'audio/mpeg': 'mp3',
-  'audio/mp4': 'm4a',
-  'audio/wav': 'wav',
-  'audio/x-wav': 'wav',
-  'audio/ogg': 'ogg',
-  'audio/webm': 'weba',
-  'video/mp4': 'mp4',
-  'video/mpeg': 'mpeg',
-  'video/webm': 'webm',
-  'video/quicktime': 'mov',
-  'video/x-msvideo': 'avi',
-  'font/woff': 'woff',
-  'font/woff2': 'woff2',
-  'font/ttf': 'ttf',
-  'font/otf': 'otf',
-};
-
-const customApiCallOutputSchema: OutputSchema = {
-  fields: [
-    { key: 'status', label: 'Status Code', format: 'number' },
-    { key: 'body', label: 'Body' },
-  ],
-};
+import type { Microsoft365PlannerAuthValue } from '../common/types';
 
 const base = createCustomApiCallAction({
-  baseUrl: (auth) => (auth ? `${microsoft365PlannerClient.baseUrl({ auth })}/v1.0/` : ''),
   auth: microsoft365PlannerAuth,
+  baseUrl: (auth) => (auth ? `${microsoft365PlannerClient.baseUrl({ auth })}/v1.0/` : ''),
   authMapping: async (auth) => ({ Authorization: `Bearer ${auth.access_token}` }),
   props: {
     url: {
-      description: 'Full URL, or a path relative to Microsoft Graph /v1.0.',
+      description:
+        'Full URL, or a path relative to Microsoft Graph /v1.0. Other hosts are called without your Microsoft token.',
       placeholder: '/me/planner/tasks',
     },
   },
 });
 
+const baseWithoutToken = createCustomApiCallAction({
+  auth: microsoft365PlannerAuth,
+  baseUrl: (auth) => (auth ? `${microsoft365PlannerClient.baseUrl({ auth })}/v1.0/` : ''),
+});
+
 export const microsoft365PlannerCustomApiCall = createAction({
   auth: microsoft365PlannerAuth,
-  name: base.name,
+  name: 'custom_api_call',
   displayName: base.displayName,
-  description: 'Make a request to any Microsoft Graph endpoint. Your Microsoft sign-in is added for you.',
+  description: 'Call any Microsoft Graph endpoint that your connection has permission for.',
   audience: 'human',
   classification: 'WRITE',
-  outputSchema: customApiCallOutputSchema,
   aiMetadata: {
     description:
-      'Sends any request to Microsoft Graph for the connection cloud with the connection token, for Planner endpoints the other actions do not cover. Returns the status, headers and body. Can change data depending on the method.',
+      'Sends a raw request to Microsoft Graph for Planner endpoints the other actions do not cover, limited to the permissions of the connection. The token is sent only to the Microsoft Graph host of the connection cloud; a full URL on another host is called without it. Returns the status, headers and body. Can change data depending on the method.',
     idempotent: false,
   },
   props: base.props,
   propertyGroups: base.propertyGroups,
-  async run({ auth, propsValue, files }) {
-    const graphBase = new URL(microsoft365PlannerClient.baseUrl({ auth })).origin;
-    const responseType: 'arraybuffer' | 'json' = propsValue.response_is_binary ? 'arraybuffer' : 'json';
-    const request = {
-      method: methodOf({ value: propsValue.method }),
-      url: urlOf({ value: propsValue.url, graphBase }),
-      headers: {
-        ...stringRecord({ value: propsValue.headers }),
-        Authorization: `Bearer ${auth.access_token}`,
-      },
-      queryParams: stringRecord({ value: propsValue.queryParams }),
-      timeout: typeof propsValue.timeout === 'number' && propsValue.timeout > 0 ? propsValue.timeout * 1000 : 0,
-      followRedirects: propsValue.followRedirects !== false,
-      body: bodyOf({ body: propsValue.body, bodyType: propsValue.body_type }),
-      responseType,
-      redactBodyInErrors: true,
-    };
-    try {
-      const response = await httpClient.sendRequest(request);
-      const data: unknown = response.body;
-      if (propsValue.response_is_binary && (Buffer.isBuffer(data) || data instanceof ArrayBuffer)) {
-        const buffer = Buffer.isBuffer(data) ? data : Buffer.from(new Uint8Array(data));
-        const fileName = `output.${extensionOf({ headers: response.headers })}`;
-        return { status: response.status, headers: response.headers, body: await files.write({ fileName, data: buffer }) };
-      }
-      return { status: response.status, headers: response.headers, body: data };
-    } catch (error) {
-      if (propsValue.failsafe) {
-        return toFailsafeOutput({ error, requestBody: '[redacted]' });
+  errorHandlingOptions: base.errorHandlingOptions,
+  async run(context) {
+    const target = targetOf({ auth: context.auth, url: readUrl(context.propsValue) });
+    if (target === 'insecure-graph') {
+      const error = new Error(
+        `Use a path such as /me/planner/tasks, or a full URL under ${microsoft365PlannerClient.baseUrl({ auth: context.auth })}. Your Microsoft token is only sent over https.`
+      );
+      if (context.propsValue.failsafe) {
+        return toFailsafeOutput({ error, requestBody: undefined });
       }
       throw error;
     }
+    return target === 'graph' ? base.run(context) : baseWithoutToken.run(context);
   },
 });
 
-function methodOf({ value }: { value: unknown }): HttpMethod {
-  const method = Object.values(HttpMethod).find((option) => option === value);
-  if (!method) {
-    throw new Error('Method is required.');
+function readUrl(propsValue: unknown): string {
+  if (typeof propsValue !== 'object' || propsValue === null || !('url' in propsValue)) {
+    return '';
   }
-  return method;
+  const field = propsValue.url;
+  if (typeof field !== 'object' || field === null || !('url' in field)) {
+    return '';
+  }
+  return typeof field.url === 'string' ? field.url : '';
 }
 
-function urlOf({ value, graphBase }: { value: unknown; graphBase: string }): string {
-  const raw = typeof value === 'object' && value !== null ? Reflect.get(value, 'url') : undefined;
-  const text = typeof raw === 'string' ? raw.trim() : '';
-  if (text.length === 0) {
-    throw new Error('URL is required.');
+function targetOf({ auth, url }: { auth: Microsoft365PlannerAuthValue; url: string }): RequestTarget {
+  const isFullUrl = url.startsWith('http://') || url.startsWith('https://');
+  if (!isFullUrl) {
+    return 'graph';
   }
-  if (text.split(/[/?#]/).some((part) => part === '..' || part.toLowerCase() === '%2e%2e')) {
-    throw new Error('The URL must not contain ".." segments.');
+  if (!URL.canParse(url)) {
+    return 'other-host';
   }
-  if (/^[a-z][a-z0-9+.-]*:/i.test(text) || text.startsWith('//')) {
-    const parsed = new URL(text, graphBase);
-    if (parsed.origin !== graphBase || parsed.username || parsed.password) {
-      throw new Error(`The URL must be on ${graphBase}, so your Microsoft token is not sent anywhere else.`);
-    }
-    return parsed.toString();
+  const target = new URL(url);
+  const graphOrigins = microsoft365PlannerClient.origins({ auth });
+  if (graphOrigins.includes(target.origin)) {
+    return 'graph';
   }
-  return `${graphBase}/v1.0/${text.replace(/^\/+/, '')}`;
+  return graphOrigins.some((origin) => new URL(origin).hostname === target.hostname)
+    ? 'insecure-graph'
+    : 'other-host';
 }
 
-function extensionOf({ headers }: { headers: unknown }): string {
-  const raw = typeof headers === 'object' && headers !== null ? Reflect.get(headers, 'content-type') : undefined;
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  const contentType = typeof value === 'string' ? value.split(';')[0].trim().toLowerCase() : '';
-  return CONTENT_TYPE_EXTENSIONS[contentType] ?? 'bin';
-}
-
-function stringRecord({ value }: { value: unknown }): Record<string, string> {
-  if (typeof value !== 'object' || value === null) {
-    return {};
-  }
-  return Object.fromEntries(
-    Object.entries(value).flatMap(([key, entry]) =>
-      entry === undefined || entry === null ? [] : [[key, typeof entry === 'string' ? entry : JSON.stringify(entry)]]
-    )
-  );
-}
-
-function bodyOf({ body, bodyType }: { body: unknown; bodyType: unknown }): FormData | string | Record<string, unknown> | unknown[] | undefined {
-  if (!bodyType) {
-    return legacyBodyOf({ body });
-  }
-  if (bodyType === 'none' || typeof body !== 'object' || body === null) {
-    return undefined;
-  }
-  const data: unknown = Reflect.get(body, 'data');
-  if (bodyType === 'raw') {
-    return typeof data === 'string' ? data : undefined;
-  }
-  if (bodyType === 'json') {
-    if (Array.isArray(data)) {
-      return data;
-    }
-    return typeof data === 'object' && data !== null ? Object.fromEntries(Object.entries(data)) : undefined;
-  }
-  if (bodyType === 'form_data' && Array.isArray(data)) {
-    const form = new FormData();
-    for (const field of data) {
-      const name: unknown = Reflect.get(field, 'fieldName');
-      const text: unknown = Reflect.get(field, 'textFieldValue');
-      const file: unknown = Reflect.get(field, 'fileFieldValue');
-      if (typeof name !== 'string') {
-        continue;
-      }
-      if (Reflect.get(field, 'fieldType') === 'file' && typeof file === 'object' && file !== null) {
-        const fileData: unknown = Reflect.get(file, 'data');
-        const filename: unknown = Reflect.get(file, 'filename');
-        if (Buffer.isBuffer(fileData)) {
-          form.append(name, new Blob([new Uint8Array(fileData)]), typeof filename === 'string' ? filename : 'file');
-        }
-      } else if (typeof text === 'string') {
-        form.append(name, text);
-      }
-    }
-    return form;
-  }
-  return undefined;
-}
-
-function legacyBodyOf({ body }: { body: unknown }): string | Record<string, unknown> | unknown[] | undefined {
-  if (typeof body === 'string' || Array.isArray(body)) {
-    return body;
-  }
-  return typeof body === 'object' && body !== null ? Object.fromEntries(Object.entries(body)) : undefined;
-}
+type RequestTarget = 'graph' | 'insecure-graph' | 'other-host';

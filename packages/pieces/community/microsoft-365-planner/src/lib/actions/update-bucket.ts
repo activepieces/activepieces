@@ -30,7 +30,7 @@ export const updateBucketAction = createAction({
     }),
     orderHint: microsoft365PlannerProps.orderHint({
       required: false,
-      description: 'Planner order hint string. Leave empty to keep the current position.',
+      description: 'The Order Hint of the bucket before, a space, the Order Hint of the bucket after, then "!". Leave empty to keep the current position.',
     }),
   },
   propertyGroups: [

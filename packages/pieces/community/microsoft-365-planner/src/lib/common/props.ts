@@ -2,11 +2,12 @@ import { DropdownState, Property } from '@activepieces/pieces-framework';
 
 import { microsoft365PlannerAuth } from '../auth';
 import { microsoft365PlannerApi } from './api';
+import type { User } from './types';
 
 function groupId<R extends boolean>({
   required,
   displayName = 'Group',
-  description = 'A Microsoft 365 group you are a member of.',
+  description = 'The Microsoft 365 group that will own the plan. You must be a member of it.',
 }: PropParams<R>) {
   return Property.Dropdown({
     auth: microsoft365PlannerAuth,
@@ -20,16 +21,17 @@ function groupId<R extends boolean>({
           placeholder: 'Connect your account first',
         });
       }
-      const groups = await microsoft365PlannerApi.listAllUnifiedGroups({
-        auth,
-      });
+      const { items: groups, truncated } =
+        await microsoft365PlannerApi.listGroupOptions({ auth });
       return {
         options: groups.map((group) => ({
           label: group.displayName ?? '',
           value: group.id ?? '',
         })),
         disabled: false,
-        placeholder: 'Select a group',
+        placeholder: truncated
+          ? cappedPlaceholder({ count: groups.length, idName: 'a group ID' })
+          : 'Select a group',
       };
     },
   });
@@ -154,14 +156,17 @@ function assignments<R extends boolean>({
           placeholder: 'Connect your account first',
         });
       }
-      const users = await microsoft365PlannerApi.listAllUsers({ auth });
+      const { items: users, truncated } =
+        await microsoft365PlannerApi.listUserOptions({ auth });
       return {
         options: users.map((user) => ({
-          label: user.displayName || user.userPrincipalName || 'No Name',
+          label: userLabel({ user }),
           value: user.id || '',
         })),
         disabled: false,
-        placeholder: 'Select people',
+        placeholder: truncated
+          ? cappedPlaceholder({ count: users.length, idName: 'user IDs' })
+          : 'Select people',
       };
     },
   });
@@ -170,14 +175,33 @@ function assignments<R extends boolean>({
 function orderHint<R extends boolean>({
   required,
   displayName = 'Position Hint',
-  description = 'Planner order hint string. Leave empty to add it at the default spot.',
+  description = 'The Order Hint of the bucket before, a space, the Order Hint of the bucket after, then "!". Leave empty for the default position.',
 }: PropParams<R>) {
   return Property.ShortText({
     displayName,
     description,
+    placeholder: '5637 adhg!',
     required,
     advanced: true,
   });
+}
+
+function userLabel({ user }: { user: User }): string {
+  const email = user.mail || user.userPrincipalName;
+  if (!user.displayName) {
+    return email || 'No Name';
+  }
+  return email ? `${user.displayName} (${email})` : user.displayName;
+}
+
+function cappedPlaceholder({
+  count,
+  idName,
+}: {
+  count: number;
+  idName: string;
+}): string {
+  return `First ${count} shown. For others, map ${idName}.`;
 }
 
 function disabledOptions({
