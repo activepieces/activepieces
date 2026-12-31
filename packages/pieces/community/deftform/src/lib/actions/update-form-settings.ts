@@ -10,7 +10,7 @@ export const updateFormSettings = createAction({
     displayName: 'Update Form Settings',
     description: 'Updates any combination of form settings via a single call — from title and status to integrations, SEO, and security.',
     audience: 'both',
-    aiMetadata: { description: 'Update one form configuration in a single call, covering any subset of general info, after-submission behaviour, admin/respondent email, SEO, integration toggles (Slack, Discord, Google Sheets, HubSpot), security/CAPTCHA, layout, and submission numbering. Text, number and CAPTCHA fields left out keep their value, but every on/off setting left out is sent as off, so pass the current value of each one to keep. Requires the form id. Idempotent: re-sending the same values leaves the form in the same state.', idempotent: true },
+    aiMetadata: { description: 'Update one form configuration in a single call, covering any subset of general info, after-submission behaviour, admin/respondent email, SEO, integration toggles (Slack, Discord, Google Sheets, HubSpot), security/CAPTCHA, layout, and submission numbering. Text, number and CAPTCHA fields left out keep their value, but every on/off setting left out is sent as off. No step returns the current on/off values, so ask the user for the value of each one before calling this; do not guess. Requires the form id. Idempotent: re-sending the same values leaves the form in the same state.', idempotent: true },
     propertyGroups: [
         {
             key: 'form_to_update',
@@ -324,7 +324,7 @@ export const updateFormSettings = createAction({
         if (context.propsValue.slackEnabled !== undefined) body.slack_enabled = context.propsValue.slackEnabled;
         if (context.propsValue.googleSheetsEnabled !== undefined) body.google_sheets_enabled = context.propsValue.googleSheetsEnabled;
         if (context.propsValue.hubspotEnabled !== undefined) body.hubspot_enabled = context.propsValue.hubspotEnabled;
-        if (context.propsValue.captcha !== undefined) body.captcha = context.propsValue.captcha;
+        if (context.propsValue.captcha) body.captcha = context.propsValue.captcha;
         if (context.propsValue.captureLocation !== undefined) body.capture_location = context.propsValue.captureLocation;
         if (context.propsValue.showFormTitle !== undefined) body.show_formtitle = context.propsValue.showFormTitle;
         if (context.propsValue.showMultipageProgress !== undefined) body.show_multipage_progress = context.propsValue.showMultipageProgress;

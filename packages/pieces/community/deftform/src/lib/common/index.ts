@@ -9,6 +9,7 @@ import { Property } from '@activepieces/pieces-framework';
 import { deftformAuth } from '../auth';
 
 const BASE_URL = 'https://deftform.com/api/v1';
+const UUID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export async function deftformApiCall<T extends HttpMessageBody>({
     token,
@@ -41,6 +42,11 @@ export async function deftformApiCall<T extends HttpMessageBody>({
 
 export function getApiToken(context: { auth: { secret_text: string } }): string {
     return context.auth.secret_text;
+}
+
+export function getFieldUuid(field: Record<string, unknown>): unknown {
+    const { uuid, id } = field;
+    return uuid ?? (typeof id === 'string' && UUID_PATTERN.test(id) ? id : null);
 }
 
 export function flattenObject(

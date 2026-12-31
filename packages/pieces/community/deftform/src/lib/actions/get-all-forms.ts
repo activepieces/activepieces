@@ -1,7 +1,7 @@
 import { createAction } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { deftformAuth } from '../auth';
-import { deftformApiCall } from '../common';
+import { deftformApiCall, getFieldUuid } from '../common';
 
 export const getAllForms = createAction({
     auth: deftformAuth,
@@ -35,7 +35,7 @@ export const getAllForms = createAction({
                 fields_count: fieldsRaw.length,
                 fields: fieldsRaw.map((field) => ({
                     id: field['id'] ?? null,
-                    uuid: field['uuid'] ?? field['id'] ?? null,
+                    uuid: getFieldUuid(field),
                     label: field['label'] ?? field['name'] ?? null,
                     type: field['type'] ?? null,
                 })),

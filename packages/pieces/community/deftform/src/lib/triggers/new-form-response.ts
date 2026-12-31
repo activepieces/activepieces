@@ -26,6 +26,12 @@ export const newFormResponseTrigger = createTrigger({
         instructions: Property.MarkDown({ value: setupMarkdown }),
     },
     sampleData: {
+        id: '9f8e7d6c-5b4a-4938-8271-605f4e3d2c1b',
+        number: 42,
+        number_formatted: '42',
+        form_id: '1a2b3c4d-5e6f-4081-92a3-b4c5d6e7f809',
+        form_name: 'Contact form',
+        referrer: null,
         data: [
             [
                 { label: 'Full name', response: 'John Doe', uuid: '6403fc2b-6d52-4231-b63f-db6ea9f651dd', custom_key: 'full_name' },
