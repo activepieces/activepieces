@@ -27,7 +27,7 @@ export const extractStructuredDataAction = createAction({
 			description: 'The OpenAI model that reads the text.',
 			required: true,
 			refreshers: [],
-			defaultValue: 'gpt-3.5-turbo',
+			defaultValue: 'gpt-6-luna',
 			options: async ({ auth }) => {
 				if (!auth) {
 					return {
