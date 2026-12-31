@@ -14,7 +14,7 @@ export const deleteTableRowAction = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Permanently deletes a row from a table in a Google Docs document. The row to delete is addressed by the table\'s start index plus the row and column coordinates of any cell in that row. All three index values (tableStartIndex, rowIndex, columnIndex) must be obtained from Read Document (gdocs_get_document) — they cannot be guessed. Destructive and not idempotent: all content in the row is permanently removed.',
+      'Permanently deletes a row from a table in a Google Docs document. The row to delete is addressed by the table\'s start index plus the row and column coordinates of a cell in that row. A cell merged across several rows is refused, because Google would delete every row it spans: point at a cell in the row that is not merged, or unmerge first. All three index values (tableStartIndex, rowIndex, columnIndex) must be obtained from Read Document (gdocs_get_document) — they cannot be guessed. Destructive and not idempotent: all content in the row is permanently removed.',
     idempotent: false,
   },
   outputSchema: deleteTableRowActionOutputSchema,
@@ -44,6 +44,19 @@ export const deleteTableRowAction = createAction({
     const { documentId, tableStartIndex, rowIndex, columnIndex } = context.propsValue;
 
     const { docs } = await googleDocsClient.create({ auth: context.auth });
+
+    let mergedCell: { rowSpan: number; columnSpan: number } | null;
+    try {
+      const response = await docs.documents.get({ documentId });
+      mergedCell = googleDocsUtils.findMergedCell({ document: response.data, tableStartIndex, rowIndex, columnIndex });
+    } catch (error) {
+      throw new Error(googleDocsUtils.formatError({ error, action: 'read' }));
+    }
+    if (mergedCell && mergedCell.rowSpan > 1) {
+      throw new Error(
+        `The cell at row ${rowIndex}, column ${columnIndex} is part of a cell merged across ${mergedCell.rowSpan} rows, so Google would delete all ${mergedCell.rowSpan} rows. Point at a cell in this row that is not merged, or unmerge the cells first with Unmerge Table Cells.`
+      );
+    }
 
     const request: docs_v1.Schema$Request = {
       deleteTableRow: {

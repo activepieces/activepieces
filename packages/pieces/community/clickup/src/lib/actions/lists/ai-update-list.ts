@@ -29,7 +29,7 @@ export const clickupUpdateList = createAction({
       required: false,
     }),
     content: Property.LongText({
-      description: 'The new description/content for the list',
+      description: 'The new description/content for the list. Send a single space to clear it.',
       displayName: 'Content',
       required: false,
     }),

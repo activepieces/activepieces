@@ -196,7 +196,7 @@ auth: linearAuth,
   team_ids: (required = false) =>
     Property.MultiSelectDropdown({
       auth: linearAuth,
-      description: 'Fire only for these teams. Empty: every public team.',
+      description: 'Fire only for these teams, public or private. Empty: every public team.',
       displayName: 'Teams',
       required,
       refreshers: ['auth'],
