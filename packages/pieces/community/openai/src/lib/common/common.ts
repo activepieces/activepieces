@@ -226,10 +226,11 @@ export function isReplacementModel(model: string): boolean {
 }
 
 export function functionToolParams(model: string): FunctionToolParams {
-  if (resolveModelId(model).startsWith('gpt-6')) {
-    return { reasoning_effort: 'none' };
-  }
-  return {};
+  const resolved = resolveModelId(model);
+  const acceptsNoReasoning = NO_REASONING_MODELS.some(
+    (id) => resolved === id || resolved.startsWith(`${id}-`)
+  );
+  return acceptsNoReasoning ? { reasoning_effort: 'none' } : {};
 }
 
 export function samplingParams({
@@ -329,9 +330,13 @@ const RETIRED_MODEL_REPLACEMENTS: Record<string, string> = {
   'gpt-audio-2025-08-28': 'gpt-audio-1.5',
   'gpt-audio-mini': 'gpt-audio-1.5',
   'gpt-audio-mini-2025-12-15': 'gpt-audio-1.5',
+  'chatgpt-4o-latest': 'gpt-6-luna',
+  'gpt-5.2-chat-latest': 'gpt-6-luna',
 };
 
 const NO_FUNCTION_TOOL_MODELS = ['gpt-6.1-sol'];
+
+const NO_REASONING_MODELS = ['gpt-6-luna', 'gpt-6-sol', 'gpt-6.1-terra'];
 
 export type SamplingParams = {
   temperature?: number;

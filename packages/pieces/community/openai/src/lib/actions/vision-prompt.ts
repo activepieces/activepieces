@@ -5,6 +5,7 @@ import {
 import OpenAI from 'openai';
 import mime from 'mime-types';
 import { openaiAuth } from '../auth';
+import { functionToolParams } from '../common/common';
 import * as z from 'zod/mini'
 import { propsValidation } from '@activepieces/pieces-common';
 
@@ -156,6 +157,7 @@ export const visionPrompt = createAction({
           ],
         },
       ],
+      ...functionToolParams('gpt-6-luna'),
       max_completion_tokens: maxTokens,
     });
 

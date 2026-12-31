@@ -98,7 +98,7 @@ export const textToSpeech = createAction({
 		}),
 		speed: Property.Number({
 			displayName: 'Speed',
-			description: 'From 0.25 to 4. 1 is normal speed.',
+			description: 'No longer supported: the current OpenAI voice model always speaks at normal speed, so this setting is ignored.',
 			defaultValue: 1.0,
 			required: false,
 			advanced: true,

@@ -9,7 +9,9 @@ import { openaiAuth } from '../auth';
 import {
   calculateMessagesTokenSize,
   exceedsHistoryLimit,
+  functionToolParams,
   isLLM,
+  isRetiredModel,
   reduceContextSize,
   resolveModelId,
   samplingParams,
@@ -51,7 +53,9 @@ export const askOpenAI = createAction({
             apiKey: auth.secret_text,
           });
           const response = await openai.models.list();
-          const models = response.data.filter((model) => isLLM(model.id));
+          const models = response.data.filter(
+            (model) => isLLM(model.id) && !isRetiredModel(model.id),
+          );
           return {
             disabled: false,
             options: models.map((model) => {
@@ -189,6 +193,7 @@ export const askOpenAI = createAction({
         frequencyPenalty,
         presencePenalty,
       }),
+      ...functionToolParams(model),
       max_completion_tokens: maxTokens,
     });
 
