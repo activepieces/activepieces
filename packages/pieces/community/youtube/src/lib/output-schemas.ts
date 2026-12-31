@@ -355,6 +355,7 @@ const commentBodySnippetFields: Fields = [
   { key: 'authorChannelId', label: 'Author Channel', children: [{ key: 'value', label: 'Channel ID' }] },
   { key: 'canRate', label: 'Can Rate', format: 'boolean' },
   { key: 'viewerRating', label: 'Viewer Rating' },
+  { key: 'moderationStatus', label: 'Moderation Status' },
   { key: 'likeCount', label: 'Like Count', format: 'number' },
   { key: 'publishedAt', label: 'Published At', format: 'datetime' },
   { key: 'updatedAt', label: 'Updated At', format: 'datetime' },
@@ -522,7 +523,10 @@ export const createPlaylistOutputSchema: OutputSchema = {
 };
 
 export const updatePlaylistOutputSchema: OutputSchema = {
-  fields: playlistSnippetStatusFields,
+  fields: [
+    ...playlistSnippetStatusFields,
+    { key: 'localizations', label: 'Translations', dynamicKey: true },
+  ],
 };
 
 export const addVideoToPlaylistOutputSchema: OutputSchema = {

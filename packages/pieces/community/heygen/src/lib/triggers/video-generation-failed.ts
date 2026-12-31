@@ -1,7 +1,6 @@
 import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
-import { HttpMethod } from '@activepieces/pieces-common';
-import { heygenApiCall } from '../common/client';
 import { heygenAuth } from '../common/auth';
+import { heygenWebhooks } from '../common/webhooks';
 
 const TRIGGER_KEY = 'video_generation_failed_trigger';
 
@@ -27,44 +26,31 @@ export const videoGenerationFailedTrigger = createTrigger({
 	},
 
 	async onEnable(context) {
-		const webhook = (await heygenApiCall({
+		const endpointId = await heygenWebhooks.register({
 			apiKey: context.auth.secret_text,
-			method: HttpMethod.POST,
-			resourceUri: '/webhook/endpoint.add',
-			apiVersion: 'v1',
-			body: {
-				url: context.webhookUrl,
-				events: ['avatar_video.fail'],
-			},
-		})) as { data: { endpoint_id: string } };
+			url: context.webhookUrl,
+			event: 'avatar_video.fail',
+		});
 
-		await context.store.put<string>(TRIGGER_KEY, webhook.data.endpoint_id);
+		await context.store.put<string>(TRIGGER_KEY, endpointId);
 	},
 
 	async onDisable(context) {
-		const webhookId = await context.store.get<string>(TRIGGER_KEY);
+		const endpointId = await context.store.get<string>(TRIGGER_KEY);
 
-		if (webhookId) {
-			await heygenApiCall({
-				apiKey: context.auth.secret_text,
-				method: HttpMethod.DELETE,
-				resourceUri: '/webhook/endpoint.delete',
-				apiVersion: 'v1',
-				query: {
-					endpoint_id: webhookId,
-				},
-			});
+		if (endpointId) {
+			await heygenWebhooks.remove({ apiKey: context.auth.secret_text, endpointId });
 		}
 	},
 
 	async run(context) {
 		const payload = context.payload.body as {
 			event_type: string;
-			event_data: Record<string, any>;
+			event_data: Record<string, unknown>;
 		};
 
 		if (payload.event_type !== 'avatar_video.fail') return [];
 
-		return [payload];
+		return [{ ...payload, ...heygenWebhooks.dedupeKeyOf(context.payload.headers) }];
 	},
 });

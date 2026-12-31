@@ -1,6 +1,7 @@
-import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
-import { addAnnotation } from '../api';
+import { createAction, Property } from '@activepieces/pieces-framework';
+import { matomoApi } from '../api';
 import { matomoAuth } from '../auth';
+import { matomoProps, matomoUtils } from '../common/props';
 
 export const addAnnotationAction = createAction({
   name: 'add_annotation',
@@ -9,12 +10,12 @@ export const addAnnotationAction = createAction({
   displayName: 'Add Annotation',
   description: "Adds a dated note to your Matomo site's graphs.",
   audience: 'both',
-  aiMetadata: { description: 'Creates a dated annotation (a note marking an event) on the configured Matomo site, optionally starred. Use to flag a date in analytics reports, e.g. tagging a deployment or campaign launch. Requires the note text and a date in YYYY-MM-DD format. Not idempotent: each call adds a new annotation, even with identical input.', idempotent: false },
+  aiMetadata: {
+    description:
+      'Creates a dated annotation (a note marking an event) on a Matomo site so it shows on the analytics graphs, e.g. a deployment, campaign launch or outage. Requires the note text and the date as YYYY-MM-DD (a full ISO date-time also works; only its date part is used). siteId is optional; use List Sites to find it, otherwise the connection site is used. starred defaults to false. Returns the created annotation with its idNote, which Delete Annotation needs. Not idempotent: each call adds a new annotation, even with identical input.',
+    idempotent: false,
+  },
   props: {
-    site_info: Property.MarkDown({
-      value: 'The note goes to the site set in your Matomo connection.',
-      variant: MarkdownVariant.INFO,
-    }),
     note: Property.ShortText({
       displayName: 'Note',
       description: "Shown on Matomo's graphs on the date below.",
@@ -24,25 +25,40 @@ export const addAnnotationAction = createAction({
     starred: Property.Checkbox({
       displayName: 'Starred',
       description: 'Star the note to highlight it in Matomo.',
-      defaultValue: false,
       required: false,
+      defaultValue: false,
     }),
-    date: Property.DateTime({
+    siteId: matomoProps.siteIdDropdown(),
+    date: Property.ShortText({
       displayName: 'Date',
-      description: 'The day the note marks, in UTC. Any time is dropped.',
+      description: 'The day the note marks, as YYYY-MM-DD in the site time zone.',
       placeholder: '2026-05-01',
       required: true,
     }),
   },
   propertyGroups: [
-    { key: 'annotation', display: 'section', label: 'Annotation', icon: 'text', props: ['site_info', 'note', 'starred'] },
+    { key: 'annotation', display: 'section', label: 'Annotation', icon: 'text', props: ['note', 'starred', 'siteId'] },
     { key: 'when', display: 'section', label: 'When', icon: 'calendar', props: ['date'] },
   ],
+  outputSchema: {
+    fields: [
+      ...(matomoUtils.annotationOutputSchema.fields ?? []),
+      { key: 'success', label: 'Success', format: 'boolean' },
+      { key: 'data', label: 'Raw Response', description: 'The annotation as Matomo returned it, kept for steps built on earlier versions.' },
+    ],
+  },
   async run(context) {
-    return await addAnnotation(context.auth.props, {
-      note: context.propsValue.note,
-      date: context.propsValue.date.slice(0, 10),
-      starred: context.propsValue.starred ? '1' : '0',
+    const { note, date, starred, siteId } = context.propsValue;
+    const created = await matomoApi.call({
+      auth: context.auth.props,
+      method: 'Annotations.add',
+      idSite: siteId,
+      params: {
+        note,
+        date: matomoUtils.toAnnotationDate(date),
+        starred: starred ? 1 : 0,
+      },
     });
+    return { ...matomoUtils.toAnnotation(created), success: true, data: created };
   },
 });

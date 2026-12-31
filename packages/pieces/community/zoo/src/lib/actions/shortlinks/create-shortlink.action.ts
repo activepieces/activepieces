@@ -8,19 +8,24 @@ export const createShortlinkAction = createAction({
   displayName: 'Create Shortlink',
   description: 'Create a new shortlink for your user account',
   audience: 'both',
-  aiMetadata: { description: 'Create a new Zoo shortlink for the authenticated user that redirects to a target URL, optionally with a custom key. Not idempotent: repeated calls create distinct shortlinks (or conflict on a reused custom key). Use the update shortlink action to change an existing link\'s destination.', idempotent: false },
+  aiMetadata: { description: 'Create a new Zoo shortlink for the authenticated user that redirects to a target URL. Zoo generates the key and returns it. Not idempotent: repeated calls create distinct shortlinks.', idempotent: false },
   auth: zooAuth,
   // category: 'Shortlinks',
+  propertyGroups: [
+    { key: 'shortlink', display: 'section', label: 'Shortlink', icon: 'send', props: ['url'] },
+  ],
   props: {
     url: Property.ShortText({
       displayName: 'URL',
+      placeholder: 'https://example.com/page',
       required: true,
       description: 'The URL to shorten',
     }),
     key: Property.ShortText({
       displayName: 'Key',
+      advanced: true,
       required: false,
-      description: 'Custom key for the shortlink (optional)',
+      description: 'Zoo creates its own key and ignores this value.',
     }),
   },
   async run({ auth, propsValue }) {

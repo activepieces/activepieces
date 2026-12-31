@@ -6,7 +6,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ProjectDashboardPageHeader } from '@/app/components/project-layout/project-dashboard-page-header';
+import { ProjectHeaderActions } from '@/app/components/project-layout/project-dashboard-page-header';
 
 vi.mock('i18next', () => ({ t: (key: string) => key }));
 vi.mock('@/components/providers/embed-provider', () => ({
@@ -66,7 +66,7 @@ afterEach(() => {
   cleanup();
 });
 
-describe('ProjectDashboardPageHeader settings link', () => {
+describe('ProjectHeaderActions settings link', () => {
   it('opens settings on the tab named in the link', () => {
     renderAt('/projects/p1/automations?settings=members&folderId=f1');
     expect(screen.getByRole('dialog', { name: 'members' })).toBeTruthy();
@@ -88,9 +88,9 @@ describe('ProjectDashboardPageHeader settings link', () => {
 function renderAt(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
-      <ProjectDashboardPageHeader />
+      <ProjectHeaderActions />
       <Search />
-    </MemoryRouter>
+    </MemoryRouter>,
   );
 }
 

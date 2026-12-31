@@ -40,7 +40,7 @@ export const getDashboardQuestions = createAction({
   requireAuth: true,
   displayName: 'Get Dashboard Questions',
   description:
-    'Execute all questions across all tabs in a Metabase dashboard and return their consolidated results in a single response',
+    'Run every question on a dashboard and return all their results.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -49,15 +49,34 @@ export const getDashboardQuestions = createAction({
   },
   props: {
     dashboardId: Property.ShortText({
-      displayName: 'Metabase Dashboard ID',
+      displayName: 'Dashboard ID',
+      description: "The number after /dashboard/ in the dashboard's URL.",
+      placeholder: '7',
       required: true,
     }),
     parameters: Property.Object({
-      displayName: 'Parameters (slug name -> value)',
-      description: 'Dashboard parameters to apply to all questions',
+      displayName: 'Filter Values',
+      description:
+        'Values keyed by filter slug, sent to each question that uses it.',
       required: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'dashboard',
+      display: 'section',
+      label: 'Dashboard',
+      icon: 'file',
+      props: ['dashboardId'],
+    },
+    {
+      key: 'filters',
+      display: 'section',
+      label: 'Filters',
+      icon: 'filter',
+      props: ['parameters'],
+    },
+  ],
   async run({ auth, propsValue }) {
     const dashboardId = propsValue.dashboardId.split('-')[0];
 
@@ -84,7 +103,6 @@ export const getDashboardQuestions = createAction({
       cards_results: {},
     };
 
-    // Execute each card and collect results
     for (const dashcard of dashboardData.dashcards || []) {
       const cardId = dashcard.card_id;
       const dashcardId = dashcard.id;
@@ -98,12 +116,10 @@ export const getDashboardQuestions = createAction({
 
       const cardParameters = [];
 
-      // Map dashboard parameters to card parameters using parameter_mappings
       if (propsValue.parameters && dashcard.parameter_mappings) {
         for (const mapping of dashcard.parameter_mappings) {
           const paramId = mapping.parameter_id;
 
-          // Find corresponding dashboard parameter
           const dashParam = dashboardParameters.find(
             (p: { id: string }) => p.id === paramId
           );

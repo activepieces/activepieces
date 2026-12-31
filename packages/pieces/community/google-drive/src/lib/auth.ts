@@ -15,7 +15,7 @@ export const googleDriveAuth = [PieceAuth.OAuth2({
   description: 'Authenticate via service account from https://console.cloud.google.com/ > IAM & Admin > Service Accounts > Create Service Account > Keys > Add key.  <br> <br> You can optionally use domain-wide delegation (https://support.google.com/a/answer/162106?hl=en#zippy=%2Cset-up-domain-wide-delegation-for-a-client) to access files without adding the service account to each one. <br> <br> **Note:** Without a user email, the service account only has access to files/folders you explicitly share with it.',
   required: true,
   props: {
-    serviceAccount: Property.LongText({
+    serviceAccount: PieceAuth.SecretText({
       displayName: 'Service Account JSON Key',
       required: true,
     }),

@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { buildPath, isRecord, makeRequest } from '.';
+import { buildPath, isNonEmptyString, isRecord, makeRequest } from '.';
 
 type CreatePinParams = {
   accessToken: string;
@@ -13,7 +13,6 @@ type CreatePinParams = {
   dominant_color?: string;
   alt_text?: string;
   parent_pin_id?: string;
-  note?: string;
   sponsor_id?: string;
   is_removable?: boolean;
   product_tags?: string[];
@@ -106,8 +105,8 @@ async function createPinOperation(params: CreatePinParams) {
     }
   }
 
+  const productTagPinIds = toProductTagPinIds(params.product_tags);
   const body: Record<string, unknown> = {
-    board_id: params.board_id,
     title: params.title,
     media_source: buildMediaSource({
       mediaSourceType: params.media_source_type,
@@ -115,27 +114,119 @@ async function createPinOperation(params: CreatePinParams) {
     }),
   };
 
-  if (params.board_section_id) body['board_section_id'] = params.board_section_id;
+  if (params.is_removable !== true) {
+    body['board_id'] = params.board_id;
+    if (params.board_section_id) body['board_section_id'] = params.board_section_id;
+  }
   if (params.description) body['description'] = params.description;
   if (params.link) body['link'] = params.link;
   if (params.dominant_color) body['dominant_color'] = params.dominant_color;
   if (params.alt_text) body['alt_text'] = params.alt_text;
   if (params.parent_pin_id) body['parent_pin_id'] = params.parent_pin_id;
-  if (params.note) body['note'] = params.note;
   if (params.sponsor_id) body['sponsor_id'] = params.sponsor_id;
   if (typeof params.is_removable === 'boolean') {
     body['is_removable'] = params.is_removable;
   }
-  if (params.product_tags !== undefined && params.product_tags.length > 0) {
-    body['product_tags'] = params.product_tags;
-  }
 
-  return await makeRequest(
+  const pin: unknown = await makeRequest(
     params.accessToken,
     HttpMethod.POST,
     buildPath('/pins', { ad_account_id: params.ad_account_id }),
     body
   );
+  if (productTagPinIds.length === 0) {
+    return pin;
+  }
+
+  return await addProductTags({
+    accessToken: params.accessToken,
+    pin,
+    productTagPinIds,
+    adAccountId: params.ad_account_id,
+  });
+}
+
+async function addProductTags({
+  accessToken,
+  pin,
+  productTagPinIds,
+  adAccountId,
+}: {
+  accessToken: string;
+  pin: unknown;
+  productTagPinIds: string[];
+  adAccountId: string | undefined;
+}): Promise<Record<string, unknown>> {
+  if (!isRecord(pin) || !isNonEmptyString(pin['id'])) {
+    throw new Error(
+      'The Pin was created, but Pinterest returned no Pin ID, so the product tags were not added. Running the step again creates another Pin.'
+    );
+  }
+
+  const requestedTags = productTagPinIds.map((pin_id) => ({ pin_id }));
+  try {
+    const response: unknown = await makeRequest(
+      accessToken,
+      HttpMethod.POST,
+      buildPath(`/pins/${pin['id']}/product_tags`, {
+        ad_account_id: adAccountId,
+      }),
+      { product_tags: requestedTags }
+    );
+    return {
+      ...pin,
+      product_tags:
+        isRecord(response) && Array.isArray(response['product_tags'])
+          ? response['product_tags']
+          : requestedTags,
+    };
+  } catch (error) {
+    const reason = toReason(error);
+    try {
+      await deletePinOperation({
+        accessToken,
+        pin_id: pin['id'],
+        ad_account_id: adAccountId,
+      });
+    } catch (deleteError) {
+      throw new Error(
+        `Pin ${pin['id']} was created, but the product tags could not be added: ${reason}. The Pin could not be deleted either: ${toReason(
+          deleteError
+        )}. Running the step again creates another Pin.`
+      );
+    }
+    throw new Error(
+      `The product tags could not be added, so the new Pin was deleted: ${reason}.`
+    );
+  }
+}
+
+function toReason(error: unknown): string {
+  const message = error instanceof Error ? error.message : 'Unknown error';
+  return message.replace(/\.$/, '');
+}
+
+function toProductTagPinIds(value: unknown): string[] {
+  const values: unknown[] = Array.isArray(value) ? value : [value];
+  const pinIds = new Set(
+    values
+      .flatMap((entry) => String(entry ?? '').split(','))
+      .map((pinId) => pinId.trim())
+      .filter(isNonEmptyString)
+  );
+
+  const invalidPinId = [...pinIds].find((pinId) => !/^\d+$/.test(pinId));
+  if (invalidPinId !== undefined) {
+    throw new Error(
+      `Product Tag Pins must be numeric Pin IDs, but "${invalidPinId}" was given`
+    );
+  }
+  if (pinIds.size > MAX_PRODUCT_TAGS) {
+    throw new Error(
+      `Product Tag Pins can have up to ${MAX_PRODUCT_TAGS} Pins, but ${pinIds.size} were given`
+    );
+  }
+  return [...pinIds];
 }
 
 async function createBoardOperation(params: CreateBoardParams) {
@@ -359,7 +450,9 @@ function buildMediaSource({
 
   const declaredType =
     dataUri && dataUri[1].length > 0 ? dataUri[1].toLowerCase() : undefined;
-  const contentType = declaredType ?? detectImageContentType(data);
+  const contentType =
+    detectImageContentType(data) ??
+    (declaredType === 'image/jpg' ? 'image/jpeg' : declaredType);
 
   if (!contentType || !SUPPORTED_IMAGE_TYPES.has(contentType)) {
     throw new Error(
@@ -448,6 +541,7 @@ export const pinterestOperations = {
 
 const DEFAULT_MAX_RESULTS = 25;
 const MAX_SEARCH_PAGES = 10;
+const MAX_PRODUCT_TAGS = 24;
 const CURSOR_PREFIX = 'apc1.';
 const INVALID_CURSOR_MESSAGE = 'Bookmark is not a valid Find Pin bookmark';
 const SUPPORTED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png']);

@@ -111,14 +111,16 @@ async function listAllRecords({
   module: string;
   fields: string;
   maxPages?: number;
-}): Promise<BiginRecord[]> {
+}): Promise<{ records: BiginRecord[]; truncated: boolean }> {
   const all: BiginRecord[] = [];
+  let truncated = false;
   for (let page = 1; page <= maxPages; page++) {
     const result = await listRecords({ connection, module, fields, page, perPage: 200 });
     all.push(...result.records);
-    if (!result.more_records) break;
+    truncated = result.more_records;
+    if (!truncated) break;
   }
-  return all;
+  return { records: all, truncated };
 }
 
 async function searchRecords({

@@ -42,6 +42,7 @@ import { telegramSendPhotoOrVideo } from './lib/action/telegram-send-photo-or-vi
 import { telegramSendPoll } from './lib/action/telegram-send-poll';
 import { telegramUnpinMessage } from './lib/action/telegram-unpin-message';
 import { telegramCommons } from './lib/common';
+import { validateBotToken } from './lib/common/validate-bot-token';
 import { telegramNewMessage } from './lib/trigger/new-message';
 
 const markdownDescription = `
@@ -58,6 +59,7 @@ export const telegramBotAuth = PieceAuth.SecretText({
   displayName: 'Bot Token',
   description: markdownDescription,
   required: true,
+  validate: async ({ auth }) => validateBotToken({ botToken: auth }),
 });
 
 export const telegramBot = createPiece({
@@ -111,6 +113,13 @@ export const telegramBot = createPiece({
     createCustomApiCallAction({
       baseUrl: (auth) => auth ? telegramCommons.getApiUrl(auth, '') : '',
       auth: telegramBotAuth,
+      props: {
+        url: {
+          description: 'A Bot API method such as /getMe or /sendMessage.',
+          placeholder: '/getMe',
+          defaultValue: '',
+        },
+      },
     }),
   ],
   authors: ["abdullahranginwala","tanoggy","alerdenisov","Abdallah-Alwarawreh","kishanprmr","MoShizzle","khaledmashaly","abuaboud",'sanket-a11y'],

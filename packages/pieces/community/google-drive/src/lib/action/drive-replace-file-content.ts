@@ -6,6 +6,7 @@ import {
 } from '@activepieces/pieces-common';
 import { googleDriveAuth, getAccessToken } from '../auth';
 import mime from 'mime-types';
+import { driveFileFields } from '../common/file-fields';
 import { driveReplaceFileContentOutputSchema } from '../output-schemas';
 
 export const driveReplaceFileContent = createAction({
@@ -56,6 +57,7 @@ export const driveReplaceFileContent = createAction({
       queryParams: {
         uploadType: 'media',
         supportsAllDrives: 'true',
+        fields: driveFileFields({ schema: driveReplaceFileContentOutputSchema }),
       },
       body: fileBuffer,
       headers: {

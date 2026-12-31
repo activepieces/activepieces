@@ -4,16 +4,12 @@ import {
   TriggerStrategy,
   createTrigger,
 } from '@activepieces/pieces-framework';
-import {
-  httpClient,
-  HttpRequest,
-  HttpMethod,
-  AuthenticationType,
-} from '@activepieces/pieces-common';
-import { callClickupGetTask, clickupCommon } from '../common';
-import { ClickupEventType, ClickupWebhookPayload } from '../common/models';
+import { clickupCommon } from '../common';
+import { ClickupEventType } from '../common/models';
 import { clickupAuth } from '../auth';
 import { clickupTriggerOutputSchemas } from '../output-schemas';
+import { clickupWebhook } from './clickup-webhook';
+import { triggerPlaces } from './trigger-places';
 
 export const clickupRegisterTrigger = ({
   name,
@@ -29,8 +25,11 @@ export const clickupRegisterTrigger = ({
   description: string;
   aiMetadata?: { description: string };
   sampleData: unknown;
-}) =>
-  createTrigger({
+}) => {
+  const places = triggerPlaces.forEvent(eventType);
+  const storeKey = `clickup_${name}_trigger`;
+
+  return createTrigger({
     auth: clickupAuth,
     name: `clickup_trigger_${name}`,
     classification: 'READ',
@@ -40,14 +39,10 @@ export const clickupRegisterTrigger = ({
     props: {
       workspace_id: clickupCommon.workspace_id(true),
       scope_info: Property.MarkDown({
-        value:
-          'Leave space, folder, list and task empty to listen to the whole workspace.',
+        value: triggerPlaces.info(places),
         variant: MarkdownVariant.INFO,
       }),
-      space_id: clickupCommon.space_id(false),
-      folder_id: clickupCommon.folder_id(false),
-      list_id: clickupCommon.list_id(false),
-      task_id: clickupCommon.task_id(false),
+      ...triggerPlaces.props(places),
     },
     propertyGroups: [
       {
@@ -55,115 +50,56 @@ export const clickupRegisterTrigger = ({
         display: 'section',
         label: 'Listen In',
         icon: 'inbox',
-        props: [
-          'workspace_id',
-          'scope_info',
-          'space_id',
-          'folder_id',
-          'list_id',
-          'task_id',
-        ],
+        props: ['workspace_id', 'scope_info', ...places],
       },
     ],
     outputSchema: clickupTriggerOutputSchemas[name],
     sampleData,
     type: TriggerStrategy.WEBHOOK,
-    async onEnable(context) {
-      const { workspace_id, space_id, folder_id, list_id, task_id } =
-        context.propsValue;
-
-      const requestBody: Record<string, unknown> = {
-        endpoint: context.webhookUrl,
-        events: [eventType],
-      };
-
-      // Add scope narrowing properties to the webhook request body
-      if (space_id) requestBody.space_id = space_id;
-      if (folder_id) requestBody.folder_id = folder_id;
-      if (list_id) requestBody.list_id = list_id;
-      if (task_id) requestBody.task_id = task_id;
-
-      const request: HttpRequest = {
-        method: HttpMethod.POST,
-        url: `https://api.clickup.com/api/v2/team/${workspace_id}/webhook`,
-        body: requestBody,
-        authentication: {
-          type: AuthenticationType.BEARER_TOKEN,
-          token: context.auth.access_token,
-        },
-        queryParams: {},
-      };
-
-      const response = await httpClient.sendRequest<WebhookInformation>(
-        request
-      );
-
-      await context.store.put<WebhookInformation>(
-        `clickup_${name}_trigger`,
-        response.body
-      );
+    renewConfiguration: clickupWebhook.renewConfiguration(name),
+    async onEnable({ auth, propsValue, webhookUrl, store }) {
+      await clickupWebhook.enable({
+        auth,
+        store,
+        storeKey,
+        webhookUrl,
+        eventType,
+        workspaceId: propsValue.workspace_id,
+        scope: triggerPlaces.scope({ places, propsValue }),
+      });
     },
-    async onDisable(context) {
-      const webhook = await context.store.get<WebhookInformation>(
-        `clickup_${name}_trigger`
-      );
-      if (webhook != null) {
-        const request: HttpRequest = {
-          method: HttpMethod.DELETE,
-          url: `https://api.clickup.com/api/v2/webhook/${webhook.id}`,
-          authentication: {
-            type: AuthenticationType.BEARER_TOKEN,
-            token: context.auth['access_token'],
-          },
-        };
-        await httpClient.sendRequest(request);
-      }
+    async onRenew({ auth, propsValue, webhookUrl, store }) {
+      await clickupWebhook.renew({
+        auth,
+        store,
+        storeKey,
+        webhookUrl,
+        eventType,
+        workspaceId: propsValue.workspace_id,
+        scope: triggerPlaces.scope({ places, propsValue }),
+      });
     },
-    async run(context) {
-      const payload = context.payload.body as ClickupWebhookPayload;
-
+    async onDisable({ auth, store }) {
+      await clickupWebhook.disable({ auth, store, storeKey });
+    },
+    async run({ auth, payload }) {
       if (
-        [
-          ClickupEventType.TASK_CREATED,
-          ClickupEventType.TASK_UPDATED,
-          ClickupEventType.TASK_COMMENT_POSTED,
-          ClickupEventType.TASK_COMMENT_UPDATED,
-        ].includes(eventType)
+        eventType === ClickupEventType.TASK_STATUS_UPDATED &&
+        clickupWebhook.isStatusOfNewTask(payload.body)
       ) {
-        const enriched = [
-          {
-            ...payload,
-            task: await callClickupGetTask(
-              context.auth['access_token'],
-              payload.task_id
-            ),
-          },
-        ];
-
-        return enriched;
+        return [];
       }
-
-      return [context.payload.body];
+      if (EVENTS_WITH_TASK.includes(eventType)) {
+        return [await clickupWebhook.withTask({ auth, payload: payload.body })];
+      }
+      return [payload.body];
     },
   });
+};
 
-interface WebhookInformation {
-  id: string;
-  webhook: {
-    id: string;
-    userid: number;
-    team_id: number;
-    endpoint: string;
-    client_id: string;
-    events: ClickupEventType[];
-    task_id?: string;
-    list_id?: string;
-    folder_id?: string;
-    space_id?: string;
-    health: {
-      status: string;
-      fail_count: number;
-    };
-    secret: string;
-  };
-}
+const EVENTS_WITH_TASK = [
+  ClickupEventType.TASK_CREATED,
+  ClickupEventType.TASK_UPDATED,
+  ClickupEventType.TASK_COMMENT_POSTED,
+  ClickupEventType.TASK_COMMENT_UPDATED,
+];

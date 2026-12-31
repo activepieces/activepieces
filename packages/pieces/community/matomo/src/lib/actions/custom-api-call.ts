@@ -1,5 +1,6 @@
 import { createCustomApiCallAction, httpClient, HttpMethod, toFailsafeOutput } from '@activepieces/pieces-common';
 import { createAction } from '@activepieces/pieces-framework';
+import { matomoApi } from '../api';
 import { matomoAuth } from '../auth';
 
 const CONTENT_TYPE_EXTENSIONS: Record<string, string> = {
@@ -64,36 +65,30 @@ const base = createCustomApiCallAction({
       placeholder: '/index.php?module=API&method=API.getMatomoVersion&format=JSON',
     },
   },
-  baseUrl: (auth) => auth?.props.domain ?? '',
+  baseUrl: (auth) => (auth ? matomoApi.normaliseDomain(auth.props.domain) : ''),
 });
 
 export const matomoCustomApiCall = createAction({
   auth: matomoAuth,
-  name: base.name,
+  name: 'custom_api_call',
   displayName: base.displayName,
   description: base.description,
   audience: 'human',
   classification: 'WRITE',
   props: base.props,
   propertyGroups: base.propertyGroups,
-  outputSchema: {
-    fields: [
-      { key: 'status', label: 'Status Code', format: 'number' },
-      { key: 'body', label: 'Response Body', description: 'The parsed JSON response, or a file when Response is Binary is on.' },
-    ],
-  },
   async run({ auth, propsValue, files }) {
-    const baseUrl = auth.props.domain;
+    const baseUrl = matomoApi.normaliseDomain(auth.props.domain);
     const rawUrl = rawUrlOf({ value: propsValue.url });
     const url = urlOf({ text: rawUrl, baseUrl });
     const request = {
       method: methodOf({ value: propsValue.method }),
       url,
       headers: {
-        ...stringRecord({ value: propsValue.headers }),
+        ...stringRecord({ value: propsValue.headers, listSeparator: ', ' }),
         Authorization: `Bearer ${auth.props.tokenAuth}`,
       },
-      queryParams: stringRecord({ value: propsValue.queryParams }),
+      queryParams: stringRecord({ value: propsValue.queryParams, listSeparator: ',' }),
       timeout: typeof propsValue.timeout === 'number' && propsValue.timeout > 0 ? propsValue.timeout * 1000 : 0,
       followRedirects: propsValue.followRedirects !== false,
       body: bodyOf({ body: propsValue.body, bodyType: propsValue.body_type }),
@@ -141,7 +136,8 @@ function rawUrlOf({ value }: { value: unknown }): string {
 }
 
 function urlOf({ text, baseUrl }: { text: string; baseUrl: string }): string {
-  if (text.split(/[/?#]/).some((part) => part === '..' || part.toLowerCase() === '%2e%2e')) {
+  const segments = text.replace(/[\t\r\n]/g, '').split(/[/\\?#]/);
+  if (segments.some((segment) => segment.replace(/%2e/gi, '.') === '..')) {
     throw new Error('The URL must not contain ".." segments.');
   }
   const origin = new URL(baseUrl).origin;
@@ -159,64 +155,81 @@ function extensionOf({ headers }: { headers: unknown }): string {
   const raw = typeof headers === 'object' && headers !== null ? Reflect.get(headers, 'content-type') : undefined;
   const value = Array.isArray(raw) ? raw[0] : raw;
   const contentType = typeof value === 'string' ? value.split(';')[0].trim().toLowerCase() : '';
-  return CONTENT_TYPE_EXTENSIONS[contentType] ?? 'bin';
+  return CONTENT_TYPE_EXTENSIONS[contentType] ?? 'txt';
 }
 
-function stringRecord({ value }: { value: unknown }): Record<string, string> {
+function stringRecord({ value, listSeparator }: { value: unknown; listSeparator: string }): Record<string, string> {
   if (typeof value !== 'object' || value === null) {
     return {};
   }
   return Object.fromEntries(
     Object.entries(value).flatMap(([key, entry]) =>
-      entry === undefined || entry === null ? [] : [[key, typeof entry === 'string' ? entry : JSON.stringify(entry)]]
+      entry === undefined || entry === null
+        ? []
+        : [
+            [
+              key,
+              Array.isArray(entry)
+                ? entry.map((item) => textOf({ value: item })).join(listSeparator)
+                : textOf({ value: entry }),
+            ],
+          ]
     )
   );
 }
 
-function bodyOf({ body, bodyType }: { body: unknown; bodyType: unknown }): FormData | string | Record<string, unknown> | unknown[] | undefined {
-  if (!bodyType) {
-    return legacyBodyOf({ body });
+function textOf({ value }: { value: unknown }): string {
+  if (value === undefined || value === null) {
+    return '';
   }
-  if (bodyType === 'none' || typeof body !== 'object' || body === null) {
+  return typeof value === 'string' ? value : JSON.stringify(value);
+}
+
+function bodyOf({ body, bodyType }: { body: unknown; bodyType: unknown }): unknown {
+  if (!body) {
+    return undefined;
+  }
+  if (!bodyType) {
+    return body;
+  }
+  if (bodyType === 'none' || typeof body !== 'object') {
     return undefined;
   }
   const data: unknown = Reflect.get(body, 'data');
-  if (bodyType === 'raw') {
-    return typeof data === 'string' ? data : undefined;
-  }
-  if (bodyType === 'json') {
-    if (Array.isArray(data)) {
-      return data;
-    }
-    return typeof data === 'object' && data !== null ? Object.fromEntries(Object.entries(data)) : undefined;
-  }
-  if (bodyType === 'form_data' && Array.isArray(data)) {
-    const form = new FormData();
-    for (const field of data) {
-      const name: unknown = Reflect.get(field, 'fieldName');
-      const text: unknown = Reflect.get(field, 'textFieldValue');
-      const file: unknown = Reflect.get(field, 'fileFieldValue');
-      if (typeof name !== 'string') {
-        continue;
-      }
-      if (Reflect.get(field, 'fieldType') === 'file' && typeof file === 'object' && file !== null) {
-        const fileData: unknown = Reflect.get(file, 'data');
-        const filename: unknown = Reflect.get(file, 'filename');
-        if (Buffer.isBuffer(fileData)) {
-          form.append(name, new Blob([new Uint8Array(fileData)]), typeof filename === 'string' ? filename : 'file');
-        }
-      } else if (typeof text === 'string') {
-        form.append(name, text);
-      }
-    }
-    return form;
-  }
-  return undefined;
+  return bodyType === 'form_data' ? formDataOf({ fields: data }) : data;
 }
 
-function legacyBodyOf({ body }: { body: unknown }): string | Record<string, unknown> | unknown[] | undefined {
-  if (typeof body === 'string' || Array.isArray(body)) {
-    return body;
+function formDataOf({ fields }: { fields: unknown }): FormData {
+  const form = new FormData();
+  if (!Array.isArray(fields)) {
+    return form;
   }
-  return typeof body === 'object' && body !== null ? Object.fromEntries(Object.entries(body)) : undefined;
+  for (const field of fields) {
+    const name = String(Reflect.get(field, 'fieldName'));
+    const type: unknown = Reflect.get(field, 'fieldType');
+    const text = textOf({ value: Reflect.get(field, 'textFieldValue') });
+    const file: unknown = Reflect.get(field, 'fileFieldValue');
+    if (type === 'text' && text.length > 0) {
+      form.append(name, text);
+    }
+    if (type === 'file' && typeof file === 'object' && file !== null) {
+      const data: unknown = Reflect.get(file, 'data');
+      const filename: unknown = Reflect.get(file, 'filename');
+      if (Buffer.isBuffer(data)) {
+        const fileName = typeof filename === 'string' ? filename : 'file';
+        form.append(name, new Blob([new Uint8Array(data)], { type: contentTypeOf({ fileName }) }), fileName);
+      }
+    }
+  }
+  return form;
+}
+
+function contentTypeOf({ fileName }: { fileName: string }): string {
+  const dot = fileName.lastIndexOf('.');
+  const suffix = dot === -1 ? '' : fileName.slice(dot + 1).toLowerCase();
+  const extension = suffix === 'jpg' ? 'jpeg' : suffix;
+  return (
+    Object.keys(CONTENT_TYPE_EXTENSIONS).find((type) => CONTENT_TYPE_EXTENSIONS[type] === extension) ??
+    'application/octet-stream'
+  );
 }

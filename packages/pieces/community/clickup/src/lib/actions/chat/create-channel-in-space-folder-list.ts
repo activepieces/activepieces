@@ -3,15 +3,16 @@ import { HttpMethod, getAccessTokenOrThrow } from '@activepieces/pieces-common';
 import { callClickUpApi3, clickupCommon } from '../../common';
 import { clickupAuth } from '../../auth';
 import { createAction } from '@activepieces/pieces-framework';
-import { channelOutputSchema } from '../../output-schemas';
+import { createChannelInLocationOutputSchema } from '../../output-schemas';
 
 export const createClickupChannelInSpaceFolderOrList = createAction({
   auth: clickupAuth,
   name: 'create_channel_in_space_folder_list',
   classification: 'WRITE',
-  description: 'Create a chat channel attached to a space, folder or list.',
+  description:
+    'Create a chat channel for a space, folder or list, or get the one it already has.',
   audience: 'both',
-  aiMetadata: { description: 'Create a Chat channel attached to a specific location (space, folder, or list) in a ClickUp workspace, set via the location type and ID. Each call creates a new channel, so it is not idempotent. Use this variant when the channel should be tied to a location; use Create Channel for a standalone workspace channel.', idempotent: false },
+  aiMetadata: { description: 'Create a Chat channel attached to a specific location (space, folder, or list) in a ClickUp workspace, set via the location type and ID. If the location already has a channel, that channel is returned unchanged and already_existed is true. Use this variant when the channel should be tied to a location; use Create Channel for a standalone workspace channel.', idempotent: false },
   displayName: 'Create Channel in Space/Folder/List',
   props: {
     workspace_id: clickupCommon.workspace_id(),
@@ -88,7 +89,7 @@ export const createClickupChannelInSpaceFolderOrList = createAction({
     },
   ],
 
-  outputSchema: channelOutputSchema,
+  outputSchema: createChannelInLocationOutputSchema,
   async run(configValue) {
     const { workspace_id, description, visibility, locationType, locationId,topic } =
       configValue.propsValue;
@@ -107,6 +108,6 @@ export const createClickupChannelInSpaceFolderOrList = createAction({
       },
       {}
     );
-    return response.body;
+    return { ...response.body, already_existed: response.status === 200 };
   },
 });

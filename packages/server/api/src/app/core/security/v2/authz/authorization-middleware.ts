@@ -38,6 +38,7 @@ export async function convertToSecurityAccessRequest(request: FastifyRequest): P
                     type: AuthorizationType.PROJECT,
                     allowedPrincipals: security.authorization.allowedPrincipals,
                     permission: security.authorization.permission,
+                    projectIdOptional: security.authorization.projectIdOptional,
                     projectId: await getProjectIdFromRequest(request),
                 },
             }

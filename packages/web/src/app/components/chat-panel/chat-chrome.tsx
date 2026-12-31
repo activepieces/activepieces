@@ -15,7 +15,7 @@ import { flushSync } from 'react-dom';
 
 import { AIChatBox } from '@/app/routes/chat-with-ai/ai-chat-box';
 import { ChatAppLinks } from '@/app/routes/chat-with-ai/components/chat-app-links';
-import { Shortcut, ShortcutProps } from '@/components/custom/shortcut';
+import { ShortcutProps, shortcutTooltip } from '@/components/custom/shortcut';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { Button } from '@/components/ui/button';
 import {
@@ -257,7 +257,7 @@ function ChatPane({
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
           {!railed && <NewChatButton onClick={startFresh} />}
-          {!phone && !embedded && <LayoutMenu />}
+          {!phone && !embedded && !full && <LayoutMenu />}
           {!full && (
             <HeaderButton
               label={t('Close')}
@@ -359,9 +359,7 @@ const ChatBody = memo(function ChatBody({
 });
 
 function LayoutMenu() {
-  const layout = useChatWidth();
   const mode = useChatPanel((s) => s.mode);
-  const current = layout === 'full' ? 'full' : mode;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -375,9 +373,9 @@ function LayoutMenu() {
         onCloseAutoFocus={(event) => event.preventDefault()}
       >
         <DropdownMenuRadioGroup
-          value={current}
+          value={mode}
           onValueChange={(value) => {
-            if (value === current) return;
+            if (value === mode) return;
             if (value === 'full') {
               chatPanelUtils.expand();
             } else if (value === 'left' || value === 'right') {
@@ -466,11 +464,8 @@ function HeaderButton({
       <TooltipContent
         side="bottom"
         sideOffset={4}
-        className="pointer-events-none flex items-center gap-2"
-      >
-        {label}
-        {shortcut && <Shortcut variant="compact" {...shortcut} />}
-      </TooltipContent>
+        {...shortcutTooltip({ label, shortcut })}
+      />
     </Tooltip>
   );
 }

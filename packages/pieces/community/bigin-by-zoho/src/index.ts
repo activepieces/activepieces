@@ -52,10 +52,10 @@ export const biginByZoho = createPiece({
   description:
     'Bigin by Zoho CRM is a lightweight CRM designed for small businesses to manage contacts, companies, deals (pipeline records), tasks, calls, and events.',
   auth: biginAuth,
-  minimumSupportedRelease: '0.86.4',
+  minimumSupportedRelease: '0.88.2',
   categories: [PieceCategory.SALES_AND_CRM],
   logoUrl: 'https://cdn.activepieces.com/pieces/bigin-by-zoho.png',
-  authors: ['gs03dev', 'OdaiAhmed99'],
+  authors: ['gs03dev', 'OdaiAhmed99', 'Talaljaber'],
   actions: [
     createCompany,
     updateCompany,

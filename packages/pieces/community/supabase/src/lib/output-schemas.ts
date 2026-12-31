@@ -6,53 +6,6 @@ export const createRowActionOutputSchema: OutputSchema = {
             key: 'rows',
             label: 'Created Rows',
             value: '',
-            labelKey: 'title',
-            listItems: [
-                {
-                    key: 'title',
-                    label: 'Title',
-                    value: 'title',
-                },
-                {
-                    key: 'status',
-                    label: 'Status',
-                    value: 'status',
-                },
-                {
-                    key: 'priority',
-                    label: 'Priority',
-                    value: 'priority',
-                    format: 'number',
-                },
-                {
-                    key: 'is_done',
-                    label: 'Is Done',
-                    value: 'is_done',
-                    format: 'boolean',
-                },
-                {
-                    key: 'tags',
-                    label: 'Tags',
-                    value: 'tags',
-                },
-                {
-                    key: 'due_date',
-                    label: 'Due Date',
-                    value: 'due_date',
-                    format: 'date',
-                },
-                {
-                    key: 'created_at',
-                    label: 'Created At',
-                    value: 'created_at',
-                    format: 'datetime',
-                },
-                {
-                    key: 'id',
-                    label: 'ID',
-                    value: 'id',
-                },
-            ],
         },
     ],
 };
@@ -62,53 +15,7 @@ export const searchRowsActionOutputSchema: OutputSchema = {
         {
             key: 'data',
             label: 'Rows',
-            labelKey: 'title',
-            listItems: [
-                {
-                    key: 'title',
-                    label: 'Title',
-                    value: 'title',
-                },
-                {
-                    key: 'status',
-                    label: 'Status',
-                    value: 'status',
-                },
-                {
-                    key: 'id',
-                    label: 'ID',
-                    value: 'id',
-                },
-                {
-                    key: 'priority',
-                    label: 'Priority',
-                    value: 'priority',
-                    format: 'number',
-                },
-                {
-                    key: 'is_done',
-                    label: 'Is Done',
-                    value: 'is_done',
-                    format: 'boolean',
-                },
-                {
-                    key: 'tags',
-                    label: 'Tags',
-                    value: 'tags',
-                },
-                {
-                    key: 'due_date',
-                    label: 'Due Date',
-                    value: 'due_date',
-                    format: 'date',
-                },
-                {
-                    key: 'created_at',
-                    label: 'Created At',
-                    value: 'created_at',
-                    format: 'datetime',
-                },
-            ],
+            value: 'data',
         },
         {
             key: 'count',
@@ -230,53 +137,6 @@ export const updateRowActionOutputSchema: OutputSchema = {
             key: 'updated_rows',
             label: 'Updated Rows',
             value: 'updated_rows',
-            labelKey: 'title',
-            listItems: [
-                {
-                    key: 'title',
-                    label: 'Title',
-                    value: 'title',
-                },
-                {
-                    key: 'status',
-                    label: 'Status',
-                    value: 'status',
-                },
-                {
-                    key: 'id',
-                    label: 'ID',
-                    value: 'id',
-                },
-                {
-                    key: 'priority',
-                    label: 'Priority',
-                    value: 'priority',
-                    format: 'number',
-                },
-                {
-                    key: 'is_done',
-                    label: 'Is Done',
-                    value: 'is_done',
-                    format: 'boolean',
-                },
-                {
-                    key: 'tags',
-                    label: 'Tags',
-                    value: 'tags',
-                },
-                {
-                    key: 'due_date',
-                    label: 'Due Date',
-                    value: 'due_date',
-                    format: 'date',
-                },
-                {
-                    key: 'created_at',
-                    label: 'Created At',
-                    value: 'created_at',
-                    format: 'datetime',
-                },
-            ],
         },
     ],
 };
@@ -299,42 +159,6 @@ export const upsertRowActionOutputSchema: OutputSchema = {
             key: 'upserted_rows',
             label: 'Upserted Rows',
             value: 'upserted_rows',
-            labelKey: 'title',
-            listItems: [
-                {
-                    key: 'title',
-                    label: 'Title',
-                    value: 'title',
-                },
-                {
-                    key: 'status',
-                    label: 'Status',
-                    value: 'status',
-                },
-                {
-                    key: 'id',
-                    label: 'ID',
-                    value: 'id',
-                },
-                {
-                    key: 'priority',
-                    label: 'Priority',
-                    value: 'priority',
-                    format: 'number',
-                },
-                {
-                    key: 'is_done',
-                    label: 'Is Done',
-                    value: 'is_done',
-                    format: 'boolean',
-                },
-                {
-                    key: 'created_at',
-                    label: 'Created At',
-                    value: 'created_at',
-                    format: 'datetime',
-                },
-            ],
         },
     ],
 };
@@ -357,48 +181,6 @@ export const deleteRowsActionOutputSchema: OutputSchema = {
             key: 'deleted_rows',
             label: 'Deleted Rows',
             value: 'deleted_rows',
-            labelKey: 'title',
-            listItems: [
-                {
-                    key: 'title',
-                    label: 'Title',
-                    value: 'title',
-                },
-                {
-                    key: 'status',
-                    label: 'Status',
-                    value: 'status',
-                },
-                {
-                    key: 'priority',
-                    label: 'Priority',
-                    value: 'priority',
-                    format: 'number',
-                },
-                {
-                    key: 'is_done',
-                    label: 'Is Done',
-                    value: 'is_done',
-                    format: 'boolean',
-                },
-                {
-                    key: 'due_date',
-                    label: 'Due Date',
-                    value: 'due_date',
-                    format: 'date',
-                },
-                {
-                    key: 'created_at',
-                    label: 'Created At',
-                    value: 'created_at',
-                    format: 'datetime',
-                },
-                {
-                    key: 'id',
-                    label: 'ID',
-                    value: 'id',
-                },
-            ],
         },
     ],
 };
@@ -410,6 +192,12 @@ export const uploadFileActionOutputSchema: OutputSchema = {
       label: 'Public URL',
       value: 'publicUrl',
       format: 'url',
+      description: 'Opens only if the bucket is public. For a private bucket, use Create Temporary File Link.',
+    },
+    {
+      key: 'path',
+      label: 'File Path',
+      value: 'path',
     },
   ],
 };
@@ -581,44 +369,6 @@ export const newRowTriggerOutputSchema: OutputSchema = {
         {
             key: 'record',
             label: 'Record',
-            children: [
-                {
-                    key: 'id',
-                    label: 'ID',
-                },
-                {
-                    key: 'title',
-                    label: 'Title',
-                },
-                {
-                    key: 'status',
-                    label: 'Status',
-                },
-                {
-                    key: 'priority',
-                    label: 'Priority',
-                    format: 'number',
-                },
-                {
-                    key: 'is_done',
-                    label: 'Is Done',
-                    format: 'boolean',
-                },
-                {
-                    key: 'tags',
-                    label: 'Tags',
-                },
-                {
-                    key: 'due_date',
-                    label: 'Due Date',
-                    format: 'date',
-                },
-                {
-                    key: 'created_at',
-                    label: 'Created At',
-                    format: 'datetime',
-                },
-            ],
         },
         {
             key: 'timestamp',

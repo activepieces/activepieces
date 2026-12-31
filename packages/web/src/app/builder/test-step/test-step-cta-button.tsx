@@ -23,9 +23,7 @@ import {
   useTriggerTestRunner,
 } from './test-runner-context';
 import { TestButtonTooltip } from './test-step-tooltip';
-
-const SOFT_PRIMARY_CTA_CLASSES =
-  'w-full justify-center bg-accent-3 enabled:hover:bg-accent-4 enabled:hover:text-accent-11 text-accent-11 border-accent-6';
+import { useStepTestStatus } from './use-step-test-status';
 
 const TestStepCTAButton = () => {
   const [selectedStep, flowVersion, setStepDataPanelOpen, run, saving] =
@@ -73,8 +71,8 @@ const TestStepCTAButton = () => {
     }
     return (
       <TriggerCTAButton
+        stepName={currentStep.name}
         sampleDataExists={sampleDataExists}
-        stepIsValid={currentStep.valid !== false}
         onOpenPanel={onOpenPanel}
         saving={saving}
         hasRun={!isNil(run)}
@@ -108,10 +106,12 @@ const ActionCTAButton = ({
   saving,
   hasRun,
 }: ActionCTAButtonProps) => {
-  const stepIsValid = currentStep.valid !== false;
   const { isLoadingDynamicProperties } = useContext(DynamicPropertiesContext);
   const runner = useActionTestRunner();
   const runnerBusy = runner?.isTesting ?? false;
+  const { isValid: stepIsValid, isTestDue } = useStepTestStatus(
+    currentStep.name,
+  );
   useConfigureStepShortcutToast(stepIsValid || runnerBusy);
 
   const fireTest = () => {
@@ -127,7 +127,7 @@ const ActionCTAButton = ({
             variant="outline"
             onClick={onOpenPanel}
             disabled={saving}
-            className={SOFT_PRIMARY_CTA_CLASSES}
+            className="w-full justify-center"
             size="sm"
           >
             {t('Show Data')}
@@ -160,12 +160,12 @@ const ActionCTAButton = ({
       ) : (
         <TestButtonTooltip saving={saving} invalid={!stepIsValid}>
           <Button
-            variant="outline"
+            variant={isTestDue ? 'default' : 'outline'}
             onClick={fireTest}
             disabled={testDisabled}
             keyboardShortcut="G"
             onKeyboardShortcut={fireTest}
-            className={SOFT_PRIMARY_CTA_CLASSES}
+            className="w-full justify-center"
             size="sm"
             data-testid="test-step-button"
           >
@@ -179,22 +179,24 @@ const ActionCTAButton = ({
 };
 
 type TriggerCTAButtonProps = {
+  stepName: string;
   sampleDataExists: boolean;
-  stepIsValid: boolean;
   onOpenPanel: () => void;
   saving: boolean;
   hasRun: boolean;
 };
 
 const TriggerCTAButton = ({
+  stepName,
   sampleDataExists,
-  stepIsValid,
   onOpenPanel,
   saving,
   hasRun,
 }: TriggerCTAButtonProps) => {
   const runner = useTriggerTestRunner();
   const runnerBusy = runner?.isTesting ?? false;
+  const { isTestDue } = useStepTestStatus(stepName);
+  const stepIsValid = runner?.isValid ?? false;
   useConfigureStepShortcutToast(stepIsValid || runnerBusy);
 
   const fireTest = () => {
@@ -209,7 +211,7 @@ const TriggerCTAButton = ({
           variant="outline"
           onClick={onOpenPanel}
           disabled={saving}
-          className={SOFT_PRIMARY_CTA_CLASSES}
+          className="w-full justify-center"
           size="sm"
         >
           {t('Show Data')}
@@ -242,12 +244,12 @@ const TriggerCTAButton = ({
       ) : (
         <TestButtonTooltip saving={saving} invalid={!stepIsValid}>
           <Button
-            variant="outline"
+            variant={isTestDue ? 'default' : 'outline'}
             onClick={fireTest}
             disabled={testDisabled}
             keyboardShortcut="G"
             onKeyboardShortcut={fireTest}
-            className={SOFT_PRIMARY_CTA_CLASSES}
+            className="w-full justify-center"
             size="sm"
             data-testid="test-trigger-button"
           >
@@ -291,7 +293,7 @@ const TestInProgressButton = ({
     onClick={onOpenPanel}
     keyboardShortcut="G"
     onKeyboardShortcut={onOpenPanel}
-    className={SOFT_PRIMARY_CTA_CLASSES}
+    className="w-full justify-center"
     size="sm"
     data-testid={testId}
   >

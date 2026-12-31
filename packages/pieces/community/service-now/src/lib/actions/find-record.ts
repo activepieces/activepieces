@@ -5,6 +5,12 @@ import {
   tableDropdown,
   createServiceNowClient,
   servicenowAuth,
+  displayValueProp,
+  fieldsToReturnProp,
+  excludeReferenceLinksProp,
+  queryNoDomainProp,
+  uiViewProp,
+  ENCODED_QUERY_COPY,
 } from '../common/props';
 
 const FindRecordInputSchema = z.object({
@@ -34,60 +40,38 @@ export const findRecordAction = createAction({
     table: tableDropdown,
     query: Property.LongText({
       displayName: 'Query',
-      description: 'Encoded query string (e.g., state=1^priority=1)',
+      description: ENCODED_QUERY_COPY.description,
+      placeholder: ENCODED_QUERY_COPY.placeholder,
       required: true,
     }),
     limit: Property.Number({
       displayName: 'Limit',
-      description: 'Maximum records to return',
+      description: 'Maximum records to return. Empty returns up to 10,000.',
       required: false,
       defaultValue: 100,
     }),
-    fields: Property.Array({
-      displayName: 'Fields to Return',
-      description: 'Specific fields to include in response (optional)',
-      required: false,
-    }),
-    sysparm_display_value: Property.StaticDropdown({
-      displayName: 'Return Display Values',
-      description: 'How to format the response data',
-      required: false,
-      defaultValue: 'false',
-      options: {
-        disabled: false,
-        options: [
-          { label: 'Actual values', value: 'false' },
-          { label: 'Display values', value: 'true' },
-          { label: 'Both', value: 'all' },
-        ],
-      },
-    }),
-    sysparm_exclude_reference_link: Property.Checkbox({
-      displayName: 'Exclude Reference Links',
-      description: 'Exclude API links for reference fields',
-      required: false,
-      defaultValue: false,
-    }),
-    sysparm_query_no_domain: Property.Checkbox({
-      displayName: 'Query No Domain',
-      description: 'Include records from all domains',
-      required: false,
-      defaultValue: false,
-    }),
-    sysparm_view: Property.StaticDropdown({
-      displayName: 'UI View',
-      description: 'View context for returned fields',
-      required: false,
-      options: {
-        disabled: false,
-        options: [
-          { label: 'Desktop', value: 'desktop' },
-          { label: 'Mobile', value: 'mobile' },
-          { label: 'Both', value: 'both' },
-        ],
-      },
-    }),
+    fields: fieldsToReturnProp,
+    sysparm_display_value: displayValueProp,
+    sysparm_exclude_reference_link: excludeReferenceLinksProp,
+    sysparm_query_no_domain: queryNoDomainProp,
+    sysparm_view: uiViewProp,
   },
+  propertyGroups: [
+    {
+      key: 'search',
+      display: 'section',
+      label: 'Search',
+      icon: 'filter',
+      props: ['table', 'query', 'limit'],
+    },
+    {
+      key: 'response',
+      display: 'section',
+      label: 'Response',
+      icon: 'sliders',
+      props: ['sysparm_display_value', 'fields'],
+    },
+  ],
   async run(context) {
     const {
       table,

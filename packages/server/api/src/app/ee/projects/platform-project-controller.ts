@@ -33,6 +33,17 @@ export const platformProjectController: FastifyPluginAsyncZod = async (app) => {
             type: request.principal.type,
             id: request.principal.id,
         }, platformId, request.log)
+        const canChoosePieceSet = isNil(request.body.pieceSetId) || await isPlatformAdmin({
+            platformId,
+            type: request.principal.type,
+            id: request.principal.id,
+        }, platformId, request.log)
+        if (!canChoosePieceSet) {
+            throw new ActivepiecesError({
+                code: ErrorCode.AUTHORIZATION,
+                params: { message: 'Only a platform admin can choose the piece set of a project' },
+            })
+        }
         const projectWithUsage = await platformProjectService(request.log).create({
             platformId,
             displayName: request.body.displayName,
@@ -42,6 +53,7 @@ export const platformProjectController: FastifyPluginAsyncZod = async (app) => {
             globalConnectionExternalIds: canAttachGlobalConnections ? requestedGlobalConnectionExternalIds : undefined,
             alertReceiverEmail: request.body.alertReceiverEmail ?? undefined,
             sensitive: request.body.sensitive ?? undefined,
+            pieceSetId: request.body.pieceSetId,
         })
         await reply.status(StatusCodes.CREATED).send(projectWithUsage)
     })

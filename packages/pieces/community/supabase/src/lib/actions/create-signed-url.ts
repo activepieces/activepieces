@@ -1,6 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { createClient } from '@supabase/supabase-js';
 import { supabaseAuth } from '../auth';
+import { supabaseClient } from '../common/client';
+import { storagePath } from '../common/storage-path';
 import { createSignedUrlActionOutputSchema } from '../output-schemas';
 
 export const createSignedUrl = createAction({
@@ -39,18 +40,18 @@ export const createSignedUrl = createAction({
     async run(context) {
         const { bucket, path, expiresIn } = context.propsValue;
         const { url, apiKey } = context.auth.props;
-        const supabase = createClient(url, apiKey);
+        const supabase = supabaseClient.create({ auth: { url, apiKey } });
 
         const { data, error } = await supabase.storage
             .from(bucket)
-            .createSignedUrl(path, expiresIn || 3600);
+            .createSignedUrl(storagePath.toRequestPath({ filePath: path }), expiresIn || 3600);
 
         if (error) {
             throw new Error(`Failed to create signed URL: ${error.message}`);
         }
 
         return {
-            signedUrl: data.signedUrl,
+            signedUrl: storagePath.toSignedUrl({ signedUrl: data.signedUrl, bucket, filePath: path }),
         };
     },
 });

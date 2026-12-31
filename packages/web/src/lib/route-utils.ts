@@ -22,6 +22,8 @@ export const routesThatRequireProjectId = {
 };
 
 export const CHAT_ROUTE = '/chat';
+export const ALL_FLOWS_ROUTE = '/all/flows';
+export const ALL_TABLES_ROUTE = '/all/tables';
 
 export const determineDefaultRoute = ({
   checkAccess,
