@@ -30,7 +30,6 @@ export const updatedRowTrigger = createTrigger({
 		eventType: 'updated',
 		objectType: 'row',
 		id: 67890,
-		columnId: 333,
 		timestamp: '2023-10-28T12:05:00Z',
 		userId: 54321,
 		rowData: {

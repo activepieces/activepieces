@@ -1,6 +1,6 @@
 import { createAction, Property, MarkdownVariant } from '@activepieces/pieces-framework';
 import { smartsheetAuth } from '../auth';
-import { smartsheetCommon, addRowToSmartsheet } from '../common';
+import { buildCells, smartsheetCommon, addRowToSmartsheet } from '../common';
 
 export const addRowToSheet = createAction({
 	auth: smartsheetAuth,
@@ -38,32 +38,11 @@ export const addRowToSheet = createAction({
 	async run(context) {
 		const { sheet_id, cells, location_type } = context.propsValue;
 
-		// Transform dynamic cells data into proper Smartsheet format
-		const cellsData = cells as Record<string, any>;
-		const transformedCells: any[] = [];
-
-		for (const [key, value] of Object.entries(cellsData)) {
-			if (value === undefined || value === null || value === '') {
-				continue; // Skip empty values
-			}
-
-			let columnId: number;
-			const cellObj: any = {};
-
-			if (key.startsWith('column_')) {
-				// Regular column value
-				columnId = parseInt(key.replace('column_', ''));
-				cellObj.columnId = columnId;
-				cellObj.value = value;
-				if (value === 'true' || value === 'false') {
-					cellObj.strict = false;
-				}
-			} else {
-				continue; // Skip unknown keys
-			}
-
-			transformedCells.push(cellObj);
-		}
+		const transformedCells = await buildCells({
+			accessToken: context.auth.secret_text,
+			sheetId: sheet_id,
+			cells,
+		});
 
 		if (transformedCells.length === 0) {
 			throw new Error('At least one cell value must be provided');

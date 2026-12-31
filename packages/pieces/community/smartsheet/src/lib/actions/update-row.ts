@@ -1,6 +1,6 @@
 import { createAction, Property, MarkdownVariant } from '@activepieces/pieces-framework';
 import { smartsheetAuth } from '../auth';
-import { smartsheetCommon, updateRowInSmartsheet } from '../common';
+import { buildCells, smartsheetCommon, updateRowInSmartsheet } from '../common';
 
 export const updateRow = createAction({
 	auth: smartsheetAuth,
@@ -31,32 +31,11 @@ export const updateRow = createAction({
 			id: row_id,
 		};
 
-		// Transform dynamic cells data into proper Smartsheet format
-		const cellsData = cells as Record<string, any>;
-		const transformedCells: any[] = [];
-
-		for (const [key, value] of Object.entries(cellsData)) {
-			if (value === undefined || value === null || value === '') {
-				continue; // Skip empty values
-			}
-
-			let columnId: number;
-			const cellObj: any = {};
-
-			if (key.startsWith('column_')) {
-				// Regular column value
-				columnId = parseInt(key.replace('column_', ''));
-				cellObj.columnId = columnId;
-				cellObj.value = value;
-				if (value === 'true' || value === 'false') {
-					cellObj.strict = false;
-				}
-			} else {
-				continue; // Skip unknown keys
-			}
-
-			transformedCells.push(cellObj);
-		}
+		const transformedCells = await buildCells({
+			accessToken: context.auth.secret_text,
+			sheetId: sheet_id,
+			cells,
+		});
 
 		// Only add cells array if we have cells to update
 		if (transformedCells.length > 0) {

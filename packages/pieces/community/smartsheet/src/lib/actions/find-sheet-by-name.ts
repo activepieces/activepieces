@@ -189,7 +189,10 @@ export const findSheetByName = createAction({
 
     // Modified since filter
     if (modified_since) {
-      queryParams.modifiedSince = new Date(modified_since as string).toISOString();
+      const modifiedSince = new Date(modified_since);
+      queryParams.modifiedSince = numeric_dates
+        ? modifiedSince.getTime().toString()
+        : modifiedSince.toISOString();
     }
 
     // Include options

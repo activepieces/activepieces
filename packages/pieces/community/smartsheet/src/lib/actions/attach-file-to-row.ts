@@ -78,7 +78,7 @@ export const attachFileToRow = createAction({
 
     mime_type: Property.ShortText({
       displayName: 'MIME Type',
-      description: 'Format of the file. Empty: taken from the file extension.',
+      description: 'Format of the file. Empty: set from the extension for common file types.',
       placeholder: 'application/pdf',
       advanced: true,
       required: false,
@@ -132,7 +132,7 @@ export const attachFileToRow = createAction({
         const formData = new FormData();
 
         // Determine MIME type
-        const fileMimeType = mime_type || (file?.extension ? `application/${file.extension}` : 'application/octet-stream');
+        const fileMimeType = mime_type || mimeTypeFromExtension(file?.extension);
         const fileName = attachment_name || file?.filename || 'attachment';
 
         // Create blob with proper MIME type
@@ -212,3 +212,42 @@ export const attachFileToRow = createAction({
     }
   },
 });
+
+function mimeTypeFromExtension(extension?: string): string {
+  return MIME_TYPES.get((extension ?? '').replace('.', '').toLowerCase()) ?? 'application/octet-stream';
+}
+
+const MIME_TYPES = new Map([
+  ['pdf', 'application/pdf'],
+  ['doc', 'application/msword'],
+  ['docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+  ['xls', 'application/vnd.ms-excel'],
+  ['xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+  ['ppt', 'application/vnd.ms-powerpoint'],
+  ['pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation'],
+  ['rtf', 'application/rtf'],
+  ['json', 'application/json'],
+  ['xml', 'application/xml'],
+  ['zip', 'application/zip'],
+  ['txt', 'text/plain'],
+  ['csv', 'text/csv'],
+  ['html', 'text/html'],
+  ['md', 'text/markdown'],
+  ['ics', 'text/calendar'],
+  ['jpg', 'image/jpeg'],
+  ['jpeg', 'image/jpeg'],
+  ['png', 'image/png'],
+  ['gif', 'image/gif'],
+  ['webp', 'image/webp'],
+  ['svg', 'image/svg+xml'],
+  ['bmp', 'image/bmp'],
+  ['tif', 'image/tiff'],
+  ['tiff', 'image/tiff'],
+  ['heic', 'image/heic'],
+  ['mp3', 'audio/mpeg'],
+  ['wav', 'audio/wav'],
+  ['m4a', 'audio/mp4'],
+  ['mp4', 'video/mp4'],
+  ['mov', 'video/quicktime'],
+  ['webm', 'video/webm'],
+]);

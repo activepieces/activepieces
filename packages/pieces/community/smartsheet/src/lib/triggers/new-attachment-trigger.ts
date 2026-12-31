@@ -31,8 +31,6 @@ export const newAttachmentTrigger = createTrigger({
 		eventType: 'created',
 		objectType: 'attachment',
 		id: 78901, // Attachment ID
-		parentId: 67890, // e.g., Row ID if attached to a row
-		parentType: 'ROW',
 		timestamp: '2023-10-28T12:10:00Z',
 		userId: 54321,
 		attachmentData: {
@@ -40,6 +38,8 @@ export const newAttachmentTrigger = createTrigger({
 			name: 'report.pdf',
 			url: 'https://example.com/report.pdf',
 			attachmentType: 'FILE',
+			parentType: 'ROW',
+			parentId: 67890,
 			createdAt: '2023-10-28T12:10:00Z',
 			createdBy: {
 				name: 'Jane Doe',

@@ -1,5 +1,5 @@
-import { DynamicPropsValue, Property } from '@activepieces/pieces-framework';
-import { httpClient, HttpRequest, HttpMethod } from '@activepieces/pieces-common';
+import { DynamicPropsValue, MarkdownVariant, Property } from '@activepieces/pieces-framework';
+import { httpClient, HttpError, HttpRequest, HttpMethod } from '@activepieces/pieces-common';
 import crypto from 'crypto';
 import { smartsheetAuth } from '../auth';
 
@@ -42,7 +42,7 @@ export const smartsheetCommon = {
 				} catch (error) {
 					return {
 						disabled: true,
-						placeholder: 'Could not load sheets. Try again.',
+						placeholder: loadFailedText({ what: 'sheets', error }),
 						options: [],
 					};
 				}
@@ -128,7 +128,7 @@ export const smartsheetCommon = {
 				}
 
 				for (const column of columns) {
-					if (column.systemColumnType || column.type === 'PREDECESSOR') {
+					if (!isWritableColumn(column)) {
 						continue;
 					}
 
@@ -198,7 +198,12 @@ export const smartsheetCommon = {
 				return fields;
 			} catch (error) {
 				console.error('Failed to fetch columns for dynamic properties:', error);
-				return {};
+				return {
+					load_error: Property.MarkDown({
+						value: loadFailedText({ what: 'columns', error }),
+						variant: MarkdownVariant.WARNING,
+					}),
+				};
 			}
 		},
 	}),
@@ -259,7 +264,7 @@ export const smartsheetCommon = {
 			} catch (error) {
 				return {
 					disabled: true,
-					placeholder: 'Could not load rows. Try again.',
+					placeholder: loadFailedText({ what: 'rows', error }),
 					options: [],
 				};
 			}
@@ -437,6 +442,14 @@ export interface SmartsheetColumn {
 	locked?: boolean;
 	lockedForUser?: boolean;
 	systemColumnType?: string;
+	formula?: string;
+	tags?: string[];
+}
+
+export interface SmartsheetCellInput {
+	columnId: number;
+	value: unknown;
+	strict?: boolean;
 }
 
 export interface SmartsheetRow {
@@ -501,6 +514,77 @@ export interface SmartsheetReportsResponse {
 }
 
 // Helper functions
+export async function buildCells({
+	accessToken,
+	sheetId,
+	cells,
+}: {
+	accessToken: string;
+	sheetId: string | undefined;
+	cells: DynamicPropsValue;
+}): Promise<SmartsheetCellInput[]> {
+	const filledCells = Object.entries(cells).filter(
+		([key, value]) =>
+			key.startsWith('column_') && value !== undefined && value !== null && value !== '',
+	);
+	const hasNumber = filledCells.some(([, value]) => typeof value === 'number');
+	const singleSelectIds = hasNumber && sheetId ? await getSingleSelectColumnIds({ accessToken, sheetId }) : [];
+
+	return filledCells.map(([key, value]) => {
+		const columnId = parseInt(key.replace('column_', ''));
+		if (value === 'true' || value === 'false') {
+			return { columnId, value, strict: false };
+		}
+		if (typeof value === 'number' && singleSelectIds.includes(columnId)) {
+			return { columnId, value: String(value) };
+		}
+		return { columnId, value };
+	});
+}
+
+async function getSingleSelectColumnIds({
+	accessToken,
+	sheetId,
+}: {
+	accessToken: string;
+	sheetId: string;
+}): Promise<number[]> {
+	try {
+		const columns = await getSheetColumns(accessToken, sheetId);
+		return columns.filter((column) => column.type === 'PICKLIST').map((column) => column.id);
+	} catch (error) {
+		console.warn('Could not load the column types, sending numbers unchanged:', error);
+		return [];
+	}
+}
+
+function isWritableColumn(column: SmartsheetColumn): boolean {
+	const isProjectEndDate =
+		column.type === 'ABSTRACT_DATETIME' && (column.tags ?? []).includes('GANTT_END_DATE');
+	return (
+		!column.systemColumnType && !column.formula && column.type !== 'PREDECESSOR' && !isProjectEndDate
+	);
+}
+
+function loadFailedText({ what, error }: { what: string; error: unknown }): string {
+	const response = error instanceof HttpError ? error.response : undefined;
+	if (response?.status === 401 || response?.status === 403) {
+		return `Could not load ${what}. Check your connection.`;
+	}
+	if (response?.status === 429) {
+		return `Could not load ${what}: too many requests. Wait a minute and try again.`;
+	}
+	const message = readVendorMessage(response?.body);
+	return message ? `Could not load ${what}: ${message}` : `Could not load ${what}. Try again.`;
+}
+
+function readVendorMessage(body: unknown): string | undefined {
+	if (typeof body !== 'object' || body === null || !('message' in body)) {
+		return undefined;
+	}
+	return typeof body.message === 'string' && body.message.length > 0 ? body.message : undefined;
+}
+
 export async function listSheets(accessToken: string): Promise<SmartsheetSheet[]> {
 	const request: HttpRequest = {
 		method: HttpMethod.GET,
@@ -860,7 +944,7 @@ export async function getAttachmentFullDetails(accessToken: string, sheetId: str
 	}
 }
 
-export async function getCommentFullDetails(accessToken: string, sheetId: string, discussionId: string, commentId: string): Promise<SmartsheetComment | null> {
+export async function getCommentFullDetails({ accessToken, sheetId, commentId }: { accessToken: string; sheetId: string; commentId: string }): Promise<SmartsheetComment | null> {
 	try {
 		const req: HttpRequest = {
 			method: HttpMethod.GET,
@@ -871,7 +955,7 @@ export async function getCommentFullDetails(accessToken: string, sheetId: string
 		return response.body;
 	} catch (e: any) {
 		if (e.response?.status === 404) {
-			console.log(`Comment ${commentId} in discussion ${discussionId} on sheet ${sheetId} not found.`);
+			console.log(`Comment ${commentId} on sheet ${sheetId} not found.`);
 			return null;
 		}
 		console.error(`Error fetching comment ${commentId} from sheet ${sheetId}:`, e);
