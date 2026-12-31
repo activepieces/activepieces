@@ -8,7 +8,7 @@ export const updateContactTags = createAction({
   auth: tarventAuth,
   name: 'tarvent_update_contact_tag',
   classification: 'WRITE',
-  displayName: 'Add/Remove Contact Tag',
+  displayName: 'Add or Remove Contact Tags',
   description: 'Adds or removes tags on a contact.',
   audience: 'human',
   aiMetadata: {
@@ -17,24 +17,29 @@ export const updateContactTags = createAction({
     idempotent: true,
   },
   outputSchema: tarventOutputSchemas.contactTags,
+  propertyGroups: [
+    { key: 'contact', display: 'section', label: 'Contact', icon: 'user', props: ['audienceId', 'contactId'] },
+    { key: 'change', display: 'section', label: 'Change', icon: 'tag', props: ['action', 'tagIds'] },
+  ],
   props: {
     audienceId: tarventCommon.audienceId(true, 'Audience the contact belongs to.'),
     contactId: tarventCommon.contactId,
     action: Property.StaticDropdown({
-      displayName: 'Tag action',
-      description: 'Select whether to add or remove tags.',
+      displayName: 'Action',
+      description: 'Add the tags to the contact or remove them.',
       required: true,
       defaultValue: 'Add',
+      display: 'cards',
       options: {
         options: [
-          { label: 'Add', value: 'Add' },
-          { label: 'Remove', value: 'Remove' },
+          { label: 'Add', value: 'Add', description: 'Add tags', icon: 'tag' },
+          { label: 'Remove', value: 'Remove', description: 'Remove tags', icon: 'trash' },
         ],
       },
     }),
     tagIds: tarventCommon.tagIds(true, 'Tags to add or remove.'),
   },
   async run(context) {
-    return tarventOperations.setContactTags({ auth: context.auth.props, audienceId: context.propsValue.audienceId, contactId: context.propsValue.contactId, tags: context.propsValue.tagIds, remove: String(context.propsValue.action).toLowerCase() === 'remove' });
+    return tarventOperations.setContactTags({ auth: context.auth.props, audienceId: context.propsValue.audienceId, contactId: context.propsValue.contactId, tags: context.propsValue.tagIds, remove: ['remove', 'removed'].includes(String(context.propsValue.action).trim().toLowerCase()) });
   },
 });

@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { tarventAuth } from '../auth';
 import { tarventCommon } from '../common';
 import { TarventApiError, TarventCredentials, tarventTransport } from '../common/transport';
@@ -8,8 +8,8 @@ export const createTransaction = createAction({
   auth: tarventAuth,
   name: 'tarvent_create_transaction',
   classification: 'WRITE',
-  displayName: 'Send A Transactional Email',
-  description: 'Sends a transactional email. NOTE: This uses your Tarvent email API credits (a paid add-on).',
+  displayName: 'Send Transactional Email',
+  description: 'Sends a transactional email. Uses Tarvent email API credits.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -17,26 +17,39 @@ export const createTransaction = createAction({
     idempotent: false,
   },
   outputSchema: tarventOutputSchemas.transactionSent,
+  propertyGroups: [
+    { key: 'sender', display: 'section', label: 'Sender', icon: 'send', props: ['fromEmail', 'fromName', 'replyToEmail', 'replyToName'] },
+    { key: 'recipients', display: 'section', label: 'Recipients', icon: 'users', props: ['toEmail', 'ccEmail', 'bccEmail'] },
+    { key: 'message', display: 'section', label: 'Message', icon: 'text', props: ['subject', 'content_note', 'templateId', 'mimeType', 'content', 'variables'] },
+  ],
   props: {
-    groupName: tarventCommon.txGroupName(false, 'Choose an existing group name or use "Custom" to enter a new group name. This name is used for reporting.'),
     fromEmail: Property.ShortText({
-      displayName: 'From email',
-      description: 'Enter who this transaction is from.',
+      displayName: 'From Email',
       required: true,
+      width: 'half',
     }),
     fromName: Property.ShortText({
-      displayName: 'From name',
-      description: 'Enter a friendly name for who this transaction is from.',
+      displayName: 'From Name',
       required: false,
+      width: 'half',
+    }),
+    replyToEmail: Property.ShortText({
+      displayName: 'Reply-To Email',
+      required: true,
+      width: 'half',
+    }),
+    replyToName: Property.ShortText({
+      displayName: 'Reply-To Name',
+      required: false,
+      width: 'half',
     }),
     toEmail: Property.ShortText({
-      displayName: 'To email',
-      description: 'Enter the email that the transaction should be sent to.',
+      displayName: 'To Email',
       required: true,
     }),
     ccEmail: Property.Array({
-      displayName: 'CC Emails',
-      description: 'Enter emails that this transaction should be CC\'d to.',
+      displayName: 'CC',
+      description: 'Extra recipients who get a copy.',
       properties: {
         email: Property.ShortText({
           displayName: 'Email',
@@ -47,8 +60,8 @@ export const createTransaction = createAction({
       defaultValue: [],
     }),
     bccEmail: Property.Array({
-      displayName: 'BCC Emails',
-      description: 'Enter emails that this transaction should be BCC\'d to.',
+      displayName: 'BCC',
+      description: 'Hidden recipients who get a copy.',
       properties: {
         email: Property.ShortText({
           displayName: 'Email',
@@ -59,29 +72,17 @@ export const createTransaction = createAction({
       defaultValue: [],
     }),
     subject: Property.ShortText({
-      displayName: 'Subject line',
-      description: 'Enter a subject line for the transaction.',
+      displayName: 'Subject',
       required: true,
     }),
-    replyToEmail: Property.ShortText({
-      displayName: 'Reply to email',
-      description: 'Enter the email that the replies should go to.',
-      required: true,
+    content_note: Property.MarkDown({
+      value: 'Pick a template, or write the content and choose its type. A template overrides both.',
+      variant: MarkdownVariant.INFO,
     }),
-    replyToName: Property.ShortText({
-      displayName: 'Reply to name',
-      description: 'Enter a friendly name the replies should go to.',
-      required: false,
-    }),
-    variables: Property.Object({
-      displayName: 'Variables',
-      description: 'NOTE: Variable names (first column) keep only letters and numbers; any other characters are removed.',
-      required: false,
-    }),
-    templateId: tarventCommon.templateId(false, 'Select which template you\'d like to used for this transaction.'),
+    templateId: tarventCommon.templateId(false, ''),
     mimeType: Property.StaticDropdown({
-      displayName: 'Message type',
-      description: 'If "Template" is specified, this will be ignored..',
+      displayName: 'Content Type',
+      description: 'Needed when no template is chosen.',
       required: false,
       options: {
         options: [
@@ -99,13 +100,20 @@ export const createTransaction = createAction({
     }),
     content: Property.LongText({
       displayName: 'Content',
-      description: 'To merge in variables, you must use the syntax [[Tx.VariableData.VariableName]] (ex. Variable name is FirstName, merge syntax would be [[Tx.VariableData.FirstName]]) If "Template" is specified, this will be ignored.',
+      description: 'Use [[Tx.VariableData.Name]] to insert a variable.',
       required: false,
     }),
-    ignoreSuppressCheck: Property.StaticDropdown({
-      displayName: 'Ignore suppression filters',
-      description: 'Select if the suppression filters on your account should be ignored for this transaction. Leave as "Do not ignore" unless you are sure the recipient wants this email.',
+    variables: Property.Object({
+      displayName: 'Variables',
+      description: 'Names keep only letters and numbers.',
       required: false,
+    }),
+    groupName: { ...tarventCommon.txGroupName(false, 'Used for reporting. Pick one or enter a new name.'), advanced: true },
+    ignoreSuppressCheck: Property.StaticDropdown({
+      displayName: 'Ignore Suppression Filters',
+      description: 'Send even to addresses on a suppression list.',
+      required: false,
+      advanced: true,
       options: {
         options: [
           {
@@ -147,35 +155,39 @@ export const createTransactionAi = createAction({
 
 
 function agentProps() {
-  const { ignoreSuppressCheck: _ignoreSuppressCheck, groupName: _groupName, templateId: _templateId, ...rest } = createTransaction.props;
+  const { ignoreSuppressCheck: _ignoreSuppressCheck, groupName: _groupName, templateId: _templateId, content_note: _contentNote, ...rest } = createTransaction.props;
   return {
     ...rest,
+    fromEmail: { ...rest.fromEmail, description: 'Sender email address.' },
+    fromName: { ...rest.fromName, description: 'Name the recipient sees.' },
+    replyToEmail: { ...rest.replyToEmail, description: 'Where replies go.' },
+    replyToName: { ...rest.replyToName, description: 'Name shown on replies.' },
     groupName: Property.ShortText({ displayName: 'Transaction group name', description: 'Optional reporting group name.', required: false }),
     templateId: Property.ShortText({ displayName: 'Template ID', description: 'Tarvent template ID. Leave empty to send Content instead.', required: false }),
   };
 }
 
 async function sendTransaction({ auth, p, ignoreSuppressCheck }: { auth: TarventCredentials; p: TransactionInput; ignoreSuppressCheck: boolean }) {
-    const fromEmail = tarventCommon.requireText({ value: p.fromEmail, label: 'From email' });
-    const toEmail = tarventCommon.requireText({ value: p.toEmail, label: 'To email' });
-    const subject = tarventCommon.requireText({ value: p.subject, label: 'Subject line' });
-    const replyToEmail = tarventCommon.requireText({ value: p.replyToEmail, label: 'Reply to email' });
+    const fromEmail = tarventCommon.requireText({ value: p.fromEmail, label: 'From Email' });
+    const toEmail = tarventCommon.requireText({ value: p.toEmail, label: 'To Email' });
+    const subject = tarventCommon.requireText({ value: p.subject, label: 'Subject' });
+    const replyToEmail = tarventCommon.requireText({ value: p.replyToEmail, label: 'Reply-To Email' });
     const groupName = tarventCommon.trimmed(p.groupName);
     const fromName = tarventCommon.trimmed(p.fromName);
     const replyToName = tarventCommon.trimmed(p.replyToName);
     const templateId = tarventCommon.trimmed(p.templateId);
     const content = typeof p.content === 'string' && p.content.trim().length > 0 ? p.content : undefined;
-    tarventCommon.checkLength({ value: groupName, label: 'Group name', max: 100 });
-    tarventCommon.checkLength({ value: fromEmail, label: 'From email', max: 320 });
-    tarventCommon.checkLength({ value: fromName, label: 'From name', max: 255 });
-    tarventCommon.checkLength({ value: subject, label: 'Subject line', max: 500 });
-    tarventCommon.checkLength({ value: replyToEmail, label: 'Reply to email', max: 320 });
-    tarventCommon.checkLength({ value: replyToName, label: 'Reply to name', max: 255 });
+    tarventCommon.checkLength({ value: groupName, label: 'Transaction Group', max: 100 });
+    tarventCommon.checkLength({ value: fromEmail, label: 'From Email', max: 320 });
+    tarventCommon.checkLength({ value: fromName, label: 'From Name', max: 255 });
+    tarventCommon.checkLength({ value: subject, label: 'Subject', max: 500 });
+    tarventCommon.checkLength({ value: replyToEmail, label: 'Reply-To Email', max: 320 });
+    tarventCommon.checkLength({ value: replyToName, label: 'Reply-To Name', max: 255 });
     if (!templateId && !content) {
       throw new Error('Choose a Template or enter Content.');
     }
     if (!templateId && p.mimeType !== 'HTML' && p.mimeType !== 'TEXT') {
-      throw new Error('Choose a Message type (HTML or Plain text) when sending Content without a template.');
+      throw new Error('Choose a Content Type (HTML or Plain text) when sending Content without a template.');
     }
     const variables = Object.entries(p.variables ?? {}).flatMap(([name, value]) => {
       const clean = name.replace(/[^A-Za-z0-9]/g, '');

@@ -22,6 +22,22 @@ export const listContactNotes = createAction({
     limit: tarventCommon.limit,
     cursor: tarventCommon.cursor,
   },
+  propertyGroups: [
+    {
+      key: 'contact',
+      display: 'section',
+      label: 'Contact',
+      icon: 'user',
+      props: ['contactId'],
+    },
+    {
+      key: 'paging',
+      display: 'section',
+      label: 'Paging',
+      icon: 'sliders',
+      props: ['limit'],
+    },
+  ],
   async run(context) {
     const contactId = tarventCommon.requireText({ value: context.propsValue.contactId, label: 'Contact ID' });
     return tarventClient.listPage({

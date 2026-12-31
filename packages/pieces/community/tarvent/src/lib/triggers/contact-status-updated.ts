@@ -15,34 +15,30 @@ export const contactStatusUpdatedTrigger = createTrigger({
   },
   type: TriggerStrategy.WEBHOOK,
   outputSchema: tarventOutputSchemas.contactEvent,
+  propertyGroups: [
+    { key: 'event', display: 'section', label: 'Event', icon: 'users', props: ['status'] },
+    { key: 'filters', display: 'section', label: 'Only Fire When', icon: 'filter', props: ['audienceId', 'groupId', 'tagId'] },
+    { key: 'output', display: 'section', label: 'Output', icon: 'sliders', props: ['include'] },
+  ],
   props: {
-    include: tarventCommon.include,
     status: Property.StaticDropdown({
-      displayName: 'Select what status should fire this trigger.',
-      description: 'If not included, only the contact ID, email and unique identifier will be passed back.',
+      displayName: 'Status',
+      description: 'Which status change fires the trigger.',
       required: true,
       defaultValue: 'Any',
+      display: 'cards',
       options: {
         options: [
-          {
-            label: 'Any',
-
-            value: 'Any',
-          },
-          {
-            label: 'Subscribe',
-            value: 'ACTIVE',
-          },
-          {
-            label: 'Unsubscribe',
-            value: 'OPT_OUT',
-          },
+          { label: 'Any', value: 'Any', description: 'Either change', icon: 'users' },
+          { label: 'Subscribed', value: 'ACTIVE', description: 'Opted in', icon: 'inbox' },
+          { label: 'Unsubscribed', value: 'OPT_OUT', description: 'Opted out', icon: 'user' },
         ],
       },
     }),
-    audienceId: tarventCommon.audienceId(false, 'If specified, the trigger will only fire if contact is in the selected audience.'),
-    groupId: tarventCommon.audienceGroupId(false, 'If specified, the trigger will only fire if contact is in the selected group.'),
-    tagId: tarventCommon.tagId(false, 'If specified, the trigger will only fire if contact has the selected tag.')
+    audienceId: tarventCommon.audienceId(false, 'Only fire for contacts in this audience.'),
+    groupId: tarventCommon.audienceGroupId(false, 'Only fire for contacts in this group.'),
+    tagId: tarventCommon.tagId(false, 'Only fire for contacts with this tag.'),
+    include: tarventCommon.include,
   },
   ...tarventWebhook.handlers({ type: 'contactStatusUpdated', storeKey: 'tarvent_contact_status_updated' }),
   sampleData: {

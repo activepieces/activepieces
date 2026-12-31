@@ -21,6 +21,15 @@ export const deleteContact = createAction({
     audienceId: tarventCommon.audienceId(true, 'Audience the contact belongs to.'),
     contactId: tarventCommon.contactId,
   },
+  propertyGroups: [
+    {
+      key: 'contact',
+      display: 'section',
+      label: 'Contact',
+      icon: 'user',
+      props: ['audienceId', 'contactId'],
+    },
+  ],
   async run(context) {
     return tarventOperations.deleteContact({ auth: context.auth.props, audienceId: context.propsValue.audienceId, contactId: context.propsValue.contactId });
   },

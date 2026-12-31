@@ -17,8 +17,12 @@ export const getCustomEvent = createAction({
     idempotent: true,
   },
   outputSchema: tarventOutputSchemas.customEventPage,
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['name'] },
+    { key: 'paging', display: 'section', label: 'Paging', icon: 'sliders', props: ['limit'] },
+  ],
   props: {
-    name: Property.ShortText({ displayName: 'Custom event name', description: 'Find custom events whose name contains this text.', required: false }),
+    name: Property.ShortText({ displayName: 'Name', description: 'Events whose name contains this text.', required: false }),
     limit: tarventCommon.limit,
     cursor: tarventCommon.cursor,
   },

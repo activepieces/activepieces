@@ -8,7 +8,7 @@ export const createAudienceGroup = createAction({
   auth: tarventAuth,
   name: 'tarvent_create_audience_group',
   classification: 'WRITE',
-  displayName: 'Create An Audience Group',
+  displayName: 'Create Audience Group',
   description: 'Creates an audience group in the selected audience.',
   audience: 'human',
   aiMetadata: {
@@ -17,19 +17,23 @@ export const createAudienceGroup = createAction({
     idempotent: false,
   },
   outputSchema: tarventOutputSchemas.audienceGroup,
+  propertyGroups: [
+    { key: 'group', display: 'section', label: 'Group', icon: 'users', props: ['audienceId', 'name', 'description', 'isPublic'] },
+  ],
   props: {
     audienceId: tarventCommon.audienceId(true, 'Audience to create the group in.'),
-    name: tarventCommon.name('Group name', true, 'Enter the group name. (100 character limit)'),
-    description: tarventCommon.name('Group description', false, 'What the group is for (255 character limit). If the group is public this description shows in forms that have the groups question.'),
+    name: tarventCommon.name('Group Name', true, 'Up to 100 characters.'),
+    description: tarventCommon.name('Group Description', false, 'Shown in forms that ask for groups, if the group is public.'),
     isPublic: Property.StaticDropdown({
-      displayName: 'Public group',
-      description: 'Public groups are shown in forms with the groups question.',
+      displayName: 'Visibility',
+      description: 'Public groups appear in forms that ask for groups.',
       required: true,
       defaultValue: 'false',
+      display: 'cards',
       options: {
         options: [
-          { label: 'True', value: 'true' },
-          { label: 'False', value: 'false' },
+          { label: 'Public', value: 'true', description: 'In forms', icon: 'users' },
+          { label: 'Private', value: 'false', description: 'Not in forms', icon: 'user' },
         ],
       },
     }),
