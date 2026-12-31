@@ -86,7 +86,7 @@
   "Spellings or earlier text in English to guide the translation.": "Spellingen of eerdere tekst in het Engels om de vertaling te sturen.",
   "Groq model ID, e.g. \"openai/gpt-oss-20b\". Use List Models to find the IDs on this account.": "Groq-model-ID, bijvoorbeeld \"openai/gpt-oss-20b\". Gebruik Lijst modellen om de ID's op dit account te vinden.",
   "The conversation as a JSON array of messages, oldest first, e.g. [{\"role\": \"system\", \"content\": \"Be brief.\"}, {\"role\": \"user\", \"content\": \"Hello\"}]. Roles: system, user, assistant, tool.": "Het gesprek als een JSON-array van berichten, oudste eerst, bijvoorbeeld [{\"role\": \"system\", \"content\": \"Wees beknopt.\"}, {\"role\": \"user\", \"content\": \"Hallo\"}]. Rollen: system, user, assistant, tool.",
-  "Includes reasoning. When empty, Groq's own low limit cuts long replies.": "Bevat redenering. Stel dit in voor lange antwoorden: Groq's standaardwaarde is laag.",
+  "Includes reasoning. When empty, Groq's own low limit cuts long replies.": "Inclusief redenering. Wanneer leeg, beperkt Groq's eigen lage limiet lange antwoorden.",
   "Sampling temperature from 0 to 2. Lower is more focused. Defaults to 1.": "Samplingtemperatuur van 0 tot 2. Lager is gerichter. Standaard is 1.",
   "Nucleus sampling from 0 to 1. Set this or Temperature, not both. Defaults to 1.": "Nucleus sampling van 0 tot 1. Stel dit of Temperatuur in, niet allebei. Standaard is 1.",
   "Up to 4 strings that end generation. The reply does not include them.": "Tot 4 strings die de generatie beëindigen. Het antwoord bevat ze niet.",
