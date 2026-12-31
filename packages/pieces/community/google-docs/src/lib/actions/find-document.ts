@@ -1,13 +1,14 @@
-import { googleDocsAuth, createGoogleClient } from '../auth';
+import { googleDocsAuth } from '../auth';
+import { googleDocsApi } from '../common/api';
+import { googleDocsClient } from '../common/client';
 import {
 	createAction,
 	DynamicPropsValue,
 	Property,
 } from '@activepieces/pieces-framework';
-import { drive as googleDrive } from '@googleapis/drive';
-import { docs as googleDocs } from '@googleapis/docs';
-import { folderIdProp } from '../common/props';
-import { driveQuery } from '../common/drive-query';
+import { googleDocsProps } from '../common/props';
+import { googleDocsUtils } from '../common/utils';
+import type { drive_v3 } from '../common/types';
 import { findDocumentActionOutputSchema } from '../output-schemas';
 
 export const findDocumentAction = createAction({
@@ -19,7 +20,7 @@ export const findDocumentAction = createAction({
 	audience: 'human',
 	aiMetadata: {
 		description:
-			'Searches Google Drive for a Google Docs document whose name contains the given text, optionally scoped to a folder, and returns the first match. Use when an agent has a document name but not its ID and needs to resolve it. Idempotent only when used purely for lookup; enabling "Create a new document if not found" makes it create (and optionally move) a new document on each miss, which is a mutating side effect.',
+			'Searches Google Drive for a Google Docs document whose name contains the given text, optionally scoped to a folder. A document named exactly the given text wins; otherwise the most recently modified match is returned. Google matches only from the start of a word: "World" finds "Hello World" but not "HelloWorld". Use when an agent has a document name but not its ID and needs to resolve it. Idempotent only when used purely for lookup; enabling "Create a new document if not found" makes it create (and optionally move) a new document on each miss, which is a mutating side effect.',
 		idempotent: false,
 	},
 	propertyGroups: [
@@ -41,11 +42,12 @@ export const findDocumentAction = createAction({
 	props: {
 		name: Property.ShortText({
 			displayName: 'Document Name',
-			description: 'Matches any document whose name contains this text.',
+			description:
+				"An exact name wins; otherwise the most recently modified document with a word that starts with this text. Google can't match text in the middle of a word: 'World' finds 'Hello World' but not 'HelloWorld'.",
 			placeholder: 'Q3 report',
 			required: true,
 		}),
-		folderId: folderIdProp,
+		folderId: googleDocsProps.folderId({ required: false }),
 		createIfNotFound: Property.Checkbox({
 			displayName: 'Create If Not Found',
 			defaultValue: false,
@@ -79,30 +81,17 @@ export const findDocumentAction = createAction({
 		const { name: documentName, folderId, createIfNotFound, newDocumentProps } = context.propsValue;
 		const newDocumentContent = newDocumentProps?.['content'] as string;
 
-		const authClient = await createGoogleClient(context.auth);
+		const { drive, docs } = await googleDocsClient.create({ auth: context.auth });
 
-		const drive = googleDrive({ version: 'v3', auth: authClient });
-		const docs = googleDocs({ version: 'v1', auth: authClient });
-
-		// Search for the document in Google Drive
-		const query: string[] = [
-			`name contains '${driveQuery.escapeLiteral(documentName)}'`,
+		const filters = [
 			`mimeType='application/vnd.google-apps.document'`,
 			'trashed=false',
+			...(folderId ? [`'${googleDocsUtils.escapeDriveQueryLiteral(folderId)}' in parents`] : []),
 		];
 
-		if (folderId) query.push(`'${driveQuery.escapeLiteral(folderId)}' in parents`);
-
-		const response = await drive.files.list({
-			q: query.join(' and '),
-			supportsAllDrives: true,
-			fields: '*',
-			pageSize: 1,
-			includeItemsFromAllDrives: true,
-			corpora: 'allDrives',
-		});
-
-		const existingFile = response.data.files?.[0];
+		const existingFile =
+			(await findFirstDocument({ drive, query: [`name = '${googleDocsUtils.escapeDriveQueryLiteral(documentName)}'`, ...filters] })) ??
+			(await findFirstDocument({ drive, query: [`name contains '${googleDocsUtils.escapeDriveQueryLiteral(documentName)}'`, ...filters] }));
 
 		if (existingFile) {
 			return { found: true, file: existingFile };
@@ -119,12 +108,16 @@ export const findDocumentAction = createAction({
 
 		// Insert content into the new document
 		if (newDocumentContent) {
-			// appending text
-			await docs.documents.batchUpdate({
+			await googleDocsApi.writeOrTrash({
+				auth: context.auth,
 				documentId,
-				requestBody: {
-					requests: [{ insertText: { text: newDocumentContent, endOfSegmentLocation: {} } }],
-				},
+				write: () =>
+					docs.documents.batchUpdate({
+						documentId,
+						requestBody: {
+							requests: [{ insertText: { text: newDocumentContent, endOfSegmentLocation: {} } }],
+						},
+					}),
 			});
 		}
 
@@ -155,3 +148,22 @@ export const findDocumentAction = createAction({
 		return { found: false, file: finalFile.data };
 	},
 });
+
+async function findFirstDocument({
+	drive,
+	query,
+}: {
+	drive: drive_v3.Drive;
+	query: string[];
+}): Promise<drive_v3.Schema$File | undefined> {
+	const response = await drive.files.list({
+		q: query.join(' and '),
+		supportsAllDrives: true,
+		fields: '*',
+		pageSize: 1,
+		orderBy: 'modifiedTime desc',
+		includeItemsFromAllDrives: true,
+		corpora: 'allDrives',
+	});
+	return response.data.files?.[0];
+}

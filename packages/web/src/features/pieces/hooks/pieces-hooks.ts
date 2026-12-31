@@ -304,7 +304,7 @@ export const piecesHooks = {
     props: UsePiecesSearchProps,
   ): {
     isLoading: boolean;
-    isError: boolean;
+    isLoadingError: boolean;
     refetch: () => Promise<unknown>;
     data: CategorizedStepMetadataWithSuggestions[];
   } => {
@@ -316,19 +316,19 @@ export const piecesHooks = {
     const {
       metadata,
       isLoading: isLoadingPieces,
-      isError,
+      isLoadingError,
       refetch,
     } = stepsHooks.useAllStepsMetadata(props);
     const { platform } = platformHooks.useCurrentPlatform();
     if (!metadata || isLoadingPieces) {
       return {
-        isLoading: !isError,
-        isError,
+        isLoading: !isLoadingError,
+        isLoadingError,
         refetch,
         data: [],
       };
     }
-    const queryState = { isLoading: false, isError, refetch };
+    const queryState = { isLoading: false, isLoadingError, refetch };
     const piecesMetadataWithoutEmptySuggestions =
       filterOutPiecesWithNoSuggestions(metadata).filter(
         (stepMetadata) =>

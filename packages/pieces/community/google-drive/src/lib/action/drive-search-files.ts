@@ -2,6 +2,11 @@ import { googleDriveAuth, createGoogleClient } from '../auth';
 import { Property, createAction } from '@activepieces/pieces-framework';
 import { drive as googleDrive } from '@googleapis/drive';
 import { common } from '../common';
+import { driveFileFields } from '../common/file-fields';
+import {
+  assertEmptyIsReal,
+  resolveSearchScope,
+} from '../common/list-drive-files';
 import {
   buildDriveSearchQuery,
   DRIVE_SEARCH_FIELD_CHOICES,
@@ -31,7 +36,7 @@ export const driveSearchFiles = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Searches Drive for files or folders matching a name, full-text, or MIME-type query, optionally scoped to a parent folder. Use this to resolve a human-readable name into a file/folder ID before acting on it; to list a known folder\'s children use `drive_list_files` instead. Read-only.',
+      'Searches Drive for files or folders matching a name, full-text, or MIME-type query, optionally scoped to a parent folder. Contains on a name matches only the start of a word. Items in the trash are left out unless include_trashed is on. Use this to resolve a human-readable name into a file/folder ID before acting on it; to list a known folder\'s children use `drive_list_files` instead. Read-only.',
     idempotent: true,
   },
   outputSchema: driveSearchFilesOutputSchema,
@@ -50,7 +55,7 @@ export const driveSearchFiles = createAction({
     }),
     operator: Property.StaticDropdown({
       displayName: 'Operator',
-      description: 'The operator to create criteria.',
+      description: 'In names, Contains matches the start of a word, not the middle.',
       required: true,
       options: {
         options: DRIVE_SEARCH_OPERATOR_CHOICES.map((value): DropdownChoice => ({
@@ -91,6 +96,12 @@ export const driveSearchFiles = createAction({
       defaultValue: false,
       required: false,
     }),
+    include_trashed: Property.Checkbox({
+      displayName: 'Include Trashed',
+      description: 'Also find items in the trash, for example to restore one.',
+      defaultValue: false,
+      required: false,
+    }),
   },
   async run(context) {
     const authClient = await createGoogleClient(context.auth);
@@ -102,23 +113,31 @@ export const driveSearchFiles = createAction({
       query: context.propsValue.value,
       parentFolder: context.propsValue.parent_folder_id,
       type: context.propsValue.type ?? 'all',
+      includeTrashed: context.propsValue.include_trashed ?? false,
     });
 
+    const { params: scope, lookupError } = await resolveSearchScope({
+      auth: context.auth,
+      folderId: context.propsValue.parent_folder_id,
+      includeTeamDrives: context.propsValue.include_team_drives ?? false,
+      includeTrashed: context.propsValue.include_trashed ?? false,
+    });
     const listing = await common.listFilesAcrossCorpora({
       drive,
       params: {
         q: finalQuery,
-        fields:
-          'nextPageToken, incompleteSearch, files(id, name, mimeType, createdTime, modifiedTime)',
-        includeItemsFromAllDrives: context.propsValue.include_team_drives ?? false,
-        supportsAllDrives: true,
-        corpora: context.propsValue.include_team_drives ? 'allDrives' : 'user',
+        fields: `nextPageToken, incompleteSearch, files(${driveFileFields({
+          schema: driveSearchFilesOutputSchema,
+          listKey: 'files',
+        })})`,
+        ...scope,
         pageSize: 1000,
       },
       maxPages: undefined,
       deadline: Date.now() + common.actionListingBudgetMs,
       wording: 'action',
     });
+    assertEmptyIsReal({ found: listing.files.length, lookupError });
     return listing.files;
   },
 });

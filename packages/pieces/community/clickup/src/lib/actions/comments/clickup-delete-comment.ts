@@ -11,14 +11,14 @@ export const clickupDeleteComment = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Delete a ClickUp comment identified by its comment ID. Obtain the comment ID from Get Task Comments or Get Threaded Comments. Removing an already-deleted comment is treated as a no-op, so this is safe to retry.',
+      'Delete a ClickUp comment identified by its comment ID. Obtain the comment ID from Get Task Comments, which also returns replies. Removing an already-deleted comment is treated as a no-op, so this is safe to retry.',
     idempotent: true,
   },
   displayName: 'Delete Comment',
   props: {
     comment_id: Property.ShortText({
       description:
-        'The ID of the comment to delete (from Get Task Comments or Get Threaded Comments)',
+        'The ID of the comment to delete (from Get Task Comments, which also returns replies)',
       displayName: 'Comment ID',
       required: true,
     }),

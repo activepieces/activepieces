@@ -1,0 +1,17 @@
+export const pinInput = {
+  ad_account_id: undefined,
+  board_id: '1',
+  board_section_id: undefined,
+  title: 'Summer salad',
+  description: undefined,
+  media_source_type: 'image_url',
+  media_url: 'https://example.com/a.jpg',
+  link: undefined,
+  dominant_color: undefined,
+  alt_text: undefined,
+  parent_pin_id: undefined,
+  sponsor_id: undefined,
+  product_tags: undefined,
+  note: undefined,
+  is_removable: undefined,
+};

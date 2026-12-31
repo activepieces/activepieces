@@ -9,7 +9,7 @@ export const recordSideEffects = (_log: FastifyBaseLogger) => ({
         params: BulkSideEffectParams,
         eventKey: keyof typeof EVENT_TYPE_MAP,
     ) {
-        const { projectId, tableId, records, logger, authorization } = params
+        const { projectId, tableId, records, logger } = params
         if (records.length === 0) {
             return
         }
@@ -36,9 +36,7 @@ export const recordSideEffects = (_log: FastifyBaseLogger) => ({
                     saveSampleData: false,
                     data: async (_projectId: string) => ({
                         method: 'POST',
-                        headers: {
-                            authorization,
-                        },
+                        headers: {},
                         body: { record },
                         queryParams: {},
                     }),
@@ -80,6 +78,5 @@ type BulkSideEffectParams = {
     tableId: string
     records: PopulatedRecord[]
     logger: FastifyBaseLogger
-    authorization: string
     agentUpdate?: boolean
 }

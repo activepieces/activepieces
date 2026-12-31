@@ -14,7 +14,7 @@ export const getClickupTask = createAction({
   displayName: 'Get Task',
   props: {
     task_id: Property.ShortText({
-      description: "The code at the end of the task's URL in ClickUp.",
+      description: "The code at the end of the task's URL in ClickUp. Custom task IDs such as DEV-42 are not accepted.",
       displayName: 'Task ID',
       placeholder: 'e.g. 86b0x1abc',
       required: true,
