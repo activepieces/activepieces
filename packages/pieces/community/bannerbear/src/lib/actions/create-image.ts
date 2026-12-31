@@ -123,10 +123,16 @@ export const bannerbearCreateImageAction = createAction({
       throw new Error('Please select a template.');
     }
     const templateVersion = toOptionalInteger(propsValue.template_version);
+    const modifications = toModifications(propsValue.modifications ?? {});
     const body = bannerbearClient.buildImageRequest({
       apiKey,
       templateUid,
-      modifications: toModifications(propsValue.modifications ?? {}),
+      modifications,
+      layers: await bannerbearClient.loadV5Layers({
+        apiKey,
+        templateUid,
+        modifications,
+      }),
       transparent: propsValue.transparent,
       renderPdf: propsValue.render_pdf,
       metadata: propsValue.metadata,
@@ -237,13 +243,11 @@ function toV5Fields({
   fields: LayerField[];
 }): LayerField[] {
   return fields
+    .filter((field) => bannerbearClient.supportsV5Field({ key: field.key, type }))
     .map((field) =>
-      field.key === 'color' && type !== 'text' ? BACKGROUND_FIELD : field
-    )
-    .filter(
-      (field) =>
-        !V5_UNSUPPORTED_FIELDS.includes(field.key) &&
-        (field.key !== 'target' || type === 'qr_code')
+      field.key === 'effect'
+        ? { ...field, description: 'Grayscale or Sepia.' }
+        : field
     );
 }
 
@@ -268,19 +272,6 @@ const SEPARATOR = '::';
 
 const NUMBER_FIELDS = ['rating', 'border_width', 'shift_x', 'shift_y'];
 
-const V5_UNSUPPORTED_FIELDS = [
-  'effect',
-  'gradient',
-  'shift_x',
-  'shift_y',
-  'anchor_x',
-  'anchor_y',
-  'disable_face_detect',
-  'disable_smart_crop',
-];
-
-const BACKGROUND_FIELD: LayerField = { key: 'background', label: 'Background', description: 'Hex color.', placeholder: '#000000' };
-
 const COMMON_FIELDS: LayerField[] = [
   { key: 'color', label: 'Color', description: 'Hex color.', placeholder: '#FF0000' },
   { key: 'gradient', label: 'Gradient', description: 'Two or more hex colors, separated by commas.', placeholder: '#000000, #FFFFFF' },
@@ -289,13 +280,13 @@ const COMMON_FIELDS: LayerField[] = [
   { key: 'shift_x', label: 'Shift X', description: 'Move the layer along the x axis (pixels).', kind: 'number' },
   { key: 'shift_y', label: 'Shift Y', description: 'Move the layer along the y axis (pixels).', kind: 'number' },
   { key: 'target', label: 'Link Target', description: 'Link opened by clicking this layer in the PDF.', placeholder: 'https://example.com' },
-  { key: 'hide', label: 'Hide', description: 'Hide this layer.', kind: 'checkbox' },
+  { key: 'hide', label: 'Hide', description: 'On hides this layer. Off can show a layer that the template hides.', kind: 'checkbox' },
 ];
 
 const TEXT_FIELDS: LayerField[] = [
   { key: 'text', label: 'Text', description: 'Replacement text.' },
   { key: 'color', label: 'Text Color', description: 'Hex color.', placeholder: '#FF0000' },
-  BACKGROUND_FIELD,
+  { key: 'background', label: 'Background', description: 'Hex color.', placeholder: '#000000' },
   { key: 'font_family', label: 'Font', description: 'Font family name.', placeholder: 'Roboto' },
   { key: 'text_align_h', label: 'Horizontal Align', description: 'left, center or right.' },
   { key: 'text_align_v', label: 'Vertical Align', description: 'top, center or bottom.' },

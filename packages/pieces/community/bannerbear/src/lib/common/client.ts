@@ -4,6 +4,7 @@ import {
   HttpMethod,
   QueryParams,
 } from '@activepieces/pieces-common';
+import { tryCatch } from '@activepieces/core-utils';
 
 export const bannerbearClient = {
   getVersion(apiKey: string): BannerbearApiVersion {
@@ -126,6 +127,8 @@ export const bannerbearClient = {
   normalizeTemplate,
   readTemplateUid,
   buildImageRequest,
+  loadV5Layers,
+  supportsV5Field,
   createImageAndWait,
   throwIfFailed,
   parseModificationsJson,
@@ -207,18 +210,154 @@ function readTemplateUid(template: unknown): string | null {
   return null;
 }
 
-function toV5Object(mod: V2Modification): Record<string, unknown> {
-  const result: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(mod)) {
-    if (value === undefined || value === null || value === '') {
-      continue;
-    }
-    if (value === false && V5_OMITTED_WHEN_FALSE.includes(key)) {
-      continue;
-    }
-    result[V2_TO_V5_KEYS[key] ?? key] = toV5Value({ key, value });
+async function loadV5Layers({
+  apiKey,
+  templateUid,
+  modifications,
+}: {
+  apiKey: string;
+  templateUid: string;
+  modifications: V2Modification[];
+}): Promise<RawV5Layer[]> {
+  const isV5 = bannerbearClient.getVersion(apiKey) === 'v5';
+  if (!isV5 || !modifications.some((mod) => needsLayerType(mod))) {
+    return [];
   }
-  return result;
+  const { data } = await tryCatch(() =>
+    bannerbearClient.request<RawTemplate>({
+      apiKey,
+      method: HttpMethod.GET,
+      path: bannerbearClient.templatePath({ apiKey, uid: templateUid }),
+    })
+  );
+  return data?.config?.objects ?? [];
+}
+
+function needsLayerType(mod: V2Modification): boolean {
+  return (
+    !('text' in mod) &&
+    V5_TYPE_DEPENDENT_KEYS.some((key) => !isSkippedOnV5({ key, value: mod[key] }))
+  );
+}
+
+function isSkippedOnV5({ key, value }: { key: string; value: unknown }): boolean {
+  return (
+    value === undefined ||
+    value === null ||
+    value === '' ||
+    (value === false && V5_OMITTED_WHEN_FALSE.includes(key))
+  );
+}
+
+function supportsV5Field({ key, type }: { key: string; type: string }): boolean {
+  return V5_LAYER_TYPES[key]?.includes(type) ?? true;
+}
+
+function toV5Object({
+  mod,
+  layers,
+}: {
+  mod: V2Modification;
+  layers: RawV5Layer[];
+}): Record<string, unknown> {
+  const layer = layers.find((item) =>
+    mod['id'] ? item.id === mod['id'] : item.name === mod['name']
+  );
+  const entries = Object.entries(mod)
+    .filter(([key, value]) => !isSkippedOnV5({ key, value }))
+    .map(([key, value]) => ({
+      key,
+      value,
+      converted: toV5LayerField({ key, value, mod, layer }),
+    }));
+  const converted = entries.map((entry) => entry.converted ?? {});
+  const renamed = entries
+    .filter((entry) => entry.converted === undefined)
+    .map(({ key, value }) => ({
+      [V2_TO_V5_KEYS[key] ?? key]: toV5Value({ key, value }),
+    }));
+  return Object.fromEntries(
+    [...converted, ...renamed].flatMap((fields) => Object.entries(fields))
+  );
+}
+
+function toV5LayerField({
+  key,
+  value,
+  mod,
+  layer,
+}: {
+  key: string;
+  value: unknown;
+  mod: V2Modification;
+  layer: RawV5Layer | undefined;
+}): Record<string, unknown> | undefined {
+  if (key === 'border_width' && Number(value) > 0) {
+    return { 'border-width': value, 'border-style': 'solid' };
+  }
+  const type = layer?.type;
+  if (!layer || !type || !supportsV5Field({ key, type })) {
+    return undefined;
+  }
+  switch (key) {
+    case 'color':
+      return { [V5_COLOR_KEYS[type] ?? 'background-color']: value };
+    case 'gradient': {
+      const gradient = toCssGradient(value);
+      return gradient ? { 'background-gradient': gradient } : undefined;
+    }
+    case 'effect': {
+      const filter = V5_EFFECT_KEYS.get(toWord(value));
+      return filter ? { [filter]: 1 } : undefined;
+    }
+    case 'anchor_x':
+      return ANCHORS_X.includes(toWord(value))
+        ? { 'background-position': toV5Position({ mod, layer }) }
+        : undefined;
+    case 'anchor_y':
+      return ANCHORS_Y.includes(toWord(value))
+        ? { 'background-position': toV5Position({ mod, layer }) }
+        : undefined;
+    case 'disable_face_detect':
+      return layer['ai-detect'] === 'subject' ? {} : { 'ai-detect': 'off' };
+    case 'disable_smart_crop':
+      return layer['ai-detect'] === 'face' ? {} : { 'ai-detect': 'off' };
+    default:
+      return undefined;
+  }
+}
+
+function toCssGradient(value: unknown): string | undefined {
+  if (typeof value === 'string' && value.includes('gradient(')) {
+    return value.trim();
+  }
+  const items: unknown[] =
+    typeof value === 'string' ? value.split(',') : Array.isArray(value) ? value : [];
+  const colors = items.map((item) => String(item).trim()).filter((item) => item !== '');
+  if (colors.length === 0) {
+    return undefined;
+  }
+  const stops = colors.length === 1 ? [colors[0], colors[0]] : colors;
+  return `linear-gradient(${stops.join(', ')})`;
+}
+
+function toV5Position({
+  mod,
+  layer,
+}: {
+  mod: V2Modification;
+  layer: RawV5Layer;
+}): string {
+  const current = toWord(layer['background-position']).split(' ');
+  const pick = ({ value, words }: { value: unknown; words: string[] }) =>
+    [toWord(value), ...current].find((word) => words.includes(word)) ?? 'center';
+  const x = pick({ value: mod['anchor_x'], words: ANCHORS_X });
+  const y = pick({ value: mod['anchor_y'], words: ANCHORS_Y });
+  return [y, x].filter((word) => word !== 'center').join(' ') || 'center';
+}
+
+function toWord(value: unknown): string {
+  return typeof value === 'string' ? value.trim().toLowerCase() : '';
 }
 
 function toV5Value({ key, value }: { key: string; value: unknown }): unknown {
@@ -236,6 +375,7 @@ function buildImageRequest({
   renderPdf,
   metadata,
   templateVersion,
+  layers = [],
 }: {
   apiKey: string;
   templateUid: string;
@@ -244,6 +384,7 @@ function buildImageRequest({
   renderPdf?: boolean;
   metadata?: string;
   templateVersion?: number;
+  layers?: RawV5Layer[];
 }): Record<string, unknown> {
   if (bannerbearClient.getVersion(apiKey) === 'v5') {
     const formats = ['png'];
@@ -253,7 +394,7 @@ function buildImageRequest({
     const body: Record<string, unknown> = {
       template: templateUid,
       modifications: {
-        objects: modifications.map((m) => toV5Object(m)),
+        objects: modifications.map((mod) => toV5Object({ mod, layers })),
         template: transparent ? { transparent: true } : undefined,
       },
       formats,
@@ -505,6 +646,49 @@ const V2_TO_V5_VALUES: Record<string, Map<string, string>> = {
 
 const V5_OMITTED_WHEN_FALSE = ['disable_face_detect', 'disable_smart_crop'];
 
+const V5_TYPE_DEPENDENT_KEYS = [
+  'color',
+  'gradient',
+  'effect',
+  'anchor_x',
+  'anchor_y',
+  'disable_face_detect',
+  'disable_smart_crop',
+];
+
+const V5_COLOR_KEYS: Record<string, string> = {
+  text: 'color',
+  svg_shape: 'fill',
+  qr_code: 'qr-color',
+  bar_code: 'barcode-color',
+  rating: 'rating-color',
+};
+
+const V5_EFFECT_KEYS = new Map([
+  ['grayscale', 'grayscale'],
+  ['sepia', 'sepia'],
+]);
+
+const ANCHORS_X = ['left', 'center', 'right'];
+const ANCHORS_Y = ['top', 'center', 'bottom'];
+
+const V5_IMAGE_CONTAINERS = [
+  'rectangle_image_container',
+  'circle_image_container',
+];
+
+const V5_LAYER_TYPES: Record<string, string[]> = {
+  gradient: ['rectangle', 'circle', 'svg_shape', ...V5_IMAGE_CONTAINERS],
+  effect: ['image', ...V5_IMAGE_CONTAINERS],
+  anchor_x: V5_IMAGE_CONTAINERS,
+  anchor_y: V5_IMAGE_CONTAINERS,
+  disable_face_detect: V5_IMAGE_CONTAINERS,
+  disable_smart_crop: V5_IMAGE_CONTAINERS,
+  shift_x: [],
+  shift_y: [],
+  target: ['qr_code'],
+};
+
 export type BannerbearApiVersion = 'v2' | 'v5';
 
 export type V2Modification = Record<string, unknown>;
@@ -550,7 +734,15 @@ export type RawTemplate = {
   tags?: string[];
   created_at?: string | null;
   available_modifications?: (Record<string, unknown> & { name: string })[];
-  config?: { objects?: { name?: string; id?: string; type?: string }[] };
+  config?: { objects?: RawV5Layer[] };
+};
+
+export type RawV5Layer = {
+  name?: string;
+  id?: string;
+  type?: string;
+  'background-position'?: string;
+  'ai-detect'?: string;
 };
 
 export type NormalizedLayer = {

@@ -7,6 +7,7 @@ const layers = [
   { name: 'box', type: 'rectangle' },
   { name: 'photo', type: 'image' },
   { name: 'code', type: 'qr_code' },
+  { name: 'frame', type: 'rectangle_image_container' },
 ];
 
 const fieldsByLayer = async (apiKey: string) => {
@@ -46,6 +47,10 @@ describe('Create Image layer fields', () => {
         ...common,
       ],
       code: ['target', 'color', 'gradient', 'border_width', 'border_color', 'shift_x', 'shift_y', 'hide'],
+      frame: [
+        'image_url', 'effect', 'anchor_x', 'anchor_y', 'fill_type', 'disable_face_detect', 'disable_smart_crop',
+        ...common,
+      ],
     });
   });
 
@@ -55,9 +60,13 @@ describe('Create Image layer fields', () => {
         'text', 'color', 'background', 'font_family', 'text_align_h', 'text_align_v', 'font_family_2', 'color_2',
         'border_width', 'border_color', 'hide',
       ],
-      box: ['background', 'border_width', 'border_color', 'hide'],
-      photo: ['image_url', 'fill_type', 'background', 'border_width', 'border_color', 'hide'],
-      code: ['target', 'background', 'border_width', 'border_color', 'hide'],
+      box: ['color', 'gradient', 'border_width', 'border_color', 'hide'],
+      photo: ['image_url', 'effect', 'fill_type', 'color', 'border_width', 'border_color', 'hide'],
+      code: ['target', 'color', 'border_width', 'border_color', 'hide'],
+      frame: [
+        'image_url', 'effect', 'anchor_x', 'anchor_y', 'fill_type', 'disable_face_detect', 'disable_smart_crop',
+        'color', 'gradient', 'border_width', 'border_color', 'hide',
+      ],
     });
   });
 });
