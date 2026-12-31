@@ -3,7 +3,10 @@ import { httpClient, HttpMethod, QueryParams } from '@activepieces/pieces-common
 import type { TwentyAuthValue } from './types';
 
 function baseUrl({ auth }: { auth: TwentyAuthValue }): string {
-	return auth.props.base_url.replace(/\/$/, '');
+	return auth.props.base_url
+		.trim()
+		.replace(/\/+$/, '')
+		.replace(/^http:\/\/(?=[a-z0-9.-]+\.twenty\.com(?:\/|$))/i, 'https://');
 }
 
 async function request<T>({
@@ -17,7 +20,7 @@ async function request<T>({
 		method,
 		url: `${baseUrl({ auth })}${path}`,
 		headers: {
-			Authorization: `Bearer ${auth.props.api_key}`,
+			Authorization: `Bearer ${auth.props.api_key.trim()}`,
 			'Content-Type': 'application/json',
 		},
 		body,
