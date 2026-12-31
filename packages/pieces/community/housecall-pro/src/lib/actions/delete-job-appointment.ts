@@ -6,8 +6,8 @@ export const deleteJobAppointment = createAction({
   auth: housecallProAuth,
   name: "delete_job_appointment",
   classification: 'DESTRUCTIVE',
-  displayName: "Delete appointment",
-  description: "Delete a job appointment",
+  displayName: "Delete Job Appointment",
+  description: "Deletes an appointment from a job.",
   audience: 'both',
   aiMetadata: {
     description: "Permanently delete an appointment from a Housecall Pro job, identified by job ID and appointment ID. Idempotent on the target since the appointment ends up gone; a repeat call on an already-deleted appointment simply has no further effect. Destructive and not reversible.",
@@ -16,12 +16,12 @@ export const deleteJobAppointment = createAction({
   props: {
     appointment_id: Property.ShortText({
       displayName: "Appointment ID",
-      description: "The ID of the appointment",
+      description: "ID of the appointment, e.g. from a Get Job Appointments step.",
       required: true,
     }),
     job_id: Property.ShortText({
       displayName: "Job ID",
-      description: "The ID of the job",
+      description: "ID of the job, e.g. from a Get Jobs step.",
       required: true,
     }),
   },

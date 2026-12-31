@@ -1,4 +1,4 @@
-import { createAction, Property } from "@activepieces/pieces-framework";
+import { createAction, MarkdownVariant, Property } from "@activepieces/pieces-framework";
 import { housecallProAuth, makeHousecallProRequest } from "../common";
 import { HttpMethod } from "@activepieces/pieces-common";
 
@@ -6,39 +6,47 @@ export const updateJobAppointment = createAction({
   auth: housecallProAuth,
   name: "update_job_appointment",
   classification: 'WRITE',
-  displayName: "Update Appointment",
-  description: "Update job appointment",
+  displayName: "Update Job Appointment",
+  description: "Changes an appointment's times and employees.",
   audience: 'both',
   aiMetadata: { description: "Update an existing appointment on a Housecall Pro job, replacing its start/end times, dispatched-employee list, and optional arrival window. Requires both the job ID and the appointment ID. Idempotent: re-applying the same values yields the same appointment state. Use create-appointment to add a new appointment rather than modify one.", idempotent: true },
+  propertyGroups: [
+    { key: "target", label: "Appointment", display: "section", icon: "inbox", props: ["job_id", "appointment_id"] },
+    { key: "schedule", label: "Schedule", display: "section", icon: "calendar", props: ["info", "start_time", "end_time", "arrival_window_minutes", "dispatched_employees_ids"] },
+  ],
   props: {
-    appointment_id: Property.ShortText({
-      displayName: "Appointment ID",
-      description: "The ID of the appointment",
-      required: true,
-    }),
     job_id: Property.ShortText({
       displayName: "Job ID",
-      description: "The ID of the job",
+      description: "ID of the job, e.g. from a Get Jobs step.",
       required: true,
+    }),
+    appointment_id: Property.ShortText({
+      displayName: "Appointment ID",
+      description: "ID of the appointment, e.g. from a Get Job Appointments step.",
+      required: true,
+    }),
+    info: Property.MarkDown({
+      value: "This replaces the appointment's times and employees.",
+      variant: MarkdownVariant.INFO,
     }),
     start_time: Property.DateTime({
       displayName: "Start Time",
-      description: "Start time of job appointment in iso8601",
+      width: "half",
       required: true,
     }),
     end_time: Property.DateTime({
       displayName: "End Time",
-      description: "End time of job appointment in iso8601",
+      width: "half",
       required: true,
     }),
     arrival_window_minutes: Property.Number({
-      displayName: "Arrival Window (minutes)",
-      description: "Integer value in minutes of arrival window",
+      displayName: "Arrival Window",
+      description: "Length of the customer's arrival window, in minutes.",
       required: false,
     }),
     dispatched_employees_ids: Property.Array({
-      displayName: "Dispatched Employees IDs",
-      description: "List of pros ids to be assign in appointment",
+      displayName: "Dispatched Employee IDs",
+      description: "IDs of the employees to send to this appointment.",
       required: true,
     }),
   },

@@ -7,7 +7,7 @@ export const getLead = createAction({
   name: "get_lead",
   classification: 'READ',
   displayName: "Get Lead",
-  description: "Get the lead via ID.",
+  description: "Gets a lead by ID.",
   audience: 'both',
   aiMetadata: {
     description: "Fetch a single Housecall Pro lead by its lead ID. Read-only and repeatable. Requires a known lead ID.",
@@ -16,6 +16,7 @@ export const getLead = createAction({
   props: {
     id: Property.ShortText({
       displayName: "Lead ID",
+      description: "ID of the lead, e.g. from a Get Leads step.",
       required: true,
     }),
   },

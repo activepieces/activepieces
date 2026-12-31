@@ -6,14 +6,14 @@ export const getJobLineItems = createAction({
   auth: housecallProAuth,
   name: "get_job_line_items",
   classification: 'SEARCH',
-  displayName: "Lists all line items for a job",
-  description: "Retrieve all line items for a specific job",
+  displayName: "Get Job Line Items",
+  description: "Lists a job's line items.",
   audience: 'both',
   aiMetadata: { description: "List every line item (services, materials, charges) on a Housecall Pro job identified by job ID. Read-only and idempotent. Use bulk-update-job-line-items to modify these line items.", idempotent: true },
   props: {
     job_id: Property.ShortText({
       displayName: "Job ID",
-      description: "The ID of the job",
+      description: "ID of the job, e.g. from a Get Jobs step.",
       required: true,
     }),
   },
