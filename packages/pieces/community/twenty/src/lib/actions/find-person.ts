@@ -11,10 +11,10 @@ export const findPersonAction = createAction({
   displayName: 'Find Person',
   description: 'Searches for person records in Twenty CRM.',
   audience: 'human',
-  aiMetadata: { description: 'Looks up person records in Twenty CRM, optionally filtering by an exact-match email, first name, and/or last name. Use to resolve a person to their record ID before updating, or to check existence; leaving all filters empty returns all people. Idempotent: a read-only query with no side effects.', idempotent: true },
+  aiMetadata: { description: 'Looks up person records in Twenty CRM, optionally filtering by an exact-match email, first name, and/or last name. Use to resolve a person to their record ID before updating, or to check existence; returns at most 60 people, and leaving all filters empty returns any 60. Idempotent: a read-only query with no side effects.', idempotent: true },
   props: {
     searchInfo: Property.MarkDown({
-      value: 'Returns up to 60 people. Matches must be exact, including capital letters. Twenty saves emails in lowercase. Leave every field empty to get any 60.',
+      value: 'Returns up to 60 people. Names must match exactly, including capital letters. Leave every field empty to get any 60.',
       variant: MarkdownVariant.INFO,
     }),
     email: Property.ShortText({

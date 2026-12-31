@@ -1,4 +1,4 @@
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
+import { createCustomApiCallAction, toFailsafeOutput } from '@activepieces/pieces-common';
 import { createAction } from '@activepieces/pieces-framework';
 import { twentyAuth } from '../auth';
 import { twentyClient } from '../common/client';
@@ -11,39 +11,46 @@ const base = createCustomApiCallAction({
   }),
   props: {
     url: {
-      description: 'Full URL, or a path relative to your Twenty instance URL.',
+      description:
+        'Full URL, or a path relative to your Twenty instance URL. Other hosts are called without your API key.',
       placeholder: '/rest/people',
     },
   },
 });
 
+const baseWithoutKey = createCustomApiCallAction({
+  baseUrl: (auth) => (auth ? twentyClient.baseUrl({ auth }) : ''),
+  auth: twentyAuth,
+});
+
 export const twentyCustomApiCall = createAction({
   auth: twentyAuth,
-  name: base.name,
+  name: 'custom_api_call',
   displayName: base.displayName,
   description: base.description,
   audience: 'human',
   classification: 'WRITE',
   aiMetadata: {
     description:
-      'Send a raw authenticated request to the Twenty REST API for endpoints no other step covers. The URL must stay on the connected Twenty instance. Whether a retry is safe depends on the method and endpoint.',
+      'Send a raw authenticated request to the Twenty REST API for endpoints no other step covers. The API key is sent only to the connected Twenty server; a full URL on another host is called without it. Whether a retry is safe depends on the method and endpoint.',
     idempotent: false,
   },
   props: base.props,
   propertyGroups: base.propertyGroups,
   errorHandlingOptions: base.errorHandlingOptions,
-  outputSchema: {
-    fields: [
-      { key: 'status', label: 'Status Code', format: 'number' },
-      { key: 'body', label: 'Body' },
-    ],
-  },
   async run(context) {
-    assertOnTwentyInstance({
-      url: readUrl(context.propsValue),
-      connectionUrl: twentyClient.baseUrl({ auth: context.auth }),
-    });
-    return base.run(context);
+    const connectionUrl = twentyClient.baseUrl({ auth: context.auth });
+    const target = classifyUrl({ url: readUrl(context.propsValue), connectionUrl });
+    if (target === 'refused') {
+      const error = new Error(
+        `Your Twenty API key is not sent over http. Use a path such as /rest/people, or a full https URL under ${connectionUrl}.`
+      );
+      if (context.propsValue.failsafe) {
+        return toFailsafeOutput({ error, requestBody: undefined });
+      }
+      throw error;
+    }
+    return target === 'twenty' ? base.run(context) : baseWithoutKey.run(context);
   },
 });
 
@@ -55,39 +62,36 @@ function readUrl(propsValue: unknown): string {
   if (typeof field !== 'object' || field === null || !('url' in field)) {
     return '';
   }
-  return typeof field.url === 'string' ? field.url.trim() : '';
+  return typeof field.url === 'string' ? field.url : '';
 }
 
-function assertOnTwentyInstance({ url, connectionUrl }: { url: string; connectionUrl: string }): void {
-  if (!/^[a-z][a-z0-9+.-]*:/i.test(url) && !url.startsWith('//')) {
-    return;
+function classifyUrl({ url, connectionUrl }: { url: string; connectionUrl: string }): UrlTarget {
+  if (!url.startsWith('http://') && !url.startsWith('https://')) {
+    return 'twenty';
   }
-  const allowed = parseUrl({ url: connectionUrl });
-  const target = parseUrl({ url, base: url.startsWith('//') ? allowed?.href : undefined });
-  if (allowed && target && target.username === '' && target.password === '') {
-    if (target.origin === allowed.origin) {
-      return;
-    }
-    if (isTwentyCloudHost(allowed) && isTwentyCloudHost(target) && target.protocol === 'https:' && target.port === '') {
-      return;
-    }
+  const target = parseUrl(url);
+  const connection = parseUrl(connectionUrl);
+  if (!target || !connection) {
+    return 'other';
   }
-  const cloudHint = allowed && isTwentyCloudHost(allowed) ? ' or another https://*.twenty.com address' : '';
-  throw new Error(
-    `Custom API Call only sends your Twenty API key to ${connectionUrl}${cloudHint}. Use a path such as /rest/people, or a full URL under that address.`
-  );
+  const bothOnCloud = isTwentyCloudHost(target) && isTwentyCloudHost(connection);
+  if (target.hostname !== connection.hostname && !bothOnCloud) {
+    return 'other';
+  }
+  const allowsHttp = connection.protocol === 'http:' && !isTwentyCloudHost(target);
+  return target.protocol === 'https:' || allowsHttp ? 'twenty' : 'refused';
 }
 
-function parseUrl({ url, base }: { url: string; base?: string }): URL | undefined {
+function parseUrl(url: string): URL | undefined {
   try {
-    return new URL(url, base);
+    return new URL(url);
   } catch {
     return undefined;
   }
 }
 
 function isTwentyCloudHost(url: URL): boolean {
-  return url.hostname.endsWith(TWENTY_CLOUD_SUFFIX);
+  return url.hostname.endsWith('.twenty.com');
 }
 
-const TWENTY_CLOUD_SUFFIX = '.twenty.com';
+type UrlTarget = 'twenty' | 'other' | 'refused';

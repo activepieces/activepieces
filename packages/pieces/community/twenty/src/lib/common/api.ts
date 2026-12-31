@@ -107,10 +107,8 @@ async function findCompanies({
 		path: '/rest/companies',
 		query: filterQuery({
 			conditions: {
+				'domainName.primaryLinkUrl': domainName ? domainForms({ domainName }) : undefined,
 				name,
-				'domainName.primaryLinkUrl': domainName
-					? [...new Set([domainName, domainName.replace(/^https?:\/\//i, '')])]
-					: undefined,
 			},
 		}),
 	});
@@ -132,7 +130,9 @@ async function findPeople({
 		path: '/rest/people',
 		query: filterQuery({
 			conditions: {
-				'emails.primaryEmail': email,
+				'emails.primaryEmail': email
+					? distinctValues([email, email.trim().toLowerCase()])
+					: undefined,
 				'name.firstName': firstName,
 				'name.lastName': lastName,
 			},
@@ -170,14 +170,14 @@ async function updateCompany({
 		return await twentyClient.request<TwentyResponse>({
 			auth,
 			method: HttpMethod.GET,
-			path: `/rest/companies/${companyId}`,
+			path: recordPath({ objectNamePlural: 'companies', recordId: companyId, label: 'Company ID' }),
 		});
 	}
 
 	return await twentyClient.request<TwentyResponse>({
 		auth,
 		method: HttpMethod.PATCH,
-		path: `/rest/companies/${companyId}`,
+		path: recordPath({ objectNamePlural: 'companies', recordId: companyId, label: 'Company ID' }),
 		body,
 	});
 }
@@ -212,7 +212,7 @@ async function updatePerson({
 	return await twentyClient.request<TwentyPersonResponse>({
 		auth,
 		method: HttpMethod.PATCH,
-		path: `/rest/people/${personId}`,
+		path: recordPath({ objectNamePlural: 'people', recordId: personId, label: 'Person ID' }),
 		body,
 	});
 }
@@ -254,7 +254,7 @@ async function getRecord({
 	const response = await twentyClient.request<TwentyEnvelope<TwentyRecord>>({
 		auth,
 		method: HttpMethod.GET,
-		path: recordsPath({ objectNamePlural, recordId }),
+		path: recordPath({ objectNamePlural, recordId }),
 		query: compactQuery({ values: { depth, fields } }),
 	});
 	return firstValue({ envelope: response });
@@ -314,7 +314,7 @@ async function updateRecord({
 	const response = await twentyClient.request<TwentyEnvelope<TwentyRecord>>({
 		auth,
 		method: HttpMethod.PATCH,
-		path: recordsPath({ objectNamePlural, recordId }),
+		path: recordPath({ objectNamePlural, recordId }),
 		body: record,
 	});
 	return firstValue({ envelope: response });
@@ -331,7 +331,7 @@ async function deleteRecord({
 	const response = await twentyClient.request<TwentyEnvelope<TwentyRecord>>({
 		auth,
 		method: HttpMethod.DELETE,
-		path: recordsPath({ objectNamePlural, recordId }),
+		path: recordPath({ objectNamePlural, recordId }),
 		query: compactQuery({ values: { soft_delete: permanent ? undefined : true } }),
 	});
 	return firstValue({ envelope: response });
@@ -345,7 +345,7 @@ async function restoreRecord({
 	const response = await twentyClient.request<TwentyEnvelope<TwentyRecord>>({
 		auth,
 		method: HttpMethod.PATCH,
-		path: `${recordsPath({ objectNamePlural, recordId })}/restore`,
+		path: `${recordPath({ objectNamePlural, recordId })}/restore`,
 	});
 	return firstValue({ envelope: response });
 }
@@ -460,7 +460,7 @@ async function getObject({
 	const response = await twentyClient.request<TwentyMetadataSingle>({
 		auth,
 		method: HttpMethod.GET,
-		path: `/rest/metadata/objects/${encodeURIComponent(objectId)}`,
+		path: `/rest/metadata/objects/${idSegment({ id: objectId, label: 'Object ID' })}`,
 	});
 	return response.data?.object ?? response;
 }
@@ -486,7 +486,7 @@ async function getPerson({
 	return await twentyClient.request<TwentyPersonResponse>({
 		auth,
 		method: HttpMethod.GET,
-		path: `/rest/people/${personId}`,
+		path: recordPath({ objectNamePlural: 'people', recordId: personId, label: 'Person ID' }),
 	});
 }
 
@@ -530,15 +530,28 @@ async function listMetadata({
 	return { items, pageInfo: response.pageInfo, totalCount: response.totalCount };
 }
 
-function recordsPath({
+function recordsPath({ objectNamePlural }: { objectNamePlural: string }): string {
+	return `/rest/${encodeURIComponent(objectNamePlural)}`;
+}
+
+function recordPath({
 	objectNamePlural,
 	recordId,
-}: {
-	objectNamePlural: string;
-	recordId?: string;
-}): string {
-	const base = `/rest/${encodeURIComponent(objectNamePlural)}`;
-	return recordId ? `${base}/${encodeURIComponent(recordId)}` : base;
+	label = 'Record ID',
+}: RecordParams & { label?: string }): string {
+	return `${recordsPath({ objectNamePlural })}/${idSegment({ id: recordId, label })}`;
+}
+
+function idSegment({ id, label }: { id: string; label: string }): string {
+	const segment = String(id ?? '').trim();
+	if (!UUID_PATTERN.test(segment)) {
+		throw new Error(
+			segment === ''
+				? `${label} is empty, so nothing was sent to Twenty.`
+				: `${label} "${segment}" is not a valid Twenty ID, so nothing was sent to Twenty.`,
+		);
+	}
+	return segment;
 }
 
 function filterQuery({
@@ -550,10 +563,33 @@ function filterQuery({
 		.filter(([, value]) => value)
 		.map(
 			([field, value]) =>
-				`${field}[${Array.isArray(value) ? 'in' : 'eq'}]:${JSON.stringify(value)}`,
+				Array.isArray(value)
+					? `${field}[in]:[${value.map(quoteFilterValue).join(',')}]`
+					: `${field}[eq]:${quoteFilterValue(value ?? '')}`,
 		)
 		.join(',');
 	return filter ? { filter } : {};
+}
+
+function quoteFilterValue(value: string): string {
+	if (/[\r\n]/.test(value)) return JSON.stringify(value);
+	const quote = value.includes('"') && !value.includes("'") ? "'" : '"';
+	return `${quote}${value}${quote}`;
+}
+
+function domainForms({ domainName }: { domainName: string }): string[] {
+	const withoutScheme = domainName.trim().replace(/^https?:\/\//i, '');
+	const bare = withoutScheme.replace(/^www\./i, '').replace(/\/+$/, '');
+	const hosts = bare ? [bare, `www.${bare}`] : [];
+	return distinctValues([
+		domainName,
+		withoutScheme,
+		...hosts.flatMap((host) => [host, `https://${host}`, `http://${host}`]),
+	]);
+}
+
+function distinctValues(values: string[]): string[] {
+	return [...new Set(values.filter((value) => value !== ''))];
 }
 
 function firstValue<T>({ envelope }: { envelope: TwentyEnvelope<T> }): T | undefined {
@@ -598,7 +634,9 @@ export const twentyApi = {
 	listFields,
 };
 
-const RECENT_QUERY: QueryParams = { order_by: 'createdAt[DescNullsLast]', limit: '100' };
+const UUID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+const RECENT_QUERY: QueryParams = { order_by: 'createdAt[DescNullsLast]', limit: '200' };
 
 type CreatePersonParams = { firstName: string; lastName?: string; email?: string };
 

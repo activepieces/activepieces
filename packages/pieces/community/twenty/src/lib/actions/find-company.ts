@@ -11,10 +11,10 @@ export const findCompanyAction = createAction({
   displayName: 'Find Company',
   description: 'Searches for company records in Twenty CRM.',
   audience: 'human',
-  aiMetadata: { description: 'Looks up company records in Twenty CRM, optionally filtering by an exact-match company name and/or domain. Use to resolve a company to its record ID before updating or linking, or to check existence; leaving both filters empty returns all companies. Idempotent: a read-only query with no side effects.', idempotent: true },
+  aiMetadata: { description: 'Looks up company records in Twenty CRM, optionally filtering by an exact-match company name and/or domain. Use to resolve a company to its record ID before updating or linking, or to check existence; returns at most 60 companies, and leaving both filters empty returns any 60. Idempotent: a read-only query with no side effects.', idempotent: true },
   props: {
     searchInfo: Property.MarkDown({
-      value: 'Returns up to 60 companies. Matches must be exact, including capital letters. Leave every field empty to get any 60.',
+      value: 'Returns up to 60 companies. Names must match exactly, including capital letters. Leave every field empty to get any 60.',
       variant: MarkdownVariant.INFO,
     }),
     name: Property.ShortText({
