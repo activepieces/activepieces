@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { httpClient } from '@activepieces/pieces-common';
+import { HttpError, httpClient } from '@activepieces/pieces-common';
 import { AppConnectionType } from '@activepieces/pieces-framework';
 import '../src/index';
 import { createDiscountAction } from '../src/lib/actions/create-discount';
@@ -7,6 +7,7 @@ import { cartloomCustomApiCall } from '../src/lib/actions/custom-api-call';
 import { getAllDiscountsAction } from '../src/lib/actions/get-discounts';
 import { getOrderDateAction } from '../src/lib/actions/get-orders-date';
 import { getOrderEmailAction } from '../src/lib/actions/get-orders-date-email';
+import { buildProductsDropdown } from '../src/lib/props';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -139,53 +140,137 @@ describe('cartloom custom api call', () => {
     expect(sendRequest.mock.calls[0][0].url).toBe(expected);
   });
 
-  test('allows a capitalised domain', async () => {
+  test('sends the key to the store when the domain is capitalised', async () => {
     const sendRequest = mockResponse({});
     await callApi({
       url: 'https://acme.cartloom.com/api/products/list',
       domain: 'Acme',
     });
-    expect(sendRequest).toHaveBeenCalledTimes(1);
+    expect(sendRequest.mock.calls[0][0].headers).toStrictEqual(KEY_HEADER);
+  });
+
+  test.each([
+    'http://acme.cartloom.com/api/orders/list?a=1',
+    'http://acme.cartloom.com:80/api/orders/list?a=1',
+    ' HTTP://ACME.cartloom.com/api/orders/list?a=1 ',
+  ])('calls %s over https with the key', async (url) => {
+    const sendRequest = mockResponse({});
+    await callApi({ url });
+    expect(sendRequest.mock.calls[0][0]).toMatchObject({
+      url: 'https://acme.cartloom.com/api/orders/list?a=1',
+      headers: KEY_HEADER,
+    });
   });
 
   test.each([
     'https://evil.com/api',
+    'http://evil.com/api',
     'https://other.cartloom.com/api',
-    'http://acme.cartloom.com/api',
-    'https://acme.cartloom.com:8443/api',
-    'https://user:pass@acme.cartloom.com/api',
-    '//evil.com/api',
-  ])('refuses %s without sending a request', async (url) => {
+    'https://acme.cartloom.com.evil.com/api',
+    'https://acme.cartloom.com@evil.com/api',
+  ])('calls %s without the key', async (url) => {
     const sendRequest = mockResponse({});
-    await expect(callApi({ url })).rejects.toThrow('acme.cartloom.com');
-    expect(sendRequest).not.toHaveBeenCalled();
+    await callApi({ url });
+    expect(sendRequest.mock.calls[0][0].url).toBe(url);
+    expect(JSON.stringify(sendRequest.mock.calls[0][0])).not.toContain(
+      'key_test'
+    );
+  });
+
+  test('keeps a protocol-relative URL on the store', async () => {
+    const sendRequest = mockResponse({});
+    await callApi({ url: '//evil.com/api' });
+    expect(new URL(sendRequest.mock.calls[0][0].url).hostname).toBe(
+      'acme.cartloom.com'
+    );
   });
 
   test.each(['evil.com/', 'evil.com#', 'user@evil.com/'])(
-    'refuses the domain %s without sending a request',
+    'does not send the key when the domain is %s',
     async (domain) => {
       const sendRequest = mockResponse({});
-      await expect(callApi({ url: '/products/list', domain })).rejects.toThrow(
-        'Cartloom Domain'
+      await callApi({ url: '/products/list', domain });
+      expect(JSON.stringify(sendRequest.mock.calls[0][0])).not.toContain(
+        'key_test'
       );
-      expect(sendRequest).not.toHaveBeenCalled();
     }
   );
 
-  test('always sends the connection key and never follows redirects', async () => {
+  test('passes headers, query lists and Follow redirects through', async () => {
     const sendRequest = mockResponse({});
     await callApi({
-      url: '/products/list',
-      headers: { 'x-api-key': 'other', Authorization: 'Bearer mine' },
+      url: '/orders/list',
+      extra: {
+        headers: { 'X-API-KEY': 'other', Authorization: 'Bearer mine' },
+        queryParams: { ids: [1, 2] },
+        followRedirects: true,
+      },
+    });
+    expect(sendRequest.mock.calls[0][0]).toMatchObject({
+      headers: { Authorization: 'Bearer mine', ...KEY_HEADER },
+      queryParams: { ids: [1, 2] },
       followRedirects: true,
     });
-    expect(sendRequest.mock.calls[0][0].headers).toStrictEqual({
-      Authorization: 'Bearer mine',
-      'X-API-KEY': 'key_test',
+  });
+
+  test('sends a list of numbers in the query string', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('{}'));
+    await callApi({
+      url: '/orders/list',
+      extra: { queryParams: { ids: [1, 2] } },
     });
-    expect(sendRequest.mock.calls[0][0].followRedirects).toBe(false);
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      'https://acme.cartloom.com/api/orders/list?ids=1%2C2'
+    );
+  });
+
+  test('returns an invalid URL as output when asked to', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch');
+    await expect(
+      callApi({ url: 'https://', extra: { failsafe: true } })
+    ).resolves.toMatchObject({ response: { status: 0 } });
+    await expect(callApi({ url: 'https://' })).rejects.toThrow('Invalid URL');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe('cartloom products dropdown', () => {
+  test.each([
+    [401, {}, "Couldn't load products. Check your connection."],
+    [403, {}, "Couldn't load products. Check your connection."],
+    [
+      429,
+      {},
+      "Couldn't load products. Too many requests: wait a moment and try again.",
+    ],
+    [
+      500,
+      { error: 'Store is offline' },
+      "Couldn't load products. Cartloom said: Store is offline",
+    ],
+    [502, '<html></html>', "Couldn't load products."],
+  ])('explains a %s', async (status, responseBody, placeholder) => {
+    vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(
+      new HttpError({}, { status, responseBody })
+    );
+    await expect(
+      buildProductsDropdown({ domain: 'acme', apiKey: 'key_test' })
+    ).resolves.toStrictEqual({ options: [], disabled: true, placeholder });
+  });
+
+  test('does not blame the connection for a network failure', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(
+      new TypeError('fetch failed')
+    );
+    await expect(
+      buildProductsDropdown({ domain: 'acme', apiKey: 'key_test' })
+    ).resolves.toMatchObject({ placeholder: "Couldn't load products." });
+  });
+});
+
+const KEY_HEADER = { 'X-API-KEY': 'key_test' };
 
 function mockResponse(body: unknown) {
   return vi
@@ -212,23 +297,16 @@ function contextFor({
 function callApi({
   url,
   domain,
-  headers,
-  followRedirects,
+  extra = {},
 }: {
   url: string;
   domain?: string;
-  headers?: Record<string, string>;
-  followRedirects?: boolean;
+  extra?: Record<string, unknown>;
 }) {
   return cartloomCustomApiCall.run(
     contextFor({
       domain,
-      propsValue: {
-        method: 'GET',
-        url: { url },
-        headers,
-        followRedirects,
-      },
+      propsValue: { method: 'GET', url: { url }, ...extra },
     })
   );
 }

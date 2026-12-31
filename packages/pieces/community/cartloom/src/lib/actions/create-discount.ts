@@ -10,7 +10,7 @@ export const createDiscountAction = createAction({
   displayName: 'Create Discount',
   description: 'Create a discount in Cartloom',
   audience: 'both',
-  aiMetadata: { description: 'Creates a new discount in the connected Cartloom store, as either a fixed-amount or percentage discount applied to all products, selected products, or the order total. Use to set up a promotion or coupon; supply a code for a redeemable coupon or leave it blank for an automatic discount, and provide start/stop dates. Not idempotent — each call creates a separate discount.', idempotent: false },
+  aiMetadata: { description: 'Creates a new discount in the connected Cartloom store, as either a fixed-amount or percentage discount applied to all products, selected products, or the order total. Use to set up a promotion or coupon; supply a code for a redeemable coupon, or turn on auto to apply the discount without a code (a blank code alone does not make it automatic), and provide start/stop dates. The discount is created switched off unless enabled is true. When the target is product, pass at least one product ID in targetPids. Not idempotent — each call creates a separate discount.', idempotent: false },
   propertyGroups: [
     {
       key: 'discount',
@@ -135,7 +135,7 @@ export const createDiscountAction = createAction({
     targetPids: Property.MultiSelectDropdown({
       auth: cartloomAuth,
       displayName: 'Target Products',
-      description: 'For Selected Products: the products the discount applies to.',
+      description: 'For Selected Products: pick at least one product.',
       required: false,
       refreshers: [],
       options: async ({ auth }) => buildProductsDropdown(auth?.props),
