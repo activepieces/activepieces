@@ -8,6 +8,21 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Podio 0.4.0: Custom API Call only sends to podio.com, and some steps stop instead of dropping a value
+
+Existing steps keep their version and do not change until you upgrade them. After you upgrade:
+
+- **Custom API Call** sends your access token only to `https` addresses on `podio.com`. A full URL that starts with `http://` or points to another host now stops the step.
+- **Create Item** and **Update Item** stop when a link field holds a web address. It needs the ID of a link already added to Podio. Before, the value was left out and the step succeeded.
+- **Create Item** and **Create Task** stop when the reminder is not a number of minutes. **Create Item**, **Update Item** and **Create Task** stop when a weekly or monthly recurrence has no `config`. Before, these values were left out.
+- **Update Item** stops with "Nothing to update" when no field is filled in.
+- **Fields by ID** in **Create Item** and **Update Item** sends a value written as a JSON list or object, such as `[1, 2]`, as a list or object instead of as text.
+
+#### What you need to do
+
+- Custom API Call steps with a full URL: use `https://api.podio.com/...`, or a path such as `/org/`. For another host, use the HTTP piece.
+- Create Item and Update Item steps that fill a link field with a web address: add the link to Podio first with a `POST /embed/` Custom API Call, then map its `embed_id`.
+
 #### Backblaze 0.2.0: Upload File and Read File are no longer AI agent tools
 
 The Backblaze **Upload File** and **Read File** actions are now shown only in the flow builder; AI agents and MCP clients get the new **List Files**, **Get File Metadata**, **Read File**, **Upload File**, **Copy File** and **Delete File** tools instead. Their names and inputs are unchanged, so existing flows keep working.
