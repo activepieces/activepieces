@@ -1,6 +1,6 @@
 import { createTrigger, Property, TriggerStrategy } from '@activepieces/pieces-framework';
 import { workableAuth } from '../auth';
-import { accountSubdomainProp } from '../common/props';
+import { accountSubdomainMainProp } from '../common/props';
 import { workableSchemas } from '../common/schemas';
 import { WEBHOOK_INSTRUCTIONS, WebhookConfig, workableWebhook } from '../common/webhooks';
 import { candidateSample } from './sample';
@@ -21,19 +21,24 @@ export const candidateStageChanged = createTrigger({
     description:
       'Fires once each time a Workable candidate is moved to another pipeline stage (candidate_moved event). The payload is the candidate as it is when Workable sends it, with the new stage. Can be limited to one job shortcode and/or one target stage slug. Deliveries are checked against the X-Workable-Signature HMAC.',
   },
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Which candidates', icon: 'filter', props: ['instructions', 'shortcode', 'stage_slug', 'account_subdomain'] },
+  ],
   props: {
     instructions: Property.MarkDown({ value: WEBHOOK_INSTRUCTIONS }),
-    account_subdomain: accountSubdomainProp,
     shortcode: Property.ShortText({
       displayName: 'Job Shortcode',
-      description: 'Shortcode of a job. Leave empty to trigger for all jobs.',
+      description: 'Empty: all jobs. Find it with List Jobs.',
+      placeholder: 'GROOV005',
       required: false,
     }),
     stage_slug: Property.ShortText({
       displayName: 'Stage Slug',
-      description: "Stage slug, for example 'applied'. Only moves into this stage. Leave empty to trigger for all stages.",
+      description: 'Only moves into this stage. Empty: all. Find it with Get Stages.',
+      placeholder: 'phone-screen',
       required: false,
     }),
+    account_subdomain: accountSubdomainMainProp,
   },
   sampleData: { ...candidateSample, stage: 'Phone Screen', updated_at: '2026-10-21T14:02:00Z', event_type: 'candidate_moved', fired_at: '2026-10-21T14:02:01Z' },
   outputSchema: workableSchemas.candidateWebhook,
