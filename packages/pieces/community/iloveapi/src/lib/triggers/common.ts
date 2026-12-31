@@ -148,14 +148,14 @@ export function extractEnvelope(body: unknown): WebhookEnvelope | null {
 
 export function matchesEvent({
   body,
-  expectedEvent,
+  expectedEvents,
 }: {
   body: unknown;
-  expectedEvent: string;
+  expectedEvents: string[];
 }): WebhookEnvelope | null {
   const envelope = extractEnvelope(body);
   if (!envelope) return null;
-  if (envelope.event !== expectedEvent) return null;
+  if (!envelope.event || !expectedEvents.includes(envelope.event)) return null;
   return envelope;
 }
 

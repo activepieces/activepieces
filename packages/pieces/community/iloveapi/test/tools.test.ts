@@ -108,9 +108,22 @@ describe('tool actions', () => {
     await run(watermarkImageAction)(fakeContext({ file: png, image: png, gravity: 'SouthEast' }).context);
     expect(calls.find((x) => x.url.includes('/v1/start/'))?.url).toBe('https://api.iloveimg.com/v1/start/watermarkimage');
     expect(processBody(calls)['elements']).toEqual([
-      { type: 'image', server_filename: 'sf-2', gravity: 'SouthEast', width_percent: 30, height_percent: 30, x_pos_percent: 0, y_pos_percent: 0, rotation: 0, transparency: 100, mosaic: false },
+      { type: 'image', server_filename: 'sf-2', gravity: 'SouthEast', width_percent: 30, height_percent: 30, x_pos_percent: 0, y_pos_percent: 0, rotation: 0, opacity: 100, mosaic: false },
     ]);
     expect(processBody(calls)['files']).toEqual([{ server_filename: 'sf-1', filename: 'in.png' }]);
+  });
+
+  it.each([
+    ['CenterEast', 'East'],
+    ['CenterWest', 'West'],
+    ['East', 'East'],
+    ['NorthWest', 'NorthWest'],
+  ])('watermark image sends position %s as %s and the opacity in its own field', async (gravity, expected) => {
+    const calls = mockHttp(defaultRoutes());
+    await run(watermarkImageAction)(fakeContext({ file: png, image: png, gravity, transparency: 30 }).context);
+    const elements = processBody(calls)['elements'];
+    expect(elements).toMatchObject([{ gravity: expected, opacity: 30 }]);
+    expect(JSON.stringify(elements)).not.toContain('transparency');
   });
 
   it('no webhook key is sent when the prop is empty', async () => {
@@ -239,10 +252,14 @@ describe('tool actions', () => {
     expect(processBody(calls)['ocr_languages']).toEqual(['eng']);
   });
 
-  it('split by file size sends bytes', async () => {
+  it.each([
+    [2, 2048],
+    [0.5, 512],
+    [0.0001, 1],
+  ])('split by file size sends %d MB as %d kilobytes', async (filesize, expected) => {
     const calls = mockHttp(defaultRoutes());
-    await run(splitPdfAction)(fakeContext({ file: pdf, split_mode: 'filesize', filesize: 2 }).context);
-    expect(processBody(calls)['filesize']).toBe(2 * 1024 * 1024);
+    await run(splitPdfAction)(fakeContext({ file: pdf, split_mode: 'filesize', filesize }).context);
+    expect(processBody(calls)['filesize']).toBe(expected);
   });
 
   it('refuses a start response that points to a foreign server', async () => {

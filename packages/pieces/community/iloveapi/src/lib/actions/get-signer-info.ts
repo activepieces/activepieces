@@ -13,13 +13,13 @@ export const getSignerInfoAction = createAction({
   outputSchema: iloveSchemas.signerInfo,
   aiMetadata: {
     description:
-      'Look up a single signer (receiver) of a signature request by its signer token, found in the "signers" list of Get Signature Status or Create Signature Request. Returns the signer\'s name, email, role and status. Read-only.',
+      'Look up a single signer (receiver) of a signature request by its signer token, the "token_requester" of one entry in the "signers" list of Get Signature Status or Create Signature Request. Returns the signer\'s name, email, role and status. Read-only.',
     idempotent: true,
   },
   props: {
     token_signer: Property.ShortText({
       displayName: 'Signer Token',
-      description: 'The token_signer from Get Signature Status.',
+      description: 'The token_requester of one signer, in the signers list of Get Signature Status.',
       required: true,
     }),
   },
@@ -30,10 +30,9 @@ export const getSignerInfoAction = createAction({
     }
     const token = await iLoveApi.authenticate({ publicKey: context.auth.secret_text });
     const info = await iLoveApi.getSignerInfo({ token, tokenSigner });
-    const accessCode = info['access_code'];
     return {
       ...info,
-      access_code: accessCode === undefined || accessCode === null || accessCode === '' ? false : true,
+      access_code: Boolean(info['access_code']),
     };
   },
 });

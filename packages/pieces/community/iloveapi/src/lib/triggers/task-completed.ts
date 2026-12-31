@@ -40,7 +40,7 @@ export const taskCompletedTrigger = createTrigger({
   async run(context) {
     const envelope = matchesEvent({
       body: context.payload.body,
-      expectedEvent: 'task.completed',
+      expectedEvents: ['task.completed'],
     });
     if (!envelope) return [];
 

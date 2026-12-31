@@ -48,6 +48,20 @@ describe.each(triggers)('%s', (_name, trigger, sample) => {
   });
 });
 
+describe('vendor event names', () => {
+  it.each([
+    ['task.fail', taskFailedTrigger],
+    ['task.failed', taskFailedTrigger],
+    ['signature.void', signatureTriggers.signatureVoidedTrigger],
+    ['signature.voided', signatureTriggers.signatureVoidedTrigger],
+  ])('%s starts its trigger', async (event, trigger) => {
+    expect(await trigger.run(loose(ctx({ body: { event, data: {} } }).context))).toHaveLength(1);
+  });
+  it('ignores a delivery without an event name', async () => {
+    expect(await taskFailedTrigger.run(loose(ctx({ body: { data: {} } }).context))).toHaveLength(0);
+  });
+});
+
 describe('task triggers', () => {
   it('apply the tool filter', async () => {
     expect(await taskCompletedTrigger.run(loose(ctx({ body: samples.taskCompletedSample, tools: ['merge'] }).context))).toHaveLength(0);

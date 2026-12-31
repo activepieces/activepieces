@@ -80,7 +80,8 @@ export const signatureVoidedTrigger = buildSignatureTrigger({
     description:
       'Fires when the requester cancels an in-progress signature. Delivered by an iLoveSign webhook registered manually in the iLoveAPI dashboard; the payload holds the signature request and, for signer events, the signer.',
   },
-  event: 'signature.voided',
+  event: 'signature.void',
+  otherEvents: ['signature.voided'],
   sampleData: signatureVoidedSample,
 });
 

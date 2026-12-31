@@ -153,26 +153,26 @@ export const createSignatureRequestAction = createAction({
         }),
         position: Property.ShortText({
           displayName: 'Position',
-          description: 'Words such as bottom right, or X Y coordinates from the bottom-left corner. A negative Y counts from the top.',
-          placeholder: 'bottom right',
+          description: 'Words such as right bottom, horizontal first, or X and Y from the top left with Y negative, such as 30 -100.',
+          placeholder: 'right bottom',
           required: true,
-          defaultValue: 'bottom right',
+          defaultValue: 'right bottom',
         }),
         pages: Property.ShortText({
           displayName: 'Pages',
-          description: 'A page, a range or all.',
+          description: 'Pages and ranges such as 1,3-5. Use -1 for the last page.',
           placeholder: '1-3',
           required: true,
           defaultValue: '1',
         }),
         size: Property.Number({
           displayName: 'Size',
-          description: 'Font size or height. Empty: 14 for text, 50 for a signature.',
+          description: 'Height of the element. Empty: 50 for a signature, 14 for the other types.',
           required: false,
         }),
         content: Property.ShortText({
           displayName: 'Content',
-          description: 'The text to show, or the starting value of an input or date.',
+          description: 'For Static Text, the text to show. For Date, a format such as d-m-Y. Empty date: Y-m-d.',
           required: false,
         }),
         color: Property.ShortText({

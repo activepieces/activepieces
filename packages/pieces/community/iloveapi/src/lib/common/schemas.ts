@@ -19,7 +19,7 @@ const signerFields: OutputSchemaField[] = [
   { key: 'email', label: 'Email', format: 'email' },
   { key: 'type', label: 'Role' },
   { key: 'status', label: 'Status' },
-  { key: 'token_signer', label: 'Signer Token' },
+  { key: 'token_requester', label: 'Signer Token' },
 ];
 
 const signatureFields: OutputSchemaField[] = [
@@ -127,7 +127,7 @@ const signerInfo: OutputSchema = {
   fields: [
     ...signerFields,
     { key: 'phone', label: 'Phone' },
-    { key: 'access_code', label: 'Has Access Code' },
+    { key: 'access_code', label: 'Has Access Code', format: 'boolean' },
     { key: 'signed', label: 'Signed At', format: 'datetime' },
   ],
 };
@@ -169,13 +169,6 @@ const signatureEvent: OutputSchema = {
   ],
 };
 
-const customApiCall: OutputSchema = {
-  fields: [
-    { key: 'status', label: 'Status', format: 'number' },
-    { key: 'body', label: 'Body' },
-  ],
-};
-
 export const iloveSchemas = {
   toolResult,
   extractText,
@@ -187,5 +180,4 @@ export const iloveSchemas = {
   signerInfo,
   taskEvent,
   signatureEvent,
-  customApiCall,
 };

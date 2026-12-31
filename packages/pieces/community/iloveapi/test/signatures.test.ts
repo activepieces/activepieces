@@ -20,7 +20,8 @@ const sigRoutes = defaultRoutes([
   { method: 'GET', match: (u) => u.includes('/v1/signature/requesterview/'), body: { token_requester: 'TR1', status: 'completed', server: SERVER } },
   { method: 'GET', match: (u) => u.includes('/v1/signature/receiver/info/'), body: { uuid: 's1', email: 'a@b.co', access_code: 'secret' } },
   { method: 'GET', match: (u) => u.startsWith('https://api.ilovepdf.com/v1/signature/list'), body: [{ token_requester: 'A' }, { token_requester: 'B' }] },
-  { method: 'POST', match: (u) => /\/v1\/signature\/(sendReminder|void|increase-expiration-days)\//.test(u), body: {} },
+  { method: 'POST', match: (u) => u.includes('/v1/signature/sendReminder/'), body: {} },
+  { method: 'PUT', match: (u) => /\/v1\/signature\/(void|increase-expiration-days)\//.test(u), body: {} },
   { method: 'GET', match: (u) => u.includes('/download-'), reply: () => ({ body: Readable.from([Buffer.from('ZIP')]), headers: { 'content-type': 'application/zip' } }) },
 ]);
 
@@ -49,12 +50,34 @@ describe('create signature request', () => {
         type: 'signer',
         force_signature_type: 'all',
         access_code: '1234',
-        files: [{ server_filename: 'sf-1', elements: [{ type: 'signature', position: 'bottom right', pages: '1' }] }],
+        files: [{ server_filename: 'sf-1', elements: [{ type: 'signature', position: 'right bottom', pages: '1', size: 50 }] }],
       },
-      { name: 'Bob', email: 'bob@example.com', type: 'viewer', force_signature_type: 'all', files: [{ server_filename: 'sf-1' }] },
+      { name: 'Bob', email: 'bob@example.com', type: 'viewer', force_signature_type: 'all', files: [{ server_filename: 'sf-1', elements: [] }] },
     ]);
     expect(calls.find((c) => c.url.endsWith('/v1/signature'))?.redact).toBe(true);
     expect(out).toMatchObject({ token_requester: 'TR1', server: SERVER });
+  });
+
+  it.each([
+    [{ position: 'bottom right' }, { type: 'signature', position: 'right bottom', size: 50 }],
+    [{ position: 'Top  Left' }, { type: 'signature', position: 'left top', size: 50 }],
+    [{ position: 'right bottom' }, { type: 'signature', position: 'right bottom', size: 50 }],
+    [{ position: 'center middle' }, { type: 'signature', position: 'center middle', size: 50 }],
+    [{ position: '30 -100', size: 20 }, { type: 'signature', position: '30 -100', size: 20 }],
+    [{ position: 'left top', type: 'date' }, { type: 'date', position: 'left top', size: 14, content: 'Y-m-d' }],
+    [{ position: 'left top', type: 'date', content: 'd/m/Y' }, { type: 'date', position: 'left top', size: 14, content: 'd/m/Y' }],
+    [{ position: 'left top', type: 'text', content: 'Hi' }, { type: 'text', position: 'left top', size: 14, content: 'Hi' }],
+  ])('sends element %o the way iLoveAPI reads it', async (element, expected) => {
+    const calls = mockHttp(sigRoutes);
+    await run(createSignatureRequestAction)(
+      fakeContext({ files: [{ file: pdf }], signers: [signers[0]], elements: [{ signer_email: 'ann@example.com', type: 'signature', pages: '1', ...element }] }).context
+    );
+    const body = record(calls.find((c) => c.url.endsWith('/v1/signature'))?.body);
+    expect(body['signers']).toMatchObject([{ files: [{ elements: [{ pages: '1', ...expected }] }] }]);
+  });
+
+  it('starts new elements at a position iLoveAPI accepts', () => {
+    expect(createSignatureRequestAction.props.elements.properties?.['position']).toMatchObject({ defaultValue: 'right bottom' });
   });
 
   it.each([
@@ -92,14 +115,25 @@ describe('signature follow-ups', () => {
     await expect(run(listSignatureRequestsAction)(fakeContext({ per_page: 101 }).context)).rejects.toThrow(/between 1 and 100/);
   });
 
+  it.each([
+    [false, false],
+    [true, true],
+    [null, false],
+    ['', false],
+    ['secret', true],
+  ])('reports access_code %o as %o', async (access_code, expected) => {
+    mockHttp(defaultRoutes([{ method: 'GET', match: (u) => u.includes('/v1/signature/receiver/info/'), body: { uuid: 's1', access_code } }]));
+    expect(await run(getSignerInfoAction)(fakeContext({ token_signer: 'S1' }).context)).toMatchObject({ access_code: expected });
+  });
+
   it('reminder, void, increase expiration', async () => {
     const calls = mockHttp(sigRoutes);
     expect(await run(sendSignerReminderAction)(fakeContext({ token_requester: 'TR1' }).context)).toMatchObject({ success: true, token_requester: 'TR1' });
     expect(calls.at(-1)?.url).toBe('https://api.ilovepdf.com/v1/signature/sendReminder/TR1');
     await run(voidSignatureAction)(fakeContext({ token_requester: 'TR1' }).context);
-    expect(calls.at(-1)?.url).toBe('https://api.ilovepdf.com/v1/signature/void/TR1');
+    expect(calls.at(-1)).toMatchObject({ method: 'PUT', url: 'https://api.ilovepdf.com/v1/signature/void/TR1' });
     expect(await run(increaseExpirationDaysAction)(fakeContext({ token_requester: 'TR1', days: 5 }).context)).toMatchObject({ days: 5 });
-    expect(calls.at(-1)?.body).toEqual({ days: 5 });
+    expect(calls.at(-1)).toMatchObject({ method: 'PUT', url: 'https://api.ilovepdf.com/v1/signature/increase-expiration-days/TR1', body: { days: 5 } });
     await expect(run(increaseExpirationDaysAction)(fakeContext({ token_requester: 'TR1', days: 131 }).context)).rejects.toThrow(/between 1 and 130/);
     await expect(run(voidSignatureAction)(fakeContext({ token_requester: '..' }).context)).rejects.toThrow(/required/);
   });

@@ -32,6 +32,11 @@ const GRAVITY_LABELS: Record<string, string> = {
   SouthWest: 'Bottom Left',
 };
 
+const WORKING_GRAVITIES: Record<string, string> = {
+  CenterEast: 'East',
+  CenterWest: 'West',
+};
+
 export const watermarkImageAction = createAction({
   auth: iloveapiAuth,
   name: 'watermark_image',
@@ -95,7 +100,7 @@ export const watermarkImageAction = createAction({
     }),
     height_percent: Property.Number({
       displayName: 'Height',
-      description: 'Percent of the image height, 1 to 100. Empty: 30.',
+      description: 'iLoveAPI ignores this today: the height follows the width.',
       required: false,
       width: 'half',
     }),
@@ -157,13 +162,13 @@ export const watermarkImageAction = createAction({
           {
             type: 'image',
             server_filename: extras[0],
-            gravity: gravity ?? 'Center',
+            gravity: gravity ? WORKING_GRAVITIES[gravity] ?? gravity : 'Center',
             width_percent: width,
             height_percent: height,
             x_pos_percent: 0,
             y_pos_percent: 0,
             rotation: rotation ?? 0,
-            transparency: opacity,
+            opacity,
             mosaic: mosaic ?? false,
           },
         ],

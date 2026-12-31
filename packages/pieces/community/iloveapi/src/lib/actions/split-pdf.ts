@@ -15,7 +15,7 @@ export const splitPdfAction = createAction({
   outputSchema: iloveSchemas.toolResult,
   aiMetadata: {
     description:
-      'Split one PDF into multiple PDFs via the iLoveAPI service. Pick this to break a document apart by explicit page ranges, fixed batches of N pages, by removing specific pages, or by a maximum output file size (MB) — the split mode determines which range/size input is required. Optionally merge the pieces back into a single PDF. Each call produces new output files, so repeated runs are not idempotent.',
+      'Split one PDF into multiple PDFs via the iLoveAPI service. Pick this to break a document apart by explicit page ranges, fixed batches of N pages, by removing specific pages, or by a maximum output file size (MB) — the split mode determines which range/size input is required. With page ranges, the ranges can be merged back into a single PDF. Each call produces new output files, so repeated runs are not idempotent.',
     idempotent: false,
   },
   propertyGroups: [
@@ -89,7 +89,7 @@ export const splitPdfAction = createAction({
     }),
     merge_after: Property.Checkbox({
       displayName: 'Merge Into One PDF',
-      description: 'Joins the split parts into a single PDF.',
+      description: 'For Page Ranges. Joins the ranges into a single PDF.',
       required: false,
       defaultValue: false,
     }),
@@ -150,7 +150,7 @@ export const splitPdfAction = createAction({
       if (!(filesize > 0)) {
         throw new Error('"Maximum File Size" must be greater than 0.');
       }
-      options['filesize'] = Math.round(filesize * 1024 * 1024);
+      options['filesize'] = Math.max(1, Math.round(filesize * 1024));
     }
 
     return await runAndStoreResult({

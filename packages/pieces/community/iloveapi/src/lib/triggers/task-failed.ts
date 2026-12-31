@@ -19,12 +19,12 @@ export const taskFailedTrigger = createTrigger({
   description: 'Fires when a processing task fails.',
   aiMetadata: {
     description:
-      'Fires when an iLoveAPI processing task ends in failure (the task.failed webhook event). The event payload represents the failed task, including its tool and error details. Optionally scoped to specific tools via the tools filter so only failures from those tools trigger the flow.',
+      'Fires when an iLoveAPI processing task ends in failure (the task.fail webhook event). The event payload represents the failed task, including its tool and error details. Optionally scoped to specific tools via the tools filter so only failures from those tools trigger the flow.',
   },
   type: TriggerStrategy.WEBHOOK,
   props: {
     instructions: Property.MarkDown({
-      value: webhookInstructions('Task Failed (task.failed)'),
+      value: webhookInstructions('Task Failed (task.fail)'),
     }),
     webhook_secret: webhookSecretProperty,
     tools: toolFilterProperty,
@@ -40,7 +40,7 @@ export const taskFailedTrigger = createTrigger({
   async run(context) {
     const envelope = matchesEvent({
       body: context.payload.body,
-      expectedEvent: 'task.failed',
+      expectedEvents: ['task.fail', 'task.failed'],
     });
     if (!envelope) return [];
 
