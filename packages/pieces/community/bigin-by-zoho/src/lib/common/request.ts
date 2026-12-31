@@ -205,13 +205,6 @@ export const biginApiService = {
       body,
     });
   },
-  fetchCompanies: async (access_token: string, api_domain: string) => {
-    return fireHttpRequest({
-      method: HttpMethod.GET,
-      path: `${api_domain}/bigin/v2${API_ENDPOINTS.COMPANIES}?fields=Owner,Account_Name,Phone,Website,Tag,Description,Billing_Street,Billing_State,Billing_Country,Billing_Code`,
-      access_token,
-    });
-  },
   createContact: async (
     access_token: string,
     api_domain: string,
@@ -247,20 +240,6 @@ export const biginApiService = {
       access_token,
     });
   },
-  fetchContacts: async (access_token: string, api_domain: string) => {
-    return fireHttpRequest({
-      method: HttpMethod.GET,
-      path: `${api_domain}/bigin/v2${API_ENDPOINTS.CONTACTS}?fields=First_Name,Last_Name,Title,Email,Mobile,Email_Opt_Out,Owner,Account_Name,Tag,Description,Mailing_Street,Mailing_City,Mailing_State,Mailing_Country,Mailing_Zip`,
-      access_token,
-    });
-  },
-  fetchPipelinesRecords: async (access_token: string, api_domain: string) => {
-    return fireHttpRequest({
-      method: HttpMethod.GET,
-      path: `${api_domain}/bigin/v2${API_ENDPOINTS.PIPELINES}?fields=Deal_Name,Stage,Owner,Description,Contact_Name,Account_Name,Amount,Closing_Date,Sub_Pipeline,Tag`,
-      access_token,
-    });
-  },
   createPipelineRecord: async (
     access_token: string,
     api_domain: string,
@@ -292,13 +271,6 @@ export const biginApiService = {
       access_token,
     });
   },
-  fetchTasks: async (access_token: string, api_domain: string) => {
-    return fireHttpRequest({
-      method: HttpMethod.GET,
-      path: `${api_domain}/bigin/v2${API_ENDPOINTS.TASKS}?fields=Subject,Status,Owner,Due_Date,Description,Priority,Related_To,Tags,Remind_At,Recurring_Activity,$related_module`,
-      access_token,
-    });
-  },
   createCall: async (access_token: string, api_domain: string, body: unknown) => {
     return fireHttpRequest({
       method: HttpMethod.POST,
@@ -313,13 +285,6 @@ export const biginApiService = {
       path: `${api_domain}/bigin/v2${API_ENDPOINTS.EVENTS}`,
       access_token,
       body,
-    });
-  },
-  fetchEvents: async (access_token: string, api_domain: string) => {
-    return fireHttpRequest({
-      method: HttpMethod.GET,
-      path: `${api_domain}/bigin/v2${API_ENDPOINTS.EVENTS}?fields=Owner,Event_Title,Start_DateTime,End_DateTime,Description,Recurring_Activity,Participants,Related_To,Tag,Remind_At,$related_module,All_day,Venue`,
-      access_token,
     });
   },
   updateEvent: async (access_token: string, api_domain: string, body: unknown) => {

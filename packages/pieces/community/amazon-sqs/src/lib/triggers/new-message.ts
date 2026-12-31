@@ -1,4 +1,4 @@
-import { createTrigger, Property, TriggerStrategy } from '@activepieces/pieces-framework';
+import { createTrigger, MarkdownVariant, Property, TriggerStrategy } from '@activepieces/pieces-framework';
 import type { Message, SQSClient } from '@aws-sdk/client-sqs';
 import { amazonSqsAuth } from '../auth';
 import { createSqsClient, loadSqs, normalizeMessage, resolveQueueUrl } from '../common/client';
@@ -10,7 +10,7 @@ export const newMessage = createTrigger({
   name: 'new_message',
   displayName: 'New Message in Queue',
   description:
-    'Triggers for each new message in a queue. Messages are deleted from the queue once received by this trigger.',
+    'Triggers for each new message, then deletes it from the queue.',
   classification: 'READ',
   aiMetadata: {
     description:
@@ -20,11 +20,15 @@ export const newMessage = createTrigger({
   props: {
     info: Property.MarkDown({
       value:
-        'Messages are **deleted from the queue** after this trigger receives them. Use a queue dedicated to this flow. Testing does not delete messages, but it does receive them, which increases their receive count. Repeated tests can move messages to a dead-letter queue if the queue has a receive limit.',
+        'This trigger **deletes each message** from the queue after receiving it, so use a queue only this flow reads. Testing does not delete messages, but repeated tests can move them to a dead-letter queue.',
+      variant: MarkdownVariant.WARNING,
     }),
     queueUrl: queueUrlDropdown,
     manualQueueUrl: manualQueueUrlProp,
   },
+  propertyGroups: [
+    { key: 'queue', display: 'section', label: 'Queue', icon: 'inbox', props: ['info', 'queueUrl', 'manualQueueUrl'] },
+  ],
   type: TriggerStrategy.POLLING,
   async onEnable(context) {
     await context.store.put(SEEN_IDS_KEY, []);

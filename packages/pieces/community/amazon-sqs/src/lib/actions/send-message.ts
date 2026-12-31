@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { amazonSqsAuth } from '../auth';
 import {
   createSqsClient, loadSqs,
@@ -6,7 +6,7 @@ import {
   resolveQueueUrl,
   toStringMessageAttributes,
 } from '../common/client';
-import { manualQueueUrlProp, queueUrlDropdown } from '../common/props';
+import { manualQueueUrlProp, queueSection, queueUrlDropdown } from '../common/props';
 import { sendMessageOutputSchema } from '../output-schemas';
 
 export const sendMessage = createAction({
@@ -18,10 +18,15 @@ export const sendMessage = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Sends one message to an Amazon SQS queue (standard or FIFO), given the full queue URL in "Queue URL (manual)" or the Queue dropdown. Supports an optional delay, string message attributes, and the message group ID (required for FIFO) and deduplication ID (FIFO without content-based deduplication). Returns the message ID. For 2 to 10 messages in one call, use Send Message Batch. Not idempotent on standard queues: each call enqueues a new message; on FIFO queues a repeat with the same deduplication ID within 5 minutes is dropped by SQS.',
+      'Sends one message to an Amazon SQS queue (standard or FIFO), given the full queue URL in "Queue URL" or the Queue dropdown. Supports an optional delay, string message attributes, and the message group ID (required for FIFO) and deduplication ID (FIFO without content-based deduplication). Returns the message ID. For 2 to 10 messages in one call, use Send Message Batch. Not idempotent on standard queues: each call enqueues a new message; on FIFO queues a repeat with the same deduplication ID within 5 minutes is dropped by SQS.',
     idempotent: false,
   },
   outputSchema: sendMessageOutputSchema,
+  propertyGroups: [
+    queueSection,
+    { key: 'message', display: 'section', label: 'Message', icon: 'text', props: ['messageBody', 'delaySeconds', 'messageAttributes'] },
+    { key: 'fifo', display: 'section', label: 'FIFO Queues', icon: 'sliders', props: ['fifoInfo', 'messageGroupId', 'messageDeduplicationId'] },
+  ],
   props: {
     queueUrl: queueUrlDropdown,
     manualQueueUrl: manualQueueUrlProp,
@@ -32,7 +37,7 @@ export const sendMessage = createAction({
       required: true,
     }),
     delaySeconds: Property.Number({
-      displayName: 'Delay (seconds)',
+      displayName: 'Delay',
       description: 'Seconds (0-900) to hide the message. Not supported on FIFO queues.',
       required: false,
     }),
@@ -41,22 +46,28 @@ export const sendMessage = createAction({
       description: 'Up to 10 string attributes sent alongside the body.',
       required: false,
     }),
+    fifoInfo: Property.MarkDown({
+      value: 'Fill these only when sending to a FIFO queue.',
+      variant: MarkdownVariant.INFO,
+    }),
     messageGroupId: Property.ShortText({
       displayName: 'Message Group ID',
-      description: 'Required for FIFO queues. Same-group messages arrive in order.',
+      description: 'Needed for FIFO. Same-group messages arrive in order.',
       placeholder: 'order-1234',
       required: false,
+      width: 'half',
     }),
     messageDeduplicationId: Property.ShortText({
       displayName: 'Message Deduplication ID',
-      description: 'FIFO only. Required unless content-based deduplication is on.',
+      description: 'Needed unless content-based deduplication is on.',
       placeholder: 'order-1234-paid',
       required: false,
+      width: 'half',
     }),
   },
   async run({ propsValue, auth }) {
     const queueUrl = resolveQueueUrl(propsValue);
-    const delaySeconds = parseOptionalInt({ value: propsValue.delaySeconds, name: 'Delay (seconds)', min: 0, max: 900 });
+    const delaySeconds = parseOptionalInt({ value: propsValue.delaySeconds, name: 'Delay', min: 0, max: 900 });
     const sqs = await loadSqs();
     const client = await createSqsClient({ auth: auth.props, queueUrl });
     const response = await client.send(

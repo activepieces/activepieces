@@ -1,6 +1,7 @@
 const SCHEME_PATTERN = /^[a-z][a-z0-9+.-]*:\/\//i;
 const API_SUFFIX_PATTERN = /\/api\/data(\/v\d+(\.\d+)?)?$/i;
 const API_VERSION_PATH = '/api/data/v9.2';
+const MICROSOFT_HOST_PATTERN = /^([a-z0-9-]+)\.(?:api\.)?(crm\d*\.(?:dynamics\.com|dynamics\.cn|microsoftdynamics\.us|appsplatform\.us))$/i;
 
 function parseUrl({ raw, label, allowHttp }: ParseUrlParams): URL {
   const text = typeof raw === 'string' ? raw.trim() : '';
@@ -64,6 +65,18 @@ function getEnvironmentApiUrl(hostUrl: unknown): string {
   return `${normalizeHostUrl(hostUrl)}${API_VERSION_PATH}`;
 }
 
+function getEnvironmentApiUrls(hostUrl: unknown): string[] {
+  const environment = new URL(getEnvironmentApiUrl(hostUrl));
+  const match = environment.port === '' ? MICROSOFT_HOST_PATTERN.exec(environment.hostname) : null;
+  if (!match) {
+    return [environment.toString()];
+  }
+  const [, organization, region] = match;
+  return [`${organization}.${region}`, `${organization}.api.${region}`].map(
+    (hostname) => `https://${hostname}${environment.pathname}`
+  );
+}
+
 type ParseUrlParams = {
   raw: unknown;
   label: string;
@@ -81,5 +94,6 @@ export const dynamicsHostUrl = {
   getBaseUrl,
   getApiBaseUrl,
   getEnvironmentApiUrl,
+  getEnvironmentApiUrls,
   API_VERSION_PATH,
 };

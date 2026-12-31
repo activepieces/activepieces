@@ -10,7 +10,7 @@ export const findAccountAction = createAction({
   name: 'find_account',
   classification: 'SEARCH',
   displayName: 'Find Account',
-  description: 'Finds accounts by name, account number or email. Returns the most recently modified match first.',
+  description: 'Finds accounts by name, number or email, recently changed first.',
   audience: 'human',
   aiMetadata: {
     description:
