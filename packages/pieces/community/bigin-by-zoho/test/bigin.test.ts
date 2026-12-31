@@ -82,7 +82,7 @@ describe('api_domain resolution', () => {
 
   it('usersDropdown calls the token api_domain', async () => {
     const spy = mockResponse({ status: 200, body: { users: [{ id: '1', full_name: 'Jane' }], info: { more_records: false } } });
-    const res = await usersDropdown.options({ auth } as never, {} as never);
+    const res = await usersDropdown().options({ auth } as never, {} as never);
     expect(spy.mock.calls[0][0].url.startsWith('https://www.zohoapis.eu/bigin/v2/users')).toBe(true);
     expect(res.options).toEqual([{ label: 'Jane', value: '1' }]);
   });
@@ -276,7 +276,7 @@ describe('tags dropdown', () => {
     vi.spyOn(httpClient, 'sendRequest').mockRejectedValue(
       new HttpError({}, { status: 403, responseBody: { code: 'NOT_SUPPORTED_FEATURE', message: 'feature not supported' } }),
     );
-    const res = await tagsDropdown('Calls').options({ auth } as never, {} as never);
+    const res = await tagsDropdown({ module: 'Calls' }).options({ auth } as never, {} as never);
     expect(res.placeholder).toContain('NOT_SUPPORTED_FEATURE');
   });
 });
@@ -326,7 +326,7 @@ describe('pipeline secondary contacts', () => {
     const { updatePipelineRecord } = await import('../src/lib/actions/update-pipeline-record');
     const spy = vi.spyOn(httpClient, 'sendRequest').mockResolvedValueOnce(errWrite).mockResolvedValueOnce(okWrite);
     await expect(
-      updatePipelineRecord.run({ auth, propsValue: { pipelineRecordId: JSON.stringify({ id: '9' }), pipelineDetails: {}, secondaryContacts: ['2'] } } as never),
+      Promise.resolve(Reflect.apply(updatePipelineRecord.run, undefined, [{ auth, propsValue: { pipelineRecordId: JSON.stringify({ id: '9' }), pipelineDetails: {}, owner: '7', secondaryContacts: ['2'] } }])),
     ).rejects.toThrow();
     expect(spy).toHaveBeenCalledTimes(1);
   });
@@ -334,7 +334,7 @@ describe('pipeline secondary contacts', () => {
     const { updatePipelineRecord } = await import('../src/lib/actions/update-pipeline-record');
     vi.spyOn(httpClient, 'sendRequest').mockResolvedValueOnce(okWrite).mockResolvedValueOnce(errWrite);
     await expect(
-      updatePipelineRecord.run({ auth, propsValue: { pipelineRecordId: JSON.stringify({ id: '9' }), pipelineDetails: {}, secondaryContacts: ['2'] } } as never),
+      Promise.resolve(Reflect.apply(updatePipelineRecord.run, undefined, [{ auth, propsValue: { pipelineRecordId: JSON.stringify({ id: '9' }), pipelineDetails: {}, owner: '7', secondaryContacts: ['2'] } }])),
     ).rejects.toThrow();
   });
   it('create fails when the secondary-contacts write is rejected', async () => {

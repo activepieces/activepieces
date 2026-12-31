@@ -86,3 +86,9 @@ export const BIGIN_DEFAULT_LIST_FIELDS: Record<string, string> = {
   Events: 'Event_Title,Start_DateTime,End_DateTime,All_day,Venue,Related_To,Owner,Created_Time,Modified_Time',
   Calls: 'Subject,Call_Type,Call_Start_Time,Call_Duration,Related_To,Owner,Created_Time,Modified_Time',
 };
+
+export const BIGIN_MAX_REQUESTED_FIELDS = 50;
+
+export const BIGIN_TRUNCATED_ID_PLACEHOLDER = 'First 1,000 shown. Map an ID for others';
+
+export const BIGIN_TRUNCATED_MULTI_PLACEHOLDER = 'First 1,000 shown';
