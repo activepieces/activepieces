@@ -1,6 +1,6 @@
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { createPiece } from '@activepieces/pieces-framework';
 import { PieceCategory } from '@activepieces/pieces-framework';
+import { clearoutCustomApiCall } from './lib/actions/custom-api-call';
 import { instantVerifyAction } from './lib/actions/instant-verify';
 import { clearoutAuth } from './lib/auth';
 
@@ -14,13 +14,7 @@ export const clearout = createPiece({
   authors: ["joeworkman","kishanprmr","MoShizzle","abuaboud"],
   actions: [
     instantVerifyAction,
-    createCustomApiCallAction({
-      baseUrl: () => 'https://api.clearout.io/v2', // Replace with the actual base URL
-      auth: clearoutAuth,
-      authMapping: async (auth) => ({
-        Authorization: `${auth.props.apiKey}`,
-      }),
-    }),
+    clearoutCustomApiCall,
   ],
   triggers: [],
 });

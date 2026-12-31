@@ -15,11 +15,10 @@ const clearoutAPI = async (
   method: HttpMethod = HttpMethod.GET,
   body: KeyValuePair = {}
 ) => {
-  const baseUrl = 'https://api.clearout.io/v2/';
   const request: HttpRequest = {
     body: body,
     method: method,
-    url: `${baseUrl}${api}`,
+    url: `${CLEAROUT_BASE_URL}/${api}`,
     headers: {
       'Content-Type': 'application/json',
       Authorization: `${auth.apiKey}`,
@@ -28,7 +27,9 @@ const clearoutAPI = async (
   const response = await httpClient.sendRequest(request);
 
   if (response.status !== 200) {
-    throw new Error(`Bonjoro API error: ${response.status} ${response.body}`);
+    throw new Error(
+      `Clearout API error: ${response.status} ${JSON.stringify(response.body)}`
+    );
   }
 
   let data = [];
@@ -52,3 +53,5 @@ export async function instantVerify(
   const api = 'email_verify/instant';
   return clearoutAPI(api, auth, HttpMethod.POST, data);
 }
+
+export const CLEAROUT_BASE_URL = 'https://api.clearout.io/v2';
