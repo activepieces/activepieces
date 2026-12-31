@@ -14,7 +14,7 @@ export const listFollowing = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Lists the accounts the connected account follows, returning each username with its follower count. Use it to check whether the account already follows someone; use List Followers for the other direction and List Followed Boards for boards rather than people. Pages through an opaque bookmark cursor. Read-only and idempotent.',
+      'Lists the accounts the connected account follows directly, returning each username and account type. People are left out when only one of their boards is followed. Use it to check whether the account already follows someone; use List Followers for the other direction and List Followed Boards for boards rather than people. Pages through an opaque bookmark cursor. Read-only and idempotent.',
     idempotent: true,
   },
   props: {
@@ -50,7 +50,12 @@ export const listFollowing = createAction({
     const response = await makeRequest(
       getAccessTokenOrThrow(auth),
       HttpMethod.GET,
-      buildPath('/user_account/following', { feed_type, page_size, bookmark })
+      buildPath('/user_account/following', {
+        explicit_following: 'true',
+        feed_type,
+        page_size,
+        bookmark,
+      })
     );
 
     return paginatedResult(response);

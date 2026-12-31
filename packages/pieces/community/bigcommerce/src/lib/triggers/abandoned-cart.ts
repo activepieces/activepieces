@@ -1,9 +1,11 @@
-import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
+import { createTrigger, TriggerStrategy, WebhookRenewStrategy } from '@activepieces/pieces-framework';
 import { bigcommerceAuth } from '../common/auth';
-import { bigCommerceApiService } from '../common/requests';
+import { disableWebhook, enableWebhook, receiveWebhookEvent, renewWebhook, WEBHOOK_RENEW_CRON } from '../common/shared-runs';
+import { abandonedCartEventOutputSchema } from '../common/schemas';
 
 const TRIGGER_NAME = 'abandoned cart';
 const CACHE_KEY = `${TRIGGER_NAME}-trigger-store-key`;
+const SEEN_KEY = `${TRIGGER_NAME}-seen-event-hashes`;
 const TRIGGER_SCOPE = 'store/cart/abandoned';
 
 export const abandonedCart = createTrigger({
@@ -11,10 +13,10 @@ export const abandonedCart = createTrigger({
   name: 'abandonedCart',
   classification: 'READ',
   displayName: 'Abandoned Cart',
-  description: 'Triggers when a cart is abandoned',
+  description: 'Triggers when a cart is abandoned. It can take a minute to start after the flow is turned on.',
   aiMetadata: {
     description:
-      'Fires when a shopper abandons a cart in the BigCommerce store (the cart sits inactive without checkout completing). The event identifies the affected cart; use it to drive abandoned-cart recovery flows.',
+      'Fires when a shopper abandons a cart in the BigCommerce store (the cart sits inactive without checkout completing). The event identifies the affected cart; use it to drive abandoned-cart recovery flows. BigCommerce sends the cart ID and the abandoned cart token (data.token), not the full record. Repeated deliveries of the same event are ignored.',
   },
   props: {},
   sampleData:{
@@ -26,34 +28,49 @@ export const abandonedCart = createTrigger({
     data: {
       type: 'cart',
       id: 'ss-598f-4c95-813b-0ess950562770d',
+      token: '2a3ce8d9b39a4e3ab5c4e4b6b8f4e7d2',
     },
   },
+  outputSchema: abandonedCartEventOutputSchema,
   type: TriggerStrategy.WEBHOOK,
   async onEnable(context) {
-    const webhook = await bigCommerceApiService.createWebhook({
+    await enableWebhook({
       auth: context.auth.props,
-      payload: {
-        scope: TRIGGER_SCOPE,
-        destination: context.webhookUrl,
-        is_active: true,
-      },
+      scope: TRIGGER_SCOPE,
+      webhookUrl: context.webhookUrl,
+      store: context.store,
+      cacheKey: CACHE_KEY,
+      isRepublish: context.isRepublish,
     });
-
-    await context.store.put(CACHE_KEY, webhook.data.id);
+  },
+  renewConfiguration: {
+    strategy: WebhookRenewStrategy.CRON,
+    cronExpression: WEBHOOK_RENEW_CRON,
+  },
+  async onRenew(context) {
+    await renewWebhook({
+      auth: context.auth.props,
+      scope: TRIGGER_SCOPE,
+      webhookUrl: context.webhookUrl,
+      store: context.store,
+      cacheKey: CACHE_KEY,
+    });
   },
   async onDisable(context) {
-    const webhookId = await context.store.get(CACHE_KEY) as string;
-
-    if (webhookId) {
-      await bigCommerceApiService.deleteWebhook({
-        auth: context.auth.props,
-        webhookId,  
-      }).then(async () => {
-        await context.store.delete(CACHE_KEY)
-      })
-    }
+    await disableWebhook({
+      auth: context.auth.props,
+      store: context.store,
+      cacheKey: CACHE_KEY,
+      isRepublish: context.isRepublish,
+    });
   },
   async run(context) {
-    return [context.payload.body];
+    return await receiveWebhookEvent({
+      auth: context.auth.props,
+      store: context.store,
+      cacheKey: CACHE_KEY,
+      storeKey: SEEN_KEY,
+      payload: context.payload,
+    });
   },
 });

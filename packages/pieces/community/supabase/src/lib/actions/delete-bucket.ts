@@ -1,6 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { createClient } from '@supabase/supabase-js';
 import { supabaseAuth } from '../auth';
+import { supabaseClient } from '../common/client';
 import { deleteBucketActionOutputSchema } from '../output-schemas';
 
 export const deleteBucket = createAction({
@@ -26,7 +26,7 @@ export const deleteBucket = createAction({
     async run(context) {
         const { name } = context.propsValue;
         const { url, apiKey } = context.auth.props;
-        const supabase = createClient(url, apiKey);
+        const supabase = supabaseClient.create({ auth: { url, apiKey } });
 
         const { error } = await supabase.storage.deleteBucket(name);
 

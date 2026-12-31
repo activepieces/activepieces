@@ -12,7 +12,7 @@ export const clickupCreateTaskComment = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Post a new comment on a ClickUp task identified by its task ID. Use this to add a discussion note or @-style update to a task; to read existing comments use Get Task Comments, and to reply within a thread use Create Threaded Comment. Each call adds a distinct comment, so it is not idempotent; if no assignee is given the comment is attributed to the authenticated user.',
+      'Post a new comment on a ClickUp task identified by its task ID. Use this to add a plain-text note to a task; to read existing comments and their replies use Get Task Comments. Each call adds a distinct comment, so it is not idempotent; if no assignee is given the comment is not assigned to anyone.',
     idempotent: false,
   },
   displayName: 'Create Task Comment',
@@ -30,28 +30,11 @@ export const clickupCreateTaskComment = createAction({
     assignee_id: clickupCommon.single_assignee_id(
       false,
       'Assignee Id',
-      'ID of assignee for Task Comment'
+      'Who should act on the comment. Leave empty to assign it to nobody.'
     ),
   },
   async run(configValue) {
-    const { task_id, comment } = configValue.propsValue;
-
-    let assignee_id = configValue.propsValue.assignee_id;
-
-    if (!assignee_id) {
-      const user_request = await callClickUpApi(
-        HttpMethod.GET,
-        `user`,
-        getAccessTokenOrThrow(configValue.auth),
-        {}
-      );
-
-      if (user_request.body['user'] === undefined) {
-        throw 'Please connect to your ClickUp account';
-      }
-
-      assignee_id = user_request.body['user']['id'];
-    }
+    const { task_id, comment, assignee_id } = configValue.propsValue;
 
     const response = await callClickUpApi(
       HttpMethod.POST,
@@ -59,7 +42,7 @@ export const clickupCreateTaskComment = createAction({
       getAccessTokenOrThrow(configValue.auth),
       {
         comment_text: comment,
-        assignee: assignee_id,
+        ...clickupCommon.withoutEmptyValues({ assignee: assignee_id }),
         notify_all: true,
       }
     );

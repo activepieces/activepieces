@@ -1,6 +1,7 @@
+import { stripeClient } from '../common/client';
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { stripeAuth } from '../..';
-import { getClient } from '../common';
+import { stripeAuth } from '../auth';
+
 import { Stripe } from 'stripe';
 
 import { paymentLinkOutputSchema } from '../output-schemas';
@@ -100,7 +101,7 @@ export const stripeCreatePaymentLink = createAction({
   },
   outputSchema: paymentLinkOutputSchema,
   async run(context) {
-    const client = getClient(context.auth.secret_text);
+    const client = stripeClient.create({ auth: context.auth });
     const props = context.propsValue;
 
     if (

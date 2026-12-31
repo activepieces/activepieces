@@ -21,12 +21,12 @@ export const clickupLinkTasksAi = createAction({
   props: {
     task_id: Property.ShortText({
       displayName: 'Task ID',
-      description: 'The ID of the first task.',
+      description: 'The ID of the first task. Custom task IDs such as DEV-42 are not accepted.',
       required: true,
     }),
     links_to: Property.ShortText({
       displayName: 'Links To Task ID',
-      description: 'The ID of the task to link to.',
+      description: 'The ID of the task to link to. Custom task IDs such as DEV-42 are not accepted.',
       required: true,
     }),
   },

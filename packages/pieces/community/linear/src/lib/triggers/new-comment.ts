@@ -10,9 +10,9 @@ export const linearNewComment = createTrigger({
   name: 'new_comment',
   classification: 'READ',
   displayName: 'New Comment',
-  description: 'Triggers when someone comments on an issue in a public team.',
+  description: 'Triggers when someone comments on an issue in a public team, or in a private team you pick.',
   aiMetadata: {
-    description: 'Fires when a new comment is posted on a Linear issue, optionally filtered to specific teams or comment authors. Represents the created comment and its parent issue. Only public teams are covered: events in private teams do not fire it.',
+    description: 'Fires when a new comment is posted on a Linear issue, optionally filtered to specific teams or comment authors. Represents the created comment and its parent issue. A private team is covered only when it is picked in Teams; with no team picked, only public teams fire it.',
   },
   props: {
     team_ids: props.team_ids(false),
@@ -22,15 +22,15 @@ export const linearNewComment = createTrigger({
   outputSchema: commentWebhookOutputSchema,
   type: TriggerStrategy.WEBHOOK,
   async onEnable(context) {
-    await linearWebhook.register({
+    await linearWebhook.registerForTeams({
       auth: context.auth,
       store: context.store,
       storeKey: '_new_comment_trigger',
+      teamIds: context.propsValue.team_ids ?? [],
       input: {
         label: 'ActivePieces New Comment',
         url: context.webhookUrl,
         resourceTypes: ['Comment'],
-        allPublicTeams: true,
       },
     });
   },

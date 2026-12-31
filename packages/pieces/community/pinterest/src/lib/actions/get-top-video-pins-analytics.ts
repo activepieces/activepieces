@@ -2,6 +2,7 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import { buildPath, makeRequest } from '../common';
 import { pinterestAuth } from '../common/auth';
 import { HttpMethod, getAccessTokenOrThrow } from '@activepieces/pieces-common';
+import { sourceDropdown } from '../common/props';
 import { topPinsAnalyticsActionOutputSchema } from '../output-schemas';
 
 export const getTopVideoPinsAnalytics = createAction({
@@ -14,7 +15,7 @@ export const getTopVideoPinsAnalytics = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Returns the account best-performing video Pins over a date range, ranked by a video metric such as watch time or 10-second views. Use it for video content specifically; use Get Top Pins for all Pin formats ranked by engagement. Start date, end date and the sort metric are all required, dates are YYYY-MM-DD and the range cannot start more than 90 days ago. Read-only and idempotent.',
+      'Returns the account best-performing video Pins over a date range, ranked by a video metric such as watch time or 10-second views. Use it for video content specifically; use Get Top Pins for all Pin formats ranked by engagement. Start date, end date and the sort metric are all required, dates are YYYY-MM-DD and the range cannot start more than 90 days ago. Source limits this to YOUR_PINS (Pins the account created or saved) or OTHER_PINS (Pins other people made from its claimed websites and accounts); left empty or ALL, both are mixed, so use YOUR_PINS for questions about the account\'s own Pins. Read-only and idempotent.',
     idempotent: true,
   },
   props: {
@@ -51,9 +52,11 @@ export const getTopVideoPinsAnalytics = createAction({
       required: false,
       description: 'How many Pins to return (1-50, Pinterest defaults to 10).',
     }),
+    source: sourceDropdown,
   },
   async run({ auth, propsValue }) {
-    const { start_date, end_date, sort_by, num_of_pins } = propsValue;
+    const { start_date, end_date, sort_by, num_of_pins, source } =
+      propsValue;
 
     return await makeRequest(
       getAccessTokenOrThrow(auth),
@@ -63,6 +66,7 @@ export const getTopVideoPinsAnalytics = createAction({
         end_date,
         sort_by,
         num_of_pins,
+        source,
       })
     );
   },
