@@ -1,6 +1,7 @@
+import { stripeProps } from '../common/props';
+import { stripeClient } from '../common/client';
 import { createAction } from '@activepieces/pieces-framework';
-import { stripeAuth } from '../..';
-import { stripeCommon, getClient } from '../common';
+import { stripeAuth } from '../auth';
 
 import { paymentLinkOutputSchema } from '../output-schemas';
 export const stripeDeactivatePaymentLink = createAction({
@@ -16,12 +17,12 @@ export const stripeDeactivatePaymentLink = createAction({
     idempotent: true,
   },
   props: {
-    payment_link_id: stripeCommon.paymentLink,
+    payment_link_id: stripeProps.paymentLink({ required: true }),
   },
   outputSchema: paymentLinkOutputSchema,
   async run(context) {
     const { payment_link_id } = context.propsValue;
-    const client = getClient(context.auth.secret_text);
+    const client = stripeClient.create({ auth: context.auth });
     return await client.paymentLinks.update(payment_link_id, {
       active: false,
     });

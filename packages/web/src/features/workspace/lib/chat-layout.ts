@@ -22,14 +22,21 @@ function widthFor({
   return phone ? 'sheet' : mode;
 }
 
-function toastPlacementFor(chatWidth: ChatWidth | null): ToastPlacement {
+function toastPlacementFor(
+  chatWidth: ChatWidth | null,
+  cardLeft: number | null = null,
+): ToastPlacement {
   switch (chatWidth) {
     case 'full':
       return { position: 'top-center', offset: { top: FULL_TOAST_TOP } };
     case 'sheet':
       return { position: 'top-center', offset: undefined };
     case 'right':
-      return { position: 'bottom-left', offset: undefined };
+      return {
+        position: 'bottom-left',
+        offset:
+          cardLeft === null ? undefined : { left: cardLeft + TOAST_CARD_INSET },
+      };
     default:
       return { position: 'bottom-right', offset: undefined };
   }
@@ -91,20 +98,26 @@ const SIDEBAR_WIDTH_REM = 15.5;
 const RAIL_WIDTH_REM = 3;
 const CARD_CHROME = 10;
 const PANEL_ID = 'ap-chat-panel';
-const FULL_TOAST_TOP = 80;
+const SHELL_HEADER_HEIGHT = 52;
+const FULL_PAGE_TOAST_GAP = 68;
+const FULL_TOAST_TOP = SHELL_HEADER_HEIGHT + FULL_PAGE_TOAST_GAP;
+const TOAST_CARD_INSET = 16;
+const PAGE_CARD_SELECTOR = '[data-page-card]';
 
 const EASE_OUT: CubicBezier = [0.23, 1, 0.32, 1];
-const EASE_DRAWER: CubicBezier = [0.32, 0.72, 0, 1];
+const EASE_MOVE: CubicBezier = [0.16, 1, 0.3, 1];
 
 const MOTION = {
   easeOut: EASE_OUT,
   easeOutCss: cssBezier(EASE_OUT),
-  easeDrawerCss: cssBezier(EASE_DRAWER),
+  easeMoveCss: cssBezier(EASE_MOVE),
   micro: 0.1,
   fast: 0.12,
   base: 0.16,
   move: 0.2,
-  sheet: 0.26,
+  open: 0.16,
+  close: 0.13,
+  sheet: 0.2,
   highlightMax: 0.6,
 };
 
@@ -116,11 +129,13 @@ function motionCssVars(): Record<string, string> {
   const ms = (seconds: number) => `${Math.round(seconds * 1000)}ms`;
   return {
     '--ease-ap-out': MOTION.easeOutCss,
-    '--ease-ap-drawer': MOTION.easeDrawerCss,
+    '--ease-ap-move': MOTION.easeMoveCss,
     '--dur-micro': ms(MOTION.micro),
     '--dur-fast': ms(MOTION.fast),
     '--dur-base': ms(MOTION.base),
     '--dur-move': ms(MOTION.move),
+    '--dur-open': ms(MOTION.open),
+    '--dur-close': ms(MOTION.close),
     '--dur-sheet': ms(MOTION.sheet),
   };
 }
@@ -139,6 +154,7 @@ const chatLayoutUtils = {
   overlaysPage,
   prefersReducedMotion,
   toastPlacementFor,
+  PAGE_CARD_SELECTOR,
   motionCssVars,
   applyMotionVars,
   DOCK_MIN_WIDTH,

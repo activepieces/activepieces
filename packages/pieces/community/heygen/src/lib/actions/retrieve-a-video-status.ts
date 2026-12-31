@@ -17,7 +17,7 @@ export const retrieveVideoStatusAction = createAction({
   props: {
     videoId: Property.ShortText({
       displayName: 'Video ID',
-      description: 'The ID of the video to retrieve the status for.',
+      description: 'From Create Video from Template or List Videos.',
       required: true,
     }),
   },

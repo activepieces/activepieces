@@ -13,6 +13,7 @@ import {
 } from '@/app/builder/piece-properties/text-input-with-mentions/extensions/bracket-nodes';
 import {
   FunctionSlashExtension,
+  insertFunctionAtCursor,
   insertFunctionAtPos,
 } from '@/app/builder/piece-properties/text-input-with-mentions/extensions/function-slash-extension';
 import { textMentionUtils } from '@/app/builder/piece-properties/text-input-with-mentions/text-input-utils';
@@ -90,7 +91,7 @@ describe('the slash menu still inserts a formula', () => {
     const editor = makeEditor();
     typeText(editor, '/');
     const fn = AP_FUNCTIONS.find((f) => f.name === 'uppercase');
-    insertFunctionAtPos({ editor, fn: fn!, from: 1, query: '' });
+    insertFunctionAtPos({ editor, fn: fn!, from: 1, to: 2 });
     const out = textMentionUtils.convertTiptapJsonToText(editor.getJSON());
     editor.destroy();
     expect(out).toBe('ap-formula-v1::{uppercase()}::ap-formula-v1');
@@ -100,9 +101,22 @@ describe('the slash menu still inserts a formula', () => {
     const editor = makeEditor();
     typeText(editor, 'hello /');
     const fn = AP_FUNCTIONS.find((f) => f.name === 'trim');
-    insertFunctionAtPos({ editor, fn: fn!, from: 7, query: '' });
+    insertFunctionAtPos({ editor, fn: fn!, from: 7, to: 8 });
     const out = textMentionUtils.convertTiptapJsonToText(editor.getJSON());
     editor.destroy();
     expect(out).toBe('hello ap-formula-v1::{trim()}::ap-formula-v1');
+  });
+});
+
+describe('the Functions tab inserts at the cursor', () => {
+  it('keeps selected text instead of replacing it', () => {
+    const editor = makeEditor();
+    typeText(editor, 'hello ');
+    editor.commands.setTextSelection({ from: 1, to: 6 });
+    const fn = AP_FUNCTIONS.find((f) => f.name === 'trim');
+    insertFunctionAtCursor({ fn: fn!, editor });
+    const out = textMentionUtils.convertTiptapJsonToText(editor.getJSON());
+    editor.destroy();
+    expect(out).toBe('helloap-formula-v1::{trim()}::ap-formula-v1 ');
   });
 });

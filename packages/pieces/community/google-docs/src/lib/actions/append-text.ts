@@ -1,10 +1,11 @@
-import { docsCommon } from '../common';
-import { googleDocsAuth, getAccessToken } from '../auth';
+import { googleDocsAuth } from '../auth';
+import { googleDocsApi } from '../common/api';
+import { googleDocsClient } from '../common/client';
+import { googleDocsProps } from '../common/props';
 import { Property, createAction } from "@activepieces/pieces-framework";
-import { documentIdProp } from '../common/props';
 import { appendTextActionOutputSchema } from '../output-schemas';
 
-export const appendText = createAction({
+export const appendTextAction = createAction({
     auth: googleDocsAuth,
     name: 'append_text',
     classification: 'WRITE',
@@ -33,7 +34,7 @@ export const appendText = createAction({
       },
     ],
     props: {
-      documentId: documentIdProp(),
+      documentId: googleDocsProps.documentId({ required: true }),
       text: Property.LongText({
         displayName: 'Text',
         description: 'Added to the end of the document.',
@@ -42,10 +43,10 @@ export const appendText = createAction({
     },
     outputSchema: appendTextActionOutputSchema,
     async run(context) {
-      return await docsCommon.writeToDocument(
-        context.propsValue.documentId,
-        context.propsValue.text,
-        await getAccessToken(context.auth)
-      );
+      return await googleDocsApi.writeToDocument({
+        documentId: context.propsValue.documentId,
+        text: context.propsValue.text,
+        accessToken: await googleDocsClient.getAccessToken({ auth: context.auth }),
+      });
     },
   });

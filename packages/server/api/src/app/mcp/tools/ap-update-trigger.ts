@@ -70,10 +70,11 @@ export const apUpdateTriggerTool = ({ mcp, userId }: McpToolContext, log: Fastif
                 ...(rewritten.input ?? {}),
                 ...(auth !== undefined && { auth: `{{connections['${auth}']}}` }),
             }
-            const { input, error: unknownPropsError } = await mcpUtils.keepKnownInputProps({ pieceName: resolvedPieceName, pieceVersion, componentName: triggerName, componentType: 'trigger', input: { ...(existingPieceSettings?.input ?? {}), ...callerInput }, callerInput, platformId: project.platformId, log })
+            const { input: knownInput, error: unknownPropsError } = await mcpUtils.keepKnownInputProps({ pieceName: resolvedPieceName, pieceVersion, componentName: triggerName, componentType: 'trigger', input: { ...(existingPieceSettings?.input ?? {}), ...callerInput }, callerInput, platformId: project.platformId, log })
             if (unknownPropsError) {
                 return unknownPropsError
             }
+            const input = await mcpUtils.fillRequiredTriggerDefaults({ pieceName: resolvedPieceName, pieceVersion, triggerName, input: knownInput, platformId: project.platformId, log })
 
             const triggerPayload = {
                 name: flow.version.trigger.name,

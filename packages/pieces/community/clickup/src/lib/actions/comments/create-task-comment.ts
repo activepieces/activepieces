@@ -10,7 +10,7 @@ export const createClickupTaskComment = createAction({
   classification: 'WRITE',
   description: 'Add a comment to a ClickUp task.',
   audience: 'human',
-  aiMetadata: { description: 'Post a new comment on a ClickUp task and notify the workspace. Each call adds a distinct comment, so repeated calls create duplicates (not idempotent). If no assignee is given, the comment is attributed to the authenticated user.', idempotent: false },
+  aiMetadata: { description: 'Post a new comment on a ClickUp task and notify the workspace. Each call adds a distinct comment, so repeated calls create duplicates (not idempotent). If no assignee is given, the comment is not assigned to anyone.', idempotent: false },
   displayName: 'Create Task Comment',
   propertyGroups: [
     {
@@ -42,29 +42,12 @@ export const createClickupTaskComment = createAction({
     assignee_id: clickupCommon.single_assignee_id(
       false,
       'Assignee',
-      'Who should act on the comment. Empty: you.'
+      'Who should act on the comment. Empty: nobody.'
     ),
   },
   outputSchema: createTaskCommentOutputSchema,
   async run(configValue) {
-    const { task_id, comment } = configValue.propsValue;
-
-    let assignee_id = configValue.propsValue.assignee_id;
-
-    if (!assignee_id) {
-      const user_request = await callClickUpApi(
-        HttpMethod.GET,
-        `user`,
-        getAccessTokenOrThrow(configValue.auth),
-        {}
-      );
-
-      if (user_request.body['user'] === undefined) {
-        throw new Error('Please connect to your ClickUp account');
-      }
-
-      assignee_id = user_request.body['user']['id'];
-    }
+    const { task_id, comment, assignee_id } = configValue.propsValue;
 
     const response = await callClickUpApi(
       HttpMethod.POST,
@@ -72,7 +55,7 @@ export const createClickupTaskComment = createAction({
       getAccessTokenOrThrow(configValue.auth),
       {
         comment_text: comment,
-        assignee: assignee_id,
+        ...clickupCommon.withoutEmptyValues({ assignee: assignee_id }),
         notify_all: true,
       }
     );
