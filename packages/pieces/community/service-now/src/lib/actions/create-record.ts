@@ -1,7 +1,15 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { z } from 'zod';
 import { ServiceNowRecordSchema } from '../common/types';
-import { tableDropdown, createServiceNowClient, servicenowAuth } from '../common/props';
+import {
+  tableDropdown,
+  createServiceNowClient,
+  servicenowAuth,
+  displayValueProp,
+  fieldsToReturnProp,
+  uiViewProp,
+  inputDisplayValueProp,
+} from '../common/props';
 
 const CreateRecordInputSchema = z.object({
   table: z.string().min(1),
@@ -28,48 +36,30 @@ export const createRecordAction = createAction({
     table: tableDropdown,
     fields: Property.Object({
       displayName: 'Record Fields',
-      description: 'Field names and values for the new record',
+      description: 'Column name on the left, its value on the right.',
       required: true,
     }),
-    sysparm_display_value: Property.StaticDropdown({
-      displayName: 'Return Display Values',
-      description: 'How to format the response data',
-      required: false,
-      defaultValue: 'false',
-      options: {
-        disabled: false,
-        options: [
-          { label: 'Actual values', value: 'false' },
-          { label: 'Display values', value: 'true' },
-          { label: 'Both', value: 'all' },
-        ],
-      },
-    }),
-    sysparm_fields: Property.Array({
-      displayName: 'Fields to Return',
-      description: 'Specific fields to include in response (optional)',
-      required: false,
-    }),
-    sysparm_input_display_value: Property.Checkbox({
-      displayName: 'Use Display Values for Input',
-      description: 'Treat input values as display names instead of IDs',
-      required: false,
-      defaultValue: false,
-    }),
-    sysparm_view: Property.StaticDropdown({
-      displayName: 'UI View',
-      description: 'View context for returned fields',
-      required: false,
-      options: {
-        disabled: false,
-        options: [
-          { label: 'Desktop', value: 'desktop' },
-          { label: 'Mobile', value: 'mobile' },
-          { label: 'Both', value: 'both' },
-        ],
-      },
-    }),
+    sysparm_display_value: displayValueProp,
+    sysparm_fields: fieldsToReturnProp,
+    sysparm_input_display_value: inputDisplayValueProp,
+    sysparm_view: uiViewProp,
   },
+  propertyGroups: [
+    {
+      key: 'record',
+      display: 'section',
+      label: 'New Record',
+      icon: 'file',
+      props: ['table', 'fields'],
+    },
+    {
+      key: 'response',
+      display: 'section',
+      label: 'Response',
+      icon: 'sliders',
+      props: ['sysparm_display_value', 'sysparm_fields'],
+    },
+  ],
   async run(context) {
     const { 
       table, 

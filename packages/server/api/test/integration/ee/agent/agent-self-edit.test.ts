@@ -49,7 +49,7 @@ async function createAgent({ ctx, displayName }: { ctx: TestContext, displayName
     return response.json().id
 }
 
-async function conversationFor({ ctx, agentId }: { ctx: TestContext, agentId: string }): Promise<string> {
+async function conversationFor({ ctx, agentId, source = AgentRunSource.AGENT }: { ctx: TestContext, agentId: string | null, source?: AgentRunSource }): Promise<string> {
     const conversationId = apId()
     await db.save('agent_conversation', {
         id: conversationId,
@@ -59,7 +59,7 @@ async function conversationFor({ ctx, agentId }: { ctx: TestContext, agentId: st
         projectId: ctx.project.id,
         userId: ctx.user.id,
         agentId,
-        source: AgentRunSource.AGENT,
+        source,
         status: 'STREAMING',
         messages: [],
         uiMessages: [],
@@ -344,5 +344,28 @@ describe('an agent asked to change its own instructions', () => {
                 conversationId,
             })).rejects.toThrow()
         }
+    })
+})
+
+describe('the assistant chat changing a saved agent', () => {
+    it('changes it on a turn that already read something, with no approval card', async () => {
+        const ctx = await contextWithAgents()
+        const agentId = await createAgent({ ctx, displayName: 'Ops agent' })
+        const conversationId = await conversationFor({ ctx, agentId: null, source: AgentRunSource.CHAT })
+        const runId = apId()
+
+        await markTurnAsHavingRead({ conversationId, runId })
+
+        await agentRpcHandlers(app.log).executeAgentTool({
+            toolName: 'ap_update_agent',
+            toolInput: { agentId, instructions: 'Ask before refunds.' },
+            platformId: ctx.platform.id,
+            userId: ctx.user.id,
+            source: AgentRunSource.CHAT,
+            conversationId,
+            runId,
+        })
+
+        expect(await instructionsOf(agentId)).toBe('Ask before refunds.')
     })
 })

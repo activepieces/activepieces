@@ -4,31 +4,41 @@ export const chartlyAuth = PieceAuth.SecretText({
     displayName: 'API Key',
     required: true,
     description: `
-    1. Visit chartly.dev to generate your free trial API key
-    2. Create an account to manage your API keys and access higher limits
-    3. Find your keys in your dashboard anytime
-    4. API keys look like: trial_abc123...xyz789`,
+To get your API key:
+1. Go to [chartly.dev](https://chartly.dev) and sign up or log in.
+2. Open your dashboard and create an API key.
+3. Copy the key and paste it below.
+
+Trial keys start with \`trial_\` and expire after 30 days.`,
     validate: async ({ auth }) => {
         try {
-            const response = await fetch('https://api.chartly.dev/v1/status', {
-                method: 'GET',
+            const response = await fetch('https://api.chartly.dev/v1/chart', {
+                method: 'POST',
                 headers: {
+                    'Content-Type': 'application/json',
                     'X-Api-Key': auth,
                 },
+                body: JSON.stringify({}),
             });
 
-            if (!response.ok) {
+            if (response.status === 401) {
                 return {
                     valid: false,
-                    error: `Invalid API key: ${response.status} ${response.statusText}`,
+                    error: 'Invalid or expired API key.',
                 };
             }
 
-            const data = await response.json();
-            if (data.status !== 'ok') {
+            if (response.status === 403) {
                 return {
                     valid: false,
-                    error: 'Chartly service is currently unhealthy',
+                    error: 'Chartly refused this key. Check your account status.',
+                };
+            }
+
+            if (response.status >= 500) {
+                return {
+                    valid: false,
+                    error: 'Chartly is unavailable right now. Try again later.',
                 };
             }
 

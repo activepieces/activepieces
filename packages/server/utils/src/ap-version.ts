@@ -36,13 +36,14 @@ export const apVersionUtil = {
     async getLatestRelease(): Promise<string> {
         try {
             const response = await fetch(
-                'https://raw.githubusercontent.com/activepieces/activepieces/main/package.json',
+                'https://github.com/activepieces/activepieces/releases/latest',
                 {
+                    redirect: 'manual',
                     signal: AbortSignal.timeout(5000),
                 },
             )
-            const data = await response.json() as PackageJson
-            return data.version
+            const tag = response.headers.get('location')?.split('/').pop() ?? ''
+            return RELEASE_VERSION_REGEX.exec(tag)?.[0] ?? UNKNOWN_VERSION
         }
         catch (ex) {
             return UNKNOWN_VERSION
@@ -59,6 +60,8 @@ export const apVersionUtil = {
         return versionA === versionB
     },
 }
+
+const RELEASE_VERSION_REGEX = /^\d+\.\d+\.\d+/
 
 export const UNKNOWN_VERSION = '0.0.0'
 

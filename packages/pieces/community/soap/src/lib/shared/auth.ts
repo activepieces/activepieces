@@ -33,12 +33,12 @@ export function soapAuth() {
         description: 'The WS Security username',
         required: false,
       }),
-      password: Property.ShortText({
+      password: PieceAuth.SecretText({
         displayName: 'Password',
         description: 'The WS Security password',
         required: false,
       }),
-      customHeader: Property.LongText({
+      customHeader: PieceAuth.SecretText({
         displayName: 'Custom Header',
         description: 'Custom Header Content',
         required: false,

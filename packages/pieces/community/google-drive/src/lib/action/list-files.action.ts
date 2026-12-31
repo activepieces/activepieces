@@ -1,9 +1,8 @@
-import { extension, extensions } from 'mime-types';
 import { googleDriveAuth } from '../auth';
 import { Property, createAction } from "@activepieces/pieces-framework";
 import { common } from '../common';
-import { DriveTreeItem, listDriveFilesRecursive } from '../common/list-drive-files';
-import { downloadFileFromDrive } from '../common/get-file-content';
+import { downloadListedFiles } from '../common/download-listed-files';
+import { listDriveFilesRecursive } from '../common/list-drive-files';
 import { listFilesActionOutputSchema } from '../output-schemas';
 
 interface ListFilesResult {
@@ -42,12 +41,12 @@ export const googleDriveListFiles = createAction({
 
     downloadFiles: Property.Checkbox({
       displayName: 'Download Files',
-      description: 'Also download every file. Slow for large folders.',
+      description: 'Also download every file. A failed download adds an error to its file.',
       required: false,
       defaultValue: false
     }),
 
-    include_team_drives: common.properties.include_team_drives,
+    include_team_drives: common.properties.team_drives_always_on,
 
     includeTrashed: Property.Checkbox({
       displayName: 'Include Trashed',
@@ -78,40 +77,14 @@ export const googleDriveListFiles = createAction({
     const files = listing.files;
     result.incompleteSearch = listing.incompleteSearch;
 
-    // If downloadFiles is enabled, download each file and return a new file object carrying the URL
     if (context.propsValue.downloadFiles) {
-      const processedFiles: (DriveTreeItem & { downloadedFile?: string })[] = [];
-
-      for (const file of files) {
-        // Skip folders when downloading
-        if (file.mimeType === 'application/vnd.google-apps.folder') {
-          processedFiles.push(file);
-          continue;
-        }
-
-        const safeName = isGoogleNativeFile(file.mimeType)
-          ? file.name
-          : nameWithExtension({ name: file.name, mimeType: file.mimeType });
-
-        try {
-          const downloadedFile = await downloadFileFromDrive({
-            auth: context.auth,
-            files: context.files,
-            fileId: file.id,
-            fileName: safeName,
-          });
-          processedFiles.push({ ...file, downloadedFile });
-        } catch (error) {
-          console.warn(`Failed to download file ${file.name}: ${error instanceof Error ? error.message : 'Download failed'}`);
-          processedFiles.push(file);
-        }
-      }
-
-      result.files = processedFiles;
-      // Kept for backward compatibility; each URL now also lives on its file's `downloadedFile`
-      result.downloadedFiles = processedFiles
-        .map(f => f.downloadedFile)
-        .filter((url): url is string => url !== undefined);
+      const downloaded = await downloadListedFiles({
+        auth: context.auth,
+        files: context.files,
+        items: files,
+      });
+      result.files = downloaded.files;
+      result.downloadedFiles = downloaded.downloadedFiles;
     } else {
       result.files = files;
     }
@@ -119,25 +92,3 @@ export const googleDriveListFiles = createAction({
     return result;
   }
 });
-
-function isGoogleNativeFile(mimeType: string): boolean {
-  return mimeType.startsWith('application/vnd.google-apps.');
-}
-
-function nameWithExtension({
-  name,
-  mimeType,
-}: {
-  name: string;
-  mimeType: string;
-}): string {
-  const correctExtension = extension(mimeType);
-  const knownExtensions =
-    extensions[mimeType] ?? (correctExtension ? [correctExtension] : []);
-  const hasKnownExtension = knownExtensions.some((knownExtension) =>
-    name.toLowerCase().endsWith(`.${knownExtension}`)
-  );
-  return correctExtension && !hasKnownExtension
-    ? `${name}.${correctExtension}`
-    : name;
-}

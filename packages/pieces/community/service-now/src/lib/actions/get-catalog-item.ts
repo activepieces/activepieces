@@ -1,7 +1,8 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction } from '@activepieces/pieces-framework';
 import { CatalogItemSchema } from '../common/types';
 import {
   catalogItemDropdown,
+  catalogItemSysIdProp,
   createServiceNowClient,
   servicenowAuth,
   resolveSysId,
@@ -22,13 +23,17 @@ export const getCatalogItemAction = createAction({
   },
   props: {
     item_sys_id: catalogItemDropdown,
-    manual_item_sys_id: Property.ShortText({
-      displayName: 'Or Enter Catalog Item Sys ID Manually',
-      description:
-        'Provide the catalog item sys_id directly if it is not in the dropdown',
-      required: false,
-    }),
+    manual_item_sys_id: catalogItemSysIdProp,
   },
+  propertyGroups: [
+    {
+      key: 'item',
+      display: 'section',
+      label: 'Catalog Item',
+      icon: 'tag',
+      props: ['item_sys_id', 'manual_item_sys_id'],
+    },
+  ],
   async run(context) {
     const { item_sys_id, manual_item_sys_id } = context.propsValue;
     const sysId = resolveSysId({

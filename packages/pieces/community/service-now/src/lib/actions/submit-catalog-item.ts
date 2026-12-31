@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { CatalogOrderResultSchema } from '../common/types';
 import {
   catalogItemDropdown,
+  catalogItemSysIdProp,
   createServiceNowClient,
   servicenowAuth,
   resolveSysId,
@@ -26,31 +27,41 @@ export const submitCatalogItemAction = createAction({
   },
   props: {
     item_sys_id: catalogItemDropdown,
-    manual_item_sys_id: Property.ShortText({
-      displayName: 'Or Enter Catalog Item Sys ID Manually',
-      description:
-        'Provide the catalog item sys_id directly if it is not in the dropdown',
-      required: false,
-    }),
+    manual_item_sys_id: catalogItemSysIdProp,
     quantity: Property.Number({
       displayName: 'Quantity',
-      description: 'How many of this item to order',
+      description: 'From 1 to 100.',
       required: false,
       defaultValue: 1,
     }),
     requested_for: Property.ShortText({
-      displayName: 'Requested For (User Sys ID)',
-      description:
-        'sys_id of the user the request is for. Defaults to the authenticated user.',
+      displayName: 'Requested For',
+      description: 'Sys ID of the user. Empty means the connected user.',
       required: false,
     }),
     variables: Property.Object({
       displayName: 'Variables',
       description:
-        'Catalog item variables as a JSON object (variable_name → value)',
+        'Variable names and values. Get Catalog Item lists the names.',
       required: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'item',
+      display: 'section',
+      label: 'Catalog Item',
+      icon: 'tag',
+      props: ['item_sys_id', 'manual_item_sys_id'],
+    },
+    {
+      key: 'order',
+      display: 'section',
+      label: 'Order',
+      icon: 'inbox',
+      props: ['quantity', 'requested_for', 'variables'],
+    },
+  ],
   async run(context) {
     const { item_sys_id, manual_item_sys_id, quantity, requested_for, variables } =
       context.propsValue;

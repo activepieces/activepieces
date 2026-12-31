@@ -1,6 +1,7 @@
 import { Property, createAction } from '@activepieces/pieces-framework';
 import { googleDriveAuth, createGoogleClient } from '../auth';
 import { drive as googleDrive } from '@googleapis/drive';
+import { drivePermissions } from '../common/permissions';
 import { driveListPermissionsOutputSchema } from '../output-schemas';
 
 export const driveListPermissions = createAction({
@@ -32,13 +33,12 @@ export const driveListPermissions = createAction({
     const drive = googleDrive({ version: 'v3', auth: authClient });
 
     try {
-      const response = await drive.permissions.list({
+      const permissions = await drivePermissions.listAll({
+        drive,
         fileId: file_id,
-        fields: 'permissions(id,type,role,emailAddress,domain)',
-        supportsAllDrives: true,
+        fields:
+          'id,type,role,emailAddress,domain,displayName,photoLink,deleted,pendingOwner',
       });
-
-      const permissions = response.data.permissions ?? [];
 
       return {
         permissions,

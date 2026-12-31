@@ -30,6 +30,9 @@ export const getQueueUrl = createAction({
       placeholder: '123456789012',
     }),
   },
+  propertyGroups: [
+    { key: 'queue', display: 'section', label: 'Queue', icon: 'inbox', props: ['queueName', 'queueOwnerAccountId'] },
+  ],
   async run({ propsValue, auth }) {
     const queueName = propsValue.queueName?.trim();
     if (!queueName) {

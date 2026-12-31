@@ -1,4 +1,8 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  MarkdownVariant,
+  Property,
+} from '@activepieces/pieces-framework';
 import { z } from 'zod';
 import { KnowledgeSearchResultSchema } from '../common/types';
 import { createServiceNowClient, servicenowAuth } from '../common/props';
@@ -21,40 +25,64 @@ export const searchKnowledgeArticlesAction = createAction({
     idempotent: true,
   },
   props: {
+    plugin_note: Property.MarkDown({
+      value: 'Your instance needs the Knowledge API plugin (`sn_km_api`).',
+      variant: MarkdownVariant.INFO,
+    }),
     query: Property.ShortText({
       displayName: 'Search Text',
-      description: 'Free-text search query',
+      description: 'Empty lists articles without a search.',
       required: false,
     }),
     kb: Property.ShortText({
-      displayName: 'Knowledge Base sys_id',
-      description: 'Optional. Limit search to a specific knowledge base.',
+      displayName: 'Knowledge Base',
+      description: 'Sys ID. Empty: all.',
+      placeholder: 'Sys ID',
+      width: 'half',
       required: false,
     }),
     language: Property.ShortText({
       displayName: 'Language',
-      description: 'Optional ISO language code (e.g., en, de, fr)',
+      description: 'Empty: your default.',
+      placeholder: 'en',
+      width: 'half',
       required: false,
     }),
     limit: Property.Number({
       displayName: 'Limit',
-      description: 'Maximum number of articles to return (1-100)',
+      description: 'From 1 to 100 articles.',
       required: false,
       defaultValue: 20,
     }),
     offset: Property.Number({
       displayName: 'Offset',
-      description: 'Number of articles to skip for pagination',
+      description: 'Articles to skip, to read the next page.',
       required: false,
       defaultValue: 0,
+      advanced: true,
     }),
     fields: Property.Array({
-      displayName: 'Fields',
-      description:
-        'Optional list of article field names to include in the response',
+      displayName: 'Fields to Return',
+      description: 'Article column names. Empty returns the default set.',
       required: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'search',
+      display: 'section',
+      label: 'Search',
+      icon: 'filter',
+      props: ['plugin_note', 'query', 'kb', 'language'],
+    },
+    {
+      key: 'results',
+      display: 'section',
+      label: 'Results',
+      icon: 'sliders',
+      props: ['limit', 'fields'],
+    },
+  ],
   async run(context) {
     const { query, kb, language, limit, offset, fields } = context.propsValue;
 

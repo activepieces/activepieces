@@ -22,23 +22,24 @@ export const posthogAuth = PieceAuth.CustomAuth({
   props: {
     personal_api_key: PieceAuth.SecretText({
       displayName: 'Personal API Key',
-      description: 'Your PostHog personal API key',
+      description: 'Create one in PostHog under Settings > Personal API keys.',
       required: true,
     }),
     project_id: Property.ShortText({
       displayName: 'Project ID',
-      description: 'Your PostHog project ID (found in project settings URL)',
+      description: 'The number after /project/ in your PostHog URL.',
+      placeholder: '12345',
       required: true,
     }),
     api_host: Property.ShortText({
       displayName: 'API Host',
-      description: 'Base URL for private API calls (default: https://us.posthog.com)',
+      description: 'Keep for US Cloud. EU Cloud: https://eu.posthog.com',
       required: false,
       defaultValue: 'https://us.posthog.com',
     }),
     ingestion_host: Property.ShortText({
       displayName: 'Ingestion Host',
-      description: 'Base URL for event capture (default: https://us.i.posthog.com)',
+      description: 'Keep for US Cloud. EU Cloud: https://eu.i.posthog.com',
       required: false,
       defaultValue: 'https://us.i.posthog.com',
     }),

@@ -28,7 +28,7 @@ export const quickbaseAuth = PieceAuth.CustomAuth({
       description: 'Enter your Quickbase Realm Hostname (e.g., yourrealm.quickbase.com)',
       required: true,
     }),
-    userToken: Property.ShortText({
+    userToken: PieceAuth.SecretText({
       displayName: 'User Token',
       description: 'Enter your Quickbase User Token',
       required: true,

@@ -110,6 +110,7 @@ export const telegramSendDocumentAction = createAction({
       url: telegramCommons.getApiUrl(ctx.auth, 'sendDocument'),
       headers,
       body,
+      redactBodyInErrors: true,
     });
   },
 });

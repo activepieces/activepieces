@@ -140,7 +140,7 @@ function applyFetchPaging({ fetchXml, page, pagingCookie }: { fetchXml: string; 
   const trimmed = fetchXml.trim();
   const match = /^<fetch\b([^>]*)>/i.exec(trimmed);
   if (!match) {
-    throw new Error('FetchXML must start with a <fetch> element, for example <fetch top="50"><entity name="account">...</entity></fetch>.');
+    throw new Error('FetchXML must start with a <fetch> element, for example <fetch count="50"><entity name="account">...</entity></fetch>.');
   }
   if (page === undefined && (pagingCookie === undefined || pagingCookie === '')) {
     return trimmed;

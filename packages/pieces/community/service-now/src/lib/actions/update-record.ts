@@ -1,4 +1,8 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  Property,
+  MarkdownVariant,
+} from '@activepieces/pieces-framework';
 import { z } from 'zod';
 import { ServiceNowRecordSchema } from '../common/types';
 import {
@@ -6,6 +10,11 @@ import {
   recordDropdown,
   createServiceNowClient,
   servicenowAuth,
+  recordSysIdProp,
+  displayValueProp,
+  fieldsToReturnProp,
+  uiViewProp,
+  inputDisplayValueProp,
 } from '../common/props';
 
 const UpdateRecordInputSchema = z.object({
@@ -33,55 +42,44 @@ export const updateRecordAction = createAction({
   props: {
     table: tableDropdown,
     record: recordDropdown,
-    manual_sys_id: Property.ShortText({
-      displayName: 'Or Enter Sys ID Manually',
-      description: 'Enter the sys_id directly if not found in dropdown',
-      required: false,
+    manual_sys_id: recordSysIdProp,
+    update_note: Property.MarkDown({
+      value: 'Fields you do not list keep their current value.',
+      variant: MarkdownVariant.INFO,
     }),
     fields: Property.Object({
       displayName: 'Fields to Update',
-      description: 'Field names and new values to update',
+      description: 'Column name on the left, its value on the right.',
       required: true,
     }),
-    sysparm_display_value: Property.StaticDropdown({
-      displayName: 'Return Display Values',
-      description: 'How to format the response data',
-      required: false,
-      defaultValue: 'false',
-      options: {
-        disabled: false,
-        options: [
-          { label: 'Actual values', value: 'false' },
-          { label: 'Display values', value: 'true' },
-          { label: 'Both', value: 'all' },
-        ],
-      },
-    }),
-    sysparm_fields: Property.Array({
-      displayName: 'Fields to Return',
-      description: 'Specific fields to include in response (optional)',
-      required: false,
-    }),
-    sysparm_input_display_value: Property.Checkbox({
-      displayName: 'Use Display Values for Input',
-      description: 'Treat input values as display names instead of IDs',
-      required: false,
-      defaultValue: false,
-    }),
-    sysparm_view: Property.StaticDropdown({
-      displayName: 'UI View',
-      description: 'View context for returned fields',
-      required: false,
-      options: {
-        disabled: false,
-        options: [
-          { label: 'Desktop', value: 'desktop' },
-          { label: 'Mobile', value: 'mobile' },
-          { label: 'Both', value: 'both' },
-        ],
-      },
-    }),
+    sysparm_display_value: displayValueProp,
+    sysparm_fields: fieldsToReturnProp,
+    sysparm_input_display_value: inputDisplayValueProp,
+    sysparm_view: uiViewProp,
   },
+  propertyGroups: [
+    {
+      key: 'target',
+      display: 'section',
+      label: 'Record to Update',
+      icon: 'file',
+      props: ['table', 'record', 'manual_sys_id'],
+    },
+    {
+      key: 'changes',
+      display: 'section',
+      label: 'Changes',
+      icon: 'type',
+      props: ['update_note', 'fields'],
+    },
+    {
+      key: 'response',
+      display: 'section',
+      label: 'Response',
+      icon: 'sliders',
+      props: ['sysparm_display_value', 'sysparm_fields'],
+    },
+  ],
   async run(context) {
     const {
       table,

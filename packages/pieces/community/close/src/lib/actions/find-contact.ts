@@ -10,38 +10,50 @@ export const findContact = createAction({
 	name: 'find_contact',
 	classification: 'SEARCH',
 	displayName: 'Find Contact',
-	description: 'Search for contacts by name, email, or other criteria with advanced filtering',
+	description: 'Finds contacts by name, email, phone or lead ID.',
 	audience: 'human',
 	aiMetadata: {
 		description: 'Searches contacts in Close CRM and returns all matching records (auto-paginated). The search type selects which field to match on — contact name, email, phone, or parent lead ID — and the match mode controls comparison. Use to resolve a contact by a known attribute (e.g. find a contact ID before attaching an opportunity). Read-only and idempotent. Requires a search query value.',
 		idempotent: true,
 	},
 	outputSchema: closeOutputSchemas.raw.contactSearch,
+	propertyGroups: [
+		{
+			key: 'search',
+			display: 'section',
+			label: 'Search',
+			icon: 'filter',
+			props: ['search_type', 'search_query', 'match_type'],
+		},
+	],
 	props: {
 		search_type: Property.StaticDropdown({
-			displayName: 'Search Type',
+			displayName: 'Search By',
 			required: true,
+			display: 'cards',
 			options: {
 				options: [
-					{ label: 'By Name', value: 'name' },
-					{ label: 'By Email', value: 'email' },
-					{ label: 'By Phone', value: 'phone' },
-					{ label: 'By Lead ID', value: 'lead_id' },
+					{ label: 'Name', value: 'name', description: 'Full name', icon: 'user' },
+					{ label: 'Email', value: 'email', description: 'Any email', icon: 'inbox' },
+					{ label: 'Phone', value: 'phone', description: 'Any number', icon: 'send' },
+					{ label: 'Lead ID', value: 'lead_id', description: 'On a lead', icon: 'tag' },
 				],
 			},
 		}),
 		search_query: Property.ShortText({
-			displayName: 'Search Query',
+			displayName: 'Search For',
+			description: 'The name, email, phone or lead ID to look for.',
+			placeholder: 'Jane Doe',
 			required: true,
 		}),
 		match_type: Property.StaticDropdown({
 			displayName: 'Match Type',
+			description: 'Only used when searching by name.',
 			required: false,
 			options: {
 				options: [
 					{ label: 'All Words (any order)', value: 'contains' },
 					{ label: 'Exact Phrase', value: 'exact' },
-					
 				],
 			},
 			defaultValue: 'contains',

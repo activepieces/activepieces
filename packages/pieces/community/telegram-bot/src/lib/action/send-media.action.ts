@@ -1,19 +1,12 @@
 import {
-  ApFile,
   createAction,
   DynamicPropsValue,
   MarkdownVariant,
   Property,
 } from '@activepieces/pieces-framework';
-import {
-  HttpMessageBody,
-  HttpMethod,
-  QueryParams,
-  httpClient,
-} from '@activepieces/pieces-common';
 import { telegramCommons } from '../common';
+import { sendTelegramMedia } from '../common/media';
 import { telegramBotAuth } from '../..';
-import FormData from 'form-data';
 import { sendMediaActionOutputSchema } from '../output-schemas';
 
 export const telegramSendMediaAction = createAction({
@@ -48,7 +41,7 @@ export const telegramSendMediaAction = createAction({
       },
     }),
     file_info: Property.MarkDown({
-      value: 'Upload a file or enter a file ID. If both are set, the upload is sent.',
+      value: 'Upload a file or enter a file ID. If both are set, the upload is sent. When Media Type is mapped, the file field shown here is used for every type.',
       variant: MarkdownVariant.INFO,
     }),
     media: Property.DynamicProperties({
@@ -138,88 +131,6 @@ export const telegramSendMediaAction = createAction({
   },
   outputSchema: sendMediaActionOutputSchema,
   async run(ctx) {
-    const mediaType = ctx.propsValue['media_type'];
-    if (!mediaType) {
-      throw new Error('media_type is required');
-    }
-
-    const methods: Partial<Record<string, string>> = {
-      photo: 'sendPhoto',
-      video: 'sendVideo',
-      sticker: 'sendSticker',
-      animation: 'sendAnimation',
-    };
-
-    const method = methods[mediaType];
-    if (!method) {
-      throw new Error('Unknown media type method (' + mediaType + ')');
-    }
-
-    const headers: Record<string, string> = {};
-    const queryParams: QueryParams = {};
-    let body: HttpMessageBody | undefined = undefined;
-
-    const file = ctx.propsValue.media?.[mediaType] as ApFile | undefined;
-    const id = ctx.propsValue.media?.[mediaType + 'Id'] as string | undefined;
-    const parseMode = telegramCommons.resolveParseMode(ctx.propsValue['format']);
-    const emoji = ctx.propsValue.media?.['emoji'];
-    const duration = ctx.propsValue.media?.['duration'];
-    const animationDuration =
-      mediaType === 'animation' && typeof duration === 'number' ? duration : undefined;
-
-    if (file && file.data && file.filename) {
-      const form = new FormData();
-      form.append(mediaType, file.data, file.filename);
-      form.append('chat_id', ctx.propsValue['chat_id']);
-      if (ctx.propsValue['message']) {
-        form.append('caption', ctx.propsValue['message']);
-      }
-      if (ctx.propsValue['message_thread_id']) {
-        form.append('message_thread_id', ctx.propsValue['message_thread_id']);
-      }
-      if (parseMode) {
-        form.append('parse_mode', parseMode);
-      }
-      if (ctx.propsValue['disable_notification']) {
-        form.append('disable_notification', 'true');
-      }
-      if (ctx.propsValue['protect_content']) {
-        form.append('protect_content', 'true');
-      }
-      if (ctx.propsValue['reply_markup']) {
-        form.append('reply_markup', JSON.stringify(ctx.propsValue['reply_markup']));
-      }
-      if (mediaType === 'sticker' && typeof emoji === 'string' && emoji !== '') {
-        form.append('emoji', emoji);
-      }
-      if (animationDuration !== undefined) {
-        form.append('duration', String(animationDuration));
-      }
-
-      body = form;
-      Object.assign(headers, form.getHeaders());
-    } else if (typeof id !== 'undefined' && id !== '') {
-      body = {
-        [mediaType]: id,
-        chat_id: ctx.propsValue['chat_id'],
-        caption: ctx.propsValue['message'] ?? undefined,
-        message_thread_id: ctx.propsValue['message_thread_id'] ?? undefined,
-        parse_mode: parseMode,
-        disable_notification: ctx.propsValue['disable_notification'] ?? false,
-        protect_content: ctx.propsValue['protect_content'] ?? false,
-        reply_markup: ctx.propsValue['reply_markup'] ?? undefined,
-        duration: animationDuration,
-      };
-    } else {
-      throw new Error('No media defined. Provide either a file or an id.');
-    }
-
-    return await httpClient.sendRequest<never>({
-      method: HttpMethod.POST,
-      url: telegramCommons.getApiUrl(ctx.auth, method),
-      headers,
-      body,
-      queryParams,
-    });
+    return await sendTelegramMedia({ auth: ctx.auth, propsValue: ctx.propsValue });
   },
 });

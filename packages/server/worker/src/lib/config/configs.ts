@@ -52,6 +52,7 @@ export enum WorkerSystemProp {
     WORKER_CONCURRENCY = 'AP_WORKER_CONCURRENCY',
     EXECUTION_MODE = 'AP_EXECUTION_MODE',
     SANDBOX_MEMORY_LIMIT = 'AP_SANDBOX_MEMORY_LIMIT',
+    SANDBOX_MEMORY_LIMIT_PERCENT = 'AP_SANDBOX_MEMORY_LIMIT_PERCENT',
     REUSE_SANDBOX = 'AP_REUSE_SANDBOX',
     RECYCLE_SANDBOX_AT = 'AP_RECYCLE_SANDBOX_AT',
     ENABLE_PREWARM_PIECES = 'AP_ENABLE_PREWARM_PIECES',
@@ -116,6 +117,7 @@ const workerPropValidators: Partial<Record<WorkerSystemProp, EnvValidator>> = {
     [WorkerSystemProp.WORKER_GROUP_SCOPE]: envValidators.enumOf(Object.values(WorkerGroupScope)),
     [WorkerSystemProp.PROJECT_WORKER]: envValidators.boolean,
     [WorkerSystemProp.IS_CANARY_WORKER]: envValidators.boolean,
+    [WorkerSystemProp.SANDBOX_MEMORY_LIMIT_PERCENT]: envValidators.integer({ min: 1, max: 100 }),
     [WorkerSystemProp.REUSE_SANDBOX]: envValidators.boolean,
     [WorkerSystemProp.ENABLE_PREWARM_PIECES]: envValidators.boolean,
 }

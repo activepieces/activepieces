@@ -1,7 +1,18 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction } from '@activepieces/pieces-framework';
 import { z } from 'zod';
 import { ServiceNowRecordSchema } from '../common/types';
-import { tableDropdown, recordDropdown, createServiceNowClient, servicenowAuth } from '../common/props';
+import {
+  tableDropdown,
+  recordDropdown,
+  createServiceNowClient,
+  servicenowAuth,
+  recordSysIdProp,
+  displayValueProp,
+  fieldsToReturnProp,
+  excludeReferenceLinksProp,
+  queryNoDomainProp,
+  uiViewProp,
+} from '../common/props';
 
 const GetRecordInputSchema = z.object({
   table: z.string().min(1),
@@ -28,56 +39,29 @@ export const getRecordAction = createAction({
   props: {
     table: tableDropdown,
     record: recordDropdown,
-    manual_sys_id: Property.ShortText({
-      displayName: 'Or Enter Sys ID Manually',
-      description: 'Enter the sys_id directly if not found in dropdown',
-      required: false,
-    }),
-    sysparm_display_value: Property.StaticDropdown({
-      displayName: 'Return Display Values',
-      description: 'How to format the response data',
-      required: false,
-      defaultValue: 'false',
-      options: {
-        disabled: false,
-        options: [
-          { label: 'Actual values', value: 'false' },
-          { label: 'Display values', value: 'true' },
-          { label: 'Both', value: 'all' },
-        ],
-      },
-    }),
-    sysparm_exclude_reference_link: Property.Checkbox({
-      displayName: 'Exclude Reference Links',
-      description: 'Exclude API links for reference fields',
-      required: false,
-      defaultValue: false,
-    }),
-    sysparm_fields: Property.Array({
-      displayName: 'Fields to Return',
-      description: 'Specific fields to include in response (optional)',
-      required: false,
-    }),
-    sysparm_query_no_domain: Property.Checkbox({
-      displayName: 'Query No Domain',
-      description: 'Include records from all domains',
-      required: false,
-      defaultValue: false,
-    }),
-    sysparm_view: Property.StaticDropdown({
-      displayName: 'UI View',
-      description: 'View context for returned fields',
-      required: false,
-      options: {
-        disabled: false,
-        options: [
-          { label: 'Desktop', value: 'desktop' },
-          { label: 'Mobile', value: 'mobile' },
-          { label: 'Both', value: 'both' },
-        ],
-      },
-    }),
+    manual_sys_id: recordSysIdProp,
+    sysparm_display_value: displayValueProp,
+    sysparm_exclude_reference_link: excludeReferenceLinksProp,
+    sysparm_fields: fieldsToReturnProp,
+    sysparm_query_no_domain: queryNoDomainProp,
+    sysparm_view: uiViewProp,
   },
+  propertyGroups: [
+    {
+      key: 'target',
+      display: 'section',
+      label: 'Record',
+      icon: 'file',
+      props: ['table', 'record', 'manual_sys_id'],
+    },
+    {
+      key: 'response',
+      display: 'section',
+      label: 'Response',
+      icon: 'sliders',
+      props: ['sysparm_display_value', 'sysparm_fields'],
+    },
+  ],
   async run(context) {
     const { 
       table, 

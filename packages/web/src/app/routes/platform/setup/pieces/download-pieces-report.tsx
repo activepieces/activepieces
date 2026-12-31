@@ -1,13 +1,10 @@
 import { useMutation } from '@tanstack/react-query';
 import { t } from 'i18next';
-import { Download } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
-import { AdminControl, adminControl } from '@/lib/admin-control';
 import { api } from '@/lib/api';
 
-const DownloadPiecesReportButton = () => {
-  const { mutate, isPending } = useMutation({
+export const useDownloadPiecesReport = () =>
+  useMutation({
     mutationFn: async () => {
       const blob = await api.get<Blob>(
         '/v1/platform/pieces-report.csv',
@@ -28,20 +25,3 @@ const DownloadPiecesReportButton = () => {
     },
     meta: { errorTitle: t("Couldn't download pieces report") },
   });
-
-  return (
-    <Button
-      {...adminControl(AdminControl.PIECES_REPORT_RUN)}
-      variant={'outline'}
-      onClick={() => mutate()}
-      loading={isPending}
-      size={'sm'}
-    >
-      <Download />
-      {t('Download Report')}
-    </Button>
-  );
-};
-
-DownloadPiecesReportButton.displayName = 'DownloadPiecesReportButton';
-export { DownloadPiecesReportButton };

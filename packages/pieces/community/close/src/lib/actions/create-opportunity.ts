@@ -11,40 +11,72 @@ export const createOpportunity = createAction({
 	name: 'create_opportunity',
 	classification: 'WRITE',
 	displayName: 'Create Opportunity',
-	description: 'Create a new opportunity.',
+	description: 'Creates an opportunity in Close, on a lead or a new one.',
 	audience: 'human',
 	aiMetadata: {
 		description: 'Creates a new opportunity (deal) on an existing lead in Close CRM, with optional value, value period, confidence, status, contact, and custom fields. Use to log a sales deal against a lead. Requires the lead ID and an opportunity status. Not idempotent; each call creates a separate opportunity.',
 		idempotent: false,
 	},
 	outputSchema: closeOutputSchemas.raw.opportunity,
+	propertyGroups: [
+		{
+			key: 'opportunity',
+			display: 'section',
+			label: 'Opportunity',
+			icon: 'file',
+			props: ['lead_id', 'name', 'status_id', 'note'],
+		},
+		{
+			key: 'value',
+			display: 'section',
+			label: 'Deal value',
+			icon: 'tag',
+			props: ['value', 'value_period', 'confidence'],
+		},
+		{
+			key: 'people',
+			display: 'section',
+			label: 'People',
+			icon: 'users',
+			props: ['contact_id', 'user_id'],
+		},
+		{
+			key: 'more',
+			display: 'section',
+			label: 'More details',
+			icon: 'sliders',
+			props: ['custom_fields'],
+		},
+	],
 	props: {
-		lead_id: leadId(),
-		status_id: statusId('opportunity', true),
+		lead_id: leadId({ description: "Empty: Contact ID's lead, or a new one." }),
+		status_id: statusId({ objectType: 'opportunity', required: true }),
 		name: Property.ShortText({
 			displayName: 'Opportunity Name',
-			description: 'A descriptive name for the opportunity.',
+			placeholder: 'Acme renewal',
 			required: false,
 		}),
 		note: Property.LongText({
-			displayName: 'Notes',
-			description: 'Additional details about the opportunity.',
+			displayName: 'Note',
+			placeholder: 'Next steps, decision makers…',
 			required: false,
 		}),
 		confidence: Property.Number({
-			displayName: 'Confidence %',
-			description: 'The probability of winning this opportunity (0-100).',
+			displayName: 'Confidence',
+			description: 'Chance of winning, 0 to 100. Empty: 50.',
 			required: false,
 		}),
 		value: Property.Number({
-			displayName: 'Value (cents)',
-			description: 'Monetary value in cents of your organization currency, e.g. 340000 for $3,400.00.',
+			displayName: 'Value',
+			description: 'In cents, e.g. 340000 for $3,400.00 in your currency.',
 			required: false,
+			width: 'half',
 		}),
 		value_period: Property.StaticDropdown({
 			displayName: 'Value Period',
-			description: 'The period for the opportunity value.',
+			description: 'How often the value is billed.',
 			required: false,
+			width: 'half',
 			options: {
 				options: [
 					{ label: 'One-Time', value: 'one_time' },
@@ -56,18 +88,19 @@ export const createOpportunity = createAction({
 		}),
 		contact_id: Property.ShortText({
 			displayName: 'Contact ID',
-			description: 'The ID of the contact associated with this opportunity.',
+			description: 'Starts with cont_. Find Contact returns it.',
+			placeholder: 'cont_…',
 			required: false,
 		}),
-		user_id: userId(),
+		user_id: userId({ description: 'Empty: the connected user.' }),
 		custom_fields: customFields('opportunity'),
 	},
 	async run(context) {
 		const { lead_id, name, note, status_id, confidence, value, value_period, contact_id, user_id } =
 			context.propsValue;
 
-		closeClient.parseInteger({ value: confidence, label: 'Confidence %', min: 0, max: 100 });
-		closeClient.parseInteger({ value, label: 'Value (cents)', min: 0, max: Number.MAX_SAFE_INTEGER });
+		closeClient.parseInteger({ value: confidence, label: 'Confidence', min: 0, max: 100 });
+		closeClient.parseInteger({ value, label: 'Value', min: 0, max: Number.MAX_SAFE_INTEGER });
 
 		const customFields = context.propsValue.custom_fields ?? {};
 

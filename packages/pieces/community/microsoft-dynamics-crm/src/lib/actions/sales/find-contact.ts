@@ -10,7 +10,7 @@ export const findContactAction = createAction({
   name: 'find_contact',
   classification: 'SEARCH',
   displayName: 'Find Contact',
-  description: 'Finds contacts by email address, name or phone. Returns the most recently modified match first.',
+  description: 'Finds contacts by email, name or phone, recently changed first.',
   audience: 'human',
   aiMetadata: {
     description:

@@ -8,6 +8,10 @@ import { flowRunUtils } from '@/features/flow-runs';
 import { BuilderState } from '../builder-hooks';
 import { flowCanvasUtils } from '../flow-canvas/utils/flow-canvas-utils';
 import { CanvasOrientation } from '../flow-canvas/utils/types';
+import {
+  VersionChangeIssue,
+  VersionChangeIssueReason,
+} from '../step-settings/update-piece-version-dialog/version-change-issues';
 
 export type StepDataPanelView = 'drawer' | 'split';
 
@@ -20,6 +24,9 @@ export type CanvasState = {
   selectedStep: string | null;
   pieceVersionDialogStepName: string | null;
   setPieceVersionDialogStepName: (stepName: string | null) => void;
+  versionChangeMarks: VersionChangeMarks | null;
+  setVersionChangeMarks: (marks: VersionChangeMarks | null) => void;
+  clearVersionChangeMarks: (propertyNames: string[]) => void;
   activeDraggingStep: string | null;
   selectedBranchIndex: number | null;
   userManuallySelectedStepDuringRun: boolean;
@@ -93,6 +100,19 @@ export const createCanvasState = (
     pieceVersionDialogStepName: null,
     setPieceVersionDialogStepName: (stepName: string | null) =>
       set({ pieceVersionDialogStepName: stepName }),
+    versionChangeMarks: null,
+    setVersionChangeMarks: (marks: VersionChangeMarks | null) =>
+      set({ versionChangeMarks: marks }),
+    clearVersionChangeMarks: (propertyNames: string[]) =>
+      set((state) => {
+        const versionChangeMarks = removeVersionChangeMarks({
+          marks: state.versionChangeMarks,
+          propertyNames,
+        });
+        return versionChangeMarks === state.versionChangeMarks
+          ? state
+          : { versionChangeMarks };
+      }),
     activeDraggingStep: null,
     rightSidebar:
       initiallySelectedStep && !isEmptyTriggerInitiallySelected
@@ -144,6 +164,10 @@ export const createCanvasState = (
         return {
           openedPieceSelectorStepNameOrAddButtonId: null,
           pieceVersionDialogStepName: null,
+          versionChangeMarks:
+            state.selectedStep === selectedStep
+              ? state.versionChangeMarks
+              : null,
           selectedStep,
           rightSidebar,
           selectedBranchIndex: null,
@@ -251,6 +275,46 @@ function getStepDataPanelViewFromLocalStorage(): StepDataPanelView {
 }
 
 const TEST_PANEL_OPEN_KEY_IN_LOCAL_STORAGE = 'ap.builder.testPanelOpen';
+
+function removeVersionChangeMarks({
+  marks,
+  propertyNames,
+}: {
+  marks: VersionChangeMarks | null;
+  propertyNames: string[];
+}): VersionChangeMarks | null {
+  if (
+    isNil(marks) ||
+    !marks.issues.some((issue) => isClearedByEdit({ issue, propertyNames }))
+  ) {
+    return marks;
+  }
+  return {
+    ...marks,
+    issues: marks.issues.filter(
+      (issue) => !isClearedByEdit({ issue, propertyNames }),
+    ),
+  };
+}
+
+function isClearedByEdit({
+  issue,
+  propertyNames,
+}: {
+  issue: VersionChangeIssue;
+  propertyNames: string[];
+}): boolean {
+  return (
+    propertyNames.includes(issue.propertyName) &&
+    issue.reason !== VersionChangeIssueReason.INNER_FIELDS_MAY_CHANGE
+  );
+}
+
 function getTestPanelOpenFromLocalStorage(): boolean {
   return localStorage.getItem(TEST_PANEL_OPEN_KEY_IN_LOCAL_STORAGE) === 'open';
 }
+
+export type VersionChangeMarks = {
+  stepName: string;
+  issues: VersionChangeIssue[];
+};

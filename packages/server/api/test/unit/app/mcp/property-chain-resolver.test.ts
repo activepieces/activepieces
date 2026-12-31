@@ -1,9 +1,13 @@
-import { PropertyType } from '@activepieces/pieces-framework'
-import { describe, expect, it } from 'vitest'
-import { PropertyResolutionResult } from '../../../../src/app/mcp/tools/mcp-utils'
+import { PackageType, PieceType } from '@activepieces/core-piece-types'
+import { PieceMetadataModel, PiecePropertyMap, Property, PropertyType } from '@activepieces/pieces-framework'
+import { McpServerType, ProjectScopedMcpServer } from '@activepieces/shared'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { system } from '../../../../src/app/helper/system/system'
+import { mcpUtils, PropertyResolutionResult } from '../../../../src/app/mcp/tools/mcp-utils'
 import { propertyChainResolver, propertyOptionMatch } from '../../../../src/app/mcp/tools/property-chain-resolver'
 
 const SPREADSHEETS = [{ label: 'Leads 2026', value: 'ss-leads' }, { label: 'Budget', value: 'ss-budget' }]
+const SPREADSHEET_ID_PROP = Property.ShortText({ displayName: 'Spreadsheet ID', required: true })
 const SHEETS = [{ label: 'Sheet1', value: 0 }]
 const options = (list: Array<{ label: string, value: unknown }>): PropertyResolutionResult => ({ status: 'options', options: list })
 
@@ -62,6 +66,87 @@ describe('propertyChainResolver.walkChain', () => {
     })
 })
 
+describe('propertyChainResolver.resolve — fields with no options', () => {
+    afterEach(() => {
+        vi.restoreAllMocks()
+    })
+
+    it.each([
+        { propertyName: 'spreadsheet_id', prop: SPREADSHEET_ID_PROP, expected: ['"spreadsheet_id" is a short text field'] },
+        { propertyName: 'sheet_id', prop: Property.Number({ displayName: 'Sheet ID', required: true }), expected: ['"sheet_id" is a number field'] },
+        { propertyName: 'aiProviderModel', prop: Property.Object({ displayName: 'Model', required: true }), expected: ['{"provider"', '{"modelTierId"', 'ap_list_ai_models'] },
+    ])('answers $propertyName directly without sending a worker job', async ({ propertyName, prop, expected }) => {
+        const execute = stubLookup({ props: { [propertyName]: prop } })
+
+        const result = await resolveChain([{ propertyName }])
+
+        expect(execute).not.toHaveBeenCalled()
+        expected.forEach((part) => expect(result.text).toContain(part))
+        expect(result.text).not.toContain('Could not resolve')
+        expect(result.text).not.toContain('⚠️')
+    })
+
+    it('still resolves a dropdown that follows a given text value in the chain', async () => {
+        const execute = stubLookup({ props: { spreadsheet_id: SPREADSHEET_ID_PROP, sheet: sheetDropdown({ refreshers: [] }) } })
+        execute.mockResolvedValue(options(SHEETS))
+
+        const result = await resolveChain([{ propertyName: 'spreadsheet_id', selectedValue: 'ss-1' }, { propertyName: 'sheet' }])
+
+        expect(execute).toHaveBeenCalledTimes(1)
+        expect(execute.mock.calls[0][0].input).toMatchObject({ spreadsheet_id: 'ss-1' })
+        expect(result.text).toContain('picked "Sheet1"')
+    })
+
+    it('stops at a text field only when a later field refreshes on it', async () => {
+        const execute = stubLookup({ props: { spreadsheet_id: SPREADSHEET_ID_PROP, sheet: sheetDropdown({ refreshers: ['spreadsheet_id'] }) } })
+        execute.mockResolvedValue(options(SHEETS))
+
+        const result = await resolveChain([{ propertyName: 'spreadsheet_id' }, { propertyName: 'sheet' }])
+
+        expect(execute).not.toHaveBeenCalled()
+        expect(result.text).not.toContain('sheet:')
+    })
+
+    it('reads a static dropdown\'s options from the piece metadata without a worker job', async () => {
+        const execute = stubLookup({ props: { mode: Property.StaticDropdown({ displayName: 'Mode', required: true, options: { options: [{ label: 'Fast', value: 'fast' }, { label: 'Slow', value: 'slow' }] } }) } })
+
+        const result = await resolveChain([{ propertyName: 'mode', match: 'slow' }])
+
+        expect(execute).not.toHaveBeenCalled()
+        expect(result.text).toContain('picked "Slow"')
+    })
+
+    it('reports a dropdown whose lookup genuinely fails', async () => {
+        const execute = stubLookup({ props: { sheet: sheetDropdown({ refreshers: [] }) } })
+        execute.mockResolvedValue({ status: 'failed', message: 'down' })
+
+        const result = await resolveChain([{ propertyName: 'sheet' }])
+
+        expect(execute).toHaveBeenCalledTimes(1)
+        expect(result.text).toContain('Could not resolve options')
+    })
+})
+
+describe('propertyChainResolver.walkChain — a field with no options in the middle', () => {
+    const resolveOne = async ({ item }: { item: { propertyName: string } }): Promise<PropertyResolutionResult | { status: 'direct', hint: string }> =>
+        item.propertyName === 'spreadsheet_id' ? { status: 'direct', hint: 'pass it directly' } : options(SHEETS)
+
+    it.each([
+        { scenario: 'moves on when nothing later depends on it', initialInput: {}, neededLater: new Set<string>(), expected: ['spreadsheet_id', 'sheet'] },
+        { scenario: 'moves on when a later field depends on it and its value is already in the input', initialInput: { spreadsheet_id: 'ss-1' }, neededLater: new Set(['spreadsheet_id']), expected: ['spreadsheet_id', 'sheet'] },
+        { scenario: 'stops when a later field depends on it and no value was given', initialInput: {}, neededLater: new Set(['spreadsheet_id']), expected: ['spreadsheet_id'] },
+    ])('$scenario', async ({ initialInput, neededLater, expected }) => {
+        const resolved = await propertyChainResolver.walkChain({
+            propertyChain: [{ propertyName: 'spreadsheet_id' }, { propertyName: 'sheet' }],
+            initialInput,
+            resolveOne,
+            neededLater,
+        })
+        expect(resolved.map((rp) => rp.propertyName)).toEqual(expected)
+        expect(resolved[0]).toEqual({ propertyName: 'spreadsheet_id', hint: 'pass it directly', resolved: false })
+    })
+})
+
 describe('propertyChainResolver.summarize', () => {
     it('lists unresolved options with their values in the text', () => {
         const text = propertyChainResolver.summarize({ resolvedProperties: [{ propertyName: 'spreadsheet', options: SPREADSHEETS, resolved: false }], needsAuth: true, hasAuth: true })
@@ -113,3 +198,48 @@ describe('propertyOptionMatch.choose', () => {
         expect(propertyOptionMatch.choose({ options: [{ label: '', value: 'x' }, { label: 'Other', value: 'y' }], match: 'leads' })).toEqual({ candidates: [] })
     })
 })
+
+function sheetDropdown({ refreshers }: { refreshers: string[] }): PiecePropertyMap[string] {
+    return Property.Dropdown({ auth: undefined, displayName: 'Sheet', required: true, refreshers, options: async () => ({ options: [] }) })
+}
+
+function stubLookup({ props }: { props: PiecePropertyMap }) {
+    vi.spyOn(mcpUtils, 'resolvePlatformId').mockResolvedValue('platform-1')
+    vi.spyOn(mcpUtils, 'lookupPieceComponent').mockResolvedValue({
+        piece: TEST_PIECE,
+        component: { props, requireAuth: false, name: 'act', displayName: 'Act', description: '' },
+        pieceName: TEST_PIECE.name,
+    })
+    return vi.spyOn(mcpUtils, 'executePropertyResolution').mockResolvedValue({ status: 'failed', message: 'no options' })
+}
+
+async function resolveChain(propertyChain: Array<{ propertyName: string, selectedValue?: unknown, match?: string }>): Promise<{ text: string }> {
+    const result = await propertyChainResolver.resolve({ mcp: TEST_MCP, log: system.globalLogger(), pieceName: TEST_PIECE.name, actionOrTriggerName: 'act', type: 'action', propertyChain, auth: undefined, currentInput: undefined })
+    return { text: result.content.map((part) => part.text).join('\n') }
+}
+
+const TEST_PIECE: PieceMetadataModel = {
+    name: '@activepieces/piece-test',
+    displayName: 'Test',
+    logoUrl: '',
+    description: '',
+    authors: [],
+    version: '0.1.0',
+    actions: {},
+    triggers: {},
+    contextInfo: undefined,
+    projectUsage: 0,
+    pieceType: PieceType.OFFICIAL,
+    packageType: PackageType.REGISTRY,
+}
+
+const TEST_MCP: ProjectScopedMcpServer = {
+    id: 'mcp-1',
+    created: '2026-01-01T00:00:00.000Z',
+    updated: '2026-01-01T00:00:00.000Z',
+    projectId: 'project-1',
+    platformId: 'platform-1',
+    type: McpServerType.PROJECT,
+    token: 'token',
+    disabledTools: [],
+}

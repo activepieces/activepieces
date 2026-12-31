@@ -37,7 +37,9 @@ declare module 'fastify' {
             ? PrincipalForTypes<Q>
             : typeof ContextConfig['security'] extends undefined ? Principal : Principal
         
-        projectId: ContextConfig['security'] extends { authorization: { type: AuthorizationType.PROJECT } } ? string : undefined
+        projectId: ContextConfig['security'] extends { authorization: { type: AuthorizationType.PROJECT, projectIdOptional: true } }
+            ? string | undefined
+            : ContextConfig['security'] extends { authorization: { type: AuthorizationType.PROJECT } } ? string : undefined
         rawBody?: string | Buffer
         isMultipart(): boolean
     }

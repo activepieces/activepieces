@@ -2,6 +2,7 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import { drive as googleDrive } from '@googleapis/drive';
 import { googleDriveAuth, createGoogleClient } from '../auth';
 import { common } from '../common';
+import { driveDestination } from '../common/destination';
 import { createNewGdriveFileActionOutputSchema } from '../output-schemas';
 
 export const googleDriveCreateNewTextFile = createAction({
@@ -63,12 +64,16 @@ export const googleDriveCreateNewTextFile = createAction({
       },
     }),
     parentFolder: common.properties.parentFolder,
-    include_team_drives: common.properties.include_team_drives,
+    include_team_drives: common.properties.team_drive_folders_in_list,
   },
   outputSchema: createNewGdriveFileActionOutputSchema,
   async run(context) {
     const authClient = await createGoogleClient(context.auth);
     const drive = googleDrive({ version: 'v3', auth: authClient });
+    await driveDestination.assertUsable({
+      drive,
+      folderId: context.propsValue.parentFolder,
+    });
 
     // Normalize the legacy 'plain/text' value saved by existing flows to the
     // valid 'text/plain' MIME type Google Drive expects.
@@ -89,7 +94,7 @@ export const googleDriveCreateNewTextFile = createAction({
         mimeType,
         body: context.propsValue.text,
       },
-      supportsAllDrives: context.propsValue.include_team_drives ?? false,
+      supportsAllDrives: true,
       fields: 'id, name, mimeType, kind',
     });
 

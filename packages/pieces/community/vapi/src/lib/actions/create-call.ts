@@ -1,8 +1,44 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { Vapi } from '@vapi-ai/server-sdk';
+import { HttpMethod } from '@activepieces/pieces-common';
 import { vapiAuth } from '../auth';
-import { createVapiClient } from '../common/client';
-import { toJsonObject } from '../common/json-object';
+import { vapiApi, vapiUtils } from '../common/vapi-api';
+import { vapiOutputSchemas } from '../common/output-schemas';
+
+async function startCall({
+  apiKey,
+  assistantId,
+  phoneNumberId,
+  customer,
+  name,
+  assistantOverrides,
+}: {
+  apiKey: string;
+  assistantId: string;
+  phoneNumberId: string;
+  customer: Record<string, string>;
+  name?: string;
+  assistantOverrides?: Record<string, unknown>;
+}): Promise<Record<string, unknown>> {
+  const body: Record<string, unknown> = {
+    assistantId: assistantId.trim(),
+    phoneNumberId: phoneNumberId.trim(),
+    customer,
+  };
+  if (name !== undefined && name !== '') {
+    body['name'] = name;
+  }
+  if (assistantOverrides !== undefined && Object.keys(assistantOverrides).length > 0) {
+    body['assistantOverrides'] = assistantOverrides;
+  }
+  const call = await vapiApi.request<unknown>({
+    apiKey,
+    method: HttpMethod.POST,
+    path: '/call',
+    operation: 'create call',
+    body,
+  });
+  return vapiUtils.cleanCall(call);
+}
 
 export const createCall = createAction({
   auth: vapiAuth,
@@ -10,8 +46,8 @@ export const createCall = createAction({
   classification: 'WRITE',
   displayName: 'Create Call',
   description: 'Create an outbound phone call using a Vapi assistant.',
-  audience: 'both',
-  aiMetadata: { description: 'Place an outbound phone call through Vapi, having the specified AI voice assistant call a customer number. Use to initiate a live voice conversation; requires the assistant ID, a Vapi-registered phone number ID, and the destination number in E.164 format, with optional per-call assistant overrides. Not idempotent: each call places a new phone call.', idempotent: false },
+  audience: 'human',
+  outputSchema: vapiOutputSchemas.call,
   propertyGroups: [
     {
       key: 'from',
@@ -62,23 +98,16 @@ export const createCall = createAction({
     }),
   },
   async run(context) {
-    const client = createVapiClient(context.auth.secret_text);
-    const { assistantId, phoneNumberId, customerNumber, name, assistantOverrides: rawAssistantOverrides } =
-      context.propsValue;
-
-    const request: Vapi.CreateCallDto = {
+    const { assistantId, phoneNumberId, customerNumber, name, assistantOverrides } = context.propsValue;
+    return startCall({
+      apiKey: context.auth.secret_text,
       assistantId,
       phoneNumberId,
-      customer: { number: customerNumber },
-    };
-
-    if (name) request.name = name;
-    const assistantOverrides = toJsonObject(rawAssistantOverrides);
-    if (assistantOverrides) {
-      request.assistantOverrides = assistantOverrides as Vapi.AssistantOverrides;
-    }
-
-    const call = await client.calls.create(request);
-    return call;
+      customer: { number: customerNumber.trim() },
+      name: name ?? undefined,
+      assistantOverrides: vapiUtils.parseJsonObject({ value: assistantOverrides, fieldName: 'Assistant Overrides' }),
+    });
   },
 });
+
+export const callStarter = { start: startCall };

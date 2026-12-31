@@ -18,25 +18,14 @@ const base = createCustomApiCallAction({
 
 export const vapiCustomApiCall = createAction({
   auth: vapiAuth,
-  name: base.name,
+  name: 'custom_api_call',
+  classification: 'WRITE',
   displayName: base.displayName,
   description: base.description,
   audience: 'human',
-  classification: 'WRITE',
-  aiMetadata: {
-    description:
-      'Send a raw authenticated request to the Vapi REST API for endpoints no other step covers. The URL must stay on https://api.vapi.ai. Whether a retry is safe depends on the method and endpoint.',
-    idempotent: false,
-  },
   props: base.props,
   propertyGroups: base.propertyGroups,
   errorHandlingOptions: base.errorHandlingOptions,
-  outputSchema: {
-    fields: [
-      { key: 'status', label: 'Status Code', format: 'number' },
-      { key: 'body', label: 'Body' },
-    ],
-  },
   async run(context) {
     assertOnVapiApi(readUrl(context.propsValue));
     return base.run(context);

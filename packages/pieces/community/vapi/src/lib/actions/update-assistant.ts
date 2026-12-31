@@ -1,22 +1,129 @@
-import {
-  createAction,
-  MarkdownVariant,
-  Property,
-} from '@activepieces/pieces-framework';
-import { Vapi } from '@vapi-ai/server-sdk';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
+import { HttpMethod } from '@activepieces/pieces-common';
 import { vapiAuth } from '../auth';
-import { createVapiClient } from '../common/client';
-import { toJsonObject } from '../common/json-object';
+import { vapiApi, vapiUtils } from '../common/vapi-api';
+import { vapiOutputSchemas } from '../common/output-schemas';
+
+const { isRecord } = vapiUtils;
+
+function mergeAssistantModel({
+  existingModel,
+  overrideModel,
+  provider,
+  model,
+  systemPrompt,
+}: {
+  existingModel: unknown;
+  overrideModel?: unknown;
+  provider?: string;
+  model?: string;
+  systemPrompt?: string;
+}): Record<string, unknown> | undefined {
+  if (overrideModel === undefined && provider === undefined && model === undefined && systemPrompt === undefined) {
+    return undefined;
+  }
+  if (overrideModel !== undefined && !isRecord(overrideModel)) {
+    throw new Error('The "model" key in Additional Overrides must be a JSON object.');
+  }
+  const merged: Record<string, unknown> = {
+    ...(isRecord(existingModel) ? existingModel : {}),
+    ...(overrideModel ?? {}),
+  };
+  if (provider !== undefined) {
+    merged['provider'] = provider;
+  }
+  if (model !== undefined) {
+    merged['model'] = model;
+  }
+  if (systemPrompt !== undefined) {
+    const currentMessages = Array.isArray(merged['messages']) ? merged['messages'] : [];
+    const otherMessages = currentMessages.filter((message) => !(isRecord(message) && message['role'] === 'system'));
+    merged['messages'] = [{ role: 'system', content: systemPrompt }, ...otherMessages];
+  }
+  if (typeof merged['provider'] !== 'string' || typeof merged['model'] !== 'string') {
+    throw new Error(
+      'This assistant has no model yet, so its system prompt cannot be set. Set a model first: Update Assistant takes Model and Provider.'
+    );
+  }
+  return merged;
+}
+
+async function updateAssistantWithMerge({
+  apiKey,
+  assistantId,
+  fields,
+  overrides,
+  provider,
+  model,
+  systemPrompt,
+}: {
+  apiKey: string;
+  assistantId: string;
+  fields: Record<string, unknown>;
+  overrides?: Record<string, unknown>;
+  provider?: string;
+  model?: string;
+  systemPrompt?: string;
+}): Promise<Record<string, unknown>> {
+  const id = vapiUtils.requireId({ value: assistantId, fieldName: 'Assistant ID' });
+  const overrideModel = overrides?.['model'];
+  const restOverrides = Object.fromEntries(
+    Object.entries(overrides ?? {}).filter(([key]) => key !== 'model' && key !== 'id')
+  );
+  const body: Record<string, unknown> = { ...restOverrides, ...fields };
+  const touchesModel =
+    overrideModel !== undefined || provider !== undefined || model !== undefined || systemPrompt !== undefined;
+  if (touchesModel) {
+    const existing = await vapiApi.request<unknown>({
+      apiKey,
+      method: HttpMethod.GET,
+      path: `/assistant/${id}`,
+      operation: 'get assistant',
+    });
+    const mergedModel = mergeAssistantModel({
+      existingModel: isRecord(existing) ? existing['model'] : undefined,
+      overrideModel,
+      provider,
+      model,
+      systemPrompt,
+    });
+    if (mergedModel) {
+      body['model'] = mergedModel;
+    }
+  }
+  if (Object.keys(body).length === 0) {
+    throw new Error('Provide at least one field to update.');
+  }
+  const updated = await vapiApi.request<unknown>({
+    apiKey,
+    method: HttpMethod.PATCH,
+    path: `/assistant/${id}`,
+    operation: 'update assistant',
+    body,
+  });
+  return vapiUtils.stripSecrets(updated);
+}
+
+function messageText(value: string | undefined | null): string | undefined {
+  const text = optionalText(value);
+  return text === undefined ? undefined : vapiUtils.withVapiVariables(text);
+}
+
+function optionalText(value: string | undefined | null): string | undefined {
+  if (value === undefined || value === null) {
+    return undefined;
+  }
+  return value.trim() === '' ? undefined : value;
+}
 
 export const updateAssistant = createAction({
   auth: vapiAuth,
   name: 'update_assistant',
   classification: 'WRITE',
   displayName: 'Update Assistant',
-  description:
-    "Change an assistant's name, messages, model or system prompt.",
-  audience: 'both',
-  aiMetadata: { description: 'Modify the configuration of an existing Vapi assistant identified by its ID, setting fields such as name, first message, end-call message, model/provider, and a system prompt. Use to reconfigure a voice agent before placing calls. Key constraint: the system-prompt/instructions field requires both model and provider to be supplied (and model and provider must always be given together), otherwise the call errors. Idempotent: applying the same values leaves the assistant in the same state.', idempotent: true },
+  description: "Change an assistant's name, messages, model or system prompt.",
+  audience: 'human',
+  outputSchema: vapiOutputSchemas.assistant,
   propertyGroups: [
     {
       key: 'assistant',
@@ -58,18 +165,19 @@ export const updateAssistant = createAction({
     }),
     firstMessage: Property.LongText({
       displayName: 'First Message',
-      description: 'What the assistant says when a call starts.',
+      description: 'Said when a call starts. Write Vapi variables as [[customerName]].',
       placeholder: 'Hi, this is Ava from Acme. How can I help?',
       required: false,
     }),
     endCallMessage: Property.LongText({
       displayName: 'End Call Message',
-      description: 'What the assistant says before it hangs up.',
+      description: 'Said before hanging up. Write Vapi variables as [[customerName]].',
       placeholder: 'Thanks for calling. Goodbye!',
       required: false,
     }),
     modelInfo: Property.MarkDown({
-      value: 'Fill Provider and Model together. System Prompt needs both.',
+      value:
+        'Fill Provider and Model together, or leave both empty. Other model settings, such as tools and temperature, are kept.',
       variant: MarkdownVariant.INFO,
     }),
     provider: Property.ShortText({
@@ -86,7 +194,7 @@ export const updateAssistant = createAction({
     }),
     instructions: Property.LongText({
       displayName: 'System Prompt',
-      description: 'The instructions the assistant follows on every call.',
+      description: 'Replaces the current prompt. Write Vapi variables as [[customerName]].',
       placeholder: 'You are a friendly receptionist for Acme Dental.',
       required: false,
     }),
@@ -98,61 +206,35 @@ export const updateAssistant = createAction({
     }),
   },
   async run(context) {
-    const client = createVapiClient(context.auth.secret_text);
-    const {
+    const { assistantId, name, firstMessage, instructions, model, provider, endCallMessage, overrides } =
+      context.propsValue;
+    const modelValue = optionalText(model);
+    const providerValue = optionalText(provider);
+    if ((modelValue === undefined) !== (providerValue === undefined)) {
+      throw new Error('Model and Provider must be supplied together when updating the assistant model configuration.');
+    }
+    const fields: Record<string, unknown> = {};
+    const nameValue = optionalText(name);
+    const firstMessageValue = messageText(firstMessage);
+    const endCallMessageValue = messageText(endCallMessage);
+    if (nameValue !== undefined) fields['name'] = nameValue;
+    if (firstMessageValue !== undefined) fields['firstMessage'] = firstMessageValue;
+    if (endCallMessageValue !== undefined) fields['endCallMessage'] = endCallMessageValue;
+    return updateAssistantWithMerge({
+      apiKey: context.auth.secret_text,
       assistantId,
-      name,
-      firstMessage,
-      instructions,
-      model,
-      provider,
-      endCallMessage,
-      overrides,
-    } = context.propsValue;
-
-    const request: Vapi.UpdateAssistantDto = { id: assistantId };
-
-    if (name) request.name = name;
-    if (firstMessage) request.firstMessage = firstMessage;
-    if (endCallMessage) request.endCallMessage = endCallMessage;
-
-    const hasModel = Boolean(model);
-    const hasProvider = Boolean(provider);
-    const hasInstructions = Boolean(instructions);
-
-    if (hasModel !== hasProvider) {
-      throw new Error(
-        'Model and Provider must be supplied together when updating the assistant model configuration.'
-      );
-    }
-
-    if (hasInstructions && !(hasModel && hasProvider)) {
-      throw new Error(
-        'System Prompt requires both Model and Provider.'
-      );
-    }
-
-    if (hasModel && hasProvider) {
-      request.model = {
-        provider,
-        model,
-        ...(instructions
-          ? { messages: [{ role: 'system', content: instructions }] }
-          : {}),
-      } as Vapi.UpdateAssistantDtoModel;
-    }
-
-    const extra = toJsonObject(overrides);
-    if (extra) {
-      const requestRecord = request as unknown as Record<string, unknown>;
-      for (const [key, value] of Object.entries(extra)) {
-        if (!(key in request) && key !== 'id') {
-          requestRecord[key] = value;
-        }
-      }
-    }
-
-    const assistant = await client.assistants.update(request);
-    return assistant;
+      fields,
+      overrides: vapiUtils.parseJsonObject({ value: overrides, fieldName: 'Additional Overrides' }),
+      provider: providerValue,
+      model: modelValue,
+      systemPrompt: messageText(instructions),
+    });
   },
 });
+
+export const assistantUpdater = {
+  mergeModel: mergeAssistantModel,
+  update: updateAssistantWithMerge,
+  optionalText,
+  messageText,
+};

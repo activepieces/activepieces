@@ -15,7 +15,7 @@ export const createSpeechAction = createAction({
   classification: 'READ',
   aiMetadata: {
     description:
-      'Generates spoken audio from text with a Groq text-to-speech model and returns it as a file. English uses "canopylabs/orpheus-v1-english" (voices such as troy, austin, hannah; bracketed directions like [cheerful] change the delivery); Arabic uses "canopylabs/orpheus-arabic-saudi". The model terms must be accepted once in the Groq console.',
+      'Generates spoken audio from up to 200 characters of text with a Groq text-to-speech model and returns it as a WAV file, the only format these models support. English uses "canopylabs/orpheus-v1-english" (voices such as troy, austin, hannah; bracketed directions like [cheerful] change the delivery); Arabic uses "canopylabs/orpheus-arabic-saudi". The model terms must be accepted once in the Groq console.',
     idempotent: false,
   },
   props: {
@@ -25,7 +25,7 @@ export const createSpeechAction = createAction({
     }),
     input: Property.LongText({
       displayName: 'Text',
-      description: 'The text to speak.',
+      description: 'The text to speak, up to 200 characters.',
       required: true,
     }),
     voice: Property.ShortText({
@@ -35,27 +35,23 @@ export const createSpeechAction = createAction({
     }),
     responseFormat: Property.StaticDropdown({
       displayName: 'Audio Format',
-      description: 'flac, mp3, mulaw, ogg or wav. Defaults to wav.',
+      description: "The audio is always WAV, the only format Groq's voice models support.",
       required: false,
       options: {
         disabled: false,
         options: [
           { label: 'WAV', value: 'wav' },
-          { label: 'MP3', value: 'mp3' },
-          { label: 'FLAC', value: 'flac' },
-          { label: 'OGG', value: 'ogg' },
-          { label: 'mu-law', value: 'mulaw' },
         ],
       },
     }),
     sampleRate: Property.Number({
       displayName: 'Sample Rate',
-      description: 'Sample rate in Hz: 8000, 16000, 22050, 24000, 32000, 44100 or 48000.',
+      description: "No effect: the audio keeps the voice model's own sample rate.",
       required: false,
     }),
     speed: Property.Number({
       displayName: 'Speed',
-      description: 'Playback speed of the generated audio. 1 is normal.',
+      description: "No effect: Groq's voice models always speak at normal speed.",
       required: false,
     }),
   },
@@ -70,8 +66,6 @@ export const createSpeechAction = createAction({
         input: propsValue.input,
         voice: propsValue.voice,
         response_format: format,
-        sample_rate: propsValue.sampleRate,
-        speed: propsValue.speed,
       },
     });
     const fileName = `speech.${format}`;

@@ -2,104 +2,40 @@ import {
   createTrigger,
   TriggerStrategy,
   Property,
-  OAuth2PropertyValue,
-  AppConnectionValueForAuthProperty,
 } from '@activepieces/pieces-framework';
-import {
-  DedupeStrategy,
-  Polling,
-  pollingHelper,
-  HttpMethod,
-  getAccessTokenOrThrow,
-} from '@activepieces/pieces-common';
-import dayjs from 'dayjs';
-import { makeRequest } from '../common';
+import { getAccessTokenOrThrow } from '@activepieces/pieces-common';
+import { readListPages } from '../common';
 import { pinterestAuth } from '../common/auth';
+import { pollCheckpoint } from '../common/checkpoint';
 import { adAccountIdDropdown } from '../common/props';
 import { newBoardTriggerOutputSchema } from '../output-schemas';
 
-const polling: Polling<
-  AppConnectionValueForAuthProperty<typeof pinterestAuth>,
-  Record<string, any>
-> = {
-  strategy: DedupeStrategy.TIMEBASED,
-  items: async ({ auth, propsValue, lastFetchEpochMS }) => {
-    const { ad_account_id, privacy_filter, page_size } = propsValue;
-    let bookmark: string | undefined = undefined;
-    let boards: any[] = [];
-    let pageCount = 0;
-    const maxPages = 10; // Limit to prevent excessive API calls
+async function readBoards({
+  accessToken,
+  adAccountId,
+  privacy,
+}: {
+  accessToken: string;
+  adAccountId: string | undefined;
+  privacy: string | undefined;
+}): Promise<Record<string, unknown>[]> {
+  const { items, complete } = await readListPages({
+    accessToken,
+    path: '/boards',
+    params: {
+      ad_account_id: adAccountId,
+      privacy: privacy === 'ALL' ? undefined : privacy,
+    },
+    maxPages: MAX_PAGES,
+  });
 
-    do {
-      pageCount++;
-
-      // Build query parameters
-      const searchParams = new URLSearchParams();
-
-      // Add page_size parameter
-      searchParams.append('page_size', (page_size || 25).toString());
-
-      if (bookmark) {
-        searchParams.append('bookmark', bookmark);
-      }
-      if (ad_account_id) {
-        searchParams.append('ad_account_id', ad_account_id);
-      }
-      if (privacy_filter && privacy_filter !== 'ALL') {
-        searchParams.append('privacy', privacy_filter);
-      }
-
-      const queryString = searchParams.toString();
-      const path = `/boards${queryString ? `?${queryString}` : ''}`;
-
-      try {
-        const response = await makeRequest(
-          getAccessTokenOrThrow(auth as OAuth2PropertyValue),
-          HttpMethod.GET,
-          path
-        );
-
-        const items = response.items || [];
-        boards = boards.concat(items);
-        bookmark = response.bookmark;
-
-        // Break early if we've found items older than last fetch
-        if (lastFetchEpochMS && items.length > 0) {
-          const hasNew = items.some(
-            (item: any) => dayjs(item.created_at).valueOf() > lastFetchEpochMS
-          );
-          if (!hasNew) break;
-        }
-
-        // Rate limiting awareness
-        if (bookmark && pageCount < maxPages) {
-          await new Promise((resolve) => setTimeout(resolve, 100));
-        }
-      } catch (error) {
-        // Returning a partial read would advance the checkpoint to the newest
-        // board seen, stranding the unread older ones behind it. Sample runs
-        // have no checkpoint, so best-effort is fine there.
-        if (lastFetchEpochMS) {
-          throw error;
-        }
-        console.error('Error fetching boards:', error);
-        break;
-      }
-    } while (bookmark && pageCount < maxPages);
-
-    // Filter by timestamp if this isn't the first run
-    if (lastFetchEpochMS) {
-      boards = boards.filter(
-        (item: any) => dayjs(item.created_at).valueOf() > lastFetchEpochMS
-      );
-    }
-
-    return boards.map((item) => ({
-      epochMilliSeconds: dayjs(item.created_at).valueOf(),
-      data: item,
-    }));
-  },
-};
+  if (!complete) {
+    throw new Error(
+      'New Board can check up to 5,000 boards, and this account has more. Set Privacy to check fewer boards.'
+    );
+  }
+  return items;
+}
 
 export const newBoard = createTrigger({
   auth: pinterestAuth,
@@ -110,7 +46,7 @@ export const newBoard = createTrigger({
   description: 'Fires when a new board is created in the account.',
   aiMetadata: {
     description:
-      "Fires when a new board is created in the authenticated Pinterest account, emitting the board record. Polls the account's boards and detects ones created since the last check, optionally filtered by privacy.",
+      "Fires when a new board is created in the authenticated Pinterest account, emitting the board record. Every check reads all the account's boards, up to 5,000, and compares their creation time with the last check, optionally filtered by privacy. Renaming or editing a board does not fire it.",
   },
   props: {
     ad_account_id: adAccountIdDropdown,
@@ -131,7 +67,7 @@ export const newBoard = createTrigger({
     page_size: Property.Number({
       displayName: 'Page Size',
       required: false,
-      description: 'Boards fetched per request.',
+      description: 'No longer used. Every board is read.',
       display: 'stepper',
       min: 1,
       max: 250,
@@ -167,15 +103,51 @@ export const newBoard = createTrigger({
   },
   type: TriggerStrategy.POLLING,
   async test(context) {
-    return await pollingHelper.test(polling, context);
+    const { ad_account_id, privacy_filter } = context.propsValue;
+    const boards = await readBoards({
+      accessToken: getAccessTokenOrThrow(context.auth),
+      adAccountId: ad_account_id,
+      privacy: privacy_filter,
+    });
+    return pollCheckpoint.newestFirst(boards).slice(0, SAMPLE_SIZE);
   },
   async onEnable(context) {
-    await pollingHelper.onEnable(polling, context);
+    const { store, isRepublish } = context;
+    if (isRepublish && (await pollCheckpoint.canContinue({ store }))) {
+      return;
+    }
+    await pollCheckpoint.start({ store });
   },
-  async onDisable(context) {
-    await pollingHelper.onDisable(polling, context);
+  async onDisable() {
+    return;
   },
   async run(context) {
-    return await pollingHelper.poll(polling, context);
+    const { store } = context;
+    const { ad_account_id, privacy_filter } = context.propsValue;
+    const keys = pollCheckpoint.LAST_POLL_KEYS;
+    const checkpoint =
+      (await pollCheckpoint.read({ store, keys })) ??
+      (await pollCheckpoint.start({ store }));
+
+    const boards = pollCheckpoint.toDatedItems(
+      await readBoards({
+        accessToken: getAccessTokenOrThrow(context.auth),
+        adAccountId: ad_account_id,
+        privacy: privacy_filter,
+      })
+    );
+    const newBoards = boards.filter((item) =>
+      pollCheckpoint.isNew({ item, checkpoint })
+    );
+
+    await pollCheckpoint.save({
+      store,
+      keys,
+      checkpoint: pollCheckpoint.advance({ checkpoint, items: boards }),
+    });
+    return pollCheckpoint.newestFirst(newBoards.map(({ data }) => data));
   },
 });
+
+const MAX_PAGES = 20;
+const SAMPLE_SIZE = 5;
