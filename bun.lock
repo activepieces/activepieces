@@ -5671,6 +5671,18 @@
         "tslib": "2.6.2",
       },
     },
+    "packages/pieces/community/lusor": {
+      "name": "@activepieces/piece-lusor",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/pieces/community/luxury-presence": {
       "name": "@activepieces/piece-luxury-presence",
       "version": "0.1.8",
@@ -12505,6 +12517,8 @@
     "@activepieces/piece-lucidya": ["@activepieces/piece-lucidya@workspace:packages/pieces/community/lucidya"],
 
     "@activepieces/piece-lusha": ["@activepieces/piece-lusha@workspace:packages/pieces/community/lusha"],
+
+    "@activepieces/piece-lusor": ["@activepieces/piece-lusor@workspace:packages/pieces/community/lusor"],
 
     "@activepieces/piece-luxury-presence": ["@activepieces/piece-luxury-presence@workspace:packages/pieces/community/luxury-presence"],
 
