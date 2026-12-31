@@ -8,8 +8,8 @@ export const removeLeadFromACampaign = createAction({
   auth: lemlistAuth,
   name: 'removeLeadFromACampaign',
   classification: 'DESTRUCTIVE',
-  displayName: 'Remove Lead from A Campaign',
-  description: 'Removes a lead from a specific campaign.',
+  displayName: 'Remove Lead from Campaign',
+  description: 'Delete a lead from a campaign. Its sequence progress is lost.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -20,7 +20,7 @@ export const removeLeadFromACampaign = createAction({
     campaignId: campaignsDropdown({ refreshers: ['auth'] }),
     email: Property.ShortText({
       displayName: 'Lead Email',
-      description: 'The email of the lead to remove.',
+      placeholder: 'jane@acme.com',
       required: true,
     }),
   },
