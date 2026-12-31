@@ -30,10 +30,6 @@ export const createVideo = createAction({
 			description: 'From 1 to 30. Defaults to 25.',
 			required: false,
 			defaultValue: 25,
-			display: 'stepper',
-			min: 1,
-			max: 30,
-			step: 1,
 		}),
 		outputFilename: Property.ShortText({
 			displayName: 'File Name',

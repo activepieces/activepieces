@@ -20,6 +20,7 @@ import { createVideoAi } from '../src/lib/actions/create-video-ai';
 import { deleteImageAi } from '../src/lib/actions/delete-image-ai';
 import { deletePdfAi } from '../src/lib/actions/delete-pdf-ai';
 import { deleteVideoAi } from '../src/lib/actions/delete-video-ai';
+import { placidCustomApiCall } from '../src/lib/actions/custom-api-call';
 import { placidHelpers as placidHelpersForTest } from '../src/lib/common/client';
 
 const BASE = 'https://api.placid.app/api/rest';
@@ -447,6 +448,33 @@ describe('convert file to url', () => {
 		expect(part).toBeInstanceOf(Blob);
 		expect(part instanceof Blob ? part.type : '').toBe('image/png');
 		expect(result).toEqual({ media: [{ file_key: 'file', file_id: 'https://cdn/x.png' }], url: 'https://cdn/x.png' });
+	});
+});
+
+describe('Custom API Call', () => {
+	const call = (url: string) => placidCustomApiCall.run({ ...createMockActionContext({ propsValue: { method: HttpMethod.GET, url: { url } } }), auth });
+
+	it.each(['/templates', `${BASE}/templates`])('sends the API key for %s', async (url) => {
+		const spy = mockRoutes({ routes: [() => ({ data: [] })] });
+		await call(url);
+		expect(requestAt({ spy, index: 0 })).toMatchObject({ url: `${BASE}/templates`, headers: { Authorization: 'Bearer test-token' } });
+	});
+
+	it.each([
+		'https://storage.placid.app/files/a.png',
+		'https://api.placid.app.evil.example.com/x',
+		'http://files.example.com/a.png',
+	])('calls %s without the API key', async (url) => {
+		const spy = mockRoutes({ routes: [() => 'file'] });
+		await call(url);
+		expect(requestAt({ spy, index: 0 }).url).toBe(url);
+		expect(JSON.stringify(requestAt({ spy, index: 0 }))).not.toContain('test-token');
+	});
+
+	it.each(['http://api.placid.app/api/rest/templates', 'https://api.placid.app:8443/x', 'https://a:b@api.placid.app/x', 'https://a:b@files.example.com/x', '//evil.example.com/x', 'ftp://files.example.com/x'])('refuses %s', async (url) => {
+		const spy = mockRoutes({ routes: [() => ({})] });
+		await expect(call(url)).rejects.toThrow();
+		expect(spy).not.toHaveBeenCalled();
 	});
 });
 
