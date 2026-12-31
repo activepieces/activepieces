@@ -1,12 +1,46 @@
 import { Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
-import { sendpulseApiCall, SendPulseAuthProps } from './client';
+import { isRecord, sendpulseApiCall, SendPulseAuthProps } from './client';
 import { sendpulseAuth } from './auth';
 
-export const mailingListDropdown = Property.Dropdown({
+async function listAllMailingLists({ auth }: { auth: SendPulseAuthProps }): Promise<Record<string, unknown>[]> {
+  const collected: Record<string, unknown>[] = [];
+  for (let page = 0; page < MAX_LIST_PAGES; page++) {
+    const response = await sendpulseApiCall<unknown[]>({
+      auth,
+      method: HttpMethod.GET,
+      resourceUri: '/addressbooks',
+      query: { limit: PAGE_SIZE, offset: page * PAGE_SIZE },
+      operation: 'list mailing lists',
+    });
+    const items = Array.isArray(response) ? response.filter(isRecord) : [];
+    collected.push(...items);
+    if (items.length < PAGE_SIZE) {
+      break;
+    }
+  }
+  return collected;
+}
+
+export function readPaging({ limit, offset }: { limit: number | undefined; offset: number | undefined }): { limit: number; offset: number } {
+  const safeLimit = limit === undefined || limit === null ? 100 : Math.trunc(limit);
+  const safeOffset = offset === undefined || offset === null ? 0 : Math.trunc(offset);
+  if (!Number.isFinite(safeLimit) || safeLimit < 1 || safeLimit > 100) {
+    throw new Error('Limit must be between 1 and 100.');
+  }
+  if (!Number.isFinite(safeOffset) || safeOffset < 0) {
+    throw new Error('Offset must be 0 or greater.');
+  }
+  return { limit: safeLimit, offset: safeOffset };
+}
+
+const PAGE_SIZE = 100;
+const MAX_LIST_PAGES = 20;
+
+const createMailingListDropdown = ({ description }: { description: string }) => Property.Dropdown({
   auth: sendpulseAuth,
   displayName: 'Mailing List',
-  description: 'The mailing list (address book) to use.',
+  description,
   required: true,
   refreshers: [],
   options: async ({ auth }) => {
@@ -19,7 +53,7 @@ export const mailingListDropdown = Property.Dropdown({
     }
 
     try {
-      const lists = await fetchAllMailingLists({ auth: auth.props });
+      const lists = await listAllMailingLists({ auth: auth.props });
 
       if (!lists.length) {
         return {
@@ -31,48 +65,30 @@ export const mailingListDropdown = Property.Dropdown({
 
       return {
         disabled: false,
-        options: lists.map((list) => ({
-          label: `${list.name} (${list.status_explain})`,
-          value: list.id,
-        })),
+        options: lists.flatMap((list) => {
+          const id = Number(list['id']);
+          if (!Number.isFinite(id)) {
+            return [];
+          }
+          const name = typeof list['name'] === 'string' ? list['name'] : String(id);
+          const status = typeof list['status_explain'] === 'string' ? ` (${list['status_explain']})` : '';
+          return [{ label: `${name}${status}`, value: id }];
+        }),
       };
-    } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
+    } catch (error) {
       return {
         disabled: true,
         options: [],
-        placeholder: `Failed to load mailing lists: ${message}`,
+        placeholder: `Failed to load mailing lists: ${error instanceof Error ? error.message : String(error)}`,
       };
     }
   },
 });
 
-async function fetchAllMailingLists({
-  auth,
-}: {
-  auth: SendPulseAuthProps;
-}): Promise<SendpulseMailingList[]> {
-  const lists: SendpulseMailingList[] = [];
-  for (let page = 0; page < MAX_PAGES; page++) {
-    const batch = await sendpulseApiCall<SendpulseMailingList[]>({
-      auth,
-      method: HttpMethod.GET,
-      resourceUri: '/addressbooks',
-      query: { limit: PAGE_SIZE, offset: page * PAGE_SIZE },
-    });
-    lists.push(...batch);
-    if (batch.length < PAGE_SIZE) {
-      break;
-    }
-  }
-  return lists;
-}
+export const mailingListDropdown = createMailingListDropdown({
+  description: 'The mailing list (address book) to use, or its numeric ID.',
+});
 
-const PAGE_SIZE = 100;
-const MAX_PAGES = 50;
-
-type SendpulseMailingList = {
-  id: number;
-  name: string;
-  status_explain: string;
-};
+export const webhookMailingListDropdown = createMailingListDropdown({
+  description: 'The mailing list (address book) to watch. SendPulse allows only one flow with this trigger per account, for all lists together.',
+});

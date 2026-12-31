@@ -1,10 +1,19 @@
 import { PieceAuth } from '@activepieces/pieces-framework';
-import { sendpulseApiCall } from './client';
 import { HttpMethod } from '@activepieces/pieces-common';
+import { sendpulseApiCall, sendpulseErrorStatus } from './client';
+
+function validationMessage(error: unknown): string {
+  const status = sendpulseErrorStatus(error);
+  const detail = error instanceof Error ? error.message : String(error);
+  if (status === 400 || status === 401) {
+    return `Invalid Client ID or Client Secret, or the REST API is not activated in SendPulse (Settings → API). ${detail}`;
+  }
+  return `Could not verify the SendPulse credentials: ${detail}`;
+}
 
 export const sendpulseAuth = PieceAuth.CustomAuth({
   description:
-    'To get your API credentials:\n1. Log in to SendPulse.\n2. Go to **Settings > API**.\n3. Under **Client credentials**, copy the ID and the Secret.',
+    'To get your API credentials:\n1. Log in to SendPulse.\n2. Go to **Settings > API**. If the REST API is off, activate it.\n3. Under **Client credentials**, copy the ID and the Secret.',
   props: {
     clientId: PieceAuth.SecretText({
       displayName: 'Client ID',
@@ -22,13 +31,16 @@ export const sendpulseAuth = PieceAuth.CustomAuth({
       await sendpulseApiCall({
         method: HttpMethod.GET,
         resourceUri: '/addressbooks',
+        query: { limit: 1, offset: 0 },
         auth,
+        operation: 'credential check',
+        skipTokenCache: true,
       });
       return { valid: true };
-    } catch {
+    } catch (error) {
       return {
         valid: false,
-        error: 'Invalid Client ID or Client Secret',
+        error: validationMessage(error),
       };
     }
   },

@@ -1,7 +1,7 @@
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { createPiece } from '@activepieces/pieces-framework';
 import { addCustomVariablesOnLead } from './lib/actions/add-custom-variables-on-lead';
 import { addLeadToACampaign } from './lib/actions/add-lead-to-a-campaign';
+import { lemlistCustomApiCall } from './lib/actions/custom-api-call';
 import { listActivitiesAction } from './lib/actions/ai/activities';
 import {
   createCampaignAction,
@@ -71,7 +71,6 @@ import { resumeLeadFromAllOrSpecificCampaigns } from './lib/actions/resume-lead-
 import { searchLead } from './lib/actions/search-lead';
 import { unsubscribeALead } from './lib/actions/unsubscribe-a-lead';
 import { updateLeadFromCampaign } from './lib/actions/update-lead-from-campaign';
-import { basicAuthHeader, BASE_URL } from './lib/common/client';
 import { lemlistAuth } from './lib/common/constants';
 import { newActivity } from './lib/triggers/new-activity';
 import { unsubscribedRecipient } from './lib/triggers/unsubscribed-recipient';
@@ -81,7 +80,7 @@ export const lemlist = createPiece({
   auth: lemlistAuth,
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/lemlist.png',
-  authors: ['gs03-dev'],
+  authors: ['gs03-dev', 'Talaljaber'],
   actions: [
     markLeadFromOneCampaignAsInterested,
     markLeadFromOneCampaignAsNotInterested,
@@ -150,11 +149,7 @@ export const lemlist = createPiece({
     updateTaskAction,
     ignoreTasksAction,
     listWebhooksAction,
-    createCustomApiCallAction({
-      auth: lemlistAuth,
-      baseUrl: () => BASE_URL,
-      authMapping: async (auth) => ({ Authorization: basicAuthHeader(auth.secret_text) }),
-    }),
+    lemlistCustomApiCall,
   ],
   triggers: [newActivity, unsubscribedRecipient],
 });

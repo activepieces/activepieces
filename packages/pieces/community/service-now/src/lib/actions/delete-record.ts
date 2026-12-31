@@ -1,10 +1,15 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  Property,
+  MarkdownVariant,
+} from '@activepieces/pieces-framework';
 import {
   tableDropdown,
   recordDropdown,
   createServiceNowClient,
   servicenowAuth,
   resolveSysId,
+  recordSysIdProp,
 } from '../common/props';
 
 export const deleteRecordAction = createAction({
@@ -20,14 +25,23 @@ export const deleteRecordAction = createAction({
     idempotent: false,
   },
   props: {
+    delete_warning: Property.MarkDown({
+      value: 'This deletes the record in ServiceNow, also when you test the step.',
+      variant: MarkdownVariant.WARNING,
+    }),
     table: tableDropdown,
     record: recordDropdown,
-    manual_sys_id: Property.ShortText({
-      displayName: 'Or Enter Sys ID Manually',
-      description: 'Enter the sys_id directly if not found in dropdown',
-      required: false,
-    }),
+    manual_sys_id: recordSysIdProp,
   },
+  propertyGroups: [
+    {
+      key: 'target',
+      display: 'section',
+      label: 'Record to Delete',
+      icon: 'trash',
+      props: ['delete_warning', 'table', 'record', 'manual_sys_id'],
+    },
+  ],
   async run(context) {
     const { table, record, manual_sys_id } = context.propsValue;
     const sysId = resolveSysId({ selected: record, manual: manual_sys_id });

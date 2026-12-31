@@ -6,24 +6,21 @@ import {
   UserStatus,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import { UsersRound, Lock } from 'lucide-react';
-import { useState } from 'react';
+import { UsersRound } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 
 import { AnimatedIconButton } from '@/components/custom/animated-icon-button';
-import { PageHeader } from '@/components/custom/page-header';
 import { SettingsIcon } from '@/components/icons/settings';
 import { UserRoundPlusIcon } from '@/components/icons/user-round-plus';
 import { Button } from '@/components/ui/button';
 import {
   Tooltip,
   TooltipContent,
-  TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { InviteUserDialog, projectMembersHooks } from '@/features/members';
-import { getProjectName, projectCollectionUtils } from '@/features/projects';
-import { ApProjectDisplay } from '@/features/projects/components/ap-project-display';
+import { projectCollectionUtils } from '@/features/projects';
 import { useAuthorization } from '@/hooks/authorization-hooks';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
@@ -31,13 +28,7 @@ import { userHooks } from '@/hooks/user-hooks';
 
 import { ProjectSettingsDialog } from '../project-settings';
 
-export const ProjectDashboardPageHeader = ({
-  children,
-  description,
-}: {
-  children?: React.ReactNode;
-  description?: React.ReactNode;
-}) => {
+export const ProjectHeaderActions = () => {
   const { project } = projectCollectionUtils.useCurrentProject();
   const { platform } = platformHooks.useCurrentPlatform();
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -109,40 +100,15 @@ export const ProjectDashboardPageHeader = ({
     return 'pieces';
   };
 
-  const titleContent = (
-    <div className="flex items-center gap-1 min-w-0">
-      <ApProjectDisplay
-        title={getProjectName(project)}
-        containerClassName="min-w-0"
-        maxLengthToNotShowTooltip={30}
-        titleClassName="text-sm font-medium"
-        projectType={project.type}
-      />
-      {project.type === ProjectType.PERSONAL && (
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Lock className="w-4 h-4 shrink-0" />
-            </TooltipTrigger>
-            <TooltipContent>
-              <p>
-                {t(
-                  'This is your private project. Only you can see and access it.',
-                )}
-              </p>
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-      )}
-    </div>
-  );
+  const [addTipOpen, setAddTipOpen] = useState(false);
+  const addLabelRef = useRef<HTMLSpanElement>(null);
 
   const rightContent = isProjectPage ? (
-    <div className="flex items-center gap-3 shrink-0">
+    <div className="ml-auto flex shrink-0 items-center gap-3 pb-2.75">
       {showProjectMembersIcons && (
         <Button
           variant="ghost"
-          className="gap-2"
+          className="gap-2 @max-[39rem]/project-tabs:hidden"
           data-testid="project-members-button"
           aria-label={`View ${activeProjectMembers?.length} team member${
             activeProjectMembers?.length !== 1 ? 's' : ''
@@ -159,18 +125,31 @@ export const ProjectDashboardPageHeader = ({
         </Button>
       )}
       {showInviteUserButton && (
-        <AnimatedIconButton
-          icon={UserRoundPlusIcon}
-          iconSize={16}
-          variant="ghost"
-          size="sm"
-          onClick={() => setInviteOpen(true)}
-          aria-label={t('Add Members')}
+        <Tooltip
+          open={addTipOpen}
+          onOpenChange={(next) =>
+            setAddTipOpen(next && addLabelRef.current?.offsetParent === null)
+          }
         >
-          <span className="hidden sm:inline text-sm font-medium">
-            {t('Add Members')}
-          </span>
-        </AnimatedIconButton>
+          <TooltipTrigger asChild>
+            <AnimatedIconButton
+              icon={UserRoundPlusIcon}
+              iconSize={16}
+              variant="ghost"
+              size="sm"
+              onClick={() => setInviteOpen(true)}
+              aria-label={t('Add Members')}
+            >
+              <span
+                ref={addLabelRef}
+                className="text-sm font-medium @max-[45.5rem]/project-tabs:hidden"
+              >
+                {t('Add Members')}
+              </span>
+            </AnimatedIconButton>
+          </TooltipTrigger>
+          <TooltipContent side="bottom">{t('Add Members')}</TooltipContent>
+        </Tooltip>
       )}
       <AnimatedIconButton
         icon={SettingsIcon}
@@ -186,18 +165,11 @@ export const ProjectDashboardPageHeader = ({
         }}
       />
     </div>
-  ) : (
-    children
-  );
+  ) : null;
 
   return (
     <>
-      <PageHeader
-        title={titleContent}
-        description={description}
-        rightContent={rightContent}
-        className="min-w-full"
-      />
+      {rightContent}
       <InviteUserDialog open={inviteOpen} setOpen={setInviteOpen} />
       <ProjectSettingsDialog
         open={settingsOpen}

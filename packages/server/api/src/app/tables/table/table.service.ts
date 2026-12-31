@@ -7,7 +7,7 @@ import { repoFactory } from '../../core/db/repo-factory'
 import { projectStateService } from '../../ee/projects/project-release/project-state/project-state.service'
 import { fileService } from '../../file/file.service'
 import { enforceByteLimit, filesService } from '../../file/files-service'
-import { getFolderIdFromRequest } from '../../flows/flow/flow.service'
+import { flowService, getFolderIdFromRequest } from '../../flows/flow/flow.service'
 import { flowFolderService } from '../../flows/folder/folder.service'
 import { buildPaginator } from '../../helper/pagination/build-paginator'
 import { paginationHelper } from '../../helper/pagination/pagination-utils'
@@ -324,7 +324,9 @@ export const tableService = {
         projectId,
         id,
         request,
+        log,
     }: CreateWebhookParams): Promise<TableWebhook> {
+        await flowService(log).getOneOrThrow({ id: request.flowId, projectId })
         return tableWebhookRepo().save({
             id: apId(),
             projectId,
@@ -352,7 +354,7 @@ export const tableService = {
         events,
     }: GetWebhooksParams): Promise<TableWebhook[]> {
         return tableWebhookRepo().find({
-            where: { projectId, tableId: id, events: ArrayContains(events) },
+            where: { projectId, tableId: id, events: ArrayContains(events), flow: { projectId } },
         })
     },
 
@@ -537,6 +539,7 @@ type CreateWebhookParams = {
     projectId: string
     id: string
     request: CreateTableWebhookRequest
+    log: FastifyBaseLogger
 }
 
 type DeleteWebhookParams = {

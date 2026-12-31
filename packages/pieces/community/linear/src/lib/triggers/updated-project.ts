@@ -1,4 +1,4 @@
-import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
+import { createTrigger, DEDUPE_KEY_PROPERTY, TriggerStrategy } from '@activepieces/pieces-framework';
 import { linearAuth } from '../..';
 import { linearWebhook } from '../common/webhook';
 import { updatedProjectWebhookOutputSchema } from '../output-schemas';
@@ -10,9 +10,9 @@ export const linearUpdatedProject = createTrigger({
   name: 'updated_project',
   classification: 'READ',
   displayName: 'Project Status Updated',
-  description: 'Triggers when a project in a public team changes status.',
+  description: 'Triggers when a project changes status in a public team, or in a private team you pick.',
   aiMetadata: {
-    description: 'Fires when a Linear project status changes, optionally filtered to specific teams or a target status. Represents the project after the status change. Only public teams are covered: events in private teams do not fire it.',
+    description: 'Fires when a Linear project status changes, optionally filtered to specific teams or a target status. Represents the project after the status change. A private team is covered only when it is picked in Teams; with no team picked, only public teams fire it.',
   },
   props: {
     team_ids: props.team_ids(false),
@@ -22,15 +22,15 @@ export const linearUpdatedProject = createTrigger({
   outputSchema: updatedProjectWebhookOutputSchema,
   type: TriggerStrategy.WEBHOOK,
   async onEnable(context) {
-    await linearWebhook.register({
+    await linearWebhook.registerForTeams({
       auth: context.auth,
       store: context.store,
       storeKey: '_updated_project_trigger',
+      teamIds: context.propsValue.team_ids ?? [],
       input: {
         label: 'ActivePieces Updated Project',
         url: context.webhookUrl,
         resourceTypes: ['Project'],
-        allPublicTeams: true,
       },
     });
   },
@@ -62,6 +62,12 @@ export const linearUpdatedProject = createTrigger({
       return [];
     }
 
+    if (selectedTeamIds.length > 1 && body.data.id && body.data.updatedAt) {
+      const eventKey = `linear:project:${body.data.id}:${body.data.updatedAt}`;
+      const isFirstDelivery = await linearWebhook.claimEvent({ store: context.store, storeKey: '_updated_project_trigger', eventKey });
+      return isFirstDelivery ? [{ ...body, [DEDUPE_KEY_PROPERTY]: eventKey }] : [];
+    }
+
     return [body];
   },
 });
@@ -70,6 +76,8 @@ export const linearUpdatedProject = createTrigger({
 interface ProjectUpdatePayload {
   action: string;
   data: {
+    id?: string;
+    updatedAt?: string;
     teamIds?: string[];
     status?: { id: string; name: string; type: string; color: string };
     [key: string]: unknown;

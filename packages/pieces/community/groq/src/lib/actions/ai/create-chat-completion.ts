@@ -3,6 +3,7 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import { groqAuth } from '../../auth';
 import { groqAiProps } from '../../common/ai-props';
 import { groqClient } from '../../common/client';
+import { groqUtils } from '../../common/utils';
 import { groqCreateChatCompletionOutputSchema } from '../../output-schemas';
 
 export const createChatCompletionAction = createAction({
@@ -28,7 +29,7 @@ export const createChatCompletionAction = createAction({
     }),
     maxCompletionTokens: Property.Number({
       displayName: 'Max Completion Tokens',
-      description: 'Upper limit on generated tokens, reasoning included. Defaults to the model maximum.',
+      description: "Includes reasoning. When empty, Groq's own low limit cuts long replies.",
       required: false,
     }),
     temperature: Property.Number({
@@ -111,23 +112,25 @@ export const createChatCompletionAction = createAction({
       auth,
       method: HttpMethod.POST,
       path: '/chat/completions',
-      body: {
-        ...propsValue.additionalFields,
-        model: propsValue.modelId,
-        messages: propsValue.messages,
-        max_completion_tokens: propsValue.maxCompletionTokens,
-        temperature: propsValue.temperature,
-        top_p: propsValue.topP,
-        stop: propsValue.stop && propsValue.stop.length > 0 ? propsValue.stop : undefined,
-        seed: propsValue.seed,
-        response_format: propsValue.jsonSchema
-          ? { type: 'json_schema', json_schema: propsValue.jsonSchema }
-          : undefined,
-        tools: propsValue.tools,
-        tool_choice: propsValue.toolChoice,
-        reasoning_effort: propsValue.reasoningEffort,
-        reasoning_format: propsValue.reasoningFormat,
-      },
+      body: groqUtils.requestBody({
+        additionalFields: propsValue.additionalFields,
+        fields: {
+          model: propsValue.modelId,
+          messages: propsValue.messages,
+          max_completion_tokens: propsValue.maxCompletionTokens,
+          temperature: propsValue.temperature,
+          top_p: propsValue.topP,
+          stop: propsValue.stop,
+          seed: propsValue.seed,
+          response_format: groqUtils.isSet(propsValue.jsonSchema)
+            ? { type: 'json_schema', json_schema: propsValue.jsonSchema }
+            : undefined,
+          tools: propsValue.tools,
+          tool_choice: propsValue.toolChoice,
+          reasoning_effort: propsValue.reasoningEffort,
+          reasoning_format: propsValue.reasoningFormat,
+        },
+      }),
     });
   },
 });

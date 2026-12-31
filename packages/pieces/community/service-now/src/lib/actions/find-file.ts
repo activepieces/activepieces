@@ -2,8 +2,9 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import { z } from 'zod';
 import { AttachmentMetaSchema } from '../common/types';
 import {
-  tableDropdown,
+  optionalTableDropdown,
   recordDropdown,
+  recordSysIdProp,
   createServiceNowClient,
   servicenowAuth,
 } from '../common/props';
@@ -47,39 +48,47 @@ export const findFileAction = createAction({
   },
   props: {
     action_type: Property.StaticDropdown({
-      displayName: 'Action Type',
-      description: 'List attachments or download a file',
+      displayName: 'Action',
       required: true,
+      display: 'cards',
       options: {
         disabled: false,
         options: [
-          { label: 'List Attachments', value: 'list' },
-          { label: 'Download File', value: 'download' },
+          {
+            label: 'List Files',
+            value: 'list',
+            description: 'On a record',
+            icon: 'inbox',
+          },
+          {
+            label: 'Download File',
+            value: 'download',
+            description: 'By its Sys ID',
+            icon: 'file',
+          },
         ],
       },
     }),
-    table: tableDropdown,
+    table: optionalTableDropdown,
     record: recordDropdown,
-    manual_sys_id: Property.ShortText({
-      displayName: 'Or Enter Record Sys ID Manually',
-      description: 'Record sys_id (for listing attachments)',
-      required: false,
-    }),
+    manual_sys_id: recordSysIdProp,
     filename: Property.ShortText({
-      displayName: 'Filename Filter',
-      description: 'Filter attachments by filename (optional)',
+      displayName: 'File Name Contains',
+      description: 'Empty lists every file.',
+      placeholder: 'report',
       required: false,
     }),
     attachment_sys_id: Property.ShortText({
       displayName: 'Attachment Sys ID',
-      description: 'Attachment sys_id to download',
+      description: 'Run List Files first to get it.',
       required: false,
     }),
     accept_type: Property.StaticDropdown({
       displayName: 'Accept Type',
-      description: 'File type to accept when downloading',
+      description: 'Leave as is unless the file fails to download.',
       required: false,
       defaultValue: '*/*',
+      advanced: true,
       options: {
         disabled: false,
         options: [
@@ -108,19 +117,42 @@ export const findFileAction = createAction({
     }),
     return_format: Property.StaticDropdown({
       displayName: 'Return Format',
-      description: 'Format for returned file data',
+      description: 'How the downloaded file comes back.',
       required: false,
       defaultValue: 'base64',
       options: {
         disabled: false,
         options: [
-          { label: 'Base64 encoded string', value: 'base64' },
+          { label: 'Base64 text', value: 'base64' },
           { label: 'Buffer object', value: 'buffer' },
-          { label: 'File metadata only', value: 'metadata' },
+          { label: 'File details only', value: 'metadata' },
         ],
       },
     }),
   },
+  propertyGroups: [
+    {
+      key: 'mode',
+      display: 'section',
+      label: 'What to Do',
+      icon: 'sliders',
+      props: ['action_type'],
+    },
+    {
+      key: 'list',
+      display: 'section',
+      label: 'For List Files',
+      icon: 'inbox',
+      props: ['table', 'record', 'manual_sys_id', 'filename'],
+    },
+    {
+      key: 'download',
+      display: 'section',
+      label: 'For Download File',
+      icon: 'paperclip',
+      props: ['attachment_sys_id', 'return_format'],
+    },
+  ],
   async run(context) {
     const {
       action_type,

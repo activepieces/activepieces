@@ -15,7 +15,7 @@ export const getAsyncOperationAction = createAction({
     operationId: Property.ShortText({
       displayName: 'Operation ID',
       required: true,
-      description: 'The ID of the async operation to retrieve',
+      description: 'The "id" returned by a step that runs in the background.',
     }),
   },
   async run({ auth, propsValue }) {

@@ -24,14 +24,12 @@ export const analyzeSentiment = createAction({
       displayName: 'Model',
       required: true,
       description: 'The model that judges the sentiment.',
-      defaultValue: 'gpt-4o-mini',
+      defaultValue: 'gpt-6-luna',
       options: {
         options: [
-          { label: 'gpt-4o-mini', value: 'gpt-4o-mini' },
-          { label: 'gpt-4o', value: 'gpt-4o' },
-          { label: 'gpt-4.1-mini', value: 'gpt-4.1-mini' },
-          { label: 'gpt-4.1', value: 'gpt-4.1' },
-          { label: 'gpt-3.5-turbo', value: 'gpt-3.5-turbo' },
+          { label: 'gpt-6-luna', value: 'gpt-6-luna' },
+          { label: 'gpt-6.1-terra', value: 'gpt-6.1-terra' },
+          { label: 'gpt-6-sol', value: 'gpt-6-sol' },
         ],
       },
     }),

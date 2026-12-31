@@ -26,6 +26,7 @@ import { deleteUser } from './lib/actions/delete-user';
 import { inviteUser } from './lib/actions/invite-user';
 import { newRow } from './lib/triggers/new-row';
 import { supabaseAuth } from './lib/auth';
+import { supabaseClient } from './lib/common/client';
 
 export const supabase = createPiece({
   displayName: 'Supabase',
@@ -60,9 +61,7 @@ export const supabase = createPiece({
     createCustomApiCallAction({
       baseUrl: (auth) => auth?.props?.url || '',
       auth: supabaseAuth,
-      authMapping: async (auth) => ({
-        Authorization: `Bearer ${auth.props.apiKey}`,
-      }),
+      authMapping: async (auth) => supabaseClient.headers({ apiKey: auth.props.apiKey }),
     }),
   ],
   triggers: [

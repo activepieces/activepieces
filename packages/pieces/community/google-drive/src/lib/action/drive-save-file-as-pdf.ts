@@ -4,6 +4,8 @@ import { googleDriveAuth, createGoogleClient } from '../auth';
 import { Property, createAction } from '@activepieces/pieces-framework';
 import { drive as googleDrive } from '@googleapis/drive';
 import { Stream } from 'stream';
+import { driveDestination } from '../common/destination';
+import { driveFileFields } from '../common/file-fields';
 import { driveSaveFileAsPdfOutputSchema } from '../output-schemas';
 
 export const driveSaveFileAsPdf = createAction({
@@ -46,6 +48,10 @@ export const driveSaveFileAsPdf = createAction({
     const nameForNewFile = context.propsValue.name;
 
     const drive = googleDrive({ version: 'v3', auth: authClient });
+    await driveDestination.assertUsable({
+      drive,
+      folderId,
+    });
 
     const result = await drive.files.export(
       {
@@ -74,6 +80,7 @@ export const driveSaveFileAsPdf = createAction({
       requestBody,
       media: media,
       supportsAllDrives: true,
+      fields: driveFileFields({ schema: driveSaveFileAsPdfOutputSchema }),
     });
 
     return file.data;

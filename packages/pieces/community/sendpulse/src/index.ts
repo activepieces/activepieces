@@ -8,6 +8,11 @@ import { changeVariableForSubscriberAction } from './lib/actions/change-variable
 import { deleteContactAction } from './lib/actions/delete-contact';
 import { unsubscribeUserAction } from './lib/actions/unsubscribe-user';
 import { updateSubscriberAction } from './lib/actions/update-subscriber';
+import { listMailingListsAction } from './lib/actions/list-mailing-lists';
+import { listMailingListContactsAction } from './lib/actions/list-mailing-list-contacts';
+import { getContactAction } from './lib/actions/get-contact';
+import { listMailingListVariablesAction } from './lib/actions/list-mailing-list-variables';
+import { listSendersAction } from './lib/actions/list-senders';
 import { sendpulseCustomApiCall } from './lib/actions/custom-api-call';
 
 export const sendpulse = createPiece({
@@ -22,6 +27,11 @@ export const sendpulse = createPiece({
     deleteContactAction,
     unsubscribeUserAction,
     updateSubscriberAction,
+    listMailingListsAction,
+    listMailingListContactsAction,
+    getContactAction,
+    listMailingListVariablesAction,
+    listSendersAction,
     sendpulseCustomApiCall,
   ],
   triggers: [

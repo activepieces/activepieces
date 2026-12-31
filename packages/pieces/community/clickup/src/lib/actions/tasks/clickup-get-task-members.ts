@@ -9,11 +9,11 @@ export const clickupGetTaskMembersAi = createAction({
   auth: clickupAuth,
   name: 'clickup_get_task_members',
   classification: 'READ',
-  description: 'List the members who have access to a task',
+  description: 'List the members added directly to a task',
   audience: 'ai',
   aiMetadata: {
     description:
-      'List the people who have access to a ClickUp task, identified by its task ID. Use this to discover member IDs (e.g. before assigning) or to check who can see a task. Read-only and idempotent.',
+      'List the people added directly to a ClickUp task, identified by its task ID. Read-only and idempotent. Only people added directly are returned, not those who have access through the space, folder or workspace; use List Workspace Members to find everyone.',
     idempotent: true,
   },
   displayName: 'Get Task Members',
@@ -21,7 +21,8 @@ export const clickupGetTaskMembersAi = createAction({
   props: {
     task_id: Property.ShortText({
       displayName: 'Task ID',
-      description: 'The ID of the task to list members for.',
+      description:
+        'The ID of the task to list members for. Custom task IDs such as DEV-42 are not accepted.',
       required: true,
     }),
   },

@@ -15,7 +15,7 @@ export const getOrgMemberAction = createAction({
     userId: Property.ShortText({
       displayName: 'User ID',
       required: true,
-      description: 'ID of the member to retrieve',
+      description: 'The "id" field from List Organization Members.',
     }),
   },
   async run({ auth, propsValue }) {

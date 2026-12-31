@@ -11,6 +11,19 @@ export const askAiActionOutputSchema: OutputSchema = {
           key: 'Content',
           label: 'Content',
         },
+        {
+          key: 'Think',
+          label: 'Think',
+        },
+        {
+          key: 'Truncated',
+          label: 'Truncated',
+          format: 'boolean',
+        },
+        {
+          key: 'Model',
+          label: 'Model',
+        },
       ],
     },
   ],

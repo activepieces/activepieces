@@ -2,12 +2,14 @@ import { microsoftSharePointAuth } from '../auth';
 import {
   createTrigger,
   TriggerStrategy,
-  Property,
+  WebhookHandshakeStrategy,
+  WebhookRenewStrategy,
 } from '@activepieces/pieces-framework';
-import { getGraphBaseUrl } from '../common/microsoft-cloud';
 import { microsoftSharePointCommon } from '../common';
-import { Client } from '@microsoft/microsoft-graph-client';
+import { ListItem } from '@microsoft/microsoft-graph-types';
 import { updatedListItemOutputSchema } from '../output-schemas';
+import { graphSubscription } from '../common/graph-subscription';
+import { microsoftSharePointClient } from '../common/client';
 
 const clientState = 'activepieces_sharepoint_updated_list_item_trigger';
 
@@ -26,6 +28,14 @@ export const updatedListItemTrigger = createTrigger({
     listId: microsoftSharePointCommon.listId,
   },
   type: TriggerStrategy.WEBHOOK,
+  handshakeConfiguration: {
+    strategy: WebhookHandshakeStrategy.QUERY_PRESENT,
+    paramName: 'validationToken',
+  },
+  renewConfiguration: {
+    strategy: WebhookRenewStrategy.CRON,
+    cronExpression: '0 */12 * * *',
+  },
 
   sampleData: {
     "id": "2",
@@ -42,84 +52,59 @@ export const updatedListItemTrigger = createTrigger({
     }
   },
 
+  async onHandshake(context) {
+    return graphSubscription.handshake(context);
+  },
+
   async onEnable(context) {
     const { siteId, listId } = context.propsValue;
-    
-    const cloud = context.auth.props?.['cloud'] as string | undefined;
-    const client = Client.initWithMiddleware({
-      authProvider: {
-        getAccessToken: () => Promise.resolve(context.auth.access_token),
-      },
-      baseUrl: getGraphBaseUrl(cloud),
+    const client = microsoftSharePointClient.create({ auth: context.auth });
+    const { deltaLink } = await graphSubscription.readDelta({
+      client,
+      link: `/sites/${siteId}/lists/${listId}/items/delta?token=latest&$expand=fields`,
     });
-
-    try {
-      const expirationDateTime = new Date();
-      expirationDateTime.setDate(expirationDateTime.getDate() + 2);
-
-      const subscription = await client.api('/subscriptions').post({
-        changeType: 'updated',
+    const subscriptionId = await graphSubscription
+      .create({
+        client,
+        resource: `/sites/${siteId}/lists/${listId}`,
         notificationUrl: context.webhookUrl,
-        resource: `/sites/${siteId}/lists/${listId}/items`,
-        expirationDateTime: expirationDateTime.toISOString(),
-        clientState: clientState,
+        clientState,
+      })
+      .catch((error: Error) => {
+        throw new Error(`Failed to create subscription: ${error.message}`);
       });
-
-      await context.store.put('subscriptionId', subscription.id);
-    } catch (error: any) {
-      throw new Error(`Failed to create subscription: ${error.message || 'Unknown error'}`);
-    }
+    await context.store.put('subscriptionId', subscriptionId);
+    await context.store.put('deltaLink', deltaLink);
   },
 
   async onDisable(context) {
     const subscriptionId = await context.store.get<string>('subscriptionId');
     if (subscriptionId) {
-      const cloud = context.auth.props?.['cloud'] as string | undefined;
-      const client = Client.initWithMiddleware({
-        authProvider: {
-          getAccessToken: () => Promise.resolve(context.auth.access_token),
-        },
-        baseUrl: getGraphBaseUrl(cloud),
-      });
-      try {
-        await client.api(`/subscriptions/${subscriptionId}`).delete();
-      } catch (error) {
-        console.warn(`Error deleting subscription ${subscriptionId}:`, error);
-      }
+      await graphSubscription.remove({ client: microsoftSharePointClient.create({ auth: context.auth }), subscriptionId });
     }
     await context.store.delete('subscriptionId');
+    await context.store.delete('deltaLink');
+  },
+
+  async onRenew(context) {
+    const subscriptionId = await context.store.get<string>('subscriptionId');
+    if (subscriptionId) {
+      await graphSubscription.renew({ client: microsoftSharePointClient.create({ auth: context.auth }), subscriptionId });
+    }
   },
 
   async run(context) {
-    const notifications = (context.payload.body as { value: any[] })?.value;
-    if (!notifications || !Array.isArray(notifications)) {
+    const deltaLink = await context.store.get<string>('deltaLink');
+    if (!deltaLink || !graphSubscription.hasNotificationFor({ body: context.payload.body, clientState })) {
       return [];
     }
-
-    const validNotifications = notifications.filter(
-      (notif) => notif.clientState === clientState
-    );
-    if (validNotifications.length === 0) {
-      return [];
-    }
-
-    const cloud = context.auth.props?.['cloud'] as string | undefined;
-    const client = Client.initWithMiddleware({
-        authProvider: {
-          getAccessToken: () => Promise.resolve(context.auth.access_token),
-        },
-        baseUrl: getGraphBaseUrl(cloud),
+    const { items, deltaLink: nextDeltaLink } = await graphSubscription.readDelta<ChangedListItem>({
+      client: microsoftSharePointClient.create({ auth: context.auth }),
+      link: deltaLink,
     });
-      
-    const updatedItemPayloads = [];
-    for (const notification of validNotifications) {
-        try {
-          const updatedItem = await client.api(notification.resource).expand('fields').get();
-          updatedItemPayloads.push(updatedItem);
-        } catch (error) {
-          console.error('Error fetching list item from notification:', error);
-        }
-    }
-    return updatedItemPayloads;
+    await context.store.put('deltaLink', nextDeltaLink);
+    return items.filter((item) => !item.deleted && item.createdDateTime !== item.lastModifiedDateTime);
   },
 });
+
+type ChangedListItem = ListItem & { deleted?: { state?: string } };

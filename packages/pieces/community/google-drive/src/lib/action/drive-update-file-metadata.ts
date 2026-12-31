@@ -1,6 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { googleDriveAuth, createGoogleClient } from '../auth';
 import { drive as googleDrive } from '@googleapis/drive';
+import { driveFileFields } from '../common/file-fields';
 import { driveUpdateFileMetadataOutputSchema } from '../output-schemas';
 
 export const driveUpdateFileMetadata = createAction({
@@ -72,6 +73,7 @@ export const driveUpdateFileMetadata = createAction({
       const response = await drive.files.update({
         fileId: file_id,
         supportsAllDrives: true,
+        fields: driveFileFields({ schema: driveUpdateFileMetadataOutputSchema }),
         requestBody,
       });
 

@@ -1,68 +1,22 @@
 import { ClickupEventType } from '../common/models';
 import { clickupRegisterTrigger } from './register-trigger';
+import { sampleTask } from './sample-task';
 import { triggerTaskTagUpdated } from './task-tag-updated';
 
-export const sampleTask = {
-  id: 'string',
-  custom_id: 'string',
-  name: 'string',
-  text_content: 'string',
-  description: 'string',
-  status: {
-    status: 'in progress',
-    color: '#d3d3d3',
-    orderindex: 1,
-    type: 'custom',
-  },
-  orderindex: 'string',
-  date_created: 'string',
-  date_updated: 'string',
-  date_closed: 'string',
-  creator: {
-    id: 183,
-    username: 'John Doe',
-    color: '#827718',
-    profilePicture:
-      'https://attachments-public.clickup.com/profilePictures/183_abc.jpg',
-  },
-  assignees: ['string'],
-  checklists: ['string'],
-  tags: ['string'],
-  parent: 'string',
-  priority: 'string',
-  due_date: 'string',
-  start_date: 'string',
-  time_estimate: 'string',
-  time_spent: 'string',
-  custom_fields: [
+const sampleComment = {
+  id: '90090008088251',
+  date: '1678110464062',
+  parent: '8669p1zvv',
+  type: 1,
+  comment: [
     {
-      id: 'string',
-      name: 'string',
-      type: 'string',
-      type_config: {},
-      date_created: 'string',
-      hide_from_guests: true,
-      value: {
-        id: 183,
-        username: 'John Doe',
-        email: 'john@example.com',
-        color: '#7b68ee',
-        initials: 'JD',
-        profilePicture: null,
-      },
-      required: true,
+      text: 'The dates look good to me.',
+      attributes: {},
     },
   ],
-  list: {
-    id: '123',
-  },
-  folder: {
-    id: '456',
-  },
-  space: {
-    id: '789',
-  },
-  url: 'string',
+  text_content: 'The dates look good to me.',
+  user: 183,
+  reactions: [],
 };
 
 export const triggers = [
@@ -84,15 +38,25 @@ export const triggers = [
           data: {},
           source: null,
           user: {
-            id: 55053258,
-            username: 'Activepieces Apps',
-            email: 'apps@activepieces.com',
+            id: 183,
+            username: 'Jane Doe',
+            email: 'jane.doe@example.com',
             color: '#aa2fff',
-            initials: 'AA',
+            initials: 'JD',
             profilePicture: null,
           },
-          before: null,
-          after: '90040005586783',
+          before: {
+            status: null,
+            color: '#000000',
+            type: 'removed',
+            orderindex: -1,
+          },
+          after: {
+            status: 'to do',
+            color: '#f9d900',
+            orderindex: 0,
+            type: 'open',
+          },
         },
       ],
       task: sampleTask,
@@ -118,15 +82,15 @@ export const triggers = [
           data: {},
           source: null,
           user: {
-            id: 55053258,
-            username: 'Activepieces Apps',
-            email: 'apps@activepieces.com',
+            id: 183,
+            username: 'Jane Doe',
+            email: 'jane.doe@example.com',
             color: '#aa2fff',
-            initials: 'AA',
+            initials: 'JD',
             profilePicture: null,
           },
-          before: "Watch over Neriah's",
-          after: "Watch over Neriah's things",
+          before: 'Prepare the plan',
+          after: 'Prepare the launch plan',
         },
       ],
       task: sampleTask,
@@ -165,10 +129,10 @@ export const triggers = [
           "source": null,
           "user": {
             "id": 183,
-            "username": "John",
-            "email": "john@company.com",
+            "username": "Jane Doe",
+            "email": "jane.doe@example.com",
             "color": "#7b68ee",
-            "initials": "J",
+            "initials": "JD",
             "profilePicture": null
           },
           "before": null,
@@ -205,10 +169,10 @@ export const triggers = [
           "source": null,
           "user": {
                 "id": 183,
-                "username": "John",
-                "email": "john@company.com",
+                "username": "Jane Doe",
+                "email": "jane.doe@example.com",
                 "color": "#7b68ee",
-                "initials": "J",
+                "initials": "JD",
                 "profilePicture": null
           },
           "before": {
@@ -248,18 +212,18 @@ export const triggers = [
           "source": null,
           "user": {
             "id": 183,
-            "username": "John",
-            "email": "john@company.com",
+            "username": "Jane Doe",
+            "email": "jane.doe@example.com",
             "color": "#7b68ee",
-            "initials": "J",
+            "initials": "JD",
             "profilePicture": null
           },
           "after": {
             "id": 184,
-            "username": "Sam",
-            "email": "sam@company.com",
+            "username": "Alex Smith",
+            "email": "alex.smith@example.com",
             "color": "#7b68ee",
-            "initials": "S",
+            "initials": "AS",
             "profilePicture": null
           }
         }
@@ -290,10 +254,10 @@ export const triggers = [
           "source": null,
           "user": {
             "id": 183,
-            "username": "John",
-            "email": "john@company.com",
+            "username": "Jane Doe",
+            "email": "jane.doe@example.com",
             "color": "#7b68ee",
-            "initials": "J",
+            "initials": "JD",
             "profilePicture": null
           },
           "before": "1642701600000",
@@ -323,10 +287,10 @@ export const triggers = [
           "source": null,
           "user": {
             "id": 183,
-            "username": "John",
-            "email": "john@company.com",
+            "username": "Jane Doe",
+            "email": "jane.doe@example.com",
             "color": "#7b68ee",
-            "initials": "J",
+            "initials": "JD",
             "profilePicture": null
           },
           "before": null,
@@ -365,10 +329,10 @@ export const triggers = [
           "source": null,
           "user": {
             "id": 183,
-            "username": "John",
-            "email": "john@company.com",
+            "username": "Jane Doe",
+            "email": "jane.doe@example.com",
             "color": "#7b68ee",
-            "initials": "J",
+            "initials": "JD",
             "profilePicture": null
           },
           "before": {
@@ -421,21 +385,16 @@ export const triggers = [
           data: {},
           source: null,
           user: {
-            id: 55053258,
-            username: 'Activepieces Apps',
-            email: 'apps@activepieces.com',
+            id: 183,
+            username: 'Jane Doe',
+            email: 'jane.doe@example.com',
             color: '#aa2fff',
-            initials: 'AA',
+            initials: 'JD',
             profilePicture: null,
           },
           before: null,
           after: '90090008088251',
-          comment: [
-            {
-              text: 'asdsada',
-              attributes: {},
-            },
-          ],
+          comment: sampleComment,
         },
       ],
       task: sampleTask,
@@ -461,21 +420,16 @@ export const triggers = [
           data: {},
           source: null,
           user: {
-            id: 55053258,
-            username: 'Activepieces Apps',
-            email: 'apps@activepieces.com',
+            id: 183,
+            username: 'Jane Doe',
+            email: 'jane.doe@example.com',
             color: '#aa2fff',
-            initials: 'AA',
+            initials: 'JD',
             profilePicture: null,
           },
           before: null,
           after: '90090008088251',
-          comment: [
-            {
-              text: 'asdsada',
-              attributes: {},
-            },
-          ],
+          comment: sampleComment,
         },
       ],
       task: sampleTask,
@@ -514,10 +468,10 @@ export const triggers = [
           "source": null,
           "user": {
                 "id": 183,
-                "username": "John",
-                "email": "john@company.com",
+                "username": "Jane Doe",
+                "email": "jane.doe@example.com",
                 "color": "#7b68ee",
-                "initials": "J",
+                "initials": "JD",
                 "profilePicture": null
           },
           "before": null,
@@ -550,10 +504,10 @@ export const triggers = [
           "source": null,
           "user": {
                 "id": 183,
-                "username": "John",
-                "email": "john@company.com",
+                "username": "Jane Doe",
+                "email": "jane.doe@example.com",
                 "color": "#7b68ee",
-                "initials": "J",
+                "initials": "JD",
                 "profilePicture": null
           },
           "before": null,
@@ -606,10 +560,10 @@ export const triggers = [
           "source": null,
           "user": {
                 "id": 183,
-                "username": "John",
-                "email": "john@company.com",
+                "username": "Jane Doe",
+                "email": "jane.doe@example.com",
                 "color": "#7b68ee",
-                "initials": "J",
+                "initials": "JD",
                 "profilePicture": null
           },
           "before": "webhook payloads 2",
@@ -703,188 +657,6 @@ export const triggers = [
       "webhook_id": "7fa3ec74-69a8-4530-a251-8a13730bd204"
     }
   },
-  // automation created
-  {
-    name: 'automation_created',
-    eventType: ClickupEventType.AUTOMATION_CREATED,
-    displayName: 'Automation Created',
-    description: 'Triggered when a new automation is created.',
-    sampleData: {
-      "id": "b4ced072-ae72-4c70-b898-fea5dd142408:main",
-      "trigger_id": "6f612d16-9ff7-4db2-a2f6-19528ee3b90c",
-      "date": "2024-01-11T19:40:17.927Z",
-      "payload": {
-        "id": "8687096vn",
-        "custom_id": "DEF-43",
-        "custom_item_id": 0,
-        "name": "task name",
-        "text_content": "",
-        "description": "",
-        "status": {
-          "id": "p90090203753_p54073272_p54073128_p54071092_p54067915_r9V2QX7O",
-          "status": "complete",
-          "color": "#008844",
-          "orderindex": 1,
-          "type": "closed"
-        },
-        "orderindex": "39906954.00000000000000000000000000000000",
-        "date_created": "1705002014968",
-        "date_updated": "1705002016108",
-        "date_closed": "1705002016108",
-        "date_done": "1705002016108",
-        "archived": false,
-        "creator": {
-          "id": 26191384,
-          "username": "John",
-          "color": "#5f7c8a",
-          "email": "john@company.com",
-          "profilePicture": "https://attachments.clickup.com/profilePictures/26191384_HoB.jpg"
-        },
-        "assignees": [],
-        "watchers": [
-          {
-            "id": 26191384,
-            "username": "John",
-            "color": "#5f7c8a",
-            "initials": "J",
-            "email": "john@company.com",
-            "profilePicture": "https://attachments.clickup.com/profilePictures/26191384_HoB.jpg"
-          }
-        ],
-        "checklists": [],
-        "tags": [],
-        "parent": null,
-        "priority": null,
-        "due_date": null,
-        "start_date": null,
-        "points": null,
-        "time_estimate": null,
-        "time_spent": 0,
-        "custom_fields": [
-          {
-            "id": "ede917d5-4dbb-46eb-9f7c-5d4f0a652b1f",
-            "name": "ijjb",
-            "type": "formula",
-            "type_config": {
-              "version": "1.6",
-              "is_dynamic": false,
-              "return_types": [
-                "null"
-              ],
-              "calculation_state": "ready"
-            },
-            "date_created": "1698260411360",
-            "hide_from_guests": false,
-            "required": false
-          },
-          {
-            "id": "7d979288-84e1-48b0-abaf-238ecb27e0fa",
-            "name": "formula 1",
-            "type": "currency",
-            "type_config": {
-              "default": null,
-              "precision": 2,
-              "currency_type": "USD"
-            },
-            "date_created": "1694298925344",
-            "hide_from_guests": false,
-            "required": false
-          },
-          {
-            "id": "89bbdeeb-6724-4ec0-a8a7-c21d944199a7",
-            "name": "Marketing Task Type",
-            "type": "drop_down",
-            "type_config": {
-              "default": 0,
-              "placeholder": null,
-              "options": [
-                {
-                  "id": "d73a55af-88f5-4161-a948-7341d2bbb045",
-                  "name": "Campaign",
-                  "color": null,
-                  "orderindex": 0
-                },
-                {
-                  "id": "0010111d-91da-4cb7-8cc1-d642f90ef194",
-                  "name": "asd",
-                  "color": null,
-                  "orderindex": 1
-                }
-              ]
-            },
-            "date_created": "1698177406311",
-            "hide_from_guests": false,
-            "required": false
-          },
-          {
-            "id": "07119fd9-e1eb-4457-bc69-3e5913707ca2",
-            "name": "files",
-            "type": "attachment",
-            "type_config": {},
-            "date_created": "1700237528128",
-            "hide_from_guests": false,
-            "required": false
-          },
-          {
-            "id": "60392065-eb67-40c3-afe2-10f288d0695d",
-            "name": "new field",
-            "type": "currency",
-            "type_config": {
-              "precision": 2,
-              "currency_type": "EUR"
-            },
-            "date_created": "1696603471462",
-            "hide_from_guests": true,
-            "required": false
-          }
-        ],
-        "dependencies": [],
-        "linked_tasks": [],
-        "locations": [],
-        "team_id": "36003581",
-        "url": "https://app.clickup.com/t/8687096vn",
-        "sharing": {
-          "public": false,
-          "public_share_expires_on": null,
-          "public_fields": [
-            "assignees",
-            "priority",
-            "due_date",
-            "content",
-            "comments",
-            "attachments",
-            "customFields",
-            "subtasks",
-            "tags",
-            "checklists",
-            "coverimage"
-          ],
-          "token": null,
-          "seo_optimized": false
-        },
-        "list": {
-          "id": "901102008938",
-          "name": "List",
-          "access": true
-        },
-        "project": {
-          "id": "90110993233",
-          "name": "test folder",
-          "hidden": false,
-          "access": true
-        },
-        "folder": {
-          "id": "90110993233",
-          "name": "test folder",
-          "hidden": false,
-          "access": true
-        },
-        "space": {
-          "id": "90090203753"
-        }
-      }
-    }
-  },
   // goal created
   {
     name: 'goal_created',
@@ -963,3 +735,5 @@ export const triggers = [
 ].map((props) => clickupRegisterTrigger(props));
 
 export const clickupTriggers = [...triggers, triggerTaskTagUpdated];
+
+export { sampleTask };

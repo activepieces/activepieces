@@ -12,7 +12,7 @@ export const unsubscribeContactAction = createAction({
   outputSchema: zohoCampaignsStatusOutputSchema,
   classification: 'DESTRUCTIVE',
   displayName: 'Unsubscribe Contact',
-  description: 'Remove a contact from a mailing list.',
+  description: 'Unsubscribe a contact from a mailing list.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -22,7 +22,10 @@ export const unsubscribeContactAction = createAction({
   props: {
     listkey: zohoCampaignsProps.listKey({ required: true }),
     contactinfo: zohoCampaignsProps.contactInfo({ required: true }),
-    topic_id: zohoCampaignsProps.topicId({ required: false }),
+    topic_id: {
+      ...zohoCampaignsProps.topicId({ required: false }),
+      advanced: true,
+    },
   },
   async run({ auth, propsValue }) {
     await propsValidation.validateZod(propsValue, schema);

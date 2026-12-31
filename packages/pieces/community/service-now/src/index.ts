@@ -1,5 +1,4 @@
 import { createPiece } from '@activepieces/pieces-framework';
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { PieceCategory } from '@activepieces/pieces-framework';
 import { servicenowAuth } from './lib/common/props';
 import { createRecordAction } from './lib/actions/create-record';
@@ -18,6 +17,7 @@ import { searchKnowledgeArticlesAction } from './lib/actions/search-knowledge-ar
 import { getKnowledgeArticleAction } from './lib/actions/get-knowledge-article';
 import { sendEmailAction } from './lib/actions/send-email';
 import { countRecordsAction } from './lib/actions/count-records';
+import { customApiCallAction } from './lib/actions/custom-api-call';
 import { newRecordTrigger } from './lib/triggers/new-record';
 import { updatedRecordTrigger } from './lib/triggers/updated-record';
 import { newCommentTrigger } from './lib/triggers/new-comment';
@@ -27,9 +27,9 @@ export const serviceNow = createPiece({
   description:
     'Enterprise IT service management platform for incident, change, and service request management',
   auth: servicenowAuth,
-  minimumSupportedRelease: '0.36.1',
+  minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/service-now.png',
-  authors: ['sparkybug'],
+  authors: ['sparkybug', 'Talaljaber'],
   categories: [PieceCategory.PRODUCTIVITY],
   actions: [
     createRecordAction,
@@ -48,19 +48,7 @@ export const serviceNow = createPiece({
     getKnowledgeArticleAction,
     sendEmailAction,
     countRecordsAction,
-    createCustomApiCallAction({
-      auth: servicenowAuth,
-      baseUrl: (auth) =>
-        auth ? auth.props.instanceUrl.replace(/\/$/, '') : '',
-      authMapping: async (auth) => {
-        const credentials = Buffer.from(
-          `${auth.props.username}:${auth.props.password}`
-        ).toString('base64');
-        return {
-          Authorization: `Basic ${credentials}`,
-        };
-      },
-    }),
+    customApiCallAction,
   ],
   triggers: [newRecordTrigger, updatedRecordTrigger, newCommentTrigger],
 });

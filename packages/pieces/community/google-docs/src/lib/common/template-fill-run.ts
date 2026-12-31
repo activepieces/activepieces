@@ -73,15 +73,18 @@ export function buildPlaceholderInputs({
 
 export function buildImageInputs({ scan }: { scan: TemplateScan }): InputPropertyMap {
   return Object.fromEntries(
-    scan.images.slice(0, MAX_INPUTS).map((image, index) => [
-      image.objectId,
-      Property.ShortText({
-        displayName: templateFill.imageLabel({ image, index }),
-        description: 'Link to the new image. Leave empty to keep this image.',
-        placeholder: 'https://example.com/logo.png',
-        required: false,
-      }),
-    ]),
+    scan.images.slice(0, MAX_INPUTS).map((image, index) => {
+      const label = templateFill.imageLabel({ image, index });
+      return [
+        image.objectId,
+        Property.ShortText({
+          displayName: label,
+          description: `Link to the new image for ${label}. Leave empty to keep this image.`,
+          placeholder: 'https://example.com/logo.png',
+          required: false,
+        }),
+      ];
+    }),
   );
 }
 
