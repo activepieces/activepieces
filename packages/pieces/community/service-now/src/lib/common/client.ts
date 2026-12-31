@@ -1,4 +1,4 @@
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
+import { HttpError, httpClient, HttpMethod } from '@activepieces/pieces-common';
 import * as fs from 'fs';
 import FormData from 'form-data';
 import {
@@ -487,8 +487,11 @@ export class ServiceNowClient {
 
       const data = response.body as { result: Array<{ name: string; label: string }> };
       return orderTables(data.result);
-    } catch {
-      return COMMON_TABLES;
+    } catch (error) {
+      if (error instanceof HttpError && error.response.status === 403) {
+        return COMMON_TABLES;
+      }
+      throw error;
     }
   }
 
@@ -513,10 +516,8 @@ export class ServiceNowClient {
 
     const data = response.body as { result: ServiceNowRecord[] };
     return data.result.map(record => {
-      const title = record['number'] || record['name'] || record['title'] || record['short_description'] || record['sys_id'];
-      const detail = record['short_description'];
       return {
-        label: detail && detail !== title ? `${title} – ${detail}` : title,
+        label: recordLabel(record),
         value: record['sys_id'],
       };
     });
@@ -826,6 +827,16 @@ function orderTables(tables: Array<{ name: string; label: string }>): Array<{ la
       return true;
     })
     .slice(0, MAX_TABLE_OPTIONS);
+}
+
+function recordLabel(record: ServiceNowRecord): string {
+  const title = record['number'] || record['name'] || record['title'] || record['short_description'];
+  if (!title) {
+    return record['sys_id'];
+  }
+  const detail = record['short_description'];
+  const label = detail && detail !== title ? `${title} – ${detail}` : title;
+  return record['number'] ? label : `${label} (${record['sys_id']})`;
 }
 
 function isCustomTable(name: string): boolean {

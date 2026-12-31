@@ -1,4 +1,6 @@
+import { HttpError } from '@activepieces/pieces-common';
 import { Property, DynamicPropsValue, PieceAuth, AppConnectionValueForAuthProperty } from '@activepieces/pieces-framework';
+import { z } from 'zod';
 import { ServiceNowClient } from './client';
 import { CatalogItem } from './types';
 
@@ -61,10 +63,10 @@ export const recordDropdown = Property.Dropdown({
         placeholder: records.length === 0 ? 'No records found.' : undefined,
         options: records,
       };
-    } catch {
+    } catch (error) {
       return {
         disabled: true,
-        placeholder: 'Load failed. Check connection.',
+        placeholder: loadFailureText(error),
         options: [],
       };
     }
@@ -98,10 +100,10 @@ export const catalogItemDropdown = Property.Dropdown({
           value: item.sys_id,
         })),
       };
-    } catch {
+    } catch (error) {
       return {
         disabled: true,
-        placeholder: 'Load failed. Check connection.',
+        placeholder: loadFailureText(error),
         options: [],
       };
     }
@@ -240,16 +242,36 @@ function createTableDropdown<R extends boolean>({ required }: { required: R }) {
           disabled: false,
           options: tables,
         };
-      } catch {
+      } catch (error) {
         return {
           disabled: true,
-          placeholder: 'Load failed. Check connection.',
+          placeholder: loadFailureText(error),
           options: [],
         };
       }
     },
   });
 }
+
+function loadFailureText(error: unknown): string {
+  if (!(error instanceof HttpError)) {
+    return 'No answer from ServiceNow. Check the instance URL.';
+  }
+  const { status, body } = error.response;
+  if (status === 401) {
+    return 'Sign-in failed. Check connection.';
+  }
+  if (status === 403) {
+    return 'This user has no access to this list.';
+  }
+  if (status >= 500) {
+    return `ServiceNow error ${status}. Try again later.`;
+  }
+  const parsed = ErrorBodySchema.safeParse(body);
+  return parsed.success ? `ServiceNow: ${parsed.data.error.message}` : `ServiceNow error ${status}.`;
+}
+
+const ErrorBodySchema = z.object({ error: z.object({ message: z.string().min(1) }) });
 
 function catalogItemLabel(item: CatalogItem): string {
   if (!item.name) {
