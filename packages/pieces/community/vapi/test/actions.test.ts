@@ -216,21 +216,21 @@ describe('update_assistant', () => {
 });
 
 describe('custom_api_call', () => {
-  const call = (url: string, failsafe?: boolean) =>
+  const call = ({ url, failsafe }: { url: string; failsafe?: boolean }) =>
     run({ action: vapiCustomApiCall, propsValue: { method: 'GET', url: { url }, headers: {}, queryParams: {}, failsafe } });
 
   it('sends the key to a path or a full URL on the Vapi API', async () => {
     const spy = mockOk({ body: [] });
-    await call('/call');
-    await call('https://api.vapi.ai/assistant');
+    await call({ url: '/call' });
+    await call({ url: 'https://api.vapi.ai/assistant' });
     expect(spy.mock.calls.map(([request]) => request.url)).toEqual(['https://api.vapi.ai/call', 'https://api.vapi.ai/assistant']);
     expect(spy.mock.calls[0][0].headers).toMatchObject({ Authorization: 'Bearer key-1' });
   });
 
   it.each(['http://api.vapi.ai/call', 'https://user:pass@api.vapi.ai/call', 'https://'])('refuses %s before any request', async (url) => {
     const spy = mockOk({ body: [] });
-    await expect(call(url)).rejects.toThrow('a full URL under https://api.vapi.ai');
-    expect(await call(url, true)).toMatchObject({ response: { status: 0 } });
+    await expect(call({ url })).rejects.toThrow('a full URL under https://api.vapi.ai');
+    expect(await call({ url, failsafe: true })).toMatchObject({ response: { status: 0 } });
     expect(spy).not.toHaveBeenCalled();
   });
 
@@ -240,7 +240,7 @@ describe('custom_api_call', () => {
     'https://api.vapi.ai@example.com/call',
   ])('calls %s without the key', async (url) => {
     const spy = mockOk({ body: [] });
-    await call(url);
+    await call({ url });
     expect(spy.mock.calls[0][0].url).toBe(url);
     expect(spy.mock.calls[0][0].headers?.['Authorization']).toBeUndefined();
   });
