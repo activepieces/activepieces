@@ -18,6 +18,7 @@ export const getReportWqlBatchAction = createAction({
 		idempotent: true,
 	},
 	props: {
+		connectionNotice: workdayProps.connectionNotice({ connection: 'oauth' }),
 		query: workdayProps.wqlQuery({ required: true }),
 	},
 	async run({ auth, propsValue }) {

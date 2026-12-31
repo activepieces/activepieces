@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 
 import { workdayAuth } from '../auth';
 import { workdayApi } from '../common/api';
@@ -41,45 +41,56 @@ export const callOperationAction = createAction({
 			'Invokes a Workday operation that has no dedicated action, in one of two modes: a REST sub-resource call (POST, PUT, or PATCH against a business-object path such as /cases/{id}/reopen) or a raw SOAP operation against a named web service such as Staffing. Use as the escape hatch for verbs like approve, close, or submit, and prefer the specific action (e.g. Approve Task, Update Business Object) whenever one exists. Requires the operation name, plus the SOAP service name when running in SOAP mode. Not idempotent: each call submits the operation as a fresh event.',
 		idempotent: false,
 	},
+	propertyGroups: [
+		{
+			key: 'operation',
+			display: 'section',
+			label: 'Operation',
+			icon: 'send',
+			props: ['operationNotice', 'operationType', 'operationName'],
+		},
+		{
+			key: 'rest_request',
+			display: 'section',
+			label: 'REST request',
+			icon: 'code',
+			props: ['module', 'businessObject', 'httpMethod', 'body'],
+		},
+		{
+			key: 'soap_request',
+			display: 'section',
+			label: 'SOAP request',
+			icon: 'code',
+			props: ['soapService', 'soapBody'],
+		},
+	],
 	props: {
-		module: workdayProps.module({ required: true }),
-		businessObject: workdayProps.businessObject({ required: true }),
+		operationNotice: Property.MarkDown({
+			value:
+				'Choose **REST** or **SOAP**, then fill in that section. **Module** and **Business Object** are always required, but only REST uses them.\n\nREST needs the OAuth 2.0 connection. SOAP needs Integration System User (ISU) credentials on the connection.',
+			variant: MarkdownVariant.INFO,
+		}),
 		operationType: Property.StaticDropdown({
 			displayName: 'Operation Type',
 			required: true,
 			defaultValue: 'rest',
+			display: 'cards',
 			options: {
 				disabled: false,
 				options: [
-					{ label: 'REST sub-resource', value: 'rest' },
-					{ label: 'SOAP operation', value: 'soap' },
+					{ label: 'REST', value: 'rest', description: 'Object path', icon: 'send' },
+					{ label: 'SOAP', value: 'soap', description: 'Web service', icon: 'code' },
 				],
 			},
 		}),
 		operationName: Property.ShortText({
 			displayName: 'Operation Name',
-			description:
-				'REST sub-resource or SOAP operation path, e.g. `/cases/{id}/reopen` or `Close_Job_Requisition`.',
+			description: 'REST path, or the SOAP operation when SOAP Body is empty.',
+			placeholder: '/cases/{id}/reopen',
 			required: true,
 		}),
-		soapService: Property.StaticDropdown({
-			displayName: 'SOAP Service',
-			description: 'Workday Web Service that owns the operation. Required for SOAP operations.',
-			required: false,
-			options: {
-				disabled: false,
-				options: SOAP_SERVICES.map((service) => ({
-					label: service.replace(/_/g, ' '),
-					value: service,
-				})),
-			},
-		}),
-		soapVersion: Property.ShortText({
-			displayName: 'SOAP Version',
-			description:
-				'Workday Web Services version for this call, e.g. `v45.0`. Leave empty to use the connection version (default v47.0).',
-			required: false,
-		}),
+		module: workdayProps.module({ required: true }),
+		businessObject: workdayProps.businessObject({ required: true }),
 		httpMethod: Property.StaticDropdown<HttpMethod, false>({
 			displayName: 'HTTP Method',
 			required: false,
@@ -94,15 +105,33 @@ export const callOperationAction = createAction({
 			},
 		}),
 		body: Property.Json({
-			displayName: 'Request Body (JSON)',
-			description: 'JSON payload for REST operations.',
+			displayName: 'Request Body',
+			description: 'Sent as JSON.',
 			required: false,
 		}),
-		soapBody: Property.LongText({
-			displayName: 'SOAP Body (XML)',
-			description:
-				'Raw SOAP operation XML, used only for SOAP operations. Leave empty to send an empty operation element.',
+		soapService: Property.StaticDropdown({
+			displayName: 'SOAP Service',
+			description: 'Required for SOAP.',
 			required: false,
+			options: {
+				disabled: false,
+				options: SOAP_SERVICES.map((service) => ({
+					label: service.replace(/_/g, ' '),
+					value: service,
+				})),
+			},
+		}),
+		soapBody: Property.LongText({
+			displayName: 'SOAP Body',
+			description: 'Operation XML. When filled in, Operation Name is ignored.',
+			required: false,
+		}),
+		soapVersion: Property.ShortText({
+			displayName: 'SOAP Version',
+			description: 'Only for SOAP. Empty: the version on the connection.',
+			placeholder: 'v47.0',
+			required: false,
+			advanced: true,
 		}),
 	},
 	async run({ auth, propsValue }) {

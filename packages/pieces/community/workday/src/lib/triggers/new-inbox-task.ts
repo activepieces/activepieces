@@ -1,25 +1,14 @@
-import { DedupeStrategy, Polling, pollingHelper } from '@activepieces/pieces-common';
-import {
-	AppConnectionValueForAuthProperty,
-	TriggerStrategy,
-	createTrigger,
-} from '@activepieces/pieces-framework';
+import { TriggerStrategy, createTrigger } from '@activepieces/pieces-framework';
 
 import { workdayAuth } from '../auth';
 import { workdayApi } from '../common/api';
+import { workdayProps } from '../common/props';
+import { workdayUtils } from '../common/utils';
 
-const polling: Polling<
-	AppConnectionValueForAuthProperty<typeof workdayAuth>,
-	Record<string, never>
-> = {
-	strategy: DedupeStrategy.LAST_ITEM,
-	items: async ({ auth }) => {
-		const items = await workdayApi.listInboxTasks({ auth });
-		return items.map((item) => ({
-			id: JSON.stringify(item),
-			data: item,
-		}));
-	},
+import type { WorkdayRecord } from '../common/types';
+
+const props = {
+	connectionNotice: workdayProps.connectionNotice({ connection: 'oauth' }),
 };
 
 export const newInboxTaskTrigger = createTrigger({
@@ -32,23 +21,78 @@ export const newInboxTaskTrigger = createTrigger({
 		description:
 			'Fires when a new business-process task awaiting the connected user’s action appears in their Workday inbox, detected by polling transactions awaiting action. Represents a pending approval/review assignment. Use to auto-handle or notify on incoming Workday tasks (pair with the Approve Task action).',
 	},
-	props: {},
+	props,
 	sampleData: {
-		id: 'task-001',
-		descriptor: 'Approve Time Off Request',
-		assignedDate: '2026-04-01T08:00:00Z',
+		businessProcess: {
+			id: '6a8c0e2a4c6e4a8c9e1a3c5e7a9c1e3a',
+			descriptor: 'Time Off Request: John Smith',
+		},
 	},
 	type: TriggerStrategy.POLLING,
-	async test(context) {
-		return await pollingHelper.test(polling, context);
+	async test({ auth }) {
+		const tasks = await workdayApi.listInboxTasks({ auth });
+		return tasks.slice(0, 5);
 	},
-	async onEnable(context) {
-		await pollingHelper.onEnable(polling, context);
+	async onEnable({ auth, store, isRepublish }) {
+		if (isRepublish) {
+			const seenTaskIds = await store.get<string[]>(SEEN_TASK_IDS_KEY);
+			const lastItem = await store.get<string>(LEGACY_LAST_ITEM_KEY);
+			if (seenTaskIds || lastItem) {
+				return;
+			}
+		}
+		const tasks = await workdayApi.listInboxTasks({ auth });
+		await store.put(
+			SEEN_TASK_IDS_KEY,
+			tasks.map((task) => readTaskId({ task })),
+		);
 	},
-	async onDisable(context) {
-		await pollingHelper.onDisable(polling, context);
+	async onDisable() {
+		return;
 	},
-	async run(context) {
-		return await pollingHelper.poll(polling, context);
+	async run({ auth, store }) {
+		const tasks = await workdayApi.listInboxTasks({ auth });
+		const seenTaskIds = await store.get<string[]>(SEEN_TASK_IDS_KEY);
+		const newTasks = seenTaskIds
+			? tasksNotSeen({ tasks, seenTaskIds })
+			: tasksBeforeLastItem({
+					tasks,
+					lastItem: await store.get<string>(LEGACY_LAST_ITEM_KEY),
+			  });
+		await store.put(
+			SEEN_TASK_IDS_KEY,
+			tasks.map((task) => readTaskId({ task })),
+		);
+		return newTasks;
 	},
 });
+
+function readTaskId({ task }: { task: WorkdayRecord }): string {
+	const id = workdayUtils.readNestedId({ value: task['businessProcess'] });
+	return typeof id === 'string' ? id : JSON.stringify(task);
+}
+
+function tasksNotSeen({
+	tasks,
+	seenTaskIds,
+}: {
+	tasks: WorkdayRecord[];
+	seenTaskIds: string[];
+}): WorkdayRecord[] {
+	const seen = new Set(seenTaskIds);
+	return tasks.filter((task) => !seen.has(readTaskId({ task })));
+}
+
+function tasksBeforeLastItem({
+	tasks,
+	lastItem,
+}: {
+	tasks: WorkdayRecord[];
+	lastItem: string | null;
+}): WorkdayRecord[] {
+	const lastItemIndex = tasks.findIndex((task) => JSON.stringify(task) === lastItem);
+	return lastItemIndex === -1 ? tasks : tasks.slice(0, lastItemIndex);
+}
+
+const SEEN_TASK_IDS_KEY = 'seenTaskIds';
+const LEGACY_LAST_ITEM_KEY = 'lastItem';

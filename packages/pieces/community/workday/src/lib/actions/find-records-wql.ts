@@ -1,7 +1,8 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { createAction } from '@activepieces/pieces-framework';
 
 import { workdayAuth } from '../auth';
 import { workdayApi } from '../common/api';
+import { workdayProps } from '../common/props';
 
 export const findRecordsWqlAction = createAction({
 	auth: workdayAuth,
@@ -16,12 +17,11 @@ export const findRecordsWqlAction = createAction({
 		idempotent: true,
 	},
 	props: {
-		query: Property.LongText({
-			displayName: 'WQL Query',
-			description:
-				'The Workday Query Language (WQL) query to execute (e.g., "SELECT workdayID, fullName FROM allWorkers").',
-			required: true,
+		connectionNotice: workdayProps.connectionNotice({
+			connection: 'oauth',
+			extra: 'Returns the first page of results. To get every row, use **Get Report using WQL (Batch)**.',
 		}),
+		query: workdayProps.wqlQuery({ required: true }),
 	},
 	async run({ auth, propsValue }) {
 		return await workdayApi.runWql({ auth, query: propsValue.query });

@@ -8,6 +8,25 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Workday 0.4.0: Custom API Call only calls your own Workday host, and REST triggers need a date
+
+Existing steps keep their version and do not change until you upgrade them. After you upgrade a Workday step:
+
+- **Custom API Call** fails when the URL is on a host other than the connection's **API Host**, contains a `..` segment, or holds a username or password. These calls used to be sent with your Workday token.
+- **Custom API Call** with **Return Error as Output** on shows `[redacted]` instead of the request body.
+- **New/Updated Business Object** and its batch version, with **Source** set to REST, fail when the records have no readable date. This is always the case for Worker, and for Time Entry unless **Date Field Name** is set. They used to start runs for the same records on every check, or miss records.
+- **New/Updated Business Object (Batch)** with **Source** set to REST returns only the records that are new since the last check. It used to return every record it read.
+- **Update Business Object** fails for Worker and Time Entry before it calls Workday, because Workday's REST API has no update for them.
+
+#### What you need to do
+
+- Custom API Call steps that call another host: use the HTTP piece, with that host's own credentials.
+- Custom API Call steps with `..` in the URL: type the full `https://` URL on your API Host.
+- Triggers that watch workers: set **Source** to Workday Web Services (SOAP). This needs a connection with ISU credentials.
+- Triggers on a custom REST path: set **Date Field Name** to a date the records contain.
+- Triggers on Time Entry: Workday's REST API gives no change date for them, so they cannot be watched for changes.
+- Steps that update workers: use **Call Operation** with SOAP.
+
 #### ServiceNow 0.4.0: Custom API Call only calls your own instance, and email, search and trigger behavior changes
 
 After you upgrade a ServiceNow step to 0.4.0:

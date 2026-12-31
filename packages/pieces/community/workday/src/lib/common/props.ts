@@ -2,6 +2,7 @@ import {
 	AppConnectionType,
 	DropdownState,
 	DynamicPropsValue,
+	MarkdownVariant,
 	Property,
 } from '@activepieces/pieces-framework';
 
@@ -12,7 +13,7 @@ import { workdayUtils } from './utils';
 function module<R extends boolean>({
 	required,
 	displayName = 'Module',
-	description = 'Workday functional area: Recruiting, Onboarding, or HR Services & Time Tracking.',
+	description = 'Area of Workday the object belongs to.',
 }: PropParams<R>) {
 	return Property.StaticDropdown({
 		displayName,
@@ -28,7 +29,7 @@ function module<R extends boolean>({
 function source<R extends boolean>({
 	required,
 	displayName = 'Source',
-	description = 'Workday Web Services (SOAP) reaches every object in the list and needs ISU credentials on the connection. REST covers fewer objects.',
+	description = 'Which Workday API to use. Empty: REST.',
 }: PropParams<R>) {
 	return Property.StaticDropdown({
 		displayName,
@@ -86,7 +87,7 @@ function businessObject<R extends boolean>({
 function customObjectDefinition<R extends boolean>({
 	required,
 	displayName = 'Custom Object Definition',
-	description = 'The custom object definition; its value is the definition alias, e.g. `apTestInfo`.',
+	description = 'Its value is the definition alias, e.g. apTestInfo.',
 }: PropParams<R>) {
 	return Property.Dropdown({
 		auth: workdayAuth,
@@ -116,15 +117,20 @@ function customObjectDefinition<R extends boolean>({
 function reportId<R extends boolean>({
 	required,
 	displayName = 'Report',
-	description = "The custom report's RaaS URL (on the report: Actions → Web Service → View URLs, copy the JSON link) or `owner/report_name`, e.g. `lmcneil/PT_Workers`. The report must have Enable As Web Service ticked. Prompt values in a pasted URL are kept.",
+	description = "The report's JSON link, or owner/report_name.",
 }: PropParams<R>) {
-	return Property.ShortText({ displayName, description, required });
+	return Property.ShortText({
+		displayName,
+		description,
+		required,
+		placeholder: 'lmcneil/PT_Workers',
+	});
 }
 
 function reportParameters<R extends boolean>({
 	required,
-	displayName = 'Report Prompts (JSON)',
-	description = 'Prompt values keyed by the prompt XML alias, e.g. `{ "Start_Date": "2026-10-01", "Organizations!WID": "<WID>" }`. A list is sent as multiple values. These override prompts in a pasted URL.',
+	displayName = 'Report Prompts',
+	description = 'JSON keyed by prompt XML alias. Overrides prompts in a pasted link.',
 }: PropParams<R>) {
 	return Property.Json({ displayName, description, required });
 }
@@ -132,37 +138,120 @@ function reportParameters<R extends boolean>({
 function wqlQuery<R extends boolean>({
 	required,
 	displayName = 'WQL Query',
-	description = 'Workday Query Language query. Include a date/timestamp column for polling triggers.',
+	description = 'Workday Query Language, similar to SQL.',
 }: PropParams<R>) {
-	return Property.LongText({ displayName, description, required });
+	return Property.LongText({
+		displayName,
+		description,
+		required,
+		placeholder: 'SELECT workdayID, fullName FROM allWorkers',
+	});
 }
 
 function dateField<R extends boolean>({
 	required,
 	displayName = 'Date Field Name',
-	description = 'Field used to detect new/updated records (e.g. `lastFunctionallyUpdated`).',
-}: PropParams<R>) {
+	description = 'Date column used to spot new rows.',
+	defaultValue = 'lastFunctionallyUpdated',
+}: PropParams<R> & { defaultValue?: string }) {
 	return Property.ShortText({
 		displayName,
 		description,
 		required,
-		defaultValue: 'lastFunctionallyUpdated',
+		defaultValue,
 	});
 }
 
 function requestBody<R extends boolean>({
 	required,
-	displayName = 'Request Body (JSON)',
-	description = 'JSON payload for create or update operations.',
+	displayName = 'Request Body',
+	description = 'Field names and values, as JSON.',
 }: PropParams<R>) {
 	return Property.Json({ displayName, description, required });
+}
+
+function connectionNotice({
+	connection,
+	withIds = false,
+	extra,
+}: {
+	connection: 'isu' | 'oauth';
+	withIds?: boolean;
+	extra?: string;
+}) {
+	return infoNotice({
+		paragraphs: [extra, withIds ? WORKDAY_ID_HELP : undefined, CONNECTION_HELP[connection]],
+	});
+}
+
+function sourceNotice({ extra }: { extra?: string }) {
+	return infoNotice({
+		paragraphs: [
+			extra,
+			'**SOAP** covers more objects and needs Integration System User (ISU) credentials on the connection. **REST** needs the OAuth 2.0 connection and a module.',
+		],
+	});
+}
+
+function reportNotice({ extra }: { extra?: string }) {
+	return infoNotice({
+		paragraphs: [
+			extra,
+			'In Workday, open the report, choose **Actions** → **Web Service** → **View URLs** and copy the JSON link. **Enable As Web Service** must be ticked on the report.',
+			'Prompts look like `{ "Start_Date": "2026-10-01" }`. Use a list to send several values.',
+		],
+	});
+}
+
+function approvalWarning({ effect }: { effect: string }) {
+	return Property.MarkDown({
+		value: `${effect} Workday completes the approval steps automatically.`,
+		variant: MarkdownVariant.WARNING,
+	});
+}
+
+function workdayId<R extends boolean>({
+	required,
+	displayName,
+	description,
+	width,
+}: PropParams<R> & { displayName: string; width?: 'half' }) {
+	return Property.ShortText({
+		displayName,
+		description,
+		required,
+		width,
+		placeholder: '3aa5550b7fe348b98d7b5741afc65534',
+	});
+}
+
+function dateText<R extends boolean>({
+	required,
+	displayName,
+	description = 'Format: YYYY-MM-DD.',
+	width,
+}: PropParams<R> & { displayName: string; width?: 'half' }) {
+	return Property.ShortText({
+		displayName,
+		description,
+		required,
+		width,
+		placeholder: '2026-11-03',
+	});
+}
+
+function infoNotice({ paragraphs }: { paragraphs: (string | undefined)[] }) {
+	return Property.MarkDown({
+		value: paragraphs.filter(Boolean).join('\n\n'),
+		variant: MarkdownVariant.INFO,
+	});
 }
 
 function businessObjectType({ module }: { module: string }) {
 	const moduleObjects = workdayUtils.businessObjectsForModule({ module });
 	return Property.StaticDropdown({
 		displayName: 'Business Object',
-		description: 'Workday business object to work with.',
+		description: 'The kind of record to work with.',
 		required: true,
 		options: {
 			disabled: false,
@@ -171,7 +260,7 @@ function businessObjectType({ module }: { module: string }) {
 					label: item.label,
 					value: item.value,
 				})),
-				{ label: 'Custom object (path below)', value: '__custom__' },
+				{ label: 'Custom object', value: '__custom__' },
 			],
 		},
 	});
@@ -181,8 +270,8 @@ function soapBusinessObjectType({ changeTrackingOnly }: { changeTrackingOnly: bo
 	return Property.StaticDropdown({
 		displayName: 'Business Object',
 		description: changeTrackingOnly
-			? 'Workday business object to watch. Only objects whose changes Workday tracks are listed.'
-			: 'Workday business object to work with.',
+			? 'Only objects whose changes Workday tracks are listed.'
+			: 'The kind of record to work with.',
 		required: true,
 		options: {
 			disabled: false,
@@ -196,16 +285,16 @@ function soapBusinessObjectType({ changeTrackingOnly }: { changeTrackingOnly: bo
 function customBusinessObjectPath() {
 	return Property.ShortText({
 		displayName: 'Custom Business Object Path',
-		description:
-			'REST path segment when using a custom object, e.g. `/jobPostings` with the Recruiting (v4) service.',
+		description: 'Required for Custom object. REST path, starting with /.',
 		required: false,
+		placeholder: '/jobPostings',
 	});
 }
 
 function customService() {
 	return Property.StaticDropdown({
 		displayName: 'Custom API Service',
-		description: 'API service prefix for custom business object paths.',
+		description: 'Only for Custom object. Empty: Common (v1).',
 		required: false,
 		options: {
 			disabled: false,
@@ -236,6 +325,12 @@ export const workdayProps = {
 	wqlQuery,
 	dateField,
 	requestBody,
+	connectionNotice,
+	sourceNotice,
+	reportNotice,
+	approvalWarning,
+	workdayId,
+	dateText,
 };
 
 const MODULE_OPTIONS = [
@@ -243,6 +338,14 @@ const MODULE_OPTIONS = [
 	{ label: 'Onboarding', value: 'onboarding' },
 	{ label: 'HR Services & Time Tracking', value: 'hr_services_time_tracking' },
 ];
+
+const WORKDAY_ID_HELP =
+	'Unless a field says otherwise, IDs here are Workday IDs (WIDs). To find one, open the record in Workday and choose **Related Actions** → **Integration IDs** → **View IDs**.';
+
+const CONNECTION_HELP = {
+	isu: 'Needs Integration System User (ISU) credentials on the connection.',
+	oauth: 'Needs the OAuth 2.0 connection.',
+};
 
 export type PropParams<R extends boolean> = {
 	required: R;

@@ -14,6 +14,9 @@ import { workdayProps } from '../common/props';
 import { workdayUtils } from '../common/utils';
 
 const props = {
+	reportNotice: workdayProps.reportNotice({
+		extra: 'Every check sends all rows of the report, not only new ones.',
+	}),
 	reportId: workdayProps.reportId({ required: true }),
 	reportParameters: workdayProps.reportParameters({ required: false }),
 };
@@ -62,6 +65,15 @@ export const scheduledReportFetchBatchTrigger = createTrigger({
 		description:
 			'Fires on every poll with the full row set of a Workday custom report enabled as a web service (RaaS), identified by its RaaS URL or `owner/report_name` and optionally given prompt values keyed by prompt XML alias. The whole report is re-fetched each cycle rather than only changed rows, so treat it as a scheduled extract, not a change feed. Use Scheduled Report Fetch using WQL (Batch) instead when the data comes from a WQL query.',
 	},
+	propertyGroups: [
+		{
+			key: 'report',
+			display: 'section',
+			label: 'Report',
+			icon: 'file',
+			props: ['reportNotice', 'reportId', 'reportParameters'],
+		},
+	],
 	props,
 	sampleData: {
 		total_count: 1,

@@ -2,6 +2,7 @@ import { Property, createAction } from '@activepieces/pieces-framework';
 
 import { workdayAuth } from '../auth';
 import { workdayApi } from '../common/api';
+import { workdayProps } from '../common/props';
 
 export const approveTaskAction = createAction({
 	auth: workdayAuth,
@@ -15,15 +16,25 @@ export const approveTaskAction = createAction({
 			'Approves a pending Workday business-process inbox task, identified by its task WID, optionally attaching an approval comment. Use to advance an awaiting-approval step (e.g. a time-off or hiring request) once a decision is made. Not idempotent: it submits an approval event each call and the task can only be approved once.',
 		idempotent: false,
 	},
+	propertyGroups: [
+		{
+			key: 'approval',
+			display: 'section',
+			label: 'Approval',
+			icon: 'inbox',
+			props: ['connectionNotice', 'taskId', 'comment'],
+		},
+	],
 	props: {
-		taskId: Property.ShortText({
+		connectionNotice: workdayProps.connectionNotice({ connection: 'isu' }),
+		taskId: workdayProps.workdayId({
 			displayName: 'Task ID',
-			description: 'The ID of the inbox task to approve.',
+			description: 'Workday ID of the task, e.g. from the New Inbox Task trigger.',
 			required: true,
 		}),
 		comment: Property.LongText({
 			displayName: 'Comment',
-			description: 'Optional comment for the approval.',
+			description: 'Saved with the approval in Workday.',
 			required: false,
 		}),
 	},

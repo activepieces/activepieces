@@ -1,7 +1,8 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { createAction } from '@activepieces/pieces-framework';
 
 import { workdayAuth } from '../auth';
 import { workdayApi } from '../common/api';
+import { workdayProps } from '../common/props';
 
 export const findSupplierAction = createAction({
 	auth: workdayAuth,
@@ -16,11 +17,8 @@ export const findSupplierAction = createAction({
 		idempotent: true,
 	},
 	props: {
-		supplierId: Property.ShortText({
-			displayName: 'Supplier ID',
-			description: 'The ID of the supplier to find.',
-			required: true,
-		}),
+		connectionNotice: workdayProps.connectionNotice({ connection: 'oauth', withIds: true }),
+		supplierId: workdayProps.workdayId({ required: true, displayName: 'Supplier ID' }),
 	},
 	async run({ auth, propsValue }) {
 		return await workdayApi.findSupplier({ auth, supplierId: propsValue.supplierId });
