@@ -86,7 +86,7 @@
   "Spellings or earlier text in English to guide the translation.": "翻訳の手がかりとなる英語の表記や直前のテキスト。",
   "Groq model ID, e.g. \"openai/gpt-oss-20b\". Use List Models to find the IDs on this account.": "Groq model ID, e.g. \"openai/gpt-oss-20b\". Use List Models to find the IDs on this account。",
   "The conversation as a JSON array of messages, oldest first, e.g. [{\"role\": \"system\", \"content\": \"Be brief.\"}, {\"role\": \"user\", \"content\": \"Hello\"}]. Roles: system, user, assistant, tool.": "会話をメッセージの JSON 配列として、古い順に指定します。例: [{\"role\": \"system\", \"content\": \"簡潔にしてください。\"}, {\"role\": \"user\", \"content\": \"こんにちは\"}]。ロール: system, user, assistant, tool。",
-  "Includes reasoning. When empty, Groq's own low limit cuts long replies.": "推論を含みます。長い応答用に設定してください。Groq のデフォルトは低めです。",
+  "Includes reasoning. When empty, Groq's own low limit cuts long replies.": "推論を含みます。空の場合、Groq の独自の低い制限によって長い返信が切り詰められます。",
   "Sampling temperature from 0 to 2. Lower is more focused. Defaults to 1.": "0 から 2 のサンプリング温度。低いほどフォーカスされます。既定値は 1 です。",
   "Nucleus sampling from 0 to 1. Set this or Temperature, not both. Defaults to 1.": "0 から 1 のヌクレアスサンプリング。Temperature とどちらか一方だけを設定してください。既定値は 1 です。",
   "Up to 4 strings that end generation. The reply does not include them.": "生成を終了する最大 4 つの文字列。返信には含まれません。",
