@@ -10,7 +10,7 @@ export const createLead = createAction({
 	name: 'create_lead',
 	classification: 'WRITE',
 	displayName: 'Create Lead',
-	description: 'Creates a new lead.',
+	description: 'Creates a lead in Close, with its contacts if you add them.',
 	audience: 'human',
 	aiMetadata: {
 		description: 'Creates a new lead (company/account) in Close CRM, optionally with an inline list of contacts, custom fields, and an initial status. Use to add a prospect or account to the CRM. Each call creates a separate lead, so it is not idempotent; repeated calls produce duplicates. Lead name is required.',
@@ -20,79 +20,119 @@ export const createLead = createAction({
 	props: {
 		name: Property.ShortText({
 			displayName: 'Lead Name',
-			description: 'The name of the lead/company.',
+			description: 'The company or person this lead is for.',
 			required: true,
+			placeholder: 'Acme Inc.',
+			width: 'half',
 		}),
 		url: Property.ShortText({
-			displayName: 'URL',
-			required: false,	
+			displayName: 'Website',
+			required: false,
+			placeholder: 'https://acme.com',
 		}),
 		description: Property.LongText({
 			displayName: 'Description',
 			required: false,
+			placeholder: 'What this company does, how you found them…',
 		}),
 		contacts: Property.Array({
 			displayName: 'Contacts',
-			description: 'Array of contact details for this lead',
+			description: 'Each contact is created on this lead.',
 			required: false,
 			properties: {
 				name: Property.ShortText({
-					displayName: 'Contact Name',
+					displayName: 'Name',
 					required: true,
+					placeholder: 'Jane Doe',
 				}),
 				title: Property.ShortText({
-					displayName: 'Contact Title',
+					displayName: 'Job Title',
 					required: false,
+					placeholder: 'Head of Sales',
 				}),
 				officePhone: Property.ShortText({
-					displayName: 'Contact Office Phone',
+					displayName: 'Office Phone',
 					required: false,
+					placeholder: '+1 555 010 0100',
 				}),
 				mobilePhone: Property.ShortText({
-					displayName: 'Contact Mobile Phone',
+					displayName: 'Mobile Phone',
 					required: false,
+					placeholder: '+1 555 010 0100',
 				}),
 				homePhone: Property.ShortText({
-					displayName: 'Contact Home Phone',
+					displayName: 'Home Phone',
 					required: false,
+					placeholder: '+1 555 010 0100',
 				}),
 				directPhone: Property.ShortText({
-					displayName: 'Contact Direct Phone',
+					displayName: 'Direct Phone',
 					required: false,
+					placeholder: '+1 555 010 0100',
 				}),
 				faxPhone: Property.ShortText({
-					displayName: 'Contact Fax Phone',
+					displayName: 'Fax Phone',
 					required: false,
+					placeholder: '+1 555 010 0100',
 				}),
 				otherPhone: Property.ShortText({
-					displayName: 'Contact Other Phone',
+					displayName: 'Other Phone',
 					required: false,
+					placeholder: '+1 555 010 0100',
 				}),
 				officeEmail: Property.ShortText({
-					displayName: 'Contact Office Email',
+					displayName: 'Office Email',
 					required: false,
+					placeholder: 'jane@acme.com',
 				}),
 				homeEmail: Property.ShortText({
-					displayName: 'Contact Home Email',
+					displayName: 'Home Email',
 					required: false,
+					placeholder: 'jane@acme.com',
 				}),
 				directEmail: Property.ShortText({
-					displayName: 'Contact Direct Email',
+					displayName: 'Direct Email',
 					required: false,
+					placeholder: 'jane@acme.com',
 				}),
 				otherEmail: Property.ShortText({
-					displayName: 'Contact Other Email',
+					displayName: 'Other Email',
 					required: false,
+					placeholder: 'jane@acme.com',
 				}),
 				url: Property.ShortText({
-					displayName: 'Contact URL',
+					displayName: 'Website',
 					required: false,
+					placeholder: 'https://acme.com',
 				}),
 			},
 		}),
-		statusId: statusId('lead', false),
+		statusId: statusId({ objectType: 'lead', description: 'Empty: your first lead status.', width: 'half' }),
 		customFields: customFields('lead'),
 	},
+	propertyGroups: [
+		{
+			key: 'lead',
+			display: 'section',
+			label: 'Lead',
+			icon: 'tag',
+			props: ['name', 'statusId', 'url', 'description'],
+		},
+		{
+			key: 'people',
+			display: 'section',
+			label: 'People',
+			icon: 'users',
+			props: ['contacts'],
+		},
+		{
+			key: 'more',
+			display: 'section',
+			label: 'More details',
+			icon: 'sliders',
+			props: ['customFields'],
+		},
+	],
 	async run(context) {
 		const { name, url, description, statusId } = context.propsValue;
 		const contacts = (context.propsValue.contacts as ContactInfo[]) ?? [];

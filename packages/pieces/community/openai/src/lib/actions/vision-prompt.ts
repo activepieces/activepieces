@@ -5,6 +5,7 @@ import {
 import OpenAI from 'openai';
 import mime from 'mime-types';
 import { openaiAuth } from '../auth';
+import { functionToolParams } from '../common/common';
 import * as z from 'zod/mini'
 import { propsValidation } from '@activepieces/pieces-common';
 
@@ -15,7 +16,7 @@ export const visionPrompt = createAction({
   classification: 'READ',
   displayName: 'Vision Prompt',
   description: 'Ask a question about an image and get a text reply.',
-  aiMetadata: { description: 'Answers a question about an image by sending the uploaded picture inline with the prompt to gpt-4o, covering captioning, reading text off an image, and visual question answering. It is the only action here that accepts image input, so pick it over ask_chatgpt whenever a picture is part of the question, and generate_image or edit_image when the goal is producing an image instead. The model is fixed at gpt-4o and the image is embedded as base64 in the request, so keep it small; a detail setting trades cost against fidelity. Not idempotent: each call produces a fresh completion.', idempotent: false },
+  aiMetadata: { description: 'Answers a question about an image by sending the uploaded picture inline with the prompt to gpt-6-luna, covering captioning, reading text off an image, and visual question answering. It is the only action here that accepts image input, so pick it over ask_chatgpt whenever a picture is part of the question, and generate_image or edit_image when the goal is producing an image instead. The model is fixed at gpt-6-luna and the image is embedded as base64 in the request, so keep it small; a detail setting trades cost against fidelity. Not idempotent: each call produces a fresh completion.', idempotent: false },
   propertyGroups: [
     { key: 'message', display: 'section', label: 'Message', icon: 'text', props: ['image', 'prompt'] },
     { key: 'settings', display: 'section', label: 'Settings', icon: 'sliders', props: ['maxTokens'] },
@@ -114,8 +115,7 @@ export const visionPrompt = createAction({
     const openai = new OpenAI({
       apiKey: auth.secret_text,
     });
-    const { temperature, maxTokens, topP, frequencyPenalty, presencePenalty } =
-      propsValue;
+    const { maxTokens } = propsValue;
 
     const rolesArray = propsValue.roles ? (propsValue.roles as any) : [];
     const roles = rolesArray.map((item: any) => {
@@ -137,7 +137,7 @@ export const visionPrompt = createAction({
       mime.lookup(imageExtension ?? '') || `image/${imageExtension}`;
 
     const completion = await openai.chat.completions.create({
-      model: 'gpt-4o',
+      model: 'gpt-6-luna',
       messages: [
         ...roles,
         {
@@ -157,11 +157,8 @@ export const visionPrompt = createAction({
           ],
         },
       ],
-      temperature: temperature,
-      max_tokens: maxTokens,
-      top_p: topP,
-      frequency_penalty: frequencyPenalty,
-      presence_penalty: presencePenalty,
+      ...functionToolParams('gpt-6-luna'),
+      max_completion_tokens: maxTokens,
     });
 
     return completion.choices[0].message.content;

@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { amazonSqsAuth } from '../auth';
 import { createSqsClient, loadSqs, resolveQueueUrl } from '../common/client';
-import { manualQueueUrlProp, queueUrlDropdown } from '../common/props';
+import { manualQueueUrlProp, queueSection, queueUrlDropdown } from '../common/props';
 import { mapBatchResult, readReceiptHandleEntries } from '../common/queue-settings';
 import { batchResultOutputSchema } from '../output-schemas';
 
@@ -18,6 +18,10 @@ export const deleteMessageBatch = createAction({
     idempotent: true,
   },
   outputSchema: batchResultOutputSchema,
+  propertyGroups: [
+    queueSection,
+    { key: 'messages', display: 'section', label: 'Messages', icon: 'trash', props: ['entries'] },
+  ],
   props: {
     queueUrl: queueUrlDropdown,
     manualQueueUrl: manualQueueUrlProp,
@@ -28,7 +32,7 @@ export const deleteMessageBatch = createAction({
       properties: {
         receiptHandle: Property.LongText({
           displayName: 'Receipt Handle',
-          description: 'From Receive Messages or the New Message trigger.',
+          description: 'From Receive Messages or the New Message in Queue trigger.',
           required: true,
         }),
       },

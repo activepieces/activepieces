@@ -17,12 +17,29 @@ export const getReportAction = createAction({
 			'Runs a Workday custom report that is enabled as a web service (RaaS), addressed by its RaaS URL or `owner/report_name`, and returns its rows as JSON or the raw CSV, optionally passing prompt values keyed by prompt XML alias. Use when the data is already shaped by a report definition in the tenant; prefer Find Records (WQL) or Get Report using WQL (Batch) when the query can be expressed in WQL instead. Read-only and idempotent.',
 		idempotent: true,
 	},
+	propertyGroups: [
+		{
+			key: 'report',
+			display: 'section',
+			label: 'Report',
+			icon: 'file',
+			props: ['reportNotice', 'reportId', 'reportParameters'],
+		},
+		{
+			key: 'output',
+			display: 'section',
+			label: 'Output',
+			icon: 'text',
+			props: ['format'],
+		},
+	],
 	props: {
+		reportNotice: workdayProps.reportNotice({}),
 		reportId: workdayProps.reportId({ required: true }),
 		reportParameters: workdayProps.reportParameters({ required: false }),
 		format: Property.StaticDropdown({
 			displayName: 'Format',
-			description: 'JSON returns the rows; CSV returns the report as CSV text.',
+			description: 'JSON returns rows. CSV returns the report as text.',
 			required: false,
 			defaultValue: 'json',
 			options: {

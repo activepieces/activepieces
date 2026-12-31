@@ -15,7 +15,7 @@ export const deleteApiTokenAction = createAction({
     token: Property.ShortText({
       displayName: 'Token',
       required: true,
-      description: 'The token to delete',
+      description: 'The full token, or its "id" from List API Tokens.',
     }),
   },
   async run({ auth, propsValue }) {

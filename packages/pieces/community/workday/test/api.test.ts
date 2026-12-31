@@ -41,6 +41,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
 });
 
 describe('workdayClient.request', () => {
@@ -132,6 +133,51 @@ describe('workdayApi.runWqlAll', () => {
 		});
 		expect(rows).toHaveLength(1025);
 		expect(sendRequest.mock.calls).toHaveLength(2);
+	});
+});
+
+describe('workdayApi.runWqlAll with a server that caps the page size', () => {
+	it('reads every row by advancing by the rows returned', async () => {
+		sendRequest.mockImplementation(async (request: HttpRequest) => {
+			const offset = Number(request.queryParams?.['offset'] ?? 0);
+			const data = Array.from({ length: Math.min(100, 250 - offset) }, (_, i) => ({
+				id: offset + i,
+			}));
+			return resp({ data, total: 250 });
+		});
+
+		const rows = await workdayApi.runWqlAll({ auth: AUTH, query: 'SELECT id FROM workers' });
+
+		expect(rows).toHaveLength(250);
+		const requests = vi.mocked(httpClient.sendRequest).mock.calls.map(([request]) => request);
+		expect(requests.map((request) => request.queryParams)).toEqual([
+			{ limit: '1000', offset: '0' },
+			{ limit: '1000', offset: '100' },
+			{ limit: '1000', offset: '200' },
+		]);
+		expect(requests.map((request) => request.method)).toEqual(['POST', 'POST', 'POST']);
+	});
+
+	it('stops on an empty page even when total says there is more', async () => {
+		sendRequest.mockResolvedValue(resp({ data: [], total: 10 }));
+
+		const rows = await workdayApi.runWqlAll({ auth: AUTH, query: 'SELECT id FROM workers' });
+
+		expect(rows).toEqual([]);
+		expect(sendRequest).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('workdayApi.listInboxTasks', () => {
+	it('asks for every waiting task', async () => {
+		sendRequest.mockResolvedValue(resp({ total: 0, data: [] }));
+
+		await workdayApi.listInboxTasks({ auth: AUTH });
+
+		const req = vi.mocked(httpClient.sendRequest).mock.calls[0][0];
+		expect(req.body).toEqual({
+			query: 'SELECT businessProcess FROM businessProcessTransactionsAwaitingMyAction',
+		});
 	});
 });
 
@@ -266,6 +312,18 @@ describe('workdayApi.findSupplierPayments', () => {
 		);
 	});
 
+	it('joins every WQL page of payments', async () => {
+		const fullPage = Array.from({ length: 1000 }, (_, i) => ({ id: i }));
+		const lastPage = [{ id: 1000 }, { id: 1001 }];
+		sendRequest
+			.mockResolvedValueOnce(resp({ data: [{ company: { id: 'a'.repeat(32) } }] }))
+			.mockResolvedValueOnce(resp({ total: 1002, data: fullPage }))
+			.mockResolvedValueOnce(resp({ total: 1002, data: lastPage }));
+		const page = await workdayApi.findSupplierPayments({ auth: AUTH });
+		expect(page).toEqual({ total: 1002, data: [...fullPage, ...lastPage] });
+		expect(sendRequest).toHaveBeenCalledTimes(3);
+	});
+
 	it('returns an empty page without querying payments when no company is visible', async () => {
 		sendRequest.mockResolvedValueOnce(resp({ data: [] }));
 		const page = await workdayApi.findSupplierPayments({ auth: AUTH });
@@ -314,6 +372,24 @@ describe('Integration System User connection', () => {
 		);
 		expect(String(req.body)).toContain('<wsse:Username>isu_ap@mytenant</wsse:Username>');
 		expect(String(req.body)).toContain('>p&lt;&amp;&gt;&quot;&apos;w</wsse:Password>');
+	});
+
+	it('keeps the ISU password out of the error of a failed SOAP call', async () => {
+		vi.spyOn(console, 'error').mockImplementation(() => undefined);
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async () => new Response('server error', { status: 500 })),
+		);
+		const failure = await workdayApi
+			.getServerTimestamp({
+				auth: { ...ISU_AUTH, props: { ...ISU_AUTH.props, password: 'isu-secret-value' } },
+			})
+			.then(
+				() => '',
+				(error: unknown) => String(error),
+			);
+		expect(failure).toContain('[redacted]');
+		expect(failure).not.toContain('isu-secret-value');
 	});
 
 	it('uses the configured WWS version and rejects a malformed one', async () => {
@@ -407,6 +483,45 @@ describe('SOAP request bodies', () => {
 				endDate: '2026-11-03',
 			}),
 		).rejects.toThrow('End Date must be on or after Start Date.');
+	});
+
+	it('sends the pre-hire phone before the email, in schema order', async () => {
+		sendRequest.mockResolvedValue(resp(SOAP_OK));
+		await workdayApi.createPreHire({
+			auth: ISU_AUTH,
+			firstName: 'Pat',
+			lastName: 'Doe',
+			email: 'pat@example.com',
+			phone: '5550100',
+			country: 'USA',
+		});
+		const body = String(vi.mocked(httpClient.sendRequest).mock.calls[0][0].body);
+		expect(body.indexOf('<bsvc:Phone_Data>')).toBeGreaterThan(body.indexOf('<bsvc:Contact_Data>'));
+		expect(body.indexOf('<bsvc:Phone_Data>')).toBeLessThan(
+			body.indexOf('<bsvc:Email_Address_Data>'),
+		);
+	});
+
+	it('sends the time entry code between the worker and the date', async () => {
+		sendRequest.mockResolvedValue(resp(SOAP_OK));
+		await workdayApi.createWorkerTimeBlock({
+			auth: ISU_AUTH,
+			workerId: 'w',
+			date: '2026-10-13',
+			hours: 1,
+			timeTypeId: 't',
+			comment: 'c',
+		});
+		const body = String(vi.mocked(httpClient.sendRequest).mock.calls[0][0].body);
+		const positions = [
+			'<bsvc:Worker_Reference>',
+			'<bsvc:Time_Entry_Code_Reference>',
+			'<bsvc:Date>',
+			'<bsvc:Quantity>',
+			'<bsvc:Comment>',
+		].map((element) => body.indexOf(element));
+		expect(positions).not.toContain(-1);
+		expect(positions).toEqual([...positions].sort((a, b) => a - b));
 	});
 
 	it('reports time blocks synchronously so Workday validates them in the call', async () => {

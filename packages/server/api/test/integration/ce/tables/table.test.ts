@@ -2,6 +2,7 @@ import { apId, isNil } from '@activepieces/core-utils'
 import { FieldType, Table, TableWebhookEventType } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
+import { accessTokenManager } from '../../../../src/app/authentication/lib/access-token-manager'
 import { databaseConnection } from '../../../../src/app/database/database-connection'
 import { db } from '../../../helpers/db'
 import { describeWithAuth } from '../../../helpers/describe-with-auth'
@@ -610,6 +611,56 @@ describe('Table API', () => {
 
             expect(response?.statusCode).toBe(StatusCodes.FORBIDDEN)
             expect(await db.findOneBy('table_webhook', { id: webhookId })).not.toBeNull()
+        })
+
+        it('should not create a webhook for a flow from another project', async () => {
+            const ctx = await setup()
+            const table = await createAndSaveTable(ctx)
+            const otherCtx = await createTestContext(app!)
+            const otherProjectFlow = createMockFlow({ projectId: otherCtx.project.id })
+            await db.save('flow', otherProjectFlow)
+
+            const response = await ctx.post(`/v1/tables/${table.id}/webhooks`, {
+                events: [TableWebhookEventType.RECORD_CREATED],
+                webhookUrl: `http://localhost:4200/api/v1/webhooks/${otherProjectFlow.id}`,
+                flowId: otherProjectFlow.id,
+            })
+
+            expect(response?.statusCode).toBe(StatusCodes.NOT_FOUND)
+            expect(await db.findOneBy('table_webhook', { flowId: otherProjectFlow.id })).toBeNull()
+        })
+
+        it('should create a webhook for a flow in the table\'s project', async () => {
+            const ctx = await setup()
+            const table = await createAndSaveTable(ctx)
+            const flow = createMockFlow({ projectId: ctx.project.id })
+            await db.save('flow', flow)
+
+            const webhookId = await createWebhook({ ctx, tableId: table.id, flowId: flow.id })
+
+            expect(await db.findOneBy('table_webhook', { id: webhookId })).toMatchObject({ flowId: flow.id, tableId: table.id })
+        })
+
+        it('should create a webhook for a flow in the table\'s project with the engine token of that project', async () => {
+            const ctx = await setup()
+            const table = await createAndSaveTable(ctx)
+            const flow = createMockFlow({ projectId: ctx.project.id })
+            await db.save('flow', flow)
+            const engineToken = await accessTokenManager(app!.log).generateEngineToken({ jobId: apId(), projectId: ctx.project.id, platformId: ctx.platform.id })
+
+            const response = await app!.inject({
+                method: 'POST',
+                url: `/api/v1/tables/${table.id}/webhooks`,
+                headers: { authorization: `Bearer ${engineToken}` },
+                body: {
+                    events: [TableWebhookEventType.RECORD_CREATED],
+                    webhookUrl: `http://localhost:4200/api/v1/webhooks/${flow.id}`,
+                    flowId: flow.id,
+                },
+            })
+
+            expect(response.statusCode).toBe(StatusCodes.OK)
+            expect(await db.findOneBy('table_webhook', { id: response.json().id })).toMatchObject({ flowId: flow.id, tableId: table.id })
         })
 
         it('should remove a flow\'s webhooks when the flow is deleted', async () => {

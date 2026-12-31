@@ -1,6 +1,7 @@
 import { createAction } from '@activepieces/pieces-framework';
 import { zooAuth } from '../../auth'
 import { httpClient, HttpMethod } from '@activepieces/pieces-common';
+import { zooSubscription } from '../../common/zoo-subscription';
 
 export const getOrgSubscriptionAction = createAction({
   name: 'get_org_subscription',
@@ -20,6 +21,6 @@ export const getOrgSubscriptionAction = createAction({
         Authorization: `Bearer ${auth.secret_text}`,
       },
     });
-    return response.body;
+    return zooSubscription.withoutSecret(response.body);
   },
 });

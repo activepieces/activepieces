@@ -3,6 +3,7 @@ import {
   tableDropdown,
   createServiceNowClient,
   servicenowAuth,
+  ENCODED_QUERY_COPY,
 } from '../common/props';
 
 export const countRecordsAction = createAction({
@@ -23,10 +24,20 @@ export const countRecordsAction = createAction({
     query: Property.LongText({
       displayName: 'Query',
       description:
-        'Optional encoded query to filter records (e.g., active=true^state=1)',
+        'Copy it from a list filter in ServiceNow. Empty counts all records.',
+      placeholder: ENCODED_QUERY_COPY.placeholder,
       required: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'search',
+      display: 'section',
+      label: 'Search',
+      icon: 'filter',
+      props: ['table', 'query'],
+    },
+  ],
   async run(context) {
     const { table, query } = context.propsValue;
     const client = createServiceNowClient(context.auth);

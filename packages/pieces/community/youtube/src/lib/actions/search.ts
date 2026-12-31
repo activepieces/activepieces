@@ -3,6 +3,10 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import { youtubeAuth } from '../common/auth';
 import { searchOutputSchema } from '../output-schemas';
 
+function asFilter(value: string | undefined): string | undefined {
+  return value === 'any' ? undefined : value;
+}
+
 export const youtubeSearchAction = createAction({
   auth: youtubeAuth,
 
@@ -345,7 +349,6 @@ export const youtubeSearchAction = createAction({
   async run(context) {
     const {
       channelId,
-      channelType,
       eventType,
       forContentOwner,
       forDeveloper,
@@ -364,17 +367,21 @@ export const youtubeSearchAction = createAction({
       safeSearch,
       topicId,
       type,
-      videoCaption,
       videoCategoryId,
-      videoDefinition,
-      videoDimension,
-      videoDuration,
-      videoEmbeddable,
-      videoLicense,
-      videoPaidProductPlacement,
-      videoSyndicated,
-      videoType,
     } = context.propsValue;
+
+    const channelType = asFilter(context.propsValue.channelType);
+    const videoCaption = asFilter(context.propsValue.videoCaption);
+    const videoDefinition = asFilter(context.propsValue.videoDefinition);
+    const videoDimension = asFilter(context.propsValue.videoDimension);
+    const videoDuration = asFilter(context.propsValue.videoDuration);
+    const videoEmbeddable = asFilter(context.propsValue.videoEmbeddable);
+    const videoLicense = asFilter(context.propsValue.videoLicense);
+    const videoPaidProductPlacement = asFilter(
+      context.propsValue.videoPaidProductPlacement
+    );
+    const videoSyndicated = asFilter(context.propsValue.videoSyndicated);
+    const videoType = asFilter(context.propsValue.videoType);
 
     const chosenType =
       type === 'any' || !type ? 'video,channel,playlist' : type;

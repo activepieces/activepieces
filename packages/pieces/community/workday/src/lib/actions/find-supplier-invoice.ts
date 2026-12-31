@@ -2,6 +2,7 @@ import { Property, createAction } from '@activepieces/pieces-framework';
 
 import { workdayAuth } from '../auth';
 import { workdayApi } from '../common/api';
+import { workdayProps } from '../common/props';
 
 export const findSupplierInvoiceAction = createAction({
 	auth: workdayAuth,
@@ -16,10 +17,11 @@ export const findSupplierInvoiceAction = createAction({
 		idempotent: true,
 	},
 	props: {
+		connectionNotice: workdayProps.connectionNotice({ connection: 'isu', withIds: true }),
 		invoiceId: Property.ShortText({
 			displayName: 'Invoice ID',
-			description:
-				'The invoice Workday ID (WID) or Supplier Invoice ID, e.g. `SUPPLIER_INVOICE-11-894`. The invoice number (e.g. `SINV-10000885`) is not accepted.',
+			description: 'A WID or Supplier Invoice ID. Invoice numbers do not work.',
+			placeholder: 'SUPPLIER_INVOICE-11-894',
 			required: true,
 		}),
 	},

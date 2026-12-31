@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { amazonSqsAuth } from '../auth';
 import { createSqsClient, loadSqs, parseOptionalInt, resolveQueueUrl } from '../common/client';
-import { manualQueueUrlProp, queueUrlDropdown } from '../common/props';
+import { manualQueueUrlProp, queueSection, queueUrlDropdown } from '../common/props';
 import { changeVisibilityOutputSchema } from '../output-schemas';
 
 export const changeMessageVisibility = createAction({
@@ -10,7 +10,7 @@ export const changeMessageVisibility = createAction({
   displayName: 'Change Message Visibility',
   auth: amazonSqsAuth,
   description:
-    'Extends or shortens how long a received message stays hidden. Set 0 to make it visible again right away.',
+    'Changes how long a received message stays hidden.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -18,17 +18,21 @@ export const changeMessageVisibility = createAction({
     idempotent: false,
   },
   outputSchema: changeVisibilityOutputSchema,
+  propertyGroups: [
+    queueSection,
+    { key: 'message', display: 'section', label: 'Message', icon: 'text', props: ['receiptHandle', 'visibilityTimeout'] },
+  ],
   props: {
     queueUrl: queueUrlDropdown,
     manualQueueUrl: manualQueueUrlProp,
     receiptHandle: Property.LongText({
       displayName: 'Receipt Handle',
-      description: 'The receipt handle from Receive Messages or the New Message trigger.',
+      description: 'From Receive Messages or the New Message in Queue trigger.',
       required: true,
     }),
     visibilityTimeout: Property.Number({
-      displayName: 'Visibility Timeout (seconds)',
-      description: 'New timeout from now, 0-43200 seconds.',
+      displayName: 'Visibility Timeout',
+      description: 'Seconds from now until it shows again, 0-43200. 0 shows it now.',
       required: true,
     }),
   },

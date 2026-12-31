@@ -5,11 +5,11 @@ export const deftformAuth = PieceAuth.SecretText({
     displayName: 'API Key',
     description: `To get your Deftform API key:
 1. Log in to your Deftform workspace at https://deftform.com
-2. Go to **Settings > API** (https://deftform.com/settings/api)
-3. Click **Create API Key**
-4. Copy the key and paste it here
+2. Go to **Settings > API + MCP** (https://deftform.com/settings/api)
+3. Click **Create new token** and choose **Read & write access**. A read-only token cannot add responses or change forms.
+4. Copy the token right away (it is shown only once) and paste it here
 
-Need help? See https://deftform.com/docs/api`,
+Need help? See https://help.deftform.com/api/authentication`,
     required: true,
     validate: async ({ auth }) => {
         try {

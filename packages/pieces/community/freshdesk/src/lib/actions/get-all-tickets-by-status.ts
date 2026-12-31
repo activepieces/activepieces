@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { httpClient, HttpMethod } from '@activepieces/pieces-common';
 import { freshdeskAuth } from '../..';
 
@@ -7,14 +7,14 @@ export const getAllTicketsByStatus = createAction({
   name: 'get_all_tickets_by_status',
   classification: 'SEARCH',
   displayName: 'Get All Tickets By Status',
-  description: 'Get All Tickets by selected status from Freshdesk.',
+  description: 'Lists tickets that have any of the statuses you choose.',
   audience: 'both',
   aiMetadata: { description: 'Search Freshdesk tickets filtered to one or more selected workflow states (Open, Pending, Resolved, Closed), combining the chosen statuses with OR. Use when you want tickets matching specific statuses rather than the full unfiltered list from Get Tickets. At least one status must be selected. Read-only and idempotent.', idempotent: true },
 
   props: {
     status_filter: Property.StaticMultiSelectDropdown({
-      displayName: 'Choose Status(es)',
-      description: 'Select one or status values',
+      displayName: 'Statuses',
+      description: 'Select one or more statuses.',
       required: true,
       options: {
         options: [
@@ -36,6 +36,10 @@ export const getAllTicketsByStatus = createAction({
           }
         ]
       }
+    }),
+    info: Property.MarkDown({
+      value: 'Returns up to 30 tickets. Recent changes can take a few minutes to show up. Closed tickets with no activity for 120 days are archived and left out.',
+      variant: MarkdownVariant.INFO,
     }),
   },
 

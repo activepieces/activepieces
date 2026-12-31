@@ -39,12 +39,16 @@ describe('telegram get_file output', () => {
     expect(JSON.stringify(output)).not.toContain(BOT_TOKEN);
   });
 
-  test('returns the downloaded content without the token and without writing a file', async () => {
+  test('returns the downloaded content and a link to the stored file, without the token', async () => {
     const write = vi.fn(async () => 'stored-file-url');
     const context = createMockActionContext({ propsValue: { file_id: 'f1', download: true } });
     const output = await telegramGetFileAction.run({ ...context, auth, files: { ...context.files, write } });
-    expect(write).not.toHaveBeenCalled();
-    expect(output).toEqual({ file_info: fileInfo, file_content_base64: Buffer.from('data').toString('base64') });
+    expect(write).toHaveBeenCalledExactlyOnceWith({ fileName: 'file_7.pdf', data: Buffer.from('data') });
+    expect(output).toEqual({
+      file_info: fileInfo,
+      file: 'stored-file-url',
+      file_content_base64: Buffer.from('data').toString('base64'),
+    });
     expect(JSON.stringify(output)).not.toContain(BOT_TOKEN);
     expect(sendRequest.mock.calls[1][0].url).toContain(BOT_TOKEN);
   });

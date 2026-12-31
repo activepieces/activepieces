@@ -13,9 +13,9 @@ export const createApiTokenAction = createAction({
   // category: 'API Tokens',
   props: {
     name: Property.ShortText({
-      displayName: 'Token Name',
+      displayName: 'Name',
       required: true,
-      description: 'A name to identify this token',
+      description: 'Helps you recognize it later in Zoo.',
     }),
   },
   async run({ auth, propsValue }) {
@@ -25,8 +25,8 @@ export const createApiTokenAction = createAction({
       headers: {
         Authorization: `Bearer ${auth.secret_text}`,
       },
-      body: {
-        name: propsValue.name,
+      queryParams: {
+        label: propsValue.name,
       },
     });
     return response.body;

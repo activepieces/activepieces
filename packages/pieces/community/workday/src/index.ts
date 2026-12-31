@@ -1,4 +1,3 @@
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { PieceCategory } from '@activepieces/pieces-framework';
 import { createPiece } from '@activepieces/pieces-framework';
 
@@ -11,6 +10,7 @@ import { createSupplierCreditMemoAction } from './lib/actions/create-supplier-cr
 import { createTimeOffRequestAction } from './lib/actions/create-time-off-request';
 import { createUpdateCustomObjectAction } from './lib/actions/create-update-custom-object';
 import { createWorkerTimeBlockAction } from './lib/actions/create-worker-time-block';
+import { workdayCustomApiCall } from './lib/actions/custom-api-call';
 import { findPurchaseOrderAction } from './lib/actions/find-purchase-order';
 import { findRecordsWqlAction } from './lib/actions/find-records-wql';
 import { findSupplierAction } from './lib/actions/find-supplier';
@@ -27,7 +27,6 @@ import { updateBusinessObjectAction } from './lib/actions/update-business-object
 import { updateSupplierAction } from './lib/actions/update-supplier';
 import { updateSupplierInvoiceAction } from './lib/actions/update-supplier-invoice';
 import { workdayAuth } from './lib/auth';
-import { workdayClient } from './lib/common/client';
 import { businessProcessCompletedTrigger } from './lib/triggers/business-process-completed';
 import { employeeTerminatedTrigger } from './lib/triggers/employee-terminated';
 import { expenseReportSubmittedTrigger } from './lib/triggers/expense-report-submitted';
@@ -46,9 +45,9 @@ import { updatedSupplierTrigger } from './lib/triggers/updated-supplier';
 export const workday = createPiece({
 	displayName: 'Workday',
 	description: 'Cloud-based enterprise platform for human resources, finance, and planning.',
-	minimumSupportedRelease: '0.36.1',
+	minimumSupportedRelease: '0.88.2',
 	logoUrl: 'https://cdn.activepieces.com/pieces/workday.jpg',
-	authors: [],
+	authors: ['Talaljaber'],
 	categories: [PieceCategory.HUMAN_RESOURCES],
 	auth: workdayAuth,
 	actions: [
@@ -76,18 +75,7 @@ export const workday = createPiece({
 		getReportWqlBatchAction,
 		listCustomObjectDefinitionsBatchAction,
 		createUpdateCustomObjectAction,
-		createCustomApiCallAction({
-			baseUrl: (auth) => {
-				if (!auth) {
-					throw new Error('Connect Workday first.');
-				}
-				return workdayClient.baseUrl({ auth });
-			},
-			auth: workdayAuth,
-			authMapping: async (auth) => ({
-				Authorization: `Bearer ${workdayClient.bearerToken({ auth })}`,
-			}),
-		}),
+		workdayCustomApiCall,
 	],
 	triggers: [
 		businessProcessCompletedTrigger,

@@ -1,4 +1,6 @@
-import type { QueryParams } from '@activepieces/pieces-common';
+import dayjs from 'dayjs';
+
+import { HttpMethod, QueryParams } from '@activepieces/pieces-common';
 
 import type {
 	WorkdayBusinessObject,
@@ -130,13 +132,14 @@ function getRecordTimestamp({
 		'updatedDate',
 		'createdMoment',
 		'createdDate',
+		'creationDate',
 		'hireDate',
 		'date',
 	].filter((field): field is string => Boolean(field));
 
 	for (const field of candidates) {
 		const value = record[field];
-		if (typeof value === 'string' && value.length > 0) {
+		if (typeof value === 'string' && !Number.isNaN(dayjs(value).valueOf())) {
 			return value;
 		}
 	}
@@ -559,6 +562,7 @@ const BUSINESS_OBJECTS_BY_MODULE: Record<string, WorkdayBusinessObject[]> = {
 			path: '/workers',
 			service: 'staffing/v6',
 			wqlDataSource: 'allWorkers',
+			readOnly: true,
 		},
 	],
 	hr_services_time_tracking: [
@@ -568,6 +572,8 @@ const BUSINESS_OBJECTS_BY_MODULE: Record<string, WorkdayBusinessObject[]> = {
 			path: '/cases',
 			service: 'helpCase/v4',
 			wqlDataSource: 'cases',
+			updateMethod: HttpMethod.PATCH,
+			newestFirstQuery: { sort: 'creationDate', desc: 'true' },
 		},
 		{
 			label: 'Time Entry',
@@ -575,6 +581,7 @@ const BUSINESS_OBJECTS_BY_MODULE: Record<string, WorkdayBusinessObject[]> = {
 			path: '/workerTimeBlocks',
 			service: 'timeTracking/v7',
 			wqlDataSource: 'workerTimeBlocks',
+			readOnly: true,
 		},
 	],
 };

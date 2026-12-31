@@ -1,4 +1,8 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  MarkdownVariant,
+  Property,
+} from '@activepieces/pieces-framework';
 import { z } from 'zod';
 import { EmailSendResultSchema } from '../common/types';
 import { createServiceNowClient, servicenowAuth } from '../common/props';
@@ -23,36 +27,54 @@ export const sendEmailAction = createAction({
   props: {
     to: Property.Array({
       displayName: 'To',
-      description: 'One or more recipient email addresses',
+      description: 'One email address per row.',
       required: true,
+    }),
+    role_note: Property.MarkDown({
+      value: 'The connected user needs the `email_api_send` role.',
+      variant: MarkdownVariant.INFO,
     }),
     subject: Property.ShortText({
       displayName: 'Subject',
-      description: 'Email subject line',
       required: true,
     }),
     body: Property.LongText({
       displayName: 'Body',
-      description: 'Email body. HTML is supported by ServiceNow.',
+      description: 'HTML is rendered. Use <br> for a new line.',
       required: true,
     }),
     from: Property.ShortText({
       displayName: 'From',
       description:
-        'Optional sender address. Defaults to the instance email-from setting.',
+        "ServiceNow may ignore this and use the instance's own address.",
       required: false,
+      advanced: true,
     }),
     cc: Property.Array({
       displayName: 'CC',
-      description: 'Optional CC recipients',
       required: false,
     }),
     bcc: Property.Array({
       displayName: 'BCC',
-      description: 'Optional BCC recipients',
       required: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'recipients',
+      display: 'section',
+      label: 'Recipients',
+      icon: 'users',
+      props: ['to', 'cc', 'bcc'],
+    },
+    {
+      key: 'message',
+      display: 'section',
+      label: 'Message',
+      icon: 'send',
+      props: ['role_note', 'subject', 'body'],
+    },
+  ],
   async run(context) {
     const { to, subject, body, from, cc, bcc } = context.propsValue;
 

@@ -1,4 +1,8 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  MarkdownVariant,
+  Property,
+} from '@activepieces/pieces-framework';
 import { metabaseAuth } from '../..';
 import jwt from 'jsonwebtoken';
 import { chromium } from 'playwright';
@@ -8,8 +12,8 @@ export const getGraphQuestion = createAction({
   classification: 'READ',
   auth: metabaseAuth,
   requireAuth: true,
-  displayName: 'Get the graph of the question',
-  description: 'Get the graph of a Metabase question and save it as a png',
+  displayName: 'Get Question Graph',
+  description: "Render a question's chart and save it as a PNG file.",
   audience: 'both',
   aiMetadata: {
     description:
@@ -17,26 +21,65 @@ export const getGraphQuestion = createAction({
     idempotent: true,
   },
   props: {
+    graphInfo: Property.MarkDown({
+      value:
+        "Needs the connection's embedding key, and the question must be published for embedding.",
+      variant: MarkdownVariant.WARNING,
+    }),
     questionId: Property.ShortText({
-      displayName: 'Metabase question ID',
+      displayName: 'Question ID',
+      description: "The number after /question/ in the question's URL.",
+      placeholder: '42',
       required: true,
     }),
     parameters: Property.Object({
-      displayName: 'Parameters (slug name -> value)',
+      displayName: 'Filter Values',
+      description:
+        'Values keyed by filter slug. Each must be Editable or Locked in the embed.',
       required: false,
     }),
     graphName: Property.ShortText({
-      displayName: 'The name of the graph (without the extension)',
+      displayName: 'File Name',
+      description: 'Without .png. Empty: metabase_question_<id>.',
+      placeholder: 'sales-report',
       required: false,
+      width: 'half',
     }),
     waitTime: Property.Number({
-      displayName: 'Wait Time (seconds)',
-      description:
-        'How long to wait for the graph to render completely in seconds',
+      displayName: 'Wait Time',
+      description: 'Seconds to let the chart render.',
       required: true,
       defaultValue: 5,
+      display: 'stepper',
+      min: 1,
+      max: 60,
+      step: 1,
+      width: 'half',
     }),
   },
+  propertyGroups: [
+    {
+      key: 'question',
+      display: 'section',
+      label: 'Question',
+      icon: 'file',
+      props: ['graphInfo', 'questionId'],
+    },
+    {
+      key: 'filters',
+      display: 'section',
+      label: 'Filters',
+      icon: 'filter',
+      props: ['parameters'],
+    },
+    {
+      key: 'output',
+      display: 'section',
+      label: 'Output',
+      icon: 'sliders',
+      props: ['graphName', 'waitTime'],
+    },
+  ],
   async run({ auth, propsValue, files }) {
     if ('embeddingKey' in auth.props && !auth.props.embeddingKey)
       return 'An embedding key is needed.';
@@ -60,7 +103,7 @@ export const getGraphQuestion = createAction({
       : `metabase_question_${questionId}.png`;
 
     const iframeUrl =
-      auth.props.baseUrl +
+      auth.props.baseUrl.replace(/\/+$/, '') +
       '/embed/question/' +
       token +
       '#bordered=true&titled=true';
@@ -93,7 +136,6 @@ export const getGraphQuestion = createAction({
         );
       }
 
-      // we wait so the graph can load
       await page.waitForTimeout(propsValue.waitTime * 1000);
 
       const mainElement = await page.$('main');
@@ -111,7 +153,7 @@ export const getGraphQuestion = createAction({
             x: 0,
             y: 0,
             width: 1600,
-            height: 1120, // so it doesn't screenshot the metabase banner
+            height: 1120,
           },
         });
       }

@@ -1,4 +1,4 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { createAction } from '@activepieces/pieces-framework';
 
 import { workdayAuth } from '../auth';
 import { workdayApi } from '../common/api';
@@ -18,13 +18,22 @@ export const getCustomObjectsAction = createAction({
 			'Retrieves one record of a tenant-defined Workday custom object, addressed by the definition alias plus either the record ID or, for a single-instance object, the ID of the record it is attached to (e.g. the worker WID). Call List Custom Object Definitions (Batch) first to discover the alias, and use Get Business Object Details (Batch) for standard objects such as workers or job requisitions. Read-only and idempotent.',
 		idempotent: true,
 	},
+	propertyGroups: [
+		{
+			key: 'record',
+			display: 'section',
+			label: 'Record',
+			icon: 'file',
+			props: ['connectionNotice', 'definitionId', 'objectId'],
+		},
+	],
 	props: {
+		connectionNotice: workdayProps.connectionNotice({ connection: 'oauth', withIds: true }),
 		definitionId: workdayProps.customObjectDefinition({ required: true }),
-		objectId: Property.ShortText({
-			displayName: 'Record ID',
-			description:
-				'The custom object record ID, or for a single-instance object the ID of the record it is attached to (e.g. the worker WID).',
+		objectId: workdayProps.workdayId({
 			required: true,
+			displayName: 'Record ID',
+			description: 'The record, or the worker it belongs to if it holds one record.',
 		}),
 	},
 	async run({ auth, propsValue }) {

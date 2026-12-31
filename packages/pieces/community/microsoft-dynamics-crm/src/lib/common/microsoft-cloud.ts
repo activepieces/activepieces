@@ -5,14 +5,15 @@ const GOV_LOGIN_HOST = 'login.microsoftonline.us';
 
 export const microsoftCloudProperty = Property.StaticDropdown({
   displayName: 'Cloud Environment',
-  description: 'Select your Microsoft cloud environment.',
+  description: 'Most organizations use Commercial.',
+  display: 'cards',
   required: true,
   defaultValue: COMMERCIAL_LOGIN_HOST,
   options: {
     disabled: false,
     options: [
-      { label: 'Commercial (Global)', value: COMMERCIAL_LOGIN_HOST },
-      { label: 'US Government (GCC High)', value: GOV_LOGIN_HOST },
+      { label: 'Commercial', value: COMMERCIAL_LOGIN_HOST, description: 'Global cloud, including GCC' },
+      { label: 'US Government', value: GOV_LOGIN_HOST, description: 'GCC High and DoD' },
     ],
   },
 });

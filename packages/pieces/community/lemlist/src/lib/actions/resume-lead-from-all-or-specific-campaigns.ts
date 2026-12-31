@@ -8,8 +8,8 @@ export const resumeLeadFromAllOrSpecificCampaigns = createAction({
   auth: lemlistAuth,
   name: 'resumeLeadFromAllOrSpecificCampaigns',
   classification: 'WRITE',
-  displayName: 'Resume Lead From All or Specific Campaigns',
-  description: 'Resume a lead’s outreach across all or specific campaigns. Resumed leads can receive emails right away.',
+  displayName: 'Resume Lead',
+  description: "Resume a lead's outreach. Emails can go out right away.",
   audience: 'human',
   aiMetadata: {
     description:
@@ -17,10 +17,14 @@ export const resumeLeadFromAllOrSpecificCampaigns = createAction({
     idempotent: true,
   },
   props: {
-    campaignId: campaignsDropdown({ refreshers: ['auth'], required: false }),
+    campaignId: campaignsDropdown({
+      refreshers: ['auth'],
+      required: false,
+      description: 'Leave empty to resume the lead in every campaign.',
+    }),
     email: Property.ShortText({
       displayName: 'Lead Email',
-      description: 'The email of the lead to resume.',
+      placeholder: 'jane@acme.com',
       required: true,
     }),
   },

@@ -1,7 +1,8 @@
+import { stripeClient } from '../common/client';
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { stripeAuth } from '../..';
-import { stripeCommon } from '../common';
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
+import { stripeAuth } from '../auth';
+
+import { HttpMethod } from '@activepieces/pieces-common';
 
 import { customerSearchOutputSchema } from '../output-schemas';
 export const stripeSearchCustomer = createAction({
@@ -28,17 +29,15 @@ export const stripeSearchCustomer = createAction({
     const email = context.propsValue.email
       .replace(/\\/g, '\\\\')
       .replace(/'/g, "\\'");
-    const response = await httpClient.sendRequest({
+    const response = await stripeClient.request({
+      auth: context.auth,
       method: HttpMethod.GET,
-      url: `${stripeCommon.baseUrl}/customers/search`,
-      headers: {
-        Authorization: 'Bearer ' + context.auth.secret_text,
-        'Stripe-Version': '2026-02-25.clover',
-      },
-      queryParams: {
+      path: '/customers/search',
+      headers: { 'Stripe-Version': '2026-02-25.clover' },
+      query: {
         query: `email:'${email}'`,
       },
     });
-    return response.body;
+    return response;
   },
 });

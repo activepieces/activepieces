@@ -8,11 +8,11 @@ export const clickupGetListMembers = createAction({
   auth: clickupAuth,
   name: 'clickup_get_list_members',
   classification: 'SEARCH',
-  description: 'List the members who have access to a ClickUp list',
+  description: 'List the members added directly to a ClickUp list',
   audience: 'ai',
   aiMetadata: {
     description:
-      'Read-only: list the people who have access to a specific ClickUp list, returning their user IDs and names. Use to discover who can see or be assigned within a list. Safe to call repeatedly.',
+      'Read-only: list the people added directly to a specific ClickUp list, returning their user IDs and names. Safe to call repeatedly. Only people added directly are returned, not those who have access through the space, folder or workspace; use List Workspace Members to find everyone.',
     idempotent: true,
   },
   displayName: 'Get List Members',

@@ -2,6 +2,7 @@ import { createAction } from '@activepieces/pieces-framework';
 
 import { workdayAuth } from '../auth';
 import { workdayApi } from '../common/api';
+import { workdayProps } from '../common/props';
 import { workdayUtils } from '../common/utils';
 
 export const listCustomObjectDefinitionsBatchAction = createAction({
@@ -16,7 +17,9 @@ export const listCustomObjectDefinitionsBatchAction = createAction({
 			'Lists every custom object definition configured in the connected Workday tenant. Use as the discovery step before Get Custom Objects or Create/Update Custom Object, which both need a definition ID. Takes no inputs. Read-only and idempotent.',
 		idempotent: true,
 	},
-	props: {},
+	props: {
+		connectionNotice: workdayProps.connectionNotice({ connection: 'oauth' }),
+	},
 	async run({ auth }) {
 		const definitions = await workdayApi.listCustomObjectDefinitions({ auth });
 		const flattened = definitions.map((item) => workdayUtils.flattenRecord({ value: item }));

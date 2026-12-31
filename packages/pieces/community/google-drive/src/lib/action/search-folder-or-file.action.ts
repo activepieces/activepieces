@@ -3,6 +3,10 @@ import { Property, createAction } from '@activepieces/pieces-framework';
 import { drive as googleDrive } from '@googleapis/drive';
 import { common } from '../common';
 import {
+  assertEmptyIsReal,
+  resolveSearchScope,
+} from '../common/list-drive-files';
+import {
   buildDriveSearchQuery,
   DRIVE_SEARCH_FIELD_CHOICES,
   DRIVE_SEARCH_OPERATOR_CHOICES,
@@ -21,7 +25,7 @@ const OPERATOR_CARDS: Record<
   DriveSearchOperatorChoice,
   { label: string; description: string; icon: string }
 > = {
-  contains: { label: 'Contains', description: 'Partial match', icon: 'filter' },
+  contains: { label: 'Contains', description: 'Start of a word', icon: 'filter' },
   '=': { label: 'Equals', description: 'Exact match', icon: 'tag' },
 };
 
@@ -32,7 +36,7 @@ export const googleDriveSearchFolder = createAction({
   displayName: 'Find File or Folder',
   description: 'Find files or folders by name, content or type.',
   audience: 'human',
-  aiMetadata: { description: 'Searches Google Drive for files or folders matching a name, full-text, or MIME-type query, optionally scoped to a parent folder and filtered to files or folders only. Use to resolve a file/folder ID from a human-readable name before acting on it. Read-only and idempotent.', idempotent: true },
+  aiMetadata: { description: 'Searches Google Drive for files or folders matching a name, full-text, or MIME-type query, optionally scoped to a parent folder and filtered to files or folders only. Contains on a name matches only the start of a word. Items in the bin are left out unless Include Trashed is on. Use to resolve a file/folder ID from a human-readable name before acting on it. Read-only and idempotent.', idempotent: true },
   propertyGroups: [
     {
       key: 'search',
@@ -64,7 +68,7 @@ export const googleDriveSearchFolder = createAction({
     }),
     operator: Property.StaticDropdown({
       displayName: 'Match',
-      description: 'Contains finds partial matches; Equals needs the exact value.',
+      description: 'In names, Contains matches the start of a word, not the middle.',
       required: true,
       display: 'cards',
       options: {
@@ -97,8 +101,16 @@ export const googleDriveSearchFolder = createAction({
     parentFolder: common.parentFolderDropdown({
       displayName: 'Search in Folder',
       description: 'Leave empty to search all of Drive. Type to search by folder name.',
+      required: false,
     }),
     include_team_drives: common.properties.include_team_drives,
+    includeTrashed: Property.Checkbox({
+      displayName: 'Include Trashed',
+      description: 'Also find items that are in the bin.',
+      required: false,
+      defaultValue: false,
+      advanced: true,
+    }),
   },
   outputSchema: searchFolderActionOutputSchema,
   async run(context) {
@@ -111,23 +123,29 @@ export const googleDriveSearchFolder = createAction({
       query: context.propsValue.query,
       parentFolder: context.propsValue.parentFolder,
       type: context.propsValue.type ?? 'all',
+      includeTrashed: context.propsValue.includeTrashed ?? false,
     });
 
+    const { params: scope, lookupError } = await resolveSearchScope({
+      auth: context.auth,
+      folderId: context.propsValue.parentFolder,
+      includeTeamDrives: context.propsValue.include_team_drives ?? false,
+      includeTrashed: context.propsValue.includeTrashed ?? false,
+    });
     const listing = await common.listFilesAcrossCorpora({
       drive,
       params: {
         q: finalQuery,
         fields:
           'nextPageToken, incompleteSearch, files(id, name, mimeType, createdTime, modifiedTime)',
-        includeItemsFromAllDrives: context.propsValue.include_team_drives ?? false,
-        supportsAllDrives: true,
-        corpora: context.propsValue.include_team_drives ? 'allDrives' : 'user',
+        ...scope,
         pageSize: 1000,
       },
       maxPages: undefined,
       deadline: Date.now() + common.actionListingBudgetMs,
       wording: 'action',
     });
+    assertEmptyIsReal({ found: listing.files.length, lookupError });
     return listing.files;
   },
 });

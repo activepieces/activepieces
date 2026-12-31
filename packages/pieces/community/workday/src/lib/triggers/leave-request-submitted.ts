@@ -3,17 +3,26 @@ import dayjs from 'dayjs';
 import { DedupeStrategy, Polling, pollingHelper } from '@activepieces/pieces-common';
 import {
 	AppConnectionValueForAuthProperty,
+	StaticPropsValue,
 	TriggerStrategy,
 	createTrigger,
 } from '@activepieces/pieces-framework';
 
 import { workdayAuth } from '../auth';
 import { workdayApi } from '../common/api';
+import { workdayProps } from '../common/props';
 import { workdayUtils } from '../common/utils';
+
+const props = {
+	connectionNotice: workdayProps.connectionNotice({
+		connection: 'oauth',
+		extra: 'Fires when the request is submitted, before any approval.',
+	}),
+};
 
 const polling: Polling<
 	AppConnectionValueForAuthProperty<typeof workdayAuth>,
-	Record<string, never>
+	StaticPropsValue<typeof props>
 > = {
 	strategy: DedupeStrategy.TIMEBASED,
 	items: async ({ auth, lastFetchEpochMS }) => {
@@ -45,11 +54,28 @@ export const leaveRequestSubmittedTrigger = createTrigger({
 		description:
 			'Fires when a time-off or leave-of-absence request is submitted in Workday, detected by polling Request Time Off and Request Leave of Absence business process transactions by their initiation time. Use to start leave approval or coverage-planning automation.',
 	},
-	props: {},
+	props,
 	sampleData: {
-		id: 'lr-001',
-		descriptor: 'Vacation Request - John Smith',
-		createdDate: '2026-04-01T11:00:00Z',
+		id: 'a1f3c5e7b9d24680ace13579bdf02468',
+		descriptor: 'Time Off Request: John Smith',
+		createdDate: '2026-10-01T11:00:00.000Z',
+		businessProcessEvent: {
+			id: 'a1f3c5e7b9d24680ace13579bdf02468',
+			descriptor: 'Time Off Request: John Smith',
+		},
+		businessProcessType: {
+			id: '6e3795247ebf4915bbb22924af08119f',
+			descriptor: 'Request Time Off',
+		},
+		worker: {
+			id: '3aa5550b7fe348b98d7b5741afc65534',
+			descriptor: 'John Smith',
+		},
+		subject: {
+			id: '3aa5550b7fe348b98d7b5741afc65534',
+			descriptor: 'John Smith',
+		},
+		dateAndTimeInitiated: '2026-10-01T11:00:00.000Z',
 	},
 	type: TriggerStrategy.POLLING,
 	async test(context) {

@@ -10,7 +10,7 @@ export const convertFileToUrl = createAction({
 	name: 'convert_file_to_url',
 	classification: 'WRITE',
 	displayName: 'Convert File to URL',
-	description: 'Convert uploaded file(s) into media URL(s) consumable by Placid templates.',
+	description: 'Upload a file and get a URL to use in template layers.',
 	audience: 'both',
 	aiMetadata: {
 		description:
@@ -21,12 +21,13 @@ export const convertFileToUrl = createAction({
 	props: {
 		file: Property.File({
 			displayName: 'File',
-			description: 'The file to convert to a URL.',
+			description: 'The file to upload.',
 			required: true,
 		}),
 		filename: Property.ShortText({
-			displayName: 'Filename',
-			description: 'Optional custom filename for the uploaded file.',
+			displayName: 'File Name',
+			description: "Leave empty to keep the file's own name.",
+			placeholder: 'logo.png',
 			required: false,
 		}),
 	},

@@ -4,6 +4,7 @@ import mime from 'mime-types';
 import { drive as googleDrive } from '@googleapis/drive';
 import { googleDriveAuth, createGoogleClient } from '../auth';
 import { common } from '../common';
+import { driveDestination } from '../common/destination';
 import { uploadGdriveFileActionOutputSchema } from '../output-schemas';
 
 export const googleDriveUploadFile = createAction({
@@ -28,16 +29,20 @@ export const googleDriveUploadFile = createAction({
       streaming: true,
     }),
     parentFolder: common.properties.parentFolder,
-    include_team_drives: common.properties.include_team_drives,
+    include_team_drives: common.properties.team_drive_folders_in_list,
   },
   outputSchema: uploadGdriveFileActionOutputSchema,
   async run(context) {
+    const authClient = await createGoogleClient(context.auth);
+    const drive = googleDrive({ version: 'v3', auth: authClient });
+    await driveDestination.assertUsable({
+      drive,
+      folderId: context.propsValue.parentFolder,
+    });
+
     const fileData = context.propsValue.file;
     const { body } = streamUtils.toStreamingBody(fileData);
     const mimeType = mime.lookup(fileData.extension ?? '') || 'application/octet-stream';
-
-    const authClient = await createGoogleClient(context.auth);
-    const drive = googleDrive({ version: 'v3', auth: authClient });
 
     const response = await drive.files.create({
       requestBody: {
@@ -50,7 +55,7 @@ export const googleDriveUploadFile = createAction({
         mimeType,
         body,
       },
-      supportsAllDrives: context.propsValue.include_team_drives ?? false,
+      supportsAllDrives: true,
       fields: 'id, name, mimeType, kind',
     });
 

@@ -8,8 +8,8 @@ export const pauseLeadFromAllOrSpecificCampaigns = createAction({
   auth: lemlistAuth,
   name: 'pauseLeadFromAllOrSpecificCampaigns',
   classification: 'WRITE',
-  displayName: 'Pause Lead From All or Specific Campaigns',
-  description: 'Pause a lead’s outreach across all or specific campaigns.',
+  displayName: 'Pause Lead',
+  description: "Pause a lead's outreach in one campaign or all of them.",
   audience: 'human',
   aiMetadata: {
     description:
@@ -17,10 +17,14 @@ export const pauseLeadFromAllOrSpecificCampaigns = createAction({
     idempotent: true,
   },
   props: {
-    campaignId: campaignsDropdown({ refreshers: ['auth'], required: false }),
+    campaignId: campaignsDropdown({
+      refreshers: ['auth'],
+      required: false,
+      description: 'Leave empty to pause the lead in every campaign.',
+    }),
     email: Property.ShortText({
       displayName: 'Lead Email',
-      description: 'The email of the lead to pause.',
+      placeholder: 'jane@acme.com',
       required: true,
     }),
   },
