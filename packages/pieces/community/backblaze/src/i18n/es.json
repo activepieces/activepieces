@@ -66,6 +66,6 @@
   "text/plain": "texto/plano",
   "application/json": "aplicación/json",
   "New File": "Nuevo archivo",
-  "Trigger when a new file is uploaded.": "Activar cuando se sube un nuevo archivo.",
+  "Triggers when a file is uploaded. Uploading over an existing file triggers again. A file that appears with an upload time over 24 hours older than the newest one, e.g. from bucket replication, does not.": "Se activa cuando se sube un archivo. Subir sobre un archivo existente lo vuelve a activar. Un archivo que aparece con una hora de subida más de 24 horas anterior a la del más reciente no lo hace, por ejemplo, desde la replicación del bucket.",
   "Folder Path": "Ruta de la carpeta"
 }
