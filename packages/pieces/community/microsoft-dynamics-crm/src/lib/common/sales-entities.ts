@@ -130,7 +130,7 @@ const OPPORTUNITY: SalesEntity = {
   fields: [
     { key: 'name', label: 'Topic', kind: 'text', requiredOnCreate: true },
     { key: 'estimatedvalue', label: 'Estimated Revenue', kind: 'number', width: 'half' },
-    { key: 'estimatedclosedate', label: 'Close Date', description: 'When you expect the deal to close. Only the date part is used.', kind: 'date', width: 'half' },
+    { key: 'estimatedclosedate', label: 'Close Date', description: 'When you expect the deal to close. Leave out the time: it can shift the date.', kind: 'date', width: 'half' },
     { key: 'closeprobability', label: 'Probability', kind: 'number', description: 'Chance of winning, from 0 to 100.', width: 'half' },
     { key: 'opportunityratingcode', label: 'Rating', kind: 'choice', width: 'half' },
     { key: 'description', label: 'Description', kind: 'long_text', advanced: true },
@@ -173,7 +173,7 @@ function fieldProps({ entity, mode }: { entity: SalesEntity; mode: 'create' | 'u
         });
         break;
       case 'date':
-        props[field.key] = Property.DateTime({ ...params, description: field.description ?? 'Only the date part is used.', placeholder: '2026-12-31' });
+        props[field.key] = Property.DateTime({ ...params, description: field.description ?? 'Leave out the time: it can shift the date.', placeholder: '2026-12-31' });
         break;
       case 'choice':
         props[field.key] = choiceDropdown({ entity, field });
@@ -196,7 +196,7 @@ function fieldProps({ entity, mode }: { entity: SalesEntity; mode: 'create' | 'u
   }
   props['additionalFields'] = Property.Json({
     displayName: 'Additional Fields',
-    description: 'Extra columns as JSON, by logical name. Fields above take priority.',
+    description: 'Extra columns as JSON, by logical name. Fields above take priority. For a lookup: {"ownerid@odata.bind": "/systemusers(ID)"}.',
     required: false,
     advanced: true,
   });

@@ -308,7 +308,7 @@ export const DynamicsCRMCommon = {
     }),
   additionalFields: Property.Json({
     displayName: 'Additional Fields',
-    description: 'Extra columns as JSON, such as lookups. Fields above take priority.',
+    description: 'Extra columns as JSON. Fields above take priority. For a lookup: {"parentcustomerid_account@odata.bind": "/accounts(ID)"}.',
     required: false,
     advanced: true,
   }),

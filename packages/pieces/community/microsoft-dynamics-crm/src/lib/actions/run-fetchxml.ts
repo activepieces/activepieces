@@ -21,12 +21,12 @@ export const runFetchXmlAction = createAction({
     fetchXml: Property.LongText({
       displayName: 'FetchXML',
       description: 'Build one in Advanced Find, then use Download FetchXML.',
-      placeholder: '<fetch top="50"><entity name="account"><attribute name="name"/></entity></fetch>',
+      placeholder: '<fetch count="50"><entity name="account"><attribute name="name"/></entity></fetch>',
       required: true,
     }),
     page: Property.Number({
       displayName: 'Page',
-      description: 'Use with the Paging Cookie from the previous page.',
+      description: 'Set count, not top, in the query. Add the Paging Cookie from the previous page.',
       required: false,
       advanced: true,
     }),

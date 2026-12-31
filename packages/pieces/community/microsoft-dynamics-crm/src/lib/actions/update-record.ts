@@ -20,7 +20,7 @@ export const updateRecordAction = createAction({
       'The table of the record to update.'
     ),
     recordId: DynamicsCRMCommon.recordId,
-    updateInfo: Property.MarkDown({ value: 'Empty fields keep their current value. Yes/No fields are always sent.', variant: MarkdownVariant.INFO }),
+    updateInfo: Property.MarkDown({ value: 'Empty fields keep their current value. A Yes/No field you leave untouched is saved as No.', variant: MarkdownVariant.INFO }),
     fields: DynamicsCRMCommon.entityFields(false),
     additionalFields: DynamicsCRMCommon.additionalFields,
   },
