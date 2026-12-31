@@ -39,12 +39,6 @@ export const placidCustomApiCall = createAction({
 	props: base.props,
 	propertyGroups: base.propertyGroups,
 	errorHandlingOptions: base.errorHandlingOptions,
-	outputSchema: {
-		fields: [
-			{ key: 'status', label: 'Status Code', format: 'number' },
-			{ key: 'body', label: 'Body' },
-		],
-	},
 	async run(context) {
 		const sendsKey = isPlacidApi(readUrl(context.propsValue));
 		return sendsKey ? base.run(context) : baseWithoutKey.run(context);
