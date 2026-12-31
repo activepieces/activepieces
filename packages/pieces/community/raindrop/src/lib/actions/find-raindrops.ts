@@ -21,16 +21,19 @@ export const findRaindropsAction = createAction({
     idempotent: true,
   },
   props: {
-    collection_id: raindropProps.collectionId({ required: false }),
+    collection_id: raindropProps.collectionId({
+      required: false,
+      description: 'Empty: all bookmarks except the trash.',
+    }),
     search: Property.ShortText({
       displayName: 'Search Query',
-      description:
-        'Filter bookmarks by keyword. Supports operators like #tag or type:article. Leave empty to list all bookmarks.',
+      description: 'Keywords, a #tag or a type. Empty: no filter.',
+      placeholder: '#design type:article',
       required: false,
     }),
     limit: Property.Number({
-      displayName: 'Limit',
-      description: 'Maximum number of bookmarks to return (max 50)',
+      displayName: 'Max Results',
+      description: 'Up to 50. Empty, 0 or less: 25.',
       required: false,
       defaultValue: 25,
     }),
@@ -39,7 +42,7 @@ export const findRaindropsAction = createAction({
     const { collection_id, search, limit } = context.propsValue;
 
     const collectionIdToUse = collection_id ?? 0;
-    const perpage = Math.min(limit ?? 25, 50);
+    const perpage = limit && limit > 0 ? Math.min(limit, 50) : 25;
 
     const queryParams: Record<string, string> = {
       sort: '-created',
