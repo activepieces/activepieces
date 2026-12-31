@@ -15,7 +15,7 @@ export const getCadModelAction = createAction({
     modelId: Property.ShortText({
       displayName: 'Model ID',
       required: true,
-      description: 'The ID of the model to retrieve',
+      description: 'The "id" field from List CAD Models.',
     }),
   },
   async run({ auth, propsValue }) {

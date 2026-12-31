@@ -15,7 +15,7 @@ export const getUserApiCallAction = createAction({
     callId: Property.ShortText({
       displayName: 'Call ID',
       required: true,
-      description: 'The ID of the API call to retrieve',
+      description: 'The "id" field from List User API Calls.',
     }),
   },
   async run({ auth, propsValue }) {
