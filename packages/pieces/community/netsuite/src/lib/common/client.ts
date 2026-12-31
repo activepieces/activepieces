@@ -1,5 +1,6 @@
 import {
   httpClient,
+  HttpError,
   HttpMethod,
   QueryParams,
 } from '@activepieces/pieces-common';
@@ -35,7 +36,7 @@ export class NetSuiteClient {
   }
 
   get baseUrl(): string {
-    return `https://${this.auth.accountId}.suitetalk.api.netsuite.com`;
+    return `https://${netsuiteHosts.suiteTalk({ accountId: this.auth.accountId })}`;
   }
 
   async makeRequest<T>({
@@ -100,4 +101,65 @@ export class NetSuiteClient {
 
     return results;
   }
+}
+
+export const netsuiteHosts = { suiteTalk, ownHost };
+
+export const netsuiteErrors = { datasetsMessage };
+
+function suiteTalk({ accountId }: { accountId: string }): string {
+  return `${hostAccount({ accountId })}.suitetalk.api.netsuite.com`;
+}
+
+function ownHost({
+  hostname,
+  accountId,
+}: {
+  hostname: string;
+  accountId: string;
+}): string | null {
+  const [label, ...service] = hostname.toLowerCase().split('.');
+  const account = hostAccount({ accountId });
+  const isOwn =
+    hostAccount({ accountId: label }) === account &&
+    service.length > 2 &&
+    service.slice(-2).join('.') === 'netsuite.com';
+  return isOwn ? [account, ...service].join('.') : null;
+}
+
+function hostAccount({ accountId }: { accountId: string }): string {
+  return accountId.trim().toLowerCase().replace(/_/g, '-');
+}
+
+function datasetsMessage({ error }: { error: unknown }): string {
+  if (!(error instanceof HttpError)) {
+    return 'Could not load datasets. Try again.';
+  }
+  const { status, body } = error.response;
+  switch (status) {
+    case 401:
+      return 'NetSuite did not accept the sign-in. Check your connection.';
+    case 403:
+      return "NetSuite refused access. Check that the connection's role has the SuiteAnalytics Workbook permission.";
+    case 429:
+      return 'NetSuite is handling too many requests. Wait a moment and try again.';
+    default: {
+      const detail = errorDetail(body);
+      return detail === null
+        ? 'Could not load datasets. Try again.'
+        : `Could not load datasets: ${detail}`;
+    }
+  }
+}
+
+function errorDetail(body: unknown): string | null {
+  if (typeof body !== 'object' || body === null || !('o:errorDetails' in body)) {
+    return null;
+  }
+  const details = body['o:errorDetails'];
+  const first: unknown = Array.isArray(details) ? details[0] : null;
+  if (typeof first !== 'object' || first === null || !('detail' in first)) {
+    return null;
+  }
+  return typeof first.detail === 'string' && first.detail !== '' ? first.detail : null;
 }
