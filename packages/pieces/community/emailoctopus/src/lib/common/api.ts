@@ -392,9 +392,7 @@ async function upsertContact({
 	};
 	if (fields) {
 		body['fields'] = Object.fromEntries(
-			Object.entries(fields).filter(
-				([, value]) => value !== null && value !== undefined && value !== '',
-			),
+			Object.entries(fields).filter(([, value]) => !isEmptyFieldValue(value)),
 		);
 	}
 	if (status) {
@@ -533,11 +531,21 @@ async function collectAllPages<T>({
 	return items;
 }
 
+function isEmptyFieldValue(value: unknown): boolean {
+	return (
+		value === null ||
+		value === undefined ||
+		value === '' ||
+		(Array.isArray(value) && value.length === 0)
+	);
+}
+
 function contactPathId({ contact }: { contact: string }): string {
-	if (!contact.includes('@')) {
-		return contact;
+	const trimmed = contact.trim();
+	if (!trimmed.includes('@')) {
+		return trimmed;
 	}
-	return createHash('md5').update(contact.toLowerCase()).digest('hex');
+	return createHash('md5').update(trimmed.toLowerCase()).digest('hex');
 }
 
 function pageQuery({ limit, startingAfter }: PageParams): QueryParams {

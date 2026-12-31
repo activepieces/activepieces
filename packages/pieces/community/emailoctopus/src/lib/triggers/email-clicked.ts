@@ -25,7 +25,7 @@ export const emailClickedTrigger = createTrigger({
     }),
     instructions: Property.MarkDown({
       variant: MarkdownVariant.INFO,
-      value: '1. In EmailOctopus, go to **API & Integrations > Webhooks**.\n2. Click **Add webhook** and paste the webhook URL above into **URL**.\n3. Select the **Email clicked** event and save.',
+      value: '1. In EmailOctopus, go to **API & Integrations > Webhooks**.\n2. Click **Add webhook** and paste the webhook URL above into **URL**.\n3. Select the **Email clicked** event and save.\n\nEmailOctopus allows up to 2 webhooks per team.',
     }),
   },
   sampleData: {

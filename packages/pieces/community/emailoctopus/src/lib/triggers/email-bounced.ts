@@ -25,7 +25,7 @@ export const emailBouncedTrigger = createTrigger({
         }),
         instructions: Property.MarkDown({
             variant: MarkdownVariant.INFO,
-            value: '1. In EmailOctopus, go to **API & Integrations > Webhooks**.\n2. Click **Add webhook** and paste the webhook URL above into **URL**.\n3. Select the **Email bounced** event and save.',
+            value: '1. In EmailOctopus, go to **API & Integrations > Webhooks**.\n2. Click **Add webhook** and paste the webhook URL above into **URL**.\n3. Select the **Email bounced** event and save.\n\nEmailOctopus allows up to 2 webhooks per team.',
         }),
     },
     outputSchema: emailEventTriggerOutputSchema,
@@ -37,7 +37,6 @@ export const emailBouncedTrigger = createTrigger({
         "contact_id": "e3ab8c80-5f65-11ed-835e-030e4bb63150",
         "occurred_at": "2022-11-18T15:20:23+00:00",
         "contact_email_address": "user@example.com",
-        "contact_status": "BOUNCED",
         "campaign_id": "12345678-1234-1234-1234-123456789abc"
     },
 

@@ -31,7 +31,7 @@ export const newContactTrigger = createTrigger({
     }),
     instructions: Property.MarkDown({
       variant: MarkdownVariant.INFO,
-      value: '1. In EmailOctopus, go to **API & Integrations > Webhooks**.\n2. Click **Add webhook** and paste the webhook URL above into **URL**.\n3. Select the **Contact created** event and save.',
+      value: '1. In EmailOctopus, go to **API & Integrations > Webhooks**.\n2. Click **Add webhook** and paste the webhook URL above into **URL**.\n3. Select the **Contact created** event and save.\n\nEmailOctopus allows up to 2 webhooks per team.',
     }),
   },
   sampleData: {
@@ -44,7 +44,7 @@ export const newContactTrigger = createTrigger({
       LastName: 'Example',
       FirstName: 'Claire',
     },
-    contact_status: 'subscribed',
+    contact_status: 'SUBSCRIBED',
     contact_email_address: 'claire@example.com',
     contact_tags: ['vip'],
   },

@@ -6,6 +6,7 @@ import {
 } from '@activepieces/pieces-framework';
 import { emailOctopusAuth } from '../auth';
 import { emailOctopusApi } from './api';
+import { emailOctopusUtils } from './utils';
 
 function listId<R extends boolean>({
   required,
@@ -35,9 +36,9 @@ function listId<R extends boolean>({
           disabled: false,
           options: lists.map((list) => ({ label: list.name, value: list.id })),
         };
-      } catch {
+      } catch (error) {
         return disabledOptions({
-          placeholder: 'Failed to load lists. Check your connection.',
+          placeholder: emailOctopusUtils.loadErrorMessage({ error, items: 'lists' }),
         });
       }
     },
@@ -47,7 +48,7 @@ function listId<R extends boolean>({
 function campaignId<R extends boolean>({
   required,
   displayName = 'Campaign',
-  description = 'Leave empty to trigger for every campaign.',
+  description = 'Leave empty to trigger for every campaign and automation email.',
 }: PropParams<R>) {
   return Property.Dropdown({
     auth: emailOctopusAuth,
@@ -75,9 +76,9 @@ function campaignId<R extends boolean>({
             value: campaign.id,
           })),
         };
-      } catch {
+      } catch (error) {
         return disabledOptions({
-          placeholder: 'Failed to load campaigns. Check your connection.',
+          placeholder: emailOctopusUtils.loadErrorMessage({ error, items: 'campaigns' }),
         });
       }
     },

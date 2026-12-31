@@ -2,7 +2,7 @@ import { MarkdownVariant, Property, createTrigger, TriggerStrategy } from '@acti
 import { emailOctopusAuth } from '../auth';
 import { emailOctopusProps } from '../common/props';
 import { emailOctopusUtils } from '../common/utils';
-import { contactEventTriggerOutputSchema } from '../output-schemas';
+import { contactUnsubscribedTriggerOutputSchema } from '../output-schemas';
 
 export const contactUnsubscribesTrigger = createTrigger({
   auth: emailOctopusAuth,
@@ -25,7 +25,7 @@ export const contactUnsubscribesTrigger = createTrigger({
     }),
     instructions: Property.MarkDown({
       variant: MarkdownVariant.INFO,
-      value: '1. In EmailOctopus, go to **API & Integrations > Webhooks**.\n2. Click **Add webhook** and paste the webhook URL above into **URL**.\n3. Select the **Email unsubscribed** event and save.',
+      value: '1. In EmailOctopus, go to **API & Integrations > Webhooks**.\n2. Click **Add webhook** and paste the webhook URL above into **URL**.\n3. Select the **Email unsubscribed** event and save.\n\nEmailOctopus allows up to 2 webhooks per team.',
     }),
   },
   sampleData: {
@@ -34,15 +34,9 @@ export const contactUnsubscribesTrigger = createTrigger({
     list_id: 'fa482fa2-5ac4-11ed-9f7a-67da1c836cf8',
     contact_id: 'e3ab8c80-5f65-11ed-835e-030e4bb63150',
     occurred_at: '2022-11-18T15:20:23+00:00',
-    contact_fields: {
-      LastName: 'Example',
-      FirstName: 'Claire',
-    },
-    contact_status: 'unsubscribed',
     contact_email_address: 'claire@example.com',
-    contact_tags: ['vip'],
   },
-  outputSchema: contactEventTriggerOutputSchema,
+  outputSchema: contactUnsubscribedTriggerOutputSchema,
   type: TriggerStrategy.WEBHOOK,
   async onEnable() {
     return;
