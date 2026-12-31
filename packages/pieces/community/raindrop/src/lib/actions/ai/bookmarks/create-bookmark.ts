@@ -17,7 +17,7 @@ export const raindropCreateBookmarkAction = createAction({
   classification: 'WRITE',
   aiMetadata: {
     description:
-      'Saves a URL as a new Raindrop.io bookmark, optionally with title, excerpt, note, tags, collection and favourite flag. Missing title, excerpt and cover are parsed from the page in the background. Not idempotent: each call adds another bookmark, even for a URL already saved (use Check URLs Exist first to avoid duplicates).',
+      'Saves a URL as a new Raindrop.io bookmark, optionally with title, excerpt, note, tags, collection and favorite flag. Missing title, excerpt and cover are parsed from the page in the background. Not idempotent: each call adds another bookmark, even for a URL already saved (use Check URLs Exist first to avoid duplicates).',
     idempotent: false,
   },
   props: {
@@ -48,8 +48,8 @@ export const raindropCreateBookmarkAction = createAction({
     tags: raindropAiProps.tags({ required: false }),
     important: raindropAiProps.booleanChoice({
       required: false,
-      displayName: 'Favourite',
-      description: 'Mark the bookmark as a favourite.',
+      displayName: 'Favorite',
+      description: 'Mark the bookmark as a favorite.',
     }),
   },
   async run({ auth, propsValue }) {

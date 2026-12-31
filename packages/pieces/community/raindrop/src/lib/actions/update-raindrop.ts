@@ -21,7 +21,7 @@ export const updateRaindropAction = createAction({
   audience: 'human',
   aiMetadata: {
     description:
-      'Updates an existing Raindrop.io bookmark identified by its numeric ID, changing any of title, excerpt, note, tags, collection, or favourite flag. Only supplied fields are changed; supplying tags replaces the existing tag list. Idempotent: repeating the same update yields the same final state.',
+      'Updates an existing Raindrop.io bookmark identified by its numeric ID, changing any of title, excerpt, note, tags, collection, or favorite flag. Empty text, tags or collection leave the current value; supplying tags replaces the existing tag list. The favorite flag is always applied: leaving it off removes the bookmark from favorites. Idempotent: repeating the same update yields the same final state.',
     idempotent: true,
   },
   propertyGroups: [
@@ -93,7 +93,8 @@ export const updateRaindropAction = createAction({
     if (collection_id !== null && collection_id !== undefined) {
       body['collection'] = { $id: collection_id };
     }
-    if (tags && tags.length > 0) body['tags'] = tags;
+    const filledTags = raindropUtils.dropBlankTags({ tags });
+    if (filledTags.length > 0) body['tags'] = filledTags;
     if (important !== undefined && important !== null) body['important'] = important;
 
     const response = await raindropClient.request<{ item: RaindropItem }>({

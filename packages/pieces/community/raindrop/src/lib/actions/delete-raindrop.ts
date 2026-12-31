@@ -20,7 +20,7 @@ export const deleteRaindropAction = createAction({
   audience: 'human',
   aiMetadata: {
     description:
-      'Moves a Raindrop.io bookmark, identified by its numeric ID, to the trash (a soft delete; emptying the trash in Raindrop.io is a separate manual step). Use to remove a bookmark from a user\'s active collections. Not idempotent: a repeat call on an already-trashed or missing ID errors rather than no-ops.',
+      'Moves a Raindrop.io bookmark, identified by its numeric ID, to the trash, or deletes it permanently if it is already there. Use to remove a bookmark from a user\'s active collections. Not idempotent: do not repeat the call, because a second one on the same ID deletes the bookmark for good.',
     idempotent: false,
   },
   props: {

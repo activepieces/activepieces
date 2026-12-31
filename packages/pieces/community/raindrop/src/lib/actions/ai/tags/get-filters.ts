@@ -11,12 +11,12 @@ export const raindropGetFiltersAction = createAction({
   name: 'raindrop_get_filters',
   outputSchema: raindropGetFiltersOutputSchema,
   displayName: 'Get Filters',
-  description: 'Gets tag, type, favourite, broken and duplicate counts for a collection.',
+  description: 'Gets tag, type, favorite, broken and duplicate counts for a collection.',
   audience: 'ai',
   classification: 'READ',
   aiMetadata: {
     description:
-      'Returns bookmark counts for a collection (or all bookmarks): per tag, per type (article, image, video, ...), favourites, untagged, broken links and duplicates, optionally narrowed by a search query. Use List Tags when only tag names are needed.',
+      'Returns bookmark counts for a collection (or all bookmarks): per tag, per type (article, image, video, ...), favorites, untagged, broken links and duplicates, optionally narrowed by a search query. Use List Tags when only tag names are needed.',
     idempotent: true,
   },
   props: {

@@ -17,7 +17,7 @@ export const createRaindropAction = createAction({
   audience: 'human',
   aiMetadata: {
     description:
-      'Creates a new bookmark (raindrop) in Raindrop.io from a URL, optionally setting title, excerpt, note, tags, target collection, and favourite flag. Use to save a web page to a user\'s account. The URL is required; if no title is given Raindrop auto-extracts it from the page. Not idempotent: each call adds another bookmark, even for a URL already saved.',
+      'Creates a new bookmark (raindrop) in Raindrop.io from a URL, optionally setting title, excerpt, note, tags, target collection, and favorite flag. Use to save a web page to a user\'s account. The URL is required; if no title is given Raindrop auto-extracts it from the page. Not idempotent: each call adds another bookmark, even for a URL already saved.',
     idempotent: false,
   },
   propertyGroups: [
@@ -83,7 +83,8 @@ export const createRaindropAction = createAction({
     if (collection_id !== null && collection_id !== undefined) {
       body['collection'] = { $id: collection_id };
     }
-    if (tags && tags.length > 0) body['tags'] = tags;
+    const filledTags = raindropUtils.dropBlankTags({ tags });
+    if (filledTags.length > 0) body['tags'] = filledTags;
     if (important) body['important'] = important;
 
     const response = await raindropClient.request<{ item: RaindropItem }>({

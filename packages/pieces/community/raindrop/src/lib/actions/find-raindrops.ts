@@ -33,7 +33,7 @@ export const findRaindropsAction = createAction({
     }),
     limit: Property.Number({
       displayName: 'Max Results',
-      description: 'Up to 50. Empty: 25.',
+      description: 'Up to 50. Empty, 0 or less: 25.',
       required: false,
       defaultValue: 25,
     }),
@@ -42,7 +42,7 @@ export const findRaindropsAction = createAction({
     const { collection_id, search, limit } = context.propsValue;
 
     const collectionIdToUse = collection_id ?? 0;
-    const perpage = Math.min(limit ?? 25, 50);
+    const perpage = limit && limit > 0 ? Math.min(limit, 50) : 25;
 
     const queryParams: Record<string, string> = {
       sort: '-created',
