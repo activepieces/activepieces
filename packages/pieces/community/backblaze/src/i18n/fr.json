@@ -66,6 +66,6 @@
   "text/plain": "texte/brut",
   "application/json": "application/json",
   "New File": "Nouveau fichier",
-  "Trigger when a new file is uploaded.": "Déclencher quand un nouveau fichier est téléchargé.",
+  "Triggers when a file is uploaded. Uploading over an existing file triggers again. A file that appears with an upload time over 24 hours older than the newest one, e.g. from bucket replication, does not.": "Déclenché lorsqu’un fichier est téléversé. Le téléverser par-dessus un fichier existant déclenche à nouveau l’événement. Un fichier qui apparaît avec une heure de téléversement de plus de 24 heures antérieure à la plus récente, par exemple depuis une réplication de bucket, ne le déclenche pas.",
   "Folder Path": "Chemin du dossier"
 }
