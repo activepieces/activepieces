@@ -19,7 +19,7 @@ export const extractText = createAction({
   },
   async run(context) {
     const file = context.propsValue.file;
-    const pdf = await getDocumentProxy(new Uint8Array(file.data.buffer));
+    const pdf = await getDocumentProxy(new Uint8Array(file.data));
     const { text } = await pdfExtractText(pdf, { mergePages: true });
     return text;
   },

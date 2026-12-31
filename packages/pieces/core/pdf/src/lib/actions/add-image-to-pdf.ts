@@ -96,7 +96,7 @@ export const addImageToPdf = createAction({
         if (mimeType === 'image/png') {
           embeddedImage = await pdfDoc.embedPng(imageData);
         } else if (mimeType === 'image/jpeg') {
-          embeddedImage = await pdfDoc.embedJpg(imageData);
+          embeddedImage = await pdfDoc.embedJpg(new Uint8Array(imageData));
         } else {
           throw new Error(
             `Unsupported image format for "${filename}". Expected a PNG or JPEG, but could not verify the file type.`

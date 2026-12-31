@@ -37,7 +37,7 @@ export const imageToPdf = createAction({
 			if (imageExtension === 'png') {
 				result = await pdfDoc.embedPng(image.data as any);
 			} else if (imageExtension === 'jpg' || imageExtension === 'jpeg') {
-				result = await pdfDoc.embedJpg(image.data as any);
+				result = await pdfDoc.embedJpg(new Uint8Array(image.data));
 			} else {
 				throw new Error(`Unsupported image format: ${imageExtension}`);
 			}
@@ -46,7 +46,7 @@ export const imageToPdf = createAction({
 				throw new Error('Failed to embed image');
 			}
 
-			const exifOrientation = getImageOrientation(image.data.buffer as any);
+			const exifOrientation = getImageOrientation(new Uint8Array(image.data).buffer);
 			const orientationCorrection = getOrientationCorrection(exifOrientation);
 
 			let scaledImage, correctedWidth, correctedHeight;
