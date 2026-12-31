@@ -18,11 +18,15 @@ export const deleteAttachmentAction = createAction({
       'Delete a single attachment from an issue, given the issue ID and the attachment database ID (e.g. "134-31", found via List Attachments). Not idempotent: a second call fails with HTTP 404 because the attachment no longer exists.',
     idempotent: false,
   },
+  propertyGroups: [
+    { key: 'attachment', display: 'section', label: 'Attachment to delete', icon: 'trash', props: ['issue', 'attachmentId'] },
+  ],
   props: {
     issue: issueDropdown,
     attachmentId: Property.ShortText({
       displayName: 'Attachment ID',
-      description: 'The database ID of the attachment (e.g. "134-31"). Use the "List Attachments" action to find it.',
+      description: 'Find it with List Attachments.',
+      placeholder: '134-31',
       required: true,
     }),
   },

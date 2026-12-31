@@ -18,15 +18,26 @@ export const applyCommandAction = createAction({
       'Apply a free-text YouTrack command to an issue (e.g. "State Fixed", "assignee jane.doe", "Priority Critical") to change its state, assignment, fields, or sprint in one step, optionally with a comment and silent (no-notification) mode. Use for workflow transitions expressed as commands; for structured field values prefer Update Issue. Mutating; idempotency depends on the command — setting a state or field is idempotent, while appending a comment is not.',
     idempotent: false,
   },
+  propertyGroups: [
+    { key: 'target', display: 'section', label: 'Apply to', icon: 'inbox', props: ['issue'] },
+    { key: 'command', display: 'section', label: 'Command', icon: 'code', props: ['command', 'comment'] },
+  ],
   props: {
     issue: issueDropdown,
     command: Property.ShortText({
       displayName: 'Command',
-      description: 'YouTrack command. Examples: State Fixed | assignee jane.doe | Priority Critical | for me Critical',
+      description: 'The same commands you type in YouTrack.',
+      placeholder: 'State Fixed',
       required: true,
     }),
-    comment: Property.LongText({ displayName: 'Comment', description: 'Optional comment.', required: false }),
-    silent: Property.Checkbox({ displayName: 'Apply silently?', description: 'No notifications if enabled.', required: false, defaultValue: false }),
+    comment: Property.LongText({ displayName: 'Comment', description: 'Added to the issue together with the command.', required: false }),
+    silent: Property.Checkbox({
+      displayName: 'Apply Silently',
+      description: 'Nobody is notified about this change.',
+      required: false,
+      defaultValue: false,
+      advanced: true,
+    }),
   },
   async run(context) {
     const issueValue = youtrackClient.optionalText(context.propsValue.issue);

@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { youtrackAuth } from '../auth';
-import { projectDropdown, ISSUE_FIELDS, flattenIssue, resolveProject } from '../common';
+import { projectDropdown, ISSUE_FIELDS, flattenIssue, resolveProject, customFieldsHelp } from '../common';
 import { youtrackClient } from '../common/client';
 import { customFieldsHelper } from '../common/custom-fields';
 import { createIssueActionOutputSchema } from '../output-schemas';
@@ -16,29 +16,31 @@ export const createIssueAction = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Create a new issue in a YouTrack project, given the project (ID like "0-5" or short name like "APT") and a summary; optionally a Markdown description and custom fields. Pass Custom Fields (JSON) as a simple map of field name to value, e.g. {"Priority":"Critical","Assignee":"jane.doe","Estimation":"2h","Due Date":"2026-12-01"}; call List Project Custom Fields first to learn the field names and allowed values, and Find Users for logins. Without project admin rights the field types are read from one existing issue; if a field is missing, pass it as an entry with $type. Not idempotent: each call creates a distinct issue.',
+      'Create a new issue in a YouTrack project, given the project (ID like "0-5" or short name like "APT") and a summary; optionally a Markdown description and custom fields. Pass Custom Fields as a simple map of field name to value, e.g. {"Priority":"Critical","Assignee":"jane.doe","Estimation":"2h","Due Date":"2026-12-01"}; call List Project Custom Fields first to learn the field names and allowed values, and Find Users for logins. Without project admin rights the field types are read from one existing issue; if a field is missing, pass it as an entry with $type. Not idempotent: each call creates a distinct issue.',
     idempotent: false,
   },
+  propertyGroups: [
+    { key: 'target', display: 'section', label: 'Create in', icon: 'inbox', props: ['project'] },
+    { key: 'issue', display: 'section', label: 'Issue', icon: 'text', props: ['summary', 'description'] },
+    { key: 'fields', display: 'section', label: 'More fields', icon: 'sliders', props: ['customFieldsHelp', 'customFieldsJson'] },
+  ],
   props: {
     project: projectDropdown,
     summary: Property.ShortText({
       displayName: 'Summary',
-      description: 'A short, one-line title for the issue.',
+      description: 'One line that says what the issue is about.',
+      placeholder: 'Login page crashes',
       required: true,
     }),
     description: Property.LongText({
       displayName: 'Description',
-      description: 'Detailed description. Supports Markdown.',
+      description: 'Markdown is rendered.',
       required: false,
     }),
+    customFieldsHelp,
     customFieldsJson: Property.Json({
-      displayName: 'Custom Fields (JSON)',
-      description:
-        'Set custom field values on creation. Simplest form, a map of field name to value:\n' +
-        '{ "Priority": "Critical", "Assignee": "jane.doe", "Estimation": "2h", "Due Date": "2026-12-01" }\n' +
-        'Multi-value fields take a list, and null clears a field. The full YouTrack form also works:\n' +
-        '[{ "name": "Priority", "$type": "SingleEnumIssueCustomField", "value": { "name": "Critical" } }]\n' +
-        'Use List Project Custom Fields to see the field names and allowed values. If a field is missing, pass it as an entry with $type.',
+      displayName: 'Custom Fields',
+      description: 'Use the field names from your project.',
       required: false,
     }),
   },

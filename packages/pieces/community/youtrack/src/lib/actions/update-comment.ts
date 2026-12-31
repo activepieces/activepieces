@@ -18,10 +18,14 @@ export const updateCommentAction = createAction({
       'Replace the text of an existing comment, given the issue ID and the comment ID from List Comments; the new Markdown text replaces the old text completely. Idempotent: sending the same text again leaves the comment unchanged.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'target', display: 'section', label: 'Comment to update', icon: 'inbox', props: ['issue', 'comment'] },
+    { key: 'changes', display: 'section', label: 'New comment', icon: 'text', props: ['text'] },
+  ],
   props: {
     issue: issueDropdown,
     comment: commentDropdown,
-    text: Property.LongText({ displayName: 'Comment Text', description: 'The new comment text. Supports Markdown.', required: true }),
+    text: Property.LongText({ displayName: 'Comment Text', description: 'Replaces the whole comment. Markdown is rendered.', required: true }),
   },
   async run(context) {
     const text = youtrackClient.optionalText(context.propsValue.text);

@@ -18,9 +18,22 @@ export const createTagAction = createAction({
       'Create a new tag in YouTrack with a given name, optionally set to auto-remove when an issue is resolved. Use to define a label before applying it with Add Tag to Issue; check List Tags first to avoid duplicates. Not idempotent: a tag name must be unique, so repeating the call with the same name fails (HTTP 400 "Property Tag.name is invalid").',
     idempotent: false,
   },
+  propertyGroups: [
+    { key: 'tag', display: 'section', label: 'New tag', icon: 'tag', props: ['name', 'untagOnResolve'] },
+  ],
   props: {
-    name: Property.ShortText({ displayName: 'Tag Name', description: 'Name like "Regression" or "To deploy".', required: true }),
-    untagOnResolve: Property.Checkbox({ displayName: 'Remove when resolved?', required: false, defaultValue: false }),
+    name: Property.ShortText({
+      displayName: 'Tag Name',
+      description: 'The step fails if you already have a tag with this name.',
+      placeholder: 'Regression',
+      required: true,
+    }),
+    untagOnResolve: Property.Checkbox({
+      displayName: 'Remove When Resolved',
+      description: 'Takes the tag off an issue once the issue is resolved.',
+      required: false,
+      defaultValue: false,
+    }),
   },
   async run(context) {
     const body: Record<string, unknown> = { name: context.propsValue.name };

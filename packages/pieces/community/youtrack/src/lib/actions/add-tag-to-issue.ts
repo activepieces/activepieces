@@ -18,6 +18,9 @@ export const addTagToIssueAction = createAction({
       'Attach an existing tag to an issue, given the issue ID and the tag ID (from List Tags); the tag must already exist (use Create Tag first if needed). Idempotent: adding a tag already present leaves the issue unchanged.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'tagging', display: 'section', label: 'Issue and tag', icon: 'tag', props: ['issue', 'tag'] },
+  ],
   props: { issue: issueDropdown, tag: tagDropdown },
   async run(context) {
     const response = await youtrackClient.request<unknown>({

@@ -37,21 +37,25 @@ export const uploadAttachmentAction = createAction({
       'Attach one or more files to an existing issue, given the issue ID plus a file name and file for each entry; the file can be a URL, a file from an earlier step, or a base64 data URL (data:<type>;base64,...). Use to add screenshots, logs, or documents to an issue. Not idempotent: each call appends new attachments.',
     idempotent: false,
   },
+  propertyGroups: [
+    { key: 'target', display: 'section', label: 'Attach to', icon: 'inbox', props: ['issue'] },
+    { key: 'files', display: 'section', label: 'Files to attach', icon: 'paperclip', props: ['files'] },
+  ],
   props: {
     issue: issueDropdown,
     files: Property.Array({
       displayName: 'Files',
-      description: 'Add files to attach. Each needs a file name and a file.',
       required: true,
       properties: {
         fileName: Property.ShortText({
           displayName: 'File Name',
-          description: 'The name the file will have in YouTrack (e.g. "screenshot.png").',
+          description: 'The name the file gets in YouTrack.',
+          placeholder: 'screenshot.png',
           required: true,
         }),
         fileContent: Property.File({
-          displayName: 'File Content (Base64)',
-          description: 'The file: a URL, a file from an earlier step, or a base64 data URL (data:<type>;base64,...).',
+          displayName: 'File',
+          description: 'A URL, or a file from an earlier step.',
           required: true,
         }),
       },

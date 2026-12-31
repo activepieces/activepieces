@@ -16,9 +16,17 @@ export const listTagsAction = createAction({
       'List tags visible to the current user, optionally filtered by a name substring; leave the filter empty to return all tags (up to Limit, default 100). Use to discover tag IDs before Add Tag to Issue or Remove Tag from Issue. Read-only and idempotent.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Tags to list', icon: 'tag', props: ['query', 'limit'] },
+  ],
   props: {
-    query: Property.ShortText({ displayName: 'Filter by Name', description: 'Filter tags by name. Leave empty for all.', required: false }),
-    limit: Property.Number({ displayName: 'Limit', description: 'Max tags. Default 100.', required: false, defaultValue: 100 }),
+    query: Property.ShortText({
+      displayName: 'Filter by Name',
+      description: 'Empty lists every tag you can see.',
+      placeholder: 'Regression',
+      required: false,
+    }),
+    limit: Property.Number({ displayName: 'Limit', description: 'Empty returns 100.', required: false, defaultValue: 100 }),
   },
   async run(context) {
     const items = await youtrackClient.listUpTo({

@@ -36,16 +36,21 @@ export const linkIssuesAction = createAction({
       'Create a directional relationship from a source issue (ID like "2-38" or "APT-5") to one or more target issues (readable IDs like "NP-92", several separated by spaces) with a link type phrase (relates to, depends on, duplicates, is duplicated by, parent for, subtask of, or another phrase from List Link Types). Each target is looked up first, one command clause is sent per target, and the links are read back afterwards; the step fails if YouTrack did not create them. Idempotent: re-creating an existing link of the same type leaves the relationship unchanged.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'source', display: 'section', label: 'Issue to link', icon: 'inbox', props: ['sourceIssue'] },
+    { key: 'relation', display: 'section', label: 'Relationship', icon: 'reply', props: ['linkType', 'targetIssueId'] },
+  ],
   props: {
     sourceIssue: issueDropdown,
     targetIssueId: Property.ShortText({
       displayName: 'Target Issue ID',
-      description: 'The readable ID of the issue to link to (e.g. "NP-92"), or several IDs separated by spaces. You can find this in the issue URL or header.',
+      description: 'From the issue URL or header. Separate several with spaces.',
+      placeholder: 'NP-92',
       required: true,
     }),
     linkType: Property.StaticDropdown({
       displayName: 'Link Type',
-      description: 'The type of relationship between the issues.',
+      description: 'For example, the first issue depends on the target issue.',
       required: true,
       defaultValue: 'relates to',
       options: {

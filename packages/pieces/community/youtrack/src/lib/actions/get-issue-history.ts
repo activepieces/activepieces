@@ -65,11 +65,14 @@ export const getIssueHistoryAction = createAction({
       'Retrieve the change history (activity log) of an issue, oldest first, filtered to the selected activity types (custom field changes and/or comments). Each row names the changed field, the added and removed values, the author and, for comments, the comment text. Fails rather than truncating when an issue has more than 2,000 matching activities. Read-only and idempotent.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'history', display: 'section', label: 'History to read', icon: 'text', props: ['issue', 'categories'] },
+  ],
   props: {
     issue: issueDropdown,
     categories: Property.StaticMultiSelectDropdown({
       displayName: 'Activity Types',
-      description: 'Select which types of activities to include.',
+      description: 'Above 2,000 entries the step fails, so pick fewer types.',
       required: true,
       defaultValue: ['CustomFieldCategory', 'CommentsCategory'],
       options: {

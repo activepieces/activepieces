@@ -1,4 +1,4 @@
-import { createAction } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { youtrackAuth } from '../auth';
 import { issueDropdown } from '../common';
@@ -18,7 +18,13 @@ export const deleteIssueAction = createAction({
       'Permanently delete an issue (ID like "2-38" or "APT-5") with its comments, attachments and history; this cannot be undone. Prefer Update Issue or Apply Command to resolve an issue instead. Not idempotent: a second call fails because the issue no longer exists.',
     idempotent: false,
   },
-  props: { issue: issueDropdown },
+  props: {
+    warning: Property.MarkDown({
+      variant: MarkdownVariant.WARNING,
+      value: 'This deletes the issue with its comments, attachments and history. It cannot be undone.',
+    }),
+    issue: issueDropdown,
+  },
   async run(context) {
     await youtrackClient.request<unknown>({
       auth: context.auth,

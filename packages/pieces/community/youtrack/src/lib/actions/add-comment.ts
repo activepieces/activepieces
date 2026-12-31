@@ -18,11 +18,15 @@ export const addCommentAction = createAction({
       'Post a comment on an issue, given the issue ID and Markdown text; optionally restrict visibility to one group (group ID from List Groups). Use to add a note or reply on an issue. Not idempotent: each call appends a new comment.',
     idempotent: false,
   },
+  propertyGroups: [
+    { key: 'target', display: 'section', label: 'Comment on', icon: 'inbox', props: ['issue'] },
+    { key: 'comment', display: 'section', label: 'Comment', icon: 'text', props: ['text', 'visibleToGroup'] },
+  ],
   props: {
     issue: issueDropdown,
     text: Property.LongText({
       displayName: 'Comment Text',
-      description: 'The comment text. Use Markdown for formatting. Mention users with @username.',
+      description: 'Markdown is rendered. Mention people with @login.',
       required: true,
     }),
     visibleToGroup: groupDropdown,
