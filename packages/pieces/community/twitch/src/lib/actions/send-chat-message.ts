@@ -7,7 +7,7 @@ export const sendChatMessage = createAction({
   auth: twitchAuth,
   name: 'send_chat_message',
   displayName: 'Send Chat Message',
-  description: 'Send a message to a channel\'s chat as your account. Requires the user:write:chat scope.',
+  description: 'Send a message to a channel\'s chat as your account.',
   classification: 'WRITE',
   audience: 'both',
   aiMetadata: {
@@ -15,12 +15,12 @@ export const sendChatMessage = createAction({
       'Post a chat message (max 500 characters) as the connected Twitch account into a channel\'s chat. broadcaster_id is the numeric ID of the channel (from Get Users); leave empty to post in your own channel. Optionally reply to a message with reply_parent_message_id. Fails if Twitch drops the message (for example AutoMod, banned or followers-only). Returns message_id and is_sent. Not idempotent: each call posts a new message.',
     idempotent: false,
   },
+  propertyGroups: [
+    { key: 'send_to', display: 'section', label: 'Send to', icon: 'send', props: ['broadcaster_id'] },
+    { key: 'message', display: 'section', label: 'Message', icon: 'text', props: ['message'] },
+  ],
   props: {
-    broadcaster_id: Property.ShortText({
-      displayName: 'Broadcaster ID',
-      description: 'Numeric ID of the channel to post in. Leave empty for your own channel.',
-      required: false,
-    }),
+    broadcaster_id: twitchCommon.props.broadcasterId({ access: 'any' }),
     message: Property.LongText({
       displayName: 'Message',
       description: 'Up to 500 characters.',
@@ -28,7 +28,10 @@ export const sendChatMessage = createAction({
     }),
     reply_parent_message_id: Property.ShortText({
       displayName: 'Reply To Message ID',
+      description: 'The chat message to reply to. Empty: sends a new message.',
+      placeholder: 'cc106a89-1814-919d-454c-f4f2f970aae7',
       required: false,
+      advanced: true,
     }),
   },
   outputSchema: {

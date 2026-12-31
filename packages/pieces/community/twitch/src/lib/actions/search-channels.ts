@@ -6,21 +6,28 @@ export const searchChannels = createAction({
   auth: twitchAuth,
   name: 'search_channels',
   displayName: 'Search Channels',
-  description: 'Search Twitch channels by name or description.',
+  description: 'Search Twitch channels by name.',
   classification: 'SEARCH',
   audience: 'both',
   aiMetadata: {
     description:
-      'Search Twitch channels whose name or description matches a query. Set live_only to "yes" to return only channels that are live now. Returns channels[] with id (the broadcaster ID), broadcaster_login, display_name, broadcaster_language, game_id, game_name, title, is_live, started_at (empty when offline), tags and thumbnail_url, plus count and next_cursor. Twitch stops paginating search results after a few pages.',
+      'Search Twitch channels whose name starts with a query (with live_only "yes", also the category being streamed). Set live_only to "yes" to return only channels that are live now. Returns channels[] with id (the broadcaster ID), broadcaster_login, display_name, broadcaster_language, game_id, game_name, title, is_live, started_at (empty when offline), tags and thumbnail_url, plus count and next_cursor. Twitch stops paginating search results after a few pages.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'search', display: 'section', label: 'Search', icon: 'filter', props: ['query', 'live_only'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit'] },
+  ],
   props: {
     query: Property.ShortText({
-      displayName: 'Query',
+      displayName: 'Search Term',
+      description: 'The start of the channel name.',
       required: true,
+      placeholder: 'loltyler1',
     }),
     live_only: Property.StaticDropdown({
       displayName: 'Live Channels Only',
+      description: 'Yes also matches the category being streamed.',
       required: false,
       defaultValue: 'no',
       options: {
@@ -30,12 +37,7 @@ export const searchChannels = createAction({
         ],
       },
     }),
-    limit: Property.Number({
-      displayName: 'Limit',
-      description: 'Maximum number of channels to return (1-1000).',
-      required: false,
-      defaultValue: 20,
-    }),
+    limit: twitchCommon.props.limit({ max: 1000 }),
   },
   outputSchema: {
     fields: [
@@ -64,7 +66,7 @@ export const searchChannels = createAction({
   async run({ auth, propsValue }) {
     const query = propsValue.query.trim();
     if (query.length === 0) {
-      throw new Error('Query must not be empty.');
+      throw new Error('Search Term must not be empty.');
     }
     const limit = twitchCommon.validateLimit(propsValue.limit);
     const { items, nextCursor } = await twitchCommon.paginate<TwitchChannelSearchResult>({

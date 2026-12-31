@@ -16,7 +16,7 @@ export const checkUserSubscription = createAction({
     idempotent: true,
   },
   props: {
-    broadcaster_id: twitchCommon.props.userId({ displayName: 'Broadcaster ID', description: 'Numeric Twitch user ID of the channel.' }),
+    broadcaster_id: twitchCommon.props.userId({ displayName: 'Channel ID', description: 'Numeric ID, from Get Users.' }),
   },
   outputSchema: {
     fields: [
@@ -32,7 +32,7 @@ export const checkUserSubscription = createAction({
     ],
   },
   async run({ auth, propsValue }) {
-    const broadcasterId = twitchCommon.requiredText({ value: propsValue.broadcaster_id, label: 'Broadcaster ID' });
+    const broadcasterId = twitchCommon.requiredText({ value: propsValue.broadcaster_id, label: 'Channel ID' });
     const user = await twitchCommon.getTokenUser({ auth });
     const response = await twitchCommon.requestOrNotFound<HelixPage<Record<string, unknown>>>({
       auth,

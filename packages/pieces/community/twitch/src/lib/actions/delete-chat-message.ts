@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { twitchAuth } from '../auth';
 import { twitchCommon } from '../common';
 
@@ -15,10 +15,20 @@ export const deleteChatMessage = createAction({
       'Delete a single chat message by message_id in a Twitch channel (default: the connected account). Requires moderator:manage:chat_messages; the connected account acts as the moderator and must have moderator rights. The message must be under 6 hours old and not from the broadcaster or a moderator. To remove all messages use Clear Chat. Returns success, broadcaster_id and message_id. A repeat call fails with 404 once the message is gone. This action is irreversible: confirm with the user before calling it.',
     idempotent: false,
   },
+  propertyGroups: [
+    { key: 'channel', display: 'section', label: 'Channel', icon: 'user', props: ['broadcaster_id'] },
+    { key: 'message_to_delete', display: 'section', label: 'Message to delete', icon: 'trash', props: ['warning', 'message_id'] },
+  ],
   props: {
-    broadcaster_id: twitchCommon.props.broadcasterId(),
+    broadcaster_id: twitchCommon.props.broadcasterId({ access: 'moderator' }),
+    warning: Property.MarkDown({
+      value: 'A deleted message cannot be restored.',
+      variant: MarkdownVariant.WARNING,
+    }),
     message_id: Property.ShortText({
       displayName: 'Message ID',
+      description: 'Sent in the last 6 hours, not by the streamer or a moderator.',
+      placeholder: 'cc106a89-1814-919d-454c-f4f2f970aae7',
       required: true,
     }),
   },

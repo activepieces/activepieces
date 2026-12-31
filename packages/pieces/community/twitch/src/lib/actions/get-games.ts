@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { twitchAuth } from '../auth';
 import { HelixPage, twitchCommon } from '../common';
 
@@ -15,17 +15,24 @@ export const getGames = createAction({
       'Look up Twitch categories (games) by category ID, exact name or IGDB ID (up to 100 values combined). Names must match exactly; use Search Categories for fuzzy matching. Returns games[] with id, name, box_art_url (a {width}x{height} template) and igdb_id. Unknown values are silently omitted.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'find', display: 'section', label: 'Find categories by', icon: 'tag', props: ['info', 'names', 'ids', 'igdb_ids'] },
+  ],
   props: {
-    ids: Property.Array({
-      displayName: 'Category IDs',
+    info: Property.MarkDown({ value: 'Fill in at least one of these fields. Up to 100 values in total.', variant: MarkdownVariant.INFO }),
+    names: Property.Array({
+      displayName: 'Names',
+      description: 'Exact Twitch names, such as Just Chatting.',
       required: false,
     }),
-    names: Property.Array({
-      displayName: 'Exact Names',
+    ids: Property.Array({
+      displayName: 'Category IDs',
+      description: 'From Search Categories.',
       required: false,
     }),
     igdb_ids: Property.Array({
       displayName: 'IGDB IDs',
+      description: 'IDs from the IGDB game database.',
       required: false,
     }),
   },

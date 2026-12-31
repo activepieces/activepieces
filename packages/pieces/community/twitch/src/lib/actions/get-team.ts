@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { twitchAuth } from '../auth';
 import { HelixPage, twitchCommon } from '../common';
 
@@ -15,15 +15,22 @@ export const getTeam = createAction({
       'Get one Twitch team by its name (the URL slug, for example "staff") or its numeric ID; give exactly one. Returns the team (id, team_name, team_display_name, info, thumbnail_url, banner, background_image_url, created_at, updated_at) and users[] (user_id, user_login, user_name). Fails with Twitch\'s 404 when the team does not exist.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'team', display: 'section', label: 'Team', icon: 'users', props: ['info', 'name', 'id'] },
+  ],
   props: {
+    info: Property.MarkDown({ value: 'Fill in exactly one of these fields.', variant: MarkdownVariant.INFO }),
     name: Property.ShortText({
       displayName: 'Team Name',
-      description: 'The team slug, for example staff.',
+      description: "The last part of the team's URL, such as staff.",
       required: false,
+      placeholder: 'staff',
     }),
     id: Property.ShortText({
       displayName: 'Team ID',
+      description: 'From Get Channel Teams.',
       required: false,
+      placeholder: '6358',
     }),
   },
   outputSchema: {

@@ -16,7 +16,7 @@ export const addModerator = createAction({
     idempotent: false,
   },
   props: {
-    user_id: twitchCommon.props.userId({ displayName: 'User ID', description: 'Numeric Twitch ID of the user. Use Get Users to find it.' }),
+    user_id: twitchCommon.props.userId({ displayName: 'User ID', description: 'Numeric ID of the user, from Get Users.' }),
   },
   outputSchema: {
     fields: [

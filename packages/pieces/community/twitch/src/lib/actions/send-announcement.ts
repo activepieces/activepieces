@@ -7,7 +7,7 @@ export const sendAnnouncement = createAction({
   auth: twitchAuth,
   name: 'send_announcement',
   displayName: 'Send Announcement',
-  description: 'Send a highlighted announcement to a channel\'s chat where you are broadcaster or moderator. Requires the moderator:manage:announcements scope.',
+  description: 'Send a highlighted announcement to a channel\'s chat.',
   classification: 'WRITE',
   audience: 'both',
   aiMetadata: {
@@ -15,12 +15,12 @@ export const sendAnnouncement = createAction({
       'Post a highlighted announcement (max 500 characters) into a Twitch channel\'s chat as the connected account, which must be the broadcaster or a moderator of that channel. broadcaster_id is the numeric channel ID (from Get Users); leave empty for your own channel. color is primary (channel accent), blue, green, orange or purple. Returns success, broadcaster_id and moderator_id. Not idempotent: each call posts a new announcement.',
     idempotent: false,
   },
+  propertyGroups: [
+    { key: 'send_to', display: 'section', label: 'Send to', icon: 'send', props: ['broadcaster_id'] },
+    { key: 'announcement', display: 'section', label: 'Announcement', icon: 'text', props: ['message', 'color'] },
+  ],
   props: {
-    broadcaster_id: Property.ShortText({
-      displayName: 'Broadcaster ID',
-      description: 'Numeric ID of the channel. Leave empty for your own channel.',
-      required: false,
-    }),
+    broadcaster_id: twitchCommon.props.broadcasterId({ access: 'moderator' }),
     message: Property.LongText({
       displayName: 'Message',
       description: 'Up to 500 characters.',
