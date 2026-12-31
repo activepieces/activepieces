@@ -82,21 +82,25 @@ function fieldProps() {
 		label: Property.ShortText({
 			displayName: 'Field Label',
 			required: true,
+			width: 'half',
 		}),
 		fieldType: Property.StaticDropdown({
 			displayName: 'Field Type',
 			required: true,
 			options: { disabled: false, options: FIELD_TYPES },
+			width: 'half',
 		}),
 		choices: Property.Array({
 			displayName: 'Choices',
-			description: 'Options for a single or multiple select field.',
+			description: 'Required for Single Select and Multiple Select fields.',
 			required: false,
 		}),
 		slug: Property.ShortText({
 			displayName: 'Field Slug',
-			description: 'Optional key for the field (lowercase letters, digits and _, starting with a letter, up to 30 characters). Generated when empty.',
+			description: 'Lowercase letters, digits and _, starting with a letter. Generated when empty.',
+			placeholder: 'customer_email',
 			required: false,
+			advanced: true,
 		}),
 	};
 }
@@ -105,7 +109,7 @@ export const addField = createAction({
 	name: 'add_field',
 	classification: 'WRITE',
 	displayName: 'Add Field',
-	description: 'Adds a new field (column) to a table.',
+	description: 'Adds a field to a table.',
 	audience: 'human',
 	aiMetadata: {
 		description: 'Builder version with solution and table pickers; agents should use Add Field (by ID). Adds one field: text, text area, number, currency, percent, date, yes/no, email, link, single or multiple select (with choices) or files. Changes the table schema for everyone using it and needs permission to edit the solution. Returns the new field with its slug. Not idempotent: each call adds another field.',
@@ -117,6 +121,10 @@ export const addField = createAction({
 		tableId: smartsuiteCommon.tableId,
 		...fieldProps(),
 	},
+	propertyGroups: [
+		{ key: 'table', display: 'section', label: 'Table', icon: 'file', props: ['solutionId', 'tableId'] },
+		{ key: 'field', display: 'section', label: 'New Field', icon: 'type', props: ['label', 'fieldType', 'choices'] },
+	],
 	outputSchema: outputSchemas['addField'],
 	async run({ auth, propsValue }) {
 		return addOne({ credentials: smartSuiteClient.credentialsOf(auth), tableId: propsValue.tableId, label: propsValue.label, fieldType: propsValue.fieldType, choices: propsValue.choices, slug: propsValue.slug });

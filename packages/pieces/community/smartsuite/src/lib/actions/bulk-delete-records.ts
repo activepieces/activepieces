@@ -1,4 +1,4 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import { smartsuiteAuth } from '../auth';
 import { smartSuiteApi } from '../common';
 import { smartSuiteClient, SmartSuiteCredentials } from '../common/client';
@@ -26,7 +26,7 @@ export const bulkDeleteRecords = createAction({
 	name: 'bulk_delete_records',
 	classification: 'DESTRUCTIVE',
 	displayName: 'Delete Records (Bulk)',
-	description: `Deletes up to ${MAX_BULK} records in one request.`,
+	description: `Moves up to ${MAX_BULK} records to the trash in one request.`,
 	audience: 'human',
 	aiMetadata: {
 		description: 'Builder version with solution and table pickers; agents should use Delete Records (Bulk, by ID). Deletes 1-25 records. Moves the records to the solution trash in a single request; they can be brought back with Restore Record. Returns the IDs SmartSuite reports as deleted. Idempotent in effect: deleting records that are already in the trash leaves them deleted.',
@@ -37,6 +37,10 @@ export const bulkDeleteRecords = createAction({
 		solutionId: smartsuiteCommon.solutionId,
 		tableId: smartsuiteCommon.tableId,
 		recordIds: recordIdsProp(),
+		trashNote: Property.MarkDown({
+			value: 'The records move to the trash. Restore Record brings them back.',
+			variant: MarkdownVariant.INFO,
+		}),
 	},
 	outputSchema: outputSchemas['bulkDelete'],
 	async run({ auth, propsValue }) {

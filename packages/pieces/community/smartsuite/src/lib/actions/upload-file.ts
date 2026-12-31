@@ -9,7 +9,7 @@ export const uploadFile = createAction({
 	name: 'upload_file',
 	classification: 'WRITE',
 	displayName: 'Upload File',
-	description: 'Uploads a file and attaches it to a record.',
+	description: 'Attaches a file to a record\'s Files & Images field.',
 	audience: 'human',
 	aiMetadata: {
 		description: 'Uploads a file to a Files & Images field picked from the table schema, then returns the files now in that field. Agents should use Attach File to Record (by ID). Not idempotent: each call adds another attachment.',
@@ -28,10 +28,14 @@ export const uploadFile = createAction({
 		}),
 		file: Property.File({
 			displayName: 'File',
-			description: 'The file to upload (up to 100 MB).',
+			description: 'The file to attach, up to 100 MB.',
 			required: true,
 		}),
 	},
+	propertyGroups: [
+		{ key: 'record', display: 'section', label: 'Record', icon: 'tag', props: ['solutionId', 'tableId', 'recordId'] },
+		{ key: 'attachment', display: 'section', label: 'Attachment', icon: 'paperclip', props: ['field', 'file'] },
+	],
 	outputSchema: outputSchemas['uploadFile'],
 	async run({ auth, propsValue }) {
 		const { recordId, field, tableId, file } = propsValue;

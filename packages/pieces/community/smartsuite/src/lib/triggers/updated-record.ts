@@ -11,7 +11,7 @@ export const updatedRecord = createTrigger({
 	name: 'updated_record',
 	classification: 'READ',
 	displayName: 'Updated Record',
-	description: 'Triggers when a record is updated in the specified table.',
+	description: 'Triggers when a record is updated in the selected table.',
 	aiMetadata: {
 		description: 'Fires when an existing record is updated in the specified SmartSuite solution and table, delivering the changed record keyed by field label. Use to start a flow whenever a row in that table is modified.',
 	},

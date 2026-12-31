@@ -1,9 +1,7 @@
 import { createPiece } from '@activepieces/pieces-framework';
 import { PieceCategory } from '@activepieces/pieces-framework';
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { smartsuiteAuth } from './lib/auth';
-import { SMARTSUITE_API_URL } from './lib/common/constants';
-import { smartSuiteClient } from './lib/common/client';
+import { smartsuiteCustomApiCall } from './lib/actions/custom-api-call';
 
 import { createRecord } from './lib/actions/create-record';
 import { updateRecord } from './lib/actions/update-record';
@@ -46,7 +44,7 @@ export const smartsuite = createPiece({
 	categories: [PieceCategory.PRODUCTIVITY],
 	auth: smartsuiteAuth,
 	minimumSupportedRelease: '0.88.2',
-	authors: ['Kunal-Darekar', 'kishanprmr'],
+	authors: ['Kunal-Darekar', 'kishanprmr', 'Talaljaber'],
 	actions: [
 		createRecord,
 		updateRecord,
@@ -93,11 +91,7 @@ export const smartsuite = createPiece({
 		updateRecordFieldsAi,
 		deleteRecordByIdAi,
 		attachFileByIdAi,
-		createCustomApiCallAction({
-			auth: smartsuiteAuth,
-			baseUrl: () => SMARTSUITE_API_URL,
-			authMapping: async (auth) => smartSuiteClient.authHeaders(auth.props),
-		}),
+		smartsuiteCustomApiCall,
 	],
 	triggers: [newRecord, updatedRecord],
 });

@@ -3,6 +3,7 @@ import { smartsuiteAuth } from '../auth';
 import { smartsuiteCommon, transformRecordFields } from '../common/props';
 import { smartSuiteApi } from '../common';
 import { smartSuiteClient } from '../common/client';
+import { smartSuiteFilters } from '../common/filters';
 import { smartSuiteInputs } from '../common/inputs';
 import { outputSchemas } from '../output-schemas';
 
@@ -12,7 +13,7 @@ export const findRecords = createAction({
 	name: 'find_records',
 	classification: 'SEARCH',
 	displayName: 'Find Records',
-	description: 'Searches for records in the specified table based on criteria.',
+	description: 'Finds records where a field equals a value.',
 	audience: 'human',
 	aiMetadata: {
 		description: 'Finds SmartSuite records where one chosen field equals a value, keyed by field label. Agents should use List Records (by Table ID) with a filter instead. Read-only and idempotent.',
@@ -25,14 +26,19 @@ export const findRecords = createAction({
 		searchField: smartsuiteCommon.tableFieldDropdown({ displayName: 'Search Field', required: true }),
 		searchValue: Property.ShortText({
 			displayName: 'Search Value',
+			description: 'Finds an exact match, or this item in a list. Dates: YYYY-MM-DD.',
 			required: true,
 		}),
 		maxRecords: Property.Number({
 			displayName: 'Max Records',
-			description: `Stop after this many matches (1-${HARD_MAX_RECORDS}). Leave empty to return all matches up to ${HARD_MAX_RECORDS}; Has More tells you if more exist.`,
+			description: 'Stop after this many matches. Empty returns up to 10,000.',
 			required: false,
 		}),
 	},
+	propertyGroups: [
+		{ key: 'table', display: 'section', label: 'Table', icon: 'file', props: ['solutionId', 'tableId'] },
+		{ key: 'search', display: 'section', label: 'Search', icon: 'filter', props: ['searchField', 'searchValue', 'maxRecords'] },
+	],
 	outputSchema: outputSchemas['findRecords'],
 	async run({ auth, propsValue }) {
 		const { tableId, searchField, searchValue } = propsValue;
@@ -49,10 +55,7 @@ export const findRecords = createAction({
 		const { items, hasMore } = await smartSuiteApi.collectRecords({
 			credentials,
 			tableId,
-			filter: {
-				operator: 'and',
-				fields: [{ field, comparison: 'is', value: searchValue }],
-			},
+			filter: smartSuiteFilters.equals({ tableSchema: table.structure, slug: field, value: searchValue }),
 			maxRecords,
 		});
 		return {

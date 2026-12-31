@@ -1,4 +1,4 @@
-import { createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { smartsuiteAuth } from '../auth';
 import { smartsuiteCommon } from '../common/props';
@@ -8,8 +8,8 @@ import { outputSchemas } from '../output-schemas';
 export const deleteRecord = createAction({
 	name: 'delete_record',
 	classification: 'DESTRUCTIVE',
-	displayName: 'Delete a Record',
-	description: 'Deletes a record from the specified table',
+	displayName: 'Delete Record',
+	description: 'Moves a record to the trash.',
 	audience: 'human',
 	aiMetadata: {
 		description: 'Moves one SmartSuite record to the solution trash (it can be brought back with Restore Record). Agents should use Delete Record (by ID). Idempotent: deleting a record that is already in the trash succeeds again, and a record that no longer exists at all (404) succeeds with alreadyDeleted true.',
@@ -20,6 +20,10 @@ export const deleteRecord = createAction({
 		solutionId: smartsuiteCommon.solutionId,
 		tableId: smartsuiteCommon.tableId,
 		recordId: smartsuiteCommon.recordId,
+		trashNote: Property.MarkDown({
+			value: 'The record moves to the trash. Restore Record brings it back.',
+			variant: MarkdownVariant.INFO,
+		}),
 	},
 	outputSchema: outputSchemas['deleteRecord'],
 	async run({ auth, propsValue }) {

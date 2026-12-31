@@ -8,7 +8,7 @@ export const listSolutions = createAction({
 	name: 'list_solutions',
 	classification: 'SEARCH',
 	displayName: 'List Solutions',
-	description: 'Lists the solutions (workspaces of tables) your account can access.',
+	description: 'Lists the solutions your account can access.',
 	audience: 'both',
 	aiMetadata: {
 		description: 'Returns every SmartSuite solution the connected user can access, with ID, name, status and table/record counts. Use first to find a Solution ID, then List Tables. Read-only and idempotent.',
@@ -18,7 +18,7 @@ export const listSolutions = createAction({
 	props: {
 		includeHidden: Property.Checkbox({
 			displayName: 'Include Hidden Solutions',
-			description: 'Also return hidden and system solutions.',
+			description: 'Also return solutions marked as hidden.',
 			required: false,
 			defaultValue: false,
 		}),

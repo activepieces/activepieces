@@ -11,7 +11,7 @@ export const newRecord = createTrigger({
 	name: 'new_record',
 	classification: 'READ',
 	displayName: 'New Record',
-	description: 'Triggers when a new record is created in the specified table',
+	description: 'Triggers when a record is created in the selected table.',
 	aiMetadata: {
 		description: 'Fires when a new record is created in the specified SmartSuite solution and table, delivering the created record keyed by field label. Use to start a flow whenever a row is added to that table.',
 	},
