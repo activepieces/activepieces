@@ -10,7 +10,7 @@ const findBrands = createAction({
   name: 'findBrands',
   classification: 'SEARCH',
   displayName: 'Find Brands',
-  description: 'Search for brands by name. Costs 1 Foreplay credit per search.',
+  description: 'Search brands by name. Costs 1 credit per search.',
   audience: 'human',
   aiMetadata: {
     description: 'Search Foreplay brands by name and return raw brand objects with their IDs and Facebook page IDs. Costs 1 credit per call.',
@@ -18,9 +18,12 @@ const findBrands = createAction({
   },
   outputSchema: foreplayOutputSchemas.rawBrands,
   props: {
-    query: Property.ShortText({ displayName: 'Brand Name', description: 'Brand name to search for, e.g. Nike.', required: true }),
-    limit: Property.Number({ displayName: 'Limit', description: 'Number of brands to return (1 to 100).', required: false, defaultValue: 10 }),
+    query: Property.ShortText({ displayName: 'Brand Name', placeholder: 'Nike', required: true }),
+    limit: Property.Number({ displayName: 'Limit', description: 'Brands to return, 1 to 100.', required: false, defaultValue: 10 }),
   },
+  propertyGroups: [
+    { key: 'search', display: 'section', label: 'Search', icon: 'text', props: ['query', 'limit'] },
+  ],
   async run({ auth, propsValue }) {
     const response = await foreplayClient.request({
       auth,
