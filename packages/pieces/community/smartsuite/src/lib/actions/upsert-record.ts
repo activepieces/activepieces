@@ -1,8 +1,9 @@
 import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { smartsuiteAuth } from '../auth';
-import { smartSuiteApi, SmartSuiteRecord } from '../common';
+import { smartSuiteApi, SmartSuiteRecord, TableStucture } from '../common';
 import { smartSuiteClient, SmartSuiteCredentials } from '../common/client';
+import { smartSuiteFilters } from '../common/filters';
 import { smartSuiteInputs } from '../common/inputs';
 import { formatRecordFields, smartsuiteCommon } from '../common/props';
 import { outputSchemas } from '../output-schemas';
@@ -10,6 +11,7 @@ import { outputSchemas } from '../output-schemas';
 async function upsert({
 	credentials,
 	tableId,
+	tableSchema,
 	matchField,
 	matchValue,
 	createMatchValue,
@@ -17,6 +19,7 @@ async function upsert({
 }: {
 	credentials: SmartSuiteCredentials;
 	tableId: unknown;
+	tableSchema: TableStucture[];
 	matchField: string;
 	matchValue: string;
 	createMatchValue: unknown;
@@ -26,7 +29,7 @@ async function upsert({
 	const matches = await smartSuiteApi.listRecordsPage({
 		credentials,
 		tableId,
-		filter: { operator: 'and', fields: [{ field: matchField, comparison: 'is', value: matchValue }] },
+		filter: smartSuiteFilters.equals({ tableSchema, slug: matchField, value: matchValue }),
 		limit: 2,
 		offset: 0,
 	});
@@ -75,11 +78,11 @@ export const upsertRecord = createAction({
 		}),
 		matchValue: Property.ShortText({
 			displayName: 'Match Value',
-			description: 'The value to look for in that field.',
+			description: 'The value to look for in that field. Dates: YYYY-MM-DD.',
 			required: true,
 		}),
 		keepNote: Property.MarkDown({
-			value: 'When a record matches, fields you leave empty keep their current value.',
+			value: 'When a record matches, fields you leave empty keep their current value. A Yes/No field left off is saved as No.',
 			variant: MarkdownVariant.INFO,
 		}),
 		fields: smartsuiteCommon.tableFields,
@@ -96,9 +99,10 @@ export const upsertRecord = createAction({
 		const credentials = smartSuiteClient.credentialsOf(auth);
 		const table = await smartSuiteApi.getTable({ credentials, tableId: propsValue.tableId });
 		const fields = formatRecordFields({ tableSchema: table.structure, tableValues: propsValue.fields ?? {} });
-		const formattedMatch = formatRecordFields({ tableSchema: table.structure, tableValues: { [matchField]: matchValue } });
-		const createMatchValue = matchField in formattedMatch ? formattedMatch[matchField] : matchValue;
-		return upsert({ credentials, tableId: propsValue.tableId, matchField, matchValue, createMatchValue, fields });
+		const matchInput = smartSuiteFilters.listIfNeeded({ tableSchema: table.structure, slug: matchField, value: matchValue });
+		const formattedMatch = formatRecordFields({ tableSchema: table.structure, tableValues: { [matchField]: matchInput } });
+		const createMatchValue = matchField in formattedMatch ? formattedMatch[matchField] : matchInput;
+		return upsert({ credentials, tableId: propsValue.tableId, tableSchema: table.structure, matchField, matchValue, createMatchValue, fields });
 	},
 });
 
@@ -135,6 +139,8 @@ export const upsertRecordById = createAction({
 		const matchField = smartSuiteInputs.requireText({ value: propsValue.matchField, label: 'Match Field' });
 		const matchValue = smartSuiteInputs.requireText({ value: propsValue.matchValue, label: 'Match Value' });
 		const fields = smartSuiteInputs.requireObject({ value: propsValue.fields, label: 'Fields' });
-		return upsert({ credentials: smartSuiteClient.credentialsOf(auth), tableId: propsValue.tableId, matchField, matchValue, createMatchValue: matchValue, fields });
+		const credentials = smartSuiteClient.credentialsOf(auth);
+		const table = await smartSuiteApi.getTable({ credentials, tableId: propsValue.tableId });
+		return upsert({ credentials, tableId: propsValue.tableId, tableSchema: table.structure, matchField, matchValue, createMatchValue: matchValue, fields });
 	},
 });

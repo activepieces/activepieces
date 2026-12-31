@@ -3,6 +3,7 @@ import { smartsuiteAuth } from '../auth';
 import { smartsuiteCommon, transformRecordFields } from '../common/props';
 import { smartSuiteApi } from '../common';
 import { smartSuiteClient } from '../common/client';
+import { smartSuiteFilters } from '../common/filters';
 import { smartSuiteInputs } from '../common/inputs';
 import { outputSchemas } from '../output-schemas';
 
@@ -25,17 +26,13 @@ export const findRecords = createAction({
 		searchField: smartsuiteCommon.tableFieldDropdown({ displayName: 'Search Field', required: true }),
 		searchValue: Property.ShortText({
 			displayName: 'Search Value',
-			description: 'Returns records whose field equals this value.',
+			description: 'Finds an exact match, or this item in a list. Dates: YYYY-MM-DD.',
 			required: true,
 		}),
 		maxRecords: Property.Number({
 			displayName: 'Max Records',
 			description: 'Stop after this many matches. Empty returns up to 10,000.',
 			required: false,
-			display: 'stepper',
-			min: 1,
-			max: HARD_MAX_RECORDS,
-			step: 1,
 		}),
 	},
 	propertyGroups: [
@@ -58,10 +55,7 @@ export const findRecords = createAction({
 		const { items, hasMore } = await smartSuiteApi.collectRecords({
 			credentials,
 			tableId,
-			filter: {
-				operator: 'and',
-				fields: [{ field, comparison: 'is', value: searchValue }],
-			},
+			filter: smartSuiteFilters.equals({ tableSchema: table.structure, slug: field, value: searchValue }),
 			maxRecords,
 		});
 		return {

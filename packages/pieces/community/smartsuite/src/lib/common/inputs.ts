@@ -125,10 +125,6 @@ const aiProps = {
 			description: 'How many items to return, from 1 to 1000.',
 			required: false,
 			defaultValue: fallback,
-			display: 'stepper',
-			min: 1,
-			max: 1000,
-			step: 1,
 		}),
 	offset: () =>
 		Property.Number({

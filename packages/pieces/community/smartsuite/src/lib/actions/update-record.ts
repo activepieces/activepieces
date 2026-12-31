@@ -13,7 +13,7 @@ export const updateRecord = createAction({
 	description: 'Updates a record in the selected table.',
 	audience: 'human',
 	aiMetadata: {
-		description: 'Patches an existing SmartSuite record using form fields built from the table schema; only filled-in fields are sent and the output is keyed by field label. Agents should use Update Record Fields (by ID) instead. Idempotent: re-applying the same values leaves the record unchanged.',
+		description: 'Patches an existing SmartSuite record using form fields built from the table schema; empty fields are not sent, a Yes/No field left off is sent as No, and the output is keyed by field label. Agents should use Update Record Fields (by ID) instead. Idempotent: re-applying the same values leaves the record unchanged.',
 		idempotent: true,
 	},
 	auth: smartsuiteAuth,
@@ -22,7 +22,7 @@ export const updateRecord = createAction({
 		tableId: smartsuiteCommon.tableId,
 		recordId: smartsuiteCommon.recordId,
 		keepNote: Property.MarkDown({
-			value: 'Fields you leave empty keep their current value.',
+			value: 'Fields you leave empty keep their current value. A Yes/No field left off is saved as No.',
 			variant: MarkdownVariant.INFO,
 		}),
 		fields: smartsuiteCommon.tableFields,

@@ -106,19 +106,19 @@ describe('record writes', () => {
 
 describe('upsert_record', () => {
 	test('updates the single match', async () => {
-		const seen = stubFetch((request: SeenRequest) => (request.path.endsWith('/records/list/') ? { body: { items: [{ id: 'r1' }], total: 1 } } : { body: { id: 'r1' } }));
+		const seen = stubFetch((request: SeenRequest) => (request.method === 'GET' ? { body: TABLE } : request.path.endsWith('/records/list/') ? { body: { items: [{ id: 'r1' }], total: 1 } } : { body: { id: 'r1' } }));
 		await expect(run(upsertRecordById)({ tableId: 't1', matchField: 'title', matchValue: 'A', fields: { s_sel: 'new' } })).resolves.toMatchObject({ action: 'updated' });
-		expect(seen[1]).toMatchObject({ method: 'PATCH', path: '/applications/t1/records/r1/', body: { s_sel: 'new' } });
+		expect(seen[2]).toMatchObject({ method: 'PATCH', path: '/applications/t1/records/r1/', body: { s_sel: 'new' } });
 	});
 	test('creates with the match value when none match', async () => {
-		const seen = stubFetch((request: SeenRequest) => (request.path.endsWith('/records/list/') ? { body: { items: [], total: 0 } } : { status: 201, body: { id: 'r2' } }));
+		const seen = stubFetch((request: SeenRequest) => (request.method === 'GET' ? { body: TABLE } : request.path.endsWith('/records/list/') ? { body: { items: [], total: 0 } } : { status: 201, body: { id: 'r2' } }));
 		await expect(run(upsertRecordById)({ tableId: 't1', matchField: 'title', matchValue: 'A', fields: { s_sel: 'new' } })).resolves.toMatchObject({ action: 'created' });
-		expect(seen[1]).toMatchObject({ method: 'POST', body: { title: 'A', s_sel: 'new' } });
+		expect(seen[2]).toMatchObject({ method: 'POST', body: { title: 'A', s_sel: 'new' } });
 	});
 	test('refuses to change anything when more than one record matches', async () => {
-		const seen = stubFetch(() => ({ body: { items: [{ id: 'a' }, { id: 'b' }], total: 2 } }));
+		const seen = stubFetch((request: SeenRequest) => (request.method === 'GET' ? { body: TABLE } : { body: { items: [{ id: 'a' }, { id: 'b' }], total: 2 } }));
 		await expect(run(upsertRecordById)({ tableId: 't1', matchField: 'title', matchValue: 'A', fields: {} })).rejects.toThrow(/More than one/);
-		expect(seen).toHaveLength(1);
+		expect(seen).toHaveLength(2);
 	});
 });
 
