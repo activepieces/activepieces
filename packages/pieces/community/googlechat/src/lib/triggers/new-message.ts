@@ -7,6 +7,7 @@ import {
   triggerLimitsNotice,
 } from '../common/props';
 import { googleChatAPIService } from '../common/requests';
+import { chatEvents } from '../common/events';
 
 export const newMessage = createTrigger({
   auth: googleChatApiAuth,
@@ -99,13 +100,6 @@ export const newMessage = createTrigger({
       });
   },
   async run(context) {
-    const messageData = JSON.parse(
-      Buffer.from(
-        (context.payload.body as any).message.data,
-        'base64'
-      ).toString('utf-8')
-    );
-
-    return [messageData];
+    return chatEvents.readMessages(context.payload.body);
   },
 });

@@ -1,6 +1,10 @@
 import { HttpMethod, httpClient } from '@activepieces/pieces-common';
 import { GOOGLE_SERVICE_ENTITIES } from './constants';
 
+const MAX_LIST_PAGES = 10;
+const DIRECTORY_PEOPLE_PATH =
+  '/v1/people:listDirectoryPeople?sources=DIRECTORY_SOURCE_TYPE_DOMAIN_PROFILE&sources=DIRECTORY_SOURCE_TYPE_DOMAIN_CONTACT&readMask=names,emailAddresses';
+
 async function fireHttpRequest({
   method,
   path,
@@ -63,20 +67,35 @@ export const googleChatAPIService = {
     isPrivate?: boolean;
     privateMessageViewer?: string;
   }) {
+    const threadName = thread?.trim();
+    const viewerName = privateMessageViewer?.trim();
+
+    if (isPrivate && !viewerName) {
+      throw new Error(
+        'The message was not sent: a private message needs a recipient. Set Private Message Recipient, or turn off Send as Private Message.'
+      );
+    }
+
+    if (messageReplyOption === 'REPLY_MESSAGE_OR_FAIL' && !threadName) {
+      throw new Error(
+        'The message was not sent: Reply Behavior is set to reply only, but Thread is empty. Set a thread, or change Reply Behavior.'
+      );
+    }
+
     const body = {
       text,
-      ...(thread ? { thread: { name: thread } } : {}),
-      ...(isPrivate && privateMessageViewer
+      ...(threadName ? { thread: { name: threadName } } : {}),
+      ...(isPrivate && viewerName
         ? {
             privateMessageViewer: {
-              name: privateMessageViewer.replace(/^people\//, 'users/'),
+              name: viewerName.replace(/^people\//, 'users/'),
             },
           }
         : {}),
     };
 
     const query = new URLSearchParams({
-      ...(thread
+      ...(threadName
         ? {
             messageReplyOption:
               messageReplyOption || 'REPLY_MESSAGE_FALLBACK_TO_NEW_THREAD',
@@ -214,8 +233,43 @@ export const googleChatAPIService = {
     return await fetchAllPages<DirectoryPerson>({
       accessToken,
       entity: 'people',
-      path: `/v1/people:listDirectoryPeople?sources=DIRECTORY_SOURCE_TYPE_DOMAIN_PROFILE&sources=DIRECTORY_SOURCE_TYPE_DOMAIN_CONTACT&readMask=names,emailAddresses`,
+      path: DIRECTORY_PEOPLE_PATH,
       itemsKey: 'people',
+    });
+  },
+  async findPersonByEmail({
+    accessToken,
+    email,
+  }: {
+    accessToken: string;
+    email: string;
+  }) {
+    return await findInPages<DirectoryPerson>({
+      accessToken,
+      entity: 'people',
+      path: DIRECTORY_PEOPLE_PATH,
+      itemsKey: 'people',
+      matches: (person) =>
+        person.emailAddresses?.some(
+          (address) => address.value?.toLowerCase() === email.toLowerCase()
+        ) ?? false,
+    });
+  },
+  async findSpaceMember({
+    accessToken,
+    spaceId,
+    userName,
+  }: {
+    accessToken: string;
+    spaceId: string;
+    userName: string;
+  }) {
+    return await findInPages<ChatMembership>({
+      accessToken,
+      entity: 'chat',
+      path: `/v1/${spaceId}/members`,
+      itemsKey: 'memberships',
+      matches: (membership) => membership.member?.name === userName,
     });
   },
   async deleteWorkspaceEventsSubscription({
@@ -478,22 +532,47 @@ export const googleChatAPIService = {
   },
 };
 
-async function fetchAllPages<T>({
+async function fetchAllPages<T>(request: ListRequest): Promise<T[]> {
+  let items: T[] = [];
+  let pageCount = 0;
+
+  for await (const pageItems of readPages<T>(request)) {
+    items = [...items, ...pageItems];
+    pageCount++;
+
+    if (pageCount === MAX_LIST_PAGES) {
+      break;
+    }
+  }
+
+  return items;
+}
+
+async function findInPages<T>({
+  matches,
+  ...request
+}: ListRequest & { matches: (item: T) => boolean }): Promise<T | undefined> {
+  for await (const pageItems of readPages<T>(request)) {
+    const match = pageItems.find(matches);
+
+    if (match) {
+      return match;
+    }
+  }
+
+  return undefined;
+}
+
+async function* readPages<T>({
   accessToken,
   entity,
   path,
   itemsKey,
-}: {
-  accessToken: string;
-  entity: keyof typeof GOOGLE_SERVICE_ENTITIES;
-  path: string;
-  itemsKey: ListItemsKey;
-}): Promise<T[]> {
+}: ListRequest): AsyncGenerator<T[]> {
   const separator = path.includes('?') ? '&' : '?';
-  let items: T[] = [];
   let pageToken: string | undefined;
 
-  for (let page = 0; page < 10; page++) {
+  do {
     const tokenParam: string = pageToken
       ? `&pageToken=${encodeURIComponent(pageToken)}`
       : '';
@@ -504,15 +583,9 @@ async function fetchAllPages<T>({
       path: `${path}${separator}pageSize=1000${tokenParam}`,
     });
 
-    items = [...items, ...(response[itemsKey] ?? [])];
+    yield response[itemsKey] ?? [];
     pageToken = response.nextPageToken;
-
-    if (!pageToken) {
-      break;
-    }
-  }
-
-  return items;
+  } while (pageToken);
 }
 
 function toClientMessageId(customMessageId: string) {
@@ -525,6 +598,13 @@ function toClientMessageId(customMessageId: string) {
 }
 
 type ListItemsKey = 'spaces' | 'memberships' | 'people';
+
+type ListRequest = {
+  accessToken: string;
+  entity: keyof typeof GOOGLE_SERVICE_ENTITIES;
+  path: string;
+  itemsKey: ListItemsKey;
+};
 
 type ListResponse<T> = { nextPageToken?: string } & {
   [key in ListItemsKey]?: T[];

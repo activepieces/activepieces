@@ -8,6 +8,7 @@ import {
   triggerLimitsNotice,
 } from '../common/props';
 import { googleChatAPIService } from '../common/requests';
+import { chatEvents } from '../common/events';
 
 export const newMention = createTrigger({
   auth: googleChatApiAuth,
@@ -101,37 +102,12 @@ export const newMention = createTrigger({
       });
   },
   async run(context) {
-    const messageData = JSON.parse(
-      Buffer.from(
-        (context.payload.body as any).message.data,
-        'base64'
-      ).toString('utf-8')
-    );
-
     const { spaceMemberId } = context.propsValue;
 
-    if (!messageData.message?.annotations) {
-      return [];
-    }
-
-    const mentions = messageData.message.annotations.filter(
-      (a: any) => a.type === 'USER_MENTION'
-    );
-
-    if (mentions.length === 0) {
-      return [];
-    }
-
-    if (spaceMemberId) {
-      const isMatch = mentions.some(
-        (m: any) => m.userMention?.user?.name === spaceMemberId
+    return chatEvents
+      .readMessages(context.payload.body)
+      .filter((event) =>
+        chatEvents.mentionsUser({ event, userName: spaceMemberId })
       );
-
-      if (!isMatch) {
-        return [];
-      }
-    }
-
-    return [messageData];
   },
 });

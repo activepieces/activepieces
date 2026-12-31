@@ -26,7 +26,7 @@ export const sendAMessage = createAction({
     thread: threadsDropdown({ refreshers: ['auth', 'spaceId'], required: false }),
     messageReplyOption: Property.StaticDropdown({
       displayName: 'Reply Behavior',
-      description: 'Only used when a thread is picked. Empty: reply or start new thread.',
+      description: 'Named spaces only, with a thread. Empty: reply or start new thread.',
       required: false,
       options: {
         options: [
@@ -50,14 +50,14 @@ export const sendAMessage = createAction({
     }),
     isPrivate: Property.Checkbox({
       displayName: 'Send as Private Message',
-      description: 'Google rejects this here. No recipient: the whole space sees it.',
+      description: 'Needs a recipient. Google allows it only for Chat app sign-ins.',
       required: false,
       advanced: true,
     }),
     privateMessageViewer: peoplesDropdown({
       refreshers: ['auth'],
       displayName: 'Private Message Recipient',
-      description: 'Used with a private message. Empty: everyone sees it.',
+      description: 'Used with a private message. Empty: the message is not sent.',
       required: false,
       advanced: true,
     }),

@@ -231,7 +231,7 @@ export const spacesMembersDropdown = (refreshers: string[]) =>
 export const peoplesDropdown = ({
   refreshers,
   displayName = 'Person',
-  description = 'People from your Google Workspace directory.',
+  description = 'From your Google Workspace directory. Lists up to 10,000 people.',
   required = true,
   advanced,
 }: {

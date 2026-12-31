@@ -40,28 +40,20 @@ export const findMember = createAction({
     const accessToken = auth.access_token;
 
     try {
-      const people = await googleChatAPIService.fetchPeople(
-        accessToken
-      );
-
-      const person = people.find((p) =>
-        p.emailAddresses?.some(
-          (e) => e.value?.toLowerCase() === email.toLowerCase()
-        )
-      );
+      const person = await googleChatAPIService.findPersonByEmail({
+        accessToken,
+        email,
+      });
 
       if (!person?.resourceName) return { error: `No user found with email ${email}` };
 
       const spaceMemberId = person.resourceName.replace('people', 'users');
 
-      const spaceMembers = await googleChatAPIService.fetchSpaceMembers(
+      const matchingMember = await googleChatAPIService.findSpaceMember({
         accessToken,
-        spaceId as string
-      );
-
-      const matchingMember = spaceMembers.find(
-        (m) => m.member?.name === spaceMemberId
-      );
+        spaceId: spaceId as string,
+        userName: spaceMemberId,
+      });
 
       if (!matchingMember) return {
         error: `${email} is not a member of space ${spaceId}`,
