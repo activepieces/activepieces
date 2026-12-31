@@ -18,6 +18,20 @@ export function formatDateTime(input: string | Date): string {
   return date.toISOString().replace(/\.\d{3}Z$/, '+00:00');
 }
 
+export function toBiginDateTimeValue(value: unknown): unknown {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/.test(value)
+    ? formatDateTime(value)
+    : value;
+}
+
+export function shouldSendRecurrenceCount({ count, until }: { count: unknown; until: unknown }): boolean {
+  return !(until && Number(count) === 1);
+}
+
+export function handleDropdownFailure({ things, error }: { things: string; error: unknown }) {
+  return handleDropdownError(`Failed to load ${things}: ${error instanceof Error ? error.message : String(error)}`);
+}
+
 export function formatDateOnly(input: string | Date): string {
   if (typeof input === 'string') {
     const datePart = /^(\d{4}-\d{2}-\d{2})/.exec(input.trim());

@@ -30,7 +30,7 @@ function recurrence({ kind }: { kind: 'event' | 'task' }): InputPropertyMap {
     }),
     count: Property.Number({
       displayName: 'Occurrences',
-      description: `How many ${kind === 'event' ? 'events' : 'tasks'} to create, from 1 to 99`,
+      description: `How many ${kind === 'event' ? 'events' : 'tasks'} to create, 1 to 99. Keep 1 to go by Repeat Until`,
       required: true,
       defaultValue: 1,
     }),

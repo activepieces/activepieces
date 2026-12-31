@@ -3,7 +3,7 @@ import { biginOutputSchemas } from '../common/output-schemas';
 import { biginAuth } from '../auth';
 import { createAction, InputPropertyMap, Property } from '@activepieces/pieces-framework';
 import { companyDropdown, contactsDropdown, layoutsDropdown, multiContactsDropdown, productsDropdown, SubPipelineorStageDropdown, tagsDropdown, usersDropdown } from '../common/props';
-import { formatDateOnly } from '../common/helpers';
+import { formatDateOnly, toBiginDateTimeValue } from '../common/helpers';
 import { biginApiService } from '../common/request';
 
 export const createPipelineRecord = createAction({
@@ -81,7 +81,7 @@ export const createPipelineRecord = createAction({
         for (const f of (fieldsResp.fields || []) as any[]) {
           const apiName = f.api_name as string;
           if (
-            ['Deal_Name', 'Sub_Pipeline', 'Stage', 'Owner', 'Account_Name', 'Contact_Name', 'Tag', 'Pipeline', 'Associated_Products', 'Secondary_Contacts', 'Closing_Date', 'Amount', 'id'].includes(apiName)
+            ['Deal_Name', 'Sub_Pipeline', 'Stage', 'Owner', 'Account_Name', 'Contact_Name', 'Tag', 'Pipeline', 'Associated_Products', 'Secondary_Contacts', 'Closing_Date', 'id'].includes(apiName)
           ) {
             continue;
           }
@@ -145,6 +145,7 @@ export const createPipelineRecord = createAction({
             case 'percent': {
               props[apiName] = Property.Number({
                 displayName: display,
+                description: apiName === 'Amount' ? 'Replaces the Amount under Deal' : undefined,
                 required: false,
               });
               break;
@@ -214,7 +215,7 @@ export const createPipelineRecord = createAction({
         ) {
           continue;
         }
-        payload[apiName] = value;
+        payload[apiName] = toBiginDateTimeValue(value);
       }
     }
 

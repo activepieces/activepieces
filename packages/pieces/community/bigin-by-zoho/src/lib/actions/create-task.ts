@@ -5,7 +5,7 @@ import { createAction, InputPropertyMap, Property } from '@activepieces/pieces-f
 import { isRecordId, relatedRecordDropdown, tagsDropdown, usersDropdown } from '../common/props';
 import { activityProps } from '../common/activity-props';
 import { biginApiService } from '../common/request';
-import { formatDateOnly, formatDateTime } from '../common/helpers';
+import { formatDateOnly, formatDateTime, shouldSendRecurrenceCount } from '../common/helpers';
 
 export const createTask = createAction({
   auth: biginAuth,
@@ -132,7 +132,9 @@ export const createTask = createAction({
         if (Number.isNaN(count) || count < 1 || count > 99) {
           throw new Error('Count must be a number between 1 and 99');
         }
-        rruleParts.push(`COUNT=${recurringInfo.count}`);
+        if (shouldSendRecurrenceCount({ count, until: recurringInfo.until })) {
+          rruleParts.push(`COUNT=${recurringInfo.count}`);
+        }
       }
 
       if (recurringInfo.byday) {
@@ -187,6 +189,8 @@ export const createTask = createAction({
         alarmValue += `;TRIGGER=P${weeksBefore}W;TRIGGER_TIME=${reminderTime}`;
       } else if (reminderInfo.reminderDateTime) {
         alarmValue += `;TRIGGER=DATE-TIME:${formatDateTime(reminderInfo.reminderDateTime)}`;
+      } else {
+        throw new Error('Pick When to Remind and fill in its date, or turn the reminder off');
       }
 
       taskData.Remind_At = {

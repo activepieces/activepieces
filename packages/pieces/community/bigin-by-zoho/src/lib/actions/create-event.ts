@@ -5,7 +5,7 @@ import { createAction, InputPropertyMap, Property } from '@activepieces/pieces-f
 import { isRecordId, relatedRecordDropdown, tagsDropdown, usersDropdown } from '../common/props';
 import { activityProps } from '../common/activity-props';
 import { biginApiService, isObject } from '../common/request';
-import { formatDateOnly, formatDateTime } from '../common/helpers';
+import { formatDateOnly, formatDateTime, shouldSendRecurrenceCount } from '../common/helpers';
 
 export const createEvent = createAction({
   auth: biginAuth,
@@ -152,7 +152,9 @@ export const createEvent = createAction({
         if (Number.isNaN(count) || count < 1 || count > 99) {
           throw new Error('Count must be a number between 1 and 99');
         }
-        rruleParts.push(`COUNT=${recurringInfo.count}`);
+        if (shouldSendRecurrenceCount({ count, until: recurringInfo.until })) {
+          rruleParts.push(`COUNT=${recurringInfo.count}`);
+        }
       }
 
       if (recurringInfo.byday) {
