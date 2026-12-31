@@ -19,10 +19,25 @@ export const addNote = createAction({
     idempotent: false,
   },
   outputSchema: noteOutputSchema,
+  propertyGroups: [
+    {
+      key: 'related',
+      label: 'Add Note To',
+      icon: 'user',
+      display: 'section',
+      props: ['targetable_type', 'targetable_id'],
+    },
+    {
+      key: 'note',
+      label: 'Note',
+      icon: 'text',
+      display: 'section',
+      props: ['description'],
+    },
+  ],
   props: {
     description: Property.LongText({
       displayName: 'Note',
-      description: 'Text of the note',
       required: true,
     }),
     targetable_type: freshsalesProps.targetableType({ required: true }),

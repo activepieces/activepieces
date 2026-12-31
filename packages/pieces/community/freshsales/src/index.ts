@@ -1,10 +1,9 @@
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { createPiece, PieceCategory } from '@activepieces/pieces-framework';
 import { freshsalesAuth } from './lib/auth';
-import { freshsalesClient } from './lib/common/client';
 import { addNote } from './lib/actions/add-note';
 import { createAccount } from './lib/actions/create-account';
 import { createAppointment } from './lib/actions/create-appointment';
+import { freshsalesCustomApiCall } from './lib/actions/custom-api-call';
 import { freshSalesCreateContact } from './lib/actions/create-contact';
 import { createDeal } from './lib/actions/create-deal';
 import { createTask } from './lib/actions/create-task';
@@ -93,13 +92,7 @@ export const freshsales = createPiece({
     listPipelines,
     listFieldOptions,
     getCustomFields,
-    createCustomApiCallAction({
-      baseUrl: (auth) => (auth ? freshsalesClient.getBaseUrl(auth.username) : ''),
-      auth: freshsalesAuth,
-      authMapping: async (auth) => ({
-        Authorization: `Token token=${auth.password.trim()}`,
-      }),
-    }),
+    freshsalesCustomApiCall,
   ],
   triggers: [
     newContact,

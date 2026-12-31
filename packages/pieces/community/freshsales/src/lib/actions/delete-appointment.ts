@@ -8,7 +8,7 @@ export const deleteAppointment = createAction({
   auth: freshsalesAuth,
   name: 'delete_appointment',
   displayName: 'Delete Appointment',
-  description: 'Delete a appointment by its ID',
+  description: 'Delete an appointment by its ID',
   audience: 'both',
   classification: 'DESTRUCTIVE',
   aiMetadata: {
@@ -20,7 +20,7 @@ export const deleteAppointment = createAction({
   props: {
     appointment_id: Property.ShortText({
       displayName: 'Appointment ID',
-      description: 'ID of the appointment to delete',
+      description: 'Use the ID from a Create Appointment step',
       placeholder: '16000123456',
       required: true,
     }),

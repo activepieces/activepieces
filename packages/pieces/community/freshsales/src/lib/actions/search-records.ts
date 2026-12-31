@@ -17,10 +17,26 @@ export const searchRecords = createAction({
     idempotent: true,
   },
   outputSchema: searchRecordsOutputSchema,
+  propertyGroups: [
+    {
+      key: 'search',
+      display: 'section',
+      label: 'Search',
+      icon: 'filter',
+      props: ['query', 'entities'],
+    },
+    {
+      key: 'results',
+      display: 'section',
+      label: 'Results',
+      icon: 'sliders',
+      props: ['limit'],
+    },
+  ],
   props: {
     query: Property.ShortText({
       displayName: 'Search Term',
-      description: 'Text to search for',
+      description: 'A name, email or keyword to look for',
       placeholder: 'acme',
       required: true,
     }),
@@ -39,7 +55,7 @@ export const searchRecords = createAction({
     }),
     limit: Property.Number({
       displayName: 'Limit',
-      description: 'Maximum results to return (1-100)',
+      description: 'From 1 to 100 results',
       required: false,
       defaultValue: 25,
     }),

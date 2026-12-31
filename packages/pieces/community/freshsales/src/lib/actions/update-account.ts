@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { freshsalesAuth } from '../auth';
 import { freshsalesClient } from '../common/client';
 import { freshsalesProps } from '../common/props';
@@ -19,72 +19,111 @@ export const updateAccount = createAction({
     idempotent: true,
   },
   outputSchema: accountOutputSchema,
+  propertyGroups: [
+    {
+      key: 'record',
+      label: 'Account to Update',
+      icon: 'users',
+      display: 'section',
+      props: ['sales_account_id'],
+    },
+    {
+      key: 'changes',
+      label: 'Changes',
+      icon: 'text',
+      display: 'section',
+      props: ['empty_fields_info', 'name', 'website', 'phone'],
+    },
+    {
+      key: 'address',
+      label: 'Address',
+      icon: 'location',
+      display: 'section',
+      props: ['address', 'city', 'state', 'zipcode', 'country'],
+    },
+    {
+      key: 'company',
+      label: 'Company Details',
+      icon: 'file',
+      display: 'section',
+      props: ['industry_type_id', 'business_type_id', 'number_of_employees', 'annual_revenue', 'parent_sales_account_id'],
+    },
+    {
+      key: 'ownership',
+      label: 'Ownership',
+      icon: 'user',
+      display: 'section',
+      props: ['owner_id', 'territory_id'],
+    },
+  ],
   props: {
     sales_account_id: Property.ShortText({
       displayName: 'Account ID',
-      description: 'ID of the account to update',
+      description: 'Use the ID from a Find Account by Name or trigger step',
       placeholder: '16000123456',
       required: true,
     }),
+    empty_fields_info: Property.MarkDown({
+      value: 'Empty fields keep their current value.',
+      variant: MarkdownVariant.INFO,
+    }),
     name: Property.ShortText({
       displayName: 'Name',
-      description: 'Name of the account',
       placeholder: 'Acme Inc',
       required: false,
     }),
     website: Property.ShortText({
       displayName: 'Website',
-      description: 'Website of the account',
       placeholder: 'https://acme.com',
       required: false,
     }),
     phone: Property.ShortText({
       displayName: 'Phone',
-      description: 'Phone number of the account',
+      placeholder: '+1 555 0100',
       required: false,
     }),
     address: Property.ShortText({
       displayName: 'Address',
-      description: 'Street address of the account',
+      placeholder: '12 Main Street',
       required: false,
     }),
     city: Property.ShortText({
       displayName: 'City',
-      description: 'City of the account',
       required: false,
+      width: 'half',
     }),
     state: Property.ShortText({
       displayName: 'State',
-      description: 'State of the account',
       required: false,
+      width: 'half',
     }),
     zipcode: Property.ShortText({
-      displayName: 'Zip code',
-      description: 'Zip code of the account',
+      displayName: 'Zip Code',
       required: false,
+      width: 'half',
     }),
     country: Property.ShortText({
       displayName: 'Country',
-      description: 'Country of the account',
       required: false,
+      width: 'half',
     }),
     industry_type_id: freshsalesProps.industryType(),
     business_type_id: freshsalesProps.businessType(),
     number_of_employees: Property.Number({
       displayName: 'Number of Employees',
-      description: 'Employee count',
       required: false,
+      width: 'half',
     }),
     annual_revenue: Property.Number({
       displayName: 'Annual Revenue',
-      description: 'Yearly revenue of the account',
       required: false,
+      width: 'half',
     }),
     owner_id: freshsalesProps.owner({ required: false }),
     territory_id: freshsalesProps.territory(),
     parent_sales_account_id: Property.ShortText({
       displayName: 'Parent Account ID',
-      description: 'ID of the parent account',
+      description: 'The company this account belongs to. Use its account ID',
       placeholder: '16000123456',
       required: false,
     }),

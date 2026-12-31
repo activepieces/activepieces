@@ -20,7 +20,7 @@ export const deleteNote = createAction({
   props: {
     note_id: Property.ShortText({
       displayName: 'Note ID',
-      description: 'ID of the note to delete',
+      description: 'Use the ID from an Add Note step',
       placeholder: '16000123456',
       required: true,
     }),

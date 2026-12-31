@@ -21,7 +21,7 @@ export const getAppointment = createAction({
   props: {
     appointment_id: Property.ShortText({
       displayName: 'Appointment ID',
-      description: 'ID of the appointment to fetch',
+      description: 'Use the ID from a Create Appointment step',
       placeholder: '16000123456',
       required: true,
     }),

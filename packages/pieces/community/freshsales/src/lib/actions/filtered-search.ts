@@ -15,32 +15,57 @@ export const filteredSearch = createAction({
   classification: 'SEARCH',
   aiMetadata: {
     description:
-      'Finds contacts, accounts or deals whose fields match ALL given filters (exact value match, not free text). Each filter is attribute (API field name, e.g. first_name, job_title, contact_email.email, name, amount, created_at, or a cf_ custom field from Get Custom Fields), operator (is_in / is_not_in for values, is_after / is_before for dates) and value; comma-separate several values. An unknown attribute may be ignored by Freshsales, so check the names first. Use Search Records for a free-text name/email search and List Records in View for a saved view. Returns records, page, total and has_more; call again with Page + 1 while has_more is true.',
+      'Finds contacts, accounts or deals whose fields match ALL given filters (exact value match, not free text). Each filter is attribute (API field name, e.g. first_name, job_title, contact_email.email, name, amount, created_at, or a cf_ custom field from Get Custom Fields), operator (is_in / is_not_in for values, is_after / is_before for dates) and value; comma-separate several values, or set value_has_comma to true when one value itself contains a comma. An unknown attribute may be ignored by Freshsales, so check the names first. Use Search Records for a free-text name/email search and List Records in View for a saved view. Returns records, page, total and has_more; call again with Page + 1 while has_more is true.',
     idempotent: true,
   },
   outputSchema: filteredSearchOutputSchema,
+  propertyGroups: [
+    {
+      key: 'records',
+      display: 'section',
+      label: 'Records',
+      icon: 'inbox',
+      props: ['entity'],
+    },
+    {
+      key: 'filters',
+      display: 'section',
+      label: 'Filters',
+      icon: 'filter',
+      props: ['filters'],
+    },
+    {
+      key: 'results',
+      display: 'section',
+      label: 'Results',
+      icon: 'sliders',
+      props: ['page', 'per_page'],
+    },
+  ],
   props: {
     entity: Property.StaticDropdown({
       displayName: 'Record Type',
       description: 'Which records to search',
       required: true,
+      display: 'cards',
       options: {
         disabled: false,
         options: [
-          { label: 'Contacts', value: 'contact' },
-          { label: 'Accounts', value: 'sales_account' },
-          { label: 'Deals', value: 'deal' },
+          { label: 'Contacts', value: 'contact', icon: 'user', description: 'People' },
+          { label: 'Accounts', value: 'sales_account', icon: 'users', description: 'Companies' },
+          { label: 'Deals', value: 'deal', icon: 'tag', description: 'Sales' },
         ],
       },
     }),
     filters: Property.Array({
       displayName: 'Filters',
-      description: 'All filters must match',
+      description: 'A record must match every filter',
       required: true,
       properties: {
         attribute: Property.ShortText({
           displayName: 'Field',
-          description: 'API field name, e.g. first_name or cf_plan',
+          description: 'Freshsales field name, like job_title or cf_plan',
+          placeholder: 'job_title',
           required: true,
         }),
         operator: Property.StaticDropdown({
@@ -48,24 +73,34 @@ export const filteredSearch = createAction({
           description: 'How to compare the field',
           required: true,
           defaultValue: 'is_in',
+          display: 'cards',
           options: { disabled: false, options: FILTER_OPERATORS },
         }),
         value: Property.ShortText({
           displayName: 'Value',
-          description: 'Comma-separate several values; dates as YYYY-MM-DD',
+          description: 'Separate several values with commas. Write dates as YYYY-MM-DD',
+          placeholder: 'Manager',
           required: true,
+        }),
+        value_has_comma: Property.Checkbox({
+          displayName: 'Value Contains a Comma',
+          description: 'Turn on to search for text like Acme, Inc as one value',
+          required: false,
+          defaultValue: false,
         }),
       },
     }),
     page: Property.Number({
       displayName: 'Page',
-      description: 'Page number, starting at 1',
+      description: 'Starts at 1',
+      width: 'half',
       required: false,
       defaultValue: 1,
     }),
     per_page: Property.Number({
       displayName: 'Per Page',
-      description: 'Records per page (1-100)',
+      description: 'Up to 100 records',
+      width: 'half',
       required: false,
       defaultValue: 25,
     }),
@@ -83,7 +118,7 @@ export const filteredSearch = createAction({
     if (!Number.isInteger(perPage) || perPage < 1 || perPage > 100) {
       throw new Error('Per Page must be a whole number between 1 and 100.');
     }
-    const filterRule = context.propsValue.filters.map((filter, index) =>
+    const filterRule = (context.propsValue.filters ?? []).map((filter, index) =>
       toFilterRule({ filter, position: index + 1 })
     );
     if (filterRule.length === 0) {
@@ -134,6 +169,9 @@ function toFilterRule({
     );
   }
   if (operator === 'is_in' || operator === 'is_not_in') {
+    if (String(filter['value_has_comma']) === 'true') {
+      return { attribute, operator, value: raw };
+    }
     const values = raw
       .split(',')
       .map((part) => part.trim())

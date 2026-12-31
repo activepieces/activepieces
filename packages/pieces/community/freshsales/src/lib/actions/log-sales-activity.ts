@@ -19,10 +19,32 @@ export const logSalesActivity = createAction({
     idempotent: false,
   },
   outputSchema: salesActivityOutputSchema,
+  propertyGroups: [
+    {
+      key: 'activity',
+      label: 'Activity',
+      icon: 'text',
+      display: 'section',
+      props: ['title', 'sales_activity_type_id', 'sales_activity_outcome_id', 'owner_id', 'notes'],
+    },
+    {
+      key: 'when',
+      label: 'When and Where',
+      icon: 'calendar',
+      display: 'section',
+      props: ['start_date', 'end_date', 'location'],
+    },
+    {
+      key: 'related',
+      label: 'Related Record',
+      icon: 'user',
+      display: 'section',
+      props: ['targetable_type', 'targetable_id'],
+    },
+  ],
   props: {
     title: Property.ShortText({
       displayName: 'Title',
-      description: 'Title of the activity',
       placeholder: 'Discovery call',
       required: true,
     }),
@@ -30,12 +52,13 @@ export const logSalesActivity = createAction({
     sales_activity_outcome_id: freshsalesProps.salesActivityOutcome(),
     start_date: Property.DateTime({
       displayName: 'Start',
-      description: 'Start date and time',
+      width: 'half',
       required: true,
     }),
     end_date: Property.DateTime({
       displayName: 'End',
-      description: 'End date and time',
+      description: 'Cannot be before Start',
+      width: 'half',
       required: true,
     }),
     owner_id: freshsalesProps.owner({ required: true, description: 'User who did the activity' }),
@@ -43,12 +66,10 @@ export const logSalesActivity = createAction({
     targetable_id: freshsalesProps.targetableId({ required: true }),
     notes: Property.LongText({
       displayName: 'Notes',
-      description: 'Notes about the activity',
       required: false,
     }),
     location: Property.ShortText({
       displayName: 'Location',
-      description: 'Where it took place',
       placeholder: 'Office',
       required: false,
     }),

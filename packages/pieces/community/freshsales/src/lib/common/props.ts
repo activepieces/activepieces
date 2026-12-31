@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { Property } from '@activepieces/pieces-framework';
+import { Property, tryCatch } from '@activepieces/pieces-framework';
 import { freshsalesAuth } from '../auth';
 import { freshsalesClient, FreshsalesAuthValue } from './client';
 
@@ -18,15 +18,15 @@ export const SELECTOR_TYPES = [
 ];
 
 export const TARGETABLE_TYPES = [
-  { label: 'Contact', value: 'Contact' },
-  { label: 'Account', value: 'SalesAccount' },
-  { label: 'Deal', value: 'Deal' },
+  { label: 'Contact', value: 'Contact', icon: 'user', description: 'A person' },
+  { label: 'Account', value: 'SalesAccount', icon: 'users', description: 'A company' },
+  { label: 'Deal', value: 'Deal', icon: 'tag', description: 'A sale' },
 ];
 
 export const ENTITY_OPTIONS = [
-  { label: 'Contacts', value: 'contacts' },
-  { label: 'Accounts', value: 'sales_accounts' },
-  { label: 'Deals', value: 'deals' },
+  { label: 'Contacts', value: 'contacts', icon: 'user', description: 'People' },
+  { label: 'Accounts', value: 'sales_accounts', icon: 'users', description: 'Companies' },
+  { label: 'Deals', value: 'deals', icon: 'tag', description: 'Sales' },
 ];
 
 export const FILTER_OPERATORS = [
@@ -63,6 +63,8 @@ export const freshsalesProps = {
   findDefaultViewId,
 };
 
+const MAX_LIST_PAGES = 20;
+
 const DEFAULT_VIEW_NAMES: Record<string, string> = {
   contacts: 'All Contacts',
   sales_accounts: 'All Accounts',
@@ -82,6 +84,39 @@ async function fetchSelector({
     path,
   });
   return toSelectorItems(body);
+}
+
+async function fetchPagedSelector({
+  auth,
+  path,
+}: {
+  auth: FreshsalesAuthValue;
+  path: string;
+}): Promise<{ items: SelectorItem[]; hasMore: boolean }> {
+  const items = new Map<string, SelectorItem>();
+  for (let page = 1; page <= MAX_LIST_PAGES; page++) {
+    const { data: body, error } = await tryCatch(() =>
+      freshsalesClient.request<unknown>({
+        auth,
+        method: HttpMethod.GET,
+        path,
+        query: page === 1 ? undefined : { page: String(page) },
+      })
+    );
+    if (error) {
+      if (page === 1) {
+        throw error;
+      }
+      return { items: [...items.values()], hasMore: true };
+    }
+    const added = toSelectorItems(body).filter((item) => !items.has(item.id));
+    added.forEach((item) => items.set(item.id, item));
+    const totalPages = freshsalesClient.readMeta(body).total_pages ?? 1;
+    if (added.length === 0 || page >= totalPages) {
+      return { items: [...items.values()], hasMore: false };
+    }
+  }
+  return { items: [...items.values()], hasMore: true };
 }
 
 function toSelectorItems(body: unknown): SelectorItem[] {
@@ -109,33 +144,48 @@ function toSelectorItems(body: unknown): SelectorItem[] {
   return items;
 }
 
+function toDropdownState(items: SelectorItem[]) {
+  return {
+    disabled: false,
+    options: items.map((item) => ({ label: item.name, value: item.id })),
+    placeholder: items.length === 0 ? 'None found. Add one in Freshsales first.' : undefined,
+  };
+}
+
 function selectorDropdown({
   displayName,
   description,
   path,
   required,
+  advanced,
+  paged,
 }: {
   displayName: string;
-  description: string;
+  description?: string;
   path: string;
   required: boolean;
+  advanced?: boolean;
+  paged?: boolean;
 }) {
   return Property.Dropdown({
     auth: freshsalesAuth,
     displayName,
     description,
     required,
+    advanced,
     refreshers: [],
     options: async ({ auth }) => {
       if (!auth) {
         return { disabled: true, options: [], placeholder: 'Connect your account first.' };
       }
       try {
-        const items = await fetchSelector({ auth, path });
-        return {
-          disabled: false,
-          options: items.map((item) => ({ label: item.name, value: item.id })),
-        };
+        if (paged) {
+          const { items, hasMore } = await fetchPagedSelector({ auth, path });
+          return hasMore
+            ? { ...toDropdownState(items), placeholder: `Showing the first ${items.length}` }
+            : toDropdownState(items);
+        }
+        return toDropdownState(await fetchSelector({ auth, path }));
       } catch (error) {
         return {
           disabled: true,
@@ -156,19 +206,20 @@ function owner({ required, description }: { required: boolean; description?: str
   });
 }
 
-function marketingList() {
+function marketingList({ description }: { description: string }) {
   return selectorDropdown({
     displayName: 'Marketing List',
-    description: 'The marketing list to change',
+    description,
     path: '/api/lists',
     required: true,
+    paged: true,
   });
 }
 
 function territory() {
   return selectorDropdown({
     displayName: 'Territory',
-    description: 'The territory the record belongs to',
+    description: 'Sales region the record belongs to',
     path: '/api/selector/territories',
     required: false,
   });
@@ -177,7 +228,7 @@ function territory() {
 function contactStatus() {
   return selectorDropdown({
     displayName: 'Contact Status',
-    description: 'The status of the contact',
+    description: 'Where the contact is within its lifecycle stage',
     path: '/api/selector/contact_statuses',
     required: false,
   });
@@ -186,7 +237,7 @@ function contactStatus() {
 function lifecycleStage() {
   return selectorDropdown({
     displayName: 'Lifecycle Stage',
-    description: 'The lifecycle stage of the contact',
+    description: 'How far along the contact is, such as Lead or Customer',
     path: '/api/selector/lifecycle_stages',
     required: false,
   });
@@ -204,16 +255,17 @@ function leadSource() {
 function campaign() {
   return selectorDropdown({
     displayName: 'Campaign',
-    description: 'The campaign that brought the record',
+    description: 'Campaign that brought in the contact',
     path: '/api/selector/campaigns',
     required: false,
+    advanced: true,
   });
 }
 
-function currency() {
+function currency({ description }: { description: string }) {
   return selectorDropdown({
     displayName: 'Currency',
-    description: 'Deal currency (defaults to the account currency)',
+    description,
     path: '/api/selector/currencies',
     required: false,
   });
@@ -222,7 +274,7 @@ function currency() {
 function dealType() {
   return selectorDropdown({
     displayName: 'Deal Type',
-    description: 'The type of the deal',
+    description: 'For example new or existing business',
     path: '/api/selector/deal_types',
     required: false,
   });
@@ -231,7 +283,6 @@ function dealType() {
 function industryType() {
   return selectorDropdown({
     displayName: 'Industry Type',
-    description: 'Industry of the account',
     path: '/api/selector/industry_types',
     required: false,
   });
@@ -240,7 +291,6 @@ function industryType() {
 function businessType() {
   return selectorDropdown({
     displayName: 'Business Type',
-    description: 'Business type of the account',
     path: '/api/selector/business_types',
     required: false,
   });
@@ -249,7 +299,7 @@ function businessType() {
 function dealPipeline() {
   return selectorDropdown({
     displayName: 'Pipeline',
-    description: 'The deal pipeline',
+    description: 'Pick a pipeline to see only its stages below',
     path: '/api/selector/deal_pipelines',
     required: false,
   });
@@ -259,7 +309,7 @@ function dealStage() {
   return Property.Dropdown({
     auth: freshsalesAuth,
     displayName: 'Deal Stage',
-    description: 'Stage of the deal; pick a pipeline first to narrow it',
+    description: 'Stage of the deal within the pipeline',
     required: false,
     refreshers: ['deal_pipeline_id'],
     options: async ({ auth, deal_pipeline_id }) => {
@@ -277,10 +327,7 @@ function dealStage() {
             ? `/api/selector/deal_pipelines/${encodeURIComponent(pipelineId)}/deal_stages`
             : '/api/selector/deal_stages',
         });
-        return {
-          disabled: false,
-          options: items.map((item) => ({ label: item.name, value: item.id })),
-        };
+        return toDropdownState(items);
       } catch (error) {
         return {
           disabled: true,
@@ -295,7 +342,7 @@ function dealStage() {
 function salesActivityType() {
   return selectorDropdown({
     displayName: 'Activity Type',
-    description: 'The sales activity type',
+    description: 'Types are set up in your Freshsales account',
     path: '/api/selector/sales_activity_types',
     required: true,
   });
@@ -305,7 +352,7 @@ function salesActivityOutcome() {
   return Property.Dropdown({
     auth: freshsalesAuth,
     displayName: 'Outcome',
-    description: 'Outcome of the activity (depends on the type)',
+    description: 'Choices depend on the activity type',
     required: false,
     refreshers: ['sales_activity_type_id'],
     options: async ({ auth, sales_activity_type_id }) => {
@@ -322,10 +369,7 @@ function salesActivityOutcome() {
             sales_activity_type_id
           )}/sales_activity_outcomes`,
         });
-        return {
-          disabled: false,
-          options: items.map((item) => ({ label: item.name, value: item.id })),
-        };
+        return toDropdownState(items);
       } catch (error) {
         return {
           disabled: true,
@@ -341,7 +385,7 @@ function view() {
   return Property.Dropdown({
     auth: freshsalesAuth,
     displayName: 'View',
-    description: 'Saved view to list; leave empty for the "All" view',
+    description: 'Leave empty to use the "All" view',
     required: false,
     refreshers: ['entity'],
     options: async ({ auth, entity }) => {
@@ -356,10 +400,7 @@ function view() {
           auth,
           path: `/api/${encodeURIComponent(entity)}/filters`,
         });
-        return {
-          disabled: false,
-          options: items.map((item) => ({ label: item.name, value: item.id })),
-        };
+        return toDropdownState(items);
       } catch (error) {
         return {
           disabled: true,
@@ -374,8 +415,11 @@ function view() {
 function targetableType({ required }: { required: boolean }) {
   return Property.StaticDropdown({
     displayName: 'Related To',
-    description: 'Type of the record this is linked to',
+    description: required
+      ? 'The kind of record to link'
+      : 'Fill in this and the record ID, or leave both empty',
     required,
+    display: required ? 'cards' : undefined,
     options: { disabled: false, options: TARGETABLE_TYPES },
   });
 }
@@ -383,7 +427,7 @@ function targetableType({ required }: { required: boolean }) {
 function targetableId({ required }: { required: boolean }) {
   return Property.ShortText({
     displayName: 'Related Record ID',
-    description: 'ID of the contact, account or deal',
+    description: 'Use the ID from a Search Records or trigger step',
     placeholder: '16000123456',
     required,
   });
@@ -392,8 +436,9 @@ function targetableId({ required }: { required: boolean }) {
 function customFields() {
   return Property.Json({
     displayName: 'Custom Fields',
-    description: 'Custom field values keyed by API name (cf_...)',
+    description: 'Names start with cf_, for example {"cf_plan": "Pro"}',
     required: false,
+    advanced: true,
     defaultValue: {},
   });
 }
