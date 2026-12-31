@@ -76,15 +76,6 @@ export const sleep = (ms: number) => {
   return new Promise((resolve) => setTimeout(resolve, ms));
 };
 
-export const streamToBuffer = (stream: any) => {
-  const chunks: any[] = [];
-  return new Promise((resolve, reject) => {
-    stream.on('data', (chunk: any) => chunks.push(Buffer.from(chunk)));
-    stream.on('error', (err: any) => reject(err));
-    stream.on('end', () => resolve(Buffer.concat(chunks)));
-  });
-};
-
 export const calculateTokensFromString = (string: string, model: string) => {
   try {
     const encoder = encoding_for_model(model as any);
@@ -327,6 +318,17 @@ const RETIRED_MODEL_REPLACEMENTS: Record<string, string> = {
   'gpt-4.1-2025-04-14': 'gpt-6-luna',
   'gpt-4.1-mini': 'gpt-6-luna',
   'gpt-4.1-mini-2025-04-14': 'gpt-6-luna',
+  'tts-1': 'gpt-audio-1.5',
+  'tts-1-hd': 'gpt-audio-1.5',
+  'tts-1-1106': 'gpt-audio-1.5',
+  'tts-1-hd-1106': 'gpt-audio-1.5',
+  'gpt-4o-mini-tts': 'gpt-audio-1.5',
+  'gpt-4o-mini-tts-2025-03-20': 'gpt-audio-1.5',
+  'gpt-4o-mini-tts-2025-12-15': 'gpt-audio-1.5',
+  'gpt-audio': 'gpt-audio-1.5',
+  'gpt-audio-2025-08-28': 'gpt-audio-1.5',
+  'gpt-audio-mini': 'gpt-audio-1.5',
+  'gpt-audio-mini-2025-12-15': 'gpt-audio-1.5',
 };
 
 const NO_FUNCTION_TOOL_MODELS = ['gpt-6.1-sol'];
