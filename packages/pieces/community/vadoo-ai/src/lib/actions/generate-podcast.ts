@@ -7,264 +7,104 @@ import {
 } from '@activepieces/pieces-common';
 import { generatePodcastSchema } from '../schemas';
 import { isEmpty } from '@activepieces/pieces-framework';
+import { vadooCommon } from '../common';
 
 export const generatePodcast = createAction({
   auth: vadooAiAuth,
   name: 'generate_podcast',
   classification: 'WRITE',
   displayName: 'Generate Podcast',
-  description: 'Generates a podcast-style video.',
+  description: 'Create a two-speaker podcast video from a link or your own text.',
   audience: 'both',
   aiMetadata: {
     description:
       'Generates a two-speaker podcast-style video on Vadoo from source content and waits (polls up to ~5 minutes) for it to finish, returning the completed video URL. The content source is selectable: either a website/PDF URL or custom text, and the matching field is required for the chosen source. Requires host and guest names; optional voices, theme, language, duration, and tone shape the output. Each call starts a new generation job, so it is not idempotent.',
     idempotent: false,
   },
+  propertyGroups: [
+    {
+      key: 'source',
+      display: 'section',
+      label: 'Source',
+      icon: 'file',
+      props: ['content_source', 'url', 'text'],
+    },
+    {
+      key: 'speakers',
+      display: 'section',
+      label: 'Speakers',
+      icon: 'users',
+      props: ['name1', 'voice1', 'name2', 'voice2'],
+    },
+    {
+      key: 'podcast',
+      display: 'section',
+      label: 'Podcast',
+      icon: 'sliders',
+      props: ['wait_notice', 'duration', 'language', 'tone', 'theme'],
+    },
+  ],
   props: {
     content_source: Property.StaticDropdown({
       displayName: 'Content Source',
-      description: 'Choose the source of content for the podcast',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { label: 'Website/PDF URL', value: 'url' },
-          { label: 'Custom Text', value: 'text' },
+          {
+            label: 'Web or PDF',
+            value: 'url',
+            description: 'From a link',
+            icon: 'file',
+          },
+          {
+            label: 'Custom Text',
+            value: 'text',
+            description: 'Paste it in',
+            icon: 'text',
+          },
         ],
       },
     }),
     url: Property.ShortText({
-      displayName: 'Website/PDF URL',
-      description: 'URL of the website or PDF to create a podcast from',
+      displayName: 'Web or PDF URL',
+      description: 'Required when Content Source is Web or PDF.',
+      placeholder: 'https://example.com/article',
       required: false,
     }),
     text: Property.LongText({
-      displayName: 'Custom Content',
-      description: 'Custom content for the podcast',
+      displayName: 'Custom Text',
+      description: 'Required when Content Source is Custom Text.',
+      placeholder: 'Paste an article, notes or a transcript',
       required: false,
     }),
     name1: Property.ShortText({
       displayName: 'Host Name',
-      description: 'The host name for AI Podcast',
+      placeholder: 'e.g. Maya',
+      width: 'half',
       required: true,
     }),
-    voice1: Property.Dropdown({
-  auth: vadooAiAuth,
+    voice1: vadooCommon.voiceDropdown({
       displayName: 'Host Voice',
-      description: 'The host voice for AI Podcast',
-      required: false,
-      refreshers: [],
-      options: async ({ auth }) => {
-        if (!auth) {
-          return {
-            disabled: true,
-            options: [],
-            placeholder: 'Please authenticate first',
-          };
-        }
-
-        try {
-          const response = await httpClient.sendRequest({
-            method: HttpMethod.GET,
-            url: 'https://viralapi.vadoo.tv/api/get_voices',
-            headers: {
-              'X-API-KEY': auth.secret_text,
-            },
-            timeout: 10000, // 10 second timeout
-          });
-
-          if (response.body && Array.isArray(response.body)) {
-            const voices = response.body as string[];
-            return {
-              disabled: false,
-              options: voices.map((voice) => ({
-                label: voice,
-                value: voice,
-              })),
-            };
-          } else {
-            // Fallback to default voices if API response is unexpected
-            return {
-              disabled: false,
-              options: [
-                { label: 'Charlie', value: 'Charlie' },
-                { label: 'George', value: 'George' },
-                { label: 'Callum', value: 'Callum' },
-                { label: 'Sarah', value: 'Sarah' },
-                { label: 'Laura', value: 'Laura' },
-                { label: 'Charlotte', value: 'Charlotte' },
-              ],
-            };
-          }
-        } catch (error) {
-          // Fallback to default voices on error
-          return {
-            disabled: false,
-            options: [
-              { label: 'Charlie', value: 'Charlie' },
-              { label: 'George', value: 'George' },
-              { label: 'Callum', value: 'Callum' },
-              { label: 'Sarah', value: 'Sarah' },
-              { label: 'Laura', value: 'Laura' },
-              { label: 'Charlotte', value: 'Charlotte' },
-            ],
-          };
-        }
-      },
+      description: 'Empty: Onyx.',
+      width: 'half',
     }),
     name2: Property.ShortText({
       displayName: 'Guest Name',
-      description: 'The guest name for AI Podcast',
+      placeholder: 'e.g. Sam',
+      width: 'half',
       required: true,
     }),
-    voice2: Property.Dropdown({
-  auth: vadooAiAuth,
+    voice2: vadooCommon.voiceDropdown({
       displayName: 'Guest Voice',
-      description: 'The guest voice for AI Podcast',
-      required: false,
-      refreshers: [],
-      options: async ({ auth }) => {
-        if (!auth) {
-          return {
-            disabled: true,
-            options: [],
-            placeholder: 'Please authenticate first',
-          };
-        }
-
-        try {
-          const response = await httpClient.sendRequest({
-            method: HttpMethod.GET,
-            url: 'https://viralapi.vadoo.tv/api/get_voices',
-            headers: {
-              'X-API-KEY': auth.secret_text,
-            },
-            timeout: 10000, // 10 second timeout
-          });
-
-          if (response.body && Array.isArray(response.body)) {
-            const voices = response.body as string[];
-            return {
-              disabled: false,
-              options: voices.map((voice) => ({
-                label: voice,
-                value: voice,
-              })),
-            };
-          } else {
-            // Fallback to default voices if API response is unexpected
-            return {
-              disabled: false,
-              options: [
-                { label: 'Charlie', value: 'Charlie' },
-                { label: 'George', value: 'George' },
-                { label: 'Callum', value: 'Callum' },
-                { label: 'Sarah', value: 'Sarah' },
-                { label: 'Laura', value: 'Laura' },
-                { label: 'Charlotte', value: 'Charlotte' },
-              ],
-            };
-          }
-        } catch (error) {
-          // Fallback to default voices on error
-          return {
-            disabled: false,
-            options: [
-              { label: 'Charlie', value: 'Charlie' },
-              { label: 'George', value: 'George' },
-              { label: 'Callum', value: 'Callum' },
-              { label: 'Sarah', value: 'Sarah' },
-              { label: 'Laura', value: 'Laura' },
-              { label: 'Charlotte', value: 'Charlotte' },
-            ],
-          };
-        }
-      },
+      description: 'Empty: Alloy.',
+      width: 'half',
     }),
-    theme: Property.Dropdown({
-  auth: vadooAiAuth,
-      displayName: 'Theme',
-      description: 'To display captions with style',
-      required: false,
-      refreshers: [],
-      options: async ({ auth }) => {
-        if (!auth) {
-          return {
-            disabled: true,
-            options: [],
-            placeholder: 'Please authenticate first',
-          };
-        }
-
-        try {
-          const response = await httpClient.sendRequest({
-            method: HttpMethod.GET,
-            url: 'https://viralapi.vadoo.tv/api/get_themes',
-            headers: {
-              'X-API-KEY': auth.secret_text,
-            },
-          });
-
-          const themes = response.body as string[];
-          return {
-            disabled: false,
-            options: themes.map((theme) => ({
-              label: theme,
-              value: theme,
-            })),
-          };
-        } catch (error) {
-          return {
-            disabled: true,
-            options: [],
-            placeholder: 'Failed to load themes',
-          };
-        }
-      },
-    }),
-    language: Property.Dropdown({
-  auth: vadooAiAuth,
-      displayName: 'Language',
-      description: 'To generate video in language you want',
-      required: false,
-      refreshers: [],
-      options: async ({ auth }) => {
-        if (!auth) {
-          return {
-            disabled: true,
-            options: [],
-            placeholder: 'Please authenticate first',
-          };
-        }
-
-        try {
-          const response = await httpClient.sendRequest({
-            method: HttpMethod.GET,
-            url: 'https://viralapi.vadoo.tv/api/get_languages',
-            headers: {
-              'X-API-KEY': auth.secret_text,
-            },
-          });
-
-          const languages = response.body as string[];
-          return {
-            disabled: false,
-            options: languages.map((language) => ({
-              label: language,
-              value: language,
-            })),
-          };
-        } catch (error) {
-          return {
-            disabled: true,
-            options: [],
-            placeholder: 'Failed to load languages',
-          };
-        }
-      },
-    }),
+    wait_notice: vadooCommon.waitNotice({ item: 'podcast' }),
     duration: Property.StaticDropdown({
       displayName: 'Duration',
-      description: 'Podcast Duration in minutes',
+      description: 'Longer podcasts use more Vadoo credits.',
+      width: 'half',
       required: false,
       defaultValue: '1-2',
       options: {
@@ -274,15 +114,20 @@ export const generatePodcast = createAction({
         ],
       },
     }),
+    language: vadooCommon.languageDropdown({
+      description: 'Empty: English.',
+      width: 'half',
+    }),
     tone: Property.ShortText({
       displayName: 'Tone',
-      description: 'Tone of the Podcast',
+      description: 'Such as Friendly, Professional or Funny.',
+      width: 'half',
       required: false,
       defaultValue: 'Friendly',
     }),
+    theme: vadooCommon.themeDropdown({ width: 'half' }),
   },
   async run(context) {
-    // Validate props with Zod schema
     await propsValidation.validateZod(
       context.propsValue,
       generatePodcastSchema
@@ -302,20 +147,18 @@ export const generatePodcast = createAction({
       tone,
     } = context.propsValue;
 
-    // Validate content source requirements
     if (content_source === 'url' && !url) {
       throw new Error(
-        "URL is required when content source is 'Website/PDF URL'"
+        'Web or PDF URL is required when Content Source is Web or PDF.'
       );
     }
     if (content_source === 'text' && !text) {
       throw new Error(
-        "Custom text is required when content source is 'Custom Text'"
+        'Custom Text is required when Content Source is Custom Text.'
       );
     }
 
-    // Build request body, only including non-empty values
-    const requestBody: Record<string, any> = {
+    const requestBody: Record<string, unknown> = {
       name1: name1,
       name2: name2,
     };
@@ -329,7 +172,7 @@ export const generatePodcast = createAction({
     if (duration) requestBody['duration'] = duration;
     if (tone) requestBody['tone'] = tone;
 
-    const response = await httpClient.sendRequest<{ vid: number }>({
+    const response = await httpClient.sendRequest<{ vid: string | number }>({
       method: HttpMethod.POST,
       url: 'https://viralapi.vadoo.tv/api/generate_podcast',
       headers: {
@@ -343,31 +186,11 @@ export const generatePodcast = createAction({
       throw new Error('Failed to generate podcast.');
     }
 
-    const videoId = response.body.vid;
-    let status = 'pending';
-    const timeoutAt = Date.now() + 5 * 60 * 1000;
-
-    do {
-      await new Promise((resolve) => setTimeout(resolve, 5000));
-      const pollRes = await httpClient.sendRequest<{
-        url: string;
-        status: string;
-      }>({
-        method: HttpMethod.GET,
-        url: 'https://viralapi.vadoo.tv/api/get_video_url',
-        headers: {
-          'X-API-KEY': context.auth.secret_text,
-          'Content-Type': 'application/json',
-        },
-        queryParams: {
-          id: videoId.toString(),
-        },
-      });
-
-      status = pollRes.body.status;
-      if (status === 'complete') return pollRes.body;
-    } while (status !== 'complete' && Date.now() < timeoutAt);
-
-    throw new Error('Generate Podcast timed out or failed.');
+    return vadooCommon.waitForResult({
+      apiKey: context.auth.secret_text,
+      path: 'get_video_url',
+      id: response.body.vid,
+      label: 'Podcast',
+    });
   },
 });
