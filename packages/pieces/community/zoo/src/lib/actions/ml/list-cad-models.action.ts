@@ -22,7 +22,7 @@ export const listCadModelsAction = createAction({
     offset: Property.Number({
       displayName: 'Skip',
       required: false,
-      description: 'How many to pass over before the first result.',
+      description: 'How many to pass over before the first result. Zoo still sends their files, so a large number is slow.',
       width: 'half',
     }),
   },
