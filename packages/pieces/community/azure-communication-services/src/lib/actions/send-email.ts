@@ -11,7 +11,7 @@ export const sendEmail = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Sends an email through Azure Communication Services from a verified sender address, supporting either plain-text or HTML body via the content type selector. Use to deliver transactional or notification email when the workflow is wired to an Azure Communication Services connection. Requires a sender address provisioned in the Azure resource and at least one recipient; not idempotent — each call dispatches a new message.',
+      'Sends an email through Azure Communication Services from a verified sender address, supporting either plain-text or HTML body via the content type selector. Use to deliver transactional or notification email when the workflow is wired to an Azure Communication Services connection. Requires a sender address provisioned in the Azure resource and at least one To address; not idempotent — each call dispatches a new message.',
     idempotent: false,
   },
   propertyGroups: [
@@ -80,6 +80,10 @@ export const sendEmail = createAction({
   async run(context) {
     const { to, from, reply_to, subject, content_type, content, cc, bcc } =
       context.propsValue;
+    const toAddresses = toEmailAddresses(to);
+    if (toAddresses.length === 0) {
+      throw new Error('To is empty. Add at least one address to To; Cc and Bcc alone are not enough.');
+    }
     const message = {
       senderAddress: from,
       content: {
@@ -89,11 +93,11 @@ export const sendEmail = createAction({
       },
       replyTo: [
         {
-          address: reply_to || from,
+          address: reply_to?.trim() || from,
         },
       ],
       recipients: {
-        to: toEmailAddresses(to),
+        to: toAddresses,
         cc: toEmailAddresses(cc),
         bcc: toEmailAddresses(bcc),
       },

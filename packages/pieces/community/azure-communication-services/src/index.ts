@@ -9,7 +9,7 @@ export const azureCommunicationServiceAuth = PieceAuth.SecretText({
 2. Go to **Settings > Keys**.
 3. Copy the **Connection string** of the primary key.
 
-To send email, the resource also needs a connected email domain. Microsoft retires this email service on September 30, 2028.`,
+To send email, the resource also needs a connected email domain. Microsoft retires this email service on September 30, 2028, and resources created since October 23, 2026 may not be able to send email.`,
   required: true,
 });
 
