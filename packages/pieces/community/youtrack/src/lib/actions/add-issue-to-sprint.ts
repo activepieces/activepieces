@@ -18,6 +18,10 @@ export const addIssueToSprintAction = createAction({
       'Add an issue (ID like "2-38" or "APT-5") to a sprint (board ID from List Agile Boards, sprint ID from List Sprints). Works on boards with manual and with automatic sprint assignment. Idempotent: adding an issue already in the sprint leaves it there.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'target', display: 'section', label: 'Add to', icon: 'calendar', props: ['board', 'sprint'] },
+    { key: 'issue', display: 'section', label: 'Issue to add', icon: 'inbox', props: ['issue'] },
+  ],
   props: {
     board: boardDropdown,
     sprint: sprintDropdown,

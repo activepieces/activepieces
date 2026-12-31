@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, Property, MarkdownVariant } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { youtrackAuth } from '../auth';
 import { issueDropdown, WORK_ITEM_FIELDS, workItemRow, workItemTypeDropdown } from '../common';
@@ -23,13 +23,19 @@ export const addWorkItemAction = createAction({
       'Log spent time on an issue: a duration ("1h 30m", "2d" or a number of minutes), an optional date (YYYY-MM-DD, default today in UTC), an optional note, work type ID (from Get Project) and author login (from Find Users; default the token user). Time tracking must be enabled in the project. Not idempotent: each call logs another work item, so check Find Work Items first.',
     idempotent: false,
   },
+  propertyGroups: [
+    { key: 'target', display: 'section', label: 'Log time on', icon: 'inbox', props: ['info', 'issue'] },
+    { key: 'time', display: 'section', label: 'Time spent', icon: 'calendar', props: ['duration', 'date'] },
+    { key: 'details', display: 'section', label: 'Details', icon: 'text', props: ['text', 'type', 'author'] },
+  ],
   props: {
+    info: Property.MarkDown({ variant: MarkdownVariant.INFO, value: 'Time tracking must be turned on in the project.' }),
     issue: issueDropdown,
-    duration: Property.ShortText({ displayName: 'Duration', description: 'Time spent, like "1h 30m", "45m", "2d", or a number of minutes like "90".', required: true }),
-    date: Property.ShortText({ displayName: 'Date', description: 'Day the work was done, YYYY-MM-DD. Leave empty for today (UTC).', required: false }),
-    text: Property.LongText({ displayName: 'Description', description: 'Optional note about the work.', required: false }),
+    duration: Property.ShortText({ displayName: 'Duration', description: 'Like 1h 30m or 2d. A plain number means minutes.', placeholder: '1h 30m', required: true, width: 'half' }),
+    date: Property.ShortText({ displayName: 'Date', description: 'Empty means today (UTC).', placeholder: 'YYYY-MM-DD', required: false, width: 'half' }),
+    text: Property.LongText({ displayName: 'Description', required: false }),
     type: workItemTypeDropdown,
-    author: Property.ShortText({ displayName: 'Author Login', description: 'Optional login of the user who did the work. Leave empty for the token user.', required: false }),
+    author: Property.ShortText({ displayName: 'Author Login', description: 'Who did the work. Empty means the connected account.', placeholder: 'jane.doe', required: false }),
   },
   async run(context) {
     const duration = youtrackClient.optionalText(context.propsValue.duration);

@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { youtrackAuth } from '../auth';
-import { ARTICLE_DETAIL_FIELDS, articleDetails, articleDropdown } from '../common';
+import { ARTICLE_DETAIL_FIELDS, articleDetails, articleDropdown, emptyKeepsValueNote } from '../common';
 import { youtrackClient } from '../common/client';
 import { updateArticleActionOutputSchema } from '../output-schemas';
 
@@ -18,10 +18,15 @@ export const updateArticleAction = createAction({
       'Change the title and/or replace the Markdown content of a Knowledge Base article (ID from Search Articles); fields left empty are kept. Fails when nothing is given to change. Idempotent: sending the same values again leaves the article unchanged.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'target', display: 'section', label: 'Article to update', icon: 'inbox', props: ['article'] },
+    { key: 'changes', display: 'section', label: 'Changes', icon: 'text', props: ['note', 'summary', 'content'] },
+  ],
   props: {
     article: articleDropdown,
-    summary: Property.ShortText({ displayName: 'Title', description: 'New title. Leave empty to keep.', required: false }),
-    content: Property.LongText({ displayName: 'Content', description: 'New content, replacing the old one. Supports Markdown. Leave empty to keep.', required: false }),
+    note: emptyKeepsValueNote,
+    summary: Property.ShortText({ displayName: 'Title', required: false }),
+    content: Property.LongText({ displayName: 'Content', description: 'Replaces the whole text. Markdown is rendered.', required: false }),
   },
   async run(context) {
     const body: Record<string, unknown> = {};

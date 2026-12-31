@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, Property, MarkdownVariant } from '@activepieces/pieces-framework';
 import { youtrackAuth } from '../auth';
 import { ARTICLE_FIELDS, articleRow, LIST_LIMIT_DEFAULT, LIST_LIMIT_MAX } from '../common';
 import { youtrackClient } from '../common/client';
@@ -17,10 +17,15 @@ export const searchArticlesAction = createAction({
       `Search YouTrack Knowledge Base articles by text (leave empty to list articles), returning ID, readable ID, summary, project, parent article, reporter and timestamps (no content; use Get Article for the content). Returns items plus hasMore; Skip and Limit count matching articles. With search text, at most the first ${youtrackClient.SEARCH_MAX_ROWS} articles are checked, and scanLimitReached is true when more were not checked (use more specific words). Read-only and idempotent.`,
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Articles to find', icon: 'text', props: ['info', 'query'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit', 'skip'] },
+  ],
   props: {
-    query: Property.ShortText({ displayName: 'Search', description: `Words to search for in articles. Leave empty to list articles. Only the first ${youtrackClient.SEARCH_MAX_ROWS} articles are searched; Scan Limit Reached is true when there were more.`, required: false }),
-    limit: Property.Number({ displayName: 'Limit', description: `Max articles to return (1-${LIST_LIMIT_MAX}). Default ${LIST_LIMIT_DEFAULT}.`, required: false }),
-    skip: Property.Number({ displayName: 'Skip', description: 'Number of articles to skip. Default 0.', required: false }),
+    info: Property.MarkDown({ variant: MarkdownVariant.INFO, value: `A search checks the first ${youtrackClient.SEARCH_MAX_ROWS} articles. **Scan Limit Reached** in the output is true when there were more.` }),
+    query: Property.ShortText({ displayName: 'Search', description: 'Words in the title or text. Empty lists all articles.', required: false }),
+    limit: Property.Number({ displayName: 'Limit', description: `Up to ${LIST_LIMIT_MAX}. Empty returns ${LIST_LIMIT_DEFAULT}.`, required: false, width: 'half' }),
+    skip: Property.Number({ displayName: 'Skip', description: 'Skip this many to read the next page.', required: false, width: 'half' }),
   },
   async run(context) {
     const search = youtrackClient.optionalText(context.propsValue.query);

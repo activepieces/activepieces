@@ -17,9 +17,12 @@ export const listSavedSearchesAction = createAction({
       'List YouTrack saved searches visible to the token user, with ID, name, query text and owner. Pass a query to Search Issues to run it. Returns items plus hasMore. Read-only and idempotent.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit', 'skip'] },
+  ],
   props: {
-    limit: Property.Number({ displayName: 'Limit', description: `Max saved searches to return (1-${LIST_LIMIT_MAX}). Default ${LIST_LIMIT_DEFAULT}.`, required: false }),
-    skip: Property.Number({ displayName: 'Skip', description: 'Number of saved searches to skip. Default 0.', required: false }),
+    limit: Property.Number({ displayName: 'Limit', description: `Up to ${LIST_LIMIT_MAX}. Empty returns ${LIST_LIMIT_DEFAULT}.`, required: false, width: 'half' }),
+    skip: Property.Number({ displayName: 'Skip', description: 'Skip this many to read the next page.', required: false, width: 'half' }),
   },
   async run(context) {
     const { items, hasMore } = await youtrackClient.listPage({
