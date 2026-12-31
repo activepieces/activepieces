@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { villageAuth } from '../../common/auth';
 import { villageApi } from '../../common/client';
@@ -10,7 +10,7 @@ export const upsertGroup = createAction({
   classification: 'WRITE',
   displayName: 'Create or Update Group',
   description:
-    'Create a new group or update an existing one. To create: provide a name (id is auto-generated). To update: provide group_id (requires admin permissions).',
+    'Create a group, or update one you administer.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -18,20 +18,35 @@ export const upsertGroup = createAction({
     idempotent: true,
   },
   outputSchema: villageSchemas.upsertTeamOrGroup,
+  propertyGroups: [
+    {
+      key: 'group',
+      display: 'section',
+      label: 'Group',
+      icon: 'users',
+      props: ['info', 'name', 'group_id', 'logo'],
+    },
+  ],
   props: {
+    info: Property.MarkDown({
+      value:
+        'Leave Group ID empty to create a group. Fields left empty keep their current value.',
+      variant: MarkdownVariant.INFO,
+    }),
     name: Property.ShortText({
       displayName: 'Name',
-      description: 'Group name (max 100 characters)',
+      description: 'Up to 100 characters.',
       required: true,
     }),
     group_id: Property.ShortText({
       displayName: 'Group ID',
-      description: 'Existing group ID to update. Omit to create a new group.',
+      description: 'Set it to update an existing group; copy it from List Groups.',
       required: false,
     }),
     logo: Property.ShortText({
       displayName: 'Logo',
-      description: 'URL to the group logo image',
+      description: 'Link to the logo image.',
+      placeholder: 'https://acme.com/logo.png',
       required: false,
     }),
   },
@@ -39,8 +54,8 @@ export const upsertGroup = createAction({
     const { name, group_id, logo } = context.propsValue;
 
     const body: Record<string, unknown> = { name };
-    if (group_id !== undefined) body['group_id'] = group_id;
-    if (logo !== undefined) body['logo'] = logo;
+    if (group_id) body['group_id'] = group_id;
+    if (logo) body['logo'] = logo;
 
     const response = await villageApi.call({
       token: context.auth.secret_text,

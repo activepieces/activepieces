@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { villageAuth } from '../../common/auth';
 import { villageApi } from '../../common/client';
@@ -10,7 +10,7 @@ export const searchCompanies = createAction({
   classification: 'SEARCH',
   displayName: 'Search Companies',
   description:
-    'Search for companies using natural language (in the "prompt" field) or structured filters (not both). Returns matching companies with relevance and connection-strength scores; supports cursor-based pagination. Costs 2 Village credits per 10 results.',
+    'Find companies with a plain-language prompt or structured filters, scored for relevance and connection. Costs 2 Village credits per 10 results.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -18,29 +18,64 @@ export const searchCompanies = createAction({
     idempotent: true,
   },
   outputSchema: villageSchemas.searchCompanies,
+  propertyGroups: [
+    {
+      key: 'query',
+      display: 'section',
+      label: 'What to Find',
+      icon: 'tag',
+      props: ['info', 'prompt', 'filters'],
+    },
+    {
+      key: 'options',
+      display: 'section',
+      label: 'Search Options',
+      icon: 'sliders',
+      props: ['scope', 'limit'],
+    },
+  ],
   props: {
+    info: Property.MarkDown({
+      value: 'Describe the companies with a prompt or filters, not both.',
+      variant: MarkdownVariant.INFO,
+    }),
     prompt: Property.LongText({
       displayName: 'Prompt',
-      description:
-        'Natural language search query, e.g. "Find B2B SaaS companies with 50-200 employees in California". Leave empty if you use Filters: Village rejects a prompt and filters together.',
+      description: 'What you are looking for, in plain words. Leave empty if you use Filters.',
+      placeholder: 'B2B SaaS companies in California with 50–200 employees',
       required: false,
     }),
     filters: Property.Json({
       displayName: 'Filters',
-      description:
-        'Structured filters. Supported keys: name, domain, linkedinUrl, linkedinId, industry, companySize, companyType, country, city, foundedAfter, foundedBefore, keywords. Leave empty if you use Prompt: Village rejects a prompt and filters together.',
+      description: 'Structured filters as JSON, such as industry, country or companySize. Leave empty if you use Prompt.',
       required: false,
+    }),
+    scope: Property.StaticDropdown({
+      displayName: 'Scope',
+      description: 'Search your network first, or all companies.',
+      required: false,
+      options: {
+        options: [
+          { label: 'Network', value: 'network' },
+          { label: 'Global', value: 'global' },
+        ],
+      },
     }),
     limit: Property.Number({
       displayName: 'Limit',
-      description: 'Maximum number of results per page (default 25, max 100)',
+      description: 'Results per page, up to 100. Empty: 25.',
       required: false,
+      display: 'stepper',
+      min: 1,
+      max: 100,
+      step: 1,
     }),
     mode: Property.StaticDropdown({
       displayName: 'Mode',
       description:
-        'Search mode for prompt searches: auto (let system decide), lookup (direct match), simple (LLM-powered), or complex (thinking + high-reasoning SQL generation).',
+        'For prompt searches. Auto picks for you; Lookup finds exact matches; Complex handles multi-step queries.',
       required: false,
+      advanced: true,
       options: {
         options: [
           { label: 'Auto', value: 'auto' },
@@ -50,32 +85,11 @@ export const searchCompanies = createAction({
         ],
       },
     }),
-    scope: Property.StaticDropdown({
-      displayName: 'Scope',
-      description: 'Search scope: network (connections first) or global (all companies).',
-      required: false,
-      options: {
-        options: [
-          { label: 'Network', value: 'network' },
-          { label: 'Global', value: 'global' },
-        ],
-      },
-    }),
-    cursor: Property.ShortText({
-      displayName: 'Cursor',
-      description: 'Pagination cursor (encoded string) from a previous response.',
-      required: false,
-    }),
-    network_filters: Property.Json({
-      displayName: 'Network Filters',
-      description: 'Network path and relationship filters.',
-      required: false,
-    }),
     include_counts: Property.StaticDropdown({
       displayName: 'Include Counts',
-      description:
-        'Inline count scope to compute on the first page only. Ignored when cursor is provided and adds latency.',
+      description: 'Also return result counts on the first page; slower.',
       required: false,
+      advanced: true,
       options: {
         options: [
           { label: 'Global', value: 'global' },
@@ -83,6 +97,19 @@ export const searchCompanies = createAction({
           { label: 'All', value: 'all' },
         ],
       },
+    }),
+    network_filters: Property.Json({
+      displayName: 'Network Filters',
+      description: 'Network path and relationship filters as JSON.',
+      required: false,
+      advanced: true,
+    }),
+    cursor: Property.ShortText({
+      displayName: 'Cursor',
+      description: "Next-page cursor from the previous run's output.",
+      placeholder: 'Leave empty for the first page',
+      required: false,
+      advanced: true,
     }),
   },
   async run(context) {
@@ -97,21 +124,25 @@ export const searchCompanies = createAction({
       include_counts,
     } = context.propsValue;
 
-    if (!prompt && !filters) {
-      throw new Error('Either prompt or filters must be provided.');
+    const cleanPrompt = typeof prompt === 'string' ? prompt.trim() : '';
+    const cleanFilters = hasKeys({ value: filters }) ? filters : undefined;
+    const cleanNetworkFilters = hasKeys({ value: network_filters }) ? network_filters : undefined;
+
+    if (!cleanPrompt && cleanFilters === undefined) {
+      throw new Error('Enter a prompt or filters.');
     }
-    if (prompt && filters) {
+    if (cleanPrompt && cleanFilters !== undefined) {
       throw new Error('Village accepts either a prompt or filters, not both. Clear one of them.');
     }
 
     const body: Record<string, unknown> = {};
-    if (prompt !== undefined) body['prompt'] = prompt;
-    if (filters !== undefined) body['filters'] = filters;
+    if (cleanPrompt) body['prompt'] = cleanPrompt;
+    if (cleanFilters !== undefined) body['filters'] = cleanFilters;
     if (limit !== undefined) body['limit'] = limit;
     if (mode !== undefined) body['mode'] = mode;
     if (scope !== undefined) body['scope'] = scope;
-    if (cursor !== undefined) body['cursor'] = cursor;
-    if (network_filters !== undefined) body['network_filters'] = network_filters;
+    if (cursor) body['cursor'] = cursor;
+    if (cleanNetworkFilters !== undefined) body['network_filters'] = cleanNetworkFilters;
     if (include_counts !== undefined) body['include_counts'] = include_counts;
 
     const response = await villageApi.call({
@@ -123,3 +154,7 @@ export const searchCompanies = createAction({
     return response;
   },
 });
+
+function hasKeys({ value }: { value: unknown }): boolean {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) && Object.keys(value).length > 0;
+}

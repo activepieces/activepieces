@@ -10,7 +10,7 @@ export const peopleRefresh = createAction({
   classification: 'WRITE',
   displayName: 'Refresh People',
   description:
-    'Refresh or import people data from LinkedIn URLs. In realtime mode, returns enriched person data immediately (or times out after 25 seconds and converts to async). In async mode, returns job IDs for later status checking.',
+    'Refresh or import people from LinkedIn URLs, and wait for the data or get job IDs.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -18,17 +18,33 @@ export const peopleRefresh = createAction({
     idempotent: false,
   },
   outputSchema: villageSchemas.refreshJobs,
+  propertyGroups: [
+    {
+      key: 'targets',
+      display: 'section',
+      label: 'People',
+      icon: 'users',
+      props: ['linkedin_urls'],
+    },
+    {
+      key: 'mode',
+      display: 'section',
+      label: 'Mode',
+      icon: 'sliders',
+      props: ['realtime'],
+    },
+  ],
   props: {
     linkedin_urls: Property.Array({
       displayName: 'LinkedIn URLs',
-      description: 'LinkedIn profile URLs to refresh. At least one is required.',
+      description: 'LinkedIn profile URLs to refresh.',
       required: true,
       defaultValue: [],
     }),
     realtime: Property.Checkbox({
       displayName: 'Realtime',
       description:
-        'If true, waits synchronously for results (up to 25s). If false, returns job IDs for async processing.',
+        'On: wait up to 25 seconds for the data. Off: return job IDs.',
       required: true,
     }),
   },

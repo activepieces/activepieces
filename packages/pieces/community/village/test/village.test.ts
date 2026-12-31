@@ -20,6 +20,9 @@ import { listSequenceLeads } from '../src/lib/actions/sequences/list-sequence-le
 import { listSequenceEmails } from '../src/lib/actions/sequences/list-sequence-emails';
 import { listEmailActivities } from '../src/lib/actions/sequences/list-email-activities';
 import { refreshList } from '../src/lib/actions/lists/refresh-list';
+import { updateList } from '../src/lib/actions/lists/update-list';
+import { listPeople } from '../src/lib/actions/people/list-people';
+import { getPersonPathsBulk } from '../src/lib/actions/people/get-person-paths-bulk';
 import { getPersonPosts } from '../src/lib/actions/people/get-person-posts';
 import { reverseLookupEmail } from '../src/lib/actions/people/reverse-lookup-email';
 import { checkCompanyPathsBulk } from '../src/lib/actions/companies/check-company-paths-bulk';
@@ -203,7 +206,7 @@ describe('piece metadata', () => {
   });
 
   it('requires an engine that hides ai-only actions', () => {
-    expect(village.minimumSupportedRelease).toBe('0.86.4');
+    expect(village.minimumSupportedRelease).toBe('0.88.2');
   });
 });
 
@@ -446,12 +449,44 @@ describe('import relationships', () => {
 
   it('rejects missing identifiers, out-of-range scores and more than 1000 rows', async () => {
     const spy = mockOk({ data: {} });
-    await expect(runStep({ step: importRelationships, props: { people: [{ score: 2 }] } })).rejects.toThrow('identifier is required');
+    await expect(runStep({ step: importRelationships, props: { people: [{ score: 2 }] } })).rejects.toThrow('missing an Identifier');
     await expect(runStep({ step: importRelationships, props: { people: [{ identifier: 'a@b.co', score: 11 }] } })).rejects.toThrow('between 0 and 10');
     await expect(runStep({ step: importRelationships, props: { people: [{ identifier: 'a@b.co' }], min_score: -1 } })).rejects.toThrow('Default Score');
     const many = Array.from({ length: 1001 }, (_value, index) => ({ identifier: `p${index}@b.co` }));
     await expect(runStep({ step: importRelationships, props: { people: many } })).rejects.toThrow('Maximum 1000');
     expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe('empty form values', () => {
+  it('Update a List leaves out a blank title or description', async () => {
+    const spy = mockOk({ data: {} });
+    await runStep({ step: updateList, props: { id: '1', title: '', description: 'New' } });
+    expect(spy.mock.calls[0][0].body).toEqual({ description: 'New' });
+    await expect(runStep({ step: updateList, props: { id: '1', title: ' ', description: '' } })).rejects.toThrow('Title or Description');
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('List People parses connection degrees and leaves out empty text', async () => {
+    const spy = mockOk({ data: [] });
+    await runStep({ step: listPeople, props: { cursor: '', company_domain: '', connection_degrees: [' 1 ', '2', ''] } });
+    expect(spy.mock.calls[0][0].body).toEqual({ connection_degrees: [1, 2] });
+    await expect(runStep({ step: listPeople, props: { connection_degrees: ['first'] } })).rejects.toThrow('only 1, 2 or 3');
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('Search Companies ignores an empty filters object', async () => {
+    const spy = mockOk({ data: [] });
+    await runStep({ step: searchCompanies, props: { prompt: 'fintech', filters: {} } });
+    expect(spy.mock.calls[0][0].body).toEqual({ prompt: 'fintech' });
+    await expect(runStep({ step: searchCompanies, props: { filters: {} } })).rejects.toThrow('Enter a prompt or filters');
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('Get Person Paths (Bulk) sends handles as text', async () => {
+    const spy = mockOk({ data: [] });
+    await runStep({ step: getPersonPathsBulk, props: { linkedin_ids: ['ada', 42] } });
+    expect(spy.mock.calls[0][0].body).toEqual({ linkedin_ids: ['ada', '42'] });
   });
 });
 

@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { villageAuth } from '../../common/auth';
 import { villageApi, VILLAGE_ENRICH_MODE_OPTIONS } from '../../common/client';
@@ -10,7 +10,7 @@ export const enrichPerson = createAction({
   classification: 'READ',
   displayName: 'Enrich Person',
   description:
-    'Get detailed profile information (name, headline, current company, location, photo, LinkedIn URL) for a person identified by LinkedIn URL or generic URL.',
+    "Get a person's profile from their LinkedIn URL or any link to them.",
   audience: 'both',
   aiMetadata: {
     description:
@@ -18,16 +18,37 @@ export const enrichPerson = createAction({
     idempotent: true,
   },
   outputSchema: villageSchemas.enrichPerson,
+  propertyGroups: [
+    {
+      key: 'person',
+      display: 'section',
+      label: 'Person',
+      icon: 'user',
+      props: ['info', 'linkedin_url', 'url'],
+    },
+    {
+      key: 'options',
+      display: 'section',
+      label: 'Options',
+      icon: 'sliders',
+      props: ['mode'],
+    },
+  ],
   props: {
+    info: Property.MarkDown({
+      value: 'Fill in exactly one of LinkedIn URL or URL.',
+      variant: MarkdownVariant.INFO,
+    }),
     linkedin_url: Property.ShortText({
       displayName: 'LinkedIn URL',
-      description:
-        'LinkedIn profile URL, e.g. https://linkedin.com/in/johndoe (provide this OR url)',
+      description: "The person's LinkedIn profile.",
+      placeholder: 'https://www.linkedin.com/in/janedoe',
       required: false,
     }),
     url: Property.ShortText({
       displayName: 'URL',
-      description: 'Generic URL — auto-detected (provide this OR linkedin_url)',
+      description: 'Any link to the person; Village works out the type.',
+      placeholder: 'https://janedoe.com',
       required: false,
     }),
     mode: Property.StaticDropdown({
@@ -41,10 +62,10 @@ export const enrichPerson = createAction({
   async run(context) {
     const { linkedin_url, url, mode } = context.propsValue;
     if (!linkedin_url && !url) {
-      throw new Error('Provide one of: linkedin_url, url');
+      throw new Error('Fill in exactly one of LinkedIn URL or URL.');
     }
     if (linkedin_url && url) {
-      throw new Error('Provide only one of: linkedin_url, url');
+      throw new Error('Fill in only one of LinkedIn URL or URL.');
     }
     const identifier: Record<string, string> = linkedin_url ? { linkedin_url } : { url: url ?? '' };
     if (mode) {

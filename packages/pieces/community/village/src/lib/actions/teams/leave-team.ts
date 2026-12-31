@@ -10,7 +10,7 @@ export const leaveTeam = createAction({
   classification: 'DESTRUCTIVE',
   displayName: 'Leave Team',
   description:
-    'Leave a team you are a member of. Village refuses to let the last member of a team leave (it would delete the team), and admins of paid teams cannot leave — use Cancel Plan instead.',
+    'Leave a team. Its last member cannot leave, and admins of a paid team must cancel the plan instead.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -21,7 +21,7 @@ export const leaveTeam = createAction({
   props: {
     team_id: Property.ShortText({
       displayName: 'Team ID',
-      description: 'ID of the team to leave',
+      description: 'Copy it from List Teams output.',
       required: true,
     }),
   },

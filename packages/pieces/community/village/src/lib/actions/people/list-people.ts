@@ -10,7 +10,7 @@ export const listPeople = createAction({
   classification: 'SEARCH',
   displayName: 'List People',
   description:
-    'Get your network contacts ranked by connection strength. Returns a paginated list with enrichment data, supporting cursor-based pagination and optional connection-degree filtering. Free with Connection Degrees = 1 only; without a Connection Degrees filter a call costs 1 Village credit, and other degrees cost 2 credits per 10 results.',
+    'Get your network contacts ranked by connection strength, one page at a time. Free with Connection Degrees = 1 only; without that filter a call costs 1 Village credit, and other degrees cost 2 credits per 10 results.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -18,40 +18,64 @@ export const listPeople = createAction({
     idempotent: true,
   },
   outputSchema: villageSchemas.listPeople,
+  propertyGroups: [
+    {
+      key: 'filters',
+      display: 'section',
+      label: 'Filters',
+      icon: 'filter',
+      props: ['company_domain', 'connection_degrees'],
+    },
+    {
+      key: 'results',
+      display: 'section',
+      label: 'Results',
+      icon: 'sliders',
+      props: ['limit'],
+    },
+  ],
   props: {
-    cursor: Property.ShortText({
-      displayName: 'Cursor',
-      description: 'Opaque cursor for pagination (from previous response)',
+    company_domain: Property.ShortText({
+      displayName: 'Company Domain',
+      description: 'Only people whose current company has this domain.',
+      placeholder: 'google.com',
       required: false,
-    }),
-    limit: Property.Number({
-      displayName: 'Limit',
-      description: 'Number of results per page (default 25, max 100)',
-      required: false,
-      defaultValue: 25,
     }),
     connection_degrees: Property.Array({
       displayName: 'Connection Degrees',
       description:
-        'Filter by connection degree (1=direct, 2=second-degree, 3=third-degree). Provide one or more values.',
+        'Add 1 (direct), 2 or 3 to keep only those connection degrees.',
       required: false,
     }),
-    company_domain: Property.ShortText({
-      displayName: 'Company Domain',
-      description: 'Filter by current company domain (exact match), e.g. "google.com"',
+    limit: Property.Number({
+      displayName: 'Limit',
+      description: 'Results per page, up to 100.',
       required: false,
+      defaultValue: 25,
+      display: 'stepper',
+      min: 1,
+      max: 100,
+      step: 1,
+    }),
+    cursor: Property.ShortText({
+      displayName: 'Cursor',
+      description: "Next-page cursor from the previous run's output.",
+      placeholder: 'Leave empty for the first page',
+      required: false,
+      advanced: true,
     }),
   },
   async run(context) {
     const { cursor, limit, connection_degrees, company_domain } = context.propsValue;
 
     const body: Record<string, unknown> = {};
-    if (cursor !== undefined) body['cursor'] = cursor;
+    if (cursor) body['cursor'] = cursor;
     if (limit !== undefined) body['limit'] = limit;
-    if (connection_degrees !== undefined && Array.isArray(connection_degrees)) {
-      body['connection_degrees'] = connection_degrees.map((value) => Number(value));
+    if (Array.isArray(connection_degrees)) {
+      const degrees = parseDegrees({ values: connection_degrees });
+      if (degrees.length > 0) body['connection_degrees'] = degrees;
     }
-    if (company_domain !== undefined) body['company_domain'] = company_domain;
+    if (company_domain) body['company_domain'] = company_domain;
 
     const response = await villageApi.call({
       token: context.auth.secret_text,
@@ -62,3 +86,18 @@ export const listPeople = createAction({
     return response;
   },
 });
+
+const ALLOWED_DEGREES = [1, 2, 3];
+
+function parseDegrees({ values }: { values: unknown[] }): number[] {
+  return values
+    .map((value) => String(value).trim())
+    .filter((value) => value !== '')
+    .map((value) => {
+      const degree = Number(value);
+      if (!ALLOWED_DEGREES.includes(degree)) {
+        throw new Error('Connection Degrees accepts only 1, 2 or 3.');
+      }
+      return degree;
+    });
+}
