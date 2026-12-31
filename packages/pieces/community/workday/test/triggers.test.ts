@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HttpMethod, HttpRequest, HttpResponse, httpClient } from '@activepieces/pieces-common';
+import { HttpMethod, HttpResponse, httpClient } from '@activepieces/pieces-common';
 
 import { employeeTerminatedTrigger } from '../src/lib/triggers/employee-terminated';
 import { newHireCreatedTrigger } from '../src/lib/triggers/new-hire-created';
@@ -210,7 +210,7 @@ describe('new or updated business object over REST', () => {
 		).rejects.toThrow('Workday returned no date for these Worker records');
 
 		expect(sendRequest).toHaveBeenCalledTimes(1);
-		const request = sendRequest.mock.calls[0][0] as HttpRequest;
+		const request = vi.mocked(httpClient.sendRequest).mock.calls[0][0];
 		expect(request.method).toBe(HttpMethod.GET);
 		expect(request.url).toBe(
 			'https://wd2-impl-services1.workday.com/ccx/api/staffing/v6/mytenant/workers',
@@ -246,7 +246,7 @@ describe('new or updated business object over REST', () => {
 		);
 
 		expect(items).toEqual([expect.objectContaining({ case_id: 'new' })]);
-		const request = sendRequest.mock.calls[0][0] as HttpRequest;
+		const request = vi.mocked(httpClient.sendRequest).mock.calls[0][0];
 		expect(request.url).toBe(
 			'https://wd2-impl-services1.workday.com/ccx/api/helpCase/v4/mytenant/cases',
 		);
@@ -405,7 +405,7 @@ describe('new_inbox_task', () => {
 	}
 
 	function republishContext(store: ReturnType<typeof makeStore>) {
-		return { auth: AUTH, store, propsValue: {}, isRepublish: true } as never;
+		return Object.assign(triggerContext({}, store), { isRepublish: true });
 	}
 
 	async function enabledStore(...ids: string[]) {

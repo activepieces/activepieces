@@ -149,7 +149,7 @@ describe('workdayApi.runWqlAll with a server that caps the page size', () => {
 		const rows = await workdayApi.runWqlAll({ auth: AUTH, query: 'SELECT id FROM workers' });
 
 		expect(rows).toHaveLength(250);
-		const requests = sendRequest.mock.calls.map((call) => call[0] as HttpRequest);
+		const requests = vi.mocked(httpClient.sendRequest).mock.calls.map(([request]) => request);
 		expect(requests.map((request) => request.queryParams)).toEqual([
 			{ limit: '1000', offset: '0' },
 			{ limit: '1000', offset: '100' },
@@ -174,10 +174,10 @@ describe('workdayApi.listInboxTasks', () => {
 
 		await workdayApi.listInboxTasks({ auth: AUTH });
 
-		const req = sendRequest.mock.calls[0][0] as HttpRequest<{ query: string }>;
-		expect(req.body?.query).toBe(
-			'SELECT businessProcess FROM businessProcessTransactionsAwaitingMyAction',
-		);
+		const req = vi.mocked(httpClient.sendRequest).mock.calls[0][0];
+		expect(req.body).toEqual({
+			query: 'SELECT businessProcess FROM businessProcessTransactionsAwaitingMyAction',
+		});
 	});
 });
 
@@ -495,7 +495,7 @@ describe('SOAP request bodies', () => {
 			phone: '5550100',
 			country: 'USA',
 		});
-		const body = String((sendRequest.mock.calls[0][0] as HttpRequest).body);
+		const body = String(vi.mocked(httpClient.sendRequest).mock.calls[0][0].body);
 		expect(body.indexOf('<bsvc:Phone_Data>')).toBeGreaterThan(body.indexOf('<bsvc:Contact_Data>'));
 		expect(body.indexOf('<bsvc:Phone_Data>')).toBeLessThan(
 			body.indexOf('<bsvc:Email_Address_Data>'),
@@ -512,7 +512,7 @@ describe('SOAP request bodies', () => {
 			timeTypeId: 't',
 			comment: 'c',
 		});
-		const body = String((sendRequest.mock.calls[0][0] as HttpRequest).body);
+		const body = String(vi.mocked(httpClient.sendRequest).mock.calls[0][0].body);
 		const positions = [
 			'<bsvc:Worker_Reference>',
 			'<bsvc:Time_Entry_Code_Reference>',
