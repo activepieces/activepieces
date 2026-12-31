@@ -1,6 +1,10 @@
 import { HttpMethod, httpClient } from '@activepieces/pieces-common';
 import { GOOGLE_SERVICE_ENTITIES } from './constants';
 
+const MAX_LIST_PAGES = 10;
+const DIRECTORY_PEOPLE_PATH =
+  '/v1/people:listDirectoryPeople?sources=DIRECTORY_SOURCE_TYPE_DOMAIN_PROFILE&sources=DIRECTORY_SOURCE_TYPE_DOMAIN_CONTACT&readMask=names,emailAddresses';
+
 async function fireHttpRequest({
   method,
   path,
@@ -34,7 +38,7 @@ async function fireHttpRequest({
 }
 
 export const googleChatAPIService = {
-  async fetchProjects(accessToken: string) {
+  async fetchProjects(accessToken: string): Promise<CloudProject[]> {
     const response = await fireHttpRequest({
       method: HttpMethod.GET,
       path: '/v1/projects',
@@ -42,7 +46,7 @@ export const googleChatAPIService = {
       accessToken,
     });
 
-    return response.projects;
+    return response.projects ?? [];
   },
   async sendMessage({
     accessToken,
@@ -63,30 +67,50 @@ export const googleChatAPIService = {
     isPrivate?: boolean;
     privateMessageViewer?: string;
   }) {
-    const body: any = { text };
+    const threadName = thread?.trim();
+    const viewerName = privateMessageViewer?.trim();
 
-    if (thread) {
-      body.thread = { name: thread };
+    if (isPrivate && !viewerName) {
+      throw new Error(
+        'The message was not sent: a private message needs a recipient. Set Private Message Recipient, or turn off Send as Private Message.'
+      );
     }
 
-    if (messageReplyOption) {
-      body.messageReplyOption = messageReplyOption;
+    if (messageReplyOption === 'REPLY_MESSAGE_OR_FAIL' && !threadName) {
+      throw new Error(
+        'The message was not sent: Reply Behavior is set to reply only, but Thread is empty. Set a thread, or change Reply Behavior.'
+      );
     }
 
-    if (customMessageId) {
-      const cleanId = customMessageId.toLowerCase().replace(/[^a-z0-9-]/g, '');
-      body.messageId = `client-${cleanId}`;
-    }
+    const body = {
+      text,
+      ...(threadName ? { thread: { name: threadName } } : {}),
+      ...(isPrivate && viewerName
+        ? {
+            privateMessageViewer: {
+              name: viewerName.replace(/^people\//, 'users/'),
+            },
+          }
+        : {}),
+    };
 
-    if (isPrivate && privateMessageViewer) {
-      body.privateMessageViewer = { name: privateMessageViewer };
-    }
+    const query = new URLSearchParams({
+      ...(threadName
+        ? {
+            messageReplyOption:
+              messageReplyOption || 'REPLY_MESSAGE_FALLBACK_TO_NEW_THREAD',
+          }
+        : {}),
+      ...(customMessageId
+        ? { messageId: toClientMessageId(customMessageId) }
+        : {}),
+    }).toString();
 
     return await fireHttpRequest({
       method: HttpMethod.POST,
       entity: 'chat',
       accessToken,
-      path: `/v1/${spaceId}/messages`,
+      path: `/v1/${spaceId}/messages${query ? `?${query}` : ''}`,
       body,
     });
   },
@@ -147,36 +171,32 @@ export const googleChatAPIService = {
     });
   },
   async fetchAllSpaces(accessToken: string) {
-    const response = await fireHttpRequest({
-      method: HttpMethod.GET,
-      path: `/v1/spaces`,
-      entity: 'chat',
+    return await fetchAllPages<ChatSpace>({
       accessToken,
+      entity: 'chat',
+      path: `/v1/spaces`,
+      itemsKey: 'spaces',
     });
-
-    return response.spaces;
   },
   async fetchSpaces(accessToken: string) {
     const filter = encodeURIComponent('spaceType = "SPACE"');
-    const response = await fireHttpRequest({
-      method: HttpMethod.GET,
-      path: `/v1/spaces?filter=${filter}`,
-      entity: 'chat',
-      accessToken,
-    });
 
-    return response.spaces;
+    return await fetchAllPages<ChatSpace>({
+      accessToken,
+      entity: 'chat',
+      path: `/v1/spaces?filter=${filter}`,
+      itemsKey: 'spaces',
+    });
   },
   async fetchDirectMessages(accessToken: string) {
     const filter = encodeURIComponent('spaceType = "DIRECT_MESSAGE"');
-    const response = await fireHttpRequest({
-      method: HttpMethod.GET,
-      path: `/v1/spaces?filter=${filter}`,
-      entity: 'chat',
-      accessToken,
-    });
 
-    return response.spaces;
+    return await fetchAllPages<ChatSpace>({
+      accessToken,
+      entity: 'chat',
+      path: `/v1/spaces?filter=${filter}`,
+      itemsKey: 'spaces',
+    });
   },
   async fetchThreads(accessToken: string, spaceId: string) {
     const response = await fireHttpRequest({
@@ -191,7 +211,9 @@ export const googleChatAPIService = {
       if (message.thread && message.thread.name && !message.threadReply) {
         threads.set(message.thread.name, {
           name: message.thread.name,
-          displayName: message.text?.substring(0, 50) + (message.text?.length > 50 ? '...' : ''),
+          displayName: message.text
+            ? message.text.substring(0, 50) + (message.text.length > 50 ? '...' : '')
+            : 'Message without text',
           lastActivity: message.createTime,
         });
       }
@@ -200,24 +222,55 @@ export const googleChatAPIService = {
     return Array.from(threads.values());
   },
   async fetchSpaceMembers(accessToken: string, spaceId: string) {
-    const response = await fireHttpRequest({
-      method: HttpMethod.GET,
-      path: `/v1/${spaceId}/members`,
-      entity: 'chat',
+    return await fetchAllPages<ChatMembership>({
       accessToken,
+      entity: 'chat',
+      path: `/v1/${spaceId}/members`,
+      itemsKey: 'memberships',
     });
-
-    return response.memberships;
   },
   async fetchPeople(accessToken: string) {
-    const response = await fireHttpRequest({
-      method: HttpMethod.GET,
-      path: `/v1/people:listDirectoryPeople?sources=DIRECTORY_SOURCE_TYPE_DOMAIN_PROFILE&sources=DIRECTORY_SOURCE_TYPE_DOMAIN_CONTACT&readMask=names,emailAddresses`,
-      entity: 'people',
+    return await fetchAllPages<DirectoryPerson>({
       accessToken,
+      entity: 'people',
+      path: DIRECTORY_PEOPLE_PATH,
+      itemsKey: 'people',
     });
-
-    return response.people;
+  },
+  async findPersonByEmail({
+    accessToken,
+    email,
+  }: {
+    accessToken: string;
+    email: string;
+  }) {
+    return await findInPages<DirectoryPerson>({
+      accessToken,
+      entity: 'people',
+      path: DIRECTORY_PEOPLE_PATH,
+      itemsKey: 'people',
+      matches: (person) =>
+        person.emailAddresses?.some(
+          (address) => address.value?.toLowerCase() === email.toLowerCase()
+        ) ?? false,
+    });
+  },
+  async findSpaceMember({
+    accessToken,
+    spaceId,
+    userName,
+  }: {
+    accessToken: string;
+    spaceId: string;
+    userName: string;
+  }) {
+    return await findInPages<ChatMembership>({
+      accessToken,
+      entity: 'chat',
+      path: `/v1/${spaceId}/members`,
+      itemsKey: 'memberships',
+      matches: (membership) => membership.member?.name === userName,
+    });
   },
   async deleteWorkspaceEventsSubscription({
     accessToken,
@@ -477,4 +530,114 @@ export const googleChatAPIService = {
       throw err;
     }
   },
+};
+
+async function fetchAllPages<T>(request: ListRequest): Promise<T[]> {
+  let items: T[] = [];
+  let pageCount = 0;
+
+  for await (const pageItems of readPages<T>(request)) {
+    items = [...items, ...pageItems];
+    pageCount++;
+
+    if (pageCount === MAX_LIST_PAGES) {
+      break;
+    }
+  }
+
+  return items;
+}
+
+async function findInPages<T>({
+  matches,
+  ...request
+}: ListRequest & { matches: (item: T) => boolean }): Promise<T | undefined> {
+  for await (const pageItems of readPages<T>(request)) {
+    const match = pageItems.find(matches);
+
+    if (match) {
+      return match;
+    }
+  }
+
+  return undefined;
+}
+
+async function* readPages<T>({
+  accessToken,
+  entity,
+  path,
+  itemsKey,
+}: ListRequest): AsyncGenerator<T[]> {
+  const separator = path.includes('?') ? '&' : '?';
+  let pageToken: string | undefined;
+
+  do {
+    const tokenParam: string = pageToken
+      ? `&pageToken=${encodeURIComponent(pageToken)}`
+      : '';
+    const response: ListResponse<T> = await fireHttpRequest({
+      method: HttpMethod.GET,
+      entity,
+      accessToken,
+      path: `${path}${separator}pageSize=1000${tokenParam}`,
+    });
+
+    yield response[itemsKey] ?? [];
+    pageToken = response.nextPageToken;
+  } while (pageToken);
+}
+
+function toClientMessageId(customMessageId: string) {
+  const cleanId = customMessageId
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, '')
+    .replace(/^client-/, '');
+
+  return `client-${cleanId}`;
+}
+
+type ListItemsKey = 'spaces' | 'memberships' | 'people';
+
+type ListRequest = {
+  accessToken: string;
+  entity: keyof typeof GOOGLE_SERVICE_ENTITIES;
+  path: string;
+  itemsKey: ListItemsKey;
+};
+
+type ListResponse<T> = { nextPageToken?: string } & {
+  [key in ListItemsKey]?: T[];
+};
+
+export type CloudProject = {
+  name?: string;
+  projectId?: string;
+};
+
+export type ChatSpace = {
+  name?: string;
+  displayName?: string;
+  spaceType?: string;
+};
+
+export type ChatMembership = {
+  name?: string;
+  member?: {
+    name?: string;
+    displayName?: string;
+    type?: string;
+  };
+};
+
+export type DirectoryPerson = {
+  resourceName?: string;
+  names?: {
+    displayName?: string;
+    metadata?: { primary?: boolean };
+  }[];
+  emailAddresses?: {
+    value?: string;
+    metadata?: { primary?: boolean };
+  }[];
 };

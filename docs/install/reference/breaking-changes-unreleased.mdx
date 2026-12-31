@@ -67,6 +67,20 @@ After you upgrade:
 - **Upload File** returns its `url` in path style (`https://s3.<region>.backblazeb2.com/<bucket>/<key>`), and returns `null` when no Backblaze endpoint or region is set.
 - The **New File** trigger's Folder Path matches only that folder (`docs` no longer matches `docs-old/...`, and `img` no longer matches `img123.png`). It starts fresh when you publish the flow with 0.2.0: files already in the bucket do not start a run, including any uploaded since the old trigger last checked. If you uploaded files just before publishing, check whether they started a run. A bucket or folder with more than 50,000 files makes the trigger fail, so set a narrower Folder Path there. A file that appears with an upload time more than 24 hours older than the newest one, for example from bucket replication, does not start a run.
 
+#### Google Chat 0.2.0: triggers start one run per message, and Send a Message stops instead of posting to the wrong place
+
+Existing steps keep their version and do not change until you upgrade them. After you upgrade a Google Chat step:
+
+- **New Message** and **New Mention** start one run for each message when Google sends several messages together. Each run has the message under `message`. Before, New Message started one run with a `messages` list, and New Mention started none.
+- **New Message** no longer starts a run for Google's notices about the subscription itself, such as the reminder before it expires.
+- **Send a Message** stops when **Send as Private Message** is on without a recipient. Before, the message was posted to the whole space.
+- **Send a Message** stops when **Reply Behavior** is set to reply only and **Thread** is empty. Before, it posted a new message.
+
+#### What you need to do
+
+- New Message flows that read the `messages` list: read `message` instead. A loop over the list is no longer needed.
+- Send a Message steps with **Send as Private Message** on and no recipient: turn it off if the whole space should see the message.
+
 #### Pinterest 0.4.0: the New Board and New Follower triggers check every page, and some steps return different results
 
 After you upgrade:

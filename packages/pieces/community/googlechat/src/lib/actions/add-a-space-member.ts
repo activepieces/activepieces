@@ -1,7 +1,7 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction } from '@activepieces/pieces-framework';
 import { propsValidation } from '@activepieces/pieces-common';
 import { googleChatApiAuth, googleChatCommon } from '../common';
-import { peoplesDropdown, spacesDropdown, spacesMembersDropdown } from '../common/props';
+import { peoplesDropdown, spacesDropdown } from '../common/props';
 import { googleChatAPIService } from '../common/requests';
 
 export const addASpaceMember = createAction({
@@ -17,8 +17,17 @@ export const addASpaceMember = createAction({
   },
   props: {
     spaceId: spacesDropdown({ refreshers: ['auth'], required: true }),
-    personId: peoplesDropdown(['auth']),
+    personId: peoplesDropdown({ refreshers: ['auth'] }),
   },
+  propertyGroups: [
+    {
+      key: 'member',
+      display: 'section',
+      label: 'Member to add',
+      icon: 'user',
+      props: ['spaceId', 'personId'],
+    },
+  ],
   async run({ auth, propsValue }) {
     await propsValidation.validateZod(propsValue, googleChatCommon.addSpaceMemberSchema);
 
