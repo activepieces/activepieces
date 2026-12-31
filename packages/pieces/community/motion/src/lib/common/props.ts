@@ -1,8 +1,8 @@
-import { DropdownOption, Property } from '@activepieces/pieces-framework';
+import { DropdownOption, DropdownState, Property } from '@activepieces/pieces-framework';
 import {
+  HttpError,
   httpClient,
   HttpMethod,
-  QueryParams,
 } from '@activepieces/pieces-common';
 import { motionAuth } from '../auth';
 
@@ -18,7 +18,7 @@ export const workspaceId =(displayName:string)=> Property.Dropdown({
     if (!auth) {
       return {
         disabled: true,
-        placeholder: 'Please connect your account.',
+        placeholder: 'Connect Motion first',
         options: [],
       };
     }
@@ -49,10 +49,18 @@ export const statusId = Property.Dropdown({
   refreshers: ['workspaceId'],
   required: false,
   options: async ({ auth, workspaceId }) => {
-    if (!auth || !workspaceId) {
+    if (!auth) {
       return {
         disabled: true,
-        placeholder: 'Please connect your account and select workspace.',
+        placeholder: 'Connect Motion first',
+        options: [],
+      };
+    }
+
+    if (!workspaceId) {
+      return {
+        disabled: true,
+        placeholder: 'Select a workspace',
         options: [],
       };
     }
@@ -84,34 +92,23 @@ export const projectId = Property.Dropdown({
   refreshers: ['workspaceId'],
   required: false,
   options: async ({ auth, workspaceId }) => {
-    if (!auth || !workspaceId) {
+    if (!auth) {
       return {
         disabled: true,
-        placeholder: 'Please connect your account and select workspace.',
+        placeholder: 'Connect Motion first',
         options: [],
       };
     }
 
-    const response = await httpClient.sendRequest<{
-      projects: { id: string; name: string }[];
-    }>({
-      method: HttpMethod.GET,
-      url: `${BASE_URL}/projects`,
-      headers: {
-        'X-API-Key': auth.secret_text,
-      },
-      queryParams: {
-        workspaceId: workspaceId as string,
-      },
-    });
+    if (!workspaceId) {
+      return {
+        disabled: true,
+        placeholder: 'Select a workspace',
+        options: [],
+      };
+    }
 
-    return {
-      disabled: false,
-      options: response.body.projects.map((project) => ({
-        label: project.name,
-        value: project.id,
-      })),
-    };
+    return pagedOptions({ apiKey: auth.secret_text, workspaceId: String(workspaceId), resource: 'projects' });
   },
 });
 
@@ -121,85 +118,49 @@ export const userId = Property.Dropdown({
   refreshers: ['workspaceId'],
   required: false,
   options: async ({ auth, workspaceId }) => {
-    if (!auth || !workspaceId) {
+    if (!auth) {
       return {
         disabled: true,
-        placeholder: 'Please connect your account and select workspace.',
+        placeholder: 'Connect Motion first',
         options: [],
       };
     }
 
-    const response = await httpClient.sendRequest<{
-      users: { id: string; name: string }[];
-    }>({
-      method: HttpMethod.GET,
-      url: `${BASE_URL}/users`,
-      headers: {
-        'X-API-Key': auth.secret_text,
-      },
-      queryParams: {
-        workspaceId: workspaceId as string,
-      },
-    });
+    if (!workspaceId) {
+      return {
+        disabled: true,
+        placeholder: 'Select a workspace',
+        options: [],
+      };
+    }
 
-    return {
-      disabled: false,
-      options: response.body.users.map((user) => ({
-        label: user.name,
-        value: user.id,
-      })),
-    };
+    return pagedOptions({ apiKey: auth.secret_text, workspaceId: String(workspaceId), resource: 'users' });
   },
 });
 
 export const taskId = Property.Dropdown({
  auth: motionAuth,
-  displayName: 'Task ID',
+  displayName: 'Task',
   refreshers: ['workspaceId'],
   required: true,
   options: async ({ auth, workspaceId }) => {
-    if (!auth || !workspaceId) {
+    if (!auth) {
       return {
         disabled: true,
-        placeholder: 'Please connect your account and select workspace.',
+        placeholder: 'Connect Motion first',
         options: [],
       };
     }
 
-    let nextCursor: string | undefined;
+    if (!workspaceId) {
+      return {
+        disabled: true,
+        placeholder: 'Select a workspace',
+        options: [],
+      };
+    }
 
-    const options: DropdownOption<string>[] = [];
-    const qs: QueryParams = { workspaceId: workspaceId as string };
-
-    do {
-      if (nextCursor) {
-        qs['cursor'] = nextCursor;
-      }
-
-      const response = await httpClient.sendRequest<{
-        tasks: { id: string; name: string }[];
-        meta: { pageSize: number; nextCursor?: string };
-      }>({
-        method: HttpMethod.GET,
-        url: `${BASE_URL}/tasks`,
-        headers: {
-          'X-API-Key': auth.secret_text,
-        },
-        queryParams: qs,
-      });
-
-      const tasks = response.body.tasks ?? [];
-      for (const { id, name } of tasks) {
-        options.push({ label: name, value: id });
-      }
-
-      nextCursor = response.body.meta.nextCursor;
-    } while (nextCursor);
-
-    return {
-      disabled: false,
-      options,
-    };
+    return pagedOptions({ apiKey: auth.secret_text, workspaceId: String(workspaceId), resource: 'tasks' });
   },
 });
 
@@ -210,10 +171,39 @@ export const priority = Property.StaticDropdown({
           disabled: false,
           options: [
             { label: 'ASAP', value: 'ASAP' },
-            { label: 'HIGH', value: 'HIGH' },
-            { label: 'MEDIUM', value: 'MEDIUM' },
-            { label: 'LOW', value: 'LOW' },
+            { label: 'High', value: 'HIGH' },
+            { label: 'Medium', value: 'MEDIUM' },
+            { label: 'Low', value: 'LOW' },
           ],
-  
+
       },
     })
+
+async function pagedOptions({ apiKey, workspaceId, resource }: PagedOptionsParams): Promise<DropdownState<string>> {
+  const options: DropdownOption<string>[] = [];
+  let cursor: string | undefined;
+  do {
+    try {
+      const response = await httpClient.sendRequest<MotionPage>({
+        method: HttpMethod.GET,
+        url: `${BASE_URL}/${resource}`,
+        headers: { 'X-API-Key': apiKey },
+        queryParams: { workspaceId, ...(cursor ? { cursor } : {}) },
+      });
+      options.push(...(response.body[resource] ?? []).map(({ id, name }) => ({ label: name, value: id })));
+      cursor = response.body.meta?.nextCursor;
+    } catch (error) {
+      if (options.length > 0 && error instanceof HttpError && error.response.status === 429) {
+        return { disabled: false, placeholder: 'Partial list, refresh in a minute', options };
+      }
+      throw error;
+    }
+  } while (cursor);
+  return { disabled: false, options };
+}
+
+type PagedResource = 'projects' | 'users' | 'tasks';
+
+type PagedOptionsParams = { apiKey: string; workspaceId: string; resource: PagedResource };
+
+type MotionPage = Partial<Record<PagedResource, { id: string; name: string }[]>> & { meta?: { nextCursor?: string } };
