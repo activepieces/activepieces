@@ -1,6 +1,5 @@
 import { createPiece, PieceCategory } from '@activepieces/pieces-framework';
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
-import { vapiAuth, VAPI_BASE_URL } from './lib/auth';
+import { vapiAuth } from './lib/auth';
 import { createCall } from './lib/actions/create-call';
 import { placeCall } from './lib/actions/place-call';
 import { getCall } from './lib/actions/get-call';
@@ -34,6 +33,7 @@ import { findFile } from './lib/actions/find-file';
 import { getFile } from './lib/actions/get-file';
 import { uploadFile } from './lib/actions/upload-file';
 import { deleteFile } from './lib/actions/delete-file';
+import { vapiCustomApiCall } from './lib/actions/custom-api-call';
 import { callEnded } from './lib/triggers/call-ended';
 
 export const vapi = createPiece({
@@ -44,7 +44,7 @@ export const vapi = createPiece({
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/vapi.png',
   categories: [PieceCategory.COMMUNICATION],
-  authors: ['Harmatta'],
+  authors: ['Harmatta', 'Talaljaber'],
   actions: [
     createCall,
     placeCall,
@@ -79,13 +79,7 @@ export const vapi = createPiece({
     getFile,
     uploadFile,
     deleteFile,
-    createCustomApiCallAction({
-      baseUrl: () => VAPI_BASE_URL,
-      auth: vapiAuth,
-      authMapping: async (auth) => ({
-        Authorization: `Bearer ${auth.secret_text.trim()}`,
-      }),
-    }),
+    vapiCustomApiCall,
   ],
   triggers: [callEnded],
 });

@@ -5,6 +5,8 @@ import { vapi } from '../src/index';
 import { vapiFlatten } from '../src/lib/common/flatten';
 import { placeCall } from '../src/lib/actions/place-call';
 import { createCall } from '../src/lib/actions/create-call';
+import { vapiCustomApiCall } from '../src/lib/actions/custom-api-call';
+import { updateAssistant } from '../src/lib/actions/update-assistant';
 import { getCallResult } from '../src/lib/actions/get-call-result';
 import { getCall } from '../src/lib/actions/get-call';
 import { listCalls } from '../src/lib/actions/list-calls';
@@ -190,6 +192,57 @@ describe('create_call', () => {
     await expect(
       run({ action: createCall, propsValue: { assistantId: 'a1', phoneNumberId: 'p1', customerNumber: '+1', assistantOverrides: [1] } })
     ).rejects.toThrow('Assistant Overrides must be a JSON object');
+  });
+
+  it('leaves out empty overrides and parses overrides mapped as JSON text', async () => {
+    const spy = mockOk({ body: endedCall });
+    const propsValue = { assistantId: 'a1', phoneNumberId: 'p1', customerNumber: '+14155551234' };
+    await run({ action: createCall, propsValue: { ...propsValue, assistantOverrides: {} } });
+    expect(spy.mock.calls[0][0].body).not.toHaveProperty('assistantOverrides');
+    await run({ action: createCall, propsValue: { ...propsValue, assistantOverrides: '{"firstMessage":"x"}' } });
+    expect(spy.mock.calls[1][0].body).toMatchObject({ assistantOverrides: { firstMessage: 'x' } });
+  });
+});
+
+describe('update_assistant', () => {
+  it('applies Additional Overrides mapped as JSON text and lets the form fields win', async () => {
+    const spy = mockOk({ body: { id: 'a1' } });
+    await run({
+      action: updateAssistant,
+      propsValue: { assistantId: 'a1', name: 'Form', overrides: '{"name":"Override","maxDurationSeconds":60}' },
+    });
+    expect(spy.mock.calls[0][0]).toMatchObject({ method: 'PATCH', body: { name: 'Form', maxDurationSeconds: 60 } });
+  });
+});
+
+describe('custom_api_call', () => {
+  const call = ({ url, failsafe }: { url: string; failsafe?: boolean }) =>
+    run({ action: vapiCustomApiCall, propsValue: { method: 'GET', url: { url }, headers: {}, queryParams: {}, failsafe } });
+
+  it('sends the key to a path or a full URL on the Vapi API', async () => {
+    const spy = mockOk({ body: [] });
+    await call({ url: '/call' });
+    await call({ url: 'https://api.vapi.ai/assistant' });
+    expect(spy.mock.calls.map(([request]) => request.url)).toEqual(['https://api.vapi.ai/call', 'https://api.vapi.ai/assistant']);
+    expect(spy.mock.calls[0][0].headers).toMatchObject({ Authorization: 'Bearer key-1' });
+  });
+
+  it.each(['http://api.vapi.ai/call', 'https://user:pass@api.vapi.ai/call', 'https://'])('refuses %s before any request', async (url) => {
+    const spy = mockOk({ body: [] });
+    await expect(call({ url })).rejects.toThrow('a full URL under https://api.vapi.ai');
+    expect(await call({ url, failsafe: true })).toMatchObject({ response: { status: 0 } });
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'https://example.com/call',
+    'https://api.vapi.ai.example.com/call',
+    'https://api.vapi.ai@example.com/call',
+  ])('calls %s without the key', async (url) => {
+    const spy = mockOk({ body: [] });
+    await call({ url });
+    expect(spy.mock.calls[0][0].url).toBe(url);
+    expect(spy.mock.calls[0][0].headers?.['Authorization']).toBeUndefined();
   });
 });
 
