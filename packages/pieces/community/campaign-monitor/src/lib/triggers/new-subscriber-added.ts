@@ -20,6 +20,15 @@ export const newSubscriberAddedTrigger = createTrigger({
     description:
       'Fires when a contact subscribes to the specified Campaign Monitor list under a client, via a Subscribe webhook event, and reports the new subscriber together with their details and custom fields.',
   },
+  propertyGroups: [
+    {
+      key: 'list',
+      display: 'section',
+      label: 'List',
+      icon: 'users',
+      props: ['clientId', 'listId'],
+    },
+  ],
   props: {
     clientId: clientId,
     listId: listId,

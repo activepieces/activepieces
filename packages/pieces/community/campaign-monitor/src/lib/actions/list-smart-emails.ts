@@ -18,6 +18,15 @@ export const listSmartEmailsAction = createAction({
     idempotent: true,
   },
   outputSchema: listSmartEmailsOutputSchema,
+  propertyGroups: [
+    {
+      key: 'smartEmails',
+      display: 'section',
+      label: 'Smart emails',
+      icon: 'inbox',
+      props: ['clientId', 'status'],
+    },
+  ],
   props: {
     clientId: clientId,
     status: Property.StaticDropdown({

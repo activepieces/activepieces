@@ -1,4 +1,8 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  MarkdownVariant,
+  Property,
+} from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { getApiErrorCode, makeRequest } from '../common/client';
 import { campaignMonitorAuth } from '../auth';
@@ -18,12 +22,25 @@ export const unsuppressEmailAction = createAction({
     idempotent: true,
   },
   outputSchema: unsuppressEmailOutputSchema,
+  propertyGroups: [
+    {
+      key: 'email',
+      display: 'section',
+      label: 'Email to unblock',
+      icon: 'user',
+      props: ['unsuppressNote', 'clientId', 'email'],
+    },
+  ],
   props: {
+    unsuppressNote: Property.MarkDown({
+      value: 'This does not resubscribe them to any list.',
+      variant: MarkdownVariant.INFO,
+    }),
     clientId: clientId,
     email: Property.ShortText({
       displayName: 'Email Address',
-      description: 'Address to remove from the suppression list.',
       required: true,
+      placeholder: 'jane@example.com',
     }),
   },
   async run({ propsValue, auth }) {

@@ -18,12 +18,29 @@ export const createCustomFieldAction = createAction({
     idempotent: false,
   },
   outputSchema: createCustomFieldOutputSchema,
+  propertyGroups: [
+    {
+      key: 'list',
+      display: 'section',
+      label: 'List',
+      icon: 'users',
+      props: ['clientId', 'listId'],
+    },
+    {
+      key: 'field',
+      display: 'section',
+      label: 'Field',
+      icon: 'text',
+      props: ['fieldName', 'dataType', 'options', 'visibleInPreferenceCenter'],
+    },
+  ],
   props: {
     clientId: clientId,
     listId: listId,
     fieldName: Property.ShortText({
       displayName: 'Field Name',
       required: true,
+      placeholder: 'Favorite color',
     }),
     dataType: Property.StaticDropdown({
       displayName: 'Data Type',
@@ -43,7 +60,7 @@ export const createCustomFieldAction = createAction({
     }),
     options: Property.Array({
       displayName: 'Options',
-      description: 'Choices for the multi-select data types.',
+      description: 'Only for "Select one option" and "Select many options".',
       required: false,
     }),
     visibleInPreferenceCenter: Property.Checkbox({
