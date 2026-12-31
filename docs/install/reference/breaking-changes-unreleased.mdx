@@ -27,6 +27,22 @@ Existing steps keep their version and do not change until you upgrade them. Afte
 - Triggers on Time Entry: Workday's REST API gives no change date for them, so they cannot be watched for changes.
 - Steps that update workers: use **Call Operation** with SOAP.
 
+#### ServiceNow 0.4.0: Custom API Call only calls your own instance, and email, search and trigger behavior changes
+
+After you upgrade a ServiceNow step to 0.4.0:
+
+- **Custom API Call** fails when the URL points to a host other than the connected instance. Before, it sent the ServiceNow username and password to that host.
+- **Send Email** sends the body as HTML, so line breaks in a plain-text body no longer show.
+- **Search Knowledge Articles** now applies **Limit** and **Offset**. ServiceNow ignored both before, so a search with the default limit returns 20 articles instead of 30.
+- **Add Comment or Work Note** fails instead of replacing the text when the table keeps comments as a plain text field that is already filled in, such as Configuration Item.
+- **New Record** and **Updated Record** read dates in UTC and up to 1,000 records per check. If your Activepieces server does not run in UTC, they can repeat records once after the upgrade, or miss records for as long as the server is behind UTC. They fail with a clear error when the connected user cannot read the date field.
+
+#### What you need to do
+
+- Custom API Call steps that call another host: use the HTTP piece for them.
+- Send Email steps with a plain-text body: put `<br>` where you want a new line.
+- Search Knowledge Articles steps that need more than 20 articles: set **Limit**, up to 100.
+
 #### Backblaze 0.2.0: Upload File and Read File are no longer AI agent tools
 
 The Backblaze **Upload File** and **Read File** actions are now shown only in the flow builder; AI agents and MCP clients get the new **List Files**, **Get File Metadata**, **Read File**, **Upload File**, **Copy File** and **Delete File** tools instead. Their names and inputs are unchanged, so existing flows keep working.

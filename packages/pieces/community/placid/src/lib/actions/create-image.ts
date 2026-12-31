@@ -8,6 +8,7 @@ import {
 	createNowProperty,
 	passthroughProperty,
 	templateLayersProperty,
+	layersInfoProperty,
 } from '../common/props';
 import { PlacidCreateImageRequest } from '../common';
 
@@ -16,16 +17,18 @@ export const createImage = createAction({
 	name: 'create_image',
 	classification: 'WRITE',
 	displayName: 'Create Image',
-	description: 'Generates a dynamic image from a specified template using input data.',
+	description: 'Generate an image from a Placid template.',
 	audience: 'human',
 	aiMetadata: { description: 'Render a dynamic image from a Placid template by filling its layers with provided data; choose this to produce a rendered image asset from a template. Requires a template UUID. By default the render is queued and returns immediately; enabling create_now waits up to 5 minutes for the image to finish and returns it still queued after that; a failed render returns the Placid error message. Not idempotent — each call queues a new render job.', idempotent: false },
 	outputSchema: placidSchemas.image,
 	props: {
 		template: imageTemplateDropdown,
+		layers_info: layersInfoProperty,
 		layers: templateLayersProperty('image'),
 		outputDpi: Property.StaticDropdown({
-			displayName: 'Output DPI',
-			description: 'Resolution of the output; leave empty for the template default.',
+			displayName: 'DPI',
+			width: 'half',
+			description: 'Leave empty for the template default.',
 			required: false,
 			options: {
 				disabled: false,
@@ -37,8 +40,9 @@ export const createImage = createAction({
 			},
 		}),
 		outputFilename: Property.ShortText({
-			displayName: 'Output File Name',
-			description: 'File name without extension, e.g. invoice-123.',
+			displayName: 'File Name',
+			width: 'half',
+			description: 'Without the extension.',
 			placeholder: 'invoice-123',
 			required: false,
 		}),
@@ -46,6 +50,11 @@ export const createImage = createAction({
 		create_now: createNowProperty('image'),
 		passthrough: passthroughProperty,
 	},
+	propertyGroups: [
+		{ key: 'template', display: 'section', label: 'Template', icon: 'file', props: ['template', 'layers_info', 'layers'] },
+		{ key: 'output', display: 'section', label: 'Output', icon: 'sliders', props: ['outputDpi', 'outputFilename'] },
+		{ key: 'delivery', display: 'section', label: 'Delivery', icon: 'send', props: ['create_now', 'webhook_success'] },
+	],
 	async run(context) {
 		const { template, webhook_success, create_now, passthrough, outputDpi, outputFilename } =
 			context.propsValue;

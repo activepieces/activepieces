@@ -22,12 +22,12 @@ export const updateContactAction = createAction({
     recordId: dynamicsProps.fixedRecordDropdown({
       entitySet: 'contacts',
       displayName: 'Contact',
-      description: 'The contact to update. Type to search by name, or map a contact ID.',
+      description: 'The contact to update.',
       required: true,
     }),
     ...salesEntities.fieldProps({ entity: salesEntities.CONTACT, mode: 'update' }),
   },
-  propertyGroups: salesEntities.fieldGroups(salesEntities.CONTACT),
+  propertyGroups: salesEntities.fieldGroups({ entity: salesEntities.CONTACT, mode: 'update' }),
   outputSchema: contactOutputSchema,
   async run(context) {
     const recordId = odata.requireGuid({ value: context.propsValue.recordId, label: 'Contact' });

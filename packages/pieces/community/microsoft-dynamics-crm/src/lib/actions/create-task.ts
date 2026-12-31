@@ -1,4 +1,4 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import { dynamicsCRMAuth } from '../auth';
 import { dynamicsCommonInternals, makeClient } from '../common';
 import { taskOutputSchema } from '../common/output-schemas';
@@ -9,7 +9,7 @@ export const createTaskAction = createAction({
   name: 'create_task',
   classification: 'WRITE',
   displayName: 'Create Task',
-  description: 'Creates a task, optionally linked to a record (Regarding).',
+  description: 'Creates a task, optionally linked to a record.',
   audience: 'human',
   aiMetadata: {
     description: 'Creates a Dynamics 365 task activity. Each call creates a new task.',
@@ -23,7 +23,6 @@ export const createTaskAction = createAction({
       displayName: 'Priority',
       required: false,
       defaultValue: '1',
-      display: 'cards',
       options: {
         disabled: false,
         options: [
@@ -33,19 +32,24 @@ export const createTaskAction = createAction({
         ],
       },
     }),
+    regardingInfo: Property.MarkDown({ value: 'Set both the table and the record, or leave both empty.', variant: MarkdownVariant.INFO }),
     regardingEntity: dynamicsCommonInternals.tableDropdown({
       displayName: 'Regarding Table',
-      description: 'Optional. The table of the record this task is about.',
+      description: 'The table of the record this task is about.',
       required: false,
       include: (entity) => entity.HasActivities === true,
     }),
     regardingRecordId: dynamicsProps.recordDropdown({
       displayName: 'Regarding Record',
-      description: 'The record this task is about. Type to search by name, or map a record ID.',
+      description: 'The record this task is about.',
       required: false,
       entitySetProp: 'regardingEntity',
     }),
   },
+  propertyGroups: [
+    { key: 'task', display: 'section', label: 'Task', icon: 'calendar', props: ['subject', 'dueDate', 'priority'] },
+    { key: 'regarding', display: 'section', label: 'Related Record', icon: 'inbox', props: ['regardingInfo', 'regardingEntity', 'regardingRecordId'] },
+  ],
   outputSchema: taskOutputSchema,
   async run(context) {
     const { subject, description, dueDate, priority, regardingEntity, regardingRecordId } = context.propsValue;

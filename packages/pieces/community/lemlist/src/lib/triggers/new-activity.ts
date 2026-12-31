@@ -1,7 +1,7 @@
 import { createTrigger, Property, TriggerStrategy } from '@activepieces/pieces-framework';
 import { lemlistAuth } from '../common/constants';
 import { campaignsDropdown } from '../common/props';
-import { LEMLIST_EVENT_TYPES } from '../common/events';
+import { LEMLIST_EVENT_GROUPS, LEMLIST_EVENT_OPTIONS } from '../common/events';
 import { SAMPLE_ACTIVITY } from '../common/sample';
 import { lemlistSchemas } from '../common/schemas';
 import { lemlistWebhook } from '../common/webhook';
@@ -13,7 +13,7 @@ export const newActivity = createTrigger({
   name: 'newActivity',
   classification: 'READ',
   displayName: 'New Activity',
-  description: 'Triggers for each new activity, optionally only some event types or one campaign.',
+  description: 'Triggers on each new lemlist activity, like an email reply.',
   aiMetadata: {
     description:
       'Fires once per lemlist activity delivered by webhook (emails sent, opened, clicked, replied, bounced, interest changes, LinkedIn steps, unsubscribes...), optionally only for chosen event types or one campaign. Deliveries are checked against a secret created with the webhook and duplicates are dropped by activity ID. Payload is the activity record.',
@@ -21,14 +21,19 @@ export const newActivity = createTrigger({
   props: {
     eventTypes: Property.StaticMultiSelectDropdown({
       displayName: 'Event Types',
-      description: 'Only trigger for these events. Leave empty for every event.',
+      description:
+        'Leave empty to trigger on every event. For unsubscribe link clicks, pick Contact Unsubscribed.',
       required: false,
       options: {
         disabled: false,
-        options: LEMLIST_EVENT_TYPES.map((value) => ({ label: value, value })),
+        options: LEMLIST_EVENT_OPTIONS,
       },
     }),
-    campaignId: campaignsDropdown({ refreshers: ['auth'], required: false }),
+    campaignId: campaignsDropdown({
+      refreshers: ['auth'],
+      required: false,
+      description: 'Leave empty for activity in every campaign.',
+    }),
   },
   sampleData: SAMPLE_ACTIVITY,
   outputSchema: lemlistSchemas.activity,
@@ -55,7 +60,10 @@ export const newActivity = createTrigger({
       storeKey: CACHE_KEY,
       nowMs: Date.now(),
       accept: (event) => {
-        const wanted = context.propsValue.eventTypes ?? [];
+        const wanted = (context.propsValue.eventTypes ?? []).flatMap((type) => [
+          type,
+          ...(LEMLIST_EVENT_GROUPS[type] ?? []),
+        ]);
         const campaignId = context.propsValue.campaignId;
         const typeOk = wanted.length === 0 || wanted.includes(String(event['type']));
         const campaignOk =

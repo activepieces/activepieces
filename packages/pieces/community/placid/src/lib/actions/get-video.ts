@@ -8,14 +8,14 @@ export const getVideo = createAction({
 	name: 'get_video',
 	classification: 'READ',
 	displayName: 'Get Video',
-	description: 'Retrieves the generated video by its ID.',
+	description: 'Get a generated video by its ID.',
 	audience: 'both',
 	aiMetadata: { description: 'Look up a previously created Placid video by its ID to read its current status and download URL. Use this to poll a queued render to completion or fetch the result of an earlier Create Video call. Requires the video ID. Idempotent read-only lookup.', idempotent: true },
 	outputSchema: placidSchemas.video,
 	props: {
 		videoId: Property.ShortText({
 			displayName: 'Video ID',
-			description: 'The ID of the video to retrieve.',
+			description: 'The ID returned by Create Video.',
 			placeholder: '136034145',
 			required: true,
 		}),
