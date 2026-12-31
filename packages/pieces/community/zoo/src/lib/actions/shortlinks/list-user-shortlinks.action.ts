@@ -16,7 +16,7 @@ export const listUserShortlinksAction = createAction({
     limit: Property.Number({
       displayName: 'Max Results',
       required: false,
-      description: 'How many to return. Empty uses Zoo\'s default.',
+      description: 'Returns one page at most. Empty uses Zoo\'s default.',
       width: 'half',
     }),
     offset: Property.Number({
