@@ -26,7 +26,7 @@ const baseWithoutKey = createCustomApiCallAction({
 
 export const placidCustomApiCall = createAction({
 	auth: placidAuth,
-	name: base.name,
+	name: 'custom_api_call',
 	displayName: base.displayName,
 	description: base.description,
 	audience: 'human',
