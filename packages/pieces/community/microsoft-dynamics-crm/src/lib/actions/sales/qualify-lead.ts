@@ -23,18 +23,18 @@ export const qualifyLeadAction = createAction({
     leadId: dynamicsProps.fixedRecordDropdown({
       entitySet: 'leads',
       displayName: 'Lead',
-      description: 'The open lead to qualify. Type to search by name, or map a lead ID.',
+      description: 'The open lead to qualify.',
       required: true,
     }),
     createAccount: Property.Checkbox({
       displayName: 'Create Account',
-      description: "Create an account from the lead's company. If the lead already has a parent account, Dynamics links it instead.",
+      description: "From the lead's company, or links its existing parent account.",
       required: false,
       defaultValue: true,
     }),
     createContact: Property.Checkbox({
       displayName: 'Create Contact',
-      description: 'Create a contact from the lead person.',
+      description: "From the lead's name and contact details.",
       required: false,
       defaultValue: true,
     }),
@@ -47,8 +47,8 @@ export const qualifyLeadAction = createAction({
     }),
     existingAccountId: dynamicsProps.fixedRecordDropdown({
       entitySet: 'accounts',
-      displayName: 'Existing Account for Opportunity',
-      description: "Optional. Use this account as the opportunity's customer instead of creating one.",
+      displayName: 'Opportunity Account',
+      description: "Use this account as the opportunity's customer.",
       required: false,
     }),
   },

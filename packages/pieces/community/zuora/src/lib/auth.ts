@@ -11,7 +11,7 @@ export const zuoraAuth = PieceAuth.CustomAuth({
       displayName: 'Client ID',
       required: true,
     }),
-    clientSecret: Property.ShortText({
+    clientSecret: PieceAuth.SecretText({
       displayName: 'Client Secret',
       required: true,
     }),

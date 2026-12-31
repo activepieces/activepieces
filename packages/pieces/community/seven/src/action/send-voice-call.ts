@@ -8,7 +8,7 @@ export const sendVoiceCallAction = createAction({
   name: 'send-voice-call',
   classification: 'WRITE',
   displayName: 'Send Voice Call',
-  description: 'Creates a new Text-To-Speech call to a number.',
+  description: 'Calls one or more numbers and reads a message aloud.',
   audience: 'both',
   aiMetadata: {
     description: 'Places an automated Text-To-Speech voice call via the seven gateway to one or more recipient numbers, reading out the provided message text. Use to deliver a spoken notification rather than a text message; an optional custom sender can be set. Each call initiates a new outbound call, so it is not idempotent.',
@@ -16,17 +16,20 @@ export const sendVoiceCallAction = createAction({
   },
   props: {
     to: Property.ShortText({
-      description: 'Recipient number(s) of the voice calls.',
+      description: 'One or more numbers, separated by commas.',
       displayName: 'To',
+      placeholder: '+49176123456789',
       required: true
     }),
     from: Property.ShortText({
       displayName: 'From',
+      description: 'Caller ID: a verified sender or a number booked with seven.',
+      placeholder: '+4930123456789',
       required: false
     }),
     text: Property.LongText({
-      displayName: 'Message Body',
-      description: 'Text message to be read out.',
+      displayName: 'Message',
+      description: 'Read aloud to the recipient. Plain text or SSML.',
       required: true
     }),
 

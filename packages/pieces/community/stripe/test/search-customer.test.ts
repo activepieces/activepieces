@@ -14,7 +14,7 @@ vi.mock('@activepieces/pieces-common', async (importOriginal) => {
   };
 });
 
-vi.mock('../src/index', () => ({ stripeAuth: { type: 'SECRET_TEXT' } }));
+vi.mock('../src/lib/auth', () => ({ stripeAuth: { type: 'SECRET_TEXT' } }));
 
 import { HttpMethod } from '@activepieces/pieces-common';
 import { stripeSearchCustomer } from '../src/lib/actions/search-customer';
@@ -28,9 +28,11 @@ function reply(body: unknown) {
 }
 
 function runAction(propsValue: unknown) {
-  return (stripeSearchCustomer as unknown as {
-    run: (ctx: unknown) => Promise<unknown>;
-  }).run({ auth, propsValue });
+  return (
+    stripeSearchCustomer as unknown as {
+      run: (ctx: unknown) => Promise<unknown>;
+    }
+  ).run({ auth, propsValue });
 }
 
 beforeEach(() => sendRequest.mockReset());
@@ -60,7 +62,9 @@ describe('search customer', () => {
     reply({ object: 'search_result', data: [] });
     await runAction({ email: 'sally@rocketrides.io' });
     expect(lastRequest().method).toBe(HttpMethod.GET);
-    expect(lastRequest().url).toBe('https://api.stripe.com/v1/customers/search');
+    expect(lastRequest().url).toBe(
+      'https://api.stripe.com/v1/customers/search'
+    );
   });
 
   test('the pinned Stripe-Version is kept, search needs 2020-08-27 or later', async () => {

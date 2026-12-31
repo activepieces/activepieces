@@ -12,7 +12,7 @@ export const MagicSlidesAuth = PieceAuth.CustomAuth({
 `,
   required: true,
   props: {
-    accessId: Property.ShortText({
+    accessId: PieceAuth.SecretText({
       displayName: 'Access ID',
       description: 'Enter your MagicSlides Access ID',
       required: true,

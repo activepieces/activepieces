@@ -107,7 +107,7 @@ function build({ mcp, caseReplay, auth, mode, user, resultStore, onNote = ignore
             thinking: agentWorkerTools.createThinkingTools(),
             buildPlan: buildPlanTools.tools,
             email: {},
-            agentSurface: agentWorkerTools.createAgentSurfaceTools({ executeTool, taintState, eventEmitter, waitForApproval: approve, onGateOpened: noop }),
+            agentSurface: agentWorkerTools.createAgentSurfaceTools({ executeTool, source: AgentRunSource.CHAT, taintState, eventEmitter, waitForApproval: approve, onGateOpened: noop }),
             mcp: onlyTools(mcpTools),
             configuredPiece: {},
             configuredFlow: {},

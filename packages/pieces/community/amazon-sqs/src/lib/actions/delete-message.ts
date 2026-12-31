@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { amazonSqsAuth } from '../auth';
 import { createSqsClient, loadSqs, resolveQueueUrl } from '../common/client';
-import { manualQueueUrlProp, queueUrlDropdown } from '../common/props';
+import { manualQueueUrlProp, queueSection, queueUrlDropdown } from '../common/props';
 import { deleteMessageOutputSchema } from '../output-schemas';
 
 export const deleteMessage = createAction({
@@ -17,12 +17,16 @@ export const deleteMessage = createAction({
     idempotent: true,
   },
   outputSchema: deleteMessageOutputSchema,
+  propertyGroups: [
+    queueSection,
+    { key: 'message', display: 'section', label: 'Message', icon: 'trash', props: ['receiptHandle'] },
+  ],
   props: {
     queueUrl: queueUrlDropdown,
     manualQueueUrl: manualQueueUrlProp,
     receiptHandle: Property.LongText({
       displayName: 'Receipt Handle',
-      description: 'The receipt handle from Receive Messages or the New Message trigger.',
+      description: 'From Receive Messages or the New Message in Queue trigger.',
       required: true,
     }),
   },

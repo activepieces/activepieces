@@ -1,81 +1,129 @@
 import {
   createTrigger,
   TriggerStrategy,
-  PiecePropValueSchema,
-  OAuth2PropertyValue,
-  AppConnectionValueForAuthProperty,
+  Store,
   isNil,
 } from '@activepieces/pieces-framework';
+import { getAccessTokenOrThrow } from '@activepieces/pieces-common';
 import {
-  DedupeStrategy,
-  Polling,
-  pollingHelper,
-  HttpMethod,
-  getAccessTokenOrThrow,
-} from '@activepieces/pieces-common';
-import { makeRequest } from '../common';
+  buildPath,
+  isNonEmptyString,
+  isRecord,
+  POLL_BUDGET_MS,
+  readAccount,
+  readListPage,
+  readListPages,
+} from '../common';
 import { pinterestAuth } from '../common/auth';
 import { newFollowerTriggerOutputSchema } from '../output-schemas';
 
-const polling: Polling<
-  AppConnectionValueForAuthProperty<typeof pinterestAuth>,
-  Record<string, any>
-> = {
-  strategy: DedupeStrategy.LAST_ITEM,
-  items: async ({ auth, lastItemId }) => {
-    let bookmark: string | undefined = undefined;
-    let followers: any[] = [];
-    let pageCount = 0;
-    const maxPages = 20; // Limit to prevent excessive API calls
+async function readFollowers({
+  accessToken,
+}: {
+  accessToken: string;
+}): Promise<FollowerRead> {
+  const deadline = Date.now() + POLL_BUDGET_MS;
+  const account = await readAccount({ accessToken, deadline });
+  const { items, complete } = await readListPages({
+    accessToken,
+    path: FOLLOWERS_PATH,
+    maxPages: MAX_PAGES,
+    deadline,
+  });
+  const byUsername = new Map<string, Follower>();
 
-    do {
-      pageCount++;
+  for (const data of items) {
+    const username = data['username'];
+    if (isNonEmptyString(username) && !byUsername.has(username)) {
+      byUsername.set(username, { username, data });
+    }
+  }
 
-      // Build query parameters
-      const searchParams = new URLSearchParams();
-      if (bookmark) {
-        searchParams.append('bookmark', bookmark);
-      }
+  return {
+    accountId: account.id,
+    followerCount: account.followerCount,
+    followers: [...byUsername.values()],
+    complete,
+  };
+}
 
-      const queryString = searchParams.toString();
-      const path = `/user_account/followers${
-        queryString ? `?${queryString}` : ''
-      }`;
+function findNewFollowers({
+  current,
+  previous,
+  lastItem,
+}: {
+  current: FollowerRead;
+  previous: SavedFollowers | null;
+  lastItem: unknown;
+}): Follower[] {
+  const { followers } = current;
 
-      try {
-        const response = await makeRequest(
-          getAccessTokenOrThrow(auth as OAuth2PropertyValue),
-          HttpMethod.GET,
-          path
-        );
+  if (previous === null) {
+    const lastItemIndex = followers.findIndex(
+      ({ username }) => username === lastItem
+    );
+    return lastItemIndex === -1 ? [] : followers.slice(0, lastItemIndex);
+  }
 
-        const items = response.items || [];
-        followers = followers.concat(items);
-        bookmark = response.bookmark;
+  const accountIsKnown = previous.accountId !== undefined;
+  if (accountIsKnown && previous.accountId !== current.accountId) {
+    return [];
+  }
 
-        // Rate limiting awareness - add delay between requests
-        if (bookmark && pageCount < maxPages) {
-          await new Promise((resolve) => setTimeout(resolve, 100));
-        }
-      } catch (error) {
-        // Returning a partial read would store the newest follower as lastItem,
-        // so next poll finds it on page one and treats the unread rest as seen.
-        // isNil, not truthiness: an empty username is still a real checkpoint.
-        if (!isNil(lastItemId)) {
-          throw error;
-        }
-        console.error('Error fetching followers:', error);
-        break;
-      }
-    } while (bookmark && pageCount < maxPages);
+  const known = new Set(previous.usernames);
+  const unknown = followers.filter(({ username }) => !known.has(username));
+  const nothingInCommon = known.size > 0 && unknown.length === followers.length;
+  if (previous.complete) {
+    return nothingInCommon && !accountIsKnown ? [] : unknown;
+  }
 
-    // Return items with username as identifier
-    return followers.map((item) => ({
-      id: item.username,
-      data: item,
-    }));
-  },
-};
+  const oldestKnownIndex = followers.reduce(
+    (oldest, { username }, index) => (known.has(username) ? index : oldest),
+    -1
+  );
+  return followers
+    .slice(0, Math.max(0, oldestKnownIndex))
+    .filter(({ username }) => !known.has(username));
+}
+
+function isUnconfirmedEmptyList({
+  followers,
+  followerCount,
+}: FollowerRead): boolean {
+  return followers.length === 0 && followerCount !== 0;
+}
+
+async function readSaved({
+  store,
+}: {
+  store: Store;
+}): Promise<SavedFollowers | null> {
+  const saved = await store.get<unknown>(FOLLOWERS_KEY);
+  if (!isRecord(saved) || !Array.isArray(saved['usernames'])) {
+    return null;
+  }
+  const accountId = saved['accountId'];
+  return {
+    accountId: isNonEmptyString(accountId) ? accountId : undefined,
+    usernames: saved['usernames'].filter(isNonEmptyString),
+    complete: saved['complete'] === true,
+  };
+}
+
+async function save({
+  store,
+  current,
+}: {
+  store: Store;
+  current: FollowerRead;
+}): Promise<void> {
+  await store.put<SavedFollowers>(FOLLOWERS_KEY, {
+    accountId: current.accountId,
+    usernames: current.followers.map(({ username }) => username),
+    complete: current.complete,
+  });
+  await store.delete(LAST_ITEM_KEY);
+}
 
 export const newFollower = createTrigger({
   auth: pinterestAuth,
@@ -83,10 +131,11 @@ export const newFollower = createTrigger({
   classification: 'READ',
   outputSchema: newFollowerTriggerOutputSchema,
   displayName: 'New Follower',
-  description: 'Triggers when a user gains a new follower.',
+  description:
+    'Fires when someone new follows the account. A follower who changes their username counts as new.',
   aiMetadata: {
     description:
-      "Fires when the authenticated Pinterest account gains a new follower, emitting the follower's account info. Polls the account's followers list and emits entries not seen before.",
+      "Fires when the authenticated Pinterest account gains a new follower, emitting the follower's username and account type. Polls the followers list and compares usernames with the last check, because Pinterest gives no follow date and no id for a follower: a follower who changes their username, or unfollows and follows again, counts as new. After the connection is switched to another Pinterest account, the current followers of that account become the new starting point and nothing fires for them. Up to 5,000 followers are compared; on a larger account only the start of the list is watched, and when none of the followers from the last check are left there, the current ones become the new starting point.",
   },
   props: {},
   sampleData: {
@@ -95,15 +144,76 @@ export const newFollower = createTrigger({
   },
   type: TriggerStrategy.POLLING,
   async test(context) {
-    return await pollingHelper.test(polling, context);
+    const page = await readListPage({
+      accessToken: getAccessTokenOrThrow(context.auth),
+      path: buildPath(FOLLOWERS_PATH, { page_size: SAMPLE_SIZE }),
+      deadline: Date.now() + POLL_BUDGET_MS,
+    });
+    return page.items.slice(0, SAMPLE_SIZE);
   },
   async onEnable(context) {
-    await pollingHelper.onEnable(polling, context);
+    const { store, isRepublish } = context;
+    if (
+      isRepublish &&
+      ((await readSaved({ store })) !== null ||
+        !isNil(await store.get(LAST_ITEM_KEY)))
+    ) {
+      return;
+    }
+
+    const current = await readFollowers({
+      accessToken: getAccessTokenOrThrow(context.auth),
+    });
+    const { followerCount } = current;
+    if (
+      current.followers.length === 0 &&
+      followerCount !== undefined &&
+      followerCount > 0
+    ) {
+      throw new Error(
+        `Pinterest returned an empty follower list, but the account's follower count is ${followerCount}. Please turn the flow on again.`
+      );
+    }
+    await save({ store, current });
   },
-  async onDisable(context) {
-    await pollingHelper.onDisable(polling, context);
+  async onDisable() {
+    return;
   },
   async run(context) {
-    return await pollingHelper.poll(polling, context);
+    const { store } = context;
+    const current = await readFollowers({
+      accessToken: getAccessTokenOrThrow(context.auth),
+    });
+    if (isUnconfirmedEmptyList(current)) {
+      return [];
+    }
+
+    const previous = await readSaved({ store });
+    const lastItem = await store.get<unknown>(LAST_ITEM_KEY);
+    await save({ store, current });
+    return findNewFollowers({ current, previous, lastItem }).map(
+      ({ data }) => data
+    );
   },
 });
+
+const FOLLOWERS_PATH = '/user_account/followers';
+const FOLLOWERS_KEY = 'followers';
+const LAST_ITEM_KEY = 'lastItem';
+const MAX_PAGES = 20;
+const SAMPLE_SIZE = 5;
+
+type Follower = { username: string; data: Record<string, unknown> };
+
+type FollowerRead = {
+  accountId: string;
+  followerCount: number | undefined;
+  followers: Follower[];
+  complete: boolean;
+};
+
+type SavedFollowers = {
+  accountId: string | undefined;
+  usernames: string[];
+  complete: boolean;
+};

@@ -22,7 +22,7 @@ export const clickupRemoveTaskFromListAi = createAction({
     list_id: clickupCommon.list_id(),
     task_id: Property.ShortText({
       displayName: 'Task ID',
-      description: 'The ID of the task to remove from the list.',
+      description: 'The ID of the task to remove from the list. Custom task IDs such as DEV-42 are not accepted.',
       required: true,
     }),
   },

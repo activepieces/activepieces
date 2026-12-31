@@ -55,14 +55,26 @@ describe('Embed Subdomain API', () => {
             expect(body.status).toBe(EmbedSubdomainStatus.ACTIVE)
         })
 
-        it('should return 402 when embedding is not enabled', async () => {
+        it('should return the saved subdomain when the plan no longer includes embedding', async () => {
             const ctx = await createTestContext(app!, {
                 plan: { embeddingEnabled: false },
+            })
+            const hostname = `test-${apId().slice(0, 8).toLowerCase()}.example.com`
+            await databaseConnection().getRepository('embed_subdomain').save({
+                id: apId(),
+                created: new Date().toISOString(),
+                updated: new Date().toISOString(),
+                platformId: ctx.platform.id,
+                hostname,
+                status: EmbedSubdomainStatus.ACTIVE,
+                cloudflareId: `cf-${apId()}`,
+                verificationRecords: [],
             })
 
             const response = await ctx.get('/v1/embed-subdomain')
 
-            expect(response.statusCode).toBe(StatusCodes.PAYMENT_REQUIRED)
+            expect(response.statusCode).toBe(StatusCodes.OK)
+            expect(response.json().hostname).toBe(hostname)
         })
     })
 
@@ -83,6 +95,18 @@ describe('Embed Subdomain API', () => {
     })
 
     describe('POST /v1/embed-subdomain', () => {
+        it('should return 402 when embedding is not enabled', async () => {
+            const ctx = await createTestContext(app!, {
+                plan: { embeddingEnabled: false },
+            })
+
+            const response = await ctx.post('/v1/embed-subdomain', {
+                hostname: 'flows.example.com',
+            })
+
+            expect(response.statusCode).toBe(StatusCodes.PAYMENT_REQUIRED)
+        })
+
         it('should reject hostname without TLD', async () => {
             const ctx = await createTestContext(app!, {
                 plan: { embeddingEnabled: true },

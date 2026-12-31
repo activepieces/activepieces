@@ -10,7 +10,7 @@ export const findOpportunityAction = createAction({
   name: 'find_opportunity',
   classification: 'SEARCH',
   displayName: 'Find Opportunity',
-  description: 'Finds opportunities by topic. Returns the most recently modified match first.',
+  description: 'Finds opportunities by topic, recently changed first.',
   audience: 'human',
   aiMetadata: {
     description:

@@ -1,16 +1,14 @@
 import {
-  OAuth2PropertyValue,
+  MarkdownVariant,
   Property,
   createAction,
 } from '@activepieces/pieces-framework';
 import { HttpMethod, getAccessTokenOrThrow } from '@activepieces/pieces-common';
-import { MarkdownVariant } from '@activepieces/pieces-framework';
 
-import {
-  clickupCommon,
-  callClickUpApi,
-  listAccessibleCustomFields,
-} from '../../common';
+import { clickupCommon, callClickUpApi } from '../../common';
+import { clickupCustomFields } from '../../common/custom-fields';
+import { clickUpRateLimit } from '../../common/rate-limit';
+import { clickupTaskBody } from '../../common/task-body';
 import { clickupAuth } from '../../auth';
 import { taskOutputSchema } from '../../output-schemas';
 
@@ -105,7 +103,7 @@ export const createClickupSubtask = createAction({
       width: 'half',
     }),
     due_date_time: Property.Checkbox({
-      description: 'Keep the time of day, not just the date.',
+      description: 'Keep the time of day, not just the date. Turn on whenever a time is meant.',
       displayName: 'Include Due Time',
       required: false,
       defaultValue: false,
@@ -117,7 +115,7 @@ export const createClickupSubtask = createAction({
       width: 'half',
     }),
     start_date_time: Property.Checkbox({
-      description: 'Keep the time of day, not just the date.',
+      description: 'Keep the time of day, not just the date. Turn on whenever a time is meant.',
       displayName: 'Include Start Time',
       required: false,
       defaultValue: false,
@@ -134,124 +132,31 @@ export const createClickupSubtask = createAction({
       defaultValue: false,
     }),
     custom_fields_info: Property.MarkDown({
-      value: "For dropdown custom fields, enter the option's position, starting at 0.",
+      value: "For dropdown fields, enter an option's name or its position, starting at 0.",
       variant: MarkdownVariant.INFO,
     }),
-    custom_fields: Property.DynamicProperties({
-      auth: clickupAuth,
-      displayName: 'Custom Fields',
-      required: true,
-      refreshers: ['list_id', 'auth'],
-      props: async ({ list_id, auth }) => {
-        if (!list_id || !auth) {
-          return {};
-        }
-
-        const accessToken = getAccessTokenOrThrow(auth as OAuth2PropertyValue);
-
-        const { fields: customFields } = await listAccessibleCustomFields(
-          accessToken,
-          list_id.toString()
-        );
-
-        const dynamicProps: Record<string, any> = {};
-        customFields.forEach((field) => {
-          dynamicProps[field.id] = Property.ShortText({
-            displayName: field.name,
-            description: `Value for ${field.name}.`,
-            required: false,
-          });
-        });
-
-        return dynamicProps;
-      },
-    }),
+    custom_fields: clickupCustomFields.property(),
   },
 
   outputSchema: taskOutputSchema,
   async run(configValue) {
-    const {
-      list_id,
-      task_id,
-      name,
-      description,
-      status_id,
-      priority_id,
-      assignee_id,
-      is_markdown,
-      due_date,
-      due_date_time,
-      start_date,
-      start_date_time,
-      time_estimate,
-      check_required_custom_fields,
-      custom_fields,
-    } = configValue.propsValue;
+    const accessToken = getAccessTokenOrThrow(configValue.auth);
+    const { list_id, task_id } = configValue.propsValue;
 
-    type SubtaskData = {
-      name: string;
-      parent: string | undefined;
-      status?: string | undefined | string[];
-      priority?: number | undefined;
-      assignees?: number[] | undefined;
-      markdown_content?: string;
-      description?: string;
-      due_date?: number;
-      due_date_time?: boolean;
-      start_date?: number;
-      start_date_time?: boolean;
-      time_estimate?: number;
-      check_required_custom_fields?: boolean;
-      custom_fields?: { id: string; value: any }[];
-    };
+    const body = await clickupTaskBody.forCreate({
+      accessToken,
+      input: configValue.propsValue,
+    });
 
-    const data: SubtaskData = {
-      name,
-      parent: task_id,
-      status: status_id,
-      priority: priority_id,
-      assignees: assignee_id,
-    };
-
-    if (is_markdown && description) {
-      data.markdown_content = description;
-    } else if (description) {
-      data.description = description;
-    }
-
-    if (due_date) {
-      data.due_date = new Date(due_date).getTime();
-      data.due_date_time = due_date_time || false;
-    }
-
-    if (start_date) {
-      data.start_date = new Date(start_date).getTime();
-      data.start_date_time = start_date_time || false;
-    }
-
-    if (time_estimate) {
-      data.time_estimate = time_estimate;
-    }
-
-    if (check_required_custom_fields) {
-      data.check_required_custom_fields = check_required_custom_fields;
-    }
-
-    if (custom_fields) {
-      data.custom_fields = Object.entries(custom_fields).map(
-        ([fieldId, value]) => ({
-          id: fieldId,
-          value,
-        })
-      );
-    }
-
-    const response = await callClickUpApi(
-      HttpMethod.POST,
-      `list/${list_id}/task`,
-      getAccessTokenOrThrow(configValue.auth),
-      data
-    );
+    const response = await clickUpRateLimit.retry({
+      request: () =>
+        callClickUpApi(
+          HttpMethod.POST,
+          `list/${list_id}/task`,
+          accessToken,
+          { ...body, parent: task_id }
+        ),
+    });
 
     return response.body;
   },

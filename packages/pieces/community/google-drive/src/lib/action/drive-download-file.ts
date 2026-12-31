@@ -12,7 +12,7 @@ export const driveDownloadFile = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      "Downloads a Drive file's bytes by ID and returns a file reference; native Google files (Docs/Sheets/Slides) are auto-exported to their default Office format. Use to retrieve content of a file you have the ID for (obtain it from `drive_search_files` or `drive_get_file`). Read-only.",
+      "Downloads a Drive file's bytes by ID and returns a file reference; native Google files are auto-exported: Docs/Sheets/Slides to their Office format, Drawings to PDF. A shortcut downloads the file it points to. Use to retrieve content of a file you have the ID for (obtain it from `drive_search_files` or `drive_get_file`). Read-only.",
     idempotent: true,
   },
   outputSchema: driveDownloadFileOutputSchema,

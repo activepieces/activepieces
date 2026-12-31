@@ -22,12 +22,12 @@ export const updateLeadAction = createAction({
     recordId: dynamicsProps.fixedRecordDropdown({
       entitySet: 'leads',
       displayName: 'Lead',
-      description: 'The lead to update. Type to search by name, or map a lead ID.',
+      description: 'The lead to update.',
       required: true,
     }),
     ...salesEntities.fieldProps({ entity: salesEntities.LEAD, mode: 'update' }),
   },
-  propertyGroups: salesEntities.fieldGroups(salesEntities.LEAD),
+  propertyGroups: salesEntities.fieldGroups({ entity: salesEntities.LEAD, mode: 'update' }),
   outputSchema: leadOutputSchema,
   async run(context) {
     const recordId = odata.requireGuid({ value: context.propsValue.recordId, label: 'Lead' });

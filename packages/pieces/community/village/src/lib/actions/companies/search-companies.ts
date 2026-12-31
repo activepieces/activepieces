@@ -1,6 +1,8 @@
 import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
-import { villageAuth, VILLAGE_API_BASE_URL } from '../../common/auth';
+import { HttpMethod } from '@activepieces/pieces-common';
+import { villageAuth } from '../../common/auth';
+import { villageApi } from '../../common/client';
+import { villageSchemas } from '../../common/schemas';
 
 export const searchCompanies = createAction({
   auth: villageAuth,
@@ -8,13 +10,14 @@ export const searchCompanies = createAction({
   classification: 'SEARCH',
   displayName: 'Search Companies',
   description:
-    'Find companies with a plain-language prompt, filters, or both, scored for relevance and connection.',
-  audience: 'both',
+    'Find companies with a plain-language prompt or structured filters, scored for relevance and connection. Costs 2 Village credits per 10 results.',
+  audience: 'human',
   aiMetadata: {
     description:
-      'Read-only discovery search for companies by a natural-language prompt and/or structured firmographic filters (at least one required); scope restricts to your network or searches globally. Use when you do not already have a domain or URL — for a known company use Enrich Company. Cursor-paginated and safe to retry.',
+      'Read-only discovery search for companies by a natural-language prompt or structured firmographic filters (exactly one; Village rejects both together); scope restricts to your network or searches globally. Use when you do not already have a domain or URL — for a known company use Enrich Company. Cursor-paginated. Costs 2 Village credits per 10 results, so each retry is charged again.',
     idempotent: true,
   },
+  outputSchema: villageSchemas.searchCompanies,
   propertyGroups: [
     {
       key: 'query',
@@ -33,18 +36,18 @@ export const searchCompanies = createAction({
   ],
   props: {
     info: Property.MarkDown({
-      value: 'Describe the companies with a prompt, filters, or both.',
+      value: 'Describe the companies with a prompt or filters, not both.',
       variant: MarkdownVariant.INFO,
     }),
     prompt: Property.LongText({
       displayName: 'Prompt',
-      description: 'What you are looking for, in plain words.',
+      description: 'What you are looking for, in plain words. Leave empty if you use Filters.',
       placeholder: 'B2B SaaS companies in California with 50–200 employees',
       required: false,
     }),
     filters: Property.Json({
       displayName: 'Filters',
-      description: 'Structured filters as JSON, such as industry, country or companySize.',
+      description: 'Structured filters as JSON, such as industry, country or companySize. Leave empty if you use Prompt.',
       required: false,
     }),
     scope: Property.StaticDropdown({
@@ -69,7 +72,8 @@ export const searchCompanies = createAction({
     }),
     mode: Property.StaticDropdown({
       displayName: 'Mode',
-      description: 'Auto picks for you. Lookup finds exact matches; Complex handles multi-step queries.',
+      description:
+        'For prompt searches. Auto picks for you; Lookup finds exact matches; Complex handles multi-step queries.',
       required: false,
       advanced: true,
       options: {
@@ -125,7 +129,10 @@ export const searchCompanies = createAction({
     const cleanNetworkFilters = hasKeys({ value: network_filters }) ? network_filters : undefined;
 
     if (!cleanPrompt && cleanFilters === undefined) {
-      throw new Error('Enter a prompt, filters, or both.');
+      throw new Error('Enter a prompt or filters.');
+    }
+    if (cleanPrompt && cleanFilters !== undefined) {
+      throw new Error('Village accepts either a prompt or filters, not both. Clear one of them.');
     }
 
     const body: Record<string, unknown> = {};
@@ -138,13 +145,13 @@ export const searchCompanies = createAction({
     if (cleanNetworkFilters !== undefined) body['network_filters'] = cleanNetworkFilters;
     if (include_counts !== undefined) body['include_counts'] = include_counts;
 
-    const response = await httpClient.sendRequest({
+    const response = await villageApi.call({
+      token: context.auth.secret_text,
       method: HttpMethod.POST,
-      url: `${VILLAGE_API_BASE_URL}/v2/companies/search`,
-      headers: { Authorization: `Bearer ${context.auth.secret_text}` },
+      path: `/v2/companies/search`,
       body,
     });
-    return response.body;
+    return response;
   },
 });
 

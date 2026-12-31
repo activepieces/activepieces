@@ -1,7 +1,9 @@
 import { ErrorCode } from '@activepieces/core-utils'
+import { AppConnectionType, CloudOAuth2ConnectionValue } from '@activepieces/shared'
 import axios, { AxiosError, AxiosHeaders, AxiosResponse, InternalAxiosRequestConfig } from 'axios'
 import { FastifyBaseLogger } from 'fastify'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { oauth2Util } from '../../../../src/app/app-connection/app-connection-service/oauth2/oauth2-util'
 import { cloudOAuth2Service } from '../../../../src/app/app-connection/app-connection-service/oauth2/services/cloud-oauth2-service'
 
 const PIECE_NAME = '@activepieces/piece-gitlab'
@@ -172,5 +174,92 @@ describe('cloudOAuth2Service.claim', () => {
         })
         expect(secretsService).toHaveBeenCalledTimes(1)
         expect(secretsService.mock.calls[0][0].url).toBe('https://secrets.activepieces.com/claim')
+    })
+})
+
+describe('cloudOAuth2Service.refresh with a Slack user token', () => {
+    const slackConnection: CloudOAuth2ConnectionValue = {
+        type: AppConnectionType.CLOUD_OAUTH2,
+        client_id: 'slack-client-id',
+        token_type: 'bot',
+        access_token: 'old-bot',
+        refresh_token: 'old-bot-refresh',
+        expires_in: 43200,
+        claimed_at: 1,
+        scope: 'chat:write',
+        token_url: 'https://slack.com/api/oauth.v2.access',
+        data: { team: { id: 'T1' }, authed_user: { id: 'U1', access_token: 'old-user', refresh_token: 'old-user-refresh' } },
+    }
+    const botReply = { access_token: 'new-bot', refresh_token: 'new-bot-refresh', expires_in: 43200, claimed_at: 2, data: { team: { id: 'T1' } } }
+    const newUser = { access_token: 'new-user', refresh_token: 'new-user-refresh' }
+
+    function refresh(connectionValue: CloudOAuth2ConnectionValue): Promise<CloudOAuth2ConnectionValue> {
+        return cloudOAuth2Service(log).refresh({ pieceName: '@activepieces/piece-slack', platformId: 'platform-id', projectId: 'project-id', connectionValue })
+    }
+
+    beforeEach(() => {
+        secretsService.mockReset()
+        vi.mocked(log.error).mockReset()
+    })
+
+    it.each([
+        ['top level', newUser],
+        ['under data.authed_user', { data: { authed_user: newUser } }],
+    ])('refreshes the bot and the user token when the user token comes back %s', async (_layout, userReply) => {
+        secretsService
+            .mockImplementationOnce(secretsServiceReplies(200, botReply))
+            .mockImplementationOnce(secretsServiceReplies(200, userReply))
+
+        await expect(refresh(slackConnection)).resolves.toMatchObject({
+            access_token: 'new-bot',
+            refresh_token: 'new-bot-refresh',
+            data: { team: { id: 'T1' }, authed_user: { id: 'U1', ...newUser } },
+        })
+        expect(secretsService.mock.calls.map(([config]) => JSON.parse(config.data).refreshToken)).toEqual(['old-bot-refresh', 'old-user-refresh'])
+    })
+
+    it.each([
+        ['is rejected', 400, { error: 'invalid_refresh_token' }],
+        ['comes back as ok false', 200, { ok: false, error: 'invalid_refresh_token' }],
+    ])('keeps the new bot tokens when the user refresh %s', async (_case, status, userReply) => {
+        secretsService
+            .mockImplementationOnce(secretsServiceReplies(200, botReply))
+            .mockImplementationOnce(secretsServiceReplies(status, userReply))
+
+        const refreshed = await refresh(slackConnection)
+
+        expect(refreshed).toMatchObject({
+            access_token: 'new-bot',
+            refresh_token: 'new-bot-refresh',
+            data: { authed_user: { access_token: 'old-user', refresh_token: 'old-user-refresh' } },
+        })
+        const userToken = refreshed.data.authed_user
+        expect(oauth2Util(log).isExpired(userToken)).toBe(false)
+        expect(oauth2Util(log).isExpired({ ...userToken, claimed_at: userToken.claimed_at - 301 })).toBe(true)
+        expect(userToken.expires_in).toBe(slackConnection.data.authed_user.expires_in)
+        expect(log.error).toHaveBeenCalledTimes(1)
+        const logged = JSON.stringify(vi.mocked(log.error).mock.calls)
+        expect(logged).toContain('invalid_refresh_token')
+        expect(logged).not.toContain('old-user')
+    })
+
+    it('keeps the connection and retries soon when the main refresh comes back as ok false', async () => {
+        secretsService.mockImplementation(secretsServiceReplies(200, { claimed_at: 2, data: { ok: false, error: 'invalid_code' } }))
+        const connection = { ...slackConnection, data: { team: { id: 'T1' } } }
+
+        const refreshed = await refresh(connection)
+
+        expect(refreshed).toEqual({ ...connection, claimed_at: expect.any(Number) })
+        expect(oauth2Util(log).isExpired(refreshed)).toBe(false)
+        expect(oauth2Util(log).isExpired({ ...refreshed, claimed_at: refreshed.claimed_at - 301 })).toBe(true)
+        expect(JSON.stringify(vi.mocked(log.error).mock.calls)).toContain('invalid_code')
+    })
+
+    it('makes one call and leaves data alone for connections without a user token', async () => {
+        secretsService.mockImplementation(secretsServiceReplies(200, botReply))
+
+        const refreshed = await refresh({ ...slackConnection, data: { old: true } })
+        expect(refreshed.data).toEqual(botReply.data)
+        expect(secretsService).toHaveBeenCalledTimes(1)
     })
 })

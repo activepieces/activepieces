@@ -3,39 +3,43 @@ import { parseOptionalInt } from './client';
 
 export const queueSettingsProps = {
   visibilityTimeout: Property.Number({
-    displayName: 'Visibility Timeout (seconds)',
-    description: '0-43200. AWS default is 30.',
+    displayName: 'Visibility Timeout',
+    description: 'Seconds a received message stays hidden, 0-43200. AWS default: 30.',
     required: false,
+    width: 'half',
   }),
   messageRetentionPeriod: Property.Number({
-    displayName: 'Message Retention (seconds)',
-    description: '60-1209600 (14 days). AWS default is 345600 (4 days).',
+    displayName: 'Message Retention',
+    description: 'Seconds a message is kept, 60-1209600 (14 days). AWS default: 4 days.',
     required: false,
+    width: 'half',
   }),
   delaySeconds: Property.Number({
-    displayName: 'Delivery Delay (seconds)',
-    description: '0-900. AWS default is 0.',
+    displayName: 'Delivery Delay',
+    description: 'Seconds new messages stay hidden, 0-900. AWS default: 0.',
     required: false,
+    width: 'half',
   }),
   maximumMessageSize: Property.Number({
-    displayName: 'Maximum Message Size (bytes)',
-    description: '1024-1048576. AWS default is 1048576 (1 MiB).',
+    displayName: 'Max Message Size',
+    description: 'Bytes, 1024-1048576. AWS default: 1048576 (1 MiB).',
     required: false,
+    width: 'half',
   }),
   receiveMessageWaitTimeSeconds: Property.Number({
-    displayName: 'Receive Wait Time (seconds)',
-    description: '0-20. Above 0 enables long polling.',
+    displayName: 'Receive Wait Time',
+    description: 'Seconds to wait for messages, 0-20. Above 0 enables long polling.',
     required: false,
   }),
   deadLetterQueueArn: Property.ShortText({
     displayName: 'Dead-Letter Queue ARN',
-    description: 'ARN of the queue that receives failed messages.',
+    description: 'ARN of the queue that receives messages that keep failing.',
     required: false,
     placeholder: 'arn:aws:sqs:us-east-1:123456789012:my-dlq',
   }),
   maxReceiveCount: Property.Number({
     displayName: 'Max Receive Count',
-    description: '1-1000. Receives before a message moves to the DLQ.',
+    description: 'Receives before a message moves to the dead-letter queue, 1-1000.',
     required: false,
   }),
 };

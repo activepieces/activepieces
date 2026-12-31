@@ -67,7 +67,7 @@ export function resolveQueueUrl(props: {
     return selected;
   }
   throw new Error(
-    'Select a queue or enter its full queue URL in "Queue URL (manual)".'
+    'Select a queue or paste its full URL in "Queue URL".'
   );
 }
 

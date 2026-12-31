@@ -2,6 +2,7 @@ import { googleDriveAuth, createGoogleClient } from '../auth';
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { common } from '../common';
 import { drive as googleDrive } from '@googleapis/drive';
+import { driveDestination } from '../common/destination';
 import { googleDriveMoveFileActionOutputSchema } from '../output-schemas';
 
 export const moveFileAction = createAction({
@@ -22,21 +23,29 @@ export const moveFileAction = createAction({
     folderId: common.parentFolderDropdown({
       displayName: 'Destination Folder',
       description: 'The folder to move the file into. Type to search by folder name.',
+      required: true,
     }),
-    include_team_drives: common.properties.include_team_drives,
+    include_team_drives: common.properties.team_drive_folders_in_list,
   },
   outputSchema: googleDriveMoveFileActionOutputSchema,
   async run(context) {
     const fileId = context.propsValue.fileId;
-    const folderId = context.propsValue.folderId;
+    const folderId = driveDestination.requireFolder({
+      folderId: context.propsValue.folderId,
+      label: 'Destination Folder',
+    });
 
     const authClient = await createGoogleClient(context.auth);
 
     const drive = googleDrive({ version: 'v3', auth: authClient });
+    await driveDestination.assertUsable({
+      drive,
+      folderId,
+    });
 
     const file = await drive.files.get({
       fileId,
-      supportsAllDrives: context.propsValue.include_team_drives,
+      supportsAllDrives: true,
       fields: 'id,parents',
     });
 
@@ -45,7 +54,7 @@ export const moveFileAction = createAction({
       fields: '*',
       removeParents: file.data.parents?.join(','),
       addParents: folderId,
-      supportsAllDrives: context.propsValue.include_team_drives,
+      supportsAllDrives: true,
     });
 
     return response.data;

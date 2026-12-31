@@ -1,5 +1,5 @@
 import { isNil } from '@activepieces/core-utils'
-import { PropertyType } from '@activepieces/pieces-framework'
+import { PiecePropertyMap, PropertyType } from '@activepieces/pieces-framework'
 import { ProjectScopedMcpServer } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { mcpUtils, PropertyResolutionResult, PropSummary } from './mcp-utils'
@@ -25,7 +25,11 @@ async function resolve({ mcp, log, pieceName, actionOrTriggerName, type, propert
         }
     }
     const hasAuth = !isNil(auth) && auth.trim().length > 0
-    const resolveOne = async ({ item, input }: { item: ChainItem, input: Record<string, unknown> }): Promise<PropertyResolutionResult> => {
+    const resolveOne = async ({ item, input }: { item: ChainItem, input: Record<string, unknown> }): Promise<ChainStepResult> => {
+        const local = resolveWithoutWorker({ propertyName: item.propertyName, prop: component.props[item.propertyName] })
+        if (!isNil(local)) {
+            return local
+        }
         const result = await mcpUtils.executePropertyResolution({ pieceName: normalized, pieceVersion: piece.version, actionOrTriggerName, propertyName: item.propertyName, searchValue: item.searchValue, input, projectId: mcp.projectId, platformId, log })
         if (result.status === 'failed') {
             log.warn({ error: result.message, piece: { name: normalized } }, 'Property option resolution failed')
@@ -37,6 +41,7 @@ async function resolve({ mcp, log, pieceName, actionOrTriggerName, type, propert
         initialInput: { ...(currentInput ?? {}), ...(hasAuth ? { auth: `{{connections['${auth}']}}` } : {}) },
         resolveOne,
         multiSelectProperties: new Set(propertyChain.map((item) => item.propertyName).filter((name) => MULTI_SELECT_TYPES.has(component.props[name].type))),
+        neededLater: fieldsNeededLater({ propertyChain, props: component.props }),
     })
     return {
         content: [{ type: 'text', text: summarize({ resolvedProperties, needsAuth: !isNil(piece.auth), hasAuth }) }],
@@ -44,11 +49,12 @@ async function resolve({ mcp, log, pieceName, actionOrTriggerName, type, propert
     }
 }
 
-async function walkChain({ propertyChain, initialInput, resolveOne, multiSelectProperties = new Set() }: {
+async function walkChain({ propertyChain, initialInput, resolveOne, multiSelectProperties = new Set(), neededLater }: {
     propertyChain: ChainItem[]
     initialInput: Record<string, unknown>
-    resolveOne: (params: { item: ChainItem, input: Record<string, unknown> }) => Promise<PropertyResolutionResult>
+    resolveOne: (params: { item: ChainItem, input: Record<string, unknown> }) => Promise<ChainStepResult>
     multiSelectProperties?: ReadonlySet<string>
+    neededLater?: ReadonlySet<string>
 }): Promise<ResolvedProperty[]> {
     const resolved: ResolvedProperty[] = []
     let input = initialInput
@@ -57,16 +63,43 @@ async function walkChain({ propertyChain, initialInput, resolveOne, multiSelectP
             ? resolveStep({ item, result: await resolveOne({ item, input }), multiSelect: multiSelectProperties.has(item.propertyName) })
             : { resolved: { propertyName: item.propertyName, selectedValue: item.selectedValue, resolved: true }, chosen: { value: item.selectedValue } }
         resolved.push(step.resolved)
-        if (isNil(step.chosen)) {
+        if (!isNil(step.chosen)) {
+            input = { ...input, [item.propertyName]: step.chosen.value }
+            continue
+        }
+        if (!canMovePast({ step: step.resolved, input, neededLater })) {
             return resolved
         }
-        input = { ...input, [item.propertyName]: step.chosen.value }
     }
     return resolved
 }
 
-function resolveStep({ item, result, multiSelect }: { item: ChainItem, result: PropertyResolutionResult, multiSelect: boolean }): { resolved: ResolvedProperty, chosen?: { value: unknown } } {
+function fieldsNeededLater({ propertyChain, props }: { propertyChain: ChainItem[], props: PiecePropertyMap }): ReadonlySet<string> {
+    const earlierNames = propertyChain.map((_, index) => new Set(propertyChain.slice(0, index).map((earlier) => earlier.propertyName)))
+    return new Set(propertyChain.flatMap((item, index) => mcpUtils.refreshersOf(props[item.propertyName]).filter((name) => earlierNames[index].has(name))))
+}
+
+function canMovePast({ step, input, neededLater }: { step: ResolvedProperty, input: Record<string, unknown>, neededLater: ReadonlySet<string> | undefined }): boolean {
+    if (isNil(step.hint)) {
+        return false
+    }
+    return !isNil(input[step.propertyName]) || (!isNil(neededLater) && !neededLater.has(step.propertyName))
+}
+
+function resolveWithoutWorker({ propertyName, prop }: { propertyName: string, prop: PiecePropertyMap[string] }): ChainStepResult | undefined {
+    const staticOptions = mcpUtils.staticOptionsOf(prop)
+    if (!isNil(staticOptions)) {
+        return { status: 'options', options: staticOptions }
+    }
+    const hint = mcpUtils.directValueHint({ propertyName, type: prop.type })
+    return isNil(hint) ? undefined : { status: 'direct', hint }
+}
+
+function resolveStep({ item, result, multiSelect }: { item: ChainItem, result: ChainStepResult, multiSelect: boolean }): { resolved: ResolvedProperty, chosen?: { value: unknown } } {
     const { propertyName } = item
+    if (result.status === 'direct') {
+        return { resolved: { propertyName, hint: result.hint, resolved: false } }
+    }
     if (result.status === 'failed') {
         return { resolved: { propertyName, options: [], resolved: false, error: `Could not resolve options for "${propertyName}". You may use the user's value directly; it may work at runtime, but the dropdown will appear unset.` } }
     }
@@ -88,6 +121,9 @@ function summarize({ resolvedProperties, needsAuth, hasAuth }: { resolvedPropert
     return resolvedProperties.map((rp) => {
         if (rp.error) {
             return `⚠️ ${rp.propertyName}: ${rp.error}`
+        }
+        if (rp.hint) {
+            return `ℹ️ ${rp.hint}`
         }
         if (rp.dynamicFields) {
             return `✅ ${rp.propertyName}: ${rp.dynamicFields.length} dynamic fields:\n${JSON.stringify(rp.dynamicFields)}`
@@ -213,7 +249,10 @@ type ResolvedProperty = {
     pickedBy?: 'only-option' | 'match'
     resolved: boolean
     error?: string
+    hint?: string
 }
+
+type ChainStepResult = PropertyResolutionResult | { status: 'direct', hint: string }
 
 type ChainOption = { label: string, value: unknown }
 

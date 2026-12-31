@@ -12,7 +12,7 @@ export const sendCampaignAction = createAction({
   outputSchema: zohoCampaignsSendCampaignOutputSchema,
   classification: 'WRITE',
   displayName: 'Send Campaign',
-  description: 'Send a campaign that has been created or cloned.',
+  description: 'Send a created or cloned campaign right away.',
   audience: 'human',
   aiMetadata: {
     description:

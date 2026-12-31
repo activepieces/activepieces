@@ -1,6 +1,8 @@
 import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
-import { villageAuth, VILLAGE_API_BASE_URL } from '../../common/auth';
+import { HttpMethod } from '@activepieces/pieces-common';
+import { villageAuth } from '../../common/auth';
+import { villageApi } from '../../common/client';
+import { villageSchemas } from '../../common/schemas';
 
 export const getCompanyPaths = createAction({
   auth: villageAuth,
@@ -12,9 +14,10 @@ export const getCompanyPaths = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'Read-only lookup of the reachable employees at one company (identified by domain, LinkedIn URL, or generic url; supply exactly one), ranked by connection strength. Use when you want the actual people to approach; for a cheaper exists/score screen first use Check Company Paths. Cursor-paginated and safe to retry.',
+      'Read-only lookup of the reachable employees at one company (identified by domain, LinkedIn URL, or generic url; supply exactly one), ranked by connection strength. Use when you want the actual people to approach; for a cheaper exists/score screen first use Check Company Paths. Costs 2 credits per page of up to 50 people and needs a balance of at least 2. Cursor-paginated.',
     idempotent: true,
   },
+  outputSchema: villageSchemas.getCompanyPaths,
   propertyGroups: [
     {
       key: 'company',
@@ -91,7 +94,7 @@ export const getCompanyPaths = createAction({
       ? { domain }
       : linkedin_url
         ? { linkedin_url }
-        : { url: String(url) };
+        : { url: url ?? '' };
 
     const degrees = parseConnectionDegrees({ values: connection_degrees });
 
@@ -100,13 +103,13 @@ export const getCompanyPaths = createAction({
     if (limit !== undefined) body['limit'] = limit;
     if (degrees.length > 0) body['connection_degrees'] = degrees;
 
-    const response = await httpClient.sendRequest({
+    const response = await villageApi.call({
+      token: context.auth.secret_text,
       method: HttpMethod.POST,
-      url: `${VILLAGE_API_BASE_URL}/v2/companies/paths`,
-      headers: { Authorization: `Bearer ${context.auth.secret_text}` },
+      path: `/v2/companies/paths`,
       body,
     });
-    return response.body;
+    return response;
   },
 });
 

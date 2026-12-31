@@ -18,18 +18,26 @@ export const getKnowledgeArticleAction = createAction({
   props: {
     article_sys_id: Property.ShortText({
       displayName: 'Article Sys ID',
-      description:
-        'sys_id of the article. Use "Search Knowledge Articles" first if you only have a KB number.',
+      description: 'The Sys ID or the KB number.',
+      placeholder: 'KB0010001',
       required: true,
     }),
     update_view: Property.Checkbox({
       displayName: 'Increment View Count',
-      description:
-        'Whether to increment the article view counter when fetching',
+      description: "Adds one to the article's view counter.",
       required: false,
       defaultValue: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'article',
+      display: 'section',
+      label: 'Article',
+      icon: 'file',
+      props: ['article_sys_id', 'update_view'],
+    },
+  ],
   async run(context) {
     const { article_sys_id, update_view } = context.propsValue;
     const client = createServiceNowClient(context.auth);
