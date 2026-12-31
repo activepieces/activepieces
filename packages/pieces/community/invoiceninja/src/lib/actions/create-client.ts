@@ -32,6 +32,7 @@ export const createClient = createAction({
     client_phone: Property.ShortText({ displayName: 'Phone', placeholder: '+1 555 0100', required: false }),
     client_send_email: Property.Checkbox({
       displayName: 'Email Invoices to This Contact',
+      description: "Invoice Ninja emails a client's only contact even when this is off.",
       defaultValue: false,
       required: false,
     }),

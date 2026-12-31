@@ -43,7 +43,7 @@ export const createInvoice = createAction({
     }),
     due_date: Property.DateTime({
       displayName: 'Due Date',
-      description: 'Only the date part is used.',
+      description: 'Enter only a date. A time with a time zone is converted to UTC first, which can change the day.',
       placeholder: '2026-01-31',
       required: false,
       width: 'half',

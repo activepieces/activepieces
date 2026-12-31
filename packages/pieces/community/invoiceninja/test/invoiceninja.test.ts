@@ -1,4 +1,4 @@
-import { httpClient } from '@activepieces/pieces-common';
+import { httpClient, HttpError, HttpMethod } from '@activepieces/pieces-common';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -44,16 +44,6 @@ describe('normalizeBaseUrl', () => {
       expect(() => invoiceNinjaClient.normalizeBaseUrl(value)).toThrow();
     },
   );
-});
-
-describe('isSameOrigin', () => {
-  it('rejects lookalike hosts and other paths', () => {
-    const baseUrl = 'https://invoices.example.com/api/v1';
-    expect(invoiceNinjaClient.isSameOrigin({ url: 'https://invoices.example.com/api/v1/clients', baseUrl })).toBe(true);
-    expect(invoiceNinjaClient.isSameOrigin({ url: 'https://invoices.example.com.evil.io/api/v1/clients', baseUrl })).toBe(false);
-    expect(invoiceNinjaClient.isSameOrigin({ url: 'https://invoices.example.com/other', baseUrl })).toBe(false);
-    expect(invoiceNinjaClient.isSameOrigin({ url: 'https://x@invoices.example.com/api/v1', baseUrl })).toBe(false);
-  });
 });
 
 describe('ids, dates and line items', () => {
@@ -193,7 +183,7 @@ describe('legacy create_recurring_invoice', () => {
     expect(requestOf({ spy, index: 1 }).body).toMatchObject({ frequency_id: '5' });
   });
 
-  it('"Use override below" without an override is rejected', async () => {
+  it('"Use Frequency Override" without an override is rejected', async () => {
     await expect(runAction({ name: 'create_recurring_invoice', propsValue: { ...base, frequency: 0 } })).rejects.toThrow('Choose a billing frequency');
   });
 });
@@ -287,6 +277,91 @@ describe('getreport_task', () => {
   });
 });
 
+describe('forms', () => {
+  it('shows Frequency Override next to Frequency, because it wins', () => {
+    const recurring = action('create_recurring_invoice');
+    const schedule = recurring.propertyGroups?.find((group) => group.key === 'schedule');
+    expect(schedule?.props.slice(0, 2)).toEqual(['frequency', 'auto_frequency']);
+    expect(recurring.props['auto_frequency'].advanced).toBeUndefined();
+  });
+});
+
+describe('Custom API Call', () => {
+  const API = 'https://invoices.example.com/api/v1';
+
+  function call({ url, propsValue = {}, baseUrl = 'https://invoices.example.com' }: { url: string; propsValue?: Record<string, unknown>; baseUrl?: string }) {
+    const connection = { props: { base_url: baseUrl, access_token: 'tok-secret' } };
+    return Reflect.apply(action('custom_api_call').run, undefined, [{ auth: connection, propsValue: { method: HttpMethod.GET, url: { url }, ...propsValue } }]);
+  }
+
+  it.each(['/invoices', 'invoices', ' /invoices ', `${API}/invoices`, 'HTTPS://invoices.example.com/api/v1/invoices'])('sends the token for %s', async (url) => {
+    const spy = mockResponses([{ data: [] }]);
+    await call({ url });
+    expect(requestOf({ spy }).url).toBe(`${API}/invoices`);
+    expect(requestOf({ spy }).headers).toMatchObject({ 'X-API-TOKEN': 'tok-secret', 'X-Requested-With': 'XMLHttpRequest' });
+  });
+
+  it.each([
+    { baseUrl: 'http://ninja.lan:8090', url: 'http://ninja.lan:8090/api/v1/invoices' },
+    { baseUrl: 'http://ninja.lan:8090', url: 'https://ninja.lan/api/v1/invoices' },
+    { baseUrl: 'https://h.example.com/ninja', url: 'https://h.example.com/ninja/api/v1/invoices' },
+  ])('sends the token to the own server $url', async ({ baseUrl, url }) => {
+    const spy = mockResponses([{ data: [] }]);
+    await call({ url, baseUrl });
+    expect(requestOf({ spy }).url).toBe(url);
+    expect(requestOf({ spy }).headers).toMatchObject({ 'X-API-TOKEN': 'tok-secret' });
+  });
+
+  it.each([
+    'https://files.example.com/a.pdf',
+    'http://files.example.com/a.pdf',
+    'https://invoices.example.com.evil.io/api/v1/clients',
+    'https://invoices.example.com/client/invoice/abc/download',
+    'https://invoices.example.com/api/v1/../../other',
+    'https://invoices.example.com/api/v10/clients',
+  ])('calls %s without the token', async (url) => {
+    const spy = mockResponses(['file']);
+    await call({ url });
+    expect(requestOf({ spy }).url).toBe(url);
+    expect(JSON.stringify(requestOf({ spy }))).not.toContain('tok-secret');
+  });
+
+  const refusedUrls = ['http://invoices.example.com/api/v1/invoices', 'https://a:b@invoices.example.com/api/v1/invoices', '//evil.example.com/x', 'ftp://files.example.com/x', '/../../other', '/%2e%2e/%2e%2e/other', '/%2e%2e%2fother', '/..\\..\\other', 'https://'];
+
+  it.each(refusedUrls)('refuses %s', async (url) => {
+    const spy = mockResponses([{}]);
+    await expect(call({ url })).rejects.toThrow();
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it.each(refusedUrls)('returns the refusal of %s as output when Return Error as Output is on', async (url) => {
+    const spy = mockResponses([{}]);
+    await expect(call({ url, propsValue: { failsafe: true } })).resolves.toMatchObject({ response: { status: 0, body: expect.any(String) }, request: {} });
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('passes lists to the shared client, which joins them with a comma', async () => {
+    const spy = mockResponses([{ data: [] }]);
+    await call({ url: '/invoices', propsValue: { queryParams: { client_status: ['paid', 'unpaid'] } } });
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(requestOf({ spy }).queryParams ?? {})) params.append(key, value);
+    expect(params.get('client_status')).toBe('paid,unpaid');
+  });
+
+  it('keeps a text body, and the body of a step saved without a body type', async () => {
+    const spy = mockResponses([{}, {}]);
+    await call({ url: '/clients', propsValue: { method: HttpMethod.POST, body_type: 'json', body: { data: '{"name":"Acme"}' } } });
+    await call({ url: '/clients', propsValue: { method: HttpMethod.POST, body: { name: 'Acme' } } });
+    expect(requestOf({ spy, index: 0 }).body).toBe('{"name":"Acme"}');
+    expect(requestOf({ spy, index: 1 }).body).toEqual({ name: 'Acme' });
+  });
+
+  it('returns a vendor error as output when Return Error as Output is on', async () => {
+    vi.spyOn(httpClient, 'sendRequest').mockRejectedValueOnce(new HttpError(undefined, { status: 422, responseBody: { message: 'bad' } }));
+    await expect(call({ url: '/invoices', propsValue: { failsafe: true } })).resolves.toMatchObject({ response: { status: 422, body: { message: 'bad' } } });
+  });
+});
+
 describe('metadata', () => {
   it('has the expected audiences and an outputSchema on every action but the custom call', () => {
     const actions = Object.values(invoiceninja.actions());
@@ -295,6 +370,6 @@ describe('metadata', () => {
       ['action_recurring_invoice', 'create_invoice', 'create_recurring_invoice', 'create_task', 'custom_api_call', 'exists_task', 'getclient_task', 'getinvoices_task', 'getreport_task'].sort(),
     );
     expect(actions.filter((a) => a.audience === 'both').map((a) => a.name)).toEqual(['create_client']);
-    expect(actions.filter((a) => a.name !== 'custom_api_call' && !a.outputSchema)).toEqual([]);
+    expect(actions.filter((a) => !a.outputSchema).map((a) => a.name)).toEqual(['custom_api_call']);
   });
 });

@@ -14,7 +14,7 @@ export const getClient = createAction({
   props: {
     email: Property.ShortText({
       displayName: 'Contact Email',
-      description: "The email of any of the client's contacts.",
+      description: "The email of any of the client's contacts. A deleted client can be returned too.",
       placeholder: 'jane@example.com',
       required: true,
     }),
