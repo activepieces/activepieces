@@ -28,7 +28,7 @@ const polling: Polling<
     if (!planId) {
       return [];
     }
-    const items = await microsoft365PlannerApi.listTasks({
+    const items = await microsoft365PlannerApi.listAllTasks({
       auth,
       planId,
     });
@@ -45,7 +45,7 @@ export const newTaskCreatedTrigger = createTrigger({
   outputSchema: microsoft365PlannerTaskOutputSchema,
   classification: 'READ',
   displayName: 'New Task Created',
-  description: 'Triggers when a new Task is created in Microsoft 365 Planner.',
+  description: 'Fires when a task is created in the selected plan.',
   aiMetadata: {
     description: 'Fires when a new task is created within a specified Planner plan. Polls periodically and emits each newly created task for the configured plan.',
   },

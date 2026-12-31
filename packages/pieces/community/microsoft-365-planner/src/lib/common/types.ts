@@ -31,6 +31,8 @@ export type Microsoft365PlannerList<T> = {
 
 export type Microsoft365PlannerPage<T> = { items: T[]; nextCursor: string | null };
 
+export type Microsoft365PlannerCappedList<T> = { items: T[]; truncated: boolean };
+
 export type Microsoft365PlannerDirectoryObject = User & { '@odata.type'?: string };
 
 export type Microsoft365PlannerEtagged = { '@odata.etag': string };

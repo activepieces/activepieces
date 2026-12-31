@@ -10,7 +10,7 @@ export const getABucketAction = createAction({
   outputSchema: microsoft365PlannerBucketOutputSchema,
   classification: 'READ',
   displayName: 'Get a Bucket',
-  description: 'Retrieve details about a specific bucket.',
+  description: 'Get the name and details of a bucket.',
   audience: 'human',
   aiMetadata: {
     description: 'Retrieves the details of a single Planner bucket by its bucket ID (within a known plan). Use to inspect a bucket\'s current name and order hint. Read-only and idempotent.',

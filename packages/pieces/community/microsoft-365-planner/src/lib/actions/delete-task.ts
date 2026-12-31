@@ -10,7 +10,7 @@ export const deleteTaskAction = createAction({
   outputSchema: microsoft365PlannerSuccessOutputSchema,
   classification: 'DESTRUCTIVE',
   displayName: 'Delete Task',
-  description: 'Remove a specific task by ID.',
+  description: 'Permanently delete a task.',
   audience: 'human',
   aiMetadata: {
     description: 'Permanently deletes a task from a Planner plan by task ID. Use to remove a work item. Destructive and not idempotent; once removed, repeating the call fails because the task no longer exists.',
