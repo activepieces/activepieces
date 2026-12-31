@@ -1,6 +1,4 @@
 import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
-import { HttpMethod } from '@activepieces/pieces-common';
-import { heygenApiCall } from '../common/client';
 import { heygenAuth } from '../common/auth';
 
 export const retrieveSharableVideoUrlAction = createAction({
@@ -8,16 +6,16 @@ export const retrieveSharableVideoUrlAction = createAction({
   name: 'retrieve_sharable_video_url',
   classification: 'WRITE',
   displayName: 'Retrieve Sharable Video URL',
-  description: 'Gets the page link of a video.',
+  description: 'No longer works: HeyGen retired public links for existing videos.',
   audience: 'both',
   aiMetadata: {
-    description: "Returns the link to a video's page in the HeyGen app, given the video ID. It does not turn on sharing, and the link may need a HeyGen sign-in. For a public link, use video_share_page_url from the New Avatar Video Event (Success) trigger.",
+    description: 'Do not call: this action always fails. HeyGen retired the request that made an existing video public and has no replacement. For a public link, create the video with Create Video from Template with Enable Public Sharing on, then read video_share_page_url from the New Avatar Video Event (Success) trigger.',
     idempotent: true,
   },
   props: {
     warning: Property.MarkDown({
       value:
-        "HeyGen can no longer make an existing video public. This step returns the video's page in the HeyGen app. For a public link, turn on Enable Public Sharing when you create the video and use video_share_page_url from the New Avatar Video Event (Success) trigger.",
+        'This step no longer works. HeyGen retired the request that made an existing video public, so every run fails. For a public link, turn on Enable Public Sharing in Create Video from Template and use video_share_page_url from the New Avatar Video Event (Success) trigger.',
       variant: MarkdownVariant.WARNING,
     }),
     videoId: Property.ShortText({
@@ -26,22 +24,9 @@ export const retrieveSharableVideoUrlAction = createAction({
       required: true,
     }),
   },
-  async run({ propsValue, auth }) {
-    const { videoId } = propsValue;
-
-    const response = await heygenApiCall<{ data: { video_page_url?: string | null } }>({
-      apiKey: auth.secret_text,
-      method: HttpMethod.GET,
-      resourceUri: `/videos/${encodeURIComponent(videoId)}`,
-      apiVersion: 'v3',
-    });
-
-    if (!response.data.video_page_url) {
-      throw new Error(
-        'HeyGen returned no page link for this video. Check that it has finished rendering.',
-      );
-    }
-
-    return { data: response.data.video_page_url };
+  async run() {
+    throw new Error(
+      'HeyGen retired the request that made an existing video public, so this step can no longer return a public link. To get one, turn on Enable Public Sharing in Create Video from Template, then use video_share_page_url from the New Avatar Video Event (Success) trigger.',
+    );
   },
 });
