@@ -25,7 +25,7 @@ export const updateContact = createAction({
   ],
   props: {
     contactId: ninjapipeProps.contactRequired(),
-    updateInfo: ninjapipeProps.updateInfo(),
+    updateInfo: ninjapipeProps.updateInfo({ hasCustomFields: true }),
     ...ninjapipeContacts.contactProps({ emailRequired: false }),
     customFields: ninjapipeProps.customFields({ update: true }),
     clearFields: ninjapipeProps.clearFields({ fields: ninjapipeContacts.CONTACT_CLEARABLE }),

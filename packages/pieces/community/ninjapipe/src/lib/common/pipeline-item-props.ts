@@ -10,7 +10,7 @@ function itemProps() {
     priority: ninjapipeProps.staticDropdown({ displayName: 'Priority', values: ITEM_PRIORITIES, labels: ITEM_PRIORITY_LABELS, width: 'half' }),
     tags: Property.Array({ displayName: 'Tags', required: false }),
     assignedTo: ninjapipeProps.member({ displayName: 'Assigned To', description: 'Workspace member responsible for the item.' }),
-    dueDate: Property.DateTime({ displayName: 'Due Date', description: 'Only the date is used.', placeholder: '2026-12-31', required: false }),
+    dueDate: Property.DateTime({ displayName: 'Due Date', description: 'Only the date is used, in UTC.', placeholder: '2026-12-31', required: false }),
     email: Property.ShortText({ displayName: 'Email', placeholder: 'jane@example.com', required: false }),
     phone: Property.ShortText({ displayName: 'Phone', placeholder: '+15550001', required: false }),
     company: Property.ShortText({ displayName: 'Company', description: 'Company name shown on the card.', placeholder: 'Acme', required: false }),

@@ -20,7 +20,7 @@ export const deleteTask = createAction({
     { key: 'record', display: 'section', label: 'Task to Delete', icon: 'trash', props: ['deleteWarning', 'projectId', 'taskId'] },
   ],
   props: {
-    deleteWarning: ninjapipeProps.deleteWarning(),
+    deleteWarning: ninjapipeProps.deleteWarning({ alsoDeleted: 'Its subtasks may be deleted too.' }),
     projectId: ninjapipeProps.projectRequired(),
     taskId: ninjapipeProps.task(),
   },

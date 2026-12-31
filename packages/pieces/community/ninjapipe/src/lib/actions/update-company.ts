@@ -26,7 +26,7 @@ export const updateCompany = createAction({
   ],
   props: {
     companyId: ninjapipeProps.companyRequired(),
-    updateInfo: ninjapipeProps.updateInfo(),
+    updateInfo: ninjapipeProps.updateInfo({ hasCustomFields: true }),
     name: Property.ShortText({ displayName: 'Name', required: false }),
     website: Property.ShortText({ displayName: 'Website', placeholder: 'https://acme.example', required: false }),
     industry: Property.ShortText({ displayName: 'Industry', placeholder: 'Software', required: false }),

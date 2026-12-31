@@ -26,7 +26,7 @@ export const createBudgetExpense = createAction({
     description: Property.ShortText({ displayName: 'Description', required: true }),
     amount: Property.Number({ displayName: 'Amount', required: true, width: 'half' }),
     category: Property.ShortText({ displayName: 'Category', required: false, width: 'half' }),
-    date: Property.DateTime({ displayName: 'Date', description: 'Only the date is used. Defaults to today.', placeholder: '2026-12-31', required: false }),
+    date: Property.DateTime({ displayName: 'Date', description: 'Only the date is used, in UTC. Defaults to today.', placeholder: '2026-12-31', required: false }),
   },
   async run(context) {
     const p = context.propsValue;

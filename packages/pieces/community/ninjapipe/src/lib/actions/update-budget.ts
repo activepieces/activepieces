@@ -32,10 +32,10 @@ export const updateBudget = createAction({
     currency: Property.ShortText({ displayName: 'Currency', required: false, description: 'Three-letter currency code.', placeholder: 'EUR', width: 'half' }),
     description: Property.LongText({ displayName: 'Description', required: false }),
     category: ninjapipeProps.staticDropdown({ displayName: 'Category', values: ['Marketing', 'Sales', 'Product', 'Operations'] }),
-    period: ninjapipeProps.staticDropdown({ displayName: 'Period', values: ['Monthly', 'Quarterly', 'Yearly'] }),
+    period: ninjapipeProps.staticDropdown({ displayName: 'Period', description: 'NinjaPipe derives the end date from the start date and period.', values: ['Monthly', 'Quarterly', 'Yearly'] }),
     status: ninjapipeProps.staticDropdown({ displayName: 'Status', values: ['Active', 'Inactive', 'Completed'] }),
-    startDate: Property.DateTime({ displayName: 'Start Date', description: 'Only the date is used.', placeholder: '2026-12-31', required: false, width: 'half' }),
-    endDate: Property.DateTime({ displayName: 'End Date', description: 'Only the date is used.', placeholder: '2026-12-31', required: false, width: 'half' }),
+    startDate: Property.DateTime({ displayName: 'Start Date', description: 'Only the date is used, in UTC.', placeholder: '2026-12-31', required: false, width: 'half' }),
+    endDate: Property.DateTime({ displayName: 'End Date', description: 'Only the date is used, in UTC.', placeholder: '2026-12-31', required: false, width: 'half' }),
     clearFields: ninjapipeProps.clearFields({ fields: { description: 'Description', currency: 'Currency', start_date: 'Start Date', end_date: 'End Date' } }),
   },
   async run(context) {

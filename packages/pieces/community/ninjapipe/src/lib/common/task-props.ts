@@ -12,7 +12,7 @@ function taskProps({ titleRequired }: { titleRequired: boolean }) {
     status: ninjapipeProps.staticDropdown({ displayName: 'Status', values: TASK_STATUSES, width: 'half' }),
     priority: ninjapipeProps.staticDropdown({ displayName: 'Priority', values: TASK_PRIORITIES, width: 'half' }),
     assigneeId: ninjapipeProps.member({ displayName: 'Assignee', description: 'Workspace member the task is assigned to.' }),
-    dueDate: Property.DateTime({ displayName: 'Due Date', description: 'Only the date is used.', placeholder: '2026-12-31', width: 'half', required: false }),
+    dueDate: Property.DateTime({ displayName: 'Due Date', description: 'Only the date is used, in UTC.', placeholder: '2026-12-31', width: 'half', required: false }),
     estimatedHours: Property.Number({ displayName: 'Estimated Hours', width: 'half', required: false }),
     tags: Property.Array({ displayName: 'Tags', required: false }),
     parentId: Property.ShortText({

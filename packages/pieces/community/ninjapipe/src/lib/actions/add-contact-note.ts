@@ -22,7 +22,7 @@ export const addContactNote = createAction({
     contactId: ninjapipeProps.contactRequired(),
     title: Property.ShortText({ displayName: 'Title', required: true }),
     content: Property.LongText({ displayName: 'Content', required: false }),
-    date: Property.DateTime({ displayName: 'Date', description: 'When it happened. Defaults to now.', placeholder: '2026-12-31T09:00:00', required: false }),
+    date: Property.DateTime({ displayName: 'Date', description: 'When it happened. Defaults to now.', placeholder: '2026-12-31T09:00:00Z', required: false }),
   },
   async run(context) {
     const p = context.propsValue;

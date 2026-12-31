@@ -74,7 +74,7 @@ async function loadOptions({
     return {
       disabled: false,
       options,
-      placeholder: options.length === 0 ? `No ${noun} found in this workspace.` : undefined,
+      placeholder: options.length === 0 ? (search ? `No ${noun} match your search.` : `No ${noun} found in this workspace.`) : undefined,
     };
   } catch (error) {
     return { disabled: true, options: [], placeholder: `Could not load ${noun}: ${errorText(error)}` };
@@ -232,36 +232,38 @@ function staticDropdown({
   });
 }
 
-function sortBy({ fields }: { fields: Record<string, string> }) {
+function sortBy({ fields, defaultLabel = 'Date Created' }: { fields: Record<string, string>; defaultLabel?: string }) {
   return staticDropdown({
     displayName: 'Sort By',
-    description: 'Default: Date Created.',
+    description: `Default: ${defaultLabel}.`,
     values: Object.keys(fields),
     labels: fields,
     width: 'half',
   });
 }
 
-function sortOrder() {
+function sortOrder({ defaultLabel = 'Descending' }: { defaultLabel?: string } = {}) {
   return staticDropdown({
     displayName: 'Sort Order',
-    description: 'Default: Descending.',
+    description: `Default: ${defaultLabel}.`,
     values: ['desc', 'asc'],
     labels: { desc: 'Descending', asc: 'Ascending' },
     width: 'half',
   });
 }
 
-function updateInfo() {
+function updateInfo({ hasCustomFields = false }: { hasCustomFields?: boolean } = {}) {
+  const note = 'Fields left empty keep their current value. Some can be emptied with Clear Fields, under Advanced.';
   return Property.MarkDown({
-    value: 'Fields left empty keep their current value. Some can be emptied with Clear Fields, under Advanced.',
+    value: hasCustomFields ? `${note} An empty value inside Custom Fields clears that key.` : note,
     variant: MarkdownVariant.INFO,
   });
 }
 
-function deleteWarning() {
+function deleteWarning({ alsoDeleted }: { alsoDeleted?: string } = {}) {
+  const warning = 'Deleting is permanent and cannot be undone.';
   return Property.MarkDown({
-    value: 'Deleting is permanent and cannot be undone.',
+    value: alsoDeleted ? `${warning} ${alsoDeleted}` : warning,
     variant: MarkdownVariant.WARNING,
   });
 }
@@ -276,12 +278,14 @@ function clearFields({ fields }: { fields: Record<string, string> }) {
   });
 }
 
-function customFields({ update }: { update: boolean }) {
+function customFields({ update, description }: { update: boolean; description?: string }) {
   return Property.Object({
     displayName: 'Custom Fields',
-    description: update
-      ? 'Keys you leave out keep their value. An empty value clears the key.'
-      : 'Keys and values. Find the keys in NinjaPipe settings.',
+    description:
+      description ??
+      (update
+        ? 'Keys you leave out keep their value. An empty value clears the key.'
+        : 'Keys and values. Find the keys in NinjaPipe settings.'),
     required: false,
     advanced: true,
   });
@@ -333,10 +337,10 @@ export const ninjapipeProps = {
     recordDropdown({ displayName: 'Company', description, required: false, path: '/companies', noun: 'companies', searchable: true }),
   dealRequired: () =>
     recordDropdown({ displayName: 'Deal', description: 'Select a deal, or type to search.', required: true, path: '/deals', noun: 'deals', searchable: true }),
-  productRequired: () => recordDropdown({ displayName: 'Product', required: true, path: '/products', noun: 'products' }),
-  budgetRequired: () => recordDropdown({ displayName: 'Budget', required: true, path: '/budgets', noun: 'budgets' }),
-  orderRequired: () => recordDropdown({ displayName: 'Order', required: true, path: '/orders', noun: 'orders', label: orderLabel }),
-  projectRequired: () => recordDropdown({ displayName: 'Project', required: true, path: '/projects', noun: 'projects' }),
+  productRequired: () => recordDropdown({ displayName: 'Product', description: 'Select a product, or type to search.', required: true, path: '/products', noun: 'products', searchable: true }),
+  budgetRequired: () => recordDropdown({ displayName: 'Budget', description: 'Select a budget, or type to search.', required: true, path: '/budgets', noun: 'budgets', searchable: true }),
+  orderRequired: () => recordDropdown({ displayName: 'Order', description: 'Select an order, or type to search.', required: true, path: '/orders', noun: 'orders', searchable: true, label: orderLabel }),
+  projectRequired: () => recordDropdown({ displayName: 'Project', description: 'Select a project, or type to search.', required: true, path: '/projects', noun: 'projects', searchable: true }),
   pipelineRequired: () => recordDropdown({ displayName: 'Pipeline', required: true, path: '/pipelines', noun: 'pipelines' }),
   task: taskDropdown,
   stageRequired: () => stageDropdown({ required: true, description: 'The board column the item goes in.' }),

@@ -25,7 +25,7 @@ export const updateDeal = createAction({
   ],
   props: {
     dealId: ninjapipeProps.dealRequired(),
-    updateInfo: ninjapipeProps.updateInfo(),
+    updateInfo: ninjapipeProps.updateInfo({ hasCustomFields: true }),
     name: Property.ShortText({ displayName: 'Name', placeholder: 'Enterprise plan', required: false }),
     value: Property.Number({ displayName: 'Value', required: false, width: 'half' }),
     status: ninjapipeProps.staticDropdown({ displayName: 'Status', values: ['Open', 'In Progress', 'Won', 'Lost'], width: 'half' }),

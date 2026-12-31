@@ -27,7 +27,7 @@ export const createProject = createAction({
     description: Property.LongText({ displayName: 'Description', required: false }),
     status: ninjapipeProps.staticDropdown({ displayName: 'Status', values: ['Planning', 'In Progress', 'Completed', 'On Hold', 'Cancelled'], width: 'half' }),
     priority: ninjapipeProps.staticDropdown({ displayName: 'Priority', values: ['High', 'Medium', 'Low'], width: 'half' }),
-    dueDate: Property.DateTime({ displayName: 'Due Date', description: 'Only the date is used.', placeholder: '2026-12-31', required: false }),
+    dueDate: Property.DateTime({ displayName: 'Due Date', description: 'Only the date is used, in UTC.', placeholder: '2026-12-31', required: false }),
     team: Property.Array({ displayName: 'Team Member IDs', description: 'Member IDs, like the Owner ID in the output of a Get Contact step.', required: false }),
     tags: Property.Array({ displayName: 'Tags', required: false }),
   },

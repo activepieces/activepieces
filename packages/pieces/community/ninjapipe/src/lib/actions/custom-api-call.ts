@@ -11,7 +11,7 @@ const baseAction = createCustomApiCallAction({
   }),
   props: {
     url: {
-      description: 'Full URL, or a path relative to your API Base URL.',
+      description: 'A path relative to your API Base URL, or a full URL under it.',
       placeholder: '/contacts',
     },
   },

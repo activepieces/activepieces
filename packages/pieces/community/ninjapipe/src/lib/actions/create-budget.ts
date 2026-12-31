@@ -58,8 +58,8 @@ export const createBudget = createAction({
       value: 'Fill in a Start Date or an End Date. With a Start Date, the end date follows from the period.',
       variant: MarkdownVariant.INFO,
     }),
-    startDate: Property.DateTime({ displayName: 'Start Date', description: 'Only the date is used.', placeholder: '2026-12-31', required: false, width: 'half' }),
-    endDate: Property.DateTime({ displayName: 'End Date', description: 'Only the date is used.', placeholder: '2026-12-31', required: false, width: 'half' }),
+    startDate: Property.DateTime({ displayName: 'Start Date', description: 'Only the date is used, in UTC.', placeholder: '2026-12-31', required: false, width: 'half' }),
+    endDate: Property.DateTime({ displayName: 'End Date', description: 'Only the date is used, in UTC.', placeholder: '2026-12-31', required: false, width: 'half' }),
   },
   async run(context) {
     const p = context.propsValue;

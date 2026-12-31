@@ -22,7 +22,7 @@ export const listOrders = createAction({
   ],
   props: {
     search: ninjapipeProps.search(),
-    statusFilter: ninjapipeProps.staticDropdown({ displayName: 'Status', values: ['Processing', 'Shipped', 'Delivered', 'Cancelled'], description: 'Only orders with this status.' }),
+    statusFilter: ninjapipeProps.staticDropdown({ displayName: 'Status', values: ['Pending', 'Processing', 'Shipped', 'Delivered', 'Completed', 'Cancelled'], description: 'Only orders with this status.' }),
     sortBy: ninjapipeProps.sortBy({ fields: { created_at: 'Date Created', updated_at: 'Date Updated', order_date: 'Order Date', total_amount: 'Total Amount' } }),
     sortOrder: ninjapipeProps.sortOrder(),
     returnAll: ninjapipeProps.returnAll(),

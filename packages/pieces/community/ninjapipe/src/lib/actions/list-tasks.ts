@@ -25,8 +25,8 @@ export const listTasks = createAction({
     priorityFilter: ninjapipeProps.staticDropdown({ displayName: 'Priority', values: ninjapipeTasks.TASK_PRIORITIES, width: 'half' }),
     parentId: Property.ShortText({ displayName: 'Parent Task ID', required: false, description: 'Only subtasks of this task. Use a Task ID from a List Tasks step.' }),
     rootOnly: Property.Checkbox({ displayName: 'Root Tasks Only', description: 'Leaves out subtasks. Ignored when Parent Task ID is set.', required: false, defaultValue: false }),
-    sortBy: ninjapipeProps.sortBy({ fields: { created_at: 'Date Created', updated_at: 'Date Updated', due_date: 'Due Date', title: 'Title', priority: 'Priority', order_index: 'Manual Order' } }),
-    sortOrder: ninjapipeProps.sortOrder(),
+    sortBy: ninjapipeProps.sortBy({ fields: { created_at: 'Date Created', updated_at: 'Date Updated', due_date: 'Due Date', title: 'Title', priority: 'Priority', order_index: 'Manual Order' }, defaultLabel: 'Manual Order' }),
+    sortOrder: ninjapipeProps.sortOrder({ defaultLabel: 'Ascending' }),
   },
   async run(context) {
     const p = context.propsValue;

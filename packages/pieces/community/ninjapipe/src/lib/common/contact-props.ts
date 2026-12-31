@@ -26,7 +26,10 @@ function contactProps({
         : 'Workspace member who owns the contact.',
     }),
     assignedTo: ninjapipeProps.member({ displayName: 'Assigned To', description: 'Shown as "Assign to" in NinjaPipe.' }),
-    customFields: ninjapipeProps.customFields({ update: false }),
+    customFields: ninjapipeProps.customFields({
+      update: false,
+      description: 'Find the keys in NinjaPipe settings. If an existing contact is updated, an empty value clears the key.',
+    }),
   };
 }
 

@@ -23,7 +23,7 @@ export const upsertContact = createAction({
     { key: 'crm', display: 'section', label: 'CRM Details', icon: 'sliders', props: [...ninjapipeContacts.CONTACT_CRM_FIELDS] },
   ],
   props: {
-    updateInfo: Property.MarkDown({ value: 'If the contact exists, fields left empty keep their current value.', variant: MarkdownVariant.INFO }),
+    updateInfo: Property.MarkDown({ value: 'If the contact exists, fields left empty keep their current value, but an empty value inside Custom Fields clears that key.', variant: MarkdownVariant.INFO }),
     ...ninjapipeContacts.contactProps({ emailRequired: true, emailDescription: 'An existing contact with this email is updated.' }),
   },
   async run(context) {
