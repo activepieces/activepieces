@@ -34,7 +34,7 @@ export const contactGroupUpdatedTrigger = createTrigger({
       },
     }),
     audienceId: tarventCommon.audienceId(false, 'Only fire for contacts in this audience.'),
-    groupId: tarventCommon.audienceGroupId(false, 'Only fire for contacts in this group.'),
+    groupId: tarventCommon.audienceGroupId(false, 'Only fire for contacts in this group. With Removed, a group the contact just left may not match.'),
     tagId: tarventCommon.tagId(false, 'Only fire for contacts with this tag.'),
     include: tarventCommon.include,
   },

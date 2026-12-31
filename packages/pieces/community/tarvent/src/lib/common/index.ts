@@ -350,10 +350,6 @@ export const tarventCommon = {
     description: 'Results per run, 1 to 50. Use Next Cursor to get more.',
     required: false,
     defaultValue: 50,
-    display: 'stepper',
-    min: 1,
-    max: 50,
-    step: 1,
   }),
   cursor: Property.ShortText({
     displayName: 'Cursor',
@@ -474,9 +470,10 @@ function helpText({ field }: { field: TarventDataField }): string {
       return 'US only. Format: ##### or #####-####. Up to 10 characters.';
     case 'BIRTHDAY':
     case 'DATE':
-    case 'DATE_TIME':
     case 'PHONE':
       return '';
+    case 'DATE_TIME':
+      return 'Only the date is saved, without the time.';
     default:
       return `${field.defaultValue ? `Default value: ${field.defaultValue}. ` : ''}Up to 255 characters.`;
   }

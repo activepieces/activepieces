@@ -12,7 +12,7 @@ export const setJourneyStatusAi = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Starts (START) or stops (STOP) a whole Tarvent automation journey by journey ID; starting can begin sending its emails to every contact it targets, so only start when the user asked for it. To move one contact use Enter or Exit Contact From Journey. Not idempotent: Tarvent may reject starting a running journey.',
+      'Starts (START) or stops (STOP) a whole Tarvent automation journey by journey ID; starting can begin sending its emails to every contact it targets, so only start when the user asked for it. Stopping blocks new contacts and lets the ones already in the journey carry on. To move one contact use Enter or Exit Contact From Journey. Not idempotent: Tarvent may reject starting a running journey.',
     idempotent: false,
   },
   outputSchema: tarventOutputSchemas.journeyStatus,

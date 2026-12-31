@@ -22,6 +22,7 @@ import { removeSuppressionFilter } from '../src/lib/actions/remove-suppression-f
 import { sendCampaign } from '../src/lib/actions/send-campaign';
 import { updateContact } from '../src/lib/actions/update-contact';
 import { updateContactTags } from '../src/lib/actions/update-contact-tag';
+import { updateJourneyStatus } from '../src/lib/actions/update-journey-status';
 import { tarvent } from '../src';
 
 const UNAUTHORIZED = { errors: [{ message: 'The current user is not authorized to access this resource.', extensions: { code: '1020' } }], data: { audiences: null } };
@@ -102,8 +103,24 @@ describe('actions', () => {
     sendRequest.mockResolvedValueOnce(ok({ data: { journeys: { nodes: [{ id: 'j1' }, { id: 'j2' }], pageInfo: { hasNextPage: true, endCursor: 'cur2' } } } }));
     const result = await runAction({ action: getJourney, propsValue: { name: 'Welcome', status: 'RUNNING' } });
     expect(call().body.variables.first).toBe(50);
-    expect(call().body.variables.where).toEqual({ and: [{ name: { contains: 'Welcome' } }, { status: { in: ['RUNNING'] } }] });
+    expect(call().body.variables.where).toEqual({ and: [{ name: { contains: 'Welcome' } }, { status: { in: ['STARTED'] } }] });
     expect(result).toMatchObject({ count: 2, hasMore: true, nextCursor: 'cur2' });
+  });
+
+  it('Find Journey sends the Not running filter as every status but STARTED', async () => {
+    sendRequest.mockResolvedValueOnce(ok({ data: { journeys: { nodes: [], pageInfo: { hasNextPage: false } } } }));
+    await runAction({ action: getJourney, propsValue: { status: 'NOT_RUNNING' } });
+    expect(call().body.variables.where).toEqual({ and: [{ status: { nin: ['STARTED'] } }] });
+  });
+
+  it('Start or Stop Journey sends hardStop only when it stops', async () => {
+    sendRequest.mockResolvedValueOnce(ok({ data: { stopJourney: true } })).mockResolvedValueOnce(ok({ data: { startJourney: true } }));
+    await runAction({ action: updateJourneyStatus, propsValue: { journeyId: 'j1', action: 'Stop' } });
+    await runAction({ action: updateJourneyStatus, propsValue: { journeyId: 'j1', action: 'Start' } });
+    expect(call(0).body.query).toBe('mutation StopJourney($id: String!, $hardStop: Boolean!) { stopJourney(id: $id, hardStop: $hardStop) }');
+    expect(call(0).body.variables).toEqual({ id: 'j1', hardStop: false });
+    expect(call(1).body.query).toBe('mutation StartJourney($id: String!) { startJourney(id: $id) }');
+    expect(call(1).body.variables).toEqual({ id: 'j1' });
   });
 
   it('Find Contact needs exactly one of email or ID and reports not found', async () => {
@@ -163,6 +180,18 @@ describe('actions', () => {
     const result = await runAction({ action: updateContactTags, propsValue: { audienceId: 'a1', contactId: 'c1', action: 'remove', tagIds: ['VIP'] } });
     expect(call().body.variables.input).toEqual({ id: 'c1', audienceId: 'a1', operator: 'REMOVE', tags: ['VIP'] });
     expect(result).toEqual({ success: true, contactId: 'c1', action: 'REMOVE', tags: ['VIP'] });
+  });
+
+  it.each([
+    ['Remove', 'REMOVE'],
+    ['Removed', 'REMOVE'],
+    [' removed ', 'REMOVE'],
+    ['Add', 'ADD'],
+    ['Added', 'ADD'],
+  ])('Add/Remove Contact Tag sends %s as %s', async (action, operator) => {
+    sendRequest.mockResolvedValueOnce(ok({ data: { updateContactTags: true } }));
+    await runAction({ action: updateContactTags, propsValue: { audienceId: 'a1', contactId: 'c1', action, tagIds: ['VIP'] } });
+    expect(call().body.variables.input).toMatchObject({ operator });
   });
 
   it('Add Contact To Suppression List splits the email at the last @', async () => {

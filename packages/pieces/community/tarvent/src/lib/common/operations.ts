@@ -84,9 +84,9 @@ async function setJourneyStatus({ auth, journeyId, start }: { auth: TarventCrede
     auth,
     operation: start ? 'StartJourney' : 'StopJourney',
     field: start ? 'startJourney' : 'stopJourney',
-    argDefs: '$id: String!',
-    args: 'id: $id',
-    variables: { id },
+    argDefs: start ? '$id: String!' : '$id: String!, $hardStop: Boolean!',
+    args: start ? 'id: $id' : 'id: $id, hardStop: $hardStop',
+    variables: start ? { id } : { id, hardStop: false },
   });
   return { success: true, journeyId: id, action: start ? 'START' : 'STOP' };
 }

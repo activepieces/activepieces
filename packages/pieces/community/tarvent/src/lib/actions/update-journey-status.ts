@@ -13,7 +13,7 @@ export const updateJourneyStatus = createAction({
   audience: 'human',
   aiMetadata: {
     description:
-      'Starts or stops a whole Tarvent automation journey by journey ID (not one contact; use Add/Remove A Contact From A Journey for that). Starting a journey can begin sending its emails to every contact it targets. Returns the journey ID and action. Not marked idempotent: Tarvent may reject starting a journey that is already running.',
+      'Starts or stops a whole Tarvent automation journey by journey ID (not one contact; use Add/Remove A Contact From A Journey for that). Starting a journey can begin sending its emails to every contact it targets. Stopping blocks new contacts and lets the ones already in the journey carry on. Returns the journey ID and action. Not marked idempotent: Tarvent may reject starting a journey that is already running.',
     idempotent: false,
   },
   outputSchema: tarventOutputSchemas.journeyStatus,
@@ -24,7 +24,7 @@ export const updateJourneyStatus = createAction({
     journeyId: tarventCommon.journeyId(true, 'Journey to start or stop.'),
     action: Property.StaticDropdown({
       displayName: 'Action',
-      description: 'Start or stop the journey.',
+      description: 'Stop blocks new contacts. Contacts already in the journey carry on.',
       required: true,
       display: 'cards',
       options: {

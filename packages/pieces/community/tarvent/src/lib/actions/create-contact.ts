@@ -9,11 +9,11 @@ export const createContact = createAction({
   name: 'tarvent_create_contact',
   classification: 'WRITE',
   displayName: 'Create or Update Contact',
-  description: 'Creates a contact in an audience, or updates it if the email already exists.',
+  description: 'Creates a contact in an audience, or updates it if it already exists.',
   audience: 'human',
   aiMetadata: {
     description:
-      'Upserts a contact into a Tarvent audience by email: creates it, or (when Update existing contact is "Update") updates the existing contact with that email; with "Return duplicate error" an existing email fails the step. Group and tag assignments either replace or add to the current ones. Use this to add a subscriber or to set profile fields by email; to change a known contact by ID (for example its email address) use Update Contact. Empty text fields are not sent, so they never blank existing values. Returns the full contact record including its ID. Not idempotent: in add-only mode repeated calls keep adding groups and tags.',
+      'Upserts a contact into a Tarvent audience: creates it, or (when If Contact Exists is "Update") updates the existing one; with "Fail the Step" an existing contact fails the step. Tarvent finds the existing contact by the audience\'s own identifier, which is the email unless the audience uses a custom one. Group and tag assignments either replace or add to the current ones. Use this to add a subscriber or to set profile fields by email; to change a known contact by ID (for example its email address) use Update Contact. Empty text fields are not sent, so they never blank existing values. Returns the full contact record including its ID. Not idempotent: in add-only mode repeated calls keep adding groups and tags.',
     idempotent: false,
   },
   outputSchema: tarventOutputSchemas.contact,
@@ -21,12 +21,12 @@ export const createContact = createAction({
     audienceId: tarventCommon.audienceId(true, 'Audience to add the contact to.'),
     email: Property.ShortText({
       displayName: 'Email',
-      description: 'If the audience matches by a custom field, the first match is updated.',
+      description: 'Existing contacts are matched by email, unless the audience uses its own identifier.',
       required: true,
     }),
     updateAction: Property.StaticDropdown({
       displayName: 'If Contact Exists',
-      description: 'What to do when the email is already in the audience.',
+      description: 'What to do when the contact is already in the audience.',
       required: true,
       defaultValue: 'Update',
       display: 'cards',
@@ -38,7 +38,7 @@ export const createContact = createAction({
       },
     }),
     fields_note: Property.MarkDown({
-      value: 'When the contact exists, empty fields keep their current value.',
+      value: 'When the contact exists, empty fields keep their current value. An empty Groups or Tags list set to Replace can remove the current ones.',
       variant: MarkdownVariant.INFO,
     }),
     audienceDataFields: tarventCommon.audienceDataFields,

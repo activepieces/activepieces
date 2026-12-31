@@ -36,7 +36,7 @@ export const contactTagUpdatedTrigger = createTrigger({
     }),
     audienceId: tarventCommon.audienceId(false, 'Only fire for contacts in this audience.'),
     groupId: tarventCommon.audienceGroupId(false, 'Only fire for contacts in this group.'),
-    tagId: tarventCommon.tagId(false, 'Only fire for contacts with this tag.'),
+    tagId: tarventCommon.tagId(false, 'Only fire for contacts with this tag. With Removed, a tag that was just removed may not match.'),
     include: tarventCommon.include,
   },
   ...tarventWebhook.handlers({ type: 'contactTagUpdated', storeKey: 'tarvent_contact_tag_updated' }),

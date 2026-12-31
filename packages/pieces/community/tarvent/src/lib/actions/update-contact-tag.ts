@@ -40,6 +40,6 @@ export const updateContactTags = createAction({
     tagIds: tarventCommon.tagIds(true, 'Tags to add or remove.'),
   },
   async run(context) {
-    return tarventOperations.setContactTags({ auth: context.auth.props, audienceId: context.propsValue.audienceId, contactId: context.propsValue.contactId, tags: context.propsValue.tagIds, remove: String(context.propsValue.action).toLowerCase() === 'remove' });
+    return tarventOperations.setContactTags({ auth: context.auth.props, audienceId: context.propsValue.audienceId, contactId: context.propsValue.contactId, tags: context.propsValue.tagIds, remove: ['remove', 'removed'].includes(String(context.propsValue.action).trim().toLowerCase()) });
   },
 });
