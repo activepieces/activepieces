@@ -17,16 +17,27 @@ export const findCompany = createAction({
       'Searches Folk companies whose name contains the query and returns one page of up to 100 matches, with Next Cursor for the following page. Read-only and idempotent.',
     idempotent: true,
   },
+  propertyGroups: [
+    {
+      key: 'search',
+      label: 'Search',
+      icon: 'filter',
+      display: 'section',
+      props: ['query'],
+    },
+  ],
   props: {
     query: Property.ShortText({
       displayName: 'Search Query',
       description: 'Text the company name contains.',
       required: true,
+      placeholder: 'e.g. Acme',
     }),
     cursor: Property.ShortText({
       displayName: 'Cursor',
       description: 'Next Cursor from the previous result. Empty for the first page.',
       required: false,
+      advanced: true,
     }),
   },
   async run(context) {

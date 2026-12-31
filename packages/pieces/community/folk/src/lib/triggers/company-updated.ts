@@ -1,4 +1,4 @@
-import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
+import { createTrigger, MarkdownVariant, Property, TriggerStrategy } from '@activepieces/pieces-framework';
 import { folkAuth } from '../common/auth';
 import { folkProps } from '../common/props';
 import { folkWebhook } from '../common/webhook';
@@ -14,7 +14,11 @@ export const companyUpdated = createTrigger({
     description: 'Fires when an existing company is modified in the connected Folk workspace, optionally scoped to a single group. The event payload carries the company ID and a list of field-level changes (including custom field values) describing what was set, added, or removed. Deliveries are signature-checked and retried deliveries are de-duplicated.',
   },
   props: {
-    groupId: folkProps.group_id(false, 'Group ID'),
+    eventInfo: Property.MarkDown({
+      value: 'This event has the company ID and what changed. Add a **Get Company** step after it to get the full record.',
+      variant: MarkdownVariant.INFO,
+    }),
+    groupId: folkProps.group_id({ description: 'Only watch companies in this group. Empty: all companies.' }),
   },
   sampleData: {
     id: 'evt_6004f2ef-dcc3-4c56-a704-9326730ad100',

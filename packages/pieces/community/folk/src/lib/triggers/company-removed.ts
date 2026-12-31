@@ -9,12 +9,12 @@ export const companyRemoved = createTrigger({
   name: 'company_removed',
   classification: 'READ',
   displayName: 'Company Removed',
-  description: 'Fires when a company is removed from your Folk workspace.',
+  description: 'Fires when a company is deleted from your Folk workspace, not when it only leaves a group.',
   aiMetadata: {
     description: 'Fires when a company is deleted from the connected Folk workspace, optionally scoped to a single group. The event payload carries the deleted company ID along with a snapshot of its name and emails. Deliveries are signature-checked and retried deliveries are de-duplicated.',
   },
   props: {
-    groupId: folkProps.group_id(false, 'Group ID'),
+    groupId: folkProps.group_id({ description: 'Only watch companies in this group. Empty: all companies.' }),
   },
   sampleData: {
     id: 'evt_6004f2ef-dcc3-4c56-a704-9326730ad100',

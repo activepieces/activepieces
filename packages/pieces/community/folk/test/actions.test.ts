@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { httpError, runAction, serverContext } from './helpers';
+import { httpError, runAction, serverContext, TEST_AUTH } from './helpers';
 
 const sendRequest = vi.fn();
 
@@ -16,7 +16,10 @@ import { deletePerson } from '../src/lib/actions/ai/delete-person';
 import { updateTask } from '../src/lib/actions/ai/update-task';
 import { createNote } from '../src/lib/actions/ai/create-note';
 import { listTasks } from '../src/lib/actions/ai/list-tasks';
+import { createCompany } from '../src/lib/actions/create-company';
 import { updateCompany } from '../src/lib/actions/update-company';
+import { updatePerson } from '../src/lib/actions/update-person';
+import { folkProps } from '../src/lib/common/props';
 import { findPerson } from '../src/lib/actions/find-person';
 import { findCompany } from '../src/lib/actions/find-company';
 import { folkAuth } from '../src/lib/common/auth';
@@ -137,6 +140,68 @@ describe('legacy Update Company', () => {
     });
     expect(call().body).toEqual({ industry: 'SaaS' });
     expect(result).toEqual({ company: { id: 'com_1' }, success: true });
+  });
+});
+
+describe('a whole list mapped into one item', () => {
+  it('sends each value on its own, next to typed values', async () => {
+    sendRequest.mockResolvedValueOnce(ok({ data: { id: PER } }));
+    await runAction({
+      action: updatePerson,
+      propsValue: {
+        personId: PER,
+        emails: [{ value: 'first@example.com' }, { value: '["a@example.com"," b@example.com "]' }],
+        phones: [{ value: '[15550101234,"+1 555 010 1235"]' }],
+        companyNames: [{ value: '["Acme","Globex"]' }],
+      },
+    });
+    expect(call().body).toEqual({
+      emails: ['first@example.com', 'a@example.com', 'b@example.com'],
+      phones: ['15550101234', '+1 555 010 1235'],
+      companies: [{ name: 'Acme' }, { name: 'Globex' }],
+    });
+  });
+
+  it('keeps text that only looks like a list, and lists of objects, as they were', async () => {
+    sendRequest.mockResolvedValueOnce(ok({ data: { id: 'com_1' } }));
+    await runAction({
+      action: createCompany,
+      propsValue: { name: 'Acme', addresses: [{ value: '[HQ] 10 Main St, Paris' }, { value: '[{"city":"Paris"}]' }] },
+    });
+    expect(call().body).toEqual({ name: 'Acme', addresses: ['[HQ] 10 Main St, Paris', '[{"city":"Paris"}]'] });
+  });
+
+  it('treats an empty mapped list as an empty field', async () => {
+    sendRequest.mockResolvedValueOnce(ok({ data: { id: 'com_1' } }));
+    await runAction({ action: updateCompany, propsValue: { companyId: 'com_1', industry: 'SaaS', emails: [{ value: '[]' }] } });
+    expect(call().body).toEqual({ industry: 'SaaS' });
+  });
+});
+
+describe('dropdown load errors', () => {
+  async function companiesPlaceholder(error: unknown): Promise<unknown> {
+    sendRequest.mockRejectedValueOnce(error);
+    const state = await loadCompanies();
+    return typeof state === 'object' && state !== null ? Reflect.get(state, 'placeholder') : undefined;
+  }
+
+  function loadCompanies(): Promise<unknown> {
+    return Reflect.apply(folkProps.company_id().options, undefined, [{ auth: TEST_AUTH }, { searchValue: '' }]);
+  }
+
+  it('names the API key only on 401 and 403', async () => {
+    for (const status of [401, 403]) {
+      expect(await companiesPlaceholder(httpError({ status, body: {} }))).toMatch(/Check the API key/);
+    }
+    const down = await companiesPlaceholder(httpError({ status: 500, body: { error: { message: 'Folk is down.' } } }));
+    expect(down).toBe('Could not load companies. Folk API request failed (HTTP 500). Folk is down.');
+    expect(await companiesPlaceholder(new Error('socket hang up'))).toBe('Could not load companies. Try again in a moment.');
+  });
+
+  it('says to wait on 429', async () => {
+    const limited = httpError({ status: 429, body: { error: { details: { retryAfter: new Date(Date.now()).toISOString() } } } });
+    sendRequest.mockRejectedValueOnce(limited).mockRejectedValueOnce(limited);
+    expect(await companiesPlaceholder(limited)).toMatch(/wait a moment/);
   });
 });
 

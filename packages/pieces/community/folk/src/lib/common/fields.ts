@@ -6,17 +6,15 @@ function arrayPropValues({ value }: { value: unknown }): string[] | undefined {
     return undefined;
   }
   return value
-    .map((entry) => {
-      if (typeof entry === 'string') {
-        return entry.trim();
-      }
-      if (typeof entry === 'object' && entry !== null) {
-        const inner: unknown = Reflect.get(entry, 'value');
-        return typeof inner === 'string' ? inner.trim() : typeof inner === 'number' ? String(inner) : '';
-      }
-      return typeof entry === 'number' ? String(entry) : '';
-    })
+    .flatMap((entry) => mappedValues({ value: typeof entry === 'object' && entry !== null ? Reflect.get(entry, 'value') : entry }))
+    .map((entry) => (typeof entry === 'string' ? entry.trim() : typeof entry === 'number' ? String(entry) : ''))
     .filter((entry) => entry.length > 0);
+}
+
+function mappedValues({ value }: { value: unknown }): unknown[] {
+  const parsed = typeof value === 'string' ? parseJsonOrList({ value }) : value;
+  const isPlainList = Array.isArray(parsed) && parsed.every((entry) => typeof entry === 'string' || typeof entry === 'number');
+  return isPlainList ? parsed : [value];
 }
 
 function nonEmptyArrayPropValues({ value }: { value: unknown }): string[] | undefined {
