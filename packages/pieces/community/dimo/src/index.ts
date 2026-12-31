@@ -25,9 +25,9 @@ export const dimo = createPiece({
 	description:
 		'DIMO is an open protocol using blockchain to establish universal digital vehicle identity, permissions, data transmission, vehicle control, and payments. Developers use DIMO to build apps based on connected vehicles around the world while the vehicle owners benefit from monetizing their vehicle data.',
 	auth: dimoAuth,
-	minimumSupportedRelease: '0.36.1',
+	minimumSupportedRelease: '0.88.2',
 	logoUrl: 'https://cdn.activepieces.com/pieces/dimo.png',
-	authors: ['yusuf-cirak', 'kishanprmr'],
+	authors: ['yusuf-cirak', 'kishanprmr', 'Talaljaber'],
 	actions: [
 		...attestationApiActions,
 		...deviceDefinitionApiActions,
