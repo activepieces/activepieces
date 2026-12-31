@@ -16,6 +16,7 @@ type AutomationsSelectionBarProps = {
   isExporting: boolean;
   hasMovableItems: boolean;
   hasExportableItems: boolean;
+  canEdit?: boolean;
   onMoveClick: () => void;
   onDeleteClick: () => void;
   onExportClick: () => void;
@@ -29,6 +30,7 @@ export const AutomationsSelectionBar = ({
   isExporting,
   hasMovableItems,
   hasExportableItems,
+  canEdit = true,
   onMoveClick,
   onDeleteClick,
   onExportClick,
@@ -58,7 +60,7 @@ export const AutomationsSelectionBar = ({
             </Button>
             <div className="border-l h-6 mx-2" />
             <div className="flex items-center gap-1.5">
-              {!embedState.hideFolders && (
+              {canEdit && !embedState.hideFolders && (
                 <Button
                   variant="ghost"
                   size="sm"
@@ -84,34 +86,36 @@ export const AutomationsSelectionBar = ({
                   {isExporting ? t('Exporting') : t('Export')}
                 </Button>
               )}
-              <ConfirmationDeleteDialog
-                title={t('Delete Selected Items')}
-                message={t(
-                  'This will permanently delete {count} selected items. This action cannot be undone.',
-                  { count: selectedCount },
-                )}
-                mutationFn={async () => onDeleteClick()}
-                onError={(error) =>
-                  toast.error(
-                    api.extractServerErrorMessage(
-                      error,
-                      t('Failed to delete items'),
-                    ),
-                  )
-                }
-                entityName={t('items')}
-                buttonText={t('Delete')}
-              >
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-danger-11 hover:text-danger-11"
-                  disabled={isDeleting}
+              {canEdit && (
+                <ConfirmationDeleteDialog
+                  title={t('Delete Selected Items')}
+                  message={t(
+                    'This will permanently delete {count} selected items. This action cannot be undone.',
+                    { count: selectedCount },
+                  )}
+                  mutationFn={async () => onDeleteClick()}
+                  onError={(error) =>
+                    toast.error(
+                      api.extractServerErrorMessage(
+                        error,
+                        t('Failed to delete items'),
+                      ),
+                    )
+                  }
+                  entityName={t('items')}
+                  buttonText={t('Delete')}
                 >
-                  <Trash2 className="h-4 w-4 mr-1" />
-                  {t('Delete')}
-                </Button>
-              </ConfirmationDeleteDialog>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-danger-11 hover:text-danger-11"
+                    disabled={isDeleting}
+                  >
+                    <Trash2 className="h-4 w-4 mr-1" />
+                    {t('Delete')}
+                  </Button>
+                </ConfirmationDeleteDialog>
+              )}
             </div>
           </div>
         </motion.div>

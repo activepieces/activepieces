@@ -1,6 +1,7 @@
 import { googleDriveAuth, createGoogleClient } from '../auth';
 import { Property, createAction } from '@activepieces/pieces-framework';
 import { drive as googleDrive } from '@googleapis/drive';
+import { driveFileFields } from '../common/file-fields';
 import { driveGetFileOutputSchema } from '../output-schemas';
 
 export const driveGetFile = createAction({
@@ -30,6 +31,7 @@ export const driveGetFile = createAction({
     const response = await drive.files.get({
       fileId: context.propsValue.file_id,
       supportsAllDrives: true,
+      fields: driveFileFields({ schema: driveGetFileOutputSchema }),
     });
 
     if (response.data) {

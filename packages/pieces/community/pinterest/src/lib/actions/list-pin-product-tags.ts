@@ -14,7 +14,7 @@ export const listPinProductTags = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Lists the product tags attached to one Pin, returning each tagged product with its id and position on the image. Use it to check what a shoppable Pin currently links to before editing it. Requires a numeric pin id from List Pins, and returns an empty list for Pins with no tags rather than failing. Read-only and idempotent.',
+      'Lists the product tags attached to one Pin, returning the Pin id of each tagged product. Use it to check what a shoppable Pin currently links to before editing it. Requires a numeric pin id from List Pins, and returns an empty list for Pins with no tags rather than failing. Read-only and idempotent.',
     idempotent: true,
   },
   props: {

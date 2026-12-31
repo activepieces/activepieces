@@ -1,3 +1,7 @@
+import { isNil } from '@activepieces/core-utils';
+
+import { StepNodeBadgeStatus } from '@/lib/statuses';
+
 function formatErrorMessage(errorMessage: string): string {
   const errorMessages = errorMessage.split('Error:');
   if (errorMessages.length < 2) {
@@ -19,6 +23,43 @@ function formatErrorMessage(errorMessage: string): string {
   }, '');
 }
 
+function getStepTestStatus({
+  isValid,
+  isBeingTested,
+  lastTestDate,
+  lastUpdatedDate,
+  lastTestFailed,
+}: GetStepTestStatusParams): StepTestStatus {
+  if (!isValid) return StepNodeBadgeStatus.INVALID;
+  if (isBeingTested) return StepNodeBadgeStatus.TESTING;
+  if (isNil(lastTestDate)) return StepNodeBadgeStatus.UNTESTED;
+  if (lastUpdatedDate > lastTestDate) return StepNodeBadgeStatus.NEEDS_TEST;
+  if (lastTestFailed) return StepNodeBadgeStatus.FAILED;
+  return StepNodeBadgeStatus.TESTED;
+}
+
+function isStepTestDue(status: StepTestStatus): boolean {
+  return (
+    status !== StepNodeBadgeStatus.TESTED &&
+    status !== StepNodeBadgeStatus.TESTING
+  );
+}
+
 export const testStepUtils = {
   formatErrorMessage,
+  getStepTestStatus,
+  isStepTestDue,
 };
+
+type GetStepTestStatusParams = {
+  isValid: boolean;
+  isBeingTested: boolean;
+  lastTestDate: string | undefined;
+  lastUpdatedDate: string;
+  lastTestFailed: boolean;
+};
+
+export type StepTestStatus = Exclude<
+  StepNodeBadgeStatus,
+  StepNodeBadgeStatus.SKIPPED
+>;

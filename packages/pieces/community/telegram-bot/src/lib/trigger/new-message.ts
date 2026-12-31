@@ -2,26 +2,14 @@ import {
   createTrigger,
   MarkdownVariant,
   Property,
+  Store,
   TriggerStrategy,
 } from '@activepieces/pieces-framework';
 import { telegramCommons } from '../common';
 import { telegramBotAuth } from '../..';
-import { httpClient, HttpMethod, HttpRequest } from '@activepieces/pieces-common';
+import { httpClient, HttpMethod } from '@activepieces/pieces-common';
 import { randomBytes, timingSafeEqual } from 'crypto';
-
-type TelegramUpdate = Record<string, unknown> & { update_id?: number };
-
-type GetUpdatesResponse = {
-  ok: boolean;
-  result: TelegramUpdate[];
-};
-
-type GetWebhookInfoResponse = {
-  ok: boolean;
-  result: {
-    url: string;
-  };
-};
+import { SAMPLE_UPDATE, sampleUpdatesFor, TelegramUpdate } from './sample-updates';
 
 const UPDATE_TYPE_OPTIONS = [
   { label: 'Message', value: 'message' },
@@ -41,38 +29,17 @@ const UPDATE_TYPE_OPTIONS = [
 const updateTypesDescription =
   'Empty receives every update except Chat Member and reactions.';
 
-const triggerNotesDescription = `**One webhook per bot.** Publishing another flow with this bot token stops this one. Use one flow per bot and branch on the update type.
+const triggerNotesDescription = `**One webhook per bot.** Publishing another flow with this bot token stops this one. Turning this flow off after that leaves the newer one running. Use one flow per bot and branch on the update type.
 
-After publishing, Retest shows sample data. Test before publishing to load a real update.`;
+After publishing, Retest shows an example of each chosen type. Test before publishing to load real updates.`;
 
 const WEBHOOK_SECRET_STORE_KEY = 'telegram_webhook_secret_token';
 
+const WEBHOOK_BOT_ID_STORE_KEY = 'telegram_webhook_bot_id';
+
 const TELEGRAM_SECRET_HEADER = 'x-telegram-bot-api-secret-token';
 
-const SAMPLE_UPDATE: TelegramUpdate = {
-  update_id: 351114420,
-  message: {
-    chat: {
-      id: 123456789,
-      type: 'private',
-      username: 'johndoe',
-      last_name: 'Doe',
-      first_name: 'John',
-    },
-    date: 1686050152,
-    from: {
-      id: 123456789,
-      is_bot: false,
-      username: 'johndoe',
-      last_name: 'Doe',
-      first_name: 'John',
-      language_code: 'en',
-    },
-    parse_mode: 'MarkdownV2',
-    text: 'Hello world',
-    message_id: 21,
-  },
-};
+const MAX_TEST_UPDATES = 5;
 
 export const telegramNewMessage = createTrigger({
   auth: telegramBotAuth,
@@ -97,18 +64,40 @@ export const telegramNewMessage = createTrigger({
   type: TriggerStrategy.WEBHOOK,
   sampleData: SAMPLE_UPDATE,
   async onEnable(context) {
-    const allowedUpdates = (context.propsValue.update_types ?? []) as string[];
-    const secretToken = randomBytes(32).toString('hex');
+    const allowedUpdates = context.propsValue.update_types ?? [];
+    const botToken = context.auth.secret_text;
+    const botId = botIdOf(botToken);
+    const keptSecret =
+      context.isRepublish === true
+        ? await getSecretOfBot({ store: context.store, botId })
+        : null;
+    if (keptSecret === null) {
+      await context.store.delete(WEBHOOK_BOT_ID_STORE_KEY);
+    }
+    const secretToken = keptSecret ?? randomBytes(32).toString('hex');
     await context.store.put(WEBHOOK_SECRET_STORE_KEY, secretToken);
-    await telegramCommons.subscribeWebhook(context.auth.secret_text, context.webhookUrl, {
+    await telegramCommons.subscribeWebhook(botToken, context.webhookUrl, {
       allowed_updates: allowedUpdates,
-      drop_pending_updates: true,
+      drop_pending_updates: keptSecret === null,
       secret_token: secretToken,
     });
+    if (botId !== undefined) {
+      await context.store.put(WEBHOOK_BOT_ID_STORE_KEY, botId);
+    }
   },
   async onDisable(context) {
-    await telegramCommons.unsubscribeWebhook(context.auth.secret_text);
-    await context.store.delete(WEBHOOK_SECRET_STORE_KEY);
+    const botToken = context.auth.secret_text;
+    try {
+      const registeredUrl = await telegramCommons.getWebhookUrl({ botToken });
+      if (registeredUrl && pathOf(registeredUrl) === pathOf(context.webhookUrl)) {
+        await telegramCommons.unsubscribeWebhook(botToken);
+      }
+    } finally {
+      if (context.isRepublish !== true) {
+        await context.store.delete(WEBHOOK_SECRET_STORE_KEY);
+        await context.store.delete(WEBHOOK_BOT_ID_STORE_KEY);
+      }
+    }
   },
   async run(context) {
     const expectedSecret = await context.store.get<string>(WEBHOOK_SECRET_STORE_KEY);
@@ -124,23 +113,59 @@ export const telegramNewMessage = createTrigger({
     return [context.payload.body];
   },
   async test(context) {
-    const webhookInfo = await getWebhookInfo(context.auth.secret_text);
-    if (webhookInfo.result.url) {
-      return [SAMPLE_UPDATE];
+    const botToken = context.auth.secret_text;
+    const updateTypes = context.propsValue.update_types ?? [];
+    if (await telegramCommons.getWebhookUrl({ botToken })) {
+      return sampleUpdatesFor(updateTypes);
     }
-    const messages = await getLastFiveMessages(context.auth.secret_text);
-    return messages.result;
+    return await getLatestUpdates({ botToken, updateTypes });
   },
 });
 
-const getLastFiveMessages = async (botToken: string) => {
-  const request: HttpRequest = {
-    method: HttpMethod.GET,
-    url: `https://api.telegram.org/bot${botToken}/getUpdates?offset=-5`,
-  };
-  const response = await httpClient.sendRequest<GetUpdatesResponse>(request);
-  return response.body;
-};
+function pathOf(url: string): string {
+  return URL.canParse(url) ? new URL(url).pathname : url;
+}
+
+function botIdOf(botToken: string): string | undefined {
+  return /^(\d+):/.exec(botToken.trim())?.[1];
+}
+
+async function getSecretOfBot({
+  store,
+  botId,
+}: {
+  store: Store;
+  botId: string | undefined;
+}): Promise<string | null> {
+  if (botId === undefined) {
+    return null;
+  }
+  const storedBotId = await store.get<string>(WEBHOOK_BOT_ID_STORE_KEY);
+  return storedBotId === botId ? await store.get<string>(WEBHOOK_SECRET_STORE_KEY) : null;
+}
+
+async function getLatestUpdates({
+  botToken,
+  updateTypes,
+}: {
+  botToken: string;
+  updateTypes: string[];
+}): Promise<TelegramUpdate[]> {
+  const response = await httpClient.sendRequest<GetUpdatesResponse>({
+    method: HttpMethod.POST,
+    url: telegramCommons.buildMethodUrl({ botToken, methodName: 'getUpdates' }),
+    body: {
+      offset: -100,
+      limit: 100,
+      allowed_updates: updateTypes,
+    },
+  });
+  return response.body.result
+    .filter(
+      (update) => updateTypes.length === 0 || updateTypes.some((type) => type in update)
+    )
+    .slice(-MAX_TEST_UPDATES);
+}
 
 function secretTokenMatches({
   expected,
@@ -160,11 +185,7 @@ function secretTokenMatches({
   );
 }
 
-const getWebhookInfo = async (botToken: string) => {
-  const request: HttpRequest = {
-    method: HttpMethod.GET,
-    url: `https://api.telegram.org/bot${botToken}/getWebhookInfo`,
-  };
-  const response = await httpClient.sendRequest<GetWebhookInfoResponse>(request);
-  return response.body;
+type GetUpdatesResponse = {
+  ok: boolean;
+  result: TelegramUpdate[];
 };

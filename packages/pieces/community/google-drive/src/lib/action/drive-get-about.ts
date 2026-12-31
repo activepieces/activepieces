@@ -25,7 +25,7 @@ export const driveGetAbout = createAction({
     try {
       // about.get requires a fields parameter or the API returns 400.
       const response = await drive.about.get({
-        fields: 'user,storageQuota,maxImportSizes,exportFormats',
+        fields: 'user,storageQuota,maxUploadSize,maxImportSizes,exportFormats',
       });
 
       return response.data;

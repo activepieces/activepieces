@@ -14,14 +14,14 @@ export const clickupGetBulkTasksTimeInStatusAi = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Retrieve the status dwell times for several ClickUp tasks in one call, given a list of task IDs. Pick this for multiple tasks; for a single task use Get Task Time In Status. Provide up to about 100 task IDs per call. Read-only and idempotent.',
+      'Retrieve the status dwell times for one or more ClickUp tasks in one call, given a list of task IDs. Provide up to about 100 task IDs per call. Read-only and idempotent.',
     idempotent: true,
   },
   displayName: 'Get Bulk Tasks Time In Status',
   props: {
     task_ids: Property.Array({
       displayName: 'Task IDs',
-      description: 'The task IDs to read status dwell times for (up to ~100).',
+      description: 'The task IDs to read status dwell times for (up to ~100). Custom task IDs such as DEV-42 are not accepted.',
       required: true,
     }),
   },

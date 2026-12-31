@@ -57,7 +57,8 @@ function toRequiredActionGroup({
 }): RequiredActionGroup {
   const actions = actionNames.map((actionName) => ({
     name: actionName,
-    displayName: piece?.actions[actionName]?.displayName ?? actionName,
+    displayName:
+      piece?.actions[actionName]?.displayName ?? humanizeName(actionName),
     notInLatestPieceVersion: !isPieceLoading && !piece?.actions[actionName],
   }));
   return {
@@ -66,6 +67,11 @@ function toRequiredActionGroup({
     logoUrl: piece?.logoUrl,
     actions,
   };
+}
+
+function humanizeName(name: string): string {
+  const words = name.replace(/[_-]+/g, ' ').trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 export type RequiredActionGroup = {

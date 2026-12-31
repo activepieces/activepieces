@@ -42,7 +42,7 @@ export const bigQueryAuth = [
 7. Click **Add Key** → **Create new key** → select **JSON** → click **Create**.
 8. A \`.json\` file will download — open it in a text editor and paste the entire contents into the field below.`,
       }),
-      serviceAccountJson: Property.ShortText({
+      serviceAccountJson: PieceAuth.SecretText({
         displayName: 'Service Account JSON',
         description:
           'Paste the full contents of the downloaded .json key file here',

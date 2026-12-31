@@ -19,7 +19,7 @@ export const googleDriveTrashFile = createAction({
       required: true,
       placeholder: '1dpv4-sKJfKRwI9qx1vWqQhEGEn3EpbI5',
     }),
-    include_team_drives: common.properties.include_team_drives,
+    include_team_drives: common.properties.team_drives_always_on,
   },
   outputSchema: trashGdriveFileActionOutputSchema,
   async run(context) {
@@ -31,7 +31,7 @@ export const googleDriveTrashFile = createAction({
     };
     const response = await drive.files.update({
       fileId: context.propsValue.fileId,
-      supportsAllDrives: context.propsValue.include_team_drives,
+      supportsAllDrives: true,
       requestBody: body_value,
     });
 

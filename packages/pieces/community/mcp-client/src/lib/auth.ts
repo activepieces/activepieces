@@ -98,7 +98,7 @@ export const mcpClientAuth = PieceAuth.CustomAuth({
       placeholder: 'x-api-key',
       required: false,
     }),
-    headers: Property.LongText({
+    headers: PieceAuth.SecretText({
       displayName: 'Custom Headers',
       description: 'As a JSON object. Used when Authentication is "Custom Headers".',
       placeholder: '{"x-tenant": "acme"}',

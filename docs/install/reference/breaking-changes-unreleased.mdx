@@ -8,6 +8,333 @@ Entries here move to [Breaking Changes](/install/reference/breaking-changes) aut
 
 ## What has changed?
 
+#### Backblaze 0.2.0: Upload File and Read File are no longer AI agent tools
+
+The Backblaze **Upload File** and **Read File** actions are now shown only in the flow builder; AI agents and MCP clients get the new **List Files**, **Get File Metadata**, **Read File**, **Upload File**, **Copy File** and **Delete File** tools instead. Their names and inputs are unchanged, so existing flows keep working.
+
+After you upgrade:
+
+- **Upload File** returns its `url` in path style (`https://s3.<region>.backblazeb2.com/<bucket>/<key>`), and returns `null` when no Backblaze endpoint or region is set.
+- The **New File** trigger's Folder Path matches only that folder (`docs` no longer matches `docs-old/...`, and `img` no longer matches `img123.png`). It starts fresh when you publish the flow with 0.2.0: files already in the bucket do not start a run, including any uploaded since the old trigger last checked. If you uploaded files just before publishing, check whether they started a run. A bucket or folder with more than 50,000 files makes the trigger fail, so set a narrower Folder Path there. A file that appears with an upload time more than 24 hours older than the newest one, for example from bucket replication, does not start a run.
+
+#### Pinterest 0.4.0: the New Board and New Follower triggers check every page, and some steps return different results
+
+After you upgrade:
+
+- The **New Board** trigger reads all your boards on every check. Before, it stopped at the first page without a new board and could miss some. The first check can therefore start runs for boards it missed earlier. **Page Size** is no longer used, and an account with more than 5,000 boards gets an error.
+- The **New Follower** trigger no longer starts runs for old followers when somebody unfollows you. A follower who changes their username now starts a run. On an account with more than 5,000 followers, only the first 5,000 are compared.
+- **List Pins** also returns the Pins on your protected boards, such as ad-only Pins.
+- **List Following** returns only the accounts you follow directly, not accounts where you follow just a board.
+- **Create Pin** now adds the product tags. If they cannot be added, the step deletes the new Pin and fails. If the Pin cannot be deleted either, the error gives its ID. The step also fails, without creating a Pin, when a tag is not a numeric Pin ID or there are more than 24. **Note** is no longer sent, because Pinterest does not support it.
+- **Ad-Only Pin** in **Create Pin** (it was called **Removable**) puts the Pin on your Ad-only Pins board and ignores the board you chose. Before, Pinterest refused such a Pin.
+- **Update Board Details** offers **Public** and **Secret**. **Protected** is gone, because Pinterest refuses it on an update.
+- New connections ask for two more permissions, to write to secret boards.
+- The **New Board** and **New Pin on Board** triggers read Pinterest's dates as UTC. Before, they used the time zone of your server.
+
+#### What you need to do
+
+- To create or change secret boards and their Pins: add a new Pinterest connection and select it in the step. Reconnecting an old connection is not enough.
+- If a flow uses **Create Pin** with product tags: check that each tag is a public product Pin from a website you claimed on Pinterest. Otherwise the step now fails.
+- If a flow uses **List Following** or **List Pins**: check that the steps after it still fit the new results.
+- If your server does not run in UTC: turn flows that use **New Board** or **New Pin on Board** off and on again after the upgrade. Otherwise they can repeat or skip a few hours of items once.
+
+#### Groq 0.7.0: Transcribe Audio and Translate Audio return an object when Response Format is Text
+
+After you upgrade:
+
+- With **Response Format** set to **Text**, **Transcribe Audio** and **Translate Audio** return an object with a `text` field. Before, they returned the plain text itself, so **Transcribed Text** and **Translated Text** were empty in later steps.
+- **Create Speech** offers only WAV, and no longer sends **Speed** and **Sample Rate**, because Groq's voice models do not support them.
+- **Ask AI** tries the model you chose first, and uses the replacement of a retired model only when Groq says that the model is gone.
+
+#### What you need to do
+
+- If a later step uses the whole result of **Transcribe Audio** or **Translate Audio** with the Text format: select **Transcribed Text** or **Translated Text** instead.
+- If **Create Speech** has another audio format selected: choose WAV.
+
+#### Supabase 0.5.0: row steps treat blank, empty and wrong values differently
+
+These changes apply to steps you move to 0.5.0:
+
+- **Update Row** and **Upsert Row** no longer send empty lists or empty JSON objects. Use the new **Columns to Clear** field to empty a column. An **Upsert Row** step that sends an empty list to a column that requires a value and has no default fails.
+- **Create Row** sends an empty list or JSON object only when the column requires a value and has no default, or when your key cannot read the table's structure.
+- **Update Row** and **Upsert Row** fail with "Nothing to update" when every field is empty.
+- **Upsert Row** stops when the match value is blank, unless the match column is a primary key or has a generated default. It used to add a new row.
+- **Search Rows** returns rows in primary key order unless you choose another order. It makes one extra request to read the table's structure, and fails if Supabase keeps failing that request. Create, Update and Upsert Row can also make that request.
+- **Is one of** ignores spaces around values, and reads quoted values and lists.
+- The three **Count Rows** switches are gone. The number of changed rows is always in the output.
+- **New Row** ignores events from any table or schema other than the selected one.
+- **Upload File** refuses `#` and `%` in the file path, and stores files with their real type instead of `text/plain`.
+- New or re-saved connections refuse wrong keys and `sbp_` account tokens.
+- Once a step's fields are reloaded in the builder, JSON columns have a JSON field instead of a text field. JSON text such as `{"a":1}` is then stored as an object instead of as text. A value that is not a JSON object or list, such as `hello` or `5`, stops the step.
+- Once a step's fields are reloaded in the builder, dates are sent as written instead of being converted to UTC, so a date Supabase cannot read now fails the row. Also, long numbers and decimals are no longer rounded.
+
+#### What you need to do
+
+- Create Row and Update Row steps: open each yes/no field that shows False and clear it if you did not choose False yourself. Older versions saved False for fields nobody touched, and that value is still sent.
+- Create, Update and Upsert Row steps that write to a JSON column: give a JSON object or list, and check later steps that read the column as text.
+- Upsert Row steps: set the list columns again. They now have a list field, and the builder drops values saved in the old text field. The same goes for Create and Update Row steps in projects with a custom `get_table_columns` function that names the item type, such as `integer[]`.
+- Update Row and Upsert Row steps that map an empty list to empty a column: select the column in **Columns to Clear** instead.
+- Flows with the **New Row** trigger: check that the selected table and schema match the Supabase webhook.
+- Buckets that allow only `text/plain`: allow the file types you upload.
+
+#### Bitly 0.4.0: the Bitlink actions are no longer AI agent tools, and Update Bitlink no longer unarchives links on its own
+
+**Create Bitlink**, **Update Bitlink**, **Archive Bitlink**, **Get Bitlink Details** and **Create QR Code** are now shown only in the flow builder. AI agents and MCP clients get a separate set of agent actions instead: List Groups, Search Bitlinks, Get Bitlink, Shorten URL, Update Bitlink, Get Bitlink Clicks, List QR Codes and Create QR Code.
+
+After you upgrade:
+
+- **Update Bitlink**'s **Archived** field is now a Yes / No dropdown instead of a checkbox. Leaving it empty keeps the link's current archived state. Before, an unchecked box sent "not archived", so changing only the title or tags of an archived link quietly unarchived it. Saved steps where the box was unchecked now leave the archived state alone.
+- Saved **Update Bitlink** steps where the box was checked lose that value when you change the version in the builder, so they no longer archive the link until you set the field again.
+- A true/false value of `false` mapped into **Archived** from another step changes nothing, because it looks the same as an old unchecked box. Before, it unarchived the link. A mapped `true` still archives it, and the text `no` or `false` makes the link active again.
+- **Create Bitlink** fails when only some of the four mobile app deeplink fields are filled. Before, it created the link and left the deeplink out.
+- Bitly's own error message now shows on the failed step, instead of "Unknown error occurred".
+- The **New Bitlink Created** trigger's test returns your real links and fails on an invalid token, instead of returning sample links.
+
+#### What you need to do
+
+- Agents that used the Bitly actions as tools: switch to the new agent actions.
+- Update Bitlink steps that archive a link: set **Archived** to **Yes** again after you upgrade.
+- Update Bitlink steps that were meant to unarchive a link: set **Archived** to **No**, or map the text `no`.
+
+#### SendPulse 0.3.0: Change Variable for Subscriber is no longer an AI agent tool, and partial updates now fail the step
+
+**Change Variable for Subscriber** is now shown only in the flow builder. AI agents and MCP clients use **Update Subscriber**, which sets one or more variables and the phone number in one call.
+
+After you upgrade:
+
+- **Update Subscriber** fails the step when either the phone update or the variables update fails, and the error says which part was already applied. Before, the step succeeded with `hasFailures: true`.
+- The **Updated Subscriber** trigger reads up to 5,000 contacts in the list instead of only the first 100, and fails the poll on a SendPulse error instead of returning nothing. Lists with more than 5,000 contacts now fail with an error that names the limit, because the trigger's saved state must fit in the 512 KB trigger storage. A check also fails, and is tried again at the next one, when reading the list takes more than 45 seconds.
+- **New Subscriber** and **New Unsubscriber** give a different output. New Subscriber now has the contact's email and a proper event ID; before, the email was missing and the ID started with `undefined`. In both triggers, `mailingListId` is now text instead of a number.
+- **New Subscriber** and **New Unsubscriber** match the list whether SendPulse sends its ID as text or as a number, and also read the newer SendPulse webhook format. Flows that missed events because of this now run.
+- Turning on **New Subscriber** or **New Unsubscriber** first removes earlier SendPulse webhooks of the same flow. When SendPulse cannot be reached or refuses the connection, turning on fails and the error names the webhook, so that events don't start two runs. Before, the earlier webhook stayed behind without a message.
+- **Updated Subscriber** starts from the list as it is when you publish the upgrade. Changes made to contacts between the last check and the upgrade are not sent.
+- **Change Variable for Subscriber** fails when SendPulse cannot return the list's variables. Before, it skipped the check of the value's type and sent the update.
+- The piece needs Activepieces 0.88.2 or later.
+
+#### What you need to do
+
+- Agents that used Change Variable for Subscriber as a tool: use Update Subscriber.
+- Flows that read `hasFailures` from Update Subscriber to handle a partial failure: handle the failed step instead, for example with the step's error handling settings.
+- Steps that use `mailingListId` or `id` from New Subscriber or New Unsubscriber: check that they accept text, and that nothing depends on the old ID.
+- New Subscriber or New Unsubscriber in more than one flow: SendPulse allows one webhook per event in an account, so only one flow with each trigger can be on. Turning on a second one now fails with an error that says so.
+- New Subscriber or New Unsubscriber can't be turned on because of an earlier webhook: check the connection and try again, or delete that webhook in your SendPulse account.
+- Updated Subscriber on lists with more than 5,000 contacts: split the list, or use the New Subscriber trigger.
+
+#### ClickUp 0.11.0: comments stay unassigned, triggers match differently, and one trigger is removed
+
+These changes apply to steps you move to 0.11.0:
+
+- **Create Task Comment** without an assignee now leaves the comment unassigned. It used to assign the connected user.
+- **Task Status Updated** no longer starts a flow for a task that was just created.
+- Triggers offer only the places ClickUp can match. A saved place that could never match is ignored, so that trigger now covers everything in the places that are left.
+- When a task's details cannot be loaded, the trigger still starts the flow. The event then has `task_error` instead of `task`.
+- The **Automation Created** trigger is removed. ClickUp never accepted it, so it could not be turned on.
+- **Get Task by Name** can also return closed tasks, subtasks and tasks added from other lists. It searches the first 10,000 tasks.
+- **Get Task Comments** returns the replies of each comment, which takes more requests. The agent version returns up to about 1,000 comments instead of the newest 25.
+- The folder filter of the **List Time Entries** steps now works, so results can be fewer. An End Date alone covers the 30 days before it.
+- Create steps and **Set Custom Field Value** stop with an error when a dropdown option, label or person does not exist or matches more than once. **Set Custom Field Value** also stops when the value for a number field is empty, because ClickUp would save it as 0.
+- Due dates and date fields without a time keep the chosen day in every time zone. In custom date fields, a time without a zone is read in the ClickUp user's time zone.
+- The agent version of **Create Task** keeps the time of a due or start date when the time switch is left out. It used to drop it.
+
+#### What you need to do
+
+- Republish flows with a ClickUp trigger on 0.11.0. The trigger then checks its webhook every 12 hours and restores it when it is gone.
+- Flows that rely on comments being assigned to the connected user: choose the assignee in the step.
+- Flows that create a task when **Get Task by Name** finds nothing: check whether a closed task with the same name should count.
+- Flows with **Automation Created**: replace the trigger.
+- Flows with the agent version of **Create Task**: choose Yes or No again for **Due Date Time** and **Start Date Time**. A saved on or off value is reset when you change the version.
+
+#### Google Drive 0.15.0: empty searches, binned folders and shortcuts are handled differently
+
+Existing steps keep their version and do not change until you upgrade them. After you upgrade a Google Drive step:
+
+- **Find File or Folder** and **Search Files and Folders** no longer return items that are in the bin, and fail when **Search Text** is empty (they used to return the whole Drive).
+- **Find File or Folder** and **Search Files and Folders** now find files when **Parent Folder** is in a shared drive. They used to return nothing while **Include Team Drives** was off.
+- **List Files**, **List Folder Contents** and **Export Folder as Zip** now return the files of a shared drive folder while **Include Team Drives** is off. They used to return nothing.
+- **List Files**, **List Folder Contents**, **Export Folder as Zip**, **Find File or Folder** and **Search Files and Folders** fail when **Include Team Drives** is off, Google Drive cannot look up the chosen folder, and nothing was found. They used to return an empty result. With **Include Team Drives** on, the two search steps do the same for a passing error such as a time-out or a rate limit, but not when Google Drive says that your account has no access to the folder itself.
+- The same steps fail when the chosen folder itself is in the bin. They used to return an empty result. In the list and search steps, **Include Trashed** still reads such a folder.
+- **List Permissions** returns every permission of a shared drive item. It used to stop at the first 100.
+- Google Drawings (as PDF) and shortcuts to files are now downloaded. In **List Files** and **List Folder Contents** with **Download Files** on, `downloadedFiles` can have more entries, and a file that also has a shortcut in the folder is there twice. In the triggers with **Include File Content** on, a Drawing has content instead of an error.
+- **Share File or Folder** and **Share File with User** succeed with a **Note** when the item was shared and only the invitation email failed. They used to fail.
+- **Set Public Access** succeeds when the file is shared but the copy for **Download URL** fails. **Download URL** is then empty and **Download Error** says why. The step used to fail.
+- **Move File** fails when the destination is empty. It used to move the file to the root of My Drive.
+- Every step that saves, copies or moves into a folder fails when that folder is in the bin. The file used to land there and was deleted with the folder. These steps also fail, before they save anything, when a time-out, a rate limit or a Google Drive outage stops the check of that folder.
+- **New File** no longer fires for shortcuts.
+- **New or Updated File** reads several file types typed in one value with commas. Such a value used to match nothing, so the trigger can start to fire.
+- **New File**, **New Folder** and **New or Updated File** cannot be tested or turned on when the chosen folder is in a shared drive and **Include Team Drives** is off. They used to stay silent.
+- The same triggers cannot be tested or turned on when the chosen folder is in the bin, or when Google Drive cannot look it up. They used to stay silent. With **Include Team Drives** on, "not found" and "no access" do not stop them. When you publish again without changing the trigger, the folder is not checked. After an upgrade with the same settings it is, but a passing error does not stop them.
+- **Download File** and the list steps name files differently: `.mp3` instead of `.mpga`, `.mov` instead of `.qt`, `.md` instead of `.markdown`, and the extension from the Drive name when it fits the file type (`.jpg` stays `.jpg`) or when Google Drive reports no type, or one we do not recognise (`.dwg` is no longer `.bin`).
+- **Export Google Doc/Sheet/Slides/Drawing** saves Markdown as `.md` instead of `.markdown`.
+
+#### What you need to do
+
+- Flows that search for binned items: turn on **Include Trashed**.
+- Flows that move files to the root of My Drive with an empty destination: set the destination to `root`.
+- Flows that save into a binned folder: restore the folder, or choose another one.
+- Triggers on a shared drive folder: turn on **Include Team Drives** before you publish.
+- Triggers, list, search and zip steps on a binned or deleted folder: restore the folder, or choose another one, before you publish.
+- Flows that check a downloaded or exported file's extension: update the check.
+- Flows that loop over `downloadedFiles`: check that Drawings and shortcuts are welcome there.
+- Flows that handle a failed share: check **Note** to see that the email was not sent.
+
+#### Postiz 0.2.0: Create Post is no longer an AI agent tool
+
+**Create Post** is now shown only in the flow builder. AI agents and MCP clients get three single-purpose actions instead: Create Draft Post, Schedule Post and Publish Post Now, plus Get Channel Settings to read each channel's posting rules.
+
+After you upgrade:
+
+- **Create Post** with **Schedule for later** fails the step when the date is not in the future.
+- The **New Published Post** trigger keeps track of the posts it already sent and only looks at posts dated in the last 30 days. Republishing the flow with the new version continues from the last check.
+- **Create Post** fails for a channel that is disabled in Postiz, unless you save a draft.
+- **List Posts** fails when Start Date is not before End Date.
+- The piece needs Activepieces 0.88.2 or later.
+
+#### What you need to do
+
+- Agents that used Create Post as a tool: switch to Create Draft Post, Schedule Post or Publish Post Now.
+- Create Post steps that map a schedule date: make sure the mapped date is in the future.
+
+#### BigCommerce 0.3.0: four actions are no longer available to AI agents, and three steps match differently
+Create Blog Post, Create Customer Address, Search Customer Address and Find or Create Customer's Address are now shown only in the flow builder. AI agents and MCP clients get new AI versions instead: Create Blog Post (AI), Create Customer Address (AI), Search Customer Address (AI) and Find or Create Customer Address (AI). They take customer IDs as text (comma-separated for several), dates as ISO 8601, tags as a comma-separated string, and Is Published as `yes`/`no`. Point agents and MCP tool configurations at the new actions.
+
+Three steps can also give a different result in flows you move to 0.3.0:
+- **Search Customer** now finds every customer whose first or last name contains the text in **Name**. It used to match the full name only.
+- **Find or Create Customer's Address** now also compares the name, address line 2 and country, so another apartment in the same building is a new address. It used to compare only address line 1, city and postal code.
+- **Find or Create Product** now looks up the SKU first, variant SKUs included, and then the name. It used to match the name only.
+
+**Custom API Call** now sends your access token only to `https` addresses on `bigcommerce.com`. A call to `http://api.bigcommerce.com` or to your own proxy no longer gets it, so change the address to `https://api.bigcommerce.com` or add the header yourself.
+
+To move a live flow back from 0.3.0 to 0.2.8 or older, turn it off first, then publish. BigCommerce allows one webhook per address, and those versions always ask for a new one.
+
+#### YouTube 0.10.0: Update Playlist keeps translations
+
+Existing steps keep their version and do not change until you upgrade them. After you upgrade, **Update Playlist** no longer deletes a playlist's translated titles and descriptions. Three cases behave differently:
+
+- A playlist that has translations but no default language: the step now fails and asks for **Default Language**. Before, it succeeded and the translations were lost.
+- The same playlist, when the step sets **Default Language** but the saved translation in that language differs from the current text: the step now fails and asks for **Title**, **Description** or both. Before, that translation was lost.
+- Changing **Default Language** to a language the playlist is already translated into: that translation becomes the title and description. Before, the old title was kept.
+
+#### What you need to do
+
+- In steps that update such playlists, set **Default Language** to the language the current title is written in. When you change the language, also fill in **Title** and **Description** if you do not want the saved translation.
+
+#### Bokio 0.2.0: five actions are no longer available to AI agents, and invalid enum values are corrected
+Create Invoice, Add Line Item to Invoice, Create an Item, Create a Journal Entry and Update an Invoice are now human-only steps. AI agents use the new tools instead: Create Draft Invoice, Add Invoice Line Item, Create Item, Create Journal Entry and Update Draft Invoice. Product type `service` is now sent as `services`, and item type `text` as `descriptionOnlyItem` (Bokio rejected the old values, so steps that used them were already failing). Update an Invoice now keeps any field you leave blank, including line items, instead of overwriting the whole invoice; it fails when no field is filled in, a currency other than the saved one now also needs a Currency Rate, a draft with a tax reduction can no longer move to another customer, and lines keep their values but no longer point to their saved item. Create Invoice in a currency other than SEK now needs a Currency Rate (it was saved with rate 1). The Invoice Type field on Create Invoice and Update an Invoice now only offers Invoice, because Bokio rejects Cash Invoice on create; an old Cash Invoice value is ignored. Create a Journal Entry now requires a title and balanced lines (Bokio already rejected entries without them). Find Customer now fails when only one of Filter Type and Filter Value is set, instead of listing every customer. Get Draft Invoice by Customer Name now fails when several customers share the name, instead of using the first one. Bokio steps, except Custom API Call, now check the server certificate: if your self-hosted instance reaches Bokio through a proxy that inspects TLS traffic, add the proxy's CA certificate to `NODE_EXTRA_CA_CERTS`, or these steps fail with a certificate error. Custom API Call adds the token only to https addresses on `api.bokio.se`.
+
+#### JoggAI 0.2.0: seven actions are no longer AI agent tools
+
+**Create Avatar Video**, **Create AI Avatar Photo**, **Create Product from URL**, **Create Product from Product Info**, **Update Product Info**, **Get Generated Video** and **Create Video from Template** are now shown only in the flow builder. AI agents and MCP clients get a separate set of agent actions instead, including list actions for avatars, voices and templates, status lookups, and remaining-quota.
+
+After you upgrade:
+
+- Existing flows that use these actions keep working unchanged.
+- The two video triggers now register their webhook through JoggAI's v2 endpoint, so they can be enabled again.
+- The triggers now check JoggAI's webhook signature and ignore unsigned or forged deliveries. A video starts a flow only once, even when JoggAI sends more than one event for it.
+
+#### What you need to do
+
+- Agents that used any of the seven actions as tools: switch to the new JoggAI agent actions. Agents can no longer replace a product's media, use a JoggAI library template or set background music; use a flow step for those.
+- Flows with a JoggAI trigger that failed to enable: update the trigger step to version 0.2.0, then publish the flow again. Turning the flow off and on alone keeps the old version.
+
+#### Google Tasks 0.9.0: Find Tasks returns every matching task, not only the first 20
+
+When **Max Results** is left empty, **Find Tasks** now returns up to 1000 tasks instead of the first 20. It also returns tasks assigned from Google Docs or Chat, and, while **Show Completed** is on, tasks completed in Google's own apps. Tasks hidden by **Clear Completed Tasks** (or completed in Google's own apps) are now returned by **Find Tasks** while **Show Completed** is on. Results are paged: the step returns `truncated` and `next_page_token`; on the last page `next_page_token` is `#END`.
+
+#### What you need to do
+
+- Flows that loop over Find Tasks output: set **Max Results** if you relied on getting at most 20 tasks.
+
+#### Forms 0.7.0: direct posts missing a Required field no longer start a run
+
+When a **Web Form** submission is posted straight to the trigger URL (not through the hosted form page) and a Required text, text area or file field is missing or empty, the trigger now refuses it with `Field <name> is required` instead of starting a run with that field empty. Toggles that are missing count as off, and `on`, `yes`, `1`, `off`, `no` and `0` are now accepted as toggle values.
+
+#### Microsoft Outlook 0.9.0: Download Attachment no longer returns the file's raw content
+
+The **Download Attachment** action no longer includes `contentBytes` (the attachment's base64 content) in its output. The file is still returned as a stored file you can pass to later steps, and the other attachment details (name, content type, size) are unchanged.
+
+#### What you need to do
+
+- Flows that read `contentBytes` from Download Attachment: use the returned file instead.
+
+#### Placid 0.3.0: Create Image, Create PDF and Create Video are no longer AI agent tools
+
+**Create Image**, **Create PDF** and **Create Video** are now shown only in the flow builder. AI agents and MCP clients get separate agent actions instead: List Templates, Get Template, List Collections, Create Image/PDF/Video and Delete Image/PDF/Video.
+
+After you upgrade:
+
+- Existing flows that use these actions keep working, with the same inputs.
+- When **Create Now** is on and Placid reports a failed render, the step fails right away with Placid's error message instead of "Polling timeout" after 5 minutes. When the 5-minute wait runs out, the step returns the still-queued render instead of failing.
+
+#### What you need to do
+
+- Agents that used the three create actions as tools: switch to the new Placid agent actions.
+
+#### Insightly 0.2.0: generic record actions are no longer AI agent tools
+
+**Create Record**, **Update Record**, **Get Record**, **Delete Record** and **Find Records** are now shown only in the flow builder. AI agents and MCP clients get dedicated Insightly tools instead (Find, Get, Create and Update Contact, Find Opportunities, Set Opportunity Stage, Get Record, Delete Record and others). Existing flow steps keep working.
+
+After you upgrade:
+
+- **Update Record** changes only the fields you fill in; before, it re-sent every field shown. Yes/no fields (such as Email Opted Out or Completed) are now Yes/No dropdowns that start empty, so they are no longer sent as No when left untouched.
+- The **Pod** field is optional and detected from the API key.
+- **Find Records** returns only records whose field equals the value (ignoring case and surrounding spaces); before, it also returned records that only started with it. To find them, it now reads Insightly's search results in pages of 500 (up to 5,000) whatever the Limit, and applies the Limit to the exact matches. When more than 5,000 records start with the value and the exact matches found in the first 5,000 do not fill the Limit, the step fails and asks for a more specific value.
+- **Deleted Record** outputs `recordId` as a number; before, it was text.
+
+#### What you need to do
+
+- Agents that used the five record actions as tools: switch to the new Insightly agent actions.
+
+#### RSS 0.9.0: Feed URL output and items without a GUID
+
+**Read Feed** now returns the address it actually fetched as the feed's `feed_url`, after any redirects. Before, `feed_url` was the address the feed declares about itself whenever it declares one; that address is now in a new `self_url` field.
+
+**New Item in Feed** and **New Items in Multiple Feeds** now tell apart items that have no GUID and share one link, such as a feed that links every post to its home page. Before, only the first of these items fired and the rest were skipped. Now each one fires once. Items already seen before the upgrade do not fire again, except items that have no GUID and no title and share a link with another item: those can fire once more after the upgrade.
+
+The keyword filter of **Read Feed** and **Read Multiple Feeds** now matches only the text a reader sees. A keyword that appeared only inside HTML markup, such as a link address or an image tag, no longer matches.
+
+#### What you need to do
+
+- If a step used `feed_url` to read the address a feed declares about itself, map `self_url` instead.
+- If a step filters on a word that appears only in links or image tags (for example a domain name), remove the keyword and filter the items in a later step instead.
+- Nothing else. Existing flows keep running on the version they were built with until you upgrade them.
+
+#### Changing a step's piece version across a minor or major version keeps its settings
+
+Before, picking a new minor or major version of a piece in a step reset every field of that step. Now each value carries over to the field of the same name in the new version. A field the new version removed loses its value, and so does a value the new field type can't hold, such as text in a field that became a list. The version dialog lists these fields before you apply the change, and the step shows a warning under each one. A saved connection is cleared only when the new version doesn't accept its login type. Test output is still cleared.
+
+#### What you need to do
+
+- Nothing for existing flows: their steps keep the version they're on.
+- After changing a step's version, check the fields the dialog lists, fill in any that were cleared, and retest the step.
+
+#### Vapi 0.2.0: three actions are no longer AI agent tools
+
+**Create Call**, **Get Call** and **Update Assistant** are now shown only in the flow builder. AI agents and MCP clients get **Place Call**, **Get Call Result** and **Update Assistant Settings** instead. Existing flow steps keep working unchanged.
+
+#### What you need to do
+
+- Agents that used Create Call, Get Call or Update Assistant as tools: switch to Place Call, Get Call Result or Update Assistant Settings.
+
+#### Village 0.5.0: ten actions are no longer AI agent tools
+
+**Search People**, **Search Companies**, **List People**, **List Companies**, **Add Items to List**, **Import Relationships**, **Enrich Person (Bulk)**, **Enrich Company (Bulk)**, **Enrich Person Email (Bulk)** and **Get Person Paths (Bulk)** are now shown only in the flow builder. AI agents and MCP clients get **Find People**, **Find Companies**, **List Network People**, **List Network Companies**, **Add Person to List**, **Add Relationship** and the single-item Enrich / Get Person Paths actions instead. Existing flow steps keep working; they now reject a few inputs Village would also reject (for example a non-numeric score) with a clear message before calling Village.
+
+#### What you need to do
+
+- Agents that used any of these ten actions as tools: switch to the agent actions listed above.
+
+#### Azure Active Directory 0.4.0: three list actions are no longer AI agent tools
+
+Azure Active Directory "List Users", "Get Enabled Users" and "List Enabled Users" are now available in the flow builder only, not as agent/MCP tools. Agents should use the new "Find Users" tool instead, which searches by name, email or user principal name, filters enabled accounts and pages with a cursor.
+
+#### What you need to do
+
+- If an agent or MCP client used one of the 3 actions as a tool, switch it to "Find Users".
+- Update User's "Account Enabled" checkbox is now a "Sign-in" choice (Allow / Block). An unticked checkbox no longer blocks sign-in; steps that relied on it to block a user should pick "Block sign-in" or use "Enable or Disable User".
+- Get Group Custom Attributes no longer repeats each `extension_…` value as a top-level output key; read it from `attributes` instead (for example `attributes.extension_<appId>_<name>`), which the data picker shows.
+- List Enabled Users now stops with an error after 50 pages (5,000 users at the default Page Size of 100) instead of loading every page. On a larger tenant, raise Page Size (up to 999) or use Find Users with its cursor.
+- Flow steps that use these actions keep working unchanged. Steps keep running on the version they were built with until you upgrade them.
+
 #### Trello 0.10.0: Card Deadline now fires for every card entering the window
 
 **Card Deadline** used to remember only the latest due date it had reported, so a card due sooner than one already reported never fired. From 0.10.0 it fires once per card and due date when the card comes within the configured lead time. A card fires again if its due date changes. Completed and archived cards are skipped.
@@ -42,7 +369,7 @@ When Catch Webhook uses **Header Auth** or **Basic Auth**, the header that carri
 
 #### What you need to do
 
-- Existing flows keep running on the version they were built with, and keep storing the credential, until you update their Catch Webhook trigger to 0.3.0. Updating resets the trigger's settings and clears its sample data: choose the authentication type again, enter the credential, send a new test request, and publish.
+- Existing flows keep running on the version they were built with, and keep storing the credential, until you update their Catch Webhook trigger to 0.3.0. Updating keeps the trigger's settings and clears its sample data: check the authentication type and credential, send a new test request, and publish.
 - Steps that read the authentication header from the trigger output (for example `headers.authorization`) now receive an empty value. If a step needs the value, use the same variable (or the same value) you set in the trigger's authentication fields instead of reading it from the trigger output. The request has already been authenticated before the flow runs.
 - Treat any credential that was stored in earlier run history or sample data as exposed, and rotate it if the flow's runs are visible to people who should not hold it. Updating the trigger does not remove it from earlier runs or earlier flow versions.
 

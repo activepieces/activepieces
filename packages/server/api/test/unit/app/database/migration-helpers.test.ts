@@ -38,6 +38,13 @@ describe('createIndexConcurrently (postgres)', () => {
         const secondCall = (queryRunner.query as ReturnType<typeof vi.fn>).mock.calls[1][0]
         expect(secondCall).toBe(`CREATE UNIQUE INDEX CONCURRENTLY "idx_foo_unique" ON "foo" ("bar")`)
     })
+
+    it('supports GIN indexes', async () => {
+        const queryRunner = mockQueryRunner([], [])
+        await migrationHelpers.createIndexConcurrently({ queryRunner, name: 'idx_foo_gin', table: 'foo', columns: '"bar"', using: 'GIN' })
+        const secondCall = (queryRunner.query as ReturnType<typeof vi.fn>).mock.calls[1][0]
+        expect(secondCall).toBe('CREATE INDEX CONCURRENTLY "idx_foo_gin" ON "foo" USING GIN ("bar")')
+    })
 })
 
 describe('createIndexConcurrently (pglite)', () => {

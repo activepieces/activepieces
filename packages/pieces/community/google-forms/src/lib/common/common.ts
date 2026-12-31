@@ -30,7 +30,7 @@ export const googleFormsAuth = [PieceAuth.OAuth2({
 4. Share each form with the service account's email, or set up [domain-wide delegation](https://support.google.com/a/answer/162106) and fill in **User Email** below.`,
   required: true,
   props: {
-    serviceAccount: Property.ShortText({
+    serviceAccount: PieceAuth.SecretText({
       displayName: 'Service Account JSON Key',
       required: true,
       description: 'Paste the full contents of the downloaded key file.',

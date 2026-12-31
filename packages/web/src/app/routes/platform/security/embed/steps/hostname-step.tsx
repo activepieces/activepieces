@@ -7,6 +7,7 @@ import { t } from 'i18next';
 import { Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { Trans } from 'react-i18next';
 
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
 import { Button } from '@/components/ui/button';
@@ -144,7 +145,8 @@ const EmbedHostnameSummary = ({ subdomain }: { subdomain: EmbedSubdomain }) => {
             </FormItem>
           )}
         />
-        <div className="flex justify-end mt-6">
+        <div className="flex justify-end gap-2 mt-6">
+          <RemoveEmbedDomainButton hostname={subdomain.hostname} />
           <Button
             {...adminControl(AdminControl.EMBEDDING_HOSTNAME_UPDATE_OPEN)}
             type="submit"
@@ -172,5 +174,47 @@ const EmbedHostnameSummary = ({ subdomain }: { subdomain: EmbedSubdomain }) => {
         />
       </form>
     </Form>
+  );
+};
+
+const EMPHASIS = { b: <span className="font-medium text-gray-12" /> };
+
+export const RemoveEmbedDomainButton = ({ hostname }: { hostname: string }) => {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const { mutateAsync } = embedSubdomainMutations.useRemove();
+
+  return (
+    <>
+      <Button
+        {...adminControl(AdminControl.EMBEDDING_HOSTNAME_REMOVE_OPEN)}
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => setConfirmOpen(true)}
+      >
+        {t('Remove domain')}
+      </Button>
+      <ConfirmationDeleteDialog
+        errorTitle={t("Couldn't remove domain")}
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={t('Remove embed domain?')}
+        message={
+          <Trans
+            i18nKey="Webhook, form, chat and approval links switch to the <b>default domain</b>. Links already shared still point to <b>{hostname}</b> and <b>stop working right away</b>."
+            values={{ hostname }}
+            components={EMPHASIS}
+          />
+        }
+        buttonText={t('Remove domain')}
+        pendingText={t('Removing…')}
+        showToast
+        entityName={hostname}
+        mutationFn={async () => {
+          await mutateAsync();
+        }}
+        controlId={AdminControl.EMBEDDING_HOSTNAME_REMOVE_CONFIRM}
+      />
+    </>
   );
 };

@@ -1,11 +1,8 @@
+import { stripeProps } from '../common/props';
+import { stripeClient } from '../common/client';
 import { createAction, Property } from '@activepieces/pieces-framework';
-import {
-  httpClient,
-  HttpMethod,
-  AuthenticationType,
-} from '@activepieces/pieces-common';
-import { stripeAuth } from '../..';
-import { stripeCommon } from '../common';
+import { HttpMethod } from '@activepieces/pieces-common';
+import { stripeAuth } from '../auth';
 
 import { paymentIntentOutputSchema } from '../output-schemas';
 export const stripeCreatePaymentIntent = createAction({
@@ -63,7 +60,7 @@ export const stripeCreatePaymentIntent = createAction({
       },
     }),
     customer: {
-      ...stripeCommon.customer,
+      ...stripeProps.customer({ required: true }),
       required: false,
       description: "Links the payment to this customer's record.",
     },
@@ -133,19 +130,14 @@ export const stripeCreatePaymentIntent = createAction({
     if (description) body.description = description;
     if (receipt_email) body.receipt_email = receipt_email;
 
-    const response = await httpClient.sendRequest({
+    const response = await stripeClient.request({
+      auth: context.auth,
       method: HttpMethod.POST,
-      url: `${stripeCommon.baseUrl}/payment_intents`,
-      authentication: {
-        type: AuthenticationType.BEARER_TOKEN,
-        token: context.auth.secret_text,
-      },
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
+      path: '/payment_intents',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: body,
     });
 
-    return response.body;
+    return response;
   },
 });

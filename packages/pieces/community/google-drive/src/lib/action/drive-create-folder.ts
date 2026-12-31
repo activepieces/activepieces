@@ -1,6 +1,8 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { googleDriveAuth, createGoogleClient } from '../auth';
 import { drive as googleDrive } from '@googleapis/drive';
+import { driveDestination } from '../common/destination';
+import { driveFileFields } from '../common/file-fields';
 import { driveCreateFolderOutputSchema } from '../output-schemas';
 
 export const driveCreateFolder = createAction({
@@ -33,6 +35,10 @@ export const driveCreateFolder = createAction({
     const authClient = await createGoogleClient(context.auth);
 
     const drive = googleDrive({ version: 'v3', auth: authClient });
+    await driveDestination.assertUsable({
+      drive,
+      folderId: context.propsValue.parent_folder_id,
+    });
 
     const response = await drive.files.create({
       requestBody: {
@@ -43,6 +49,7 @@ export const driveCreateFolder = createAction({
           : {}),
       },
       supportsAllDrives: true,
+      fields: driveFileFields({ schema: driveCreateFolderOutputSchema }),
     });
 
     return response.data;
