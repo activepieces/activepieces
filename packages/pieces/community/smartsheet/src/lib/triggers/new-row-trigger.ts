@@ -17,7 +17,7 @@ export const newRowAddedTrigger = createTrigger({
 	name: 'new_row_added',
 	classification: 'READ',
 	displayName: 'New Row Added',
-	description: 'Triggers when a new row is added.',
+	description: 'Triggers when a row is added to a sheet.',
 	aiMetadata: {
 		description: 'Fires when a new row is created in the configured Smartsheet sheet, delivering the created row event along with the fetched full row details. Represents a row-level creation on that sheet.',
 	},

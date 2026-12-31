@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, Property, MarkdownVariant } from '@activepieces/pieces-framework';
 import { httpClient, HttpMethod, HttpRequest } from '@activepieces/pieces-common';
 import { smartsheetAuth } from '../auth';
 import { smartsheetCommon } from '../common';
@@ -8,35 +8,72 @@ export const findRowsByQuery = createAction({
   name: 'find_rows_by_query',
   classification: 'SEARCH',
   displayName: 'Find Row',
-  description: 'Finds rows in a specific sheet or across all accessible sheets using text queries with advanced filtering options.',
+  description: 'Searches one sheet or every sheet you can open.',
   audience: 'both',
   aiMetadata: { description: 'Runs a text search in Smartsheet and returns matching items. The search scope switches between two modes: a single sheet (requires its sheet ID) or every sheet the account can access. Use to locate rows (or other object types such as comments, attachments, or sheets) by keyword before acting on them; results can be narrowed by content scope, object type, and modified-since date. Read-only and idempotent.', idempotent: true },
+  propertyGroups: [
+    { key: 'search', display: 'section', label: 'Search', icon: 'text', props: ['search_scope', 'sheet_id', 'query'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'filter', props: ['object_types_filter', 'max_results'] },
+    { key: 'all_sheets', display: 'section', label: 'All Sheets Options', icon: 'sliders', props: ['all_sheets_note', 'search_scopes', 'modified_since', 'include_favorites'] },
+  ],
   props: {
     search_scope: Property.StaticDropdown({
-      displayName: 'Search Scope',
-      description: 'Choose whether to search within a specific sheet or across all accessible sheets.',
+      displayName: 'Search In',
+      display: 'cards',
       required: true,
       defaultValue: 'specific_sheet',
       options: {
         options: [
-          { label: 'Specific Sheet', value: 'specific_sheet' },
-          { label: 'All Accessible Sheets', value: 'all_sheets' },
+          { label: 'One Sheet', value: 'specific_sheet', description: 'Pick it below' },
+          { label: 'All Sheets', value: 'all_sheets', description: 'You can open' },
         ],
       },
     }),
 
-    sheet_id: smartsheetCommon.sheet_id(false),
+    sheet_id: smartsheetCommon.sheet_id({ required: false, description: 'Needed when you search one sheet.' }),
 
     query: Property.ShortText({
       displayName: 'Search Query',
-      description: 'Text to search for. Use double quotes for exact phrase matching (e.g., "project status")',
+      description: 'Put an exact phrase in double quotes.',
+      placeholder: 'Acme renewal',
       required: true,
     }),
 
-    // Advanced search options
+    object_types_filter: Property.StaticMultiSelectDropdown({
+      displayName: 'Result Types',
+      description: 'Empty: returns every type.',
+      required: false,
+      options: {
+        options: [
+          { label: 'Rows', value: 'row' },
+          { label: 'Sheets', value: 'sheet' },
+          { label: 'Attachments', value: 'attachment' },
+          { label: 'Comments', value: 'discussion' },
+          { label: 'Dashboards', value: 'dashboard' },
+          { label: 'Reports', value: 'report' },
+          { label: 'Folders', value: 'folder' },
+          { label: 'Templates', value: 'template' },
+          { label: 'Workspaces', value: 'workspace' },
+          { label: 'Summary Fields', value: 'summaryField' },
+        ],
+      },
+    }),
+
+    max_results: Property.Number({
+      displayName: 'Max Results',
+      description: 'Up to 100 results.',
+      required: false,
+      defaultValue: 50,
+    }),
+
+    all_sheets_note: Property.MarkDown({
+      value: 'These options only work when you search all sheets.',
+      variant: MarkdownVariant.INFO,
+    }),
+
     search_scopes: Property.StaticMultiSelectDropdown({
-      displayName: 'Search Scopes',
-      description: 'Specify what types of content to search in (leave empty to search all)',
+      displayName: 'Content to Search',
+      description: 'Empty: searches everything.',
       required: false,
       options: {
         options: [
@@ -54,44 +91,17 @@ export const findRowsByQuery = createAction({
       },
     }),
 
-    include_favorites: Property.Checkbox({
-      displayName: 'Include Favorite Flags',
-      description: 'Include information about which items are marked as favorites',
-      required: false,
-      defaultValue: false,
-    }),
-
     modified_since: Property.DateTime({
       displayName: 'Modified Since',
-      description: 'Only return results modified on or after this date/time',
+      description: 'Only items changed on or after this date.',
       required: false,
     }),
 
-    max_results: Property.Number({
-      displayName: 'Max Results',
-      description: 'Maximum number of results to return (default: 50, max: 100)',
+    include_favorites: Property.Checkbox({
+      displayName: 'Include Favorites Flag',
+      description: 'Marks which results are in your favorites.',
       required: false,
-      defaultValue: 50,
-    }),
-
-    object_types_filter: Property.StaticMultiSelectDropdown({
-      displayName: 'Filter by Object Types',
-      description: 'Only return results of specific object types (leave empty for all types)',
-      required: false,
-      options: {
-        options: [
-          { label: 'Rows', value: 'row' },
-          { label: 'Sheets', value: 'sheet' },
-          { label: 'Attachments', value: 'attachment' },
-          { label: 'Comments/Discussions', value: 'discussion' },
-          { label: 'Dashboards', value: 'dashboard' },
-          { label: 'Reports', value: 'report' },
-          { label: 'Folders', value: 'folder' },
-          { label: 'Templates', value: 'template' },
-          { label: 'Workspaces', value: 'workspace' },
-          { label: 'Summary Fields', value: 'summaryField' },
-        ],
-      },
+      defaultValue: false,
     }),
   },
 
@@ -109,7 +119,7 @@ export const findRowsByQuery = createAction({
 
     // Validate sheet_id requirement for specific sheet search
     if (search_scope === 'specific_sheet' && !sheet_id) {
-      throw new Error('Sheet ID is required when searching within a specific sheet');
+      throw new Error('Select a sheet, or search all sheets instead.');
     }
 
     // Build query parameters
@@ -145,7 +155,7 @@ export const findRowsByQuery = createAction({
         method: HttpMethod.GET,
         url: apiUrl,
         headers: {
-          'Authorization': `Bearer ${context.auth}`,
+          'Authorization': `Bearer ${context.auth.secret_text}`,
           'Content-Type': 'application/json',
         },
         queryParams,
@@ -158,7 +168,8 @@ export const findRowsByQuery = createAction({
       let filteredResults = searchResults.results || [];
       if (object_types_filter && object_types_filter.length > 0) {
         filteredResults = filteredResults.filter((result: any) =>
-          object_types_filter.includes(result.objectType)
+          object_types_filter.includes(result.objectType) ||
+          (result.objectType === 'sight' && object_types_filter.includes('dashboard'))
         );
       }
 
@@ -202,15 +213,15 @@ export const findRowsByQuery = createAction({
       };
     } catch (error: any) {
       if (error.response?.status === 400) {
-        const errorBody = error.response.data;
-        throw new Error(`Bad Request: ${errorBody.message || 'Invalid request parameters'}`);
+        const errorBody = error.response.body;
+        throw new Error(`Bad Request: ${errorBody?.message || 'Invalid request parameters'}`);
       } else if (error.response?.status === 403) {
-        throw new Error('Insufficient permissions to access sheets listing');
+        throw new Error('You do not have permission to run this search');
       } else if (error.response?.status === 429) {
         throw new Error('Rate limit exceeded. Please try again later.');
       }
 
-      throw new Error(`Failed to retrieve sheets: ${error.message}`);
+      throw new Error(`Failed to search: ${error.message}`);
     }
   },
 });
