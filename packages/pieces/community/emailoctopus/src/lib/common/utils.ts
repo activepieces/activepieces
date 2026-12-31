@@ -1,3 +1,5 @@
+import { HttpError } from '@activepieces/pieces-common';
+
 const builtInTextFields = ['FirstName', 'LastName'];
 
 function toStringArray({
@@ -58,4 +60,51 @@ function toFieldChanges({
 	};
 }
 
-export const emailOctopusUtils = { toStringArray, toTagChanges, toFieldChanges };
+function filterWebhookEvents({
+	body,
+	type,
+	filterKey,
+	filterValue,
+}: {
+	body: unknown;
+	type: string;
+	filterKey: 'campaign_id' | 'list_id';
+	filterValue: string | undefined;
+}): Record<string, unknown>[] {
+	const events: unknown[] = Array.isArray(body) ? body : [body];
+	return events.filter(
+		(event): event is Record<string, unknown> =>
+			isRecord(event) &&
+			event['type'] === type &&
+			(!filterValue || event[filterKey] === filterValue),
+	);
+}
+
+function loadErrorMessage({ error, items }: { error: unknown; items: string }): string {
+	if (!(error instanceof HttpError)) {
+		return `Could not load ${items}.`;
+	}
+	const { status, body } = error.response;
+	if (status === 401 || status === 403) {
+		return `Could not load ${items}. Check your connection.`;
+	}
+	if (status === 429) {
+		return `Could not load ${items}: too many requests. Wait a few seconds and try again.`;
+	}
+	const detail = isRecord(body) ? body['detail'] : undefined;
+	return typeof detail === 'string' && detail !== ''
+		? `Could not load ${items}: ${detail}`
+		: `Could not load ${items}.`;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export const emailOctopusUtils = {
+	toStringArray,
+	toTagChanges,
+	toFieldChanges,
+	filterWebhookEvents,
+	loadErrorMessage,
+};
