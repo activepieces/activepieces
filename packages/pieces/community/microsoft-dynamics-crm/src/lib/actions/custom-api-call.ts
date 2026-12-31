@@ -33,7 +33,7 @@ function methodOf({ value }: { value: unknown }): HttpMethod {
 }
 
 function allowedPrefixesOf({ props }: { props: Record<string, unknown> | undefined }): { origin: string; pathPrefix: string }[] {
-  const bases = [apiBaseOf({ props }), dynamicsHostUrl.getEnvironmentApiUrl(props?.['hostUrl'])].map((value) => new URL(value));
+  const bases = [apiBaseOf({ props }), ...dynamicsHostUrl.getEnvironmentApiUrls(props?.['hostUrl'])].map((value) => new URL(value));
   return bases.map((parsed) => ({
     origin: parsed.origin.toLowerCase(),
     pathPrefix: parsed.pathname.slice(0, parsed.pathname.toLowerCase().indexOf(API_DATA_SEGMENT) + API_DATA_SEGMENT.length),
@@ -46,11 +46,12 @@ function urlOf({ value, props }: { value: unknown; props: Record<string, unknown
   if (text.length === 0) {
     throw new Error('URL is required.');
   }
-  if (text.includes('\\')) {
-    throw new Error('The URL must not contain backslashes.');
+  const path = text.split(/[?#]/, 1)[0];
+  if (path.includes('\\')) {
+    throw new Error('The URL path must not contain backslashes.');
   }
-  if (text.split(/[/?#]/).some((part) => part === '..' || part === '.' || /^%2e(%2e)?$/i.test(part) || /%2f|%5c/i.test(part))) {
-    throw new Error('The URL must not contain "." or ".." segments or encoded slashes.');
+  if (path.split('/').some((part) => part === '..' || part === '.' || /^%2e(%2e)?$/i.test(part) || /%2f|%5c/i.test(part))) {
+    throw new Error('The URL path must not contain "." or ".." segments or encoded slashes.');
   }
   const absolute = /^[a-z][a-z0-9+.-]*:/i.test(text) || text.startsWith('//');
   const apiBase = apiBaseOf({ props });
@@ -71,6 +72,24 @@ function extensionOf({ headers }: { headers: unknown }): string {
   return CONTENT_TYPE_EXTENSIONS[contentType] ?? 'bin';
 }
 
+function textOf({ value }: { value: unknown }): string {
+  if (Array.isArray(value)) {
+    return value.map((item) => textOf({ value: item })).join(',');
+  }
+  return typeof value === 'string' ? value : JSON.stringify(value);
+}
+
+function explainTlsError({ error }: { error: unknown }): unknown {
+  const cause = error instanceof Error ? error.cause : undefined;
+  const code: unknown = cause instanceof Error ? Reflect.get(cause, 'code') : undefined;
+  if (typeof code !== 'string' || !TLS_ERROR_CODES.includes(code)) {
+    return error;
+  }
+  return new Error(
+    `The TLS certificate of your Dynamics 365 server or proxy is not trusted (${code}). Install a certificate from a trusted authority, then try again.`
+  );
+}
+
 function stringRecord({ value }: { value: unknown }): Record<string, string> {
   if (typeof value !== 'object' || value === null) {
     return {};
@@ -79,7 +98,7 @@ function stringRecord({ value }: { value: unknown }): Record<string, string> {
     Object.entries(value).flatMap(([key, entry]) =>
       entry === undefined || entry === null || key.toLowerCase() === 'authorization'
         ? []
-        : [[key, typeof entry === 'string' ? entry : JSON.stringify(entry)]]
+        : [[key, textOf({ value: entry })]]
     )
   );
 }
@@ -145,25 +164,26 @@ export const dynamicsCustomApiCall = createAction({
     fields: [
       { key: 'status', label: 'Status Code', format: 'number' },
       { key: 'body', label: 'Response Body', description: 'The parsed JSON response, or a file when Response is Binary is on.' },
+      { key: 'recordUrl', value: 'headers.odata-entityid', label: 'Record URL', format: 'url', description: 'Address of the created or updated record, with its ID.' },
     ],
   },
   async run({ auth, propsValue, files }) {
     const responseType: 'arraybuffer' | 'json' = propsValue.response_is_binary ? 'arraybuffer' : 'json';
-    const request = {
-      method: methodOf({ value: propsValue.method }),
-      url: urlOf({ value: propsValue.url, props: auth.props }),
-      headers: {
-        ...stringRecord({ value: propsValue.headers }),
-        Authorization: `Bearer ${auth.access_token}`,
-      },
-      queryParams: stringRecord({ value: propsValue.queryParams }),
-      timeout: typeof propsValue.timeout === 'number' && propsValue.timeout > 0 ? propsValue.timeout * 1000 : 0,
-      followRedirects: propsValue['followRedirects'] !== false,
-      body: bodyOf({ body: propsValue.body, bodyType: propsValue.body_type }),
-      responseType,
-      redactBodyInErrors: true,
-    };
     try {
+      const request = {
+        method: methodOf({ value: propsValue.method }),
+        url: urlOf({ value: propsValue.url, props: auth.props }),
+        headers: {
+          ...stringRecord({ value: propsValue.headers }),
+          Authorization: `Bearer ${auth.access_token}`,
+        },
+        queryParams: stringRecord({ value: propsValue.queryParams }),
+        timeout: typeof propsValue.timeout === 'number' && propsValue.timeout > 0 ? propsValue.timeout * 1000 : 0,
+        followRedirects: propsValue['followRedirects'] !== false,
+        body: bodyOf({ body: propsValue.body, bodyType: propsValue.body_type }),
+        responseType,
+        redactBodyInErrors: true,
+      };
       const response = await httpClient.sendRequest(request, { dispatcher: await dynamicsClientInternals.verifiedTlsDispatcher() });
       const data: unknown = response.body;
       if (propsValue.response_is_binary && (Buffer.isBuffer(data) || data instanceof ArrayBuffer)) {
@@ -172,7 +192,8 @@ export const dynamicsCustomApiCall = createAction({
         return { status: response.status, headers: response.headers, body: await files.write({ fileName, data: buffer }) };
       }
       return { status: response.status, headers: response.headers, body: data };
-    } catch (error) {
+    } catch (caught) {
+      const error = explainTlsError({ error: caught });
       if (propsValue.failsafe) {
         return toFailsafeOutput({ error, requestBody: '[redacted]' });
       }
@@ -180,6 +201,16 @@ export const dynamicsCustomApiCall = createAction({
     }
   },
 });
+
+const TLS_ERROR_CODES = [
+  'DEPTH_ZERO_SELF_SIGNED_CERT',
+  'SELF_SIGNED_CERT_IN_CHAIN',
+  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+  'UNABLE_TO_GET_ISSUER_CERT',
+  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
+  'CERT_HAS_EXPIRED',
+  'ERR_TLS_CERT_ALTNAME_INVALID',
+];
 
 const CONTENT_TYPE_EXTENSIONS: Record<string, string> = {
   'application/json': 'json',
