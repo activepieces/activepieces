@@ -208,8 +208,10 @@ export const generateVideo = createAction({
     if (language) requestBody['language'] = language;
     if (duration) requestBody['duration'] = duration;
     if (aspect_ratio) requestBody['aspect_ratio'] = aspect_ratio;
-    if (custom_instruction)
+    if (custom_instruction) {
       requestBody['custom_instruction'] = custom_instruction;
+      requestBody['custom_instructions'] = custom_instruction;
+    }
     if (use_ai) requestBody['use_ai'] = use_ai;
     if (include_voiceover) requestBody['include_voiceover'] = include_voiceover;
     if (size) requestBody['size'] = size;

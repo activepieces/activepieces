@@ -3,7 +3,7 @@ import {
   MarkdownVariant,
   Property,
 } from '@activepieces/pieces-framework';
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
+import { HttpError, httpClient, HttpMethod } from '@activepieces/pieces-common';
 import { vadooAiAuth } from '../auth';
 
 export const vadooCommon = {
@@ -13,6 +13,7 @@ export const vadooCommon = {
   topicDropdown,
   musicDropdown,
   fetchList,
+  loadFailed,
   waitNotice,
   waitForResult,
 };
@@ -122,10 +123,42 @@ async function waitForResult({
   label: string;
 }): Promise<PollResult> {
   const timeoutAt = Date.now() + 5 * 60 * 1000;
+  let result: PollResult | undefined;
 
   do {
     await new Promise((resolve) => setTimeout(resolve, 5000));
-    const pollRes = await httpClient.sendRequest<PollResult>({
+    result = await checkResult({ apiKey, path, id });
+    if (result?.status === 'complete' || result?.status === 'completed') {
+      return result;
+    }
+    if (result?.status === 'failed') {
+      const reason = readError(result);
+      throw new Error(
+        reason
+          ? `${label} failed in Vadoo: ${reason}`
+          : `${label} failed in Vadoo.`
+      );
+    }
+  } while (Date.now() < timeoutAt);
+
+  throw new Error(
+    result
+      ? `${label} is still processing after 5 minutes. Vadoo ID: ${id}`
+      : `${label} did not finish within 5 minutes, and the last status check failed. Vadoo ID: ${id}`
+  );
+}
+
+async function checkResult({
+  apiKey,
+  path,
+  id,
+}: {
+  apiKey: string;
+  path: string;
+  id: string | number;
+}): Promise<PollResult | undefined> {
+  try {
+    const response = await httpClient.sendRequest<PollResult | undefined>({
       method: HttpMethod.GET,
       url: `${BASE_URL}/${path}`,
       headers: {
@@ -136,24 +169,13 @@ async function waitForResult({
         id: String(id),
       },
     });
-
-    const { status } = pollRes.body;
-    if (status === 'complete' || status === 'completed') {
-      return pollRes.body;
+    return response.body;
+  } catch (error) {
+    if (isTemporary(error)) {
+      return undefined;
     }
-    if (status === 'failed') {
-      const reason = readError(pollRes.body);
-      throw new Error(
-        reason
-          ? `${label} failed in Vadoo: ${reason}`
-          : `${label} failed in Vadoo.`
-      );
-    }
-  } while (Date.now() < timeoutAt);
-
-  throw new Error(
-    `${label} is still processing after 5 minutes. Vadoo ID: ${id}`
-  );
+    throw error;
+  }
 }
 
 async function fetchList({
@@ -204,16 +226,11 @@ function listDropdown({
       if (!auth) {
         return notConnected();
       }
-      const failed = {
-        disabled: true,
-        options: [],
-        placeholder: `Failed to load ${items}. Check your connection.`,
-      };
       try {
         const body = await fetchList({ apiKey: auth.secret_text, path });
         const names = toValues(body);
         if (!Array.isArray(body) && names.length === 0) {
-          return failed;
+          return loadFailed({ items, body });
         }
         const values =
           extraValue && !names.includes(extraValue)
@@ -228,7 +245,7 @@ function listDropdown({
         }
         return loaded(values);
       } catch (error) {
-        return failed;
+        return loadFailed({ items, error });
       }
     },
   });
@@ -240,6 +257,48 @@ function notConnected(): DropdownState<string> {
     options: [],
     placeholder: 'Please connect your account first',
   };
+}
+
+function loadFailed({
+  items,
+  error,
+  body,
+}: {
+  items: string;
+  error?: unknown;
+  body?: unknown;
+}): DropdownState<string> {
+  return {
+    disabled: true,
+    options: [],
+    placeholder: `Failed to load ${items}. ${loadFailureHint({ error, body })}`,
+  };
+}
+
+function loadFailureHint({
+  error,
+  body,
+}: {
+  error?: unknown;
+  body?: unknown;
+}): string {
+  const response = error instanceof HttpError ? error.response : undefined;
+  if (response?.status === 401 || response?.status === 403) {
+    return 'Check your connection.';
+  }
+  if (response?.status === 429) {
+    return 'Too many requests. Wait a minute and try again.';
+  }
+  const reason = readError(response ? response.body : body);
+  return reason ? `Vadoo says: ${reason}` : 'Try again later.';
+}
+
+function isTemporary(error: unknown): boolean {
+  if (!(error instanceof HttpError)) {
+    return true;
+  }
+  const { status } = error.response;
+  return status === 408 || status === 429 || status >= 500;
 }
 
 function loaded(values: string[]): DropdownState<string> {
@@ -279,13 +338,14 @@ function toThemeNames(body: unknown): string[] {
 }
 
 function readError(body: unknown): string | undefined {
-  if (
-    typeof body === 'object' &&
-    body !== null &&
-    'error' in body &&
-    typeof body.error === 'string'
-  ) {
+  if (typeof body !== 'object' || body === null) {
+    return undefined;
+  }
+  if ('error' in body && typeof body.error === 'string') {
     return body.error;
+  }
+  if ('message' in body && typeof body.message === 'string') {
+    return body.message;
   }
   return undefined;
 }

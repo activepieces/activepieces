@@ -57,19 +57,13 @@ export const generateAiImage = createAction({
           };
         }
 
-        const failed = {
-          disabled: true,
-          options: [],
-          placeholder: 'Failed to load characters. Check your connection.',
-        };
-
         try {
           const body = await vadooCommon.fetchList({
             apiKey: auth.secret_text,
             path: 'get_all_characters',
           });
           if (!Array.isArray(body)) {
-            return failed;
+            return vadooCommon.loadFailed({ items: 'characters', body });
           }
           const characters = body.filter(isCharacter);
           if (characters.length === 0) {
@@ -87,7 +81,7 @@ export const generateAiImage = createAction({
             })),
           };
         } catch (error) {
-          return failed;
+          return vadooCommon.loadFailed({ items: 'characters', error });
         }
       },
     }),
