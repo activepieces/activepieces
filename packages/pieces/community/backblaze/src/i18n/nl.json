@@ -66,6 +66,6 @@
   "text/plain": "tekst/gewoon",
   "application/json": "applicatie/json",
   "New File": "Nieuw bestand",
-  "Trigger when a new file is uploaded.": "Trigger wanneer een nieuw bestand wordt geüpload.",
+  "Triggers when a file is uploaded. Uploading over an existing file triggers again. A file that appears with an upload time over 24 hours older than the newest one, e.g. from bucket replication, does not.": "Activeert wanneer een bestand wordt geüpload. Uploaden over een bestaand bestand triggert opnieuw. Een bestand dat verschijnt met een uploadtijd die meer dan 24 uur ouder is dan de nieuwste, bijvoorbeeld door bucketreplicatie, doet dat niet.",
   "Folder Path": "Map pad"
 }
