@@ -70,7 +70,7 @@ export const createJob = createAction({
     }),
     line_items: Property.Array({
       displayName: 'Line Items',
-      description: 'Each item is a line item object with name, unit_price and quantity.',
+      description: 'Each item is a line item object with name, unit_price (in cents) and quantity.',
       required: false,
     }),
     pricing_form: Property.Json({

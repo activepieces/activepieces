@@ -9,7 +9,7 @@ export const createLead = createAction({
   displayName: "Create Lead",
   description: "Creates a lead for an existing customer.",
   audience: 'both',
-  aiMetadata: { description: "Create a new sales lead in Housecall Pro, tied to an existing customer via customer_id. Not idempotent: repeated calls create duplicate leads for the same customer. Optional contact, lead-source, tag, address, and assigned-employee fields can be supplied; use the convert-lead action afterward to turn a lead into an estimate or job.", idempotent: false },
+  aiMetadata: { description: "Create a new sales lead in Housecall Pro, tied to an existing customer via customer_id. Not idempotent: repeated calls create duplicate leads for the same customer. Optional contact, lead-source, tag, address (one), and assigned-employee (one ID) fields can be supplied; use the convert-lead action afterward to turn a lead into an estimate or job.", idempotent: false },
   props: {
     customer_id: Property.ShortText({
       displayName: "Customer ID",
@@ -78,11 +78,12 @@ export const createLead = createAction({
     addresses: Property.Array({
       displayName: "Addresses",
       required: false,
-      description: "Each item is an object with street, city, state, zip and country.",
+      description: "An object with street, city, state and zip. A lead takes one address, so only the first is sent.",
     }),
     assigned_employees: Property.Array({
       displayName: "Assigned Employees",
       required: false,
+      description: "ID of the employee. A lead takes one employee, so only the first is sent.",
     }),
   },
   propertyGroups: [
@@ -125,16 +126,18 @@ export const createLead = createAction({
       leadData['lead_source'] = propsValue['lead_source'];
     }
     if (propsValue['notes']) {
-      leadData['notes'] = propsValue['notes'];
+      leadData['note'] = propsValue['notes'];
     }
     if (propsValue['tags'] && propsValue['tags'].length > 0) {
       leadData['tags'] = propsValue['tags'];
     }
-    if (propsValue['addresses'] && propsValue['addresses'].length > 0) {
-      leadData['addresses'] = propsValue['addresses'];
+    const address = propsValue['addresses']?.find(isObject);
+    if (address) {
+      leadData['address'] = address;
     }
-    if (propsValue['assigned_employees'] && propsValue['assigned_employees'].length > 0) {
-      leadData['assigned_employees'] = propsValue['assigned_employees'];
+    const assignedEmployeeId = propsValue['assigned_employees']?.map(employeeIdOf).find((id) => id !== '');
+    if (assignedEmployeeId) {
+      leadData['assigned_employee_id'] = assignedEmployeeId;
     }
 
     const response = await makeHousecallProRequest(
@@ -147,3 +150,12 @@ export const createLead = createAction({
     return response.body;
   },
 });
+
+function isObject(value: unknown): value is object {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function employeeIdOf(employee: unknown): string {
+  const id = isObject(employee) && 'id' in employee ? employee.id : employee;
+  return typeof id === 'string' ? id.trim() : '';
+}

@@ -1,6 +1,7 @@
 import { createAction, Property } from "@activepieces/pieces-framework";
 import { housecallProAuth, makeHousecallProRequest } from "../common";
 import { HttpMethod } from "@activepieces/pieces-common";
+import { toApiLineItemKind } from "../common/line-item-kind";
 
 export const addJobLineItem = createAction({
   auth: housecallProAuth,
@@ -10,7 +11,7 @@ export const addJobLineItem = createAction({
   description: "Adds a line item to a job.",
   audience: 'both',
   aiMetadata: {
-    description: "Append a single line item (name plus optional price, cost, quantity, kind, and tax settings) to a Housecall Pro job. Not idempotent: each call adds another line item, so repeating it creates duplicates. This endpoint is rate limited. To change an existing line item use Update a single line item for a job.",
+    description: "Append a single line item (name plus optional price, cost, quantity, kind, and tax settings) to a Housecall Pro job. Prices and costs are in cents. Not idempotent: each call adds another line item, so repeating it creates duplicates. This endpoint is rate limited. To change an existing line item use Update a single line item for a job.",
     idempotent: false,
   },
   propertyGroups: [
@@ -34,13 +35,13 @@ export const addJobLineItem = createAction({
     }),
     unit_price: Property.Number({
       displayName: "Unit Price",
-      description: "Charged per unit",
+      description: "Price per unit in cents: 5000 is $50.",
       required: false,
       width: "half",
     }),
     unit_cost: Property.Number({
       displayName: "Unit Cost",
-      description: "Your cost per unit",
+      description: "Your cost per unit in cents.",
       required: false,
       width: "half",
     }),
@@ -65,6 +66,7 @@ export const addJobLineItem = createAction({
     }),
     kind: Property.StaticDropdown({
       displayName: "Kind",
+      description: "Flat Quantity is not in Housecall Pro's API docs and may be refused.",
       required: false,
       options: {
         options: [
@@ -109,7 +111,7 @@ export const addJobLineItem = createAction({
     if (propsValue['unit_cost'] !== undefined) body['unit_cost'] = propsValue['unit_cost'];
     if (propsValue['quantity'] !== undefined) body['quantity'] = propsValue['quantity'];
     if (propsValue['tax_surcharge_type']) body['tax_surcharge_type'] = propsValue['tax_surcharge_type'];
-    if (propsValue['kind']) body['kind'] = propsValue['kind'];
+    if (propsValue['kind']) body['kind'] = toApiLineItemKind(propsValue['kind']);
     if (propsValue['taxable'] !== undefined) body['taxable'] = propsValue['taxable'];
     if (propsValue['service_line_id']) body['service_line_id'] = propsValue['service_line_id'];
     if (propsValue['service_line_type']) body['service_line_type'] = propsValue['service_line_type'];

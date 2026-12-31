@@ -1,6 +1,7 @@
 import { createAction, Property, MarkdownVariant } from "@activepieces/pieces-framework";
 import { housecallProAuth, makeHousecallProRequest } from "../common";
 import { HttpMethod } from "@activepieces/pieces-common";
+import { toApiLineItemKind } from "../common/line-item-kind";
 
 export const updateJobLineItem = createAction({
   auth: housecallProAuth,
@@ -10,7 +11,7 @@ export const updateJobLineItem = createAction({
   description: "Changes a line item on a job.",
   audience: 'both',
   aiMetadata: {
-    description: "Update fields on an existing line item of a Housecall Pro job, identified by job ID and line item ID; only supplied fields change. Idempotent because it targets a stable line item ID. To add a new line item use Add a line item to a job instead.",
+    description: "Update fields on an existing line item of a Housecall Pro job, identified by job ID and line item ID; only supplied fields change. Prices and costs are in cents. Idempotent because it targets a stable line item ID. To add a new line item use Add a line item to a job instead.",
     idempotent: true,
   },
   propertyGroups: [
@@ -57,13 +58,13 @@ export const updateJobLineItem = createAction({
     }),
     unit_price: Property.Number({
       displayName: "Unit Price",
-      description: "Charged per unit",
+      description: "Price per unit in cents: 5000 is $50.",
       required: false,
       width: "half",
     }),
     unit_cost: Property.Number({
       displayName: "Unit Cost",
-      description: "Your cost per unit",
+      description: "Your cost per unit in cents.",
       required: false,
       width: "half",
     }),
@@ -75,6 +76,7 @@ export const updateJobLineItem = createAction({
     }),
     kind: Property.StaticDropdown({
       displayName: "Kind",
+      description: "Flat Quantity is not in Housecall Pro's API docs and may be refused.",
       required: false,
       options: {
         options: [
@@ -105,7 +107,7 @@ export const updateJobLineItem = createAction({
     if (propsValue['unit_price'] !== undefined) body['unit_price'] = propsValue['unit_price'];
     if (propsValue['unit_cost'] !== undefined) body['unit_cost'] = propsValue['unit_cost'];
     if (propsValue['quantity'] !== undefined) body['quantity'] = propsValue['quantity'];
-    if (propsValue['kind']) body['kind'] = propsValue['kind'];
+    if (propsValue['kind']) body['kind'] = toApiLineItemKind(propsValue['kind']);
     if (propsValue['taxable'] !== undefined) body['taxable'] = propsValue['taxable'];
     if (propsValue['description']) body['description'] = propsValue['description'];
 

@@ -18,12 +18,9 @@ export const getCustomers = createAction({
     }),
     page_size: Property.Number({
       displayName: 'Page Size',
+      description: 'Customers per page, up to 100.',
       required: false,
       defaultValue: 50,
-      display: 'stepper',
-      min: 1,
-      max: 100,
-      step: 1,
     }),
     q: Property.ShortText({
       displayName: 'Search',

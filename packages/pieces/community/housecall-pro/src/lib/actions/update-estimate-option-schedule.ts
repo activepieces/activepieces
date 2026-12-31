@@ -39,7 +39,7 @@ export const updateEstimateOptionSchedule = createAction({
     dispatched_employees: Property.Array({
       displayName: "Dispatched Employees",
       required: false,
-      description: "Each item is an object with an employee_id.",
+      description: "Each item is an object with an employee_id. An empty list is not sent.",
     }),
   },
   async run({ auth, propsValue }) {
@@ -53,7 +53,7 @@ export const updateEstimateOptionSchedule = createAction({
     if (propsValue["expand"] && propsValue["expand"].length) {
       body["expand"] = propsValue["expand"].join(",");
     }
-    if (propsValue["dispatched_employees"]) {
+    if (propsValue["dispatched_employees"] && propsValue["dispatched_employees"].length > 0) {
       body["dispatched_employees"] = propsValue["dispatched_employees"];
     }
 
