@@ -1,9 +1,7 @@
 import { createPiece } from '@activepieces/pieces-framework';
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { PieceCategory } from '@activepieces/pieces-framework';
 
 import { youtrackAuth } from './lib/auth';
-import { youtrackClient } from './lib/common/client';
 
 import { createIssueAction } from './lib/actions/create-issue';
 import { getIssueAction } from './lib/actions/get-issue';
@@ -46,6 +44,7 @@ import { listSavedSearchesAction } from './lib/actions/list-saved-searches';
 import { deleteIssueAction } from './lib/actions/delete-issue';
 import { updateCommentAction } from './lib/actions/update-comment';
 import { deleteCommentAction } from './lib/actions/delete-comment';
+import { youtrackCustomApiCall } from './lib/actions/custom-api-call';
 import { newIssueTrigger } from './lib/triggers/new-issue';
 import { updatedIssueTrigger } from './lib/triggers/updated-issue';
 
@@ -54,11 +53,11 @@ export { youtrackAuth };
 export const youtrack = createPiece({
   displayName: 'YouTrack',
   description: 'JetBrains project management and issue tracking for agile teams.',
-  minimumSupportedRelease: '0.36.1',
+  minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/youtrack.png',
   categories: [PieceCategory.DEVELOPER_TOOLS],
   auth: youtrackAuth,
-  authors: ['cumonvip1', 'OdaiAhmed99'],
+  authors: ['cumonvip1', 'OdaiAhmed99', 'Talaljaber'],
   actions: [
     createIssueAction,
     getIssueAction,
@@ -101,13 +100,7 @@ export const youtrack = createPiece({
     deleteIssueAction,
     updateCommentAction,
     deleteCommentAction,
-    createCustomApiCallAction({
-      baseUrl: (auth) => youtrackClient.normalizeBaseUrl(auth?.props.baseUrl) + '/api',
-      auth: youtrackAuth,
-      authMapping: async (auth) => {
-        return { Authorization: 'Bearer ' + String(auth.props.apiToken).trim() };
-      },
-    }),
+    youtrackCustomApiCall,
   ],
   triggers: [newIssueTrigger, updatedIssueTrigger],
 });
