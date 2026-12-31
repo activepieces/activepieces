@@ -16,7 +16,7 @@ export const qdrantAuth = PieceAuth.CustomAuth({
 		serverAddress: Property.ShortText({
 			displayName: 'Server Address',
 			required: true,
-			description: 'Your Qdrant URL. Port 6333 is used when none is given.',
+			description: 'Your Qdrant URL. Port 6333 is used when none is given or it is 443. A path is ignored.',
 			placeholder: 'https://xyz-example.cloud.qdrant.io:6333',
 		}),
 		key: PieceAuth.SecretText({

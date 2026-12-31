@@ -35,7 +35,12 @@ export const deletePoints = createAction({
         }),
       });
     }
-    const filter = qdrantUtils.convertToFilter({
+    if (propsValue.getPointsBy !== 'Filtering') {
+      throw new Error(
+        `Select Points By must be Ids or Filtering, not "${propsValue.getPointsBy}". Nothing was deleted.`
+      );
+    }
+    const filter = qdrantUtils.convertToDeleteFilter({
       must: propsValue.infosToGetPoint['must'],
       must_not: propsValue.infosToGetPoint['must_not'],
     });

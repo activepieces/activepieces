@@ -34,6 +34,24 @@ function convertToFilter({
 	};
 }
 
+function convertToDeleteFilter({
+	must,
+	must_not,
+}: {
+	must?: Record<string, unknown>;
+	must_not?: Record<string, unknown>;
+}): QdrantFilter {
+	const isNarrowed =
+		toFilledRows({ fields: must }).length > 0 ||
+		toFilledRows({ fields: must_not }).some(([, value]) => !isEmptyList(value));
+	if (!isNarrowed) {
+		throw new Error(
+			'Fill in Must Have or Must Not Have. An empty filter would delete every point in the collection, so nothing was deleted.',
+		);
+	}
+	return convertToFilter({ must, must_not });
+}
+
 function parseEmbeddings({ text }: { text: string }): QdrantEmbeddingsInput {
 	if (text[0] === '[') {
 		try {
@@ -61,26 +79,56 @@ function toConditions({ fields }: { fields?: Record<string, unknown> }): QdrantC
 		const value = parseFilterValue({ value: rawValue });
 
 		if (['id', 'ids'].includes(key.toLocaleLowerCase())) {
-			return [{ has_id: (value instanceof Array ? value : [value]).map(toPointId) }];
+			return [
+				{ has_id: (value instanceof Array ? value : [value]).map((id) => parsePointId({ id })) },
+			];
 		}
 
 		if (value instanceof Array) {
-			return [
-				{ key, match: { any: value } },
-				{ key, match: { value } },
-			];
+			return [toListCondition({ key, values: value })];
 		}
 
 		return [{ key, match: { value } }];
 	});
 }
 
-function toPointId(id: unknown): QdrantPointId {
-	return typeof id === 'number' ? id : String(id);
+function toListCondition({ key, values }: { key: string; values: unknown[] }): QdrantCondition {
+	const texts = values.filter((value) => typeof value === 'string');
+	const numbers = values.filter((value) => typeof value === 'number');
+	const booleans = values.filter((value) => typeof value === 'boolean');
+	if (texts.length + numbers.length + booleans.length !== values.length) {
+		throw new Error(`The list for "${key}" can only hold text, whole numbers and true or false.`);
+	}
+	const conditions: QdrantCondition[] = [
+		...(texts.length > 0 || values.length === 0 ? [{ key, match: { any: texts } }] : []),
+		...(numbers.length > 0 ? [{ key, match: { any: numbers } }] : []),
+		...[...new Set(booleans)].map((value) => ({ key, match: { value } })),
+	];
+	return conditions.length === 1 ? conditions[0] : { should: conditions };
+}
+
+function toFilledRows({ fields }: { fields: unknown }): [string, unknown][] {
+	if (fields === undefined || fields === null || fields === '') {
+		return [];
+	}
+	if (typeof fields !== 'object' || Array.isArray(fields)) {
+		throw new Error('Must Have and Must Not Have need key and value pairs. Nothing was deleted.');
+	}
+	return Object.entries(fields).filter(([key]) => key.trim().length > 0);
+}
+
+function isEmptyList(value: unknown): boolean {
+	const parsed = parseFilterValue({ value });
+	return Array.isArray(parsed) && parsed.length === 0;
+}
+
+function unquote({ text }: { text: string }): string {
+	return text.trim().replace(/^(["'])(.*)\1$/, '$2').trim();
 }
 
 function parsePointId({ id }: { id: unknown }): QdrantPointId {
-	const value = typeof id === 'string' && /^\d+$/.test(id) ? Number(id) : id;
+	const text = typeof id === 'string' ? unquote({ text: id }) : id;
+	const value = typeof text === 'string' && /^\d+$/.test(text) ? Number(text) : text;
 	if (typeof value === 'string') {
 		return value;
 	}
@@ -107,29 +155,21 @@ function splitPointIds({ text }: { text: string }): unknown[] {
 	if (Array.isArray(parsed)) {
 		return parsed;
 	}
-	if (typeof parsed === 'string' && parsed.trim().startsWith('[')) {
-		const nested = tryParseJson({ text: parsed.trim() });
-		if (Array.isArray(nested)) {
-			return nested;
-		}
+	if (typeof parsed === 'string') {
+		return splitPointIds({ text: parsed });
 	}
-	if (typeof parsed === 'number' || typeof parsed === 'string') {
-		return [parsed];
-	}
-	return text
-		.split(',')
-		.map((part) => part.trim())
-		.filter((part) => part.length > 0);
+	return text.split(',');
 }
 
 function parsePointIds({ text }: { text: unknown }): QdrantPointId[] {
-	const ids = splitPointIds({ text: String(text).trim() }).filter(
-		(id) => !(typeof id === 'string' && id.trim().length === 0),
+	const ids = splitPointIds({ text: String(text ?? '') });
+	const filledIds = ids.filter(
+		(id) => !(typeof id === 'string' && unquote({ text: id }).length === 0),
 	);
-	if (ids.length === 0) {
+	if (ids.length > 0 && filledIds.length === 0) {
 		throw new Error('Enter at least one point ID.');
 	}
-	return ids.map((id) => parsePointId({ id: typeof id === 'string' ? id.trim() : id }));
+	return filledIds.map((id) => parsePointId({ id }));
 }
 
 function pointsSelector({
@@ -172,7 +212,7 @@ function parseFilterValue({ value }: { value: unknown }): unknown {
 export const qdrantUtils = {
 	decodeEmbeddings,
 	convertToFilter,
-	toPointId,
+	convertToDeleteFilter,
 	parsePointId,
 	parsePointIds,
 	pointsSelector,

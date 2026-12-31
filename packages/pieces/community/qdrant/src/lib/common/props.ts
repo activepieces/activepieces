@@ -13,7 +13,7 @@ function collectionName<R extends boolean>({
 function must<R extends boolean>({
 	required,
 	displayName = 'Must Have',
-	description = 'Payload key and value pairs a point must have.',
+	description = 'Payload values a point must have. The key id means the point ID. Typed values match text only: type [2024] or [true] to match a number or true/false.',
 }: PropParams<R>) {
 	return Property.Object({ displayName, description, required });
 }
@@ -21,7 +21,7 @@ function must<R extends boolean>({
 function mustNot<R extends boolean>({
 	required,
 	displayName = 'Must Not Have',
-	description = 'Payload key and value pairs a point must not have.',
+	description = 'Payload values a point must not have. The key id means the point ID. Typed values match text only: type [2024] or [true] to match a number or true/false.',
 }: PropParams<R>) {
 	return Property.Object({ displayName, description, required });
 }

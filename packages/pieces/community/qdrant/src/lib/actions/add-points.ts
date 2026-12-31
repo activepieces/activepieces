@@ -132,9 +132,14 @@ export const addPointsToCollection = createAction({
       });
     }
 
-    const collections = (await client.getCollections()).collections;
+    const { collections } = await client.getCollections();
     const collectionName = propsValue.collectionName;
-    if (!collections.find((collection) => collection.name === collectionName)) {
+    const collectionExists =
+      collections.some((collection) => collection.name === collectionName) ||
+      (await client.getAliases()).aliases.some(
+        (alias) => alias.alias_name === collectionName
+      );
+    if (!collectionExists) {
       await client.createCollection(collectionName, {
         vectors: {
           size: embeddingsLen,
