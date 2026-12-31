@@ -5,13 +5,16 @@ import {
   McpAuthConfig,
   McpAuthType,
   McpProtocol,
+  tryCatch,
 } from '@activepieces/pieces-framework';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { ListToolsResultSchema } from '@modelcontextprotocol/sdk/types.js';
 import { mcpAuth } from '../auth';
 
 const MAX_TOOL_PAGES = 100;
+const END_SESSION_TIMEOUT_MS = 2000;
 
 async function connect(auth: McpClientAuthValue): Promise<Client> {
   const headers = buildAuthHeaders(toAuthConfig(auth));
@@ -33,18 +36,35 @@ async function connect(auth: McpClientAuthValue): Promise<Client> {
 async function listTools(auth: McpClientAuthValue): Promise<McpToolInfo[]> {
   const client = await connect(auth);
   try {
-    return await fetchTools(client);
+    return await fetchTools({ client });
   } finally {
-    await client.close();
+    await close(client);
   }
 }
 
-async function fetchTools(client: Client): Promise<McpToolInfo[]> {
+async function close(client: Client): Promise<void> {
+  const { transport } = client;
+  if (transport instanceof StreamableHTTPClientTransport) {
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, END_SESSION_TIMEOUT_MS);
+    });
+    await Promise.race([tryCatch(() => transport.terminateSession()), timeout]);
+    clearTimeout(timer);
+  }
+  await client.close();
+}
+
+async function fetchTools({ client, timeoutMs }: { client: Client; timeoutMs?: number }): Promise<McpToolInfo[]> {
   const collected: McpToolInfo[] = [];
   const seenCursors = new Set<string>();
   let cursor: string | undefined;
   for (let page = 0; page < MAX_TOOL_PAGES; page++) {
-    const { tools, nextCursor } = await client.listTools(cursor ? { cursor } : undefined);
+    const { tools, nextCursor } = await client.request(
+      { method: 'tools/list', params: cursor ? { cursor } : undefined },
+      ListToolsResultSchema,
+      timeoutMs ? { timeout: timeoutMs } : undefined,
+    );
     collected.push(...tools);
     if (!nextCursor || seenCursors.has(nextCursor)) {
       break;
@@ -110,7 +130,7 @@ function parseHeaders(raw: string | undefined): Record<string, string> {
   );
 }
 
-export const mcpClient = { connect, listTools };
+export const mcpClient = { connect, close, listTools, fetchTools };
 
 export type McpClientAuthValue = AppConnectionValueForAuthProperty<typeof mcpAuth>;
 export type McpToolInfo = Awaited<ReturnType<Client['listTools']>>['tools'][number];

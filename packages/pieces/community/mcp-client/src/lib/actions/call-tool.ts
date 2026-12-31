@@ -7,6 +7,9 @@ import {
 } from '@activepieces/pieces-framework';
 import { mcpAuth } from '../auth';
 import { mcpClient, McpToolInfo } from '../common/client';
+import { toolArguments } from '../common/tool-arguments';
+
+const TOOL_LOOKUP_TIMEOUT_MS = 10000;
 
 export const callTool = createAction({
   auth: mcpAuth,
@@ -64,20 +67,16 @@ export const callTool = createAction({
   },
   async run(context) {
     const { tool, args } = context.propsValue;
-    const { data: tools } = await tryCatch(() => mcpClient.listTools(context.auth));
-    const selected = tools?.find((candidate) => candidate.name === tool);
-    const callArguments = selected
-      ? dropEmptyOptionalObjects({ args: args ?? {}, required: selected.inputSchema.required ?? [] })
-      : args ?? {};
     const client = await mcpClient.connect(context.auth);
     try {
+      const callArguments = await toCallArguments({ client, tool, args: args ?? {} });
       const result = await client.callTool({ name: tool, arguments: callArguments });
       if (isErrorResult(result)) {
         throw new Error(extractText(result) || `MCP tool "${tool}" returned an error.`);
       }
       return result;
     } finally {
-      await client.close();
+      await mcpClient.close(client);
     }
   },
 });
@@ -87,23 +86,19 @@ function toolLabel(tool: McpToolInfo): string {
   return title.length > 0 && title !== tool.name ? `${title} (${tool.name})` : tool.name;
 }
 
-function isEmptyPlainObject(value: unknown): boolean {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    !Array.isArray(value) &&
-    Object.keys(value).length === 0
-  );
-}
-
-function dropEmptyOptionalObjects(params: {
+async function toCallArguments({ client, tool, args }: {
+  client: Awaited<ReturnType<typeof mcpClient.connect>>;
+  tool: string;
   args: Record<string, unknown>;
-  required: string[];
-}): Record<string, unknown> {
-  const { args, required } = params;
-  return Object.fromEntries(
-    Object.entries(args).filter(([key, value]) => required.includes(key) || !isEmptyPlainObject(value)),
+}): Promise<Record<string, unknown>> {
+  if (!toolArguments.hasEmptyObject(args)) {
+    return args;
+  }
+  const { data: tools } = await tryCatch(() =>
+    mcpClient.fetchTools({ client, timeoutMs: TOOL_LOOKUP_TIMEOUT_MS }),
   );
+  const selected = tools?.find((candidate) => candidate.name === tool);
+  return toolArguments.dropInvalidEmptyObjects({ args, inputSchema: selected?.inputSchema });
 }
 
 function jsonKindHint(type: string | undefined): string {

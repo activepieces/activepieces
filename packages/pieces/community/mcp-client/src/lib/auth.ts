@@ -100,8 +100,8 @@ export const mcpClientAuth = PieceAuth.CustomAuth({
     }),
     headers: PieceAuth.SecretText({
       displayName: 'Custom Headers',
-      description: 'As a JSON object. Used when Authentication is "Custom Headers".',
-      placeholder: '{"x-tenant": "acme"}',
+      description:
+        'A JSON object, e.g. {"x-tenant": "acme"}. Used when Authentication is "Custom Headers".',
       required: false,
     }),
   },
