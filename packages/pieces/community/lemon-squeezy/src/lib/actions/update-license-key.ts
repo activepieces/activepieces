@@ -29,8 +29,8 @@ export const updateLicenseKey = createAction({
     }),
     activationLimit: Property.Number({ displayName: 'Activation Limit', description: 'New maximum number of activations.', required: false, width: 'half' }),
     unlimitedActivations: Property.Checkbox({ displayName: 'Unlimited Activations', description: 'Removes the limit.', required: false, defaultValue: false, width: 'half' }),
-    expiresAt: Property.ShortText({ displayName: 'Expires At', description: 'New expiry date and time.', required: false, placeholder: '2027-01-31', width: 'half' }),
-    neverExpires: Property.Checkbox({ displayName: 'Never Expires', description: 'Removes the expiry date.', required: false, defaultValue: false, width: 'half' }),
+    expiresAt: Property.ShortText({ displayName: 'Expires At', description: 'New expiry date and time. A date alone ends at 00:00 UTC that day.', required: false, placeholder: '2027-01-31T23:59:59Z' }),
+    neverExpires: Property.Checkbox({ displayName: 'Never Expires', description: 'Removes the expiry date.', required: false, defaultValue: false }),
     disabled: Property.StaticDropdown({
       displayName: 'Status',
       required: false,

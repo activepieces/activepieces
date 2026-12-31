@@ -12,7 +12,7 @@ export const pauseSubscription = createAction({
   classification: 'WRITE',
   aiMetadata: {
     description:
-      'Pauses payment collection on a Lemon Squeezy subscription. Mode "void" stops access while paused; mode "free" keeps access for free. Optional resume date (ISO 8601); without it the pause lasts until Unpause Subscription. Idempotent.',
+      'Pauses payment collection on a Lemon Squeezy subscription. Mode "void" voids the invoices, so customers are not charged while you cannot provide the service; mode "free" offers the service for free while payment collection is halted. Optional resume date (ISO 8601); without it the pause lasts until Unpause Subscription. Idempotent.',
     idempotent: true,
   },
   outputSchema: recordSchema(flatFields.subscription),

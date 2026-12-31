@@ -39,8 +39,8 @@ export const createDiscount = createAction({
       required: true,
     }),
     maxRedemptions: Property.Number({ displayName: 'Max Redemptions', description: 'Leave empty for unlimited redemptions.', required: false }),
-    startsAt: Property.ShortText({ displayName: 'Starts At', description: 'Empty: starts now.', required: false, placeholder: '2026-11-27', width: 'half' }),
-    expiresAt: Property.ShortText({ displayName: 'Expires At', description: 'Empty: never expires.', required: false, placeholder: '2026-12-01', width: 'half' }),
+    startsAt: Property.ShortText({ displayName: 'Starts At', description: 'Empty: starts now. A date alone starts at 00:00 UTC that day.', required: false, placeholder: '2026-11-27T00:00:00Z' }),
+    expiresAt: Property.ShortText({ displayName: 'Expires At', description: 'Empty: never expires. A date alone ends at 00:00 UTC that day.', required: false, placeholder: '2026-12-01T23:59:59Z' }),
     subscriptionInfo: Property.MarkDown({
       value: 'Only applies when the code is used on a subscription.',
       variant: MarkdownVariant.INFO,

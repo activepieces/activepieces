@@ -13,7 +13,7 @@ export const changeSubscriptionPlan = createAction({
   classification: 'WRITE',
   aiMetadata: {
     description:
-      'Moves a Lemon Squeezy subscription to another variant (plan) by subscription ID and variant ID. Can charge the customer: prorated by default, immediately if requested. Repeating the same change leaves the subscription unchanged.',
+      'Moves a Lemon Squeezy subscription to another variant (plan) by subscription ID and variant ID. Can charge the customer: by default the prorated charge goes on the next billing cycle, but Lemon Squeezy may change the billing date or charge immediately when the billing cycle differs, the subscription becomes free or stops being free, or a trial starts or ends. It also charges immediately if requested. Repeating the same change leaves the subscription unchanged.',
     idempotent: true,
   },
   outputSchema: recordSchema(flatFields.subscription),
@@ -41,7 +41,7 @@ export const changeSubscriptionPlan = createAction({
       options: async ({ auth, productId }) => variantOptions({ auth, productId }),
     }),
     billingInfo: Property.MarkDown({
-      value: 'Leave both unticked to prorate on the next invoice. Tick one at most.',
+      value: 'Leave both unticked to prorate the charge for the next billing cycle. Lemon Squeezy may still change the billing date or charge immediately if the variant has a different billing cycle (from monthly to yearly, etc), the subscription is no longer free or is now free, or a trial starts or ends. Tick one at most.',
       variant: MarkdownVariant.INFO,
     }),
     invoiceImmediately: Property.Checkbox({

@@ -58,10 +58,6 @@ export const pageProps = (noun: string) => ({
     displayName: 'Per Page',
     description: `How many ${noun} to return, from 1 to 100.`,
     required: false,
-    display: 'stepper',
-    min: 1,
-    max: 100,
-    step: 1,
     defaultValue: 10,
   }),
 });

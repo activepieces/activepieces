@@ -275,7 +275,7 @@ const REQUEST_TIMEOUT_MS = 30_000;
 
 let verifiedTlsAgent: Promise<unknown> | undefined;
 
-export function verifiedTls(): Promise<unknown> {
+function verifiedTls(): Promise<unknown> {
   verifiedTlsAgent ??= import('undici').then(({ Agent }) => new Agent({ connect: { rejectUnauthorized: true } }));
   return verifiedTlsAgent;
 }

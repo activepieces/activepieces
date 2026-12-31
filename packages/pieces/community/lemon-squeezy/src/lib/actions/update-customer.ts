@@ -13,7 +13,7 @@ export const updateCustomer = createAction({
   classification: 'WRITE',
   aiMetadata: {
     description:
-      'Updates a Lemon Squeezy customer by ID: name, email, city, region, country (2-letter code), or archives the customer. Only the fields you provide change; at least one is required. Idempotent: repeating the same update leaves the customer unchanged.',
+      'Updates a Lemon Squeezy customer by ID: name, email, city, region, country (2-letter code), or archives the customer, who then no longer receives marketing emails. Only the fields you provide change; at least one is required. Idempotent: repeating the same update leaves the customer unchanged.',
     idempotent: true,
   },
   outputSchema: recordSchema(flatFields.customer),
@@ -35,7 +35,7 @@ export const updateCustomer = createAction({
     country: Property.ShortText({ displayName: 'Country', description: 'Two-letter country code.', required: false, placeholder: 'US' }),
     archive: Property.Checkbox({
       displayName: 'Archive Customer',
-      description: 'Hides the customer. You can restore them in your dashboard.',
+      description: 'An archived customer no longer receives marketing emails.',
       required: false,
       defaultValue: false,
     }),
