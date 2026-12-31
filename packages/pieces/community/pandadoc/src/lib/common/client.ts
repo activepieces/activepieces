@@ -70,8 +70,6 @@ function verifiedTls(): Promise<unknown> {
   return verifiedTlsAgent;
 }
 
-export const pandadocTransport = { getDispatcher: verifiedTls };
-
 export async function pandadocRequest<T extends HttpMessageBody = HttpMessageBody>({
   apiKey,
   method,

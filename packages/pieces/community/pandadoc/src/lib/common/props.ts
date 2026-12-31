@@ -35,7 +35,7 @@ function recipients() {
 function fieldValues() {
   return Property.Object({
     displayName: 'Field Values',
-    description: 'Add every field tag in the file with a value, or creation can fail.',
+    description: 'The field tag ID or PDF form field name, and its value.',
     required: false,
   });
 }

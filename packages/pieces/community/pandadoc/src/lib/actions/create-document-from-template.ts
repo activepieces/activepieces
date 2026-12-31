@@ -47,7 +47,7 @@ export const createDocumentFromTemplate = createAction({
       },
     }),
     fields_note: Property.MarkDown({
-      value: 'Template fields left empty keep the template default.',
+      value: 'Only template fields with a merge field name are listed. Fields left empty keep the template default.',
       variant: MarkdownVariant.INFO,
     }),
     fields: templateFields,

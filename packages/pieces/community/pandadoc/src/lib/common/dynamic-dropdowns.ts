@@ -11,6 +11,23 @@ async function fetchList({ apiKey, path, query }: { apiKey: string; path: string
   return items.map(pandadocNormalize.rec);
 }
 
+async function fetchPages({ apiKey, path }: { apiKey: string; path: string }): Promise<Record<string, unknown>[]> {
+  const items: Record<string, unknown>[] = [];
+  for (let page = 1; page <= MAX_LIST_PAGES; page++) {
+    const batch = await fetchList({ apiKey, path, query: { count: LIST_PAGE_SIZE, page } }).catch((error: unknown) => {
+      if (page === 1) {
+        throw error;
+      }
+      return [];
+    });
+    items.push(...batch);
+    if (batch.length < LIST_PAGE_SIZE) {
+      break;
+    }
+  }
+  return items;
+}
+
 function shortId(id: string): string {
   return id.length > 8 ? `${id.substring(0, 8)}...` : id;
 }
@@ -37,11 +54,16 @@ async function documentOptions({ apiKey, searchValue }: { apiKey: string; search
 }
 
 async function templateOptions({ apiKey, searchValue }: { apiKey: string; searchValue: string | undefined }) {
-  const templates = await fetchList({
-    apiKey,
-    path: '/templates',
-    query: { count: 100, q: searchValue && searchValue.trim().length > 0 ? searchValue.trim() : undefined },
-  });
+  return toTemplateOptions(
+    await fetchList({
+      apiKey,
+      path: '/templates',
+      query: { count: LIST_PAGE_SIZE, q: searchValue && searchValue.trim().length > 0 ? searchValue.trim() : undefined },
+    }),
+  );
+}
+
+function toTemplateOptions(templates: Record<string, unknown>[]) {
   return templates.flatMap((template) => {
     const id = pandadocNormalize.str(template['id']);
     return id === null ? [] : [{ label: `${label({ name: template['name'], fallback: id })} - ${shortId(id)}`, value: id }];
@@ -49,7 +71,7 @@ async function templateOptions({ apiKey, searchValue }: { apiKey: string; search
 }
 
 async function folderOptions({ apiKey }: { apiKey: string }) {
-  const folders = await fetchList({ apiKey, path: '/documents/folders', query: { count: 100 } });
+  const folders = await fetchPages({ apiKey, path: '/documents/folders' });
   return folders.flatMap((folder) => {
     const id = pandadocNormalize.str(folder['uuid']);
     return id === null ? [] : [{ label: `${label({ name: folder['name'], fallback: id })} - ${shortId(id)}`, value: id }];
@@ -122,7 +144,7 @@ export const templateDropdown = Property.Dropdown({
 export const templateFilterDropdown = Property.MultiSelectDropdown({
   auth: pandadocAuth,
   displayName: 'Filter by Templates',
-  description: 'Only documents from these templates. Empty: all.',
+  description: 'Only documents from these templates (first 500 listed). Empty: all.',
   required: false,
   refreshers: [],
   options: async ({ auth }) => {
@@ -130,7 +152,7 @@ export const templateFilterDropdown = Property.MultiSelectDropdown({
       return unauthenticated();
     }
     try {
-      return loaded({ options: await templateOptions({ apiKey: auth.secret_text, searchValue: undefined }), emptyText: 'No templates found' });
+      return loaded({ options: toTemplateOptions(await fetchPages({ apiKey: auth.secret_text, path: '/templates' })), emptyText: 'No templates found' });
     } catch (error) {
       return failed(error);
     }
@@ -291,7 +313,7 @@ export const formDropdown = Property.Dropdown({
       return unauthenticated();
     }
     try {
-      const forms = await fetchList({ apiKey: auth.secret_text, path: '/forms', query: { count: 100 } });
+      const forms = await fetchPages({ apiKey: auth.secret_text, path: '/forms' });
       return loaded({
         options: forms.flatMap((form) => {
           const id = pandadocNormalize.str(form['id']);
@@ -718,3 +740,6 @@ export const customTagInput = Property.ShortText({
 });
 
 export const usStateDropdown = stateDropdown;
+
+const LIST_PAGE_SIZE = 100;
+const MAX_LIST_PAGES = 5;

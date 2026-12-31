@@ -29,8 +29,8 @@ export const createOrUpdateContact = createAction({
   props: {
     contact_id: contactUpdateDropdown,
     update_note: Property.MarkDown({
-      value: 'On an update, First Name, Last Name, Company, Phone, Street Address, City and Postal Code are cleared in PandaDoc if left empty. Empty dropdowns and Custom fields keep their value.',
-      variant: MarkdownVariant.WARNING,
+      value: 'On an update, fields left empty keep their current value in PandaDoc.',
+      variant: MarkdownVariant.INFO,
     }),
     email: Property.ShortText({ displayName: 'Email', required: false, placeholder: 'jane@example.com' }),
     first_name: Property.ShortText({ displayName: 'First Name', required: false, width: 'half' }),

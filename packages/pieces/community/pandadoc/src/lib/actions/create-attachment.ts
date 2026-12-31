@@ -20,12 +20,12 @@ export const createAttachment = createAction({
   props: {
     document_id: documentDropdown,
     file_note: Property.MarkDown({
-      value: 'Add a **File** or a **File URL**. The file is used if both are set.',
+      value: 'Add a **File** or a **File URL**. The file is used if both are set.\n\nPandaDoc downloads a File URL after this step ends. If the download fails, nothing is attached and no error is shown.',
       variant: MarkdownVariant.INFO,
     }),
     source: Property.ShortText({
       displayName: 'File URL',
-      description: 'Public HTTPS link to the file to attach.',
+      description: 'Public HTTPS link that opens the file without a redirect.',
       required: false,
       placeholder: 'https://example.com/terms.pdf',
     }),

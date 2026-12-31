@@ -27,6 +27,10 @@ export const createDocumentFromFile = createAction({
     file: Property.File({ displayName: 'File', description: 'PDF or DOCX from an earlier step.', required: false }),
     url: Property.ShortText({ displayName: 'File URL', description: 'Public HTTPS link to a PDF file.', required: false, placeholder: 'https://example.com/proposal.pdf' }),
     recipients: pandadocProps.recipients(),
+    fields_note: Property.MarkDown({
+      value: 'Every field tag that has an ID needs a value here, or creation fails. Leave the ID out of signature tags, because they cannot be filled.',
+      variant: MarkdownVariant.INFO,
+    }),
     fields: pandadocProps.fieldValues(),
     parse_form_fields: Property.Checkbox({
       displayName: 'Parse Form Fields',
@@ -42,7 +46,7 @@ export const createDocumentFromFile = createAction({
   propertyGroups: [
     { key: 'document', display: 'section', label: 'Document', icon: 'file', props: ['name', 'file_note', 'file', 'url'] },
     { key: 'recipients', display: 'section', label: 'Recipients', icon: 'users', props: ['recipients'] },
-    { key: 'fields', display: 'section', label: 'Fields', icon: 'text', props: ['fields', 'parse_form_fields'] },
+    { key: 'fields', display: 'section', label: 'Fields', icon: 'text', props: ['fields_note', 'fields', 'parse_form_fields'] },
     { key: 'organize', display: 'section', label: 'Organize', icon: 'tag', props: ['folder_id', 'tags', 'metadata'] },
   ],
   outputSchema: pandadocSchemas['createdDocument'],
