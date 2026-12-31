@@ -815,6 +815,9 @@
       "@activepieces/piece-lusha": [
         "packages/pieces/community/lusha/src/index.ts"
       ],
+      "@activepieces/piece-lxmone": [
+        "packages/pieces/community/lxmone/src/index.ts"
+      ],
       "@activepieces/piece-magical-api": [
         "packages/pieces/community/magical-api/src/index.ts"
       ],

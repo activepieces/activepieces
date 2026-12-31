@@ -5685,6 +5685,18 @@
         "tslib": "^2.3.0",
       },
     },
+    "packages/pieces/community/lxmone": {
+      "name": "@activepieces/piece-lxmone",
+      "version": "0.0.1",
+      "dependencies": {
+        "@activepieces/pieces-common": "workspace:*",
+        "@activepieces/pieces-framework": "workspace:*",
+      },
+      "devDependencies": {
+        "tslib": "2.6.2",
+        "vitest": "5.0.5",
+      },
+    },
     "packages/pieces/community/magical-api": {
       "name": "@activepieces/piece-magical-api",
       "version": "0.4.1",
@@ -12510,6 +12522,8 @@
     "@activepieces/piece-lusha": ["@activepieces/piece-lusha@workspace:packages/pieces/community/lusha"],
 
     "@activepieces/piece-luxury-presence": ["@activepieces/piece-luxury-presence@workspace:packages/pieces/community/luxury-presence"],
+
+    "@activepieces/piece-lxmone": ["@activepieces/piece-lxmone@workspace:packages/pieces/community/lxmone"],
 
     "@activepieces/piece-magical-api": ["@activepieces/piece-magical-api@workspace:packages/pieces/community/magical-api"],
 
