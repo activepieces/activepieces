@@ -182,7 +182,7 @@ function bodyOf({ body, bodyType }: { body: unknown; bodyType: unknown }): unkno
     return undefined;
   }
   const data: unknown = Reflect.get(body, 'data');
-  if (bodyType === 'form_data') {
+  if (bodyType === 'form_data' && data !== undefined && data !== null) {
     if (!Array.isArray(data)) {
       throw new Error('Form Data must be a list of fields.');
     }
@@ -194,9 +194,9 @@ function bodyOf({ body, bodyType }: { body: unknown; bodyType: unknown }): unkno
       if (typeof name !== 'string') {
         continue;
       }
-      if (Reflect.get(field, 'fieldType') === 'file' && typeof file === 'object' && file !== null) {
-        const fileData: unknown = Reflect.get(file, 'data');
-        const filename: unknown = Reflect.get(file, 'filename');
+      if (Reflect.get(field, 'fieldType') === 'file') {
+        const fileData: unknown = typeof file === 'object' && file !== null ? Reflect.get(file, 'data') : undefined;
+        const filename: unknown = typeof file === 'object' && file !== null ? Reflect.get(file, 'filename') : undefined;
         if (Buffer.isBuffer(fileData)) {
           form.append(name, new Blob([new Uint8Array(fileData)]), typeof filename === 'string' ? filename : 'file');
         }
