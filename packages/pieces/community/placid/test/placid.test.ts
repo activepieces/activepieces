@@ -464,6 +464,7 @@ describe('Custom API Call', () => {
 		'https://storage.placid.app/files/a.png',
 		'https://api.placid.app.evil.example.com/x',
 		'http://files.example.com/a.png',
+		'https://user:pass@files.example.com/a.png',
 	])('calls %s without the API key', async (url) => {
 		const spy = mockRoutes({ routes: [() => 'file'] });
 		await call(url);
@@ -471,7 +472,7 @@ describe('Custom API Call', () => {
 		expect(JSON.stringify(requestAt({ spy, index: 0 }))).not.toContain('test-token');
 	});
 
-	it.each(['http://api.placid.app/api/rest/templates', 'https://api.placid.app:8443/x', 'https://a:b@api.placid.app/x', 'https://a:b@files.example.com/x', '//evil.example.com/x', 'ftp://files.example.com/x'])('refuses %s', async (url) => {
+	it.each(['http://api.placid.app/api/rest/templates', 'https://api.placid.app:8443/x', 'https://a:b@api.placid.app/x', '//evil.example.com/x', 'ftp://files.example.com/x'])('refuses %s', async (url) => {
 		const spy = mockRoutes({ routes: [() => ({})] });
 		await expect(call(url)).rejects.toThrow();
 		expect(spy).not.toHaveBeenCalled();

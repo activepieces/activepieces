@@ -68,10 +68,8 @@ function isPlacidApi(url: string): boolean {
 			`"${url}" is not a valid URL. Use a path such as /templates, or a full URL under ${PLACID_ORIGIN}.`
 		);
 	}
-	if (target.username !== '' || target.password !== '') {
-		throw new Error('Remove the user name and password from the URL.');
-	}
-	if (target.origin === PLACID_ORIGIN) {
+	const hasLogin = target.username !== '' || target.password !== '';
+	if (target.origin === PLACID_ORIGIN && !hasLogin) {
 		return true;
 	}
 	if (target.hostname === PLACID_HOST || !['http:', 'https:'].includes(target.protocol)) {
