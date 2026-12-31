@@ -354,7 +354,7 @@ function categoryIdProp({ description }: { description?: string }) {
 function userIdsProp() {
   return Property.Array({
     displayName: 'User IDs',
-    description: 'Returns only these users (up to 100). Set Limit to at least as many.',
+    description: 'Returns only these users (up to 100). Empty: everyone. Set Limit to at least as many.',
     required: false,
   });
 }

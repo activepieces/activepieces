@@ -12,7 +12,7 @@ export const getClips = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'List Twitch clips. Give exactly one of: broadcaster_id (numeric user ID), game_id (category ID) or clip_ids (up to 100). Optionally restrict to clips created between started_at and ended_at (ISO 8601; Twitch defaults the end to one week after the start). Returns clips[] with id, url, embed_url, broadcaster_id, broadcaster_name, creator_id, creator_name, video_id, game_id, language, title, view_count, created_at, thumbnail_url, duration (seconds), vod_offset and is_featured, plus count and next_cursor.',
+      'List Twitch clips. Give exactly one of: broadcaster_id (numeric user ID), game_id (category ID) or clip_ids (up to 100). Optionally restrict to clips created between started_at and ended_at (ISO 8601; Twitch defaults the end to one week after the start and ignores ended_at when started_at is missing). Returns clips[] with id, url, embed_url, broadcaster_id, broadcaster_name, creator_id, creator_name, video_id, game_id, language, title, view_count, created_at, thumbnail_url, duration (seconds), vod_offset and is_featured, plus count and next_cursor.',
     idempotent: true,
   },
   propertyGroups: [
@@ -43,7 +43,7 @@ export const getClips = createAction({
     }),
     ended_at: Property.DateTime({
       displayName: 'Created Before',
-      description: 'Needs Created After. Empty: one week after it.',
+      description: 'Ignored without Created After. Empty: one week after it.',
       required: false,
       width: 'half',
       placeholder: '2026-01-31T18:00Z',
