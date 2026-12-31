@@ -13,7 +13,7 @@ export const deleteContact = createAction({
   classification: 'DESTRUCTIVE',
   aiMetadata: {
     description:
-      'Deletes a Freshsales contact by numeric ID. Deleted contacts stay in the Freshsales recycle bin for 90 days. A second call for the same ID fails with a not-found error. Confirm the ID with Get Contact first.',
+      'Deletes a Freshsales contact by numeric ID. Deleted contacts go to the Freshsales recycle bin, where they can be restored for a limited time. A second call for the same ID fails with a not-found error. Confirm the ID with Get Contact first.',
     idempotent: true,
   },
   outputSchema: deleteOutputSchema,
@@ -34,7 +34,7 @@ export const deleteContact = createAction({
       required: true,
     }),
     delete_info: Property.MarkDown({
-      value: 'Freshsales keeps deleted contacts in its recycle bin for 90 days.',
+      value: 'Deleted contacts go to the Freshsales recycle bin, where you can restore them for a limited time.',
       variant: MarkdownVariant.INFO,
     }),
   },

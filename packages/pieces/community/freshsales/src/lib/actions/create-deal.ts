@@ -59,7 +59,9 @@ export const createDeal = createAction({
       placeholder: '16000123456',
       required: false,
     }),
-    currency_id: freshsalesProps.currency(),
+    currency_id: freshsalesProps.currency({
+      description: 'Leave empty to use the account currency',
+    }),
     deal_pipeline_id: freshsalesProps.dealPipeline(),
     deal_stage_id: freshsalesProps.dealStage(),
     deal_type_id: freshsalesProps.dealType(),

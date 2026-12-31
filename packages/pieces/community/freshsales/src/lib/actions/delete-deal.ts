@@ -13,7 +13,7 @@ export const deleteDeal = createAction({
   classification: 'DESTRUCTIVE',
   aiMetadata: {
     description:
-      'Deletes a Freshsales deal by numeric ID. Deleted deals stay in the Freshsales recycle bin for 90 days. A second call for the same ID fails with a not-found error. Confirm the ID with Get Deal first.',
+      'Deletes a Freshsales deal by numeric ID. Deleted deals go to the Freshsales recycle bin, where they can be restored for a limited time. A second call for the same ID fails with a not-found error. Confirm the ID with Get Deal first.',
     idempotent: true,
   },
   outputSchema: deleteOutputSchema,
@@ -34,7 +34,7 @@ export const deleteDeal = createAction({
       required: true,
     }),
     delete_info: Property.MarkDown({
-      value: 'Freshsales keeps deleted deals in its recycle bin for 90 days.',
+      value: 'Deleted deals go to the Freshsales recycle bin, where you can restore them for a limited time.',
       variant: MarkdownVariant.INFO,
     }),
   },

@@ -13,7 +13,7 @@ export const deleteAccount = createAction({
   classification: 'DESTRUCTIVE',
   aiMetadata: {
     description:
-      'Deletes a Freshsales account (sales account) by numeric ID. Deleted accounts stay in the Freshsales recycle bin for 90 days. With Delete Linked Contacts and Deals on, its contacts and open deals are deleted too. A second call for the same ID fails with a not-found error. Confirm the ID with Get Account first.',
+      'Deletes a Freshsales account (sales account) by numeric ID. Deleted accounts go to the Freshsales recycle bin, where they can be restored for a limited time. With Delete Linked Contacts and Deals on, its contacts and open deals are deleted too. A second call for the same ID fails with a not-found error. Confirm the ID with Get Account first.',
     idempotent: true,
   },
   outputSchema: deleteOutputSchema,
@@ -34,7 +34,7 @@ export const deleteAccount = createAction({
       required: true,
     }),
     delete_info: Property.MarkDown({
-      value: 'Freshsales keeps deleted accounts in its recycle bin for 90 days.',
+      value: 'Deleted accounts go to the Freshsales recycle bin, where you can restore them for a limited time.',
       variant: MarkdownVariant.INFO,
     }),
     delete_associated: Property.Checkbox({

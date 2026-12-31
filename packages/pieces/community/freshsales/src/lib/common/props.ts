@@ -1,4 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
+import { tryCatch } from '@activepieces/core-utils';
 import { Property } from '@activepieces/pieces-framework';
 import { freshsalesAuth } from '../auth';
 import { freshsalesClient, FreshsalesAuthValue } from './client';
@@ -63,6 +64,8 @@ export const freshsalesProps = {
   findDefaultViewId,
 };
 
+const MAX_LIST_PAGES = 20;
+
 const DEFAULT_VIEW_NAMES: Record<string, string> = {
   contacts: 'All Contacts',
   sales_accounts: 'All Accounts',
@@ -82,6 +85,39 @@ async function fetchSelector({
     path,
   });
   return toSelectorItems(body);
+}
+
+async function fetchPagedSelector({
+  auth,
+  path,
+}: {
+  auth: FreshsalesAuthValue;
+  path: string;
+}): Promise<{ items: SelectorItem[]; hasMore: boolean }> {
+  const items = new Map<string, SelectorItem>();
+  for (let page = 1; page <= MAX_LIST_PAGES; page++) {
+    const { data: body, error } = await tryCatch(() =>
+      freshsalesClient.request<unknown>({
+        auth,
+        method: HttpMethod.GET,
+        path,
+        query: page === 1 ? undefined : { page: String(page) },
+      })
+    );
+    if (error) {
+      if (page === 1) {
+        throw error;
+      }
+      return { items: [...items.values()], hasMore: true };
+    }
+    const added = toSelectorItems(body).filter((item) => !items.has(item.id));
+    added.forEach((item) => items.set(item.id, item));
+    const totalPages = freshsalesClient.readMeta(body).total_pages ?? 1;
+    if (added.length === 0 || page >= totalPages) {
+      return { items: [...items.values()], hasMore: false };
+    }
+  }
+  return { items: [...items.values()], hasMore: true };
 }
 
 function toSelectorItems(body: unknown): SelectorItem[] {
@@ -123,12 +159,14 @@ function selectorDropdown({
   path,
   required,
   advanced,
+  paged,
 }: {
   displayName: string;
   description?: string;
   path: string;
   required: boolean;
   advanced?: boolean;
+  paged?: boolean;
 }) {
   return Property.Dropdown({
     auth: freshsalesAuth,
@@ -142,8 +180,13 @@ function selectorDropdown({
         return { disabled: true, options: [], placeholder: 'Connect your account first.' };
       }
       try {
-        const items = await fetchSelector({ auth, path });
-        return toDropdownState(items);
+        if (paged) {
+          const { items, hasMore } = await fetchPagedSelector({ auth, path });
+          return hasMore
+            ? { ...toDropdownState(items), placeholder: `Showing the first ${items.length}` }
+            : toDropdownState(items);
+        }
+        return toDropdownState(await fetchSelector({ auth, path }));
       } catch (error) {
         return {
           disabled: true,
@@ -170,6 +213,7 @@ function marketingList({ description }: { description: string }) {
     description,
     path: '/api/lists',
     required: true,
+    paged: true,
   });
 }
 
@@ -219,10 +263,10 @@ function campaign() {
   });
 }
 
-function currency() {
+function currency({ description }: { description: string }) {
   return selectorDropdown({
     displayName: 'Currency',
-    description: 'Currency of the amount',
+    description,
     path: '/api/selector/currencies',
     required: false,
   });
