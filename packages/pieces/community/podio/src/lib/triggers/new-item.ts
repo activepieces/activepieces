@@ -10,12 +10,12 @@ export const newItemTrigger = createTrigger({
   outputSchema: newItemOutputSchema,
   classification: 'READ',
   displayName: 'New Item',
-  description: 'Fires when a new item (record/entry) is created in an app',
+  description: 'Fires when a new item (record/entry) is created in an app.',
   aiMetadata: {
     description: 'Fires when a new item (record/entry) is created in the selected Podio app, via an item.create webhook on that app. Represents a newly added record.',
   },
   props: {
-    appId: podioProps.appId({ required: true }),
+    appId: podioProps.appId({ required: true, description: 'Shows up to 100 apps. For another one, map its ID.' }),
   },
   sampleData: {
     type: "item.create",

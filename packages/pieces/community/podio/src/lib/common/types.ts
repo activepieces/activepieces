@@ -55,8 +55,6 @@ export type PodioStatusData = { status_id: number; value?: string; text?: string
 
 export type PodioStreamObject = { type: string; data?: PodioStatusData };
 
-export type PodioStream = { items?: PodioStreamObject[] };
-
 export type PodioFile = {
   file_id: number;
   name?: string;

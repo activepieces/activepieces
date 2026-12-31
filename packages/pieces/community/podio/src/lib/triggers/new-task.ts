@@ -8,10 +8,13 @@ export const newTaskTrigger = createTrigger({
   name: 'new_task',
   classification: 'READ',
   displayName: 'New Task',
-  description: 'Fires when a new task is added to any workspace',
+  description: 'Fires when a new task is created in the selected workspace.',
   aiMetadata: {
     description: 'Fires when a new task is created in the selected Podio workspace (space), via a task.create webhook on that space. Represents a newly added task.',
   },
+  propertyGroups: [
+    { key: 'workspace', display: 'section', label: 'Workspace to watch', icon: 'users', props: ['orgId', 'spaceId'] },
+  ],
   props: {
     orgId: podioProps.orgId({ required: true }),
     spaceId: podioProps.spaceId({ required: true }),
@@ -33,7 +36,7 @@ export const newTaskTrigger = createTrigger({
     const { spaceId } = context.propsValue;
 
     if (!spaceId) {
-      throw new Error('Space selection is required to enable the New Task trigger. Please select a workspace.');
+      throw new Error('Workspace selection is required to enable the New Task trigger. Please select a workspace.');
     }
 
     try {

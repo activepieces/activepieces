@@ -8,10 +8,13 @@ export const newActivityTrigger = createTrigger({
   name: 'new_activity',
   classification: 'READ',
   displayName: 'New Status',
-  description: 'Fires when a new status is created in a workspace stream',
+  description: 'Fires when a new status is created in a workspace stream.',
   aiMetadata: {
     description: 'Fires when a new status update is posted to the selected Podio workspace (space) stream, via a status.create webhook on that space. Represents a newly shared status update.',
   },
+  propertyGroups: [
+    { key: 'workspace', display: 'section', label: 'Workspace to watch', icon: 'users', props: ['orgId', 'spaceId'] },
+  ],
   props: {
     orgId: podioProps.orgId({ required: true }),
     spaceId: podioProps.spaceId({ required: true }),
@@ -33,7 +36,7 @@ export const newActivityTrigger = createTrigger({
     const { spaceId } = context.propsValue;
 
     if (!spaceId) {
-      throw new Error('Space selection is required to enable the New Status trigger. Please select a workspace.');
+      throw new Error('Workspace selection is required to enable the New Status trigger. Please select a workspace.');
     }
 
     try {
