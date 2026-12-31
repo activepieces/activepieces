@@ -1,11 +1,11 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { DropdownState, Property, PropertyContext } from '@activepieces/pieces-framework';
+import { DropdownState, MarkdownVariant, Property, PropertyContext } from '@activepieces/pieces-framework';
 import { youtrackAuth } from '../auth';
 import { YoutrackCapError, youtrackClient } from './client';
 
 const MAX_DROPDOWN_ITEMS = 2000;
 const SEARCH_PAGE_SIZE = 50;
-const NOT_CONNECTED = 'Please connect your account first';
+const NOT_CONNECTED = 'Connect YouTrack first';
 
 function flattenArray(value: unknown[]): unknown {
   if (value.length === 0) return null;
@@ -50,7 +50,7 @@ function customFieldValue(value: unknown): unknown {
   return value;
 }
 
-async function allOptions({ auth, path, fields, operation, label, value }: AllOptionsParams): Promise<DropdownState<string>> {
+async function allOptions({ auth, path, fields, operation, label, value, empty }: AllOptionsParams): Promise<DropdownState<string>> {
   if (!auth) return { disabled: true, options: [], placeholder: NOT_CONNECTED };
   try {
     const rows = await youtrackClient.listAll({ auth, path, query: { fields }, maxItems: MAX_DROPDOWN_ITEMS, operation });
@@ -58,7 +58,7 @@ async function allOptions({ auth, path, fields, operation, label, value }: AllOp
       .map((row) => ({ label: label(row), value: value(row) }))
       .filter((option): option is { label: string; value: string } => option.value !== undefined);
     if (options.length === 0) {
-      return { disabled: false, options: [], placeholder: 'Nothing found.' };
+      return { disabled: false, options: [], placeholder: empty };
     }
     return { disabled: false, options };
   } catch (error) {
@@ -66,7 +66,7 @@ async function allOptions({ auth, path, fields, operation, label, value }: AllOp
       return {
         disabled: true,
         options: [],
-        placeholder: `More than ${error.maxItems} entries: map the ID from a list action instead of picking it here.`,
+        placeholder: 'Too many to list. Use an ID.',
       };
     }
     return dropdownError({ prefix: 'Failed to load options', error });
@@ -79,6 +79,7 @@ async function loadProjectOptions({ auth }: { auth?: unknown }): Promise<Dropdow
     path: '/admin/projects',
     fields: 'id,name,shortName',
     operation: 'list projects',
+    empty: 'No projects found',
     label: (p) => `${String(p['name'] ?? '')} (${String(p['shortName'] ?? '')})`,
     value: (p) => youtrackClient.optionalText(p['id']),
   });
@@ -107,9 +108,9 @@ async function loadIssueOptions({ auth, project, searchValue }: { auth?: unknown
       return id === undefined ? [] : [{ label: `${String(issue['idReadable'] ?? id)}: ${String(issue['summary'] ?? '')}`, value: id }];
     });
     if (options.length === 0) {
-      return { disabled: false, options: [], placeholder: search !== undefined ? 'No issues match the search.' : 'No issues found.' };
+      return { disabled: false, options: [], placeholder: search !== undefined ? 'No issues match the search' : 'No issues found' };
     }
-    return { disabled: false, options, placeholder: `Showing up to ${SEARCH_PAGE_SIZE} issues. Type an issue ID or words to search.` };
+    return { disabled: false, options, placeholder: 'Type an ID or words to search' };
   } catch (error) {
     return dropdownError({ prefix: 'Failed to load issues', error });
   }
@@ -131,9 +132,9 @@ async function loadUserOptions({ auth, searchValue }: { auth?: unknown; searchVa
       return id === undefined ? [] : [{ label: `${String(user['name'] ?? '')} (${String(user['login'] ?? '')})`, value: id }];
     });
     if (options.length === 0) {
-      return { disabled: false, options: [], placeholder: 'No users found.' };
+      return { disabled: false, options: [], placeholder: 'No users found' };
     }
-    return { disabled: false, options, placeholder: `Showing up to ${SEARCH_PAGE_SIZE} users. Type a name or login to search.` };
+    return { disabled: false, options, placeholder: 'Type a name or login to search' };
   } catch (error) {
     return dropdownError({ prefix: 'Failed to load users', error });
   }
@@ -145,6 +146,7 @@ async function loadTagOptions({ auth }: { auth?: unknown }): Promise<DropdownSta
     path: '/tags',
     fields: 'id,name',
     operation: 'list tags',
+    empty: 'No tags found',
     label: (t) => String(t['name'] ?? ''),
     value: (t) => youtrackClient.optionalText(t['id']),
   });
@@ -156,6 +158,7 @@ async function loadBoardOptions({ auth }: { auth?: unknown }): Promise<DropdownS
     path: '/agiles',
     fields: 'id,name',
     operation: 'list agile boards',
+    empty: 'No agile boards found',
     label: (b) => String(b['name'] ?? ''),
     value: (b) => youtrackClient.optionalText(b['id']),
   });
@@ -171,6 +174,7 @@ async function loadSprintOptions({ auth, board }: { auth?: unknown; board?: unkn
     path: `/agiles/${youtrackClient.segment({ value: board, label: 'Agile Board' })}/sprints`,
     fields: 'id,name,archived',
     operation: 'list sprints',
+    empty: 'No sprints on this board',
     label: (s) => `${String(s['name'] ?? '')}${s['archived'] === true ? ' (archived)' : ''}`,
     value: (s) => youtrackClient.optionalText(s['id']),
   });
@@ -186,6 +190,7 @@ async function loadCommentOptions({ auth, issue }: { auth?: unknown; issue?: unk
     path: `/issues/${youtrackClient.segment({ value: issue, label: 'Issue' })}/comments`,
     fields: 'id,text,author(login)',
     operation: 'list comments',
+    empty: 'No comments on this issue',
     label: (c) => `${String(youtrackClient.recordOf(c['author'])['login'] ?? '')}: ${String(c['text'] ?? '').slice(0, 80)}`,
     value: (c) => youtrackClient.optionalText(c['id']),
   });
@@ -201,6 +206,7 @@ async function loadWorkItemOptions({ auth, issue }: { auth?: unknown; issue?: un
     path: `/issues/${youtrackClient.segment({ value: issue, label: 'Issue' })}/timeTracking/workItems`,
     fields: 'id,date,duration(presentation),author(login),text',
     operation: 'list work items',
+    empty: 'No work items on this issue',
     label: (w) => {
       const date = typeof w['date'] === 'number' ? new Date(w['date']).toISOString().slice(0, 10) : '';
       return `${date} ${String(youtrackClient.recordOf(w['duration'])['presentation'] ?? '')} ${String(youtrackClient.recordOf(w['author'])['login'] ?? '')} ${String(w['text'] ?? '').slice(0, 40)}`.trim();
@@ -215,6 +221,7 @@ async function loadWorkItemTypeOptions({ auth }: { auth?: unknown }): Promise<Dr
     path: '/admin/timeTrackingSettings/workItemTypes',
     fields: 'id,name',
     operation: 'list work item types',
+    empty: 'No work types found',
     label: (t) => String(t['name'] ?? ''),
     value: (t) => youtrackClient.optionalText(t['id']),
   });
@@ -226,6 +233,7 @@ async function loadGroupOptions({ auth }: { auth?: unknown }): Promise<DropdownS
     path: '/groups',
     fields: 'id,name',
     operation: 'list groups',
+    empty: 'No groups found',
     label: (g) => String(g['name'] ?? ''),
     value: (g) => youtrackClient.optionalText(g['id']),
   });
@@ -246,9 +254,9 @@ async function loadArticleOptions({ auth, searchValue }: { auth?: unknown; searc
       return id === undefined ? [] : [{ label: `${String(article['idReadable'] ?? id)}: ${String(article['summary'] ?? '')}`, value: id }];
     });
     if (options.length === 0) {
-      return { disabled: false, options: [], placeholder: 'No articles found.' };
+      return { disabled: false, options: [], placeholder: 'No articles found' };
     }
-    return { disabled: false, options, placeholder: `Showing up to ${SEARCH_PAGE_SIZE} articles. Type to search.` };
+    return { disabled: false, options, placeholder: 'Type words to search' };
   } catch (error) {
     return dropdownError({ prefix: 'Failed to load articles', error });
   }
@@ -493,6 +501,17 @@ export function requiredProjectDropdown({ description }: { description: string }
   });
 }
 
+export function requiredTagDropdown({ description }: { description: string }) {
+  return Property.Dropdown({
+    displayName: 'Tag',
+    description,
+    required: true,
+    auth: youtrackAuth,
+    refreshers: [],
+    options: async ({ auth }) => loadTagOptions({ auth }),
+  });
+}
+
 export function requiredIssueDropdown({ displayName, description }: { displayName: string; description: string }) {
   return Property.Dropdown({
     displayName,
@@ -519,27 +538,50 @@ export function yesNoDropdown({ displayName, description }: { displayName: strin
   });
 }
 
+export const emptyKeepsValueNote = Property.MarkDown({
+  variant: MarkdownVariant.INFO,
+  value: 'Empty fields keep their current value.',
+});
+
+export const customFieldsHelp = Property.MarkDown({
+  variant: MarkdownVariant.INFO,
+  value: [
+    'Write each field as a name and a value:',
+    '',
+    '```json',
+    '{',
+    '  "Priority": "Critical",',
+    '  "Assignee": "jane.doe",',
+    '  "Due Date": "2026-12-01"',
+    '}',
+    '```',
+    '',
+    'Use a login for a person, and a list for a field that takes several values. **List Project Custom Fields** shows the names and allowed values.',
+    '',
+    'If a field is missing there, use the full YouTrack form:',
+    '',
+    '```json',
+    '[{ "name": "Priority", "$type": "SingleEnumIssueCustomField", "value": { "name": "Critical" } }]',
+    '```',
+  ].join('\n'),
+});
+
 export const projectDropdown = requiredProjectDropdown({
-  description: 'Select the YouTrack project to work with, or map the project ID (like 0-5) from List Projects.',
+  description: 'Pick a project, or use an ID like 0-5 from List Projects.',
 });
 
 export const issueDropdown = requiredIssueDropdown({
   displayName: 'Issue',
-  description: 'Select the issue to work with (type to search), or map an issue ID such as "2-38" or "APT-5" from Search Issues.',
+  description: 'Pick an issue, or use an ID like APT-5 from Search Issues.',
 });
 
-export const tagDropdown = Property.Dropdown({
-  displayName: 'Tag',
-  description: 'Select a tag, or map the tag ID from List Tags.',
-  required: true,
-  refreshers: [],
-  auth: youtrackAuth,
-  options: async ({ auth }) => loadTagOptions({ auth }),
+export const tagDropdown = requiredTagDropdown({
+  description: 'Pick a tag, or use an ID from List Tags.',
 });
 
 export const userDropdown = Property.Dropdown({
   displayName: 'User',
-  description: 'Select a YouTrack user (type to search), or map the user ID from Find Users.',
+  description: 'Pick a user, or use an ID from Find Users.',
   required: true,
   refreshers: [],
   refreshOnSearch: true,
@@ -550,7 +592,7 @@ export const userDropdown = Property.Dropdown({
 export const groupDropdown = Property.Dropdown({
   auth: youtrackAuth,
   displayName: 'Visible to Group',
-  description: 'Restrict comment visibility to a group, or map the group ID from List Groups. Leave empty for everyone.',
+  description: 'Only this group sees it. Empty: everyone. IDs are in List Groups.',
   required: false,
   refreshers: [],
   options: async ({ auth }) => {
@@ -562,7 +604,7 @@ export const groupDropdown = Property.Dropdown({
 
 export const boardDropdown = Property.Dropdown({
   displayName: 'Agile Board',
-  description: 'Select the agile board, or map the board ID from List Agile Boards.',
+  description: 'Pick a board, or use an ID from List Agile Boards.',
   required: true,
   refreshers: [],
   auth: youtrackAuth,
@@ -571,7 +613,7 @@ export const boardDropdown = Property.Dropdown({
 
 export const sprintDropdown = Property.Dropdown({
   displayName: 'Sprint',
-  description: 'Select the sprint, or map the sprint ID from List Sprints.',
+  description: 'Pick a sprint, or use an ID from List Sprints.',
   required: true,
   refreshers: ['board'],
   auth: youtrackAuth,
@@ -580,7 +622,7 @@ export const sprintDropdown = Property.Dropdown({
 
 export const commentDropdown = Property.Dropdown({
   displayName: 'Comment',
-  description: 'Select the comment, or map the comment ID from List Comments.',
+  description: 'Pick a comment, or use an ID from List Comments.',
   required: true,
   refreshers: ['issue'],
   auth: youtrackAuth,
@@ -589,7 +631,7 @@ export const commentDropdown = Property.Dropdown({
 
 export const workItemDropdown = Property.Dropdown({
   displayName: 'Work Item',
-  description: 'Select the work item, or map the work item ID from Find Work Items.',
+  description: 'Pick a work item, or use an ID from Find Work Items.',
   required: true,
   refreshers: ['issue'],
   auth: youtrackAuth,
@@ -598,7 +640,7 @@ export const workItemDropdown = Property.Dropdown({
 
 export const workItemTypeDropdown = Property.Dropdown({
   displayName: 'Work Type',
-  description: 'Optional work type (like Development or Testing), or map a work item type ID from Get Project. Leave empty for none.',
+  description: 'The kind of work. To map one, use a type ID from Get Project.',
   required: false,
   refreshers: [],
   auth: youtrackAuth,
@@ -607,7 +649,7 @@ export const workItemTypeDropdown = Property.Dropdown({
 
 export const articleDropdown = Property.Dropdown({
   displayName: 'Article',
-  description: 'Select the Knowledge Base article (type to search), or map the article ID from Search Articles.',
+  description: 'Pick an article, or use an ID from Search Articles.',
   required: true,
   refreshers: [],
   refreshOnSearch: true,
@@ -644,4 +686,5 @@ type AllOptionsParams = {
   operation: string;
   label: (row: Record<string, unknown>) => string;
   value: (row: Record<string, unknown>) => string | undefined;
+  empty: string;
 };

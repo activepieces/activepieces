@@ -57,26 +57,26 @@ async function validateConnection({ baseUrlInput, apiTokenInput }: { baseUrlInpu
 
 export const youtrackAuth = PieceAuth.CustomAuth({
   displayName: 'YouTrack Connection',
-  description:
-    'Connect your YouTrack instance.\n\n' +
-    '**How to get your permanent token:**\n' +
-    '1. Log in to your YouTrack instance\n' +
-    '2. Click your avatar -> **Profile** -> **Account Security** (older versions: **Authentication**)\n' +
-    '3. Click **New token**, give it the **YouTrack** scope\n' +
-    '4. Name it (e.g. "Activepieces") and click **Create**\n' +
-    '5. **Copy the token immediately** - it is shown only once\n' +
-    '6. Paste it below with your Instance URL\n\n' +
-    'Your **Instance URL** is your browser address, e.g. https://example.youtrack.cloud. A YouTrack Server installed under a path keeps it, e.g. https://example.com/youtrack. The server must use a TLS certificate from a trusted certificate authority.',
+  description: [
+    'To get your permanent token:',
+    '1. Open YouTrack, click your avatar, then **Profile**',
+    '2. Open **Account Security** (older versions: **Authentication**)',
+    '3. Click **New token**, name it and give it the **YouTrack** scope',
+    '4. Click **Create** and copy the token right away, it is shown only once',
+    '',
+    'YouTrack Server: keep the path in the URL, like https://example.com/youtrack. The server needs a certificate from a trusted certificate authority.',
+  ].join('\n'),
   required: true,
   props: {
     baseUrl: Property.ShortText({
       displayName: 'Instance URL',
-      description: 'Your YouTrack URL (e.g. https://example.youtrack.cloud or https://example.com/youtrack). Do NOT include /api.',
+      description: 'The address you open YouTrack at, without /api.',
+      placeholder: 'https://example.youtrack.cloud',
       required: true,
     }),
     apiToken: PieceAuth.SecretText({
       displayName: 'Permanent Token',
-      description: 'From Profile -> Account Security -> Tokens. Starts with "perm:".',
+      description: 'Starts with "perm:". From Profile, Account Security, Tokens.',
       required: true,
     }),
   },
