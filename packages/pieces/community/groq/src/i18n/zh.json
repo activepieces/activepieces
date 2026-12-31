@@ -86,7 +86,7 @@
   "Spellings or earlier text in English to guide the translation.": "用英语提供拼写或更早的文本以辅助翻译。",
   "Groq model ID, e.g. \"openai/gpt-oss-20b\". Use List Models to find the IDs on this account.": "Groq 模型 ID，例如 \"openai/gpt-oss-20b\"。使用 列出模型 来查找此账户上的 ID。",
   "The conversation as a JSON array of messages, oldest first, e.g. [{\"role\": \"system\", \"content\": \"Be brief.\"}, {\"role\": \"user\", \"content\": \"Hello\"}]. Roles: system, user, assistant, tool.": "作为 JSON 数组的消息对话，最旧的在前，例如 [{\"role\": \"system\", \"content\": \"简洁一点。\"}, {\"role\": \"user\", \"content\": \"你好\"}]。角色：system、user、assistant、tool。",
-  "Includes reasoning. When empty, Groq's own low limit cuts long replies.": "包含推理。将其设置为长回复：Groq 的默认值很低。",
+  "Includes reasoning. When empty, Groq's own low limit cuts long replies.": "包含推理。为空时，Groq 自身的低限制会截断较长的回复。",
   "Sampling temperature from 0 to 2. Lower is more focused. Defaults to 1.": "0 到 2 之间的采样温度。越低越聚焦。默认值为 1。",
   "Nucleus sampling from 0 to 1. Set this or Temperature, not both. Defaults to 1.": "0 到 1 之间的核采样。设置此项或 Temperature，不能同时设置。默认值为 1。",
   "Up to 4 strings that end generation. The reply does not include them.": "最多 4 个结束生成的字符串。回复中不包含它们。",
