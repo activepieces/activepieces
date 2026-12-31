@@ -4,7 +4,6 @@ import { VehicleEventsOperation, VehicleEventsBodyType } from "./type";
 const vehicleEventsBaseUrl = "https://vehicle-triggers-api.dimo.zone";
 const webhooksBaseUrl = `${vehicleEventsBaseUrl}/v1/webhooks`;
 const signalsUrl = `${webhooksBaseUrl}/signals`;
-const vehiclesUrl = `${webhooksBaseUrl}/vehicles`;
 
 export type VehicleEventKeys =
   | "listWebhooks"
@@ -13,7 +12,6 @@ export type VehicleEventKeys =
   | "deleteWebhook"
   | "listSignals"
   | "listSubscribedVehicles"
-  | "listVehicleSubscriptions"
   | "subscribeVehicle"
   | "subscribeAllVehicles"
   | "unsubscribeVehicle"
@@ -65,14 +63,6 @@ export const VEHICLE_EVENTS_OPERATIONS: Record<VehicleEventKeys, VehicleEventsOp
     url: (params) => `${webhooksBaseUrl}/${params.webhookId}`,
     bodyType: VehicleEventsBodyType.None,
     requiredFields: ["webhookId"],
-  },
-  listVehicleSubscriptions: {
-    label: "List Vehicle Subscriptions",
-    value: "listVehicleSubscriptions",
-    method: HttpMethod.GET,
-    url: (params) => `${vehiclesUrl}/${params.tokenId}`,
-    bodyType: VehicleEventsBodyType.None,
-    requiredFields: ["tokenId"],
   },
   subscribeVehicle: {
     label: "Subscribe Vehicle",
