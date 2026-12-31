@@ -186,8 +186,14 @@ async function addRecipient({ apiKey, documentId, contactId }: { apiKey: string;
   return { document_id: documentId, contact_id: contactId, recipient_id: pandadocNormalize.str(response['recipient_id']) };
 }
 
-async function listDocumentFields({ apiKey, documentId }: { apiKey: string; documentId: string }) {
-  const response = pandadocNormalize.rec(await getJson({ apiKey, path: `/documents/${encodeId({ id: documentId, label: 'Document ID' })}/fields` }));
+async function listDocumentFields({ apiKey, documentId, includeInline }: { apiKey: string; documentId: string; includeInline: boolean }) {
+  const response = pandadocNormalize.rec(
+    await getJson({
+      apiKey,
+      path: `/documents/${encodeId({ id: documentId, label: 'Document ID' })}/fields`,
+      query: { placement: includeInline ? 'all' : undefined },
+    }),
+  );
   const fields = pandadocNormalize.list(response['fields']).map(pandadocNormalize.field);
   return { document_id: documentId, fields, count: fields.length };
 }

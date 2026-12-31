@@ -19,6 +19,7 @@ export const documentCompleted = createTrigger({
     template_filter: templateFilterDropdown,
     folder_filter: folderFilterDropdown,
   },
+  propertyGroups: [{ key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['template_filter', 'folder_filter'] }],
   sampleData: { ...pandadocSampleEvent, status: 'document.completed' },
   outputSchema: pandadocSchemas['webhookEvent'],
   type: TriggerStrategy.WEBHOOK,

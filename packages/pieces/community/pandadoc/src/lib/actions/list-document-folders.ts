@@ -2,6 +2,7 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import { pandadocAuth } from '../common/auth';
 import { pandadocApi } from '../common/api';
 import { pandadocInputs } from '../common/inputs';
+import { pandadocProps } from '../common/props';
 import { pandadocSchemas } from '../common/schemas';
 
 export const listDocumentFolders = createAction({
@@ -16,10 +17,14 @@ export const listDocumentFolders = createAction({
     idempotent: true,
   },
   props: {
-    parent_folder_id: Property.ShortText({ displayName: 'Parent Folder ID', description: 'Leave empty for top-level folders.', required: false }),
-    count: Property.Number({ displayName: 'Results per Page', description: '1 to 100, default 50.', required: false }),
-    page: Property.Number({ displayName: 'Page', description: 'Starts at 1.', required: false }),
+    parent_folder_id: Property.ShortText({ displayName: 'Parent Folder ID', description: 'Only folders inside this one. Empty: top-level folders.', required: false }),
+    count: pandadocProps.resultsPerPage(),
+    page: pandadocProps.page(),
   },
+  propertyGroups: [
+    { key: 'folder', display: 'section', label: 'Folder', icon: 'inbox', props: ['parent_folder_id'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['count', 'page'] },
+  ],
   outputSchema: pandadocSchemas['folderList'],
   async run({ auth, propsValue }) {
     return pandadocApi.listFolders({

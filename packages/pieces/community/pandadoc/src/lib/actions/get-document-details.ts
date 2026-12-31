@@ -10,7 +10,7 @@ export const getDocumentDetails = createAction({
   name: 'getDocumentDetails',
   classification: 'READ',
   displayName: 'Get Document',
-  description: 'Retrieves comprehensive document data.',
+  description: 'Gets a document with its recipients, fields and status.',
   audience: 'human',
   aiMetadata: {
     description: 'Get the full details of one PandaDoc document: status, recipients, fields, tokens and metadata. Read-only.',

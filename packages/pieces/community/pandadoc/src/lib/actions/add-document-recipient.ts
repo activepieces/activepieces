@@ -1,7 +1,7 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction } from '@activepieces/pieces-framework';
 import { pandadocAuth } from '../common/auth';
 import { pandadocApi } from '../common/api';
-import { pandadocAiProps } from '../common/ai-props';
+import { pandadocProps } from '../common/props';
 import { pandadocInputs } from '../common/inputs';
 import { pandadocSchemas } from '../common/schemas';
 
@@ -18,9 +18,13 @@ export const addDocumentRecipient = createAction({
     idempotent: false,
   },
   props: {
-    document_id: pandadocAiProps.documentId(),
-    contact_id: Property.ShortText({ displayName: 'Contact ID', required: true }),
+    document_id: pandadocProps.documentId(),
+    contact_id: pandadocProps.contactId(),
   },
+  propertyGroups: [
+    { key: 'document', display: 'section', label: 'Document', icon: 'file', props: ['document_id'] },
+    { key: 'recipient', display: 'section', label: 'Recipient', icon: 'user', props: ['contact_id'] },
+  ],
   outputSchema: pandadocSchemas['recipientAdded'],
   async run({ auth, propsValue }) {
     return pandadocApi.addRecipient({

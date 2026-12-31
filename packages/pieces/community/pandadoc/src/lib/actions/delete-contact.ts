@@ -1,7 +1,8 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction } from '@activepieces/pieces-framework';
 import { pandadocAuth } from '../common/auth';
 import { pandadocApi } from '../common/api';
 import { pandadocInputs } from '../common/inputs';
+import { pandadocProps } from '../common/props';
 import { pandadocSchemas } from '../common/schemas';
 
 export const deleteContact = createAction({
@@ -16,7 +17,7 @@ export const deleteContact = createAction({
     idempotent: true,
   },
   props: {
-    contact_id: Property.ShortText({ displayName: 'Contact ID', required: true }),
+    contact_id: pandadocProps.contactId(),
   },
   outputSchema: pandadocSchemas['deleted'],
   async run({ auth, propsValue }) {
