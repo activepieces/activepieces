@@ -73,6 +73,18 @@ After you upgrade:
 - If a flow uses **List Following** or **List Pins**: check that the steps after it still fit the new results.
 - If your server does not run in UTC: turn flows that use **New Board** or **New Pin on Board** off and on again after the upgrade. Otherwise they can repeat or skip a few hours of items once.
 
+#### Qdrant 0.5.0: Search Points uses the Negative Embedding, and Delete Points stops on an empty filter
+
+Existing steps keep their version and do not change until you upgrade them. After you upgrade a Qdrant step:
+
+- **Search Points** uses the **Negative Embedding**, so a step that has one returns different points. Before, it was ignored. The step stops when the Negative Embedding does not have the same number of dimensions as the Embedding.
+- **Delete Points** by filter stops, and deletes nothing, when **Must Have** and **Must Not Have** are both empty. It also stops when a mapped **Select Points By** is not exactly `Ids` or `Filtering`. Before, both cases deleted every point in the collection.
+
+#### What you need to do
+
+- Search Points steps with a Negative Embedding: check the new results, or remove the Negative Embedding to keep the old ones.
+- Delete Points steps that were meant to empty a collection: use **Delete Collection** instead. **Add Points to Collection** creates the collection again when it does not exist.
+
 #### Groq 0.7.0: Transcribe Audio and Translate Audio return an object when Response Format is Text
 
 After you upgrade:
