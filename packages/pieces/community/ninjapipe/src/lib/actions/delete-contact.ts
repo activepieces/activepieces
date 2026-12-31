@@ -17,6 +17,7 @@ export const deleteContact = createAction({
   },
   outputSchema: ninjapipeSchemas.deleted,
   props: {
+    deleteWarning: ninjapipeProps.deleteWarning(),
     contactId: ninjapipeProps.contactRequired(),
   },
   async run(context) {

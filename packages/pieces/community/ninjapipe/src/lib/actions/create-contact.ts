@@ -18,6 +18,11 @@ export const createContact = createAction({
     idempotent: false,
   },
   outputSchema: ninjapipeSchemas.contactWithAction,
+  propertyGroups: [
+    { key: 'contact', display: 'section', label: 'Contact', icon: 'user', props: [...ninjapipeContacts.CONTACT_FIELDS] },
+    { key: 'crm', display: 'section', label: 'CRM Details', icon: 'sliders', props: [...ninjapipeContacts.CONTACT_CRM_FIELDS] },
+    { key: 'existing', display: 'section', label: 'Existing Contacts', icon: 'users', props: ['ifContactExists'] },
+  ],
   props: {
     ...ninjapipeContacts.contactProps({ emailRequired: true }),
     ifContactExists: Property.StaticDropdown({

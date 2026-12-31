@@ -17,6 +17,7 @@ export const deleteDeal = createAction({
   },
   outputSchema: ninjapipeSchemas.deleted,
   props: {
+    deleteWarning: ninjapipeProps.deleteWarning(),
     dealId: ninjapipeProps.dealRequired(),
   },
   async run(context) {

@@ -16,9 +16,15 @@ export const updateTask = createAction({
   audience: 'human',
   aiMetadata: { description: 'Update a task in a NinjaPipe project. Only filled fields change. Re-running with the same input gives the same result.', idempotent: true },
   outputSchema: ninjapipeSchemas.task,
+  propertyGroups: [
+    { key: 'record', display: 'section', label: 'Task to Update', icon: 'inbox', props: ['projectId', 'taskId'] },
+    { key: 'changes', display: 'section', label: 'Changes', icon: 'text', props: ['updateInfo', 'title', 'description'] },
+    { key: 'planning', display: 'section', label: 'Planning', icon: 'calendar', props: [...ninjapipeTasks.TASK_PLANNING_FIELDS] },
+  ],
   props: {
     projectId: ninjapipeProps.projectRequired(),
     taskId: ninjapipeProps.task(),
+    updateInfo: ninjapipeProps.updateInfo(),
     ...ninjapipeTasks.taskProps({ titleRequired: false }),
     clearFields: ninjapipeProps.clearFields({ fields: ninjapipeTasks.TASK_CLEARABLE }),
   },

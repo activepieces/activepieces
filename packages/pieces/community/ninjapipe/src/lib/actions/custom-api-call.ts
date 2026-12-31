@@ -9,6 +9,12 @@ const baseAction = createCustomApiCallAction({
   authMapping: async (auth) => ({
     Authorization: `Bearer ${ninjapipeClient.readAuth(auth).apiKey}`,
   }),
+  props: {
+    url: {
+      description: 'A path relative to your API Base URL, or a full URL under it.',
+      placeholder: '/contacts',
+    },
+  },
 });
 
 export const ninjapipeCustomApiCall = createAction({

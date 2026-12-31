@@ -9,7 +9,7 @@ export const deleteOrder = createAction({
   name: 'delete_order',
   classification: 'DESTRUCTIVE',
   displayName: 'Delete Order',
-  description: 'Permanently deletes a order.',
+  description: 'Permanently deletes an order.',
   audience: 'both',
   aiMetadata: {
     description: 'Permanently delete one NinjaPipe order by ID (orderId; get it from a list or search step). Cannot be undone. A second call fails with 404 because the order is gone.',
@@ -17,6 +17,7 @@ export const deleteOrder = createAction({
   },
   outputSchema: ninjapipeSchemas.deleted,
   props: {
+    deleteWarning: ninjapipeProps.deleteWarning(),
     orderId: ninjapipeProps.orderRequired(),
   },
   async run(context) {

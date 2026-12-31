@@ -16,12 +16,15 @@ export const listPipelines = createAction({
     idempotent: true,
   },
   outputSchema: ninjapipeSchemas.pipelineList,
+  propertyGroups: [
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['sortBy', 'sortOrder', 'returnAll', 'limit'] },
+  ],
   props: {
-    sortBy: ninjapipeProps.staticDropdown({ displayName: 'Sort By', description: 'Field to sort by. Default: created_at.', values: ['created_at', 'updated_at', 'name'] }),
-    sortOrder: ninjapipeProps.staticDropdown({ displayName: 'Sort Order', description: 'Default: desc.', values: ['desc', 'asc'] }),
+    sortBy: ninjapipeProps.sortBy({ fields: { created_at: 'Date Created', updated_at: 'Date Updated', name: 'Name' } }),
+    sortOrder: ninjapipeProps.sortOrder(),
+    returnAll: ninjapipeProps.returnAll(),
     limit: ninjapipeProps.limit(),
     page: ninjapipeProps.page(),
-    returnAll: ninjapipeProps.returnAll(),
   },
   async run(context) {
     const p = context.propsValue;

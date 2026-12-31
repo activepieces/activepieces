@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ninjapipe } from '../src';
 import { ids, loadOptions, memoryStore, page, request, runHook, stubFetch } from './helpers';
 
 const PROJECT = 'proj 1';
@@ -162,6 +163,19 @@ describe('dropdowns', () => {
       { label: 'B', value: '2' },
     ]);
     expect(request({ fetchMock, call: 0 }).query).toMatchObject({ search: 'a', limit: '100' });
+  });
+
+  it.each([
+    { action: 'get_order', prop: 'orderId', path: '/orders', record: { id: '1', order_number: 'ORD-1', customer_name: 'Acme' }, label: 'ORD-1 — Acme' },
+    { action: 'get_product', prop: 'productId', path: '/products', record: { id: '1', name: 'License' }, label: 'License' },
+    { action: 'get_budget', prop: 'budgetId', path: '/budgets', record: { id: '1', name: 'Q1' }, label: 'Q1' },
+    { action: 'get_project', prop: 'projectId', path: '/projects', record: { id: '1', name: 'Launch' }, label: 'Launch' },
+  ])('$prop sends the typed text to $path', async ({ action, prop, path, record, label }) => {
+    const fetchMock = stubFetch({ responses: [{ status: 200, body: page({ data: [record] }) }] });
+    const state = await loadOptions({ action, prop, ctx: { searchValue: ' abc ' } });
+    expect(state.options).toEqual([{ label, value: '1' }]);
+    expect(request({ fetchMock })).toMatchObject({ path, query: { search: 'abc' } });
+    expect(ninjapipe.getAction(action)?.props[prop]).toMatchObject({ refreshOnSearch: true });
   });
 
   it('stage dropdown reads the selected pipeline', async () => {
