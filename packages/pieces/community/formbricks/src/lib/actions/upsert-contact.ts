@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { formBricksAuth } from '../common/auth';
 import { formbricksApi } from '../common/api';
 import { formbricksInputs } from '../common/inputs';
@@ -17,17 +17,25 @@ export const upsertContactAction = createAction({
     idempotent: true,
   },
   props: {
+    match_info: Property.MarkDown({
+      value: 'Matched by email. Fails if the User ID is on another contact.',
+      variant: MarkdownVariant.INFO,
+    }),
     workspaceId: formbricksProps.workspace({ required: true }),
-    email: Property.ShortText({ displayName: 'Email', required: true }),
-    userId: Property.ShortText({ displayName: 'User ID', description: 'Your own ID for this person. Optional.', required: false }),
-    firstName: Property.ShortText({ displayName: 'First Name', required: false }),
-    lastName: Property.ShortText({ displayName: 'Last Name', required: false }),
+    email: Property.ShortText({ displayName: 'Email', placeholder: 'jane@example.com', required: true }),
+    userId: Property.ShortText({ displayName: 'User ID', description: 'Your own ID for this person, if you have one.', required: false }),
+    firstName: Property.ShortText({ displayName: 'First Name', required: false, width: 'half' }),
+    lastName: Property.ShortText({ displayName: 'Last Name', required: false, width: 'half' }),
     attributes: Property.Object({
       displayName: 'Other Attributes',
-      description: 'Extra attributes as key and value. New keys are created.',
+      description: 'Other attributes as key and value. New keys are created; empty values skipped.',
       required: false,
     }),
   },
+  propertyGroups: [
+    { key: 'contact', display: 'section', label: 'Contact', icon: 'user', props: ['match_info', 'workspaceId', 'email', 'userId'] },
+    { key: 'details', display: 'section', label: 'Details', icon: 'type', props: ['firstName', 'lastName', 'attributes'] },
+  ],
   outputSchema: formbricksSchemas.upsertContact,
   async run({ auth, propsValue }) {
     return formbricksApi.upsertContact({

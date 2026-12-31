@@ -18,11 +18,14 @@ export const formBricksAuth = PieceAuth.CustomAuth({
   props: {
     appUrl: Property.ShortText({
       displayName: 'App URL',
+      description: 'The address you open Formbricks at, or your self-hosted URL.',
+      placeholder: 'https://app.formbricks.com',
       required: true,
       defaultValue: 'https://app.formbricks.com',
     }),
     apiKey: PieceAuth.SecretText({
       displayName: 'API Key',
+      description: 'From Organization Settings > API Keys, with read & write access.',
       required: true,
     }),
   },

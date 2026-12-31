@@ -9,7 +9,7 @@ export const listContactAttributeKeysAction = createAction({
   name: 'list_contact_attribute_keys',
   classification: 'SEARCH',
   displayName: 'List Contact Attribute Keys',
-  description: 'Lists the contact attributes (email, user ID and custom ones) defined in Formbricks.',
+  description: 'Lists the built-in and custom contact attributes.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -19,7 +19,7 @@ export const listContactAttributeKeysAction = createAction({
   props: {
     workspaceId: Property.ShortText({
       displayName: 'Workspace ID',
-      description: 'Only keys of this workspace. Leave empty for all.',
+      description: 'From List Surveys or Get Survey. Empty: all workspaces.',
       required: false,
     }),
   },

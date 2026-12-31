@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { formBricksAuth } from '../common/auth';
 import { formbricksApi } from '../common/api';
-import { formbricksInputs, SURVEY_STATUS_CHANGE_OPTIONS } from '../common/inputs';
+import { formbricksInputs, SURVEY_STATUS_CHANGE_CHOICES } from '../common/inputs';
 import { formbricksProps } from '../common/props';
 import { formbricksSchemas } from '../common/schemas';
 
@@ -17,14 +17,19 @@ export const updateSurveyStatusAction = createAction({
     idempotent: true,
   },
   props: {
-    workspaceId: formbricksProps.workspace({ required: false, description: 'Narrows the survey list. Optional.' }),
+    workspaceId: formbricksProps.workspace({ required: false, description: 'Narrows the Survey list to one workspace.' }),
     surveyId: formbricksProps.survey({ required: true }),
     status: Property.StaticDropdown({
       displayName: 'New Status',
+      description: 'What the survey does from now on.',
       required: true,
-      options: { options: SURVEY_STATUS_CHANGE_OPTIONS },
+      display: 'cards',
+      options: { options: SURVEY_STATUS_CHANGE_CHOICES },
     }),
   },
+  propertyGroups: [
+    { key: 'survey', display: 'section', label: 'Pick a survey', icon: 'inbox', props: ['workspaceId', 'surveyId'] },
+  ],
   outputSchema: formbricksSchemas.surveyDetail,
   async run({ auth, propsValue }) {
     return formbricksApi.updateSurveyStatus({

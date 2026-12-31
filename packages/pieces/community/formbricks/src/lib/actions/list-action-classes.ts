@@ -9,7 +9,7 @@ export const listActionClassesAction = createAction({
   name: 'list_action_classes',
   classification: 'SEARCH',
   displayName: 'List Actions',
-  description: 'Lists the user actions (action classes) that can trigger in-app surveys.',
+  description: 'Lists the user actions that can show in-app surveys.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -19,7 +19,7 @@ export const listActionClassesAction = createAction({
   props: {
     workspaceId: Property.ShortText({
       displayName: 'Workspace ID',
-      description: 'Only actions of this workspace. Leave empty for all.',
+      description: 'From List Surveys or Get Survey. Empty: all workspaces.',
       required: false,
     }),
   },
