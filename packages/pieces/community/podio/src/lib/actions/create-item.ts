@@ -27,7 +27,7 @@ export const createItemAction = createAction({
     }),
     spaceId: podioProps.spaceId({
       required: false,
-      description: 'Narrows the list of apps. Empty: all your apps.',
+      description: 'Narrows the list of apps. Empty: up to 100 of your apps.',
     }),
     appId: podioProps.appId({ required: true }),
     appFields: podioProps.itemFields({ required: true }),
@@ -48,7 +48,7 @@ export const createItemAction = createAction({
     }),
     legacyFields: Property.Object({
       displayName: 'Fields by ID',
-      description: 'Field ID and value. Replaces the same field filled in above.',
+      description: 'Field ID and value. Lists and objects go in as JSON: [1, 2] or {"value": "text"}. Replaces the same field filled in above.',
       required: false,
       advanced: true,
     }),
@@ -60,7 +60,7 @@ export const createItemAction = createAction({
     }),
     recurrence: Property.Object({
       displayName: 'Recurrence',
-      description: 'Keys: name (weekly, monthly or yearly), config such as {"days": ["monday"]}, step and until.',
+      description: 'Keys: name (weekly, monthly or yearly), config, step and until. For config, weekly takes {"days": ["monday"]} and monthly {"repeat_on": "day_of_month"}.',
       required: false,
       advanced: true,
     }),
@@ -117,7 +117,7 @@ export const createItemAction = createAction({
     }
 
     if (legacyFields && typeof legacyFields === 'object' && Object.keys(legacyFields).length > 0) {
-      formattedFields = { ...formattedFields, ...legacyFields };
+      formattedFields = { ...formattedFields, ...podioUtils.structuredEntries({ values: legacyFields }) };
     }
 
     if (Object.keys(formattedFields).length === 0) {

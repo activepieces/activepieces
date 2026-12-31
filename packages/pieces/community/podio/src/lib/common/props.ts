@@ -3,7 +3,7 @@ import { HttpMethod } from '@activepieces/pieces-common';
 import { podioAuth } from '../auth';
 import { podioApi } from './api';
 import { podioClient } from './client';
-import type { PodioApp, PodioAppField, PodioFile, PodioOrg, PodioSpace, PodioStatusData, PodioStream, PodioStreamObject, PodioTask } from './types';
+import type { PodioApp, PodioAppField, PodioFile, PodioOrg, PodioSpace, PodioStatusData, PodioStreamObject, PodioTask } from './types';
 
 function orgId<R extends boolean>({ required, displayName = 'Organization', description }: PropParams<R>) {
   return Property.Dropdown({
@@ -100,15 +100,10 @@ function appId<R extends boolean>({ required, displayName = 'App', description }
       }
 
       try {
-        let path = '/app/';
-        if (spaceId) {
-          path = `/app/space/${spaceId}/`;
-        }
-
         const apps = await podioClient.request<PodioApp[]>({
           auth,
           method: HttpMethod.GET,
-          path,
+          ...appListRequest({ spaceId }),
         });
 
         if (!apps || apps.length === 0) {
@@ -200,8 +195,6 @@ function refId<R extends boolean>({ required, displayName = 'Object', descriptio
       }
 
       try {
-        let endpoint = '';
-
         switch (refType) {
           case 'item': {
             if (!appId) {
@@ -253,32 +246,31 @@ function refId<R extends boolean>({ required, displayName = 'Object', descriptio
             }
 
             try {
-              const statusResponse = await podioClient.request<PodioStream>({
+              const stream = await podioClient.request<PodioStreamObject[]>({
                 auth,
                 method: HttpMethod.GET,
                 path: `/stream/space/${spaceId}/`,
                 query: {
-                  limit: '50',
-                  type: 'status'
+                  limit: '50'
                 },
               });
 
-              if (statusResponse?.items) {
+              const statuses = stream
+                .filter((item): item is PodioStreamObject & { data: PodioStatusData } => item.type === 'status' && !!item.data)
+                .map((item) => ({
+                  label: (item.data.value || item.data.text || '').substring(0, 60) + ((item.data.value?.length ?? 0) > 60 ? '...' : '') || `Status ${item.data.status_id}`,
+                  value: item.data.status_id,
+                }))
+                .slice(0, 30);
+
+              if (statuses.length === 0) {
                 return {
-                  options: statusResponse.items
-                    .filter((item): item is PodioStreamObject & { data: PodioStatusData } => item.type === 'status' && !!item.data)
-                    .map((item) => ({
-                      label: (item.data.value || item.data.text || '').substring(0, 60) + ((item.data.value?.length ?? 0) > 60 ? '...' : '') || `Status ${item.data.status_id}`,
-                      value: item.data.status_id,
-                    }))
-                    .slice(0, 30),
+                  options: [],
+                  placeholder: 'No status updates found',
                 };
               }
 
-              return {
-                options: [],
-                placeholder: 'No status updates found',
-              };
+              return { options: statuses };
             } catch (error) {
               return {
                 options: [],
@@ -287,17 +279,11 @@ function refId<R extends boolean>({ required, displayName = 'Object', descriptio
             }
 
           case 'app':
-            if (spaceId) {
-              endpoint = `/app/space/${spaceId}/`;
-            } else {
-              endpoint = '/app/';
-            }
-
             try {
               const appResponse = await podioClient.request<PodioApp[]>({
                 auth,
                 method: HttpMethod.GET,
-                path: endpoint,
+                ...appListRequest({ spaceId }),
               });
 
               return {
@@ -585,18 +571,14 @@ function itemFields<R extends boolean>({ required, displayName = 'App Fields', d
         return {};
       }
 
-      try {
-        const app = await podioApi.getApp({ auth, appId });
-        const fields = app.fields || [];
+      const app = await podioApi.getApp({ auth, appId });
+      const fields = app.fields || [];
 
-        if (!fields || fields.length === 0) {
-          return {};
-        }
-
-        return buildFieldProps({ fields, forUpdate: false });
-      } catch (error) {
+      if (fields.length === 0) {
         return {};
       }
+
+      return buildFieldProps({ fields, forUpdate: false });
     },
   });
 }
@@ -613,18 +595,14 @@ function itemUpdateFields<R extends boolean>({ required, displayName = 'App Fiel
         return {};
       }
 
-      try {
-        const app = await podioApi.getApp({ auth, appId });
-        const fields = app.fields || [];
+      const app = await podioApi.getApp({ auth, appId });
+      const fields = app.fields || [];
 
-        if (!fields || fields.length === 0) {
-          return {};
-        }
-
-        return buildFieldProps({ fields, forUpdate: true });
-      } catch (error) {
+      if (fields.length === 0) {
         return {};
       }
+
+      return buildFieldProps({ fields, forUpdate: true });
     },
   });
 }
@@ -652,7 +630,7 @@ function hook<R extends boolean>({ required, displayName = 'Run Webhooks', descr
 function buildFieldProps({ fields, forUpdate }: { fields: PodioAppField[]; forUpdate: boolean }): InputPropertyMap {
   const fieldProperties: InputPropertyMap = {};
 
-  for (const field of fields) {
+  for (const field of fields.filter(({ type }) => type !== 'calculation')) {
     try {
       const fieldKey = `field_${field.field_id}`;
       const fieldConfig = field.config;
@@ -766,6 +744,10 @@ function fieldDescription({ description, hint }: { description: string | undefin
   return `${text}${/[.!?]$/.test(text) ? '' : '.'} ${hint}`;
 }
 
+function appListRequest({ spaceId }: { spaceId: unknown }): { path: string; query?: Record<string, string> } {
+  return spaceId ? { path: `/app/space/${spaceId}/` } : { path: '/app/', query: { limit: '100' } };
+}
+
 function appLabel({ app }: { app: PodioApp }): string {
   return `${app.config?.name || app.name}${app.space ? ` (${app.space.name})` : ''}`;
 }
@@ -819,7 +801,8 @@ const FIELD_HINTS: Record<string, string> = {
   'image': 'ID of an uploaded file.',
   'file': 'ID of an uploaded file.',
   'progress': 'From 0 to 100.',
-  'embed': 'The ID of a link already added to Podio.'
+  'duration': 'In seconds, such as 5400 for 1 h 30 min.',
+  'embed': 'The ID of a link already added to Podio, not its web address.'
 };
 
 export type PropParams<R extends boolean> = { required: R; displayName?: string; description?: string; advanced?: boolean };

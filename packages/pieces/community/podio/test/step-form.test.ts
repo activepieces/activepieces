@@ -4,9 +4,12 @@ import {
 } from '@activepieces/pieces-framework';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createMockActionContext } from '../../../framework/src/lib/test';
+import { createCommentAction } from '../src/lib/actions/create-comment';
 import { createStatusAction } from '../src/lib/actions/create-status';
 import { createTaskAction } from '../src/lib/actions/create-task';
 import { podioCustomApiCallUrl } from '../src/lib/actions/custom-api-call';
+import { updateItemAction } from '../src/lib/actions/update-item';
+import { updateTaskAction } from '../src/lib/actions/update-task';
 import { podioAuth } from '../src/lib/auth';
 import { podioProps } from '../src/lib/common/props';
 import { podioUtils } from '../src/lib/common/utils';
@@ -18,16 +21,20 @@ const auth: AppConnectionValueForAuthProperty<typeof podioAuth> = {
   props: {},
 };
 
-function stubFetch(respond: (request: { url: string }) => unknown): Seen[] {
+function stubFetch(
+  respond: (request: { url: string }) => unknown,
+  { status = 200 }: { status?: number } = {}
+): Seen[] {
   const seen: Seen[] = [];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
       const url = input instanceof Request ? input.url : String(input);
       const body = typeof init?.body === 'string' ? init.body : null;
-      seen.push({ url, body });
+      const method = init?.method ?? 'GET';
+      seen.push({ url, body, method });
       return new Response(JSON.stringify(respond({ url })), {
-        status: 200,
+        status,
         headers: { 'content-type': 'application/json' },
       });
     })
@@ -85,6 +92,75 @@ async function taskOptions({ spaceId }: { spaceId: number | undefined }): Promis
   return seen;
 }
 
+function builderContext() {
+  const { server, project, flows, connections } = createMockActionContext({
+    propsValue: {},
+  });
+  return { server, project, flows, connections };
+}
+
+async function updateItem(
+  overrides: Partial<UpdateItemProps> = {}
+): Promise<Seen[]> {
+  const seen = stubFetch(() => ({ revision: 2 }));
+  const propsValue: UpdateItemProps = {
+    appId: 3,
+    itemId: 4,
+    changesNote: undefined,
+    appFields: {},
+    tags: [],
+    fileIds: [],
+    externalId: undefined,
+    revision: undefined,
+    legacyFields: {},
+    reminder: {},
+    recurrence: {},
+    linkedAccountId: undefined,
+    ref: {},
+    hook: true,
+    silent: false,
+    ...overrides,
+  };
+  await updateItemAction.run({
+    ...createMockActionContext<typeof updateItemAction.props>({ propsValue }),
+    auth,
+  });
+  return seen;
+}
+
+async function updateTask(
+  overrides: Partial<UpdateTaskProps> = {}
+): Promise<Seen[]> {
+  const seen = stubFetch(() => ({ task_id: 1 }));
+  const propsValue: UpdateTaskProps = {
+    taskId: 1,
+    changesNote: undefined,
+    text: undefined,
+    description: undefined,
+    dueDate: undefined,
+    dueTime: undefined,
+    responsible: undefined,
+    completed: false,
+    private: false,
+    labels: [],
+    fileIds: [],
+    orgId: undefined,
+    spaceId: undefined,
+    refType: undefined,
+    appId: undefined,
+    refId: undefined,
+    reminder: {},
+    hook: true,
+    silent: false,
+    ...overrides,
+  };
+  await updateTaskAction.run({
+    ...createMockActionContext<typeof updateTaskAction.props>({ propsValue }),
+    auth,
+  });
+  return seen;
+}
+
 function sentBody(seen: Seen[]): unknown {
   return JSON.parse(seen[0].body ?? 'null');
 }
@@ -94,7 +170,7 @@ afterEach(() => {
 });
 
 describe('podioUtils step form helpers', () => {
-  test.each(['', '  ', 'soon'])(
+  test.each(['', '  '])(
     'a reminder of %j is not sent',
     (remindDelta) => {
       expect(
@@ -102,6 +178,14 @@ describe('podioUtils step form helpers', () => {
       ).toBeUndefined();
     }
   );
+
+  test('a reminder that is not a number stops the step', () => {
+    expect(() =>
+      podioUtils.reminder({ value: { remind_delta: 'soon' } })
+    ).toThrow(
+      'Reminder remind_delta must be a number of minutes before the due date.'
+    );
+  });
 
   test('a typed or zero reminder becomes a number', () => {
     expect(podioUtils.reminder({ value: { remind_delta: '30' } })).toEqual({
@@ -112,22 +196,22 @@ describe('podioUtils step form helpers', () => {
     });
   });
 
-  test('a yearly recurrence is sent without config, a weekly one is not', () => {
+  test('a yearly recurrence is sent without config, a weekly one stops', () => {
     expect(
       podioUtils.recurrence({ value: { name: 'yearly', step: '1' } })
     ).toEqual({ name: 'yearly', step: 1 });
-    expect(
+    expect(() =>
       podioUtils.recurrence({ value: { name: 'weekly', step: '1' } })
-    ).toBeUndefined();
+    ).toThrow('Recurrence needs a config');
   });
 
   test('a blank recurrence config is left out', () => {
     expect(
       podioUtils.recurrence({ value: { name: 'yearly', config: '  ' } })
     ).toStrictEqual({ name: 'yearly' });
-    expect(
+    expect(() =>
       podioUtils.recurrence({ value: { name: 'monthly', config: '  ' } })
-    ).toBeUndefined();
+    ).toThrow('Recurrence needs a config');
   });
 
   test('JSON-looking text that does not parse is left alone', () => {
@@ -232,6 +316,192 @@ describe('podio task reference list', () => {
   });
 });
 
+describe('podio app lists', () => {
+  test('without a workspace both app pickers ask for 100 apps', async () => {
+    const seen = stubFetch(() => []);
+    await podioProps
+      .appId({ required: true })
+      .options({ auth }, builderContext());
+    await podioProps
+      .refId({ required: false })
+      .options({ auth, refType: 'app' }, builderContext());
+    expect(seen.map(({ url }) => new URL(url).search)).toEqual([
+      '?limit=100',
+      '?limit=100',
+    ]);
+  });
+
+  test('a workspace sends no query', async () => {
+    const seen = stubFetch(() => []);
+    await podioProps
+      .appId({ required: true })
+      .options({ auth, spaceId: 7 }, builderContext());
+    await podioProps
+      .refId({ required: false })
+      .options({ auth, refType: 'app', spaceId: 7 }, builderContext());
+    expect(seen.map(({ url }) => new URL(url).search)).toEqual(['', '']);
+  });
+});
+
+describe('podio app fields', () => {
+  test.each([
+    ['create', podioProps.itemFields({ required: true })],
+    ['update', podioProps.itemUpdateFields({ required: false })],
+  ])('a failed load on %s throws', async (_form, property) => {
+    stubFetch(() => ({ error: 'nope' }), { status: 500 });
+    await expect(
+      property.props({ auth, appId: 3 }, builderContext())
+    ).rejects.toThrow('Podio server error');
+  });
+
+  test('calculation fields are left out and duration says its unit', async () => {
+    stubFetch(() => ({
+      fields: [
+        { field_id: 5, type: 'calculation', config: { label: 'Total' } },
+        { field_id: 6, type: 'duration', config: { label: 'Time' } },
+      ],
+    }));
+    const fields = await podioProps
+      .itemFields({ required: true })
+      .props({ auth, appId: 3 }, builderContext());
+    expect(Object.keys(fields)).toEqual(['field_6']);
+    expect(fields['field_6'].description).toBe(
+      'In seconds, such as 5400 for 1 h 30 min.'
+    );
+  });
+
+  test('a calculation value is not sent', () => {
+    expect(
+      podioUtils.formatFieldValues({
+        appFields: [
+          { field_id: 5, type: 'calculation', config: { label: 'Total' } },
+        ],
+        formData: { field_5: '12' },
+      })
+    ).toEqual({});
+  });
+
+  test('a money value of zero is sent', () => {
+    expect(
+      podioUtils.formatFieldValues({
+        appFields: [{ field_id: 5, type: 'money', config: { label: 'Price' } }],
+        formData: { field_5: { value: 0 } },
+      })
+    ).toEqual({ 5: { value: '0', currency: 'USD' } });
+  });
+
+  test('a web address in a link field stops the step', () => {
+    expect(() =>
+      podioUtils.formatFieldValues({
+        appFields: [{ field_id: 5, type: 'embed', config: { label: 'Link' } }],
+        formData: { field_5: 'https://example.com' },
+      })
+    ).toThrow(
+      'The "Link" field needs the ID of a link already added to Podio, not a web address.'
+    );
+  });
+});
+
+describe('podio status reference list', () => {
+  test('the stream list becomes status options', async () => {
+    const seen = stubFetch(() => [
+      { type: 'item' },
+      { type: 'status', data: { status_id: 8, value: 'Shipped' } },
+    ]);
+    const state = await podioProps
+      .refId({ required: false })
+      .options({ auth, refType: 'status', spaceId: 7 }, builderContext());
+    expect(state.options).toEqual([{ label: 'Shipped', value: 8 }]);
+    expect(new URL(seen[0].url).search).toBe('?limit=50');
+  });
+
+  test('a stream without statuses says so', async () => {
+    stubFetch(() => [{ type: 'item' }]);
+    const state = await podioProps
+      .refId({ required: false })
+      .options({ auth, refType: 'status', spaceId: 7 }, builderContext());
+    expect(state.placeholder).toBe('No status updates found');
+  });
+});
+
+describe('podio update item', () => {
+  test('JSON in Fields by ID is sent as a list or object', async () => {
+    const seen = await updateItem({
+      legacyFields: { '5': '[1, 2]', '6': '{"value": "text"}' },
+    });
+    expect(sentBody(seen)).toEqual({
+      fields: { '5': [1, 2], '6': { value: 'text' } },
+    });
+  });
+
+  test.each([{}, { revision: 3 }])(
+    'nothing to change (%j) sends no write',
+    async (overrides) => {
+      const seen = stubFetch(() => ({}));
+      await expect(updateItem(overrides)).rejects.toThrow(
+        'Nothing to update. Fill in at least one field to change.'
+      );
+      expect(seen.filter(({ method }) => method !== 'GET')).toEqual([]);
+    }
+  );
+});
+
+describe('podio blank labels and files', () => {
+  test('update task with only blank values has nothing to update', async () => {
+    await expect(
+      updateTask({ labels: [' '], fileIds: ['', '  '] })
+    ).rejects.toThrow('At least one field must be provided');
+  });
+
+  test('update task leaves blank values out', async () => {
+    const seen = await updateTask({
+      text: 'Call Pat',
+      labels: [''],
+      fileIds: [' '],
+    });
+    expect(sentBody(seen)).toEqual({ text: 'Call Pat' });
+  });
+
+  test('create task falls back to label IDs and drops blank file IDs', async () => {
+    const seen = await createTask({
+      labels: ['  '],
+      labelIds: ['5', ''],
+      fileIds: ['', ' '],
+    });
+    expect(sentBody(seen)).toMatchObject({ label_ids: ['5'] });
+    expect(sentBody(seen)).not.toHaveProperty('labels');
+    expect(sentBody(seen)).not.toHaveProperty('file_ids');
+  });
+});
+
+describe('podio create comment', () => {
+  test('auto-invite goes in the query, not the body', async () => {
+    const seen = stubFetch(() => ({ comment_id: 1 }));
+    await createCommentAction.run({
+      ...createMockActionContext<typeof createCommentAction.props>({
+        propsValue: {
+          type: 'item',
+          orgId: undefined,
+          spaceId: undefined,
+          appId: undefined,
+          id: 4,
+          value: 'Hello',
+          fileIds: [],
+          embedUrl: undefined,
+          embedId: undefined,
+          externalId: undefined,
+          alertInvite: true,
+          hook: true,
+          silent: false,
+        },
+      }),
+      auth,
+    });
+    expect(new URL(seen[0].url).searchParams.get('alert_invite')).toBe('true');
+    expect(sentBody(seen)).not.toHaveProperty('alert_invite');
+  });
+});
+
 describe('podio custom API call URL guard', () => {
   test.each([
     '/org/',
@@ -255,4 +525,12 @@ type CreateTaskProps = Parameters<
   typeof createMockActionContext<typeof createTaskAction.props>
 >[0]['propsValue'];
 
-type Seen = { url: string; body: string | null };
+type UpdateItemProps = Parameters<
+  typeof createMockActionContext<typeof updateItemAction.props>
+>[0]['propsValue'];
+
+type UpdateTaskProps = Parameters<
+  typeof createMockActionContext<typeof updateTaskAction.props>
+>[0]['propsValue'];
+
+type Seen = { url: string; body: string | null; method: string };

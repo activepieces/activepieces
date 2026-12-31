@@ -13,7 +13,7 @@ export const itemUpdatedTrigger = createTrigger({
     description: 'Fires when an existing item in the selected Podio app is updated (field changes, not comments), via an item.update webhook on that app. Represents a modified record.',
   },
   props: {
-    appId: podioProps.appId({ required: true }),
+    appId: podioProps.appId({ required: true, description: 'Shows up to 100 apps. For another one, map its ID.' }),
   },
   sampleData: {
     type: "item.update",

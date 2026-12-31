@@ -10,7 +10,7 @@ function formatFieldValues({ appFields, formData }: { appFields: PodioAppField[]
     const fieldKey = `field_${field.field_id}`;
     const fieldValue = formData[fieldKey];
 
-    if (fieldValue !== undefined && fieldValue !== null && fieldValue !== '') {
+    if (field.type !== 'calculation' && !isEmpty({ value: fieldValue })) {
       const fieldType = field.type;
 
       switch (fieldType) {
@@ -27,7 +27,7 @@ function formatFieldValues({ appFields, formData }: { appFields: PodioAppField[]
           break;
 
         case 'money':
-          if (typeof fieldValue === 'object' && fieldValue.value) {
+          if (typeof fieldValue === 'object' && !isEmpty({ value: fieldValue.value })) {
             fields[field.field_id] = {
               value: fieldValue.value.toString(),
               currency: fieldValue.currency || 'USD',
@@ -97,12 +97,13 @@ function formatFieldValues({ appFields, formData }: { appFields: PodioAppField[]
             };
           } else {
             const embedId = toNumber({ value: fieldValue });
-            if (embedId !== undefined) {
-              fields[field.field_id] = {
-                embed: embedId,
-                file: null,
-              };
+            if (embedId === undefined) {
+              throw new Error(`The "${field.config.label}" field needs the ID of a link already added to Podio, not a web address.`);
             }
+            fields[field.field_id] = {
+              embed: embedId,
+              file: null,
+            };
           }
           break;
 
@@ -161,6 +162,9 @@ function reminder({ value }: { value: Record<string, unknown> | undefined }): Re
   }
   const remindDelta = toNumber({ value: value['remind_delta'] });
   if (remindDelta === undefined) {
+    if (String(value['remind_delta'] ?? '').trim() !== '') {
+      throw new Error('Reminder remind_delta must be a number of minutes before the due date.');
+    }
     return undefined;
   }
   return { ...value, remind_delta: remindDelta };
@@ -173,8 +177,11 @@ function recurrence({ value }: { value: Record<string, unknown> | undefined }): 
   const { config, ...rest } = value;
   const hasConfig = typeof config === 'string' ? config.trim() !== '' : Boolean(config);
   const name = value['name'];
-  if (!name || ((name === 'weekly' || name === 'monthly') && !hasConfig)) {
+  if (!name) {
     return undefined;
+  }
+  if ((name === 'weekly' || name === 'monthly') && !hasConfig) {
+    throw new Error('Recurrence needs a config when its name is weekly or monthly, such as {"days": ["monday"]} or {"repeat_on": "day_of_month"}.');
   }
   const entries = structuredEntries({ values: hasConfig ? value : rest });
   const step = toNumber({ value: entries['step'] });
@@ -193,6 +200,14 @@ function dueOn({ value }: { value: string }): string {
   return Number.isNaN(date.getTime()) ? value : date.toISOString().slice(0, 19).replace('T', ' ');
 }
 
+function usableIds({ values }: { values: unknown[] }): unknown[] {
+  return values.filter((value) => toNumber({ value }) !== undefined);
+}
+
+function isEmpty({ value }: { value: unknown }): boolean {
+  return value === undefined || value === null || value === '';
+}
+
 function toNumber({ value }: { value: unknown }): number | undefined {
   if (typeof value !== 'number' && (typeof value !== 'string' || value.trim() === '')) {
     return undefined;
@@ -201,4 +216,4 @@ function toNumber({ value }: { value: unknown }): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
-export const podioUtils = { formatFieldValues, query, body, toBool, parseStructured, structuredEntries, reminder, recurrence, dueDate, dueOn };
+export const podioUtils = { formatFieldValues, query, body, toBool, parseStructured, structuredEntries, reminder, recurrence, dueDate, dueOn, usableIds };

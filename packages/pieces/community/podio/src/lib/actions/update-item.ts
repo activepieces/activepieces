@@ -21,7 +21,7 @@ export const updateItemAction = createAction({
     { key: 'changes', display: 'section', label: 'Changes', icon: 'text', props: ['changesNote', 'appFields', 'tags', 'fileIds'] },
   ],
   props: {
-    appId: podioProps.appId({ required: true }),
+    appId: podioProps.appId({ required: true, description: 'Shows up to 100 apps. For another one, map its ID.' }),
     itemId: podioProps.itemId({ required: true }),
     changesNote: Property.MarkDown({
       value: 'Empty fields keep their current value.',
@@ -34,7 +34,7 @@ export const updateItemAction = createAction({
     }),
     fileIds: Property.Array({
       displayName: 'Attach Files',
-      description: 'IDs of files already uploaded to Podio.',
+      description: 'IDs of files already uploaded to Podio. Include the current files too, they may be replaced.',
       required: false,
     }),
     externalId: Property.ShortText({
@@ -51,7 +51,7 @@ export const updateItemAction = createAction({
     }),
     legacyFields: Property.Object({
       displayName: 'Fields by ID',
-      description: 'Field ID and value. Replaces the same field filled in above.',
+      description: 'Field ID and value. Lists and objects go in as JSON: [1, 2] or {"value": "text"}. Replaces the same field filled in above.',
       required: false,
       advanced: true,
     }),
@@ -63,7 +63,7 @@ export const updateItemAction = createAction({
     }),
     recurrence: Property.Object({
       displayName: 'Recurrence',
-      description: 'Keys: name (weekly, monthly or yearly), config such as {"days": ["monday"]}, step and until.',
+      description: 'Keys: name (weekly, monthly or yearly), config, step and until. For config, weekly takes {"days": ["monday"]} and monthly {"repeat_on": "day_of_month"}.',
       required: false,
       advanced: true,
     }),
@@ -124,7 +124,7 @@ export const updateItemAction = createAction({
     }
 
     if (legacyFields && typeof legacyFields === 'object' && Object.keys(legacyFields).length > 0) {
-      formattedFields = { ...formattedFields, ...legacyFields };
+      formattedFields = { ...formattedFields, ...podioUtils.structuredEntries({ values: legacyFields }) };
     }
 
     if (fileIds && !Array.isArray(fileIds)) {
@@ -136,10 +136,6 @@ export const updateItemAction = createAction({
     }
 
     const parsedReminder = podioUtils.reminder({ value: reminder });
-    if (!parsedReminder && String(reminder?.['remind_delta'] ?? '').trim() !== '') {
-      throw new Error('Reminder remind_delta must be a number of minutes before the due date.');
-    }
-
     if (linkedAccountId && typeof linkedAccountId !== 'number') {
       throw new Error('Linked Account ID must be a number.');
     }
@@ -190,6 +186,10 @@ export const updateItemAction = createAction({
       if (ref['type'] && ref['id']) {
         body.ref = ref;
       }
+    }
+
+    if (Object.keys(body).every((key) => key === 'revision')) {
+      throw new Error('Nothing to update. Fill in at least one field to change.');
     }
 
     const queryParams: QueryParams = {};

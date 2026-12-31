@@ -34,6 +34,7 @@ export const createTaskAction = createAction({
 
     dueDate: Property.DateTime({
       displayName: 'Due Date',
+      description: 'Date only.',
       required: false,
       width: 'half',
       placeholder: '2026-12-31',
@@ -94,7 +95,7 @@ export const createTaskAction = createAction({
     }),
     recurrence: Property.Object({
       displayName: 'Recurrence',
-      description: 'Keys: name (weekly, monthly or yearly), config such as {"days": ["monday"]}, step and until.',
+      description: 'Keys: name (weekly, monthly or yearly), config, step and until. For config, weekly takes {"days": ["monday"]} and monthly {"repeat_on": "day_of_month"}.',
       required: false,
       advanced: true,
     }),
@@ -192,16 +193,19 @@ export const createTaskAction = createAction({
       body.responsible = responsible;
     }
 
-    if (fileIds && Array.isArray(fileIds) && fileIds.length > 0) {
-      body.file_ids = fileIds.filter((id: unknown) => typeof id === 'number' || (typeof id === 'string' && !isNaN(Number(id))));
+    const usableFileIds = podioUtils.usableIds({ values: fileIds ?? [] });
+    if (usableFileIds.length > 0) {
+      body.file_ids = usableFileIds;
     }
 
-    if (labels && Array.isArray(labels) && labels.length > 0) {
-      body.labels = labels
-        .filter((label: unknown): label is string => typeof label === 'string' && label.trim().length > 0)
-        .map((label: string) => label.trim());
-    } else if (labelIds && Array.isArray(labelIds) && labelIds.length > 0) {
-      body.label_ids = labelIds.filter((id: unknown) => typeof id === 'number' || (typeof id === 'string' && !isNaN(Number(id))));
+    const usableLabels = (labels ?? [])
+      .filter((label: unknown): label is string => typeof label === 'string' && label.trim().length > 0)
+      .map((label: string) => label.trim());
+    const usableLabelIds = podioUtils.usableIds({ values: labelIds ?? [] });
+    if (usableLabels.length > 0) {
+      body.labels = usableLabels;
+    } else if (usableLabelIds.length > 0) {
+      body.label_ids = usableLabelIds;
     }
 
     const parsedReminder = podioUtils.reminder({ value: reminder });

@@ -38,6 +38,7 @@ export const updateTaskAction = createAction({
     }),
     dueDate: Property.DateTime({
       displayName: 'Due Date',
+      description: 'Date only.',
       required: false,
       width: 'half',
       placeholder: '2026-12-31',
@@ -72,7 +73,7 @@ export const updateTaskAction = createAction({
     }),
     fileIds: Property.Array({
       displayName: 'Attach Files',
-      description: 'IDs of files already uploaded to Podio.',
+      description: 'IDs of files already uploaded to Podio. Include the current files too, they may be replaced.',
       required: false,
     }),
 
@@ -187,18 +188,18 @@ export const updateTaskAction = createAction({
       updateCount++;
     }
 
-    if (labels && Array.isArray(labels) && labels.length > 0) {
-      body.labels = labels.filter((label: unknown) => 
-        (typeof label === 'string' && label.trim().length > 0) || 
-        typeof label === 'number'
-      );
+    const usableLabels = (labels ?? []).filter((label: unknown) =>
+      (typeof label === 'string' && label.trim().length > 0) ||
+      typeof label === 'number'
+    );
+    if (usableLabels.length > 0) {
+      body.labels = usableLabels;
       updateCount++;
     }
 
-    if (fileIds && Array.isArray(fileIds) && fileIds.length > 0) {
-      body.file_ids = fileIds.filter((id: unknown) => 
-        typeof id === 'number' || (typeof id === 'string' && !isNaN(Number(id)))
-      );
+    const usableFileIds = podioUtils.usableIds({ values: fileIds ?? [] });
+    if (usableFileIds.length > 0) {
+      body.file_ids = usableFileIds;
       updateCount++;
     }
 
@@ -211,8 +212,6 @@ export const updateTaskAction = createAction({
         if (parsedReminder) {
           body.reminder = parsedReminder;
           updateCount++;
-        } else if (String(reminder['remind_delta'] ?? '').trim() !== '') {
-          throw new Error('Reminder remind_delta must be a number of minutes before the due date.');
         }
       }
     }

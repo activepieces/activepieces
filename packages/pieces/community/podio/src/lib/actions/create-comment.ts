@@ -131,16 +131,15 @@ export const createCommentAction = createAction({
       body.embed_url = embedUrl.trim();
     }
 
-    if (typeof alertInvite === 'boolean') {
-      body.alert_invite = alertInvite;
-    }
-
     const queryParams: QueryParams = {};
     if (typeof silent === 'boolean') {
       queryParams['silent'] = silent.toString();
     }
     if (typeof hook === 'boolean') {
       queryParams['hook'] = hook.toString();
+    }
+    if (typeof alertInvite === 'boolean') {
+      queryParams['alert_invite'] = alertInvite.toString();
     }
 
     return await podioClient.request<{
@@ -161,5 +160,4 @@ type CreateCommentBody = {
   file_ids?: unknown[];
   embed_id?: number;
   embed_url?: string;
-  alert_invite?: boolean;
 };
