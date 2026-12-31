@@ -19,11 +19,14 @@ export const getJob = createAction({
     idempotent: true,
   },
   outputSchema: workableSchemas.job,
+  propertyGroups: [
+    { key: 'job', display: 'section', label: 'Job', icon: 'file', props: ['shortcode', 'include_description'] },
+  ],
   props: {
-    account_subdomain: accountSubdomainProp,
     shortcode: Property.ShortText({
       displayName: 'Job Shortcode',
-      description: 'Shortcode of the job, for example "GROOV005". Find it with List Jobs.',
+      description: 'Find it with List Jobs, or after /j/ in the public job link.',
+      placeholder: 'GROOV005',
       required: true,
     }),
     include_description: Property.Checkbox({
@@ -32,6 +35,7 @@ export const getJob = createAction({
       required: false,
       defaultValue: false,
     }),
+    account_subdomain: accountSubdomainProp,
   },
   async run(context) {
     const client = workableOps.client({ auth: context.auth, subdomain: context.propsValue.account_subdomain });

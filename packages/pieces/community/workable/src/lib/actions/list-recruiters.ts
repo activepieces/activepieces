@@ -3,7 +3,7 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import { workableAuth } from '../auth';
 import { encodeId } from '../common/client';
 import { workableOps } from '../common/operations';
-import { accountSubdomainProp } from '../common/props';
+import { accountSubdomainMainProp } from '../common/props';
 import { workableSchemas } from '../common/schemas';
 import { workableValues } from '../common/values';
 
@@ -19,9 +19,12 @@ export const listRecruiters = createAction({
     idempotent: true,
   },
   outputSchema: workableSchemas.recruiters,
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Recruiters to list', icon: 'filter', props: ['shortcode', 'account_subdomain'] },
+  ],
   props: {
-    account_subdomain: accountSubdomainProp,
-    shortcode: Property.ShortText({ displayName: 'Job Shortcode', description: 'Only recruiters of this job.', required: false }),
+    shortcode: Property.ShortText({ displayName: 'Job Shortcode', description: 'Only recruiters of this job. Find it with List Jobs.', placeholder: 'GROOV005', required: false }),
+    account_subdomain: accountSubdomainMainProp,
   },
   async run(context) {
     const client = workableOps.client({ auth: context.auth, subdomain: context.propsValue.account_subdomain });

@@ -22,17 +22,26 @@ export const disqualifyCandidate = createAction({
     idempotent: true,
   },
   outputSchema: workableSchemas.disqualified,
+  propertyGroups: [
+    { key: 'candidate', display: 'section', label: 'Candidate', icon: 'user', props: ['id'] },
+    { key: 'disqualification', display: 'section', label: 'Disqualification', icon: 'tag', props: ['disqualify_reason_id', 'disqualify_note', 'withdrew', 'member_id'] },
+  ],
   props: {
-    account_subdomain: accountSubdomainProp,
     id: candidateIdProp,
-    member_id: memberIdText({ description: 'ID of the member disqualifying the candidate. Find it with Get Members.' }),
     disqualify_reason_id: Property.ShortText({
       displayName: 'Reason ID',
       description: 'Find it with List Disqualification Reasons.',
       required: false,
     }),
     disqualify_note: Property.LongText({ displayName: 'Note', description: 'Up to 256 characters.', required: false }),
-    withdrew: Property.Checkbox({ displayName: 'Candidate Withdrew', required: false, defaultValue: false }),
+    withdrew: Property.Checkbox({
+      displayName: 'Candidate Withdrew',
+      description: 'Turn on when the candidate left the process themselves.',
+      required: false,
+      defaultValue: false,
+    }),
+    member_id: memberIdText({ description: 'ID of the member doing this. Find it with Get Members.' }),
+    account_subdomain: accountSubdomainProp,
   },
   async run(context) {
     const p = context.propsValue;

@@ -19,7 +19,7 @@ export const getCandidateActivities = createAction({
     idempotent: true,
   },
   outputSchema: workableSchemas.activities,
-  props: { account_subdomain: accountSubdomainProp, id: candidateIdProp },
+  props: { id: candidateIdProp, account_subdomain: accountSubdomainProp },
   async run(context) {
     const client = workableOps.client({ auth: context.auth, subdomain: context.propsValue.account_subdomain });
     const id = encodeId({ value: context.propsValue.id, label: 'Candidate ID' });

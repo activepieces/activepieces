@@ -23,25 +23,29 @@ export const updateCandidate = createAction({
     idempotent: true,
   },
   outputSchema: workableSchemas.candidate,
+  propertyGroups: [
+    { key: 'target', display: 'section', label: 'Candidate to update', icon: 'user', props: ['id'] },
+    { key: 'changes', display: 'section', label: 'Changes', icon: 'text', props: ['changes_note', 'firstname', 'lastname', 'email', 'phone', 'address', 'headline', 'summary', 'cover_letter', 'skills', 'clear_fields'] },
+  ],
   props: {
-    account_subdomain: accountSubdomainProp,
     id: candidateIdProp,
-    firstname: Property.ShortText({ displayName: 'First Name', required: false }),
-    lastname: Property.ShortText({ displayName: 'Last Name', required: false }),
-    email: Property.ShortText({ displayName: 'Email', required: false }),
-    headline: Property.ShortText({ displayName: 'Headline', required: false }),
+    changes_note: Property.MarkDown({ value: 'Empty fields keep their current value.' }),
+    firstname: Property.ShortText({ displayName: 'First Name', width: 'half', required: false }),
+    lastname: Property.ShortText({ displayName: 'Last Name', width: 'half', required: false }),
+    email: Property.ShortText({ displayName: 'Email', placeholder: 'jane@example.com', required: false }),
+    phone: Property.ShortText({ displayName: 'Phone', placeholder: '+1 555 0100', required: false }),
+    address: Property.ShortText({ displayName: 'Address', placeholder: 'Boston, MA', required: false }),
+    headline: Property.ShortText({ displayName: 'Headline', placeholder: 'Operations Manager', required: false }),
     summary: Property.LongText({ displayName: 'Summary', required: false }),
-    phone: Property.ShortText({ displayName: 'Phone', required: false }),
-    address: Property.ShortText({ displayName: 'Address', required: false }),
     cover_letter: Property.LongText({ displayName: 'Cover Letter', required: false }),
     skills: Property.Array({
       displayName: 'Skills',
-      description: 'Replaces all current skills when given. Leave empty to keep them.',
+      description: 'Replaces all current skills. Empty keeps them.',
       required: false,
     }),
     clear_fields: Property.StaticMultiSelectDropdown({
       displayName: 'Clear Fields',
-      description: 'Fields to blank out on the candidate.',
+      description: 'Fields to empty. Do not also fill them above.',
       required: false,
       options: {
         options: [
@@ -53,6 +57,7 @@ export const updateCandidate = createAction({
         ],
       },
     }),
+    account_subdomain: accountSubdomainProp,
   },
   async run(context) {
     const p = context.propsValue;

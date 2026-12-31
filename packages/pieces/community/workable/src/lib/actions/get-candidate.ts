@@ -20,8 +20,8 @@ export const getCandidate = createAction({
   },
   outputSchema: workableSchemas.candidate,
   props: {
-    account_subdomain: accountSubdomainProp,
     id: candidateIdProp,
+    account_subdomain: accountSubdomainProp,
   },
   async run(context) {
     const client = workableOps.client({ auth: context.auth, subdomain: context.propsValue.account_subdomain });

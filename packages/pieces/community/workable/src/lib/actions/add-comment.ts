@@ -20,10 +20,12 @@ export const addComment = createAction({
     idempotent: false,
   },
   outputSchema: workableSchemas.commented,
+  propertyGroups: [
+    { key: 'candidate', display: 'section', label: 'Candidate', icon: 'user', props: ['id'] },
+    { key: 'comment', display: 'section', label: 'Comment', icon: 'text', props: ['body', 'policy', 'member_id'] },
+  ],
   props: {
-    account_subdomain: accountSubdomainProp,
     id: candidateIdProp,
-    member_id: memberIdText({ description: 'ID of the member writing the comment. Find it with Get Members.' }),
     body: Property.LongText({ displayName: 'Comment', required: true }),
     policy: Property.StaticMultiSelectDropdown({
       displayName: 'Visible To',
@@ -36,6 +38,8 @@ export const addComment = createAction({
         ],
       },
     }),
+    member_id: memberIdText({ description: 'ID of the member doing this. Find it with Get Members.' }),
+    account_subdomain: accountSubdomainProp,
   },
   async run(context) {
     const p = context.propsValue;
