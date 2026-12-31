@@ -20,13 +20,7 @@ export const heygenAuth = PieceAuth.SecretText({
 			});
 			return { valid: true };
 		} catch (error) {
-			return {
-				valid: false,
-				error:
-					heygenErrors.statusOf(error) === 401
-						? 'Invalid API Key.'
-						: 'HeyGen could not check the API key right now. Try again in a minute.',
-			};
+			return { valid: false, error: `Could not check the API key. ${heygenErrors.reasonOf(error)}` };
 		}
 	},
 });

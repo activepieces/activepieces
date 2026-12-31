@@ -5,17 +5,31 @@ function statusOf(error: unknown): number | undefined {
 }
 
 function loadFailureOf({ error, subject }: { error: unknown; subject: string }): string {
-	const failure = `Could not load ${subject}.`;
-	switch (statusOf(error)) {
+	return `Could not load ${subject}. ${reasonOf(error)}`;
+}
+
+function reasonOf(error: unknown): string {
+	const status = statusOf(error);
+	const message = vendorMessageOf(error);
+	switch (status) {
 		case 401:
-			return `${failure} Your API key is invalid or expired.`;
+			return message ? `HeyGen rejected your API key: ${message}` : 'Your API key is invalid or expired.';
 		case 403:
-			return `${failure} Your API key does not have permission to read them.`;
+			return message ? `HeyGen refused access: ${message}` : 'Your API key does not have permission for this.';
 		case 429:
-			return `${failure} HeyGen is limiting requests. Try again in a minute.`;
+			return 'HeyGen is limiting requests. Try again in a minute.';
 		default:
-			return `${failure} Try again in a minute.`;
+			return message && status !== undefined && status < 500
+				? `HeyGen answered: ${message}`
+				: 'Try again in a minute.';
 	}
 }
 
-export const heygenErrors = { statusOf, loadFailureOf };
+function vendorMessageOf(error: unknown): string | undefined {
+	const body: unknown = error instanceof HttpError ? error.response.body : undefined;
+	const detail = typeof body === 'object' && body !== null && 'error' in body ? body.error : undefined;
+	const message = typeof detail === 'object' && detail !== null && 'message' in detail ? detail.message : undefined;
+	return typeof message === 'string' && message.trim() !== '' ? message.trim() : undefined;
+}
+
+export const heygenErrors = { statusOf, loadFailureOf, reasonOf };
