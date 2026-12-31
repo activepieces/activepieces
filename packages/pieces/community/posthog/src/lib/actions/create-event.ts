@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { posthogAuth } from '../auth';
 import { captureEvent } from '../common/capture';
 import { posthogClient } from '../common/client';
@@ -16,30 +16,51 @@ export const posthogCreateEvent = createAction({
     idempotent: false,
   },
   outputSchema: posthogOutputSchemas.captured,
+  propertyGroups: [
+    {
+      key: 'event',
+      display: 'section',
+      label: 'Event',
+      icon: 'tag',
+      props: ['event', 'distinct_id', 'properties', 'event_info'],
+    },
+  ],
   props: {
     event: Property.ShortText({
       displayName: 'Event Name',
-      description: 'The name of the event to capture',
+      description: 'The name of the action the person took.',
+      placeholder: 'signed_up',
+      width: 'half',
       required: true,
     }),
     distinct_id: Property.ShortText({
       displayName: 'Distinct ID',
-      description: 'Unique identifier for the user performing the action (e.g. user ID or email address)',
+      description: "The person's ID in your app, such as a user ID or email.",
+      placeholder: 'user_123',
+      width: 'half',
       required: true,
     }),
     properties: Property.Object({
       displayName: 'Properties',
-      description: 'Additional event properties as key/value pairs',
+      description: 'Extra details saved on the event, as key/value pairs.',
       required: false,
+    }),
+    event_info: Property.MarkDown({
+      value: 'PostHog shows new events after a few seconds.',
+      variant: MarkdownVariant.INFO,
     }),
     timestamp: Property.DateTime({
       displayName: 'Timestamp',
-      description: 'When the event happened (ISO 8601). Defaults to now.',
+      description: 'When it happened. Empty: now.',
+      placeholder: '2026-10-18T12:00:00Z',
+      advanced: true,
       required: false,
     }),
     uuid: Property.ShortText({
       displayName: 'Event UUID',
-      description: 'Reuse with the same timestamp to avoid duplicate events.',
+      description: 'Empty: a new one. Resend the same UUID and timestamp to store it once.',
+      placeholder: '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b',
+      advanced: true,
       required: false,
     }),
   },
