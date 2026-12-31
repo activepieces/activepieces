@@ -9,6 +9,7 @@ import { Property } from '@activepieces/pieces-framework';
 import { deftformAuth } from '../auth';
 
 const BASE_URL = 'https://deftform.com/api/v1';
+const UUID_PATTERN = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export async function deftformApiCall<T extends HttpMessageBody>({
     token,
@@ -43,6 +44,11 @@ export function getApiToken(context: { auth: { secret_text: string } }): string 
     return context.auth.secret_text;
 }
 
+export function getFieldUuid(field: Record<string, unknown>): unknown {
+    const { uuid, id } = field;
+    return uuid ?? (typeof id === 'string' && UUID_PATTERN.test(id) ? id : null);
+}
+
 export function flattenObject(
     obj: Record<string, unknown>,
     prefix = '',
@@ -69,9 +75,9 @@ export function flattenObject(
 }
 
 export const DeftformCommon = {
+    baseUrl: BASE_URL,
     formDropdown: Property.Dropdown({
         displayName: 'Form',
-        description: 'Select the form to use',
         refreshers: [],
         required: true,
         auth: deftformAuth,
@@ -81,10 +87,13 @@ export const DeftformCommon = {
             }
             try {
                 const response = await deftformApiCall<{ data: { id: string; name: string }[] }>({
-                    token: (auth as { secret_text: string }).secret_text,
+                    token: auth.secret_text,
                     method: HttpMethod.GET,
                     path: '/forms',
                 });
+                if (response.body.data.length === 0) {
+                    return { disabled: false, options: [], placeholder: 'No forms found. Create one in Deftform first.' };
+                }
                 return {
                     disabled: false,
                     options: response.body.data.map((f) => ({
