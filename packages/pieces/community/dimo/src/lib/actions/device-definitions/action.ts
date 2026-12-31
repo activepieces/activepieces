@@ -7,21 +7,25 @@ const deviceDefinitionApiAction = createAction({
 	auth: dimoAuth,
 	name: 'device-definitions-decode-vin',
 	classification: 'READ',
-	displayName: 'Device Definitions : Decode VIN',
-	description:
-		'Submits a decoding request for vehicle identification number, returns the device definition ID corresponding to the VIN.',
+	displayName: 'Decode VIN',
+	description: 'Get the device definition ID that matches a VIN.',
 	audience: 'both',
-	aiMetadata: { description: 'Decode a VIN (plus its 3-letter ISO country code) into a DIMO device definition ID identifying the make/model/year. A pure lookup that returns the same definition for the same VIN, so it is idempotent; pick it when you have a concrete VIN and need its canonical device definition, versus the Lookup action when you only have free-text make/model/year search terms.', idempotent: true },
+	aiMetadata: { description: 'Decode a VIN (plus its 3-letter ISO country code) into a DIMO device definition ID identifying the make/model/year. A pure lookup that returns the same definition for the same VIN, so it is idempotent; pick it when you have a concrete VIN and need its canonical device definition, versus the Search Device Definitions action when you only have free-text make/model/year search terms.', idempotent: true },
+	propertyGroups: [
+		{ key: 'vehicle', display: 'section', label: 'Vehicle', icon: 'tag', props: ['vin', 'countryCode'] },
+	],
 	props: {
 		countryCode: Property.ShortText({
 			displayName: 'Country Code',
-			description: '3-letter ISO 3166-1 alpha-3 country code (e.g. USA)',
+			description: '3-letter code of the country the vehicle is from.',
 			required: true,
+			placeholder: 'USA',
 		}),
 		vin: Property.ShortText({
 			displayName: 'VIN',
-			description: 'Vehicle Identification Number.',
+			description: '17-character Vehicle Identification Number.',
 			required: true,
+			placeholder: '1HGCM66886A015965',
 		}),
 	},
 	async run(context) {
@@ -51,40 +55,50 @@ const deviceDefinitionsSearchAction = createAction({
 	auth: dimoAuth,
 	name: 'device-definitions-lookup-device-definitions',
 	classification: 'SEARCH',
-	displayName: 'Device Definitions : Lookup',
-	description: 'Search for device definitions by query and filters.',
+	displayName: 'Search Device Definitions',
+	description: 'Find vehicle makes, models and years in the DIMO catalog.',
 	audience: 'both',
 	aiMetadata: { description: 'Search the DIMO device-definition catalog by free-text query plus optional make/model/year filters, with pagination. Read-only search; pick it when you only have descriptive terms (e.g. "Lexus gx 2023") rather than a concrete VIN, in which case use Decode VIN instead.', idempotent: true },
+	propertyGroups: [
+		{ key: 'search', display: 'section', label: 'Search', icon: 'text', props: ['query'] },
+		{ key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['makeSlug', 'modelSlug', 'year'] },
+		{ key: 'results', display: 'section', label: 'Results', icon: 'inbox', props: ['page', 'pageSize'] },
+	],
 	props: {
 		query: Property.ShortText({
-			displayName: 'Query',
-			description: 'Query filter (e.g. Lexus gx 2023)',
+			displayName: 'Search Text',
 			required: true,
+			placeholder: 'Lexus GX 2023',
 		}),
 		makeSlug: Property.ShortText({
-			displayName: 'Vehicle Make',
-			description: 'Make of the vehicle (e.g. audi, lexus, etc)',
+			displayName: 'Make',
+			description: 'Use hyphens, not spaces.',
 			required: false,
+			width: 'half',
+			placeholder: 'land-rover',
 		}),
 		modelSlug: Property.ShortText({
-			displayName: 'Vehicle Model',
-			description: 'Model of the vehicle (e.g. Tacoma, Accord, etc)',
+			displayName: 'Model',
+			description: 'Use hyphens, not spaces.',
 			required: false,
+			width: 'half',
+			placeholder: 'model-3',
 		}),
 		year: Property.Number({
-			displayName: 'Vehicle Year',
-			description: 'Year of the vehicle (e.g. 2024)',
+			displayName: 'Year',
 			required: false,
 		}),
 		page: Property.Number({
 			displayName: 'Page',
-			description: 'Page number (for pagination, defaults to 1)',
+			description: 'Empty means the first.',
 			required: false,
+			width: 'half',
 		}),
 		pageSize: Property.Number({
 			displayName: 'Page Size',
-			description: 'Page size (items per page)',
+			description: 'Empty means 20.',
 			required: false,
+			width: 'half',
 		}),
 	},
 	async run(context) {
@@ -102,8 +116,8 @@ const deviceDefinitionsSearchAction = createAction({
 
 			const params: QueryParams = {};
 			params['query'] = query;
-			if (makeSlug) params['makeSlug'] = makeSlug;
-			if (modelSlug) params['modelSlug'] = modelSlug;
+			if (makeSlug) params['makeSlug'] = makeSlug.trim().replace(/\s+/g, '-');
+			if (modelSlug) params['modelSlug'] = modelSlug.trim().replace(/\s+/g, '-');
 			if (year) params['year'] = year.toString();
 			if (page) params['page'] = page.toString();
 			if (pageSize) params['pageSize'] = pageSize.toString();
