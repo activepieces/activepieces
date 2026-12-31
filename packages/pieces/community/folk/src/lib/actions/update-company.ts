@@ -62,7 +62,7 @@ export const updateCompany = createAction({
       required: false,
       placeholder: 'What the company does',
     }),
-    groupId: folkProps.group_id({ description: 'Replaces every group the company is in now.' }),
+    groupId: folkProps.group_id({ description: 'Replaces every group the company is in now. Leaving a group also deletes the custom field values kept in it.' }),
     listsWarning: Property.MarkDown({
       value: 'A list you fill in replaces the whole list in Folk. Include every value you want to keep.',
       variant: MarkdownVariant.WARNING,

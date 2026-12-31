@@ -1,6 +1,6 @@
 import { Property } from '@activepieces/pieces-framework';
 import { folkAuth } from './auth';
-import { folkClient, FolkAuthValue } from './client';
+import { FolkApiError, folkClient, FolkAuthValue } from './client';
 
 export const folkProps = {
   group_id: ({ description }: { description: string }) =>
@@ -24,8 +24,8 @@ export const folkProps = {
                 : placeholderFor({ count: items.length, truncated, noun: 'groups', verb: 'Select a group' }),
             options: items.map((group) => ({ label: group.name, value: group.id })),
           };
-        } catch {
-          return { disabled: true, placeholder: 'Could not load groups. Check the API key in the connection.', options: [] };
+        } catch (error) {
+          return { disabled: true, placeholder: loadErrorPlaceholder({ error, noun: 'groups' }), options: [] };
         }
       },
     }),
@@ -49,8 +49,8 @@ export const folkProps = {
             placeholder: page.items.length === 0 ? 'No companies found' : 'Select a company (type to search)',
             options: page.items.map((company) => ({ label: companyLabel({ company }), value: company.id })),
           };
-        } catch {
-          return { disabled: true, placeholder: 'Could not load companies. Check the API key in the connection.', options: [] };
+        } catch (error) {
+          return { disabled: true, placeholder: loadErrorPlaceholder({ error, noun: 'companies' }), options: [] };
         }
       },
     }),
@@ -74,8 +74,8 @@ export const folkProps = {
             placeholder: page.items.length === 0 ? 'No companies found' : 'Select companies (type to search)',
             options: page.items.map((company) => ({ label: companyLabel({ company }), value: company.id })),
           };
-        } catch {
-          return { disabled: true, placeholder: 'Could not load companies. Check the API key in the connection.', options: [] };
+        } catch (error) {
+          return { disabled: true, placeholder: loadErrorPlaceholder({ error, noun: 'companies' }), options: [] };
         }
       },
     }),
@@ -104,8 +104,8 @@ export const folkProps = {
             placeholder: page.items.length === 0 ? 'No people found' : 'Select a person (type to search)',
             options: page.items.map((person) => ({ label: personLabel({ person }), value: person.id })),
           };
-        } catch {
-          return { disabled: true, placeholder: 'Could not load people. Check the API key in the connection.', options: [] };
+        } catch (error) {
+          return { disabled: true, placeholder: loadErrorPlaceholder({ error, noun: 'people' }), options: [] };
         }
       },
     }),
@@ -181,6 +181,19 @@ function placeholderFor({ count, truncated, noun, verb }: { count: number; trunc
     return `No ${noun} found`;
   }
   return truncated ? `${verb} (showing the first ${count} ${noun})` : verb;
+}
+
+function loadErrorPlaceholder({ error, noun }: { error: unknown; noun: string }): string {
+  if (!(error instanceof FolkApiError)) {
+    return `Could not load ${noun}. Try again in a moment.`;
+  }
+  if (error.status === 401 || error.status === 403) {
+    return `Could not load ${noun}. Check the API key in the connection.`;
+  }
+  if (error.status === 429) {
+    return `Could not load ${noun}. Folk is limiting requests, so wait a moment and try again.`;
+  }
+  return `Could not load ${noun}. ${error.message}`;
 }
 
 function companyLabel({ company }: { company: FolkCompanySummary }): string {

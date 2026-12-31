@@ -11,11 +11,11 @@ export const createCompany = createAction({
   name: 'createCompany',
   classification: 'WRITE',
   displayName: 'Create Company',
-  description: 'Create a new company in your Folk workspace. You can add emails, links, phone numbers, and assign it to a group.',
+  description: 'Create a company in your Folk workspace, or update the one that already has the same name.',
   audience: 'human',
   outputSchema: folkOutputSchemas.legacyCompanyWrite,
   aiMetadata: {
-    description: 'Creates a new company record in the Folk CRM, optionally attaching addresses, emails, phone numbers, URLs, an industry, and a group assignment. Use when a company does not yet exist in Folk; only the company name is required. Not idempotent: each call creates a separate company even with identical input, so guard against duplicates (e.g. search with Find Company first).',
+    description: 'Creates a company record in the Folk CRM, optionally attaching addresses, emails, phone numbers, URLs, an industry, and a group assignment. Only the company name is required. Company names are unique in Folk: if the name already exists, that company is updated and returned instead, with the given text fields replaced and the given lists and group added. Search with Find Company first to avoid changing an existing company.',
     idempotent: false,
   },
   propertyGroups: [
@@ -37,6 +37,7 @@ export const createCompany = createAction({
   props: {
     name: Property.ShortText({
       displayName: 'Company Name',
+      description: 'If Folk already has a company with this name, that company is updated instead.',
       required: true,
       placeholder: 'e.g. Acme Inc.',
     }),
@@ -50,7 +51,7 @@ export const createCompany = createAction({
       required: false,
       placeholder: 'What the company does',
     }),
-    groupId: folkProps.group_id({ description: 'The new company is added to this group.' }),
+    groupId: folkProps.group_id({ description: 'The company is added to this group.' }),
     emails: folkProps.emails(),
     phones: folkProps.phones(),
     urls: folkProps.urls(),

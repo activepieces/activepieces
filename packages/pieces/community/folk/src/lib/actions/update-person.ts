@@ -84,7 +84,7 @@ export const updatePerson = createAction({
       required: false,
       placeholder: 'A short note about this person',
     }),
-    groupId: folkProps.group_id({ description: 'Replaces every group the person is in now.' }),
+    groupId: folkProps.group_id({ description: 'Replaces every group the person is in now. Leaving a group also deletes the custom field values kept in it.' }),
     jobTitle: Property.ShortText({
       displayName: 'Job Title',
       required: false,
