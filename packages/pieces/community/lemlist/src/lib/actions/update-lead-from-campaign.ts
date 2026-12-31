@@ -24,7 +24,8 @@ export const updateLeadFromCampaign = createAction({
       required: true,
     }),
     changesInfo: Property.MarkDown({
-      value: 'Empty fields keep their current value.',
+      value:
+        'Empty fields keep their current value. Changing Company Name can rename that company for every lead linked to it.',
       variant: MarkdownVariant.INFO,
     }),
     firstName: Property.ShortText({

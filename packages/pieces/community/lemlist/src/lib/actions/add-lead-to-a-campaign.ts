@@ -29,6 +29,10 @@ export const addLeadToACampaign = createAction({
       required: false,
       defaultValue: false,
     }),
+    contactInfo: Property.MarkDown({
+      value: 'If this contact or company is already in lemlist, these details replace the saved ones.',
+      variant: MarkdownVariant.INFO,
+    }),
     firstName: Property.ShortText({
       displayName: 'First Name',
       placeholder: 'Jane',
@@ -123,6 +127,7 @@ export const addLeadToACampaign = createAction({
       label: 'Contact details',
       icon: 'users',
       props: [
+        'contactInfo',
         'firstName',
         'lastName',
         'phone',
