@@ -88,8 +88,8 @@ export const newUpdatedCompanyTrigger = createTrigger({
   auth: bexioAuth,
   name: 'new_updated_company',
   classification: 'READ',
-  displayName: 'New/Updated Company',
-  description: 'Triggers when a company is added or updated',
+  displayName: 'New or Updated Company',
+  description: 'Fires when a company is created or changed.',
   aiMetadata: {
     description: 'Fires when a company contact is created or its updated timestamp changes in Bexio. Emits each matching company with its name, address, contact details (email, phone), group memberships, and lead status. Use to react to new or modified organization contacts.',
   },

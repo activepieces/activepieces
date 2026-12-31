@@ -52,7 +52,9 @@ const polling: Polling<
       user_id: number;
     }>>('/2.0/pr_project/search', searchBody, queryParams);
 
-    return projects.map((project) => ({
+    const newerProjects = typeof lastItemId === 'number' ? projects.filter((project) => project.id > lastItemId) : projects;
+
+    return newerProjects.map((project) => ({
       id: project.id,
       data: project,
     }));
@@ -64,9 +66,9 @@ export const newProjectTrigger = createTrigger({
   name: 'new_project',
   classification: 'READ',
   displayName: 'New Project',
-  description: 'Triggers when a Project is created or updated with the chosen status',
+  description: 'Fires when a new project is created.',
   aiMetadata: {
-    description: 'Fires when a project is created or updated in Bexio, optionally filtered to a chosen project status. Emits each matching project with its number, name, dates, status, type, contact, invoicing and budget settings. Use to track new or changing projects.',
+    description: 'Fires when a project is created in Bexio, optionally filtered to a chosen project status. Emits each new project with its number, name, dates, status, type, contact, invoicing and budget settings. Use to react to new projects.',
   },
   outputSchema: bexioOutputSchemas.projectOutputSchema,
   type: TriggerStrategy.POLLING,
@@ -74,7 +76,7 @@ export const newProjectTrigger = createTrigger({
     status_id: Property.Dropdown({
       auth: bexioAuth,
       displayName: 'Status',
-      description: 'Filter projects by status (leave empty to trigger for all statuses)',
+      description: 'Only fire for projects with this status. Empty: any status.',
       required: false,
       refreshers: [],
       options: async ({ auth }) => {
@@ -93,7 +95,7 @@ export const newProjectTrigger = createTrigger({
           if (statuses.length === 0) {
             return {
               disabled: false,
-              placeholder: 'Status filter not available - will trigger for all statuses',
+              placeholder: 'No statuses found. Leave empty to fire for every status.',
               options: [],
             };
           }
@@ -108,7 +110,7 @@ export const newProjectTrigger = createTrigger({
         } catch (error) {
           return {
             disabled: false,
-            placeholder: 'Enter status ID manually or leave empty for all statuses',
+            placeholder: 'Failed to load statuses. Leave empty to fire for every status.',
             options: [],
           };
         }
