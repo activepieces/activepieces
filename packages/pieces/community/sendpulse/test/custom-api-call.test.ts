@@ -15,18 +15,27 @@ function stubHttp(): HttpRequest[] {
   return seen;
 }
 
-function run({ url }: { url: string }): Promise<unknown> {
-  const propsValue = { url: { url }, method: 'GET', headers: {}, queryParams: {}, body: {} };
+function run({ url, failsafe }: { url: string; failsafe?: boolean }): Promise<unknown> {
+  const propsValue = { url: { url }, method: 'GET', headers: {}, queryParams: {}, body: {}, failsafe };
   return Promise.resolve(Reflect.apply(sendpulseCustomApiCall.run, sendpulseCustomApiCall, [{ auth: AUTH, propsValue }]));
 }
 
 beforeEach(() => clearSendPulseTokenCache());
 afterEach(() => vi.restoreAllMocks());
 
-test.each(['https://example.test/addressbooks', 'http://api.sendpulse.com/addressbooks', 'https://api.sendpulse.com.example.test/', 'https://user:pass@api.sendpulse.com/'])('refuses %s before any request', async (url) => {
+test.each(['http://api.sendpulse.com/addressbooks', 'https://user:pass@api.sendpulse.com/', 'https://'])('refuses %s before any request', async (url) => {
   const seen = stubHttp();
-  await expect(run({ url })).rejects.toThrow('The URL must be on https://api.sendpulse.com');
+  await expect(run({ url })).rejects.toThrow('a full URL under https://api.sendpulse.com');
+  expect(await run({ url, failsafe: true })).toMatchObject({ response: { status: 0 } });
   expect(seen).toHaveLength(0);
+});
+
+test.each(['https://example.test/addressbooks', 'http://example.test/', 'https://api.sendpulse.com.example.test/', 'https://api.sendpulse.com@example.test/'])('calls %s without the token', async (url) => {
+  const seen = stubHttp();
+  await run({ url });
+  expect(seen).toHaveLength(1);
+  expect(seen[0].url).toBe(url);
+  expect(seen[0].headers?.['Authorization']).toBeUndefined();
 });
 
 test.each(['/addressbooks', 'addressbooks', 'https://api.sendpulse.com/addressbooks'])('sends the token to the SendPulse API for %s', async (url) => {

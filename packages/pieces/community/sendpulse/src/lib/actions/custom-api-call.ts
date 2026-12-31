@@ -1,7 +1,10 @@
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
+import { createCustomApiCallAction, toFailsafeOutput } from '@activepieces/pieces-common';
 import { createAction } from '@activepieces/pieces-framework';
 import { sendpulseAuth } from '../common/auth';
 import { getAccessToken, SENDPULSE_BASE_URL } from '../common/client';
+
+const SENDPULSE_HOST = new URL(SENDPULSE_BASE_URL).hostname;
+const SENDPULSE_ORIGIN = `https://${SENDPULSE_HOST}`;
 
 const base = createCustomApiCallAction({
   auth: sendpulseAuth,
@@ -14,10 +17,15 @@ const base = createCustomApiCallAction({
   },
   props: {
     url: {
-      description: `Full URL, or a path relative to ${SENDPULSE_BASE_URL}`,
+      description: `Full URL, or a path relative to ${SENDPULSE_BASE_URL}. Other hosts are called without your access token.`,
       placeholder: '/addressbooks',
     },
   },
+});
+
+const baseWithoutKey = createCustomApiCallAction({
+  auth: sendpulseAuth,
+  baseUrl: () => SENDPULSE_BASE_URL,
 });
 
 export const sendpulseCustomApiCall = createAction({
@@ -31,19 +39,46 @@ export const sendpulseCustomApiCall = createAction({
   propertyGroups: base.propertyGroups,
   errorHandlingOptions: base.errorHandlingOptions,
   async run(context) {
-    assertSendPulseUrl({ value: context.propsValue.url });
-    return base.run(context);
+    let sendsKey: boolean;
+    try {
+      sendsKey = isSendPulseApi(readUrl(context.propsValue));
+    } catch (error) {
+      if (context.propsValue.failsafe) {
+        return toFailsafeOutput({ error, requestBody: context.propsValue.body });
+      }
+      throw error;
+    }
+    return sendsKey ? base.run(context) : baseWithoutKey.run(context);
   },
 });
 
-function assertSendPulseUrl({ value }: { value: unknown }): void {
-  const raw: unknown = typeof value === 'object' && value !== null ? Reflect.get(value, 'url') : undefined;
-  const text = typeof raw === 'string' ? raw.trim() : '';
-  if (!/^https?:\/\//i.test(text)) {
-    return;
+function readUrl(propsValue: unknown): string {
+  if (typeof propsValue !== 'object' || propsValue === null || !('url' in propsValue)) {
+    return '';
   }
-  const { origin, username, password } = new URL(text);
-  if (origin !== SENDPULSE_BASE_URL || username || password) {
-    throw new Error(`The URL must be on ${SENDPULSE_BASE_URL}, so your SendPulse token is not sent anywhere else.`);
+  const field = propsValue.url;
+  if (typeof field !== 'object' || field === null || !('url' in field)) {
+    return '';
   }
+  return typeof field.url === 'string' ? field.url.trim() : '';
+}
+
+function isSendPulseApi(url: string): boolean {
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(url) && !url.startsWith('//')) {
+    return true;
+  }
+  let target: URL;
+  try {
+    target = new URL(url);
+  } catch {
+    throw new Error(`"${url}" is not a valid URL. Use a path such as /addressbooks, or a full URL under ${SENDPULSE_ORIGIN}.`);
+  }
+  const hasLogin = target.username !== '' || target.password !== '';
+  if (target.origin === SENDPULSE_ORIGIN && !hasLogin) {
+    return true;
+  }
+  if (target.hostname === SENDPULSE_HOST || !['http:', 'https:'].includes(target.protocol)) {
+    throw new Error(`Use a path such as /addressbooks, or a full URL under ${SENDPULSE_ORIGIN}.`);
+  }
+  return false;
 }
