@@ -1,6 +1,6 @@
 import { createHash } from 'crypto';
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createTrigger, isNil, OutputSchema, TriggerStrategy } from '@activepieces/pieces-framework';
+import { createTrigger, isNil, MarkdownVariant, OutputSchema, Property, TriggerStrategy } from '@activepieces/pieces-framework';
 import { sendpulseAuth } from '../common/auth';
 import { isRateLimitError, isRecord, parseMailingListId, sendpulseApiCall, SendPulseAuthProps, sendpulseErrorStatus } from '../common/client';
 import { mailingListDropdown } from '../common/props';
@@ -232,13 +232,17 @@ export const updatedSubscriberTrigger = createTrigger({
   name: 'updated_subscriber',
   classification: 'READ',
   displayName: 'Updated Subscriber',
-  description: 'Fires when subscriber details change (polling)',
+  description: 'Fires when a subscriber\'s details change in the mailing list.',
   aiMetadata: {
     description: 'Polls the selected SendPulse mailing list (address book) and fires when an existing subscriber\'s details or variables change between checks. Each event represents one changed contact and includes the previous data, current data, and a diff of the changed fields (previous data is null for very large lists).',
   },
   type: TriggerStrategy.POLLING,
   props: {
     mailingListId: mailingListDropdown,
+    info: Property.MarkDown({
+      value: 'Checks the list on a schedule. Turning on the trigger records the current subscribers; later checks fire on changes. Works with lists of up to 5,000 contacts.',
+      variant: MarkdownVariant.INFO,
+    }),
   },
   outputSchema,
   async onEnable(context) {

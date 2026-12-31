@@ -35,7 +35,7 @@ export const newSubscriberTrigger = createTrigger({
   name: 'new_subscriber',
   classification: 'READ',
   displayName: 'New Subscriber',
-  description: 'Fires when new subscriber is added. SendPulse allows only one flow with this trigger per account.',
+  description: 'Fires when a subscriber is added to the mailing list. SendPulse allows only one flow with this trigger per account.',
   aiMetadata: {
     description: 'Fires when a new email contact is added to the selected SendPulse mailing list (address book), via any source such as a subscription form or import. Each event represents one newly added subscriber and includes their email, source, and variables.',
   },

@@ -34,14 +34,14 @@ export const unsubscribeUserAction = createAction({
   name: 'unsubscribe-user',
   classification: 'DESTRUCTIVE',
   displayName: 'Unsubscribe User',
-  description: 'Remove subscribers from mailing list',
+  description: 'Remove email addresses from a mailing list.',
   audience: 'both',
   aiMetadata: { description: 'Removes one or more email addresses (up to 100 per call) from a single specified SendPulse mailing list, leaving them in other lists. Use to take contacts off one list rather than purge them account-wide. Idempotent — repeating leaves the same contacts off that list.', idempotent: true },
   props: {
     mailingListId: mailingListDropdown,
     emails: Property.Array({
       displayName: 'Email Addresses',
-      description: 'Email addresses to unsubscribe (max 100)',
+      description: 'Up to 100 addresses, one per row.',
       required: true,
     }),
   },

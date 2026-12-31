@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, OutputSchema, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, OutputSchema, Property } from '@activepieces/pieces-framework';
 import { CHECK_BEFORE_RETRY_ADVICE, isAuthenticationFailure, isRateLimitError, isRecord, normalizeEmail, parseMailingListId, sendpulseApiCall, SendPulseAuthProps, sendpulseErrorStatus } from '../common/client';
 import { sendpulseAuth } from '../common/auth';
 import { mailingListDropdown } from '../common/props';
@@ -92,27 +92,37 @@ export const updateSubscriberAction = createAction({
   name: 'update-subscriber',
   classification: 'WRITE',
   displayName: 'Update Subscriber',
-  description: 'Update subscriber details and variables',
+  description: "Update a subscriber's phone or variables in a mailing list.",
   audience: 'both',
   aiMetadata: { description: "Updates an existing subscriber, identified by email, within a specific SendPulse mailing list by setting their phone number and/or one or more variables (custom fields) to new values. Use to overwrite a contact's details; at least one of phone or variables must be supplied. Fails if any requested update fails, and the error names which part was already applied. Idempotent — repeating with the same values leaves the contact unchanged.", idempotent: true },
   props: {
     mailingListId: mailingListDropdown,
     email: Property.ShortText({
       displayName: 'Email Address',
-      description: 'Email address of the subscriber to update',
+      description: "The subscriber's email address.",
+      placeholder: 'subscriber@example.com',
       required: true,
+    }),
+    changesInfo: Property.MarkDown({
+      value: 'Empty fields keep their current value. Fill in Phone Number, Variables or both.',
+      variant: MarkdownVariant.INFO,
     }),
     phone: Property.ShortText({
       displayName: 'Phone Number',
-      description: 'New phone number (optional)',
+      description: 'The new phone number, with country code.',
+      placeholder: '+14155550123',
       required: false,
     }),
     variables: Property.Object({
       displayName: 'Variables',
-      description: 'Subscriber variables to update (e.g., name, custom fields)',
+      description: 'Custom field names and new values.',
       required: false,
     }),
   },
+  propertyGroups: [
+    { key: 'subscriber', display: 'section', label: 'Subscriber', icon: 'user', props: ['mailingListId', 'email'] },
+    { key: 'changes', display: 'section', label: 'Changes', icon: 'sliders', props: ['changesInfo', 'phone', 'variables'] },
+  ],
   outputSchema,
   async run(context) {
     const { mailingListId, variables } = context.propsValue;

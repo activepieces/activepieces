@@ -30,7 +30,7 @@ function assertValueMatchesType({ variableName, variableValue, variableType }: {
 const variableDropdown = Property.Dropdown({
   auth: sendpulseAuth,
   displayName: 'Variable Name',
-  description: 'Select variable to update',
+  description: 'Lists the variables of the selected mailing list.',
   required: true,
   refreshers: ['mailingListId'],
   options: async ({ auth, mailingListId }) => {
@@ -85,22 +85,27 @@ export const changeVariableForSubscriberAction = createAction({
   name: 'change-variable-for-subscriber',
   classification: 'WRITE',
   displayName: 'Change Variable for Subscriber',
-  description: 'Update subscriber variable',
+  description: 'Set one variable for a subscriber in a mailing list.',
   audience: 'human',
   props: {
     mailingListId: mailingListDropdown,
     email: Property.ShortText({
       displayName: 'Email Address',
-      description: 'Subscriber email address',
+      description: "The subscriber's email address.",
+      placeholder: 'subscriber@example.com',
       required: true,
     }),
     variableName: variableDropdown,
     variableValue: Property.ShortText({
       displayName: 'Variable Value',
-      description: 'New value for the variable',
+      description: 'Use YYYY-MM-DD for date variables and digits for numbers.',
       required: true,
     }),
   },
+  propertyGroups: [
+    { key: 'subscriber', display: 'section', label: 'Subscriber', icon: 'user', props: ['mailingListId', 'email'] },
+    { key: 'variable', display: 'section', label: 'Variable', icon: 'sliders', props: ['variableName', 'variableValue'] },
+  ],
   outputSchema,
   async run(context) {
     const { mailingListId, variableName, variableValue } = context.propsValue;

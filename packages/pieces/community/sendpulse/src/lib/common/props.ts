@@ -86,9 +86,9 @@ const createMailingListDropdown = ({ description }: { description: string }) => 
 });
 
 export const mailingListDropdown = createMailingListDropdown({
-  description: 'Select one of your SendPulse mailing lists, or map a numeric mailing list ID from an earlier step.',
+  description: 'The mailing list (address book) to use, or its numeric ID.',
 });
 
 export const webhookMailingListDropdown = createMailingListDropdown({
-  description: 'Select one of your SendPulse mailing lists. SendPulse allows only one flow with this trigger per account, for all lists together.',
+  description: 'The mailing list (address book) to watch. SendPulse allows only one flow with this trigger per account, for all lists together.',
 });
