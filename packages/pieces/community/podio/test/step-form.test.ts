@@ -21,10 +21,13 @@ const auth: AppConnectionValueForAuthProperty<typeof podioAuth> = {
   props: {},
 };
 
-function stubFetch(
-  respond: (request: { url: string }) => unknown,
-  { status = 200 }: { status?: number } = {}
-): Seen[] {
+function stubFetch({
+  respond,
+  status = 200,
+}: {
+  respond: (request: { url: string }) => unknown;
+  status?: number;
+}): Seen[] {
   const seen: Seen[] = [];
   vi.stubGlobal(
     'fetch',
@@ -45,7 +48,7 @@ function stubFetch(
 async function createTask(
   overrides: Partial<CreateTaskProps> = {}
 ): Promise<Seen[]> {
-  const seen = stubFetch(() => ({ task_id: 1, text: 'Call Pat' }));
+  const seen = stubFetch({ respond: () => ({ task_id: 1, text: 'Call Pat' }) });
   const propsValue: CreateTaskProps = {
     text: 'Call Pat',
     description: undefined,
@@ -77,9 +80,8 @@ async function createTask(
 }
 
 async function taskOptions({ spaceId }: { spaceId: number | undefined }): Promise<Seen[]> {
-  const seen = stubFetch(({ url }) =>
-    url.includes('/user/status') ? { user: { user_id: 99 } } : []
-  );
+  const seen = stubFetch({ respond: ({ url }) =>
+    url.includes('/user/status') ? { user: { user_id: 99 } } : [] });
   const { server, project, flows, connections } = createMockActionContext({
     propsValue: {},
   });
@@ -102,7 +104,7 @@ function builderContext() {
 async function updateItem(
   overrides: Partial<UpdateItemProps> = {}
 ): Promise<Seen[]> {
-  const seen = stubFetch(() => ({ revision: 2 }));
+  const seen = stubFetch({ respond: () => ({ revision: 2 }) });
   const propsValue: UpdateItemProps = {
     appId: 3,
     itemId: 4,
@@ -131,7 +133,7 @@ async function updateItem(
 async function updateTask(
   overrides: Partial<UpdateTaskProps> = {}
 ): Promise<Seen[]> {
-  const seen = stubFetch(() => ({ task_id: 1 }));
+  const seen = stubFetch({ respond: () => ({ task_id: 1 }) });
   const propsValue: UpdateTaskProps = {
     taskId: 1,
     changesNote: undefined,
@@ -242,7 +244,7 @@ describe('podioUtils step form helpers', () => {
 
 describe('podio app field descriptions', () => {
   test('a full stop separates the app description from the hint', async () => {
-    stubFetch(() => ({
+    stubFetch({ respond: () => ({
       fields: [
         {
           field_id: 5,
@@ -250,7 +252,7 @@ describe('podio app field descriptions', () => {
           config: { label: 'Address', description: 'Client name' },
         },
       ],
-    }));
+    }) });
     const { server, project, flows, connections } = createMockActionContext({
       propsValue: {},
     });
@@ -278,7 +280,7 @@ describe('podio create task', () => {
 
 describe('podio create status poll', () => {
   test('typed options become a list and the question stays text', async () => {
-    const seen = stubFetch(() => ({ status_id: 1 }));
+    const seen = stubFetch({ respond: () => ({ status_id: 1 }) });
     await createStatusAction.run({
       ...createMockActionContext<typeof createStatusAction.props>({
         propsValue: {
@@ -318,7 +320,7 @@ describe('podio task reference list', () => {
 
 describe('podio app lists', () => {
   test('without a workspace both app pickers ask for 100 apps', async () => {
-    const seen = stubFetch(() => []);
+    const seen = stubFetch({ respond: () => [] });
     await podioProps
       .appId({ required: true })
       .options({ auth }, builderContext());
@@ -332,7 +334,7 @@ describe('podio app lists', () => {
   });
 
   test('a workspace sends no query', async () => {
-    const seen = stubFetch(() => []);
+    const seen = stubFetch({ respond: () => [] });
     await podioProps
       .appId({ required: true })
       .options({ auth, spaceId: 7 }, builderContext());
@@ -348,19 +350,19 @@ describe('podio app fields', () => {
     ['create', podioProps.itemFields({ required: true })],
     ['update', podioProps.itemUpdateFields({ required: false })],
   ])('a failed load on %s throws', async (_form, property) => {
-    stubFetch(() => ({ error: 'nope' }), { status: 500 });
+    stubFetch({ respond: () => ({ error: 'nope' }), status: 500 });
     await expect(
       property.props({ auth, appId: 3 }, builderContext())
     ).rejects.toThrow('Podio server error');
   });
 
   test('calculation fields are left out and duration says its unit', async () => {
-    stubFetch(() => ({
+    stubFetch({ respond: () => ({
       fields: [
         { field_id: 5, type: 'calculation', config: { label: 'Total' } },
         { field_id: 6, type: 'duration', config: { label: 'Time' } },
       ],
-    }));
+    }) });
     const fields = await podioProps
       .itemFields({ required: true })
       .props({ auth, appId: 3 }, builderContext());
@@ -404,10 +406,10 @@ describe('podio app fields', () => {
 
 describe('podio status reference list', () => {
   test('the stream list becomes status options', async () => {
-    const seen = stubFetch(() => [
+    const seen = stubFetch({ respond: () => [
       { type: 'item' },
       { type: 'status', data: { status_id: 8, value: 'Shipped' } },
-    ]);
+    ] });
     const state = await podioProps
       .refId({ required: false })
       .options({ auth, refType: 'status', spaceId: 7 }, builderContext());
@@ -416,7 +418,7 @@ describe('podio status reference list', () => {
   });
 
   test('a stream without statuses says so', async () => {
-    stubFetch(() => [{ type: 'item' }]);
+    stubFetch({ respond: () => [{ type: 'item' }] });
     const state = await podioProps
       .refId({ required: false })
       .options({ auth, refType: 'status', spaceId: 7 }, builderContext());
@@ -437,7 +439,7 @@ describe('podio update item', () => {
   test.each([{}, { revision: 3 }])(
     'nothing to change (%j) sends no write',
     async (overrides) => {
-      const seen = stubFetch(() => ({}));
+      const seen = stubFetch({ respond: () => ({}) });
       await expect(updateItem(overrides)).rejects.toThrow(
         'Nothing to update. Fill in at least one field to change.'
       );
@@ -476,7 +478,7 @@ describe('podio blank labels and files', () => {
 
 describe('podio create comment', () => {
   test('auto-invite goes in the query, not the body', async () => {
-    const seen = stubFetch(() => ({ comment_id: 1 }));
+    const seen = stubFetch({ respond: () => ({ comment_id: 1 }) });
     await createCommentAction.run({
       ...createMockActionContext<typeof createCommentAction.props>({
         propsValue: {
