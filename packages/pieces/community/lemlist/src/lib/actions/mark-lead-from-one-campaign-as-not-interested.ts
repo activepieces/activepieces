@@ -8,8 +8,8 @@ export const markLeadFromOneCampaignAsNotInterested = createAction({
   auth: lemlistAuth,
   name: 'markLeadFromOneCampaignAsNotInterested',
   classification: 'WRITE',
-  displayName: 'Mark Lead From One Campaign as Not Interested',
-  description: 'Mark a lead in a campaign as not interested.',
+  displayName: 'Mark Lead as Not Interested in Campaign',
+  description: 'Mark a lead as not interested in one campaign.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -20,7 +20,7 @@ export const markLeadFromOneCampaignAsNotInterested = createAction({
     campaignId: campaignsDropdown({ refreshers: ['auth'] }),
     email: Property.ShortText({
       displayName: 'Lead Email',
-      description: 'The email of the lead to mark as not interested.',
+      placeholder: 'jane@acme.com',
       required: true,
     }),
   },

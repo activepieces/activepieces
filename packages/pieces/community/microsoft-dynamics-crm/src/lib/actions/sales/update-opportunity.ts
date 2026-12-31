@@ -22,11 +22,12 @@ export const updateOpportunityAction = createAction({
     recordId: dynamicsProps.fixedRecordDropdown({
       entitySet: 'opportunities',
       displayName: 'Opportunity',
-      description: 'The opportunity to update. Type to search by name, or map a opportunity ID.',
+      description: 'The opportunity to update.',
       required: true,
     }),
     ...salesEntities.fieldProps({ entity: salesEntities.OPPORTUNITY, mode: 'update' }),
   },
+  propertyGroups: salesEntities.fieldGroups({ entity: salesEntities.OPPORTUNITY, mode: 'update' }),
   outputSchema: opportunityOutputSchema,
   async run(context) {
     const recordId = odata.requireGuid({ value: context.propsValue.recordId, label: 'Opportunity' });

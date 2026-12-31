@@ -14,7 +14,7 @@ export const listPins = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Lists the Pins the connected account owns across every board, newest first, returning each pin id with its title, link, board and media. Use it to survey recent content or find a pin id; use List Pins on Board when the board is already known, and Search Pins to match on text. Pages through an opaque bookmark cursor; read-only and idempotent.',
+      'Lists the Pins the connected account owns across every board, including ad-only Pins and others on protected boards, newest first, returning each pin id with its title, link, board and media. Use it to survey recent content or find a pin id; use List Pins on Board when the board is already known, and Search Pins to match on text. Pages through an opaque bookmark cursor; read-only and idempotent.',
     idempotent: true,
   },
   props: {
@@ -48,7 +48,12 @@ export const listPins = createAction({
     const response = await makeRequest(
       getAccessTokenOrThrow(auth),
       HttpMethod.GET,
-      buildPath('/pins', { pin_filter, page_size, bookmark })
+      buildPath('/pins', {
+        include_protected_pins: 'true',
+        pin_filter,
+        page_size,
+        bookmark,
+      })
     );
 
     return paginatedResult(response);

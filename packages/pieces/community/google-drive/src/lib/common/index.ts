@@ -11,6 +11,9 @@ import { driveDeadline } from './deadline';
 import { drivePool } from './pool';
 
 const FOLDER_DROPDOWN_PAGE_SIZE = 1000;
+const FOLDER_DROPDOWN_MAX_PAGES = 5;
+const FOLDER_LIST_INCOMPLETE =
+  'This list is not complete. Type to search, or paste an ID with Dynamic value.';
 const SHARED_DRIVES_PAGE_SIZE = 100;
 const SHARED_DRIVE_LIST_CONCURRENCY = 5;
 const LIST_CALL_TIMEOUT_MS = 10_000;
@@ -61,31 +64,22 @@ async function fetchFolderDropdownOptions({
       supportsAllDrives: 'true',
       corpora: includeTeamDrives ? 'allDrives' : 'user',
       pageSize: String(FOLDER_DROPDOWN_PAGE_SIZE),
-      fields: 'nextPageToken, files(id, name)',
+      fields: 'nextPageToken, incompleteSearch, files(id, name)',
     },
     authentication: {
       type: AuthenticationType.BEARER_TOKEN,
       token: accessToken,
     },
   };
-  let folders: { id: string; name: string }[] = [];
-  let truncated = false;
-  try {
-    const response = await httpClient.sendRequest<{
-      files: { id: string; name: string }[];
-      nextPageToken?: string;
-    }>(request);
-    folders = response.body.files ?? [];
-    truncated = Boolean(response.body.nextPageToken);
-  } catch (e) {
-    throw new Error(`Failed to get folders\nError:${e}`);
-  }
+  const { folders, truncated, incomplete } = await readFolderPages(request);
 
   return {
     disabled: false,
-    placeholder: truncated
-      ? `Showing the first ${folders.length} matches. Type to narrow the list, or paste an ID with Dynamic value.`
-      : undefined,
+    placeholder: folderListNote({
+      count: folders.length,
+      truncated,
+      incomplete,
+    }),
     options: folders.map((folder: { id: string; name: string }) => {
       return {
         label: folder.name,
@@ -93,6 +87,49 @@ async function fetchFolderDropdownOptions({
       };
     }),
   };
+}
+
+async function readFolderPages(request: HttpRequest): Promise<{
+  folders: FolderOption[];
+  truncated: boolean;
+  incomplete: boolean;
+}> {
+  let incomplete = false;
+  let pageToken: string | undefined = undefined;
+  for (let page = 0; page < FOLDER_DROPDOWN_MAX_PAGES; page++) {
+    const pageRequest: HttpRequest = pageToken
+      ? { ...request, queryParams: { ...request.queryParams, pageToken } }
+      : request;
+    const { body } = await httpClient
+      .sendRequest<FolderPage>(pageRequest)
+      .catch((error: unknown) => {
+        throw new Error(`Failed to get folders\nError:${error}`);
+      });
+    const folders = body.files ?? [];
+    incomplete = incomplete || body.incompleteSearch === true;
+    pageToken = body.nextPageToken;
+    if (folders.length > 0 || !pageToken) {
+      return { folders, truncated: Boolean(pageToken), incomplete };
+    }
+  }
+  return { folders: [], truncated: true, incomplete };
+}
+
+function folderListNote({
+  count,
+  truncated,
+  incomplete,
+}: {
+  count: number;
+  truncated: boolean;
+  incomplete: boolean;
+}): string | undefined {
+  if (incomplete || (truncated && count === 0)) {
+    return FOLDER_LIST_INCOMPLETE;
+  }
+  return truncated
+    ? `Showing the first ${count} matches. Type to narrow the list, or paste an ID with Dynamic value.`
+    : undefined;
 }
 
 function timedOutMessage(wording: ListingWording): string {
@@ -231,15 +268,17 @@ async function listSharedDriveIds({
 function incompleteSearchError({
   params,
   wording,
+  searchedAllDrives = false,
 }: {
   params: drive_v3.Params$Resource$Files$List;
   wording: ListingWording;
+  searchedAllDrives?: boolean;
 }): Error {
   const scope = params.driveId ? `shared drive ${params.driveId}` : 'My Drive';
   if (wording === 'action') {
     return new Error(
       `Google Drive could not search every file in ${scope}. Try again${
-        params.driveId ? ', or turn off Include Team Drives' : ''
+        searchedAllDrives && params.driveId ? ', or turn off Include Team Drives' : ''
       }.`
     );
   }
@@ -275,7 +314,7 @@ async function listCompleteCorpus({
     accept,
   });
   if (result.incomplete) {
-    throw incompleteSearchError({ params, wording });
+    throw incompleteSearchError({ params, wording, searchedAllDrives: true });
   }
   return result;
 }
@@ -708,17 +747,19 @@ function driveQueryTime(value: string | number | Date): string {
   return new Date(value).toISOString();
 }
 
-function parentFolderDropdown({
+function parentFolderDropdown<R extends boolean>({
   displayName,
   description,
+  required,
 }: {
   displayName: string;
   description: string;
+  required: R;
 }) {
   return Property.Dropdown({
     displayName,
     description,
-    required: false,
+    required,
     auth: googleDriveAuth,
     refreshers: ['include_team_drives'],
     refreshOnSearch: true,
@@ -741,10 +782,23 @@ export const common = {
       displayName: 'Parent Folder',
       description:
         'Leave empty for the root of My Drive. Type to search by folder name.',
+      required: false,
     }),
     include_team_drives: Property.Checkbox({
       displayName: 'Include Team Drives',
       description: 'Also include shared drives, not only My Drive.',
+      defaultValue: false,
+      required: false,
+    }),
+    team_drive_folders_in_list: Property.Checkbox({
+      displayName: 'Include Team Drives',
+      description: 'Show shared drive folders in the list. IDs always work.',
+      defaultValue: false,
+      required: false,
+    }),
+    team_drives_always_on: Property.Checkbox({
+      displayName: 'Include Team Drives',
+      description: 'No longer needed. Shared drive IDs work either way.',
       defaultValue: false,
       required: false,
     }),
@@ -885,6 +939,14 @@ export const common = {
       accept: search?.accept,
     });
   },
+};
+
+type FolderOption = { id: string; name: string };
+
+type FolderPage = {
+  files?: FolderOption[];
+  nextPageToken?: string;
+  incompleteSearch?: boolean;
 };
 
 type ListingWording = 'poll' | 'action';

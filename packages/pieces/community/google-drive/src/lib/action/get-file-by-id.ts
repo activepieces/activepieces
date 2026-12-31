@@ -2,6 +2,7 @@ import { googleDriveAuth, createGoogleClient } from '../auth';
 import { Property, createAction } from '@activepieces/pieces-framework';
 import { drive as googleDrive } from '@googleapis/drive';
 import { common } from '../common';
+import { driveFileFields } from '../common/file-fields';
 import { getFileOrFolderByIdActionOutputSchema } from '../output-schemas';
 
 export const googleDriveGetResourceById = createAction({
@@ -19,7 +20,7 @@ export const googleDriveGetResourceById = createAction({
       required: true,
       placeholder: '1dpv4-sKJfKRwI9qx1vWqQhEGEn3EpbI5',
     }),
-    include_team_drives: common.properties.include_team_drives,
+    include_team_drives: common.properties.team_drives_always_on,
   },
   outputSchema: getFileOrFolderByIdActionOutputSchema,
   async run(context) {
@@ -27,7 +28,8 @@ export const googleDriveGetResourceById = createAction({
     const drive = googleDrive({ version: 'v3', auth: authClient });
     const response = await drive.files.get({
       fileId: context.propsValue.id,
-      supportsAllDrives: context.propsValue.include_team_drives,
+      supportsAllDrives: true,
+      fields: driveFileFields({ schema: getFileOrFolderByIdActionOutputSchema }),
     });
 
     if (response.data) {

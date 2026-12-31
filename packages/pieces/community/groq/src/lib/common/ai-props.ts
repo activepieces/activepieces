@@ -47,7 +47,7 @@ function audioResponseFormat<R extends boolean>({
 function additionalFields<R extends boolean>({
   required,
   displayName = 'Additional Fields',
-  description = 'Any other request body fields from the Groq API reference, as a JSON object. The dedicated inputs above override keys set here.',
+  description = 'Any other request body fields from the Groq API reference, as a JSON object. Only the inputs above that you fill in override keys set here.',
 }: PropParams<R>) {
   return Property.Json({ displayName, description, required });
 }

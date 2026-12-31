@@ -17,7 +17,7 @@ export const listVideosAction = createAction({
   props: {
     limit: Property.Number({
       displayName: 'Limit',
-      description: 'Maximum number of videos to retrieve (max 100).',
+      description: 'Up to 100 videos.',
       required: false,
       defaultValue: 20,
     }),

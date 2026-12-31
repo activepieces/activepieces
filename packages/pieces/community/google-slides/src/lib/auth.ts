@@ -28,7 +28,7 @@ export const googleSlidesAuth = [
       'Authenticate via service account from https://console.cloud.google.com/ > IAM & Admin > Service Accounts > Create Service Account > Keys > Add key.  <br> <br> You can optionally use domain-wide delegation (https://support.google.com/a/answer/162106?hl=en#zippy=%2Cset-up-domain-wide-delegation-for-a-client) to access presentations without adding the service account to each one. <br> <br> **Note:** Without a user email, the service account only has access to files/folders you explicitly share with it. A service account also has no Drive storage of its own, so Generate from Template, which copies the template into a new file, fails unless domain-wide delegation is configured.',
     required: true,
     props: {
-      serviceAccount: Property.LongText({
+      serviceAccount: PieceAuth.SecretText({
         displayName: 'Service Account JSON Key',
         required: true,
       }),

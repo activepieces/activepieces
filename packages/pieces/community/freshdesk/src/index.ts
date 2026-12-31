@@ -19,7 +19,7 @@ export const freshdeskAuth = PieceAuth.CustomAuth({
       placeholder: 'https://yourcompany.freshdesk.com',
       required: true,
     }),
-    access_token: Property.ShortText({
+    access_token: PieceAuth.SecretText({
       displayName: 'API Key',
       description: 'Found in Freshdesk under Profile Settings > View API key.',
       required: true,

@@ -1,9 +1,9 @@
+import { stripeClient } from '../common/client';
 import { createAction, isNil, Property } from '@activepieces/pieces-framework';
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
+import { HttpMethod } from '@activepieces/pieces-common';
 import Stripe from 'stripe';
 
-import { stripeAuth } from '../..';
-import { stripeCommon } from '../common';
+import { stripeAuth } from '../auth';
 
 interface AugmentedSubscriptionOutput extends Stripe.Subscription {
   customer: string | Stripe.Customer | Stripe.DeletedCustomer;
@@ -18,7 +18,7 @@ const statusOptions = [
   { label: 'Trialing', value: 'trialing' },
   { label: 'Paused', value: 'paused' },
   { label: 'All, Including Canceled', value: 'all' },
-]
+];
 
 import { subscriptionSearchOutputSchema } from '../output-schemas';
 export const stripeSearchSubscriptions = createAction({
@@ -26,18 +26,43 @@ export const stripeSearchSubscriptions = createAction({
   classification: 'SEARCH',
   auth: stripeAuth,
   displayName: 'Search Subscriptions',
-  description: 'Find subscriptions by status, customer, price or creation date.',
+  description:
+    'Find subscriptions by status, customer, price or creation date.',
   audience: 'human',
   aiMetadata: {
     description:
-      'Lists and filters Stripe subscriptions by price ID, status, customer ID, and creation date range, optionally expanding full customer details for each. Use to find subscriptions matching criteria or to audit a customer\'s subscriptions; supports paging through all results. Read-only and idempotent.',
+      "Lists and filters Stripe subscriptions by price ID, status, customer ID, and creation date range, optionally expanding full customer details for each. Use to find subscriptions matching criteria or to audit a customer's subscriptions; supports paging through all results. Read-only and idempotent.",
     idempotent: true,
   },
   propertyGroups: [
-    { key: 'subscription', display: 'builder', label: 'Subscription', icon: 'tag', props: ['status', 'price_ids'] },
-    { key: 'customer', display: 'builder', label: 'Customer', icon: 'user', props: ['customer_id'] },
-    { key: 'created', display: 'builder', label: 'Created', icon: 'calendar', props: ['created_after', 'created_before'] },
-    { key: 'options', display: 'builder', label: 'Options', icon: 'sliders', props: ['fetch_all', 'include_customer_details'] },
+    {
+      key: 'subscription',
+      display: 'builder',
+      label: 'Subscription',
+      icon: 'tag',
+      props: ['status', 'price_ids'],
+    },
+    {
+      key: 'customer',
+      display: 'builder',
+      label: 'Customer',
+      icon: 'user',
+      props: ['customer_id'],
+    },
+    {
+      key: 'created',
+      display: 'builder',
+      label: 'Created',
+      icon: 'calendar',
+      props: ['created_after', 'created_before'],
+    },
+    {
+      key: 'options',
+      display: 'builder',
+      label: 'Options',
+      icon: 'sliders',
+      props: ['fetch_all', 'include_customer_details'],
+    },
     { key: 'footer', display: 'footer', props: ['limit'] },
   ],
   props: {
@@ -54,12 +79,13 @@ export const stripeSearchSubscriptions = createAction({
       icon: 'tag',
       required: false,
       options: {
-        options: statusOptions
+        options: statusOptions,
       },
     }),
     customer_id: Property.ShortText({
       displayName: 'Customer ID',
-      description: "Starts with cus_. Find it on the customer's page in Stripe.",
+      description:
+        "Starts with cus_. Find it on the customer's page in Stripe.",
       icon: 'user',
       placeholder: 'cus_...',
       required: false,
@@ -134,12 +160,16 @@ export const stripeSearchSubscriptions = createAction({
       }
 
       if (created_after) {
-        const afterTimestamp = Math.floor(new Date(created_after).getTime() / 1000);
+        const afterTimestamp = Math.floor(
+          new Date(created_after).getTime() / 1000
+        );
         queryParams.append('created[gte]', afterTimestamp.toString());
       }
 
       if (created_before) {
-        const beforeTimestamp = Math.floor(new Date(created_before).getTime() / 1000);
+        const beforeTimestamp = Math.floor(
+          new Date(created_before).getTime() / 1000
+        );
         queryParams.append('created[lte]', beforeTimestamp.toString());
       }
 
@@ -154,8 +184,8 @@ export const stripeSearchSubscriptions = createAction({
     const priceIdArray = price_ids
       ? price_ids
           .split(',')
-          .map(id => id.trim())
-          .filter(id => id.length > 0)
+          .map((id) => id.trim())
+          .filter((id) => id.length > 0)
       : [];
 
     let allSubscriptions: Stripe.Subscription[] = [];
@@ -163,25 +193,27 @@ export const stripeSearchSubscriptions = createAction({
     let hasMore = true;
     let startingAfter: string | undefined;
     let requestCount = 0;
-    const maxRequests = fetchEverything || priceIdArray.length > 0 ? 50 : Math.ceil(limit / 100);
+    const maxRequests =
+      fetchEverything || priceIdArray.length > 0 ? 50 : Math.ceil(limit / 100);
 
     while (hasMore && requestCount < maxRequests) {
       const queryParams = buildQueryParams(startingAfter);
 
-      const subscriptionsResponse = await httpClient.sendRequest({
+      const subscriptionsResponse = await stripeClient.request<{
+        data: Stripe.Subscription[];
+        has_more: boolean;
+      }>({
+        auth: context.auth,
         method: HttpMethod.GET,
-        url: `${stripeCommon.baseUrl}/subscriptions?${queryParams.toString()}`,
-        headers: {
-          Authorization: 'Bearer ' + context.auth.secret_text,
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
+        path: `/subscriptions?${queryParams.toString()}`,
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       });
 
-      if (!subscriptionsResponse.body) {
+      if (!subscriptionsResponse) {
         throw new Error('Failed to fetch subscriptions from Stripe');
       }
 
-      const subscriptions = subscriptionsResponse.body.data as Stripe.Subscription[];
+      const subscriptions = subscriptionsResponse.data;
       allSubscriptions = allSubscriptions.concat(subscriptions);
       filteredSubscriptions = filteredSubscriptions.concat(
         subscriptions.filter((subscription: Stripe.Subscription) =>
@@ -189,7 +221,7 @@ export const stripeSearchSubscriptions = createAction({
         )
       );
 
-      hasMore = subscriptionsResponse.body.has_more;
+      hasMore = subscriptionsResponse.has_more;
       requestCount++;
 
       if (hasMore && subscriptions.length > 0) {
@@ -209,21 +241,30 @@ export const stripeSearchSubscriptions = createAction({
         };
 
         if (include_customer_details) {
-          if (typeof subscription.customer === 'object' && subscription.customer !== null && !('deleted' in subscription.customer && subscription.customer.deleted)) {
-            resultSubscription.customer = subscription.customer as Stripe.Customer;
+          if (
+            typeof subscription.customer === 'object' &&
+            subscription.customer !== null &&
+            !(
+              'deleted' in subscription.customer &&
+              subscription.customer.deleted
+            )
+          ) {
+            resultSubscription.customer = subscription.customer;
           } else if (typeof subscription.customer === 'string') {
             try {
-              const customerResponse = await httpClient.sendRequest({
-                method: HttpMethod.GET,
-                url: `${stripeCommon.baseUrl}/customers/${subscription.customer}`,
-                headers: {
-                  Authorization: 'Bearer ' + context.auth.secret_text,
-                },
-              });
+              const customerResponse =
+                await stripeClient.request<Stripe.Customer>({
+                  auth: context.auth,
+                  method: HttpMethod.GET,
+                  path: `/customers/${subscription.customer}`,
+                });
 
-              resultSubscription.customer = customerResponse.body as Stripe.Customer
+              resultSubscription.customer = customerResponse;
             } catch (error) {
-              console.warn(`Failed to fetch customer details for ${subscription.customer}:`, error);
+              console.warn(
+                `Failed to fetch customer details for ${subscription.customer}:`,
+                error
+              );
             }
           }
         }
@@ -244,7 +285,12 @@ export const stripeSearchSubscriptions = createAction({
       },
       subscriptions: finalSubscriptions,
       filters_applied: {
-        price_ids: price_ids ? price_ids.split(',').map(id => id.trim()).filter(id => id.length > 0) : null,
+        price_ids: price_ids
+          ? price_ids
+              .split(',')
+              .map((id) => id.trim())
+              .filter((id) => id.length > 0)
+          : null,
         status: status || null,
         customer_id: customer_id || null,
         created_after: created_after || null,
@@ -267,7 +313,10 @@ function matchesPriceIds({
   if (priceIds.length === 0) {
     return true;
   }
-  return subscription.items.data.some((item: Stripe.SubscriptionItem) =>
-    item.price && typeof item.price === 'object' && priceIds.includes(item.price.id)
+  return subscription.items.data.some(
+    (item: Stripe.SubscriptionItem) =>
+      item.price &&
+      typeof item.price === 'object' &&
+      priceIds.includes(item.price.id)
   );
 }

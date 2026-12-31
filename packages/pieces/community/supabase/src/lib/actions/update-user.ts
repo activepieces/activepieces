@@ -1,6 +1,6 @@
 import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
-import { createClient } from '@supabase/supabase-js';
 import { supabaseAuth } from '../auth';
+import { supabaseClient } from '../common/client';
 import { updateUserActionOutputSchema } from '../output-schemas';
 
 export const updateUser = createAction({
@@ -69,7 +69,7 @@ export const updateUser = createAction({
     async run(context) {
         const { userId, email, phone, password, userMetadata } = context.propsValue;
         const { url, apiKey } = context.auth.props;
-        const supabase = createClient(url, apiKey);
+        const supabase = supabaseClient.create({ auth: { url, apiKey } });
 
         const { data, error } = await supabase.auth.admin.updateUserById(userId, {
             email,

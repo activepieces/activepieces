@@ -1,6 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { createClient } from '@supabase/supabase-js';
 import { supabaseAuth } from '../auth';
+import { supabaseClient } from '../common/client';
 import { inviteUserActionOutputSchema } from '../output-schemas';
 
 export const inviteUser = createAction({
@@ -36,7 +36,7 @@ export const inviteUser = createAction({
     async run(context) {
         const { email, userMetadata, redirectTo } = context.propsValue;
         const { url, apiKey } = context.auth.props;
-        const supabase = createClient(url, apiKey);
+        const supabase = supabaseClient.create({ auth: { url, apiKey } });
 
         const { data, error } = await supabase.auth.admin.inviteUserByEmail(email, {
             data: (userMetadata as Record<string, unknown>) ?? undefined,
