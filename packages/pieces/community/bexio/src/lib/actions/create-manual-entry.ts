@@ -1,7 +1,8 @@
 import { createAction, MarkdownVariant, Property, DynamicPropsValue, InputPropertyMap } from '@activepieces/pieces-framework';
 import { bexioAuth } from '../auth';
 import { BexioClient } from '../common/client';
-import { BexioManualEntry, BexioManualEntryResponse } from '../common/types';
+import { bexioCommon } from '../common';
+import { BexioManualEntry, BexioManualEntryResponse, BexioTax } from '../common/types';
 import { bexioAi } from '../common/ai-helpers';
 import { bexioOutputSchemas } from '../common/output-schemas';
 
@@ -64,7 +65,7 @@ export const createManualEntryAction = createAction({
         const entryType = (type as unknown as string) || 'manual_single_entry';
         
         let accounts: Array<{ id: number; account_no: string; name: string }> = [];
-        let taxes: Array<{ id: number; name: string; percentage: string }> = [];
+        let taxes: BexioTax[] = [];
         let currencies: Array<{ id: number; name: string }> = [];
 
         if (auth) {
@@ -72,7 +73,7 @@ export const createManualEntryAction = createAction({
             const client = new BexioClient(auth);
             const accountPage = await bexioAi.listAll<{ id: number; account_no: string; name: string }>({ auth, path: '/2.0/accounts' });
             accounts = accountPage.truncated ? [] : accountPage.items;
-            taxes = await client.get<Array<{ id: number; name: string; percentage: string }>>('/taxes');
+            taxes = await client.get<BexioTax[]>('/taxes');
             currencies = await client.get<Array<{ id: number; name: string }>>('/3.0/currencies');
           } catch (error) {
             console.warn('Failed to fetch accounts/taxes/currencies:', error);
@@ -85,7 +86,7 @@ export const createManualEntryAction = createAction({
         }));
 
         const taxOptions = taxes.map((tax) => ({
-          label: `${tax.name} (${tax.percentage}%)`,
+          label: bexioCommon.taxLabel(tax),
           value: tax.id,
         }));
 

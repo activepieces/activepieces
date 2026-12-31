@@ -303,7 +303,6 @@ export const createProductAction = createAction({
       description: 'Track inventory for this product. Needs stock access in Bexio.',
       required: false,
       defaultValue: false,
-      reveals: ['stock_id', 'stock_place_id', 'stock_nr', 'stock_min_nr'],
     }),
     stock_id: Property.Dropdown({
       auth: bexioAuth,
@@ -468,7 +467,7 @@ export const createProductAction = createAction({
   propertyGroups: [
     { key: 'product', display: 'section', label: 'Product', icon: 'tag', props: ['article_type_id', 'intern_code', 'intern_name', 'intern_description', 'user_id'] },
     { key: 'pricing', display: 'section', label: 'Pricing', icon: 'sliders', props: ['purchase_price', 'sale_price', 'purchase_total', 'sale_total', 'tax_expense_id', 'tax_income_id', 'currency_id', 'unit_id'] },
-    { key: 'stock', display: 'section', label: 'Stock', icon: 'inbox', props: ['is_stock'] },
+    { key: 'stock', display: 'section', label: 'Stock', icon: 'inbox', props: ['is_stock', 'stock_id', 'stock_place_id', 'stock_nr', 'stock_min_nr'] },
     { key: 'supplier', display: 'section', label: 'Supplier', icon: 'users', props: ['contact_id', 'deliverer_code', 'deliverer_name', 'deliverer_description'] },
     { key: 'accounting', display: 'section', label: 'Accounting', icon: 'file', props: ['account_id', 'expense_account_id', 'article_group_id'] },
   ],

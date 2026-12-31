@@ -70,7 +70,6 @@ export const updateCompanyAction = createAction({
     }),
     name_2: Property.ShortText({
       displayName: 'Name Addition',
-      description: 'Clearing this removes the current value.',
       placeholder: 'AG',
       required: false,
       width: 'half',

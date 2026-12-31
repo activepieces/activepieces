@@ -3,6 +3,7 @@ import { bexioAuth } from '../auth';
 import { BexioClient } from '../common/client';
 import { bexioCommonProps } from '../common/props';
 import { bexioOutputSchemas } from '../common/output-schemas';
+import { bexioPositions } from '../common/positions';
 
 export const createSalesInvoiceAction = createAction({
   auth: bexioAuth,
@@ -523,7 +524,7 @@ export const createSalesInvoiceAction = createAction({
               }),
               discount_in_percent: Property.ShortText({
                 displayName: 'Discount',
-                description: 'Percent off this line.',
+                description: 'In percent, such as 10.',
                 required: false,
               }),
               parent_id: Property.Number({
@@ -617,38 +618,7 @@ export const createSalesInvoiceAction = createAction({
 
     const positionFields = props['positionFields'] as Record<string, unknown>;
     if (positionFields && positionFields['positions'] && Array.isArray(positionFields['positions'])) {
-      requestBody['positions'] = (positionFields['positions'] as Array<Record<string, unknown>>).map((position) => {
-        const pos: Record<string, unknown> = {
-          type: position['type'] || 'KbPositionCustom',
-        };
-
-        if (position['amount']) {
-          pos['amount'] = position['amount'];
-        }
-        if (position['unit_id']) {
-          pos['unit_id'] = position['unit_id'];
-        }
-        if (position['account_id']) {
-          pos['account_id'] = position['account_id'];
-        }
-        if (position['tax_id']) {
-          pos['tax_id'] = position['tax_id'];
-        }
-        if (position['text']) {
-          pos['text'] = position['text'];
-        }
-        if (position['unit_price']) {
-          pos['unit_price'] = position['unit_price'];
-        }
-        if (position['discount_in_percent']) {
-          pos['discount_in_percent'] = position['discount_in_percent'];
-        }
-        if (position['parent_id']) {
-          pos['parent_id'] = position['parent_id'];
-        }
-
-        return pos;
-      });
+      requestBody['positions'] = (positionFields['positions'] as Array<Record<string, unknown>>).map(bexioPositions.toRequest);
     }
 
     const response = await client.post('/2.0/kb_invoice', requestBody);

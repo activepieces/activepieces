@@ -52,7 +52,9 @@ const polling: Polling<
       user_id: number;
     }>>('/2.0/pr_project/search', searchBody, queryParams);
 
-    return projects.map((project) => ({
+    const newerProjects = typeof lastItemId === 'number' ? projects.filter((project) => project.id > lastItemId) : projects;
+
+    return newerProjects.map((project) => ({
       id: project.id,
       data: project,
     }));
@@ -66,7 +68,7 @@ export const newProjectTrigger = createTrigger({
   displayName: 'New Project',
   description: 'Fires when a new project is created.',
   aiMetadata: {
-    description: 'Fires when a project is created or updated in Bexio, optionally filtered to a chosen project status. Emits each matching project with its number, name, dates, status, type, contact, invoicing and budget settings. Use to track new or changing projects.',
+    description: 'Fires when a project is created in Bexio, optionally filtered to a chosen project status. Emits each new project with its number, name, dates, status, type, contact, invoicing and budget settings. Use to react to new projects.',
   },
   outputSchema: bexioOutputSchemas.projectOutputSchema,
   type: TriggerStrategy.POLLING,

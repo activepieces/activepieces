@@ -398,8 +398,8 @@ export const createTimeTrackingAction = createAction({
       tracking['duration'] = trackingDetails['duration'];
     } else {
       // Range type
-      tracking['from'] = trackingDetails['from'];
-      tracking['to'] = trackingDetails['to'];
+      tracking['start'] = toBexioDateTime(trackingDetails['from']);
+      tracking['end'] = toBexioDateTime(trackingDetails['to']);
     }
 
     requestBody['tracking'] = tracking;
@@ -421,3 +421,7 @@ export const createTimeTrackingAction = createAction({
   },
 });
 
+function toBexioDateTime(value: unknown): unknown {
+  const parts = typeof value === 'string' ? /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})/.exec(value) : null;
+  return parts ? `${parts[1]} ${parts[2]}` : value;
+}

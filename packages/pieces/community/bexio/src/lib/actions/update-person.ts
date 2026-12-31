@@ -73,7 +73,6 @@ export const updatePersonAction = createAction({
     }),
     name_2: Property.ShortText({
       displayName: 'First Name',
-      description: 'Clearing this removes the current value.',
       required: false,
       width: 'half',
     }),

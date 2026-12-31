@@ -2,6 +2,7 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import { bexioAuth } from '../auth';
 import { BexioClient } from '../common/client';
 import { bexioOutputSchemas } from '../common/output-schemas';
+import { bexioSearch } from '../common/search';
 
 export const findProductAction = createAction({
   auth: bexioAuth,
@@ -98,7 +99,7 @@ export const findProductAction = createAction({
       const operator = typeof criteria['criteria'] === 'string' && criteria['criteria'] !== '' ? criteria['criteria'] : 'like';
       return {
         field: typeof criteria['field'] === 'string' ? criteria['field'] : '',
-        value: searchValueOf({ value: criteria['value'], operator }),
+        value: bexioSearch.toValue({ value: criteria['value'], operator }),
         criteria: operator,
       };
     });
@@ -159,21 +160,3 @@ export const findProductAction = createAction({
     return response;
   },
 });
-
-const MULTI_VALUE_OPERATORS = ['in', 'not_in'];
-
-function searchValueOf({ value, operator }: { value: unknown; operator: string }): unknown {
-  if (!MULTI_VALUE_OPERATORS.includes(operator)) {
-    return value;
-  }
-  if (typeof value === 'string') {
-    return value
-      .split(',')
-      .map((part) => part.trim())
-      .filter((part) => part.length > 0);
-  }
-  if (typeof value === 'number') {
-    return [String(value)];
-  }
-  return value;
-}
