@@ -22,6 +22,7 @@ import {
 import { moduleFields } from '../common/module-fields';
 import { biginApiService } from '../common/request';
 import { formatDateOnly } from '../common/helpers';
+import { recordChanges } from '../common/record-changes';
 
 export const updatePipelineRecord = createAction({
   auth: biginAuth,
@@ -71,7 +72,7 @@ export const updatePipelineRecord = createAction({
     pipelineRecordId: recordToUpdateDropdown({
       displayName: 'Pipeline Record',
       description:
-        'Pick one to load its fields below. If you switch, the old values stay',
+        'Pick one to load its fields below. If you switch, the old values stay and are sent',
       module: 'Pipelines',
       fields:
         'Deal_Name,Stage,Owner,Description,Contact_Name,Account_Name,Amount,Closing_Date,Sub_Pipeline,Tag',
@@ -80,7 +81,7 @@ export const updatePipelineRecord = createAction({
       emptyMessage: 'No pipeline records found',
     }),
     emptyFieldsInfo: Property.MarkDown({
-      value: 'Empty fields keep their current value.',
+      value: 'Only the fields you change are sent. Empty fields keep their current value.',
       variant: MarkdownVariant.INFO,
     }),
     pipelineDetails: Property.DynamicProperties({
@@ -118,7 +119,7 @@ export const updatePipelineRecord = createAction({
     }),
     pipeline: layoutsDropdown({
       displayName: 'Pipeline',
-      description: 'Sets which sub-pipelines and stages you can pick',
+      description: 'If you change it, also pick a Sub-Pipeline and Stage from the new pipeline',
       module: 'Pipelines',
     }),
     subPipeline: SubPipelineorStageDropdown({
@@ -144,10 +145,15 @@ export const updatePipelineRecord = createAction({
     }),
   },
   async run({propsValue, auth}) {
-    const pipelineData = JSON.parse(propsValue.pipelineRecordId);
+    const pipelineData = recordChanges.parseSelection(propsValue.pipelineRecordId);
+    const changes = recordChanges.pick({
+      selected: propsValue.pipelineRecordId,
+      values: propsValue.pipelineDetails,
+      skip: SEPARATE_INPUT_FIELDS,
+    });
 
     const payload: any = {
-      ...toDetailFields(propsValue.pipelineDetails),
+      ...toDetailFields(changes),
       id: pipelineData.id,
     };
 
@@ -184,71 +190,61 @@ export const updatePipelineRecord = createAction({
     const { access_token, data } = auth;
         const api_domain = data['api_domain'];
 
-   
-      const response = await biginApiService.updatePipelineRecord(
-       access_token,
-       api_domain,
-       { data: [payload] }
-     );
-      assertWriteSucceeded(response.data?.[0]);
+      const secondaries = Array.isArray(propsValue.secondaryContacts)
+        ? propsValue.secondaryContacts
+            .map((v) => String(v))
+            .filter((id) => id !== propsValue.contactName)
+        : [];
+      if (secondaries.length === 0) {
+        recordChanges.assertAny({ record: payload });
+      }
 
-      if (
-        propsValue.secondaryContacts &&
-        Array.isArray(propsValue.secondaryContacts)
-      ) {
-        const secondaries = (propsValue.secondaryContacts as any[])
-          .map((v: any) => String(v))
-          .filter((id: string) => id !== propsValue.contactName);
+      let pipelineRecord: unknown;
+      if (recordChanges.hasAny({ record: payload })) {
+        const response = await biginApiService.updatePipelineRecord(
+          access_token,
+          api_domain,
+          { data: [payload] }
+        );
+        assertWriteSucceeded(response.data?.[0]);
+        pipelineRecord = response.data[0];
+      }
 
-        if (secondaries.length > 0) {
-          const contactsResponse = await biginApiService.updatePipelineRecord(
-            access_token,
-            api_domain,
-            {
-              data: [
-                {
-                  id: pipelineData.id,
-                  Secondary_Contacts: secondaries.map((id: string) => ({ id })),
-                },
-              ],
-            }
-          );
-          assertWriteSucceeded(contactsResponse.data?.[0]);
-        }
+      if (secondaries.length > 0) {
+        const contactsResponse = await biginApiService.updatePipelineRecord(
+          access_token,
+          api_domain,
+          {
+            data: [
+              {
+                id: pipelineData.id,
+                Secondary_Contacts: secondaries.map((id) => ({ id })),
+              },
+            ],
+          }
+        );
+        assertWriteSucceeded(contactsResponse.data?.[0]);
+        pipelineRecord ??= contactsResponse.data[0];
       }
 
       return {
         message: 'Pipeline record updated successfully',
-        pipelineRecord: response.data[0],
+        pipelineRecord,
       };
    
   },
 });
 
 function toDetailFields(
-  details: Record<string, unknown>
+  changes: Record<string, unknown>
 ): Record<string, unknown> {
   return Object.fromEntries(
-    Object.entries(details ?? {})
-      .filter(
-        ([apiName, value]) =>
-          !SEPARATE_INPUT_FIELDS.includes(apiName) && !isEmptyValue(value)
-      )
-      .map(([apiName, value]) => [
-        apiName,
-        apiName === 'Closing_Date' && typeof value === 'string'
-          ? formatDateOnly(value)
-          : value,
-      ])
-  );
-}
-
-function isEmptyValue(value: unknown): boolean {
-  return (
-    value === undefined ||
-    value === null ||
-    (typeof value === 'string' && value.trim() === '') ||
-    (Array.isArray(value) && value.length === 0)
+    Object.entries(changes).map(([apiName, value]) => [
+      apiName,
+      apiName === 'Closing_Date' && typeof value === 'string'
+        ? formatDateOnly(value)
+        : value,
+    ])
   );
 }
 

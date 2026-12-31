@@ -326,7 +326,7 @@ describe('pipeline secondary contacts', () => {
     const { updatePipelineRecord } = await import('../src/lib/actions/update-pipeline-record');
     const spy = vi.spyOn(httpClient, 'sendRequest').mockResolvedValueOnce(errWrite).mockResolvedValueOnce(okWrite);
     await expect(
-      updatePipelineRecord.run({ auth, propsValue: { pipelineRecordId: JSON.stringify({ id: '9' }), pipelineDetails: {}, secondaryContacts: ['2'] } } as never),
+      Promise.resolve(Reflect.apply(updatePipelineRecord.run, undefined, [{ auth, propsValue: { pipelineRecordId: JSON.stringify({ id: '9' }), pipelineDetails: {}, owner: '7', secondaryContacts: ['2'] } }])),
     ).rejects.toThrow();
     expect(spy).toHaveBeenCalledTimes(1);
   });
@@ -334,7 +334,7 @@ describe('pipeline secondary contacts', () => {
     const { updatePipelineRecord } = await import('../src/lib/actions/update-pipeline-record');
     vi.spyOn(httpClient, 'sendRequest').mockResolvedValueOnce(okWrite).mockResolvedValueOnce(errWrite);
     await expect(
-      updatePipelineRecord.run({ auth, propsValue: { pipelineRecordId: JSON.stringify({ id: '9' }), pipelineDetails: {}, secondaryContacts: ['2'] } } as never),
+      Promise.resolve(Reflect.apply(updatePipelineRecord.run, undefined, [{ auth, propsValue: { pipelineRecordId: JSON.stringify({ id: '9' }), pipelineDetails: {}, owner: '7', secondaryContacts: ['2'] } }])),
     ).rejects.toThrow();
   });
   it('create fails when the secondary-contacts write is rejected', async () => {

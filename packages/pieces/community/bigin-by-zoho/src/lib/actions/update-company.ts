@@ -15,6 +15,7 @@ import {
   usersDropdown,
 } from '../common/props';
 import { moduleFields } from '../common/module-fields';
+import { recordChanges } from '../common/record-changes';
 import { biginApiService } from '../common/request';
 
 export const updateCompany = createAction({
@@ -46,7 +47,7 @@ export const updateCompany = createAction({
     companyId: recordToUpdateDropdown({
       displayName: 'Company',
       description:
-        'Pick one to load its fields below. If you switch, the old values stay',
+        'Pick one to load its fields below. If you switch, the old values stay and are sent',
       module: 'Accounts',
       fields:
         'Owner,Account_Name,Phone,Website,Tag,Description,Billing_Street,Billing_State,Billing_Country,Billing_Code',
@@ -55,7 +56,7 @@ export const updateCompany = createAction({
       emptyMessage: 'No companies found',
     }),
     emptyFieldsInfo: Property.MarkDown({
-      value: 'Empty fields keep their current value.',
+      value: 'Only the fields you change are sent. Empty fields keep their current value.',
       variant: MarkdownVariant.INFO,
     }),
     owner: usersDropdown({
@@ -98,25 +99,20 @@ export const updateCompany = createAction({
 
   async run(context) {
     
-      const company = JSON.parse(context.propsValue.companyId);
-      const companyId = company.id;
-      const updates = context.propsValue.companyDetails as Record<string, any>;
+      const { id } = recordChanges.parseSelection(context.propsValue.companyId);
+      const changes = recordChanges.pick({
+        selected: context.propsValue.companyId,
+        values: context.propsValue.companyDetails,
+        skip: [],
+      });
 
-      const body: Record<string, any> = { id: companyId };
+      const body: Record<string, unknown> = { id };
 
-      for (const [apiName, value] of Object.entries(updates || {})) {
-        if (
-          value === undefined ||
-          value === null ||
-          (typeof value === 'string' && value.trim() === '') ||
-          (Array.isArray(value) && value.length === 0)
-        ) {
-          continue;
-        }
+      for (const [apiName, value] of Object.entries(changes)) {
         if (apiName === 'Owner') {
           body['Owner'] = { id: value };
-        } else if (apiName === 'Tag') {
-          body['Tag'] = (value as any[]).map((t: any) => ({ name: t }));
+        } else if (apiName === 'Tag' && Array.isArray(value)) {
+          body['Tag'] = value.map((t) => ({ name: t }));
         } else {
           body[apiName] = value;
         }
@@ -132,6 +128,8 @@ export const updateCompany = createAction({
       ) {
         body['Tag'] = context.propsValue.tag.map((t: any) => ({ name: t }));
       }
+
+      recordChanges.assertAny({ record: body });
 
       const response = await biginApiService.updateCompany(
         context.auth.access_token,

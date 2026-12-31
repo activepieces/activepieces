@@ -17,6 +17,7 @@ import {
   tagsDropdown,
 } from '../common/props';
 import { moduleFields } from '../common/module-fields';
+import { recordChanges } from '../common/record-changes';
 import { biginApiService } from '../common/request';
 
 export const updateContact = createAction({
@@ -49,7 +50,7 @@ export const updateContact = createAction({
     contactId: recordToUpdateDropdown({
       displayName: 'Contact',
       description:
-        'Pick one to load its fields below. If you switch, the old values stay',
+        'Pick one to load its fields below. If you switch, the old values stay and are sent',
       module: 'Contacts',
       fields:
         'First_Name,Last_Name,Title,Email,Mobile,Email_Opt_Out,Owner,Account_Name,Tag,Description,Mailing_Street,Mailing_City,Mailing_State,Mailing_Country,Mailing_Zip',
@@ -57,7 +58,7 @@ export const updateContact = createAction({
       emptyMessage: 'No contacts found',
     }),
     emptyFieldsInfo: Property.MarkDown({
-      value: 'Empty fields keep their current value.',
+      value: 'Only the fields you change are sent. Empty fields keep their current value.',
       variant: MarkdownVariant.INFO,
     }),
 
@@ -109,26 +110,16 @@ export const updateContact = createAction({
    
      const { contactDetails, contactId, accountName, tag } = context.propsValue;
 
-     const record: Record<string, any> = { id: JSON.parse(contactId).id };
+     const record: Record<string, unknown> = { id: recordChanges.parseSelection(contactId).id };
+     const changes = recordChanges.pick({ selected: contactId, values: contactDetails, skip: [] });
 
-     if (contactDetails && typeof contactDetails === 'object') {
-       for (const [apiName, value] of Object.entries(contactDetails)) {
-         if (
-           value === undefined ||
-           value === null ||
-           (typeof value === 'string' && value.trim() === '') ||
-           (Array.isArray(value) && (value as any[]).length === 0)
-         ) {
-           continue;
-         }
-
-         if (apiName === 'Owner' || apiName === 'Account_Name') {
-           record[apiName] = { id: value };
-         } else if (apiName === 'Tag') {
-           record['Tag'] = (value as any[]).map((t: any) => ({ name: t }));
-         } else {
-           record[apiName] = value;
-         }
+     for (const [apiName, value] of Object.entries(changes)) {
+       if (apiName === 'Owner' || apiName === 'Account_Name') {
+         record[apiName] = { id: value };
+       } else if (apiName === 'Tag' && Array.isArray(value)) {
+         record['Tag'] = value.map((t) => ({ name: t }));
+       } else {
+         record[apiName] = value;
        }
      }
 
@@ -138,6 +129,8 @@ export const updateContact = createAction({
      if (tag && Array.isArray(tag) && tag.length > 0) {
        record['Tag'] = tag.map((t: any) => ({ name: t }));
      }
+
+     recordChanges.assertAny({ record });
 
      const payload = { data: [record] };
 

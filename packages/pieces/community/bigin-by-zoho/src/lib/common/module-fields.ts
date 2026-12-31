@@ -3,7 +3,16 @@ import { isObject } from './request';
 
 export const moduleFields = {
   build,
+  editableFieldNames,
 };
+
+function editableFieldNames({ response }: { response: unknown }): string[] {
+  const editable = toObjects(isObject(response) ? response['fields'] : undefined).filter(isEditable);
+  const isBoolean = (field: Record<string, unknown>) => str(field['data_type']).toLowerCase() === 'boolean';
+  return [...editable.filter(isBoolean), ...editable.filter((field) => !isBoolean(field))].map((field) =>
+    str(field['api_name'])
+  );
+}
 
 function build({
   response,

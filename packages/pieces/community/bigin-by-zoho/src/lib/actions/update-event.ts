@@ -6,7 +6,8 @@ import { isRecordId, loadRecordForEdit, recordToUpdateDropdown, relatedRecordDro
 import { activityProps } from '../common/activity-props';
 import { moduleFields } from '../common/module-fields';
 import { biginApiService, isObject } from '../common/request';
-import { formatDateOnly, formatDateTime } from '../common/helpers';
+import { formatDateOnly, formatDateTime, shouldSendRecurrenceCount } from '../common/helpers';
+import { recordChanges } from '../common/record-changes';
 
 export const updateEvent = createAction({
   auth: biginAuth,
@@ -26,14 +27,14 @@ export const updateEvent = createAction({
   props: {
     eventId: recordToUpdateDropdown({
       displayName: 'Event',
-      description: 'Pick one to load its fields below. If you switch, the old values stay',
+      description: 'Pick one to load its fields below. If you switch, the old values stay and are sent',
       module: 'Events',
       fields: 'Owner,Event_Title,Start_DateTime,End_DateTime,Description,Recurring_Activity,Participants,Related_To,Tag,Remind_At,$related_module,All_day,Venue',
       toLabel: (event) => `${event['Event_Title']} - ${event['Start_DateTime']}`,
       emptyMessage: 'No events found',
     }),
     emptyFieldsInfo: Property.MarkDown({
-      value: 'Empty fields keep their current value.',
+      value: 'Only the fields you change are sent. Empty fields keep their current value.',
       variant: MarkdownVariant.INFO,
     }),
     eventFields: Property.DynamicProperties({
@@ -138,7 +139,7 @@ export const updateEvent = createAction({
     const { access_token, data } = auth;
         const api_domain = data['api_domain'];
 
-    const eventId = JSON.parse(propsValue.eventId as string).id;
+    const eventId = recordChanges.parseSelection(propsValue.eventId).id;
 
     const eventData: any = {
       id: eventId,
@@ -150,33 +151,21 @@ export const updateEvent = createAction({
       eventData.Owner = { id: propsValue.owner };
     }
 
-    if (eventFields && typeof eventFields === 'object') {
-      for (const [apiName, value] of Object.entries(eventFields)) {
-        if (
-          value === undefined ||
-          value === null ||
-          (typeof value === 'string' && value.trim() === '') ||
-          (Array.isArray(value) && value.length === 0)
-        ) {
-          continue;
-        }
-        if (apiName === 'Participants') {
-          eventData.Participants = (value as any[]).map((p: any) => ({
-            type: p.type,
-            participant: p.participant,
-          }));
-          continue;
-        }
-        if (apiName === 'Start_DateTime' || apiName === 'End_DateTime') {
-          eventData[apiName] = formatDateTime(value);
-          continue;
-        }
-        if (apiName === 'All_day') {
-          eventData.All_day = value;
-          continue;
-        }
-        (eventData as any)[apiName] = value;
+    const changes = recordChanges.pick({ selected: propsValue.eventId, values: eventFields, skip: [] });
+
+    for (const [apiName, value] of Object.entries(changes)) {
+      if (apiName === 'Participants' && Array.isArray(value)) {
+        eventData.Participants = value.filter(isObject).map((p) => ({
+          type: p['type'],
+          participant: p['participant'],
+        }));
+        continue;
       }
+      if (apiName === 'Start_DateTime' || apiName === 'End_DateTime') {
+        eventData[apiName] = formatDateTime(String(value));
+        continue;
+      }
+      eventData[apiName] = value;
     }
 
     if (propsValue.enableRecurring) {
@@ -191,7 +180,7 @@ export const updateEvent = createAction({
         rruleParts.push(`INTERVAL=${recurringInfo['interval']}`);
       }
 
-      if (recurringInfo['count']) {
+      if (recurringInfo['count'] && shouldSendRecurrenceCount({ count: recurringInfo['count'], until: recurringInfo['until'] })) {
         rruleParts.push(`COUNT=${recurringInfo['count']}`);
       }
 
@@ -254,9 +243,7 @@ export const updateEvent = createAction({
       eventData.Tag = propsValue.tag.map((tagName) => ({ name: tagName }));
     }
 
-    if (Object.keys(eventData).length === 0) {
-      throw new Error('No fields to update. Please modify at least one field.');
-    }
+    recordChanges.assertAny({ record: eventData });
 
     const payload = { data: [eventData] };
 

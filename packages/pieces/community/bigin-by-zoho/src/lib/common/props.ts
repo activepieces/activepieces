@@ -1,8 +1,15 @@
 import { Property } from '@activepieces/pieces-framework';
 import { biginApiService, getBiginConnection, isObject } from './request';
-import { handleDropdownError } from './helpers';
-import { BIGIN_RECORD_MODULES } from './constants';
+import { handleDropdownError, handleDropdownFailure } from './helpers';
+import {
+  BIGIN_MAX_REQUESTED_FIELDS,
+  BIGIN_RECORD_MODULES,
+  BIGIN_TRUNCATED_ID_PLACEHOLDER,
+  BIGIN_TRUNCATED_MULTI_PLACEHOLDER,
+} from './constants';
 import { biginRecords } from './records';
+import { moduleFields } from './module-fields';
+import { recordChanges } from './record-changes';
 import { biginAuth } from '../auth';
 
 function str(value: unknown): string {
@@ -61,12 +68,20 @@ export async function loadUserOptions(auth: BiginAuthValue): Promise<{ label: st
 }
 
 export async function loadCompanyOptions(auth: BiginAuthValue): Promise<{ label: string; value: string }[]> {
-  const records = await biginRecords.listAll({
+  const { options } = await listCompanyOptions(auth);
+  return options;
+}
+
+async function listCompanyOptions(auth: BiginAuthValue) {
+  const { records, truncated } = await biginRecords.listAll({
     connection: getBiginConnection(auth),
     module: 'Accounts',
     fields: 'Account_Name',
   });
-  return records.map((a) => ({ label: str(a['Account_Name']) || str(a['id']), value: str(a['id']) }));
+  return {
+    options: records.map((a) => ({ label: str(a['Account_Name']) || str(a['id']), value: str(a['id']) })),
+    truncated,
+  };
 }
 
 export async function loadRecordForEdit({
@@ -78,11 +93,10 @@ export async function loadRecordForEdit({
   module: string;
   selected: unknown;
 }): Promise<Record<string, unknown>> {
-  const picked = parseJsonObject(selected);
-  const id = picked['id'];
-  if (!isRecordId(id)) throw new Error('Pick a record from the list to load its fields');
-  const record = await biginRecords.get({ connection: getBiginConnection(auth), module, id });
-  return { ...picked, ...record };
+  const picked = recordChanges.parseSelection(selected);
+  if (!recordChanges.isSnapshot(selected)) return {};
+  const record = await biginRecords.get({ connection: getBiginConnection(auth), module, id: picked.id });
+  return { ...record, ...picked };
 }
 
 export function isRecordId(value: unknown): value is string {
@@ -106,8 +120,8 @@ export function usersDropdown({
         const options = await loadUserOptions(auth);
         if (options.length === 0) return handleDropdownError('No users found');
         return { disabled: false, options };
-      } catch {
-        return handleDropdownError('Failed to load users');
+      } catch (error) {
+        return handleDropdownFailure({ things: 'users', error });
       }
     },
   });
@@ -127,13 +141,13 @@ export function companyDropdown({
     options: async ({ auth }) => {
       if (!auth) return handleDropdownError('Please connect your account first');
       try {
-        const options = await loadCompanyOptions(auth);
+        const { options, truncated } = await listCompanyOptions(auth);
         if (options.length === 0) {
           return { disabled: false, options, placeholder: 'No companies found. Add one in Bigin first.' };
         }
-        return { disabled: false, options };
-      } catch {
-        return handleDropdownError('Failed to load companies');
+        return { disabled: false, options, placeholder: truncated ? BIGIN_TRUNCATED_ID_PLACEHOLDER : undefined };
+      } catch (error) {
+        return handleDropdownFailure({ things: 'companies', error });
       }
     },
   });
@@ -149,7 +163,7 @@ export function contactsDropdown({ description = 'Contact the record is linked t
     options: async ({ auth }) => {
       if (!auth) return handleDropdownError('Please connect your account first');
       try {
-        const records = await biginRecords.listAll({
+        const { records, truncated } = await biginRecords.listAll({
           connection: getBiginConnection(auth),
           module: 'Contacts',
           fields: 'First_Name,Last_Name',
@@ -160,9 +174,10 @@ export function contactsDropdown({ description = 'Contact the record is linked t
         return {
           disabled: false,
           options: records.map((a) => ({ label: contactLabel(a), value: str(a['id']) })),
+          placeholder: truncated ? BIGIN_TRUNCATED_ID_PLACEHOLDER : undefined,
         };
-      } catch {
-        return handleDropdownError('Failed to load contacts');
+      } catch (error) {
+        return handleDropdownFailure({ things: 'contacts', error });
       }
     },
   });
@@ -177,7 +192,7 @@ export const multiContactsDropdown = Property.MultiSelectDropdown({
   options: async ({ auth }) => {
     if (!auth) return handleDropdownError('Please connect your account first');
     try {
-      const records = await biginRecords.listAll({
+      const { records, truncated } = await biginRecords.listAll({
         connection: getBiginConnection(auth),
         module: 'Contacts',
         fields: 'First_Name,Last_Name',
@@ -188,9 +203,10 @@ export const multiContactsDropdown = Property.MultiSelectDropdown({
       return {
         disabled: false,
         options: records.map((a) => ({ label: contactLabel(a), value: str(a['id']) })),
+        placeholder: truncated ? BIGIN_TRUNCATED_MULTI_PLACEHOLDER : undefined,
       };
-    } catch {
-      return handleDropdownError('Failed to load contacts');
+    } catch (error) {
+      return handleDropdownFailure({ things: 'contacts', error });
     }
   },
 });
@@ -219,7 +235,12 @@ export function recordToUpdateDropdown({
     options: async ({ auth }) => {
       if (!auth) return handleDropdownError('Please connect your account first');
       try {
-        const records = await biginRecords.listAll({ connection: getBiginConnection(auth), module, fields });
+        const connection = getBiginConnection(auth);
+        const fieldsResp = await biginApiService.fetchModuleFields(connection.accessToken, connection.apiDomain, module);
+        const requested = [...new Set([...fields.split(','), ...moduleFields.editableFieldNames({ response: fieldsResp })])]
+          .slice(0, BIGIN_MAX_REQUESTED_FIELDS)
+          .join(',');
+        const { records, truncated } = await biginRecords.listAll({ connection, module, fields: requested });
         if (records.length === 0) {
           return { disabled: false, options: [], placeholder: emptyMessage };
         }
@@ -229,9 +250,10 @@ export function recordToUpdateDropdown({
             label: toLabel(record) || str(record['id']),
             value: JSON.stringify(record),
           })),
+          placeholder: truncated ? BIGIN_TRUNCATED_ID_PLACEHOLDER : undefined,
         };
-      } catch {
-        return handleDropdownError('Failed to load records');
+      } catch (error) {
+        return handleDropdownFailure({ things: 'records', error });
       }
     },
   });
@@ -249,7 +271,7 @@ export function relatedRecordDropdown() {
       const source = relatedRecordSource(relatedModule);
       if (!source) return handleDropdownError('Please select a record type first');
       try {
-        const records = await biginRecords.listAll({
+        const { records, truncated } = await biginRecords.listAll({
           connection: getBiginConnection(auth),
           module: source.module,
           fields: source.fields,
@@ -263,9 +285,10 @@ export function relatedRecordDropdown() {
             label: source.toLabel(record) || str(record['id']),
             value: str(record['id']),
           })),
+          placeholder: truncated ? BIGIN_TRUNCATED_ID_PLACEHOLDER : undefined,
         };
-      } catch {
-        return handleDropdownError('Failed to load records');
+      } catch (error) {
+        return handleDropdownFailure({ things: 'records', error });
       }
     },
   });
@@ -296,8 +319,8 @@ export const layoutsDropdown = ({
           disabled: false,
           options: layouts.map((a) => ({ label: str(a['name']), value: JSON.stringify(a) })),
         };
-      } catch {
-        return handleDropdownError('Failed to load layouts');
+      } catch (error) {
+        return handleDropdownFailure({ things: 'layouts', error });
       }
     },
   });
@@ -311,7 +334,7 @@ export const productsDropdown = Property.MultiSelectDropdown({
   options: async ({ auth }) => {
     if (!auth) return handleDropdownError('Please connect your account first');
     try {
-      const records = await biginRecords.listAll({
+      const { records, truncated } = await biginRecords.listAll({
         connection: getBiginConnection(auth),
         module: 'Products',
         fields: 'Product_Name,Owner,Product_Code,Product_Category,Unit_Price,Description,Tag,Product_Active',
@@ -322,9 +345,10 @@ export const productsDropdown = Property.MultiSelectDropdown({
       return {
         disabled: false,
         options: records.map((a) => ({ label: str(a['Product_Name']) || str(a['id']), value: JSON.stringify(a) })),
+        placeholder: truncated ? BIGIN_TRUNCATED_MULTI_PLACEHOLDER : undefined,
       };
-    } catch {
-      return handleDropdownError('Failed to load products');
+    } catch (error) {
+      return handleDropdownFailure({ things: 'products', error });
     }
   },
 });
@@ -357,9 +381,7 @@ export const tagsDropdown = ({
           options: tags.map((a) => ({ label: str(a['name']), value: str(a['name']) })),
         };
       } catch (error) {
-        return handleDropdownError(
-          `Failed to load tags: ${error instanceof Error ? error.message : String(error)}`
-        );
+        return handleDropdownFailure({ things: 'tags', error });
       }
     },
   });
@@ -401,8 +423,8 @@ export const SubPipelineorStageDropdown = <R extends boolean>({
           disabled: false,
           options: values.map((pl) => ({ label: str(pl['display_value']), value: str(pl['actual_value']) })),
         };
-      } catch {
-        return handleDropdownError(`Failed to load ${fieldLabel} values`);
+      } catch (error) {
+        return handleDropdownFailure({ things: `${fieldLabel} values`, error });
       }
     },
   });

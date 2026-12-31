@@ -2,11 +2,12 @@ import { assertWriteSucceeded } from '../common/request';
 import { biginOutputSchemas } from '../common/output-schemas';
 import { biginAuth } from '../auth';
 import { createAction, InputPropertyMap, MarkdownVariant, Property } from '@activepieces/pieces-framework';
-import { isRecordId, loadRecordForEdit, parseJsonObject, recordToUpdateDropdown, relatedRecordDropdown, tagsDropdown, usersDropdown } from '../common/props';
+import { isRecordId, loadRecordForEdit, recordToUpdateDropdown, relatedRecordDropdown, tagsDropdown, usersDropdown } from '../common/props';
 import { activityProps } from '../common/activity-props';
 import { moduleFields } from '../common/module-fields';
 import { biginApiService } from '../common/request';
-import { formatDateOnly } from '../common/helpers';
+import { formatDateOnly, formatDateTime, shouldSendRecurrenceCount } from '../common/helpers';
+import { recordChanges } from '../common/record-changes';
 
 export const updateTask = createAction({
   auth: biginAuth,
@@ -26,14 +27,14 @@ export const updateTask = createAction({
   props: {
     taskId: recordToUpdateDropdown({
       displayName: 'Task',
-      description: 'Pick one to load its fields below. If you switch, the old values stay',
+      description: 'Pick one to load its fields below. If you switch, the old values stay and are sent',
       module: 'Tasks',
       fields: 'Subject,Status,Owner,Due_Date,Description,Priority,Related_To,Tags,Remind_At,Recurring_Activity,$related_module',
       toLabel: (task) => String(task['Subject'] ?? ''),
       emptyMessage: 'No tasks found',
     }),
     emptyFieldsInfo: Property.MarkDown({
-      value: 'Empty fields keep their current value.',
+      value: 'Only the fields you change are sent. Empty fields keep their current value.',
       variant: MarkdownVariant.INFO,
     }),
     owner: usersDropdown(),
@@ -102,16 +103,19 @@ export const updateTask = createAction({
     const { access_token, data } = auth;
     const api_domain = data['api_domain'];
 
-    const taskId = JSON.parse(propsValue.taskId).id;
+    const snapshot = recordChanges.parseSelection(propsValue.taskId);
+    const changes = recordChanges.pick({
+      selected: propsValue.taskId,
+      values: propsValue.taskDetails,
+      skip: SKIPPED_TASK_FIELDS,
+    });
     const details = Object.fromEntries(
-      Object.entries(propsValue.taskDetails ?? {})
-        .filter(([apiName, value]) => !SKIPPED_TASK_FIELDS.includes(apiName) && hasValue(value))
-        .map(([apiName, value]) => [apiName, apiName === 'Due_Date' ? formatDateOnly(String(value)) : value])
+      Object.entries(changes).map(([apiName, value]) => [apiName, apiName === 'Due_Date' ? formatDateOnly(String(value)) : value])
     );
 
     const taskData: Record<string, unknown> = {
       ...details,
-      id: taskId,
+      id: snapshot.id,
     };
 
     if (propsValue.owner) {
@@ -119,7 +123,8 @@ export const updateTask = createAction({
     }
 
     if (propsValue.enableRecurring && propsValue.recurringInfo) {
-      const dueDate = details['Due_Date'] ?? parseJsonObject(propsValue.taskId)['Due_Date'];
+      const formDueDate = propsValue.taskDetails?.['Due_Date'];
+      const dueDate = hasValue(formDueDate) ? formDueDate : snapshot['Due_Date'];
       if (!hasValue(dueDate)) {
         throw new Error('Set a Due Date to make this task repeat');
       }
@@ -133,7 +138,7 @@ export const updateTask = createAction({
         rruleParts.push(`INTERVAL=${recurringInfo.interval}`);
       }
 
-      if (recurringInfo.count) {
+      if (recurringInfo.count && shouldSendRecurrenceCount({ count: recurringInfo.count, until: recurringInfo.until })) {
         rruleParts.push(`COUNT=${recurringInfo.count}`);
       }
 
@@ -179,8 +184,9 @@ export const updateTask = createAction({
         const weeksBefore = reminderInfo.reminderWeeksBefore || 1;
         alarmValue += `;TRIGGER=-P${weeksBefore}W;TRIGGER_TIME=${reminderTime}`;
       } else if (reminderInfo.reminderDateTime) {
-        const reminderDate = new Date(reminderInfo.reminderDateTime);
-        alarmValue += `;TRIGGER=DATE-TIME:${reminderDate.toISOString()}`;
+        alarmValue += `;TRIGGER=DATE-TIME:${formatDateTime(reminderInfo.reminderDateTime)}`;
+      } else {
+        throw new Error('Pick When to Remind and fill in its date, or turn the reminder off');
       }
 
       taskData['Remind_At'] = {
@@ -206,6 +212,8 @@ export const updateTask = createAction({
     if (Array.isArray(propsValue.tag) && propsValue.tag.length > 0) {
       taskData['Tag'] = propsValue.tag.map((tagName) => ({ name: tagName }));
     }
+
+    recordChanges.assertAny({ record: taskData });
 
     const payload = { data: [taskData] };
 
