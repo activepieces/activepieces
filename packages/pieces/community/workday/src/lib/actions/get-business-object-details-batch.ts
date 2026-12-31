@@ -17,18 +17,33 @@ export const getBusinessObjectDetailsBatchAction = createAction({
 			"Fetches the full record for one or more Workday business objects by ID in a single step, for one object type. With the SOAP source (the default, needs ISU credentials) it fetches all IDs in one request for Worker, Organization, Job Profile, Location, Job Family, Job Family Group, Job Classification Group, Position, Worker Document, Citizenship Status, Job Requisition, Evergreen Requisition, Applicant, Payee, or Customer Contract; IDs may be WIDs or the object ID (e.g. Employee ID), and an unknown ID fails the step with Workday's error. With the REST source it reads a module's Worker, Case, or Time Entry record or a custom REST path. Use when the record IDs are already known; use Search Business Object (Batch) to find records by criteria. Read-only and idempotent.",
 		idempotent: true,
 	},
+	propertyGroups: [
+		{
+			key: 'object',
+			display: 'section',
+			label: 'Object',
+			icon: 'filter',
+			props: ['sourceNotice', 'source', 'module', 'businessObject'],
+		},
+		{
+			key: 'records',
+			display: 'section',
+			label: 'Records',
+			icon: 'file',
+			props: ['objectIds'],
+		},
+	],
 	props: {
+		sourceNotice: workdayProps.sourceNotice({}),
 		source: workdayProps.source({ required: false }),
 		module: workdayProps.module({
 			required: false,
-			description:
-				'Workday functional area: Recruiting, Onboarding, or HR Services & Time Tracking. Only used with the REST source.',
+			description: 'Only for REST, where it is required.',
 		}),
 		businessObject: workdayProps.businessObject({ required: true }),
 		objectIds: Property.Array({
-			displayName: 'Object IDs',
-			description:
-				'One or more record IDs to retrieve: WIDs, or with the SOAP source also the object ID (e.g. Employee ID for workers).',
+			displayName: 'Record IDs',
+			description: 'Workday IDs (WIDs). SOAP also takes other IDs, e.g. an Employee ID.',
 			required: true,
 			properties: {
 				id: Property.ShortText({

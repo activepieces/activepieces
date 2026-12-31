@@ -4,6 +4,7 @@ import OpenAI from 'openai';
 import {
 	functionToolParams,
 	isLLM,
+	isRetiredModel,
 	rejectsFunctionTools,
 	resolveModelId,
 } from '../common/common';
@@ -27,7 +28,7 @@ export const extractStructuredDataAction = createAction({
 			description: 'The OpenAI model that reads the text.',
 			required: true,
 			refreshers: [],
-			defaultValue: 'gpt-3.5-turbo',
+			defaultValue: 'gpt-6-luna',
 			options: async ({ auth }) => {
 				if (!auth) {
 					return {
@@ -41,7 +42,9 @@ export const extractStructuredDataAction = createAction({
 						apiKey: auth.secret_text,
 					});
 					const response = await openai.models.list();
-					const models = response.data.filter((model) => isLLM(model.id));
+					const models = response.data.filter(
+						(model) => isLLM(model.id) && !isRetiredModel(model.id),
+					);
 					return {
 						disabled: false,
 						options: models.map((model) => {

@@ -1,3 +1,4 @@
+import type { HttpMethod, QueryParams } from '@activepieces/pieces-common';
 import type { AppConnectionType } from '@activepieces/pieces-framework';
 
 export type WorkdayOAuth2AuthValue = {
@@ -27,6 +28,9 @@ export type WorkdayBusinessObject = {
 	path: string;
 	service: string;
 	wqlDataSource?: string;
+	readOnly?: boolean;
+	updateMethod?: HttpMethod;
+	newestFirstQuery?: QueryParams;
 };
 
 export type WorkdaySoapObject = {

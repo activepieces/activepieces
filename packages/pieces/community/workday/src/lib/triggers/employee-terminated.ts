@@ -3,17 +3,23 @@ import dayjs from 'dayjs';
 import { DedupeStrategy, Polling, pollingHelper } from '@activepieces/pieces-common';
 import {
 	AppConnectionValueForAuthProperty,
+	StaticPropsValue,
 	TriggerStrategy,
 	createTrigger,
 } from '@activepieces/pieces-framework';
 
 import { workdayAuth } from '../auth';
 import { workdayApi } from '../common/api';
+import { workdayProps } from '../common/props';
 import { workdayUtils } from '../common/utils';
+
+const props = {
+	connectionNotice: workdayProps.connectionNotice({ connection: 'oauth' }),
+};
 
 const polling: Polling<
 	AppConnectionValueForAuthProperty<typeof workdayAuth>,
-	Record<string, never>
+	StaticPropsValue<typeof props>
 > = {
 	strategy: DedupeStrategy.TIMEBASED,
 	items: async ({ auth, lastFetchEpochMS }) => {
@@ -42,11 +48,21 @@ export const employeeTerminatedTrigger = createTrigger({
 		description:
 			'Fires for each worker whose termination is recorded in Workday after the trigger was enabled, detected by polling workers by termination date. Represents an employee offboarding event. Use to drive offboarding workflows (access revocation, notifications).',
 	},
-	props: {},
+	props,
 	sampleData: {
 		id: '3aa5550b7fe348b98d7b5741afc65534',
 		descriptor: 'Jane Doe',
-		terminationDate: '2026-04-01',
+		terminationDate: '2026-10-31',
+		worker: {
+			id: '3aa5550b7fe348b98d7b5741afc65534',
+			descriptor: 'Jane Doe',
+		},
+		effectiveDate: '2026-10-31',
+		primaryTerminationReason: {
+			id: '8e0a2c4e6a8c4e0a9b1d3f5b7d9f1b3d',
+			descriptor: 'Resignation',
+		},
+		dateAndTimeCompleted: '2026-10-14T09:00:00.000Z',
 	},
 	type: TriggerStrategy.POLLING,
 	async test(context) {

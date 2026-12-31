@@ -15,8 +15,9 @@ const MAX_PAGES = 10;
 
 const props = {
   event_name: Property.ShortText({
-    displayName: 'Event Name Filter',
-    description: 'Filter by specific event name (leave empty for all events)',
+    displayName: 'Event Name',
+    description: 'Only fire for this event. Empty: every event.',
+    placeholder: '$pageview',
     required: false,
   }),
 };

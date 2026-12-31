@@ -2,6 +2,7 @@ import { Property, createAction } from '@activepieces/pieces-framework';
 
 import { workdayAuth } from '../auth';
 import { workdayApi } from '../common/api';
+import { workdayProps } from '../common/props';
 
 export const createTimeOffRequestAction = createAction({
 	auth: workdayAuth,
@@ -15,37 +16,56 @@ export const createTimeOffRequestAction = createAction({
 			'Submits and auto-completes a time-off request for a worker (by WID) of a given time-off type, entering 8 requested hours for each day in the inclusive start-to-end date range, with an optional comment. Use to book vacation, sick, or other leave on a worker’s behalf. Not idempotent: each call enters a new time-off request.',
 		idempotent: false,
 	},
+	propertyGroups: [
+		{
+			key: 'request',
+			display: 'section',
+			label: 'Request',
+			icon: 'user',
+			props: ['approvalNotice', 'connectionNotice', 'workerId', 'timeOffTypeId', 'comment'],
+		},
+		{
+			key: 'dates_and_hours',
+			display: 'section',
+			label: 'Dates and hours',
+			icon: 'calendar',
+			props: ['startDate', 'endDate', 'hoursPerDay'],
+		},
+	],
 	props: {
-		workerId: Property.ShortText({
+		approvalNotice: workdayProps.approvalWarning({
+			effect: 'The time off is submitted right away.',
+		}),
+		connectionNotice: workdayProps.connectionNotice({ connection: 'isu', withIds: true }),
+		workerId: workdayProps.workdayId({
 			displayName: 'Worker ID',
-			description: 'The ID of the worker requesting time off.',
+			description: 'The worker taking time off.',
 			required: true,
 		}),
 		timeOffTypeId: Property.ShortText({
 			displayName: 'Time Off Type ID',
-			description:
-				'Time off type as a Time_Off_Type_ID (e.g. `Vacation_Hours`, `Sick_Hours`) or a WID.',
-			required: true,
-		}),
-		startDate: Property.ShortText({
-			displayName: 'Start Date',
-			description: 'Start date of the time off (YYYY-MM-DD).',
-			required: true,
-		}),
-		endDate: Property.ShortText({
-			displayName: 'End Date',
-			description: 'End date of the time off (YYYY-MM-DD).',
+			description: 'A Time_Off_Type_ID or a WID.',
+			placeholder: 'Vacation_Hours',
 			required: true,
 		}),
 		comment: Property.LongText({
 			displayName: 'Comment',
-			description: 'Optional comment for the request.',
+			description: 'Added to each day of the request.',
 			required: false,
+		}),
+		startDate: workdayProps.dateText({
+			displayName: 'Start Date',
+			required: true,
+			width: 'half',
+		}),
+		endDate: workdayProps.dateText({
+			displayName: 'End Date',
+			required: true,
+			width: 'half',
 		}),
 		hoursPerDay: Property.Number({
 			displayName: 'Hours per Day',
-			description:
-				'Hours requested for each weekday in the range (default: 8). Weekends are skipped.',
+			description: 'For each weekday in the range. Weekends are skipped. Empty: 8.',
 			required: false,
 			defaultValue: 8,
 		}),

@@ -10,7 +10,7 @@ export const findLeadAction = createAction({
   name: 'find_lead',
   classification: 'SEARCH',
   displayName: 'Find Lead',
-  description: 'Finds leads by email, name, company or topic. Returns the most recently modified match first.',
+  description: 'Finds leads by email, name, company or topic, recently changed first.',
   audience: 'human',
   aiMetadata: {
     description:

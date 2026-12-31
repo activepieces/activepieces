@@ -3,14 +3,13 @@ import {
   DynamicPropsValue,
   Property,
 } from '@activepieces/pieces-framework';
-import { NotionToMarkdown } from 'notion-to-md';
 import { notionAuth } from '../auth';
-import { getNotionToken } from '../common';
-import { Client, collectPaginatedAPI, isFullBlock } from '@notionhq/client';
-import { PartialBlockObjectResponse } from '@notionhq/client/build/src/api-endpoints';
+import { notionApi } from '../common/api';
+import { notionClient } from '../common/client';
+import { notionUtils } from '../common/utils';
 import { getPageOrBlockChildrenActionOutputSchema } from '../output-schemas';
 
-export const getPageOrBlockChildren = createAction({
+export const getPageOrBlockChildrenAction = createAction({
   auth: notionAuth,
   name: 'getPageOrBlockChildren',
   classification: 'READ',
@@ -74,62 +73,20 @@ export const getPageOrBlockChildren = createAction({
   },
   outputSchema: getPageOrBlockChildrenActionOutputSchema,
   async run(context) {
-    const notion = new Client({
-      auth: getNotionToken(context.auth),
-      notionVersion: '2022-02-22',
-    });
+    const client = notionClient.create({ auth: context.auth });
 
     if (context.propsValue.markdown) {
-      const n2m = new NotionToMarkdown({
-        notionClient: notion,
-        config: { parseChildPages: false },
+      return await notionApi.getPageMarkdown({
+        client,
+        pageId: context.propsValue.parentId,
       });
-      return n2m.toMarkdownString(
-        await n2m.pageToMarkdown(context.propsValue.parentId)
-      ).parent;
     } else {
-      return getBlockChildrenRecursively(
-        notion,
-        context.propsValue.parentId,
-        context.propsValue.dynamic['depth'],
-        0
-      );
+      const blocks = await notionApi.listBlockChildren({
+        client,
+        blockId: context.propsValue.parentId,
+        depth: context.propsValue.dynamic['depth'] ?? 1,
+      });
+      return notionUtils.withBlockText({ blocks });
     }
   },
 });
-
-async function getBlockChildrenRecursively(
-  notion: Client,
-  blockId: string,
-  depth: number,
-  currentDepth = 0
-) {
-  if (currentDepth >= depth) {
-    return [];
-  }
-
-  // Retrieve the block's children
-  const children = await collectPaginatedAPI(notion.blocks.children.list, {
-    block_id: blockId,
-  });
-
-  // Recursively retrieve children of each child block
-  for (const child of children) {
-    if (!isFullBlock(child) || !child.has_children) {
-      continue;
-    }
-    const childChildren = await getBlockChildrenRecursively(
-      notion,
-      child.id,
-      depth,
-      currentDepth + 1
-    );
-    (child as BlockObjectResponseWithChildren).children = childChildren;
-  }
-
-  return children;
-}
-
-type BlockObjectResponseWithChildren = PartialBlockObjectResponse & {
-  children?: BlockObjectResponseWithChildren[];
-};

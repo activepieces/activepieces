@@ -132,6 +132,7 @@ export const telegramSendAudioAction = createAction({
       url: telegramCommons.getApiUrl(ctx.auth, 'sendAudio'),
       headers,
       body,
+      redactBodyInErrors: true,
     });
   },
 });

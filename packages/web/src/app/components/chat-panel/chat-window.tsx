@@ -47,6 +47,21 @@ function useCardWidth(): number {
   });
 }
 
+function useOverlay(full: boolean): boolean {
+  const cardWidth = useCardWidth();
+  return (
+    useShellHandle().shell === 'builder' &&
+    !full &&
+    chatLayoutUtils.overlaysPage({ cardWidth })
+  );
+}
+
+export function useShownChatWidth(): ChatWidth {
+  const chatWidth = useChatWidth();
+  const overlay = useOverlay(chatWidth === 'full');
+  return chatWidth === 'right' && overlay ? 'left' : chatWidth;
+}
+
 function useDockWidth(dragWidth: number | null = null): number {
   const savedWidth = useChatPanel((s) => s.dockWidth);
   const cardWidth = useCardWidth();
@@ -116,13 +131,10 @@ export function ChatPanel({
   const visible = chatWidth !== 'closed';
   const sheetOpen = chatWidth === 'sheet';
   const phone = windowSizeHooks.useIsPhone() && !full;
-  const side = full ? 'left' : mode;
   const width = useDockWidth(dragWidth);
   const cardWidth = useCardWidth();
-  const overlay =
-    useShellHandle().shell === 'builder' &&
-    !full &&
-    chatLayoutUtils.overlaysPage({ cardWidth });
+  const overlay = useOverlay(full);
+  const side = full || overlay ? 'left' : mode;
   const dropZone = useCallback(
     () => (full ? pageRootRef?.current : null) ?? panelRef.current,
     [full, pageRootRef],
@@ -157,9 +169,10 @@ export function ChatPanel({
   useChatKeys({ chatWidth, sheet });
 
   useEffect(() => {
+    if (!mounted) return;
     useChatPanel.getState().setPanelMounted(true);
     return () => useChatPanel.getState().setPanelMounted(false);
-  }, []);
+  }, [mounted]);
 
   useComposerFocus({ panelRef, visible });
 
@@ -209,11 +222,12 @@ export function ChatPanel({
           className={cn(
             'fixed inset-0 z-40 cursor-default bg-scrim transition-opacity motion-reduce:duration-(--dur-fast)',
             sheetOpen
-              ? 'duration-(--dur-sheet) ease-(--ease-ap-drawer)'
-              : 'pointer-events-none opacity-0 duration-(--dur-move) ease-(--ease-ap-out)',
+              ? 'duration-(--dur-sheet) ease-(--ease-ap-move)'
+              : 'pointer-events-none opacity-0 duration-(--dur-base) ease-(--ease-ap-move)',
           )}
         />
       )}
+      <ChatAnnouncer />
       <aside
         ref={panelRef}
         id={chatLayoutUtils.PANEL_ID}
@@ -232,8 +246,8 @@ export function ChatPanel({
             ? [
                 'fixed inset-x-0 top-2 bottom-0 z-40 flex flex-col overflow-hidden rounded-t-xl border bg-gray-1 shadow-over transition-[translate,opacity,visibility] motion-reduce:transition-[opacity,visibility] motion-reduce:duration-(--dur-fast)',
                 sheetOpen
-                  ? 'transition-[translate,opacity] duration-(--dur-sheet) ease-(--ease-ap-drawer) motion-reduce:transition-opacity'
-                  : 'invisible translate-y-full duration-(--dur-move) ease-(--ease-ap-out) motion-reduce:translate-y-0 motion-reduce:opacity-0',
+                  ? 'transition-[translate,opacity] duration-(--dur-sheet) ease-(--ease-ap-move) motion-reduce:transition-opacity'
+                  : 'invisible translate-y-full duration-(--dur-base) ease-(--ease-ap-move) motion-reduce:translate-y-0 motion-reduce:opacity-0',
               ]
             : [
                 'relative flex shrink-0 flex-col overflow-hidden bg-gray-1 [view-transition-name:ap-chat]',
@@ -246,7 +260,6 @@ export function ChatPanel({
       >
         <ChatRouterBinding />
         <FollowAlongController chatVisible={visible} />
-        <ChatAnnouncer />
         <div
           style={phone ? undefined : { width: full ? '100%' : `${width}px` }}
           className={cn(
@@ -432,13 +445,8 @@ function ChatRouterBinding() {
   useEffect(
     () =>
       chatPanelUtils.bindRouter({
-        navigate: (target) => {
-          if ('back' in target) {
-            navigate(-1);
-            return;
-          }
-          navigate(target.to, { replace: target.replace, state: target.state });
-        },
+        navigate: (target) =>
+          navigate(target.to, { replace: target.replace, state: target.state }),
         location: () => latest.current.location,
         isFullPage: () => latest.current.fullPage,
       }),

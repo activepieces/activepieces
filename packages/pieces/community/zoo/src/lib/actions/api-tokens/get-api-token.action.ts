@@ -15,7 +15,7 @@ export const getApiTokenAction = createAction({
     token: Property.ShortText({
       displayName: 'Token',
       required: true,
-      description: 'The token to retrieve details for',
+      description: 'The full token, as returned by Create API Token.',
     }),
   },
   async run({ auth, propsValue }) {

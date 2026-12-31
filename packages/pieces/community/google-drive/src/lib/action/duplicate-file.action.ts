@@ -2,6 +2,7 @@ import { Property, createAction } from '@activepieces/pieces-framework';
 import { drive as googleDrive } from '@googleapis/drive';
 import { googleDriveAuth, createGoogleClient } from '../auth';
 import { common } from '../common';
+import { driveDestination } from '../common/destination';
 import { duplicateFileActionOutputSchema } from '../output-schemas';
 
 export const duplicateFileAction = createAction({
@@ -48,7 +49,7 @@ export const duplicateFileAction = createAction({
         ],
       },
     }),
-    include_team_drives: common.properties.include_team_drives,
+    include_team_drives: common.properties.team_drives_always_on,
   },
   outputSchema: duplicateFileActionOutputSchema,
   async run(context) {
@@ -60,6 +61,10 @@ export const duplicateFileAction = createAction({
     const mimeType = context.propsValue.mimeType;
 
     const drive = googleDrive({ version: 'v3', auth: authClient });
+    await driveDestination.assertUsable({
+      drive,
+      folderId: parentFolderId,
+    });
 
     const requestBody: any = {
       name: nameForNewFile,
@@ -74,7 +79,7 @@ export const duplicateFileAction = createAction({
       fileId,
       auth: authClient,
       requestBody,
-      supportsAllDrives: context.propsValue.include_team_drives,
+      supportsAllDrives: true,
     });
 
     if (response.status !== 200) {

@@ -1,7 +1,8 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { createAction } from '@activepieces/pieces-framework';
 
 import { workdayAuth } from '../auth';
 import { workdayApi } from '../common/api';
+import { workdayProps } from '../common/props';
 
 export const changeJobAction = createAction({
 	auth: workdayAuth,
@@ -15,35 +16,54 @@ export const changeJobAction = createAction({
 			"Initiates and auto-completes a Change Job business process for an existing worker (by worker WID), effective on a given date with a reason WID, optionally moving them to a new job profile, supervisory organization, and/or position. Use to record a worker's transfer, promotion, or reorganization. Not idempotent: each call submits a new job-change event.",
 		idempotent: false,
 	},
+	propertyGroups: [
+		{
+			key: 'job_change',
+			display: 'section',
+			label: 'Job change',
+			icon: 'user',
+			props: ['approvalNotice', 'connectionNotice', 'workerId', 'effectiveDate', 'reasonId'],
+		},
+		{
+			key: 'new_job_details',
+			display: 'section',
+			label: 'New job details',
+			icon: 'tag',
+			props: ['jobProfileId', 'supervisoryOrganizationId', 'positionId'],
+		},
+	],
 	props: {
-		workerId: Property.ShortText({
+		approvalNotice: workdayProps.approvalWarning({
+			effect: 'The job change is completed right away and applies from the Effective Date.',
+		}),
+		connectionNotice: workdayProps.connectionNotice({ connection: 'isu', withIds: true }),
+		workerId: workdayProps.workdayId({
 			displayName: 'Worker ID',
-			description: 'The ID of the worker whose job to change.',
+			description: 'The worker whose job changes.',
 			required: true,
 		}),
-		effectiveDate: Property.ShortText({
+		effectiveDate: workdayProps.dateText({
 			displayName: 'Effective Date',
-			description: 'Effective date of the job change (YYYY-MM-DD).',
 			required: true,
 		}),
-		reasonId: Property.ShortText({
+		reasonId: workdayProps.workdayId({
 			displayName: 'Reason ID',
-			description: 'The reason for the job change.',
+			description: 'A job change reason from your tenant.',
 			required: true,
 		}),
-		jobProfileId: Property.ShortText({
+		jobProfileId: workdayProps.workdayId({
 			displayName: 'Job Profile ID',
-			description: 'New job profile reference ID.',
+			description: 'Only sent when filled in.',
 			required: false,
 		}),
-		supervisoryOrganizationId: Property.ShortText({
+		supervisoryOrganizationId: workdayProps.workdayId({
 			displayName: 'Supervisory Organization ID',
-			description: 'New supervisory organization reference ID.',
+			description: 'Only sent when filled in.',
 			required: false,
 		}),
-		positionId: Property.ShortText({
+		positionId: workdayProps.workdayId({
 			displayName: 'Position ID',
-			description: 'New position reference ID.',
+			description: 'Only sent when filled in.',
 			required: false,
 		}),
 	},

@@ -1,6 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { zooAuth } from '../../auth'
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
+import { unitConversion } from '../../common/unit-conversion';
 
 export const convertMassAction = createAction({
   name: 'convert_mass',
@@ -8,9 +8,10 @@ export const convertMassAction = createAction({
   displayName: 'Convert Mass',
   description: 'Convert mass measurements between different units',
   audience: 'both',
-  aiMetadata: { description: 'Convert a single mass/weight value between units such as kilograms, grams, milligrams, pounds, ounces, and metric tons. Use only for mass; other quantities have their own dedicated convert actions. Read-only calculation that returns the same result for the same inputs.', idempotent: true },
+  aiMetadata: { description: 'Convert a single mass/weight value between units such as kilograms, grams, and pounds. Use only for mass; other quantities have their own dedicated convert actions. Read-only calculation that returns the same result for the same inputs.', idempotent: true },
   auth: zooAuth,
   // category: 'Unit Conversion',
+  propertyGroups: [{ key: 'conversion', display: 'section', label: 'Conversion', icon: 'sliders', props: ['value', 'inputUnit', 'outputUnit'] }],
   props: {
     value: Property.Number({
       displayName: 'Value',
@@ -20,43 +21,35 @@ export const convertMassAction = createAction({
     inputUnit: Property.StaticDropdown({
       displayName: 'Input Unit',
       required: true,
+      width: 'half',
       options: {
         options: [
           { label: 'Kilograms', value: 'kg' },
           { label: 'Grams', value: 'g' },
-          { label: 'Milligrams', value: 'mg' },
           { label: 'Pounds', value: 'lb' },
-          { label: 'Ounces', value: 'oz' },
-          { label: 'Metric Tons', value: 't' },
         ],
       },
     }),
     outputUnit: Property.StaticDropdown({
       displayName: 'Output Unit',
       required: true,
+      width: 'half',
       options: {
         options: [
           { label: 'Kilograms', value: 'kg' },
           { label: 'Grams', value: 'g' },
-          { label: 'Milligrams', value: 'mg' },
           { label: 'Pounds', value: 'lb' },
-          { label: 'Ounces', value: 'oz' },
-          { label: 'Metric Tons', value: 't' },
         ],
       },
     }),
   },
   async run({ auth, propsValue }) {
-    const response = await httpClient.sendRequest({
-      method: HttpMethod.GET,
-      url: `https://api.zoo.dev/unit/conversion/mass/${propsValue.inputUnit}/${propsValue.outputUnit}`,
-      headers: {
-        Authorization: `Bearer ${auth.secret_text}`,
-      },
-      queryParams: {
-        value: propsValue.value.toString(),
-      },
+    return unitConversion.convert({
+      token: auth.secret_text,
+      quantity: 'mass',
+      value: propsValue.value,
+      inputUnit: propsValue.inputUnit,
+      outputUnit: propsValue.outputUnit,
     });
-    return response.body;
   },
 });

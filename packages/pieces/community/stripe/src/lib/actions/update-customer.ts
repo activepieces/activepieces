@@ -1,15 +1,14 @@
+import { stripeApi } from '../common/api';
+import { stripeUtils } from '../common/utils';
+import { stripeProps } from '../common/props';
+import { stripeClient } from '../common/client';
 import {
   createAction,
   MarkdownVariant,
   Property,
 } from '@activepieces/pieces-framework';
-import {
-  httpClient,
-  HttpMethod,
-  AuthenticationType,
-} from '@activepieces/pieces-common';
-import { stripeAuth } from '../..';
-import { stripeCommon } from '../common';
+import { HttpMethod } from '@activepieces/pieces-common';
+import { stripeAuth } from '../auth';
 
 import { customerOutputSchema } from '../output-schemas';
 export const stripeUpdateCustomer = createAction({
@@ -48,7 +47,7 @@ export const stripeUpdateCustomer = createAction({
     },
   ],
   props: {
-    customer: stripeCommon.customer,
+    customer: stripeProps.customer({ required: true }),
     empty_fields_info: Property.MarkDown({
       value: 'Empty fields keep their current value.',
       variant: MarkdownVariant.INFO,
@@ -124,22 +123,21 @@ export const stripeUpdateCustomer = createAction({
     if (propsValue.country) address.country = propsValue.country;
 
     if (Object.keys(address).length > 0) {
-      body.address = address;
+      body.address = await stripeApi.mergeCustomerAddress({
+        auth: context.auth,
+        customerId: customer,
+        address,
+      });
     }
 
-    const response = await httpClient.sendRequest({
+    const response = await stripeClient.request({
+      auth: context.auth,
       method: HttpMethod.POST,
-      url: `https://api.stripe.com/v1/customers/${customer}`,
-      authentication: {
-        type: AuthenticationType.BEARER_TOKEN,
-        token: context.auth.secret_text,
-      },
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body: stripeCommon.toFormBody(body),
+      path: `/customers/${customer}`,
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: stripeUtils.toFormBody(body),
     });
 
-    return response.body;
+    return response;
   },
 });

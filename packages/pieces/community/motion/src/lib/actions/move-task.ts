@@ -8,7 +8,7 @@ export const moveTask = createAction({
   name: 'moveTask',
   classification: 'WRITE',
   displayName: 'Move Task',
-  description: 'Moves a task to a different workspace.',
+  description: 'Moves a task to another workspace.',
   audience: 'both',
   aiMetadata: { description: 'Moves an existing Motion task to a different workspace. Use when an agent needs to relocate a known task between workspaces. Requires the task ID and the target workspace ID. Idempotent: moving a task to a workspace it already belongs to leaves it in the same state.', idempotent: true },
   props: {

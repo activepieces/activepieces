@@ -12,21 +12,21 @@ export const dynamicsCRMAuth = PieceAuth.OAuth2({
   props: {
     cloud: microsoftCloudProperty,
     hostUrl: Property.ShortText({
-      displayName: 'Environment URL (must start with https://)',
-      description:
-        'The full address of your Dynamics 365 environment, including **https://** and without a trailing slash, for example **https://yourorg.crm.dynamics.com**. Without https:// Microsoft rejects the sign-in with error AADSTS70011.',
+      displayName: 'Environment URL',
+      description: 'Must start with https:// and have no trailing slash.',
+      placeholder: 'https://yourorg.crm.dynamics.com',
       required: true,
     }),
     tenantId: Property.ShortText({
       displayName: 'Tenant ID',
-      description: 'You can find this in the Azure portal.',
+      description: 'Your Microsoft Entra tenant ID. common works only for multi-tenant apps.',
       defaultValue: 'common',
       required: true,
     }),
     proxyUrl: Property.ShortText({
-      displayName: 'Proxy URL with Port',
-      description:
-        'Keep empty if not needed. Optional proxy URL used for establishing connections when proxying requests is needed. For example: **https://proxy.com:8080**.',
+      displayName: 'Proxy URL',
+      description: 'API calls go to this address instead of the Environment URL.',
+      placeholder: 'https://proxy.example.com:8080',
       required: false,
     }),
   },

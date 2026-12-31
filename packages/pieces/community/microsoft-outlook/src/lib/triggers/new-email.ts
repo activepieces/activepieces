@@ -1,86 +1,17 @@
-import { DedupeStrategy, Polling, pollingHelper } from '@activepieces/pieces-common';
 import {
-	AppConnectionValueForAuthProperty,
 	TriggerStrategy,
 	createTrigger,
 	Property,
 } from '@activepieces/pieces-framework';
-import { PageCollection } from '@microsoft/microsoft-graph-client';
 import { Message } from '@microsoft/microsoft-graph-types';
-import dayjs from 'dayjs';
 import { microsoftOutlookAuth } from '../common/auth';
 import { outlookCommon } from '../common/client';
+import { mailPoll } from '../common/mail-poll';
 import { newEmailTriggerOutputSchema } from '../output-schemas';
 
-const polling: Polling<AppConnectionValueForAuthProperty<typeof microsoftOutlookAuth>, {
-	sender?: string;
-	recipient?: string;
-}> = {
-	strategy: DedupeStrategy.TIMEBASED,
-	items: async ({ auth, lastFetchEpochMS, propsValue }) => {
-		const client = outlookCommon.createClient(auth);
-
-		const messages = [];
-		const filter =
-			lastFetchEpochMS === 0
-				? '$top=10'
-				: `$filter=receivedDateTime gt ${dayjs(lastFetchEpochMS).toISOString()}`;
-
-		let response: PageCollection = await client
-			.api(`${outlookCommon.mailboxPrefix(auth)}/mailFolders/inbox/messages?${filter}`)
-			.orderby('receivedDateTime desc')
-			.get();
-
-		if (lastFetchEpochMS === 0) {
-			for (const message of response.value as Message[]) {
-				messages.push(message);
-			}
-		} else {
-			while (response.value.length > 0) {
-				for (const message of response.value as Message[]) {
-					messages.push(message);
-				}
-
-				if (response['@odata.nextLink']) {
-					response = await client.api(response['@odata.nextLink']).get();
-				} else {
-					break;
-				}
-			}
-		}
-
-		let filteredMessages = messages;
-		
-		if (propsValue?.sender) {
-			filteredMessages = filteredMessages.filter(
-				(message) => {
-					const messageSenderEmail = message.from?.emailAddress?.address?.toLowerCase();
-					const filterSenderEmail = propsValue.sender?.toLowerCase();			
-					return messageSenderEmail === filterSenderEmail;
-				}
-			);
-		}
-
-		if (propsValue?.recipient) {
-			filteredMessages = filteredMessages.filter(
-				(message) => {
-					const hasRecipient = message.toRecipients?.some(
-						(recipient) => {
-							const recipientEmail = recipient.emailAddress?.address?.toLowerCase();
-							const filterRecipientEmail = propsValue.recipient?.toLowerCase();
-							return recipientEmail === filterRecipientEmail;
-						}
-					);
-					return hasRecipient;
-				}
-			);
-		}
-		return filteredMessages.map((message) => ({
-			epochMilliSeconds: dayjs(message.receivedDateTime).valueOf(),
-			data: message,
-		}));
-	},
-};
+const MAX_MESSAGES_PER_POLL = 100;
+const TEST_SAMPLE_SIZE = 5;
+const TEST_MAX_MESSAGES = 100;
 
 export const newEmailTrigger = createTrigger({
 	auth: microsoftOutlookAuth,
@@ -118,15 +49,64 @@ export const newEmailTrigger = createTrigger({
 	sampleData: {},
 	type: TriggerStrategy.POLLING,
 	async onEnable(context) {
-		await pollingHelper.onEnable(polling, context);
+		await mailPoll.startCursor({ store: context.store, isRepublish: context.isRepublish });
 	},
-	async onDisable(context) {
-		await pollingHelper.onDisable(polling, context);
+	async onDisable() {
+		return;
 	},
 	async test(context) {
-		return await pollingHelper.test(polling, context);
+		const { sender, recipient } = context.propsValue;
+		return mailPoll.sampleMessages({
+			client: outlookCommon.createClient(context.auth),
+			url: `${outlookCommon.mailboxPrefix(context.auth)}/mailFolders/inbox/messages`,
+			timeField: 'receivedDateTime',
+			matches: (message) => messageMatchesFilters({ message, sender, recipient }),
+			sampleSize: TEST_SAMPLE_SIZE,
+			maxMessages: TEST_MAX_MESSAGES,
+		});
 	},
 	async run(context) {
-		return await pollingHelper.poll(polling, context);
+		const { sender, recipient } = context.propsValue;
+		const cursor = await mailPoll.readCursor(context.store);
+		const result = await mailPoll.fetchNewMessages({
+			client: outlookCommon.createClient(context.auth),
+			url: `${outlookCommon.mailboxPrefix(context.auth)}/mailFolders/inbox/messages`,
+			timeField: 'receivedDateTime',
+			cursor,
+			maxMessages: MAX_MESSAGES_PER_POLL,
+		});
+		await mailPoll.saveCursor({ store: context.store, cursor: result.cursor });
+		return result.messages.filter((message) =>
+			messageMatchesFilters({ message, sender, recipient }),
+		);
 	},
 });
+
+function normalizeAddress(address: string | null | undefined): string {
+	return (address ?? '').trim().toLowerCase();
+}
+
+function messageMatchesFilters({
+	message,
+	sender,
+	recipient,
+}: {
+	message: Message;
+	sender?: string;
+	recipient?: string;
+}): boolean {
+	const wantedSender = normalizeAddress(sender);
+	if (wantedSender && normalizeAddress(message.from?.emailAddress?.address) !== wantedSender) {
+		return false;
+	}
+	const wantedRecipient = normalizeAddress(recipient);
+	if (
+		wantedRecipient &&
+		!(message.toRecipients ?? []).some(
+			(item) => normalizeAddress(item.emailAddress?.address) === wantedRecipient,
+		)
+	) {
+		return false;
+	}
+	return true;
+}

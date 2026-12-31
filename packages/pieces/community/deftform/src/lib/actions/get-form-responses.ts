@@ -8,9 +8,9 @@ export const getFormResponses = createAction({
     name: 'get_form_responses',
     classification: 'SEARCH',
     displayName: 'Get Form Responses',
-    description: 'Retrieves all submissions (responses) for a specific form. Useful for reporting and data exports.',
+    description: 'Retrieves all submissions (responses) for a specific form, unfinished ones included. Useful for reporting and data exports.',
     audience: 'both',
-    aiMetadata: { description: 'Retrieve all submitted responses for one form, with each response answers flattened by field key plus submission metadata (id, uuid, number, timestamps). Use it for reporting, exports, or to look up a response UUID needed by Get Submission PDF. Requires the form id. Read-only and idempotent.', idempotent: true },
+    aiMetadata: { description: 'Retrieve all responses for one form, including unfinished ones (is_incomplete is true), with each response answers flattened by field key plus submission metadata (id, uuid, number, timestamps). Use it for reporting, exports, or to look up a response UUID needed by Get Submission PDF. Requires the form id. Read-only and idempotent.', idempotent: true },
     props: {
         formId: DeftformCommon.formDropdown,
     },
@@ -40,6 +40,7 @@ export const getFormResponses = createAction({
                 number: i['number'] ?? null,
                 number_formatted: i['number_formatted'] ?? null,
                 form_id: i['form_id'] ?? null,
+                is_incomplete: i['is_incomplete'] ?? null,
                 created_at: i['created_at'] ?? null,
                 updated_at: i['updated_at'] ?? null,
             };

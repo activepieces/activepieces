@@ -15,7 +15,7 @@ export const findCampaignAction = createAction({
   outputSchema: zohoCampaignsFindCampaignOutputSchema,
   classification: 'SEARCH',
   displayName: 'Find Campaign',
-  description: 'Locate an existing campaign by campaign name.',
+  description: 'Find a recent campaign whose name contains the text you enter.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -25,13 +25,12 @@ export const findCampaignAction = createAction({
   props: {
     campaignName: Property.ShortText({
       displayName: 'Campaign Name',
-      description:
-        'Name of the campaign to be found (partial matches supported)',
+      description: 'Matches any part of the name, ignoring case.',
+      placeholder: 'newsletter',
       required: true,
     }),
     status: Property.StaticDropdown<ZohoCampaignsCampaignStatus, false>({
-      displayName: 'Campaign Status',
-      description: 'Filter campaigns by status (optional)',
+      displayName: 'Status',
       required: false,
       options: {
         options: [
@@ -52,7 +51,6 @@ export const findCampaignAction = createAction({
     }),
     sort: Property.StaticDropdown<ZohoCampaignsSort, false>({
       displayName: 'Sort Order',
-      description: 'Sort order for results (optional)',
       required: false,
       options: {
         options: [
@@ -62,16 +60,34 @@ export const findCampaignAction = createAction({
       },
     }),
     fromindex: Property.Number({
-      displayName: 'From Index',
-      description: 'Starting index for pagination (optional, default: 1)',
+      displayName: 'Start Position',
+      description: 'Skip to this position in the list. Starts at 1.',
       required: false,
+      width: 'half',
     }),
     range: Property.Number({
-      displayName: 'Range',
-      description: 'Number of campaigns to retrieve (optional, default: 5)',
+      displayName: 'Number of Campaigns',
+      description: 'How many recent campaigns to search.',
       required: false,
+      width: 'half',
     }),
   },
+  propertyGroups: [
+    {
+      key: 'search',
+      display: 'section',
+      label: 'Search',
+      icon: 'filter',
+      props: ['campaignName', 'status'],
+    },
+    {
+      key: 'results',
+      display: 'section',
+      label: 'Results',
+      icon: 'sliders',
+      props: ['sort', 'fromindex', 'range'],
+    },
+  ],
   async run({ auth, propsValue }) {
     await propsValidation.validateZod(propsValue, schema);
     const { campaignName, status, sort, fromindex, range } = propsValue;

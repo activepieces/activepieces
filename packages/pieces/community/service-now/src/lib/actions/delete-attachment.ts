@@ -1,4 +1,8 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  MarkdownVariant,
+  Property,
+} from '@activepieces/pieces-framework';
 import { createServiceNowClient, servicenowAuth } from '../common/props';
 
 export const deleteAttachmentAction = createAction({
@@ -14,10 +18,13 @@ export const deleteAttachmentAction = createAction({
     idempotent: false,
   },
   props: {
+    delete_warning: Property.MarkDown({
+      value: 'This deletes the file in ServiceNow, also when you test the step.',
+      variant: MarkdownVariant.WARNING,
+    }),
     attachment_sys_id: Property.ShortText({
       displayName: 'Attachment Sys ID',
-      description:
-        'The sys_id of the attachment to delete (use Find File to look it up)',
+      description: 'Run Find File with List Files to get it.',
       required: true,
     }),
   },

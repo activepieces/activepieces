@@ -147,6 +147,22 @@ describe('getRecordTimestamp', () => {
 		).toBe('2025-05-05');
 	});
 
+	it('reads the creationDate of a case', () => {
+		expect(workdayUtils.getRecordTimestamp({ record: { creationDate: '2026-05-05' } })).toBe(
+			'2026-05-05',
+		);
+	});
+
+	it('skips a value that is not a date', () => {
+		expect(
+			workdayUtils.getRecordTimestamp({
+				record: { myDate: 'soon', createdMoment: '2024-01-01' },
+				preferredField: 'myDate',
+			}),
+		).toBe('2024-01-01');
+		expect(workdayUtils.getRecordTimestamp({ record: { date: 'soon' } })).toBeUndefined();
+	});
+
 	it('returns undefined when no timestamp is present', () => {
 		expect(workdayUtils.getRecordTimestamp({ record: { foo: 'bar' } })).toBeUndefined();
 	});
