@@ -66,25 +66,49 @@ export const newCommentTrigger = createTrigger({
     table: tableDropdown,
     entry_type: Property.StaticDropdown({
       displayName: 'Entry Type',
-      description: 'Which journal entries to watch',
       required: true,
       defaultValue: JOURNAL_ELEMENT_FILTER.BOTH,
+      display: 'cards',
       options: {
         disabled: false,
         options: [
-          { label: 'Comments and Work Notes', value: JOURNAL_ELEMENT_FILTER.BOTH },
-          { label: 'Customer-visible Comments only', value: JOURNAL_ELEMENT.COMMENTS },
-          { label: 'Internal Work Notes only', value: JOURNAL_ELEMENT.WORK_NOTES },
+          {
+            label: 'Both',
+            value: JOURNAL_ELEMENT_FILTER.BOTH,
+            description: 'All entries',
+            icon: 'inbox',
+          },
+          {
+            label: 'Comments',
+            value: JOURNAL_ELEMENT.COMMENTS,
+            description: 'Customer sees',
+            icon: 'users',
+          },
+          {
+            label: 'Work Notes',
+            value: JOURNAL_ELEMENT.WORK_NOTES,
+            description: 'Internal only',
+            icon: 'text',
+          },
         ],
       },
     }),
     record_sys_id: Property.ShortText({
-      displayName: 'Record Sys ID Filter (optional)',
-      description:
-        'If set, only fire for comments on this specific record sys_id',
+      displayName: 'Record Sys ID',
+      description: 'Empty watches every record in the table.',
+      placeholder: '9d385017c611228701d22104cc95c371',
       required: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'watch',
+      display: 'section',
+      label: 'Watch',
+      icon: 'inbox',
+      props: ['table', 'entry_type', 'record_sys_id'],
+    },
+  ],
   sampleData: {
     sys_id: 'sample_journal_sys_id',
     element: 'comments',
