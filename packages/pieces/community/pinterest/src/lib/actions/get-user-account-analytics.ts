@@ -2,6 +2,7 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import { buildPath, makeRequest } from '../common';
 import { pinterestAuth } from '../common/auth';
 import { HttpMethod, getAccessTokenOrThrow } from '@activepieces/pieces-common';
+import { sourceDropdown } from '../common/props';
 import { accountAnalyticsActionOutputSchema } from '../output-schemas';
 
 export const getUserAccountAnalytics = createAction({
@@ -14,7 +15,7 @@ export const getUserAccountAnalytics = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Reads profile-wide performance metrics over a date range, such as impressions, engagements, saves and outbound clicks. Use it for an account-level summary; use Get Pin Analytics for one Pin and Get Top Pins for a ranked list. Start and end date are required as YYYY-MM-DD and the range cannot start more than 90 days ago; unlike the Pin endpoint, metrics are optional here and Pinterest returns all of them when none are given. Read-only and idempotent.',
+      'Reads profile-wide performance metrics over a date range, such as impressions, engagements, saves and outbound clicks. Use it for an account-level summary; use Get Pin Analytics for one Pin and Get Top Pins for a ranked list. Start and end date are required as YYYY-MM-DD and the range cannot start more than 90 days ago; unlike the Pin endpoint, metrics are optional here and Pinterest returns all of them when none are given. Source limits this to YOUR_PINS (Pins the account created or saved) or OTHER_PINS (Pins other people made from its claimed websites and accounts); left empty or ALL, both are mixed, so use YOUR_PINS for questions about the account\'s own Pins. Read-only and idempotent.',
     idempotent: true,
   },
   props: {
@@ -46,9 +47,10 @@ export const getUserAccountAnalytics = createAction({
         ],
       },
     }),
+    source: sourceDropdown,
   },
   async run({ auth, propsValue }) {
-    const { start_date, end_date, metric_types } = propsValue;
+    const { start_date, end_date, metric_types, source } = propsValue;
 
     return await makeRequest(
       getAccessTokenOrThrow(auth),
@@ -60,6 +62,7 @@ export const getUserAccountAnalytics = createAction({
           metric_types === undefined || metric_types.length === 0
             ? undefined
             : metric_types.join(','),
+        source,
       })
     );
   },

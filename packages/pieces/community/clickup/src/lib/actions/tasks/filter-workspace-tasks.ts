@@ -6,8 +6,9 @@ import {
 } from '@activepieces/pieces-framework';
 import qs from 'qs';
 import { clickupAuth } from '../../auth';
-import { callClickUpApi, clickupCommon, listTags } from '../../common';
+import { callClickUpApi, clickupCommon } from '../../common';
 import { ClickupTask } from '../../common/models';
+import { clickupTaskTags } from '../../common/task-tags';
 import { filterWorkspaceTasksOutputSchema } from '../../output-schemas';
 
 export const filterClickupWorkspaceTasks = createAction({
@@ -31,7 +32,7 @@ export const filterClickupWorkspaceTasks = createAction({
       display: 'section',
       label: 'Filters',
       icon: 'filter',
-      props: ['assignees', 'tags', 'include_closed'],
+      props: ['assignees', 'tags', 'include_closed', 'subtasks'],
     },
     {
       key: 'sort',
@@ -68,51 +69,18 @@ export const filterClickupWorkspaceTasks = createAction({
       'Assignees',
       'Only tasks assigned to these people.'
     ),
-    tags: Property.MultiSelectDropdown({
-      auth: clickupAuth,
-      displayName: 'Tags',
+    tags: clickupTaskTags.property({
       description: 'Only tasks with these tags. Pick a space first.',
-      refreshers: ['space_id', 'workspace_id'],
-      required: false,
-      options: async ({ auth, workspace_id, space_id }) => {
-        if (!auth) {
-          return {
-            disabled: true,
-            placeholder: 'Connect your account first',
-            options: [],
-          };
-        }
-        const spaceIds = toSpaceIds(space_id);
-        if (!workspace_id || spaceIds.length === 0) {
-          return {
-            disabled: true,
-            placeholder: 'Select a space first',
-            options: [],
-          };
-        }
-        const accessToken = getAccessTokenOrThrow(auth);
-        const responses = await Promise.all(
-          spaceIds.map((spaceId) => listTags(accessToken, spaceId))
-        );
-        const tagNames = [
-          ...new Set(
-            responses.flatMap((response) =>
-              response.tags.map((tag) => tag.name)
-            )
-          ),
-        ];
-        return {
-          disabled: false,
-          options: tagNames.map((tagName) => ({
-            label: tagName,
-            value: encodeURIComponent(tagName),
-          })),
-        };
-      },
     }),
     include_closed: Property.Checkbox({
       displayName: 'Include Closed Tasks',
       description: 'Closed tasks are left out unless this is on.',
+      required: false,
+      defaultValue: false,
+    }),
+    subtasks: Property.Checkbox({
+      displayName: 'Include Subtasks',
+      description: 'Subtasks are left out unless this is on.',
       required: false,
       defaultValue: false,
     }),
@@ -156,6 +124,7 @@ export const filterClickupWorkspaceTasks = createAction({
       page: params.page,
       reverse: params.reverse,
       include_closed: params.include_closed,
+      subtasks: params.subtasks,
       order_by: params.order_by,
     };
 
@@ -177,11 +146,3 @@ export const filterClickupWorkspaceTasks = createAction({
     ).body;
   },
 });
-
-function toSpaceIds(spaceId: unknown): string[] {
-  const candidates: unknown[] = Array.isArray(spaceId) ? spaceId : [spaceId];
-  return candidates.filter(
-    (candidate): candidate is string =>
-      typeof candidate === 'string' && candidate !== ''
-  );
-}
