@@ -12,7 +12,7 @@ export default createAction({
   description: 'Permanently deletes a project in Clockodo. The project must be set inactive first (Update Project › Active Status = No).',
   audience: 'human',
   outputSchema: clockodoOutputSchemas.deleted,
-  aiMetadata: { description: 'Permanently delete a Clockodo project by its numeric project ID. The project must be inactive first (Update Project with Active Status = No), otherwise Clockodo refuses. Destructive and not safely repeatable: a second call for the same ID fails because the project no longer exists. Confirm the correct ID before calling.', idempotent: false },
+  aiMetadata: { description: 'Permanently delete a Clockodo project by its numeric project ID, together with all time entries of the project and its subprojects. The project must be inactive first (Update Project with Active Status = No), otherwise Clockodo refuses. Destructive and not safely repeatable: a second call for the same ID fails because the project no longer exists. Confirm the correct ID before calling.', idempotent: false },
   props: {
     warning: Property.MarkDown({
       value: 'This cannot be undone. All time entries of the project and its subprojects are deleted too. First set **Active Status** to No in **Update Project**.',

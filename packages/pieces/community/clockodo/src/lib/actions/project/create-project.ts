@@ -59,7 +59,7 @@ export default createAction({
     }),
     billable: Property.Checkbox({
       displayName: 'Billable',
-      description: 'New entries for this project are billable by default.',
+      description: 'Ticked: new entries are billable by default. Unticked: Clockodo decides.',
       required: false,
     }),
     budget: Property.Number({

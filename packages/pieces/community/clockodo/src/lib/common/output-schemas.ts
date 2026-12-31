@@ -104,7 +104,7 @@ const userFields: OutputSchemaField[] = [
   { key: 'name', label: 'Name' },
   { key: 'number', label: 'Number' },
   { key: 'initials', label: 'Initials' },
-  { key: 'email', label: 'E-Mail', format: 'email' },
+  { key: 'email', label: 'Email', format: 'email' },
   { key: 'start_date', label: 'Start Date', format: 'date' },
   { key: 'role', label: 'Role' },
   { key: 'active', label: 'Active', format: 'boolean' },
@@ -254,11 +254,5 @@ export const clockodoOutputSchemas: Record<string, OutputSchema> = {
   subprojects: listOf({ key: 'subprojects', label: 'Subprojects', fields: subprojectFields, labelKey: 'name' }),
   runningClock: {
     fields: [{ key: 'running', label: 'Running Entry', children: entryFields }],
-  },
-  customApiCall: {
-    fields: [
-      { key: 'status', label: 'Status Code', format: 'number' },
-      { key: 'body', label: 'Body' },
-    ],
   },
 };

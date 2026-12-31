@@ -14,7 +14,7 @@ export default createAction({
   outputSchema: clockodoOutputSchemas.deleted,
   aiMetadata: {
     description:
-      'Permanently deletes a Clockodo customer identified by its numeric customer_id. Clockodo only deletes inactive customers: set it inactive first (Update Customer with Active Status = No), otherwise it fails with "The resource must be inactive". Not idempotent: a second call for the same id fails because the customer no longer exists.',
+      'Permanently deletes a Clockodo customer identified by its numeric customer_id, together with all of its time entries. Clockodo only deletes inactive customers: set it inactive first (Update Customer with Active Status = No), otherwise it fails with "The resource must be inactive". Not idempotent: a second call for the same id fails because the customer no longer exists.',
     idempotent: false,
   },
   props: {

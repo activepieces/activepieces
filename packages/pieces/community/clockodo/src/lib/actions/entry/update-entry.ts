@@ -1,6 +1,6 @@
 import { clockodoRequests } from '../../common/requests';
 import { clockodoOutputSchemas } from '../../common/output-schemas';
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import { clockodoCommon, makeClient, reformatDateTime } from '../../common';
 import { clockodoAuth } from '../../auth';
 
@@ -14,7 +14,7 @@ export default createAction({
   outputSchema: clockodoOutputSchemas.entry,
   aiMetadata: {
     description:
-      'Modifies an existing Clockodo time-record entry identified by entry_id, changing any of its customer, project, service, user, time window, or description. Use to correct or amend an already-logged entry rather than creating a new one (use Create Entry for new records). Idempotent: applying the same field values to the same entry_id converges to the same state.',
+      'Modifies an existing Clockodo time-record entry identified by entry_id, changing any of its customer, project, service, user, time window, or description. A new customer or project also resets billable to its default, unless the entry is billed. Use to correct or amend an already-logged entry rather than creating a new one (use Create Entry for new records). Idempotent: applying the same field values to the same entry_id converges to the same state.',
     idempotent: true,
   },
   propertyGroups: [
@@ -34,7 +34,10 @@ export default createAction({
     },
   ],
   props: {
-    update_info: clockodoCommon.updateInfo(),
+    update_info: Property.MarkDown({
+      value: 'Empty fields keep their current value. A new Customer or Project also resets billable to its default, unless the entry is billed.',
+      variant: MarkdownVariant.INFO,
+    }),
     entry_id: Property.Number({
       displayName: 'Entry ID',
       description: 'Numeric ID of the time entry (from Get Entries).',

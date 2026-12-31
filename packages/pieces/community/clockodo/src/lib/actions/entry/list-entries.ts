@@ -83,6 +83,7 @@ export default createAction({
     time_until: Property.DateTime({
       width: 'half',
       displayName: 'End Date',
+      description: 'A date without a time ends at 00:00 UTC. Enter the next day to include the whole day.',
       required: true,
     }),
     user_id_filter: Property.Number({

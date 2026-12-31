@@ -54,7 +54,7 @@ export const aiUpdateEntry = createAction({
   outputSchema: clockodoOutputSchemas.entry,
   aiMetadata: {
     description:
-      'Changes only the fields you give on a Clockodo time entry identified by numeric entry id (from Get Entries): customer, project, service or user id, ISO-8601 start/end date-time with timezone, or description. At least one field is required. Idempotent.',
+      'Changes only the fields you give on a Clockodo time entry identified by numeric entry id (from Get Entries): customer, project, service or user id, ISO-8601 start/end date-time with timezone, or description. A new customer or project also resets billable to its default, unless the entry is billed. At least one field is required. Idempotent.',
     idempotent: true,
   },
   props: {

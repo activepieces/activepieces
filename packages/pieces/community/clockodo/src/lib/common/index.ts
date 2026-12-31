@@ -166,7 +166,7 @@ export const clockodoCommon = {
     }),
   updateInfo: () =>
     Property.MarkDown({
-      value: 'Empty fields keep their current value.',
+      value: 'Empty fields keep their current value, unless a checkbox under Advanced is ticked.',
       variant: MarkdownVariant.INFO,
     }),
   keepYesNo: ({ displayName, description, width }: { displayName: string; description?: string; width?: 'half' }) =>

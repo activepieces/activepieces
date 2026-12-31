@@ -12,7 +12,7 @@ export default createAction({
   description: 'Permanently deletes a service in Clockodo. The service must be set inactive first (Update Service › Active Status = No).',
   audience: 'human',
   outputSchema: clockodoOutputSchemas.deleted,
-  aiMetadata: { description: 'Permanently delete a Clockodo service by its numeric service ID. The service must be inactive first (Update Service with Active Status = No), otherwise Clockodo refuses. Destructive and not safely repeatable: a second call for the same ID fails because the service is already gone. Confirm the correct ID before calling.', idempotent: false },
+  aiMetadata: { description: 'Permanently delete a Clockodo service by its numeric service ID, together with all of its time entries. The service must be inactive first (Update Service with Active Status = No), otherwise Clockodo refuses. Destructive and not safely repeatable: a second call for the same ID fails because the service is already gone. Confirm the correct ID before calling.', idempotent: false },
   props: {
     warning: Property.MarkDown({
       value: 'This cannot be undone. All time entries of the service are deleted too. First set **Active Status** to No in **Update Service**.',
