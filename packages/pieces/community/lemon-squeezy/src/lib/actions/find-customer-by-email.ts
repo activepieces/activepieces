@@ -23,13 +23,15 @@ export const findCustomerByEmail = createAction({
       { key: 'matches', label: 'All Matches', listItems: flatFields.customer, labelKey: 'name' },
     ],
   },
+  propertyGroups: [{ key: 'search', display: 'section', label: 'Search', icon: 'user', props: ['email', 'storeId'] }],
   props: {
     email: Property.ShortText({
       displayName: 'Email',
-      description: 'The exact customer email address.',
+      description: "The customer's exact email address.",
+      placeholder: 'jane@example.com',
       required: true,
     }),
-    storeId: storeDropdown({ required: false, description: 'Filter by store. Leave empty to include every store the API key can see.' }),
+    storeId: storeDropdown({ required: false, description: 'Leave empty to include every store your API key can see.' }),
   },
   async run(context) {
     const { auth, propsValue } = context;

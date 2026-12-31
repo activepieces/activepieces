@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { lemonSqueezyAuth } from '../common/auth';
 import { LemonSqueezyApiError, getRecord, lookupLicenseKeyId, seg } from '../common/client';
 import { flatFields } from '../common/output-schemas';
@@ -22,17 +22,26 @@ export const getLicenseKey = createAction({
     ],
   },
   props: {
+    findByInfo: Property.MarkDown({
+      value: 'Fill in one field only.',
+      variant: MarkdownVariant.INFO,
+    }),
     licenseKeyId: Property.ShortText({
       displayName: 'License Key ID',
-      description: 'The numeric license key ID. Leave empty when searching by key.',
+      description: 'Numeric ID from List License Keys.',
       required: false,
+      placeholder: '123456',
     }),
     licenseKey: Property.ShortText({
       displayName: 'License Key',
-      description: 'The full license key string. Leave empty when using the ID.',
+      description: 'The full key the customer has.',
       required: false,
+      placeholder: '38b1460a-5104-4067-a91d-77b872934d51',
     }),
   },
+  propertyGroups: [
+    { key: 'findBy', display: 'section', label: 'Find By', icon: 'tag', props: ['findByInfo', 'licenseKeyId', 'licenseKey'] },
+  ],
   async run(context) {
     const { auth, propsValue } = context;
     const byId = propsValue.licenseKeyId?.trim() || undefined;

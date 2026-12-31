@@ -8,7 +8,7 @@ export const subscriptionPausedTrigger = createTrigger({
   name: 'subscription_paused',
   classification: 'READ',
   displayName: 'Subscription Paused',
-  description: 'Triggers when a subscription\'s payment collection is paused',
+  description: 'Triggers when payment collection on a subscription is paused',
   aiMetadata: {
     description: 'Fires when a subscription in Lemon Squeezy has its payment collection paused. Represents the subscription with its pause mode set, indicating billing is temporarily suspended.',
   },

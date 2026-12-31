@@ -17,21 +17,27 @@ export const listLicenseKeys = createAction({
     idempotent: true,
   },
   outputSchema: listSchema({ fields: flatFields.licenseKey, itemLabel: 'key_short' }),
+  propertyGroups: [{ key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['storeId', 'orderId', 'orderItemId', 'productId'] }],
   props: {
-    storeId: storeDropdown({ required: false, description: 'Filter by store. Leave empty to include every store the API key can see.' }),
+    storeId: storeDropdown({ required: false, description: 'Leave empty to include every store your API key can see.' }),
     orderId: Property.ShortText({
       displayName: 'Order ID',
       description: 'Only keys from this order.',
+      width: 'half',
+      placeholder: '123456',
       required: false,
     }),
     orderItemId: Property.ShortText({
       displayName: 'Order Item ID',
       description: 'Only keys from this order item.',
+      width: 'half',
+      placeholder: '123456',
       required: false,
     }),
     productId: Property.ShortText({
       displayName: 'Product ID',
       description: 'Only keys for this product.',
+      placeholder: '123456',
       required: false,
     }),
     ...pageProps('license keys'),

@@ -1,7 +1,6 @@
 import { createPiece } from "@activepieces/pieces-framework";
-import { createCustomApiCallAction } from "@activepieces/pieces-common";
 import { lemonSqueezyAuth } from "./lib/common/auth";
-import { LEMON_SQUEEZY_API_BASE } from "./lib/common/client";
+import { lemonSqueezyCustomApiCall } from "./lib/actions/custom-api-call";
 import { orderCreatedTrigger } from "./lib/triggers/order-created";
 import { orderRefundedTrigger } from "./lib/triggers/order-refunded";
 import { subscriptionCreatedTrigger } from "./lib/triggers/subscription-created";
@@ -61,7 +60,7 @@ export const lemonSqueezy = createPiece({
   description: "Lemon Squeezy is a payment gateway for e-commerce and subscription-based businesses.",
   minimumSupportedRelease: '0.88.2',
   logoUrl: "https://cdn.activepieces.com/pieces/lemon-squeezy.png",
-  authors: ["onyedikachi-david", "Harmatta"],
+  authors: ["onyedikachi-david", "Harmatta", "Talaljaber"],
   actions: [
     listProducts,
     listOrders,
@@ -99,15 +98,7 @@ export const lemonSqueezy = createPiece({
     listDiscountRedemptions,
     listSubscriptionItems,
     validateLicense,
-    createCustomApiCallAction({
-      auth: lemonSqueezyAuth,
-      baseUrl: () => LEMON_SQUEEZY_API_BASE,
-      authMapping: async (auth) => ({
-        Authorization: `Bearer ${auth.secret_text}`,
-        Accept: 'application/vnd.api+json',
-        'Content-Type': 'application/vnd.api+json',
-      }),
-    }),
+    lemonSqueezyCustomApiCall,
   ],
   triggers: [
     orderCreatedTrigger,

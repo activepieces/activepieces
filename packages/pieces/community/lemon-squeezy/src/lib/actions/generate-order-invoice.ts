@@ -25,18 +25,23 @@ export const generateOrderInvoice = createAction({
   props: {
     orderId: Property.ShortText({
       displayName: 'Order ID',
-      description: 'The numeric ID of the order.',
+      description: 'Numeric order ID, not the order number customers see.',
       required: true,
+      placeholder: '123456',
     }),
-    name: Property.ShortText({ displayName: 'Billing Name', description: 'Name or company on the invoice.', required: true }),
-    address: Property.ShortText({ displayName: 'Address', required: true }),
-    city: Property.ShortText({ displayName: 'City', required: true }),
-    state: Property.ShortText({ displayName: 'State / Region', required: false }),
-    zipCode: Property.ShortText({ displayName: 'ZIP / Postal Code', required: true }),
-    country: Property.ShortText({ displayName: 'Country', description: 'ISO 3166-1 alpha-2 country code, for example US.', required: true }),
-    notes: Property.LongText({ displayName: 'Notes', description: 'Extra text printed on the invoice, such as a VAT number.', required: false }),
-    locale: Property.ShortText({ displayName: 'Language', description: 'Invoice language code, for example en, de or fr. Defaults to English.', required: false }),
+    name: Property.ShortText({ displayName: 'Billing Name', description: 'Person or company the invoice is for.', required: true, placeholder: 'Acme Inc.' }),
+    address: Property.ShortText({ displayName: 'Address', required: true, placeholder: '1 Main Street' }),
+    city: Property.ShortText({ displayName: 'City', required: true, placeholder: 'Austin', width: 'half' }),
+    state: Property.ShortText({ displayName: 'State / Region', description: 'Required for US and Canadian addresses.', required: false, placeholder: 'Texas', width: 'half' }),
+    zipCode: Property.ShortText({ displayName: 'ZIP / Postal Code', required: true, placeholder: '78701', width: 'half' }),
+    country: Property.ShortText({ displayName: 'Country', description: 'Two-letter country code.', required: true, placeholder: 'US', width: 'half' }),
+    notes: Property.LongText({ displayName: 'Notes', description: 'Extra text printed on the invoice, such as a VAT number.', required: false, advanced: true }),
+    locale: Property.ShortText({ displayName: 'Language', description: 'Language code for the invoice.', required: false, placeholder: 'en', advanced: true }),
   },
+  propertyGroups: [
+    { key: 'order', display: 'section', label: 'Order', icon: 'file', props: ['orderId'] },
+    { key: 'billing', display: 'section', label: 'Billing Details', icon: 'user', props: ['name', 'address', 'city', 'state', 'zipCode', 'country'] },
+  ],
   async run(context) {
     const { auth, propsValue } = context;
     const id = numericId({ value: propsValue.orderId, label: 'Order ID' });

@@ -20,12 +20,16 @@ export const createCustomer = createAction({
   outputSchema: recordSchema(flatFields.customer),
   props: {
     storeId: storeDropdown({ required: true, description: 'The store to create the customer in.' }),
-    name: Property.ShortText({ displayName: 'Name', description: 'The customer\'s full name.', required: true }),
-    email: Property.ShortText({ displayName: 'Email', description: 'The customer\'s email address.', required: true }),
-    city: Property.ShortText({ displayName: 'City', required: false }),
-    region: Property.ShortText({ displayName: 'Region', description: 'State, county or region.', required: false }),
-    country: Property.ShortText({ displayName: 'Country', description: 'ISO 3166-1 alpha-2 country code, for example US or DE.', required: false }),
+    name: Property.ShortText({ displayName: 'Name', required: true, placeholder: 'Jane Doe', width: 'half' }),
+    email: Property.ShortText({ displayName: 'Email', required: true, placeholder: 'jane@example.com', width: 'half' }),
+    city: Property.ShortText({ displayName: 'City', required: false, placeholder: 'Austin', width: 'half' }),
+    region: Property.ShortText({ displayName: 'Region', required: false, placeholder: 'Texas', width: 'half' }),
+    country: Property.ShortText({ displayName: 'Country', description: 'Two-letter country code.', required: false, placeholder: 'US' }),
   },
+  propertyGroups: [
+    { key: 'customer', display: 'section', label: 'Customer', icon: 'user', props: ['storeId', 'name', 'email'] },
+    { key: 'address', display: 'section', label: 'Address', icon: 'inbox', props: ['city', 'region', 'country'] },
+  ],
   async run(context) {
     const { auth, propsValue } = context;
     const storeId = numericId({ value: propsValue.storeId, label: 'Store' });

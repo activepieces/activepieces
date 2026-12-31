@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { lemonSqueezyAuth } from '../common/auth';
 import { numericId, patchRecord, seg } from '../common/client';
 import { countryCode } from '../common/validation';
@@ -13,28 +13,37 @@ export const updateCustomer = createAction({
   classification: 'WRITE',
   aiMetadata: {
     description:
-      'Updates a Lemon Squeezy customer by ID: name, email, city, region, country (2-letter code), or archives the customer. Only the fields you provide change; at least one is required. Idempotent: repeating the same update leaves the customer unchanged.',
+      'Updates a Lemon Squeezy customer by ID: name, email, city, region, country (2-letter code), or archives the customer, who then no longer receives marketing emails. Only the fields you provide change; at least one is required. Idempotent: repeating the same update leaves the customer unchanged.',
     idempotent: true,
   },
   outputSchema: recordSchema(flatFields.customer),
   props: {
     customerId: Property.ShortText({
       displayName: 'Customer ID',
-      description: 'The numeric ID of the customer.',
+      description: 'Numeric ID from Find Customer by Email or List Customers.',
       required: true,
+      placeholder: '123456',
     }),
-    name: Property.ShortText({ displayName: 'Name', description: 'The customer\'s full name.', required: false }),
-    email: Property.ShortText({ displayName: 'Email', description: 'The customer\'s email address.', required: false }),
-    city: Property.ShortText({ displayName: 'City', required: false }),
-    region: Property.ShortText({ displayName: 'Region', description: 'State, county or region.', required: false }),
-    country: Property.ShortText({ displayName: 'Country', description: 'ISO 3166-1 alpha-2 country code, for example US or DE.', required: false }),
+    changesInfo: Property.MarkDown({
+      value: 'Fields you leave empty keep their current value.',
+      variant: MarkdownVariant.INFO,
+    }),
+    name: Property.ShortText({ displayName: 'Name', required: false, placeholder: 'Jane Doe', width: 'half' }),
+    email: Property.ShortText({ displayName: 'Email', required: false, placeholder: 'jane@example.com', width: 'half' }),
+    city: Property.ShortText({ displayName: 'City', required: false, placeholder: 'Austin', width: 'half' }),
+    region: Property.ShortText({ displayName: 'Region', required: false, placeholder: 'Texas', width: 'half' }),
+    country: Property.ShortText({ displayName: 'Country', description: 'Two-letter country code.', required: false, placeholder: 'US' }),
     archive: Property.Checkbox({
       displayName: 'Archive Customer',
-      description: 'Archive the customer (it can be restored in the dashboard).',
+      description: 'An archived customer no longer receives marketing emails.',
       required: false,
       defaultValue: false,
     }),
   },
+  propertyGroups: [
+    { key: 'customer', display: 'section', label: 'Customer', icon: 'user', props: ['customerId'] },
+    { key: 'changes', display: 'section', label: 'Changes', icon: 'sliders', props: ['changesInfo', 'name', 'email', 'city', 'region', 'country', 'archive'] },
+  ],
   async run(context) {
     const { auth, propsValue } = context;
     const id = numericId({ value: propsValue.customerId, label: 'Customer ID' });

@@ -11,6 +11,7 @@ export const generateWebhookSecret = () => randomBytes(20).toString('hex');
 export const createStoreDropdownProperty = () =>
   Property.Dropdown({
     displayName: 'Store',
+    description: 'The store whose events start this flow.',
     required: true,
     refreshers: ['auth'],
     auth: lemonSqueezyAuth,

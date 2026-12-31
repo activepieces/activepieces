@@ -7,14 +7,14 @@ export const getOrder = createAction({
   name: 'get_order',
   classification: 'READ',
   displayName: 'Get Order',
-  description: 'Retrieve the details of a specific order by its ID.',
+  description: 'Retrieve an order and its details.',
   audience: 'human',
   auth: lemonSqueezyAuth,
   outputSchema: rawSchemas.order,
   props: {
     orderId: Property.Dropdown({
       displayName: 'Order',
-      description: 'The order to retrieve (the list shows up to 1,000 orders).',
+      description: 'Pick an order. The list shows up to 1,000 orders.',
       required: true,
       auth: lemonSqueezyAuth,
       refreshers: ['auth'],
