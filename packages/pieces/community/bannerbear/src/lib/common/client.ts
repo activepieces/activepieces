@@ -4,7 +4,7 @@ import {
   HttpMethod,
   QueryParams,
 } from '@activepieces/pieces-common';
-import { tryCatch } from '@activepieces/core-utils';
+import { tryCatch } from '@activepieces/pieces-framework';
 
 export const bannerbearClient = {
   getVersion(apiKey: string): BannerbearApiVersion {
