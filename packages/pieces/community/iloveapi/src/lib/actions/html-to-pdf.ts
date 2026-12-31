@@ -20,7 +20,8 @@ export const htmlToPdfAction = createAction({
   props: {
     url: Property.ShortText({
       displayName: 'Page URL',
-      description: 'Public URL of the web page to render as PDF.',
+      description: 'Must be public. Pages behind a login do not work.',
+      placeholder: 'https://example.com/page',
       required: true,
     }),
     ...sharedProps,

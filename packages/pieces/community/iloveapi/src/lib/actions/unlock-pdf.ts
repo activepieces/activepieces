@@ -24,7 +24,7 @@ export const unlockPdfAction = createAction({
     }),
     password: Property.ShortText({
       displayName: 'Current Password',
-      description: 'The current password protecting the PDF.',
+      description: 'The password that opens the PDF now.',
       required: true,
     }),
     ...sharedProps,

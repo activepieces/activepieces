@@ -1,6 +1,4 @@
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { PieceCategory, createPiece } from '@activepieces/pieces-framework';
-import { iLoveApi } from './lib/common/client';
 import { iloveapiAuth } from './lib/common/auth';
 import { compressPdfAction } from './lib/actions/compress-pdf';
 import { mergePdfAction } from './lib/actions/merge-pdf';
@@ -37,6 +35,7 @@ import { createSignatureRequestAiAction } from './lib/actions/create-signature-r
 import { listSignatureRequestsAction } from './lib/actions/list-signature-requests';
 import { getSignerInfoAction } from './lib/actions/get-signer-info';
 import { watermarkImageAction } from './lib/actions/watermark-image';
+import { customApiCallAction } from './lib/actions/custom-api-call';
 import { taskCompletedTrigger } from './lib/triggers/task-completed';
 import { taskFailedTrigger } from './lib/triggers/task-failed';
 import {
@@ -51,16 +50,14 @@ import {
   signerViewedTrigger,
 } from './lib/triggers/signature-events';
 
-const CUSTOM_API_BASE = 'https://api.ilovepdf.com/v1';
-
 export const iloveapi = createPiece({
   displayName: 'iLoveAPI',
   description:
     'Compress, merge, split, convert, OCR, watermark, protect and sign PDFs and images using iLovePDF / iLoveIMG / iLoveSign.',
   auth: iloveapiAuth,
-  minimumSupportedRelease: '0.86.4',
+  minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/iloveapi.png',
-  authors: ['sanket-a11y', 'OdaiAhmed99'],
+  authors: ['sanket-a11y', 'OdaiAhmed99', 'Talaljaber'],
   categories: [PieceCategory.CONTENT_AND_FILES],
   actions: [
     compressPdfAction,
@@ -98,15 +95,7 @@ export const iloveapi = createPiece({
     increaseExpirationDaysAction,
     downloadSignedFilesAction,
     downloadAuditTrailAction,
-    createCustomApiCallAction({
-      auth: iloveapiAuth,
-      baseUrl: () => CUSTOM_API_BASE,
-      authMapping: async (auth, propsValue) => {
-        assertCustomApiUrl(propsValue['url']);
-        const token = await iLoveApi.authenticate({ publicKey: auth.secret_text });
-        return { Authorization: `Bearer ${token}` };
-      },
-    }),
+    customApiCallAction,
   ],
   triggers: [
     taskCompletedTrigger,
@@ -122,33 +111,3 @@ export const iloveapi = createPiece({
     signerDeclinedTrigger,
   ],
 });
-
-function assertCustomApiUrl(urlProp: unknown): void {
-  const raw = urlProp !== null && typeof urlProp === 'object' ? Reflect.get(urlProp, 'url') : undefined;
-  const value = typeof raw === 'string' ? raw.trim() : '';
-  if (value === '') {
-    throw new Error('URL is required.');
-  }
-  const isAbsolute = /^[a-z][a-z0-9+.-]*:/i.test(value) || value.startsWith('//');
-  const target = isAbsolute ? value : `${CUSTOM_API_BASE}/${value.replace(/^\/+/, '')}`;
-  let parsed: URL;
-  try {
-    parsed = new URL(target);
-  } catch {
-    throw new Error('URL is not valid.');
-  }
-  const base = new URL(CUSTOM_API_BASE);
-  const segments = parsed.pathname.split('/');
-  if (
-    parsed.origin !== base.origin ||
-    parsed.username !== '' ||
-    parsed.password !== '' ||
-    !parsed.pathname.startsWith(`${base.pathname}/`) ||
-    segments.includes('..') ||
-    segments.includes('.') ||
-    /%2e|%2f|%5c|\\/i.test(value)
-  ) {
-    throw new Error(`Custom API Call only sends your iLoveAPI credentials to ${CUSTOM_API_BASE}/...`);
-  }
-}
-

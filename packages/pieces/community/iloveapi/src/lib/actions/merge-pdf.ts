@@ -21,8 +21,7 @@ export const mergePdfAction = createAction({
   props: {
     files: Property.Array({
       displayName: 'PDF Files',
-      description:
-        'List of PDF files to merge. The output preserves the listed order.',
+      description: 'Merged in this order. At least two.',
       required: true,
       properties: {
         file: Property.File({

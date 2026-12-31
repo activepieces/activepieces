@@ -4,7 +4,7 @@ import { iLoveApi } from '../src/lib/common/client';
 import { iloveHost } from '../src/lib/common/host';
 import { iloveapiAuth } from '../src/lib/common/auth';
 import { iloveapi } from '../src/index';
-import { defaultRoutes, loose, mockHttp, record } from './helpers';
+import { Route, defaultRoutes, fakeContext, loose, mockHttp, record } from './helpers';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -104,27 +104,76 @@ describe('auth validate', () => {
 
 describe('custom api call', () => {
   const action = iloveapi.actions()['custom_api_call'];
-  async function headersFor(url: string): Promise<unknown> {
-    mockHttp([...defaultRoutes(), { method: 'GET', match: () => true, body: {} }]);
-    const props = record(action.props);
-    expect(props).toBeDefined();
-    return action.run(loose({
-      auth: { type: 'SECRET_TEXT', secret_text: 'k' },
-      propsValue: { url: { url }, method: 'GET', headers: {}, queryParams: {}, failsafe: false },
-    }));
+  function callWith({ propsValue, routes }: { propsValue: Record<string, unknown>; routes?: Route[] }) {
+    const calls = mockHttp([...defaultRoutes(), ...(routes ?? [{ method: 'GET', match: () => true, body: { ok: true } }])]);
+    const { context } = fakeContext({ method: 'GET', ...propsValue });
+    return { calls, result: Promise.resolve(action.run(loose(context))) };
   }
-  it.each([
-    'https://api.ilovepdf.com.evil.io/v1/x',
-    'https://evil.io/v1/x',
-    '//evil.io/v1',
-    'https://api.ilovepdf.com/v2/x',
-    'https://user@api.ilovepdf.com/v1/x',
-    '../../x',
-    '%2e%2e/x',
-  ])('refuses %s', async (url) => {
-    await expect(headersFor(url)).rejects.toThrow(/only sends your iLoveAPI credentials|not valid/);
+
+  it('keeps its name and shows the whole output', () => {
+    expect(action.name).toBe('custom_api_call');
+    expect(action.outputSchema).toBeUndefined();
   });
-  it('allows a relative path on the base', async () => {
-    await expect(headersFor('signature/list')).resolves.toBeDefined();
+
+  it.each([
+    ['signature/list', 'https://api.ilovepdf.com/v1/signature/list'],
+    ['/signature/list', 'https://api.ilovepdf.com/v1/signature/list'],
+    ['https://api.ilovepdf.com/v1/signature/list', 'https://api.ilovepdf.com/v1/signature/list'],
+    ['https://api11.ilovepdf.com/v1/process', 'https://api11.ilovepdf.com/v1/process'],
+    ['https://api.iloveimg.com/v1/start/cropimage', 'https://api.iloveimg.com/v1/start/cropimage'],
+  ])('sends the token for %s', async (url, expected) => {
+    const { calls, result } = callWith({ propsValue: { url: { url } } });
+    await expect(result).resolves.toBeDefined();
+    expect(calls.at(-1)).toMatchObject({ url: expected, headers: { Authorization: 'Bearer jwt-1' } });
+  });
+
+  it.each([
+    'https://files.example.com/a.pdf',
+    'http://files.example.com/a.pdf',
+    'https://api.ilovepdf.com.evil.io/v1/x',
+    'https://notilovepdf.com/x',
+  ])('calls %s without asking for or sending a token', async (url) => {
+    const { calls, result } = callWith({ propsValue: { url: { url } } });
+    await expect(result).resolves.toMatchObject({ status: 200, body: { ok: true } });
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe(url);
+    expect(calls[0].headers).toEqual({});
+  });
+
+  const refused = [
+    'http://api.ilovepdf.com/v1/x',
+    'https://api.ilovepdf.com:8443/v1/x',
+    'https://user:pass@api.ilovepdf.com/v1/x',
+    'https://api.ilovepdf.com./v1/x',
+    '//evil.io/v1',
+    'ftp://files.example.com/x',
+    '',
+  ];
+  it.each(refused)('refuses "%s"', async (url) => {
+    const { calls, result } = callWith({ propsValue: { url: { url } } });
+    await expect(result).rejects.toThrow(/full URL under/);
+    expect(calls).toHaveLength(0);
+  });
+  it.each(refused)('returns the refusal of "%s" as output when asked to', async (url) => {
+    const { calls, result } = callWith({ propsValue: { url: { url }, failsafe: true } });
+    await expect(result).resolves.toMatchObject({ response: { status: 0, body: expect.stringMatching(/full URL under/) } });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('returns the vendor error with the request body when asked to', async () => {
+    const { result } = callWith({
+      propsValue: { url: { url: 'signature' }, method: 'POST', body_type: 'json', body: { data: { a: 1 } }, failsafe: true },
+      routes: [{ method: 'POST', match: () => true, status: 422, body: { error: 'x' } }],
+    });
+    await expect(result).resolves.toMatchObject({ response: { status: 422, body: { error: 'x' } } });
+  });
+
+  it('passes lists, numbers and text bodies on unchanged', async () => {
+    const { calls, result } = callWith({
+      propsValue: { url: { url: 'signature' }, method: 'POST', queryParams: { ids: [1, 2], page: 2 }, body_type: 'raw', body: { data: 'plain text' } },
+      routes: [{ method: 'POST', match: () => true, body: {} }],
+    });
+    await result;
+    expect(calls.at(-1)).toMatchObject({ query: { ids: [1, 2], page: 2 }, body: 'plain text' });
   });
 });

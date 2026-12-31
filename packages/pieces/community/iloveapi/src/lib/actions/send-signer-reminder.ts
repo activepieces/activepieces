@@ -1,4 +1,4 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import { iloveapiAuth } from '../common/auth';
 import { iLoveApi } from '../common/client';
 import { iloveSchemas } from '../common/schemas';
@@ -18,9 +18,13 @@ export const sendSignerReminderAction = createAction({
     idempotent: false,
   },
   props: {
+    info: Property.MarkDown({
+      value: 'iLoveSign allows 2 reminders per day for each request.',
+      variant: MarkdownVariant.INFO,
+    }),
     token_requester: Property.ShortText({
       displayName: 'Requester Token',
-      description: 'The "token_requester" of the signature request.',
+      description: 'From Create Signature Request or List Signature Requests.',
       required: true,
     }),
   },

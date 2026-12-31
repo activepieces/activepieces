@@ -25,8 +25,7 @@ export const extractTextPdfAction = createAction({
     }),
     detailed: Property.Checkbox({
       displayName: 'Detailed Output',
-      description:
-        'Include positional and font metadata for each text block. Useful for downstream layout-aware parsing.',
+      description: 'Adds the position and font of each text block.',
       required: false,
       defaultValue: false,
     }),

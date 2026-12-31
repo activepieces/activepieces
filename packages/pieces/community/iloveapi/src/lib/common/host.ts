@@ -1,4 +1,5 @@
 const ALLOWED_HOST = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.(ilovepdf|iloveimg|iloveapi)\.com$/;
+const ILOVE_DOMAIN = /(^|\.)(ilovepdf|iloveimg|iloveapi)\.com\.?$/;
 
 function assertServerHost(server: unknown): string {
   const host = typeof server === 'string' ? server.trim().toLowerCase() : '';
@@ -26,4 +27,8 @@ function isAllowedUrl(url: string): boolean {
   );
 }
 
-export const iloveHost = { assertServerHost, isAllowedUrl };
+function isIloveHostname(hostname: string): boolean {
+  return ILOVE_DOMAIN.test(hostname);
+}
+
+export const iloveHost = { assertServerHost, isAllowedUrl, isIloveHostname };

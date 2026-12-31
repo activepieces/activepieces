@@ -1,4 +1,4 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import { iloveapiAuth } from '../common/auth';
 import { fileToUploadInput, regionOf, sharedProps, webhookOf } from '../common/props';
 import { runAndStoreResult } from '../common/runner';
@@ -17,6 +17,29 @@ export const resizeImageAction = createAction({
       'Resize an image with iLoveIMG, either to a width/height in pixels (optionally keeping the aspect ratio) or by a percentage of the original size. Pixel mode needs at least a width or a height; percentage mode needs the percentage. Each run creates a new file and spends credits.',
     idempotent: false,
   },
+  propertyGroups: [
+    {
+      key: 'source',
+      display: 'section',
+      label: 'Source',
+      icon: 'file',
+      props: ['file'],
+    },
+    {
+      key: 'size',
+      display: 'section',
+      label: 'New size',
+      icon: 'sliders',
+      props: ['resize_mode', 'info', 'pixels_width', 'pixels_height', 'maintain_ratio', 'percentage', 'no_enlarge_if_smaller'],
+    },
+    {
+      key: 'result',
+      display: 'section',
+      label: 'Result',
+      icon: 'file',
+      props: ['output_filename'],
+    },
+  ],
   props: {
     file: Property.File({
       displayName: 'Image',
@@ -26,33 +49,40 @@ export const resizeImageAction = createAction({
       displayName: 'Resize Mode',
       required: true,
       defaultValue: 'pixels',
+      display: 'cards',
       options: {
         disabled: false,
         options: [
-          { label: 'By pixels', value: 'pixels' },
-          { label: 'By percentage', value: 'percentage' },
+          { label: 'Pixels', value: 'pixels', description: 'An exact size' },
+          { label: 'Percentage', value: 'percentage', description: 'Of current size' },
         ],
       },
     }),
+    info: Property.MarkDown({
+      value: 'Pixels: fill in a width, a height or both. Percentage: fill in only the percentage.',
+      variant: MarkdownVariant.INFO,
+    }),
     pixels_width: Property.Number({
-      displayName: 'Width (px)',
-      description: 'Used with "By pixels".',
+      displayName: 'Width',
+      description: 'In pixels.',
       required: false,
+      width: 'half',
     }),
     pixels_height: Property.Number({
-      displayName: 'Height (px)',
-      description: 'Used with "By pixels".',
+      displayName: 'Height',
+      description: 'In pixels.',
       required: false,
+      width: 'half',
     }),
     maintain_ratio: Property.Checkbox({
       displayName: 'Keep Aspect Ratio',
-      description: 'Used with "By pixels".',
+      description: 'For Pixels only.',
       required: false,
       defaultValue: true,
     }),
     percentage: Property.Number({
       displayName: 'Percentage',
-      description: 'Used with "By percentage". 1 to 1000.',
+      description: '1 to 1000. Use 50 for half the size.',
       required: false,
     }),
     no_enlarge_if_smaller: Property.Checkbox({
@@ -85,8 +115,8 @@ export const resizeImageAction = createAction({
       }
       options['percentage'] = percentage;
     } else if (resize_mode === 'pixels') {
-      const width = positiveInt({ value: pixels_width, label: 'Width (px)' });
-      const height = positiveInt({ value: pixels_height, label: 'Height (px)' });
+      const width = positiveInt({ value: pixels_width, label: 'Width' });
+      const height = positiveInt({ value: pixels_height, label: 'Height' });
       if (width === undefined && height === undefined) {
         throw new Error('Give a width, a height or both in pixel mode.');
       }

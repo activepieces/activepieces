@@ -34,7 +34,7 @@ export function buildSignatureTrigger(spec: SignatureTriggerSpec) {
     async run(context) {
       const envelope = matchesEvent({
         body: context.payload.body,
-        expectedEvent: spec.event,
+        expectedEvents: [spec.event, ...(spec.otherEvents ?? [])],
       });
       if (!envelope) return [];
       return acceptDelivery({
@@ -53,5 +53,6 @@ export type SignatureTriggerSpec = {
   description: string;
   aiMetadata: { description: string };
   event: string;
+  otherEvents?: string[];
   sampleData: unknown;
 };

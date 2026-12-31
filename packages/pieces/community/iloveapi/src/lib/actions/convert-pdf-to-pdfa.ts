@@ -33,7 +33,7 @@ export const convertPdfaAction = createAction({
     }),
     allow_downgrade: Property.Checkbox({
       displayName: 'Allow Downgrade',
-      description: 'Allow a lower conformance level when the file cannot reach the chosen one.',
+      description: 'Uses a lower level if the file cannot reach the chosen one.',
       required: false,
       defaultValue: true,
     }),
