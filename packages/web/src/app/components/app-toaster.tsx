@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { useSonner } from 'sonner';
 
 import { Toaster } from '@/components/ui/sonner';
@@ -8,7 +8,7 @@ import {
 } from '@/features/workspace/lib/chat-layout';
 import { useChatPanel } from '@/features/workspace/lib/chat-panel-open';
 
-import { useChatWidth } from './chat-panel/chat-window';
+import { useShownChatWidth } from './chat-panel/chat-window';
 
 export function AppToaster() {
   const panelMounted = useChatPanel((s) => s.panelMounted);
@@ -19,7 +19,8 @@ export function AppToaster() {
   if (!showing && placedFor !== target) {
     setPlacedFor(target);
   }
-  const placement = chatLayoutUtils.toastPlacementFor(placedFor);
+  const cardLeft = useCardLeft(placedFor === 'right');
+  const placement = chatLayoutUtils.toastPlacementFor(placedFor, cardLeft);
   return (
     <>
       {panelMounted && <ChatWidthProbe onChange={setChatWidth} />}
@@ -32,12 +33,37 @@ export function AppToaster() {
   );
 }
 
+function useCardLeft(enabled: boolean): number | null {
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      if (!enabled) return () => undefined;
+      const observer = new ResizeObserver(onChange);
+      const card = document.querySelector(chatLayoutUtils.PAGE_CARD_SELECTOR);
+      if (card) observer.observe(card);
+      window.addEventListener('resize', onChange);
+      return () => {
+        observer.disconnect();
+        window.removeEventListener('resize', onChange);
+      };
+    },
+    [enabled],
+  );
+  return useSyncExternalStore(subscribe, () =>
+    enabled ? cardLeftEdge() : null,
+  );
+}
+
+function cardLeftEdge(): number | null {
+  const card = document.querySelector(chatLayoutUtils.PAGE_CARD_SELECTOR);
+  return card ? Math.round(card.getBoundingClientRect().left) : null;
+}
+
 function ChatWidthProbe({
   onChange,
 }: {
   onChange: (chatWidth: ChatWidth) => void;
 }) {
-  const chatWidth = useChatWidth();
+  const chatWidth = useShownChatWidth();
   useEffect(() => {
     onChange(chatWidth);
   }, [chatWidth, onChange]);

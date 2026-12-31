@@ -76,15 +76,6 @@ export const sleep = (ms: number) => {
   return new Promise((resolve) => setTimeout(resolve, ms));
 };
 
-export const streamToBuffer = (stream: any) => {
-  const chunks: any[] = [];
-  return new Promise((resolve, reject) => {
-    stream.on('data', (chunk: any) => chunks.push(Buffer.from(chunk)));
-    stream.on('error', (err: any) => reject(err));
-    stream.on('end', () => resolve(Buffer.concat(chunks)));
-  });
-};
-
 export const calculateTokensFromString = (string: string, model: string) => {
   try {
     const encoder = encoding_for_model(model as any);
@@ -235,10 +226,11 @@ export function isReplacementModel(model: string): boolean {
 }
 
 export function functionToolParams(model: string): FunctionToolParams {
-  if (resolveModelId(model).startsWith('gpt-6')) {
-    return { reasoning_effort: 'none' };
-  }
-  return {};
+  const resolved = resolveModelId(model);
+  const acceptsNoReasoning = NO_REASONING_MODELS.some(
+    (id) => resolved === id || resolved.startsWith(`${id}-`)
+  );
+  return acceptsNoReasoning ? { reasoning_effort: 'none' } : {};
 }
 
 export function samplingParams({
@@ -281,9 +273,70 @@ const RETIRED_MODEL_REPLACEMENTS: Record<string, string> = {
   'gpt-5.1': 'gpt-6-sol',
   'gpt-5.1-2025-11-13': 'gpt-6-sol',
   'gpt-5.3-codex': 'gpt-6-sol',
+  'gpt-3.5-turbo': 'gpt-6.1-terra',
+  'gpt-3.5-turbo-0125': 'gpt-6.1-terra',
+  'gpt-3.5-turbo-1106': 'gpt-6.1-terra',
+  'gpt-3.5-turbo-0613': 'gpt-6.1-terra',
+  'gpt-3.5-turbo-0301': 'gpt-6.1-terra',
+  'gpt-3.5-turbo-16k': 'gpt-6.1-terra',
+  'gpt-3.5-turbo-16k-0613': 'gpt-6.1-terra',
+  'gpt-3.5-turbo-instruct': 'gpt-6.1-terra',
+  'o1-mini': 'gpt-6.1-terra',
+  'o4-mini': 'gpt-6.1-terra',
+  'o4-mini-2025-04-16': 'gpt-6.1-terra',
+  'gpt-4': 'gpt-6-sol',
+  'gpt-4-0613': 'gpt-6-sol',
+  'gpt-4-0314': 'gpt-6-sol',
+  'gpt-4-32k': 'gpt-6-sol',
+  'gpt-4-32k-0613': 'gpt-6-sol',
+  'gpt-4-32k-0314': 'gpt-6-sol',
+  'gpt-4-turbo': 'gpt-6-sol',
+  'gpt-4-turbo-2024-04-09': 'gpt-6-sol',
+  'gpt-4-turbo-preview': 'gpt-6-sol',
+  'gpt-4-0125-preview': 'gpt-6-sol',
+  'gpt-4-1106-preview': 'gpt-6-sol',
+  'gpt-4-vision-preview': 'gpt-6-sol',
+  'gpt-4o-2024-05-13': 'gpt-6-sol',
+  'o1': 'gpt-6-sol',
+  'o1-2024-12-17': 'gpt-6-sol',
+  'o1-preview': 'gpt-6-sol',
+  'o1-pro': 'gpt-6-sol',
+  'o1-pro-2025-03-19': 'gpt-6-sol',
+  'o3': 'gpt-6-sol',
+  'o3-2025-04-16': 'gpt-6-sol',
+  'o3-mini': 'gpt-6-sol',
+  'o3-mini-2025-01-31': 'gpt-6-sol',
+  'o3-pro': 'gpt-6-sol',
+  'o3-pro-2025-06-10': 'gpt-6-sol',
+  'gpt-4.1-nano': 'gpt-6-luna',
+  'gpt-4.1-nano-2025-04-14': 'gpt-6-luna',
+  'gpt-4o': 'gpt-6-luna',
+  'gpt-4o-2024-08-06': 'gpt-6-luna',
+  'gpt-4o-2024-11-20': 'gpt-6-luna',
+  'gpt-4o-mini': 'gpt-6-luna',
+  'gpt-4o-mini-2024-07-18': 'gpt-6-luna',
+  'gpt-4.1': 'gpt-6-luna',
+  'gpt-4.1-2025-04-14': 'gpt-6-luna',
+  'gpt-4.1-mini': 'gpt-6-luna',
+  'gpt-4.1-mini-2025-04-14': 'gpt-6-luna',
+  'tts-1': 'gpt-audio-1.5',
+  'tts-1-hd': 'gpt-audio-1.5',
+  'tts-1-1106': 'gpt-audio-1.5',
+  'tts-1-hd-1106': 'gpt-audio-1.5',
+  'gpt-4o-mini-tts': 'gpt-audio-1.5',
+  'gpt-4o-mini-tts-2025-03-20': 'gpt-audio-1.5',
+  'gpt-4o-mini-tts-2025-12-15': 'gpt-audio-1.5',
+  'gpt-audio': 'gpt-audio-1.5',
+  'gpt-audio-2025-08-28': 'gpt-audio-1.5',
+  'gpt-audio-mini': 'gpt-audio-1.5',
+  'gpt-audio-mini-2025-12-15': 'gpt-audio-1.5',
+  'chatgpt-4o-latest': 'gpt-6-luna',
+  'gpt-5.2-chat-latest': 'gpt-6-luna',
 };
 
 const NO_FUNCTION_TOOL_MODELS = ['gpt-6.1-sol'];
+
+const NO_REASONING_MODELS = ['gpt-6-luna', 'gpt-6-sol', 'gpt-6.1-terra'];
 
 export type SamplingParams = {
   temperature?: number;

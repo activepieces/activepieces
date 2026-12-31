@@ -8,24 +8,30 @@ export const searchUser = createAction({
   name: 'searchUser',
   classification: 'SEARCH',
   displayName: 'Search User',
-  description: 'Locate users by email.',
+  description: 'Finds users by email',
   audience: 'human',
   outputSchema: biginOutputSchemas.legacyUserSearch,
+  propertyGroups: [
+    { key: 'user', display: 'section', label: 'User', icon: 'user', props: ['email', 'type'] },
+    { key: 'results', display: 'section', label: 'Pages to Check', icon: 'sliders', props: ['page', 'per_page'] },
+  ],
   aiMetadata: { description: 'Finds Bigin CRM org users whose email contains the given term (case-insensitive substring match), filtering client-side over the user list; an optional user-type filter (e.g. active, admin, current user) and pagination narrow the fetched set. Use to resolve a user id for assigning records as owner. Idempotent: read-only, repeating the search returns the same matches.', idempotent: true },
   props: {
     email: Property.ShortText({
       displayName: 'Email',
-      description: 'User email address (full or partial, case-insensitive match)',
+      description: 'Full or partial email address',
+      placeholder: 'jane@example.com',
       required: true,
     }),
     type: Property.StaticDropdown({
-      displayName: 'User Type (optional)',
+      displayName: 'User Type',
+      description: 'Which users to look through',
       required: false,
       options: {
         options: [
           { label: 'All Users', value: 'AllUsers' },
           { label: 'Active Users', value: 'ActiveUsers' },
-          { label: 'Deactive Users', value: 'DeactiveUsers' },
+          { label: 'Deactivated Users', value: 'DeactiveUsers' },
           { label: 'Confirmed Users', value: 'ConfirmedUsers' },
           { label: 'Not Confirmed Users', value: 'NotConfirmedUsers' },
           { label: 'Deleted Users', value: 'DeletedUsers' },
@@ -38,13 +44,13 @@ export const searchUser = createAction({
     }),
     page: Property.Number({
       displayName: 'Page',
+      description: 'Only this page is searched. Starts at 1',
       required: false,
-      description: 'Page index (default 1)',
     }),
     per_page: Property.Number({
       displayName: 'Per Page',
+      description: 'Users to check, up to 200',
       required: false,
-      description: 'Records per page (max 200, default 200)',
     }),
   },
   async run({ auth, propsValue }) {

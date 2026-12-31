@@ -12,7 +12,7 @@ export const addContactToMailingListAction = createAction({
   outputSchema: zohoCampaignsAddContactsToMailingListOutputSchema,
   classification: 'WRITE',
   displayName: 'Add Contact to Mailing List',
-  description: 'Add contacts to your mailing lists.',
+  description: 'Add up to 10 email addresses to a mailing list.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -22,9 +22,8 @@ export const addContactToMailingListAction = createAction({
   props: {
     listkey: zohoCampaignsProps.listKey({ required: true }),
     emails: Property.Array({
-      displayName: 'Emails',
-      description:
-        'Contacts email addresses to be added to the mailing list (maximum 10 emails)',
+      displayName: 'Email Addresses',
+      description: 'Up to 10 addresses per run.',
       required: true,
     }),
   },

@@ -3,7 +3,7 @@ import { endClient, getClient, getProtocolBackwardCompatibility } from '../commo
 import { Property, createAction } from '@activepieces/pieces-framework';
 import Client from 'ssh2-sftp-client';
 import { Client as FTPClient, FileType, FTPError } from 'basic-ftp';
-import { getSftpError } from './common';
+import { getFtpError } from './common';
 import { listFolderContentsActionOutputSchema } from '../output-schemas';
 
 async function listSFTP(client: Client, directoryPath: string) {
@@ -71,11 +71,11 @@ export const listFolderContentsAction = createAction({
     } 
     catch (err) {
       if (err instanceof FTPError) {
-        console.error(getSftpError(err.code));
+        console.error(getFtpError(err));
         return {
           status: 'error',
           content: null,
-          error: getSftpError(err.code),
+          error: getFtpError(err),
         };
       } else {
         return {

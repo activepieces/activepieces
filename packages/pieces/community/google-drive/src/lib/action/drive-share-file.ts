@@ -1,6 +1,7 @@
 import { Property, createAction } from '@activepieces/pieces-framework';
 import { googleDriveAuth, createGoogleClient } from '../auth';
 import { drive as googleDrive } from '@googleapis/drive';
+import { drivePermissions } from '../common/permissions';
 import { driveShareFileOutputSchema } from '../output-schemas';
 
 export const driveShareFile = createAction({
@@ -12,7 +13,7 @@ export const driveShareFile = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Grants a role to a user (by email) on a file or folder, optionally emailing them. Use to share with a specific person; to share with anyone-with-the-link use drive_set_public_access, and to change an existing collaborator\'s role use drive_update_permission. Each call creates a new permission grant.',
+      'Grants a role to a user (by email) on a file or folder, optionally emailing them. If the item is shared but the email cannot be sent, the step succeeds with a note. Use to share with a specific person; to share with anyone-with-the-link use drive_set_public_access, and to change an existing collaborator\'s role use drive_update_permission. Each call creates a new permission grant.',
     idempotent: false,
   },
   outputSchema: driveShareFileOutputSchema,
@@ -56,15 +57,12 @@ export const driveShareFile = createAction({
 
     const drive = googleDrive({ version: 'v3', auth: authClient });
 
-    const permission = { type: 'user', role: role, emailAddress: user_email };
-
-    const result = await drive.permissions.create({
-      requestBody: permission,
+    return drivePermissions.shareWithUser({
+      drive,
       fileId: file_id,
+      email: user_email,
+      role,
       sendNotificationEmail: send_invitation_email,
-      supportsAllDrives: true,
     });
-
-    return result.data;
   },
 });

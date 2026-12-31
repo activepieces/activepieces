@@ -7,7 +7,7 @@ import { repoFactory } from '../../core/db/repo-factory'
 import { projectStateService } from '../../ee/projects/project-release/project-state/project-state.service'
 import { fileService } from '../../file/file.service'
 import { enforceByteLimit, filesService } from '../../file/files-service'
-import { getFolderIdFromRequest } from '../../flows/flow/flow.service'
+import { flowService, getFolderIdFromRequest } from '../../flows/flow/flow.service'
 import { flowFolderService } from '../../flows/folder/folder.service'
 import { buildPaginator } from '../../helper/pagination/build-paginator'
 import { paginationHelper } from '../../helper/pagination/pagination-utils'
@@ -49,7 +49,7 @@ export const tableService = {
         await tableSideEffects.onTableChanged({ projectId, tableId: table.id, op: ResourceChangeOp.CREATE })
         return table
     },
-    async list({ projectId, cursor, limit, name, externalIds, folderId, folderIds, includeRowCount, sortBy, order }: ListParams): Promise<SeekPage<Table & { rowCount?: number }>> {
+    async list({ projectId, projectIds, cursor, limit, name, externalIds, folderId, folderIds, includeRowCount, includeFieldSummary, sortBy, order }: ListParams): Promise<SeekPage<Table & TableListExtras>> {
         assertSortIsNotCombinedWithCursor({ sortBy, cursor })
         const decodedCursor = paginationHelper.decodeCursor(cursor ?? null)
 
@@ -62,7 +62,7 @@ export const tableService = {
                 beforeCursor: decodedCursor.previousCursor,
             },
         })
-        const queryWhere: Record<string, unknown> = { projectId }
+        const queryWhere: Record<string, unknown> = { projectId: isNil(projectIds) ? projectId : In(projectIds) }
         if (!isNil(name)) {
             queryWhere.name = ILike(`%${name}%`)
         }
@@ -89,13 +89,30 @@ export const tableService = {
             }, 'rowCount')
         }
 
+        if (includeFieldSummary) {
+            queryBuilder.addSelect((subQuery) => {
+                return subQuery
+                    .select('COUNT(*)::int', 'fieldCount')
+                    .from('field', 'field')
+                    .where('field."projectId" = "table"."projectId"')
+                    .andWhere('field."tableId" = table.id')
+            }, 'fieldCount')
+            queryBuilder.addSelect((subQuery) => {
+                return subQuery
+                    .select(`COALESCE((array_agg(field.name ORDER BY field.position ASC, field.created ASC))[1:${FIELD_NAMES_IN_SUMMARY}], '{}')`, 'fieldNames')
+                    .from('field', 'field')
+                    .where('field."projectId" = "table"."projectId"')
+                    .andWhere('field."tableId" = table.id')
+            }, 'fieldNames')
+        }
+
         if (!isNil(sortBy)) {
             const nameSortAlias = `${CURSOR_SELECT_PREFIX}name`
             queryBuilder.addSelect('LOWER(COALESCE("table"."name", \'\'))', nameSortAlias)
             queryBuilder.addOrderBy(nameSortAlias, order ?? 'ASC')
         }
 
-        const paginationResult = await paginator.paginate<Table & { rowCount?: number }>(queryBuilder)
+        const paginationResult = await paginator.paginate<Table & TableListExtras>(queryBuilder)
 
         return paginationHelper.createPage(paginationResult.data, isNil(sortBy) ? paginationResult.cursor : null)
     },
@@ -307,7 +324,9 @@ export const tableService = {
         projectId,
         id,
         request,
+        log,
     }: CreateWebhookParams): Promise<TableWebhook> {
+        await flowService(log).getOneOrThrow({ id: request.flowId, projectId })
         return tableWebhookRepo().save({
             id: apId(),
             projectId,
@@ -335,7 +354,7 @@ export const tableService = {
         events,
     }: GetWebhooksParams): Promise<TableWebhook[]> {
         return tableWebhookRepo().find({
-            where: { projectId, tableId: id, events: ArrayContains(events) },
+            where: { projectId, tableId: id, events: ArrayContains(events), flow: { projectId } },
         })
     },
 
@@ -371,6 +390,7 @@ export const tableService = {
 }
 
 const EXPORT_BATCH_SIZE = 2000
+const FIELD_NAMES_IN_SUMMARY = 3
 
 const CELL_EDGE_CHARS = /^[\s\u0000-\u001F\u007F-\u009F]+|[\s\u0000-\u001F\u007F-\u009F]+$/g
 
@@ -439,8 +459,12 @@ type CreateParams = {
     request: CreateTableRequest
 }
 
-type ListParams = {
-    projectId: string
+type ListParams = ListParamsBase & (
+    | { projectId: string, projectIds?: never }
+    | { projectIds: string[], projectId?: never }
+)
+
+type ListParamsBase = {
     cursor: string | undefined
     limit: number
     name: string | undefined
@@ -448,8 +472,15 @@ type ListParams = {
     folderId: string | undefined
     folderIds?: string[] | undefined
     includeRowCount?: boolean
+    includeFieldSummary?: boolean
     sortBy?: 'NAME'
     order?: 'ASC' | 'DESC'
+}
+
+type TableListExtras = {
+    rowCount?: number
+    fieldCount?: number
+    fieldNames?: string[]
 }
 
 type GetByIdParams = {
@@ -508,6 +539,7 @@ type CreateWebhookParams = {
     projectId: string
     id: string
     request: CreateTableWebhookRequest
+    log: FastifyBaseLogger
 }
 
 type DeleteWebhookParams = {

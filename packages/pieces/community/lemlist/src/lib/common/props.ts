@@ -49,21 +49,23 @@ export function campaignItems(body: unknown): Record<string, unknown>[] {
 export const campaignsDropdown = ({
   refreshers,
   required = true,
+  description,
 }: {
   refreshers: string[];
   required?: boolean;
+  description?: string;
 }) =>
   Property.Dropdown({
     auth: lemlistAuth,
     displayName: 'Campaign',
-    description: required ? 'Select a campaign' : 'Select a campaign (optional)',
+    description: description ?? (required ? undefined : 'Leave empty for all campaigns.'),
     required,
     refreshers,
     async options({ auth }) {
       if (!auth) {
         return {
           disabled: true,
-          placeholder: 'Connect your Lemlist account first',
+          placeholder: 'Connect your lemlist account first',
           options: [],
         };
       }

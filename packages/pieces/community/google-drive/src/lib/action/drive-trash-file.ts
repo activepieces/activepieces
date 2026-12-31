@@ -1,6 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { googleDriveAuth, createGoogleClient } from '../auth';
 import { drive as googleDrive } from '@googleapis/drive';
+import { driveFileFields } from '../common/file-fields';
 import { driveTrashFileOutputSchema } from '../output-schemas';
 
 export const driveTrashFile = createAction({
@@ -34,6 +35,7 @@ export const driveTrashFile = createAction({
     const response = await drive.files.update({
       fileId: context.propsValue.file_id,
       supportsAllDrives: true,
+      fields: driveFileFields({ schema: driveTrashFileOutputSchema }),
       requestBody: body_value,
     });
 

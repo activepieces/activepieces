@@ -22,7 +22,7 @@ export const winOpportunityAction = createAction({
     opportunityId: dynamicsProps.fixedRecordDropdown({
       entitySet: 'opportunities',
       displayName: 'Opportunity',
-      description: 'The open opportunity to close. Type to search by name, or map an opportunity ID.',
+      description: 'The open opportunity to close.',
       required: true,
     }),
     subject: Property.ShortText({
@@ -43,13 +43,15 @@ export const winOpportunityAction = createAction({
     }),
     actualRevenue: Property.Number({
       displayName: 'Actual Revenue',
-      description: 'Optional. The final deal value.',
+      description: 'The final deal value.',
       required: false,
+      width: 'half',
     }),
     closeDate: Property.DateTime({
       displayName: 'Actual Close Date',
-      description: 'Defaults to today when empty.',
+      description: 'Today when left empty.',
       required: false,
+      width: 'half',
     }),
     description: Property.LongText({
       displayName: 'Description',
@@ -57,6 +59,9 @@ export const winOpportunityAction = createAction({
       advanced: true,
     }),
   },
+  propertyGroups: [
+    { key: 'close', display: 'section', label: 'Close', icon: 'tag', props: ['opportunityId', 'subject', 'statusReason', 'actualRevenue', 'closeDate'] },
+  ],
   outputSchema: closeOpportunityOutputSchema,
   async run(context) {
     const { opportunityId, subject, statusReason, actualRevenue, closeDate, description } = context.propsValue;

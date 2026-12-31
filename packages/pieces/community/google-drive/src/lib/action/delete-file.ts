@@ -18,7 +18,7 @@ export const googleDriveDeleteFile = createAction({
       required: true,
       placeholder: '1dpv4-sKJfKRwI9qx1vWqQhEGEn3EpbI5',
     }),
-    include_team_drives: common.properties.include_team_drives,
+    include_team_drives: common.properties.team_drives_always_on,
   },
   async run(context) {
     const authClient = await createGoogleClient(context.auth);
@@ -27,7 +27,7 @@ export const googleDriveDeleteFile = createAction({
 
     const response = await drive.files.delete({
       fileId: context.propsValue.fileId,
-      supportsAllDrives: context.propsValue.include_team_drives,
+      supportsAllDrives: true,
     });
 
     return response.data;

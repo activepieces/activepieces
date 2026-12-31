@@ -22,7 +22,7 @@ export const loseOpportunityAction = createAction({
     opportunityId: dynamicsProps.fixedRecordDropdown({
       entitySet: 'opportunities',
       displayName: 'Opportunity',
-      description: 'The open opportunity to close. Type to search by name, or map an opportunity ID.',
+      description: 'The open opportunity to close.',
       required: true,
     }),
     subject: Property.ShortText({
@@ -32,6 +32,7 @@ export const loseOpportunityAction = createAction({
       defaultValue: 'Opportunity lost',
     }),
     statusReason: Property.StaticDropdown<string>({
+      display: 'cards',
       displayName: 'Status Reason',
       description: 'Pick a reason, or map the option value of a custom status reason.',
       required: true,
@@ -46,13 +47,15 @@ export const loseOpportunityAction = createAction({
     }),
     actualRevenue: Property.Number({
       displayName: 'Actual Revenue',
-      description: 'Optional. Usually empty for a lost deal.',
+      description: 'Usually empty for a lost deal.',
       required: false,
+      width: 'half',
     }),
     closeDate: Property.DateTime({
       displayName: 'Actual Close Date',
-      description: 'Defaults to today when empty.',
+      description: 'Today when left empty.',
       required: false,
+      width: 'half',
     }),
     description: Property.LongText({
       displayName: 'Description',
@@ -60,6 +63,9 @@ export const loseOpportunityAction = createAction({
       advanced: true,
     }),
   },
+  propertyGroups: [
+    { key: 'close', display: 'section', label: 'Close', icon: 'tag', props: ['opportunityId', 'subject', 'statusReason', 'actualRevenue', 'closeDate'] },
+  ],
   outputSchema: closeOpportunityOutputSchema,
   async run(context) {
     const { opportunityId, subject, statusReason, actualRevenue, closeDate, description } = context.propsValue;

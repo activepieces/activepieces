@@ -8,14 +8,14 @@ export const updatePrivacySettingsAction = createAction({
   displayName: 'Update Privacy Settings',
   description: 'Update your user privacy settings',
   audience: 'both',
-  aiMetadata: { description: 'Replace the privacy settings for the authenticated Zoo user with a supplied settings object (e.g. data-retention or training-use preferences). Applying the same settings repeatedly yields the same state (idempotent). Read current values first with the get privacy settings action.', idempotent: true },
+  aiMetadata: { description: 'Update the privacy settings of the authenticated Zoo user with a settings object; the only setting is can_train_on_data (boolean). Applying the same settings repeatedly yields the same state (idempotent). Read current values first with the get privacy settings action.', idempotent: true },
   auth: zooAuth,
   // category: 'Users',
   props: {
     settings: Property.Object({
       displayName: 'Privacy Settings',
       required: true,
-      description: 'The new privacy settings to apply',
+      description: 'Add can_train_on_data with the value true or false.',
     }),
   },
   async run({ auth, propsValue }) {
@@ -25,8 +25,23 @@ export const updatePrivacySettingsAction = createAction({
       headers: {
         Authorization: `Bearer ${auth.secret_text}`,
       },
-      body: propsValue.settings,
+      body: toPrivacyBody(propsValue.settings),
     });
     return response.body;
   },
 });
+
+function toPrivacyBody(settings: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(settings).map(([key, value]) => [key, toBooleanIfText(value)]));
+}
+
+function toBooleanIfText(value: unknown): unknown {
+  if (typeof value !== 'string') {
+    return value;
+  }
+  const normalized = value.trim().toLowerCase();
+  if (normalized === 'true') {
+    return true;
+  }
+  return normalized === 'false' ? false : value;
+}

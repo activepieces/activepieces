@@ -89,17 +89,9 @@ export const stepsHooks = {
             (type === 'trigger' && piece.triggers > 0),
         );
 
-        const piecesMetadata = filteredPiecesBySuggestionType.map((piece) => {
-          const metadata = stepUtils.mapPieceToMetadata({
-            piece,
-            type,
-          });
-          return {
-            ...metadata,
-            suggestedActions: piece.suggestedActions,
-            suggestedTriggers: piece.suggestedTriggers,
-          };
-        });
+        const piecesMetadata = filteredPiecesBySuggestionType.map((piece) =>
+          stepUtils.mapPieceToMetadataWithSuggestions({ piece, type }),
+        );
 
         switch (type) {
           case 'action': {
@@ -123,7 +115,7 @@ export const stepsHooks = {
       refetch: query.refetch,
       metadata: query.data,
       isLoading: query.isLoading,
-      isError: query.isError,
+      isLoadingError: query.isLoadingError,
     };
   },
 };

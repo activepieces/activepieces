@@ -1,6 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { createClient } from '@supabase/supabase-js';
 import { supabaseAuth } from '../auth';
+import { supabaseClient } from '../common/client';
+import { storagePath } from '../common/storage-path';
 import { downloadFileActionOutputSchema } from '../output-schemas';
 
 export const downloadFile = createAction({
@@ -32,9 +33,9 @@ export const downloadFile = createAction({
     async run(context) {
         const { bucket, path } = context.propsValue;
         const { url, apiKey } = context.auth.props;
-        const supabase = createClient(url, apiKey);
+        const supabase = supabaseClient.create({ auth: { url, apiKey } });
 
-        const { data, error } = await supabase.storage.from(bucket).download(path);
+        const { data, error } = await supabase.storage.from(bucket).download(storagePath.toRequestPath({ filePath: path }));
 
         if (error) {
             throw new Error(`Failed to download file: ${error.message}`);
