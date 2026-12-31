@@ -33,6 +33,18 @@ const RETIRED: Array<[string, string]> = [
   ['gpt-5.1', 'gpt-6-sol'],
   ['gpt-5.1-2025-11-13', 'gpt-6-sol'],
   ['gpt-5.3-codex', 'gpt-6-sol'],
+  ['gpt-3.5-turbo', 'gpt-6.1-terra'],
+  ['o4-mini', 'gpt-6.1-terra'],
+  ['gpt-4', 'gpt-6-sol'],
+  ['gpt-4-turbo', 'gpt-6-sol'],
+  ['o1', 'gpt-6-sol'],
+  ['o3', 'gpt-6-sol'],
+  ['o3-mini', 'gpt-6-sol'],
+  ['gpt-4.1-nano', 'gpt-6-luna'],
+  ['gpt-4o', 'gpt-6-luna'],
+  ['gpt-4o-mini', 'gpt-6-luna'],
+  ['gpt-4.1', 'gpt-6-luna'],
+  ['gpt-4.1-mini', 'gpt-6-luna'],
 ];
 
 const auth = { type: 'SECRET_TEXT', secret_text: 'sk-test' };
@@ -50,7 +62,7 @@ describe('resolveModelId', () => {
     }
   });
   it('keeps current ids unchanged', () => {
-    for (const id of ['gpt-4o', 'gpt-4.1-mini', 'gpt-6.1-sol', 'gpt-5-chat-latest', 'gpt-5.4']) {
+    for (const id of ['gpt-5.4-mini', 'gpt-5.2', 'gpt-6.1-sol', 'gpt-5-chat-latest', 'gpt-5.4']) {
       expect(resolveModelId(id)).toBe(id);
       expect(isRetiredModel(id)).toBe(false);
     }
@@ -67,9 +79,8 @@ describe('resolveModelId', () => {
       expect(modelTokenLimit(replacement)).toBe(400000);
     }
     expect(modelTokenLimit('gpt-5-chat-latest')).toBe(400000);
-    expect(modelTokenLimit('gpt-4')).toBe(8192);
     expect(modelTokenLimit('gpt-5.4')).toBe(2048);
-    expect(modelTokenLimit('o3-mini')).toBe(2048);
+    expect(modelTokenLimit('gpt-5.4-mini')).toBe(2048);
     expect(modelTokenLimit('gpt-6.1-sol-2026-10-01')).toBe(400000);
   });
   it('drops sampling params for retired ids and the gpt-6 replacements', () => {
@@ -79,7 +90,7 @@ describe('resolveModelId', () => {
     for (const [retired] of RETIRED) {
       expect(samplingParams({ selectedModel: retired, temperature: 1, topP: 1, frequencyPenalty: 0 })).toEqual({});
     }
-    for (const id of ['gpt-5.4', 'o3-mini', 'gpt-4o']) {
+    for (const id of ['gpt-5.4', 'gpt-5.4-mini', 'gpt-5.2']) {
       expect(samplingParams({ selectedModel: id, temperature: 0.2, topP: 1, frequencyPenalty: 0, presencePenalty: null })).toEqual({
         temperature: 0.2,
         top_p: 1,
@@ -107,21 +118,21 @@ describe('actions send the replacement model', () => {
   });
 
   it('ask_chatgpt leaves a current non-reasoning model untouched', async () => {
-    await askOpenAI.run({ ...createMockActionContext({ propsValue: { model: 'gpt-4o', prompt: 'hi', maxTokens: 100, temperature: 0.5, topP: 1, frequencyPenalty: 0, roles: [] } }), auth });
+    await askOpenAI.run({ ...createMockActionContext({ propsValue: { model: 'gpt-5.2', prompt: 'hi', maxTokens: 100, temperature: 0.5, topP: 1, frequencyPenalty: 0, roles: [] } }), auth });
     const body = create.mock.calls[0][0];
-    expect(body.model).toBe('gpt-4o');
+    expect(body.model).toBe('gpt-5.2');
     expect(body.temperature).toBe(0.5);
   });
 
   it('analyze_sentiment keeps temperature 0 for a current model', async () => {
-    await analyzeSentiment.run({ ...createMockActionContext({ propsValue: { model: 'gpt-4o-mini', text: 'great' } }), auth });
+    await analyzeSentiment.run({ ...createMockActionContext({ propsValue: { model: 'gpt-5.4-mini', text: 'great' } }), auth });
     const body = create.mock.calls[0][0];
-    expect(body.model).toBe('gpt-4o-mini');
+    expect(body.model).toBe('gpt-5.4-mini');
     expect(body.temperature).toBe(0);
   });
 
   it('ask_chatgpt keeps params for current reasoning-family ids', async () => {
-    for (const model of ['gpt-5.4', 'o3-mini']) {
+    for (const model of ['gpt-5.4', 'gpt-5.4-mini']) {
       create.mockClear();
       await askOpenAI.run({ ...createMockActionContext({ propsValue: { model, prompt: 'hi', maxTokens: 100, temperature: 0.2, topP: 1, frequencyPenalty: 0, roles: [] } }), auth });
       const body = create.mock.calls[0][0];
@@ -177,10 +188,10 @@ describe('actions send the replacement model', () => {
     expect(result).toEqual({ name: 'a' });
   });
 
-  it('extract structured data sends no reasoning_effort for gpt-4o-mini', async () => {
-    await extractStructuredDataAction.run({ ...createMockActionContext({ propsValue: { model: 'gpt-4o-mini', text: 'a', params: [{ propName: 'name', propDataType: 'string', propIsRequired: false }] } }), auth });
+  it('extract structured data sends no reasoning_effort for gpt-5.4-mini', async () => {
+    await extractStructuredDataAction.run({ ...createMockActionContext({ propsValue: { model: 'gpt-5.4-mini', text: 'a', params: [{ propName: 'name', propDataType: 'string', propIsRequired: false }] } }), auth });
     const body = create.mock.calls[0][0];
-    expect(body.model).toBe('gpt-4o-mini');
+    expect(body.model).toBe('gpt-5.4-mini');
     expect(body).not.toHaveProperty('reasoning_effort');
   });
 });
