@@ -14,11 +14,11 @@ function mockHttp(respond: () => unknown = () => undefined): HttpRequest[] {
   return requests;
 }
 
-function call({ url, ...rest }: { url: string; [key: string]: unknown }, authProps: Record<string, unknown> = {}) {
+function call({ url, hostUrl = 'https://orgx.crm.dynamics.com', ...rest }: { url: string; hostUrl?: string; [key: string]: unknown }) {
   return dynamicsCustomApiCall.run({
-    auth: { access_token: 'secret-token', props: { hostUrl: 'https://orgx.crm.dynamics.com', ...authProps } },
+    auth: { access_token: 'secret-token', props: { hostUrl } },
     propsValue: { url: { url }, method: 'GET', ...rest },
-  } as never);
+  });
 }
 
 describe('custom api call', () => {
@@ -59,7 +59,7 @@ describe('custom api call', () => {
     ['https://orgx.crm.microsoftdynamics.us', 'https://orgx.api.crm.microsoftdynamics.us/api/data/v9.2/accounts'],
   ])('lets a connection to %s call %s', async (hostUrl, url) => {
     const requests = mockHttp();
-    await call({ url }, { hostUrl });
+    await call({ url, hostUrl });
     expect(requests[0].url).toBe(url);
   });
 

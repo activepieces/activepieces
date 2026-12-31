@@ -26,7 +26,7 @@ export const runFetchXmlAction = createAction({
     }),
     page: Property.Number({
       displayName: 'Page',
-      description: 'Set count, not top, in the query. Add the Paging Cookie from the previous page.',
+      description: 'Set count, not top, in the query, and add the last Paging Cookie.',
       required: false,
       advanced: true,
     }),
