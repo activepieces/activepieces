@@ -1,7 +1,12 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  MarkdownVariant,
+  Property,
+} from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { bannerbearAuth } from '../auth';
 import { bannerbearClient, RawTemplate } from '../common/client';
+import { bannerbearProps } from '../common/props';
 import { bannerbearOutputSchemas } from '../output-schemas';
 
 export const updateTemplateAction = createAction({
@@ -17,11 +22,27 @@ export const updateTemplateAction = createAction({
     idempotent: true,
   },
   outputSchema: bannerbearOutputSchemas['template'],
+  propertyGroups: [
+    {
+      key: 'template',
+      display: 'section',
+      label: 'Template to Update',
+      icon: 'file',
+      props: ['template_uid'],
+    },
+    {
+      key: 'changes',
+      display: 'section',
+      label: 'Changes',
+      icon: 'type',
+      props: ['changes_note', 'name', 'tags', 'metadata', 'description'],
+    },
+  ],
   props: {
-    template_uid: Property.ShortText({
-      displayName: 'Template ID',
-      description: 'The template UID, from List Templates.',
-      required: true,
+    template_uid: bannerbearProps.templateUid,
+    changes_note: Property.MarkDown({
+      value: 'Empty fields keep their current value.',
+      variant: MarkdownVariant.INFO,
     }),
     name: Property.ShortText({
       displayName: 'Name',
@@ -30,17 +51,17 @@ export const updateTemplateAction = createAction({
     }),
     tags: Property.Array({
       displayName: 'Tags',
-      description: 'Replaces all tags. Leave empty to keep current tags.',
+      description: 'Replaces all current tags.',
       required: false,
     }),
     metadata: Property.ShortText({
-      displayName: 'Metadata (V2 keys only)',
-      description: 'Text stored with the template.',
+      displayName: 'Metadata',
+      description: 'Text stored with the template. V2 keys only.',
       required: false,
     }),
     description: Property.ShortText({
-      displayName: 'Description (V5 keys only)',
-      description: 'Template description.',
+      displayName: 'Description',
+      description: 'Text describing the template. V5 keys only.',
       required: false,
     }),
   },
