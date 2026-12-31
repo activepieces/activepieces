@@ -6,12 +6,19 @@ import { workableValues } from './values';
 
 const v = workableValues;
 
-export const accountSubdomainProp = Property.ShortText({
-  displayName: 'Account Subdomain',
-  description:
-    'Only needed when your token can see several Workable accounts. Enter the subdomain, for example "acme" for acme.workable.com. Empty uses the first account.',
-  required: false,
-});
+export function accountSubdomain({ advanced }: { advanced: boolean }) {
+  return Property.ShortText({
+    displayName: 'Account Subdomain',
+    description: 'The "acme" in acme.workable.com. Empty: the first account found.',
+    placeholder: 'acme',
+    required: false,
+    advanced,
+  });
+}
+
+export const accountSubdomainProp = accountSubdomain({ advanced: true });
+
+export const accountSubdomainMainProp = accountSubdomain({ advanced: false });
 
 export async function fetchAllPages({
   client,
@@ -75,7 +82,7 @@ export function jobDropdown({ displayName, description, required }: { displayNam
         return {
           disabled: false,
           options,
-          placeholder: truncated ? 'Showing the first 5,000 jobs. Use the AI version or Custom API Call for others.' : undefined,
+          placeholder: options.length === 0 ? 'No jobs found.' : truncated ? 'Showing the first 5,000 jobs.' : undefined,
         };
       } catch (error) {
         return failure(error);
@@ -101,12 +108,14 @@ export function stageDropdown({ required, description }: { required: boolean; de
       try {
         const client = createWorkableClient({ auth, subdomain: account_subdomain });
         const body = await client.request({ method: HttpMethod.GET, path: `/jobs/${encodeId({ value: job, label: 'Job' })}/stages` });
+        const options = v
+          .records(v.rec(body)['stages'])
+          .filter((stage) => v.str(stage['slug']) !== null)
+          .map((stage) => ({ label: v.str(stage['name']) ?? v.str(stage['slug']) ?? '', value: v.str(stage['slug']) ?? '' }));
         return {
           disabled: false,
-          options: v
-            .records(v.rec(body)['stages'])
-            .filter((stage) => v.str(stage['slug']) !== null)
-            .map((stage) => ({ label: v.str(stage['name']) ?? v.str(stage['slug']) ?? '', value: v.str(stage['slug']) ?? '' })),
+          options,
+          placeholder: options.length === 0 ? 'No stages found.' : undefined,
         };
       } catch (error) {
         return failure(error);
@@ -129,15 +138,16 @@ export function memberDropdown({ description }: { description: string }) {
       try {
         const client = createWorkableClient({ auth, subdomain: account_subdomain });
         const { items, truncated } = await fetchAllPages({ client, path: '/members', key: 'members' });
+        const options = items
+          .filter((member) => v.str(member['id']) !== null)
+          .map((member) => ({
+            label: `${v.str(member['name']) ?? v.str(member['id'])}${v.str(member['email']) ? ` <${v.str(member['email'])}>` : ''}`,
+            value: v.str(member['id']) ?? '',
+          }));
         return {
           disabled: false,
-          options: items
-            .filter((member) => v.str(member['id']) !== null)
-            .map((member) => ({
-              label: `${v.str(member['name']) ?? v.str(member['id'])}${v.str(member['email']) ? ` <${v.str(member['email'])}>` : ''}`,
-              value: v.str(member['id']) ?? '',
-            })),
-          placeholder: truncated ? 'Showing the first 5,000 members.' : undefined,
+          options,
+          placeholder: options.length === 0 ? 'No members found.' : truncated ? 'Showing the first 5,000 members.' : undefined,
         };
       } catch (error) {
         return failure(error);
@@ -147,12 +157,13 @@ export function memberDropdown({ description }: { description: string }) {
 }
 
 export function memberIdText({ description }: { description: string }) {
-  return Property.ShortText({ displayName: 'Acting Member ID', description, required: true });
+  return Property.ShortText({ displayName: 'Acting Member ID', description, placeholder: '3dae6411', required: true });
 }
 
 export const candidateIdProp = Property.ShortText({
   displayName: 'Candidate ID',
-  description: 'The Workable candidate ID, for example "ce4da98". Find it with List Candidates or in the candidate URL.',
+  description: 'Find it with List Candidates. The number in the web address differs.',
+  placeholder: 'ce4da98',
   required: true,
 });
 
@@ -160,20 +171,20 @@ const MAX_DROPDOWN_PAGES = 50;
 
 export function candidateFieldProps() {
   return {
-    firstname: Property.ShortText({ displayName: 'First Name', required: true }),
-    lastname: Property.ShortText({ displayName: 'Last Name', required: true }),
-    email: Property.ShortText({ displayName: 'Email', description: 'Workable requires an email and refuses a second candidate with the same email on one job.', required: true }),
-    headline: Property.ShortText({ displayName: 'Headline', required: false }),
+    firstname: Property.ShortText({ displayName: 'First Name', width: 'half', required: true }),
+    lastname: Property.ShortText({ displayName: 'Last Name', width: 'half', required: true }),
+    email: Property.ShortText({ displayName: 'Email', description: 'Workable refuses a second candidate with this email on the same job.', placeholder: 'jane@example.com', required: true }),
+    phone: Property.ShortText({ displayName: 'Phone', placeholder: '+1 555 0100', required: false }),
+    address: Property.ShortText({ displayName: 'Address', placeholder: 'Boston, MA', required: false }),
+    headline: Property.ShortText({ displayName: 'Headline', placeholder: 'Operations Manager', required: false }),
     summary: Property.LongText({ displayName: 'Summary', required: false }),
-    phone: Property.ShortText({ displayName: 'Phone', required: false }),
-    address: Property.ShortText({ displayName: 'Address', required: false }),
     cover_letter: Property.LongText({ displayName: 'Cover Letter', required: false }),
-    resume_url: Property.ShortText({ displayName: 'Resume URL', description: 'Public URL of the resume file. Workable downloads it.', required: false }),
+    resume_url: Property.ShortText({ displayName: 'Resume URL', description: 'Public link to a PDF, DOC, DOCX or RTF file. Workable downloads it.', placeholder: 'https://example.com/resume.pdf', required: false }),
     skills: Property.Array({ displayName: 'Skills', required: false }),
     tags: Property.Array({ displayName: 'Tags', required: false }),
     sourced: Property.Checkbox({
       displayName: 'Sourced',
-      description: 'On (default): the candidate is added as sourced and gets no email. Off: added as an applicant, and Workable sends the thank-you email.',
+      description: 'On: no email. Off: an applicant, who gets the thank-you email.',
       required: false,
       defaultValue: true,
     }),
