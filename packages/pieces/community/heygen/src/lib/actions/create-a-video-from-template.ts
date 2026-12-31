@@ -129,7 +129,7 @@ export const createVideoFromTemplateAction = createAction({
 		}>({
 			apiKey: auth.secret_text,
 			method: HttpMethod.GET,
-			resourceUri: `/templates/${templateId}`,
+			resourceUri: `/templates/${encodeURIComponent(templateId)}`,
 			apiVersion: 'v3',
 		});
 
@@ -158,7 +158,7 @@ export const createVideoFromTemplateAction = createAction({
 		const response = await heygenApiCall<{ data: { id: string } }>({
 			apiKey: auth.secret_text,
 			method: HttpMethod.POST,
-			resourceUri: `/templates/${templateId}`,
+			resourceUri: `/templates/${encodeURIComponent(templateId)}`,
 			body,
 			apiVersion: 'v3',
 		});
