@@ -11,7 +11,6 @@ import {
 import dayjs from 'dayjs';
 import { zohoCampaignsAuth } from '../auth';
 import { zohoCampaignsApi } from '../common/api';
-import { zohoCampaignsUtils } from '../common/utils';
 import { zohoCampaignsNewCampaignOutputSchema } from '../output-schemas';
 
 const polling: Polling<
@@ -22,7 +21,9 @@ const polling: Polling<
   items: async ({ auth }) => {
     const items = await zohoCampaignsApi.listCampaigns({ auth });
     return items.map((item) => ({
-      epochMilliSeconds: item.created_time ? zohoCampaignsUtils.epochMs(item.created_time) : dayjs(item.created_date_string).valueOf(),
+      epochMilliSeconds: item.created_time_gmt
+        ? Number(item.created_time_gmt)
+        : dayjs(item.created_date_string).valueOf(),
       data: item,
     }));
   },

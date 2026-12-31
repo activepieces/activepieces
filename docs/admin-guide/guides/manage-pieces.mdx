@@ -70,10 +70,12 @@ Manage piece sets from **Platform Admin → Catalogue → Pieces → Piece Sets*
 
 ### Choose the Actions and Triggers of a Piece
 
-Click a piece row to open **Actions & triggers**. A piece that is not in the set asks you to include it first.
+Click a piece row to open it. A piece that is not in the set asks you to include it first.
 
-- **All** makes every current and future action and trigger of the piece available.
-- **Only selected** makes only the checked items available. Actions and triggers added to the piece later stay hidden until you check them. Use **Select all** to check or clear every item at once.
+- **All actions & triggers** makes every current and future action and trigger of the piece available.
+- **Custom** makes only the checked items available. Actions and triggers added to the piece later stay off until you check them. The checkbox next to **Triggers** or **Actions** checks or clears the whole group, or only the items that match your search. When the piece labels what its actions do, **Select read only** and **Select all except destructive** check items for you.
+- Each item shows how many live flows in this set use it. Unchecking it doesn't stop those flows, but new steps can't add it.
+- To take the piece out of the set, click the **Remove … from this set** link at the bottom. The dialog lists the projects, required actions and live flows it affects.
 
 <Note>
   A piece set controls what users see in the builder. It does not stop a flow that already uses a hidden piece from running or being published.
@@ -107,7 +109,7 @@ When a flow doesn't meet the rule, publishing is blocked. The builder shows the 
 Good to know:
 
 - A **skipped** step doesn't count, and neither does any step inside a skipped loop or branch.
-- The **Pieces** tab shows how many required actions each piece has. In **Actions & triggers**, required actions have a **Required** badge.
+- The **Pieces** tab shows how many required actions each piece has. When you open a piece, its required actions have a **Required action** badge and stay checked.
 - If a new version of a piece removes a required action, publishing ignores it. Its card shows it crossed out, with a note and a **Remove** button.
 - Actions that only AI agents can use are ignored by the rule.
 - New actions that a piece adds later are never required until you add them.

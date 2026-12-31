@@ -5,6 +5,7 @@ import { Property, createAction } from '@activepieces/pieces-framework';
 import { drive as googleDrive } from '@googleapis/drive';
 import { Stream } from 'stream';
 import { common } from '../common';
+import { driveDestination } from '../common/destination';
 import { saveFileAsPdfActionOutputSchema } from '../output-schemas';
 
 export const saveFileAsPdf = createAction({
@@ -33,7 +34,7 @@ export const saveFileAsPdf = createAction({
       required: true,
       placeholder: 'Quarterly report',
     }),
-    include_team_drives: common.properties.include_team_drives,
+    include_team_drives: common.properties.team_drives_always_on,
   },
   outputSchema: saveFileAsPdfActionOutputSchema,
   async run(context) {
@@ -44,6 +45,10 @@ export const saveFileAsPdf = createAction({
     const nameForNewFile = context.propsValue.name;
 
     const drive = googleDrive({ version: 'v3', auth: authClient });
+    await driveDestination.assertUsable({
+      drive,
+      folderId,
+    });
 
     const result = await drive.files.export(
       {
@@ -71,7 +76,7 @@ export const saveFileAsPdf = createAction({
     const file = await drive.files.create({
       requestBody,
       media: media,
-      supportsAllDrives: context.propsValue.include_team_drives,
+      supportsAllDrives: true,
     });
 
     return file.data;

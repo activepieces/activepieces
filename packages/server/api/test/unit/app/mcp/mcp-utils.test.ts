@@ -1,4 +1,4 @@
-import { PropertyType } from '@activepieces/pieces-framework'
+import { Property, PropertyType } from '@activepieces/pieces-framework'
 import { AiRouterAction, BranchExecutionType, EmptyTrigger, FlowActionType, FlowTriggerType, PropertyExecutionType } from '@activepieces/shared'
 import { describe, expect, it } from 'vitest'
 import { mcpUtils } from '../../../../src/app/mcp/tools/mcp-utils'
@@ -602,6 +602,44 @@ describe('mcpUtils.buildExampleInput — runnable, sentinel-free once resolved',
     })
 })
 
+describe('mcpUtils — the AI model picker (aiProviderModel)', () => {
+    const aiModelProp = { type: PropertyType.OBJECT, displayName: 'Model', required: true }
+
+    it('summarizes aiProviderModel with the value shape and a pointer to ap_list_ai_models', () => {
+        const [summary] = mcpUtils.buildPropSummaries({ aiProviderModel: aiModelProp })
+        expect(summary.note).toContain('{"provider":"openai","model":"gpt-4o"}')
+        expect(summary.note).toContain('{"modelTierId":"<tier id>"}')
+        expect(summary.note).toContain('ap_list_ai_models')
+    })
+
+    it('gives aiProviderModel a provider and model example, and leaves other objects as {}', () => {
+        const summaries = mcpUtils.buildPropSummaries({ aiProviderModel: aiModelProp, headers: { type: PropertyType.OBJECT, displayName: 'Headers', required: true } })
+        expect(mcpUtils.buildExampleInput({ props: summaries })).toEqual({ aiProviderModel: { provider: 'openai', model: 'gpt-4o' }, headers: {} })
+        expect(summaries[1].note).toBeUndefined()
+    })
+
+    it('has no direct-value hint for fields that load options, and a type-specific one for the rest', () => {
+        expect(mcpUtils.directValueHint({ propertyName: 'channel', type: PropertyType.DROPDOWN })).toBeUndefined()
+        expect(mcpUtils.directValueHint({ propertyName: 'fields', type: PropertyType.DYNAMIC })).toBeUndefined()
+        expect(mcpUtils.directValueHint({ propertyName: 'spreadsheet_id', type: PropertyType.SHORT_TEXT })).toBe('"spreadsheet_id" is a short text field, it has no options to look up; pass the value directly.')
+        expect(mcpUtils.directValueHint({ propertyName: 'aiProviderModel', type: PropertyType.OBJECT })).toContain('AI model picker')
+        expect(mcpUtils.directValueHint({ propertyName: 'payload', type: PropertyType.OBJECT })).toContain('an object field')
+    })
+})
+
+describe('mcpUtils.staticOptionsOf — old piece metadata', () => {
+    it('skips a static dropdown stored without its options instead of throwing', () => {
+        const withoutList = Property.StaticDropdown({ displayName: 'Mode', required: false, options: { options: [{ label: 'Fast', value: 'fast' }] } })
+        Reflect.deleteProperty(withoutList.options, 'options')
+        const withoutState = Property.StaticDropdown({ displayName: 'Mode', required: false, options: { options: [] } })
+        Reflect.deleteProperty(withoutState, 'options')
+
+        expect(mcpUtils.staticOptionsOf(withoutList)).toBeUndefined()
+        expect(mcpUtils.staticOptionsOf(withoutState)).toBeUndefined()
+        expect(mcpUtils.buildPropSummaries({ mode: withoutList })[0].options).toBeUndefined()
+    })
+})
+
 describe('mcpUtils.resolveRouterStep', () => {
     const aiRouter: AiRouterAction = {
         name: 'ai_router',
@@ -798,5 +836,26 @@ describe('mcpUtils.normalizeAuth', () => {
     it('still lets validateAuth reject anything that is not a clean id', () => {
         const garbage = mcpUtils.normalizeAuth('{{trigger[\'output\'].auth}}')
         expect(mcpUtils.validateAuth(garbage)).not.toBeNull()
+    })
+})
+
+describe('mcpUtils required props with a defaultValue', () => {
+    const props = {
+        major_dimension: { type: PropertyType.STATIC_DROPDOWN, displayName: 'Major Dimension', required: true, defaultValue: 'ROWS', options: { options: [{ label: 'Rows', value: 'ROWS' }, { label: 'Columns', value: 'COLUMNS' }] } },
+        include_header: { type: PropertyType.CHECKBOX, displayName: 'Include Header', required: true, defaultValue: true },
+        range: { type: PropertyType.SHORT_TEXT, displayName: 'Range', required: true },
+    }
+
+    it.each([
+        { name: 'omitted required props with a default are not missing', input: { range: 'A1:B2' }, missing: [] },
+        { name: 'an omitted required prop without a default is still missing', input: {}, missing: ['range'] },
+    ])('$name', ({ input, missing }) => {
+        const diagnosis = mcpUtils.diagnosePieceProps({ props, input, pieceAuth: undefined, requireAuth: false, componentType: 'action' })
+        expect(diagnosis.missing.map((entry) => entry.split(' ')[0])).toEqual(missing)
+    })
+
+    it('fills the default for an omitted required prop and never overwrites a provided value', () => {
+        const filled = mcpUtils.fillRequiredDefaults({ props, input: { range: 'A1:B2', include_header: false } })
+        expect(filled).toEqual({ range: 'A1:B2', major_dimension: 'ROWS', include_header: false })
     })
 })

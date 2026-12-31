@@ -1,9 +1,11 @@
-import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
+import { createTrigger, TriggerStrategy, WebhookRenewStrategy } from '@activepieces/pieces-framework';
 import { bigcommerceAuth } from '../common/auth';
-import { bigCommerceApiService } from '../common/requests';
+import { disableWebhook, enableWebhook, receiveWebhookEvent, renewWebhook, WEBHOOK_RENEW_CRON } from '../common/shared-runs';
+import { customerEventOutputSchema } from '../common/schemas';
 
 const TRIGGER_NAME = 'customer created';
 const CACHE_KEY = `${TRIGGER_NAME}-trigger-store-key`;
+const SEEN_KEY = `${TRIGGER_NAME}-seen-event-hashes`;
 const TRIGGER_SCOPE = 'store/customer/created';
 
 export const customerCreated = createTrigger({
@@ -11,10 +13,10 @@ export const customerCreated = createTrigger({
   name: 'customerCreated',
   classification: 'READ',
   displayName: 'Customer Created',
-  description: 'Triggers when a new customer is created',
+  description: 'Triggers when a new customer is created. It can take a minute to start after the flow is turned on.',
   aiMetadata: {
     description:
-      'Fires when a new customer is created in the BigCommerce store. The event identifies the new customer.',
+      'Fires when a new customer is created in the BigCommerce store. The event identifies the new customer. BigCommerce sends the customer ID and, when known, the channel IDs, not the full record. Repeated deliveries of the same event are ignored.',
   },
   props: {},
   sampleData: {
@@ -30,34 +32,46 @@ export const customerCreated = createTrigger({
       channel_ids: [1],
     },
   },
+  outputSchema: customerEventOutputSchema,
   type: TriggerStrategy.WEBHOOK,
   async onEnable(context) {
-    const webhook = await bigCommerceApiService.createWebhook({
+    await enableWebhook({
       auth: context.auth.props,
-      payload: {
-        scope: TRIGGER_SCOPE,
-        destination: context.webhookUrl,
-        is_active: true,
-      },
+      scope: TRIGGER_SCOPE,
+      webhookUrl: context.webhookUrl,
+      store: context.store,
+      cacheKey: CACHE_KEY,
+      isRepublish: context.isRepublish,
     });
-
-    await context.store.put(CACHE_KEY, webhook.data.id);
+  },
+  renewConfiguration: {
+    strategy: WebhookRenewStrategy.CRON,
+    cronExpression: WEBHOOK_RENEW_CRON,
+  },
+  async onRenew(context) {
+    await renewWebhook({
+      auth: context.auth.props,
+      scope: TRIGGER_SCOPE,
+      webhookUrl: context.webhookUrl,
+      store: context.store,
+      cacheKey: CACHE_KEY,
+    });
   },
   async onDisable(context) {
-    const webhookId = (await context.store.get(CACHE_KEY)) as string;
-
-    if (webhookId) {
-      await bigCommerceApiService
-        .deleteWebhook({
-          auth: context.auth.props,
-          webhookId,
-        })
-        .then(async () => {
-          await context.store.delete(CACHE_KEY);
-        });
-    }
+    await disableWebhook({
+      auth: context.auth.props,
+      store: context.store,
+      cacheKey: CACHE_KEY,
+      isRepublish: context.isRepublish,
+    });
   },
   async run(context) {
-    return [context.payload.body];
+    return await receiveWebhookEvent({
+      auth: context.auth.props,
+      store: context.store,
+      cacheKey: CACHE_KEY,
+      storeKey: SEEN_KEY,
+      payload: context.payload,
+    });
   },
 });

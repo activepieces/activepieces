@@ -5,7 +5,14 @@ import {
   AuthenticationType,
 } from '@activepieces/pieces-common';
 import FormData from 'form-data';
-import { googleDriveAuth, getAccessToken } from '../auth';
+import { drive as googleDrive } from '@googleapis/drive';
+import {
+  googleDriveAuth,
+  createGoogleClient,
+  getAccessToken,
+} from '../auth';
+import { driveDestination } from '../common/destination';
+import { driveFileFields } from '../common/file-fields';
 import { driveCreateFileFromTextOutputSchema } from '../output-schemas';
 
 export const driveCreateFileFromText = createAction({
@@ -36,12 +43,12 @@ export const driveCreateFileFromText = createAction({
       displayName: 'Content type',
       description: 'Select file type',
       required: true,
-      defaultValue: 'plain/text',
+      defaultValue: 'text/plain',
       options: {
         options: [
           {
             label: 'Text',
-            value: 'plain/text',
+            value: 'text/plain',
           },
           {
             label: 'CSV',
@@ -62,8 +69,22 @@ export const driveCreateFileFromText = createAction({
     }),
   },
   async run(context) {
+    const drive = googleDrive({
+      version: 'v3',
+      auth: await createGoogleClient(context.auth),
+    });
+    await driveDestination.assertUsable({
+      drive,
+      folderId: context.propsValue.parent_folder_id,
+    });
+
+    const mimeType =
+      context.propsValue.content_type === 'plain/text'
+        ? 'text/plain'
+        : context.propsValue.content_type;
+
     const meta = {
-      mimeType: context.propsValue.content_type,
+      mimeType,
       name: context.propsValue.file_name,
       ...(context.propsValue.parent_folder_id
         ? { parents: [context.propsValue.parent_folder_id] }
@@ -76,7 +97,7 @@ export const driveCreateFileFromText = createAction({
     const form = new FormData();
     form.append('Metadata', metaBuffer, { contentType: 'application/json' });
     form.append('Media', textBuffer, {
-      contentType: context.propsValue.content_type,
+      contentType: mimeType,
     });
 
     const result = await httpClient.sendRequest({
@@ -88,6 +109,7 @@ export const driveCreateFileFromText = createAction({
       },
       queryParams: {
         supportsAllDrives: 'true',
+        fields: driveFileFields({ schema: driveCreateFileFromTextOutputSchema }),
       },
       authentication: {
         type: AuthenticationType.BEARER_TOKEN,

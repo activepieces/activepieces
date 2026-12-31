@@ -30,7 +30,6 @@ export const recordController: FastifyPluginAsyncZod = async (fastify) => {
             projectId: request.projectId,
             records,
             logger: request.log,
-            authorization: request.headers.authorization as string,
         }, 'created')
     })
 
@@ -57,7 +56,6 @@ export const recordController: FastifyPluginAsyncZod = async (fastify) => {
             projectId: request.projectId,
             records: [record],
             logger: request.log,
-            authorization: request.headers.authorization as string,
             agentUpdate: request.body.agentUpdate ?? false,
         }, 'updated')
     })
@@ -75,7 +73,6 @@ export const recordController: FastifyPluginAsyncZod = async (fastify) => {
             projectId: request.projectId,
             records: deletedRecords,
             logger: request.log,
-            authorization: request.headers.authorization as string,
         }, 'deleted')
     })
 

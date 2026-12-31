@@ -9,8 +9,16 @@ export type GroqModel = { id: string };
 
 export type GroqModelList = { object: string; data: GroqModel[] };
 
-export type GroqChatMessage = { role: string; content: unknown };
+export type GroqChatMessage = { role: string; content: unknown; reasoning?: string | null };
 
 export type GroqChatCompletion = {
-  choices: { message: { role: string; content: string } }[];
+  model?: string;
+  choices: {
+    finish_reason?: string | null;
+    message: {
+      role: string;
+      content?: string | null;
+      reasoning?: string | null;
+    };
+  }[];
 };

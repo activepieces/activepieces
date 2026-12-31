@@ -8,8 +8,8 @@ export const unsubscribeALead = createAction({
   auth: lemlistAuth,
   name: 'unsubscribeALead',
   classification: 'DESTRUCTIVE',
-  displayName: 'Unsubscribe a Lead',
-  description: 'Unsubscribe a lead from a campaign.',
+  displayName: 'Unsubscribe Lead from Campaign',
+  description: 'Stop all messages to a lead from one campaign.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -20,7 +20,7 @@ export const unsubscribeALead = createAction({
     campaignId: campaignsDropdown({ refreshers: ['auth'] }),
     email: Property.ShortText({
       displayName: 'Lead Email',
-      description: 'The email of the lead to unsubscribe.',
+      placeholder: 'jane@acme.com',
       required: true,
     }),
   },

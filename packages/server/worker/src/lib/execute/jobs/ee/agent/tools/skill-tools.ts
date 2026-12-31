@@ -1,10 +1,11 @@
 import { isNil, isObject, tryCatch, tryCatchSync, unique } from '@activepieces/core-utils'
-import { AGENT_SKILLS, AgentSkill, agentToolSkills, chatBilling, GET_TOOL_SCHEMA_NAME, LAZY_TOOL_NAME, LOAD_SKILL_NAME, MAX_CORE_TOOLS, SkillSurface } from '@activepieces/shared'
+import { AGENT_SKILLS, AgentSkill, agentToolSkills, CARD_TITLE_KEYS, chatBilling, GET_TOOL_SCHEMA_NAME, LAZY_TOOL_NAME, LOAD_SKILL_NAME, MAX_CORE_TOOLS, SkillSurface } from '@activepieces/shared'
 import { asSchema, jsonSchema, JSONValue, Schema, tool, ToolExecutionOptions, ToolResultPart, ToolSet } from 'ai'
 import { z } from 'zod'
+import { lazyCallRepair, LazyCallRule } from './lazy-call-repair'
 import { cardTitleFields, plainJsonSchema, stableStringify } from './tool-primitives'
 
-export function buildSkillSurface({ tools: registry, surface, guides, onSkillLoaded, canAffordPaidTool, wasRerouted = (): boolean => false, preloadedSkills = [] }: {
+export function buildSkillSurface({ tools: registry, surface, guides, onSkillLoaded, canAffordPaidTool, wasRerouted = (): boolean => false, preloadedSkills = [], onLazyCallOutcome = (): void => undefined }: {
     tools: ToolSet
     surface: SkillSurface
     guides: Record<string, string>
@@ -12,6 +13,7 @@ export function buildSkillSurface({ tools: registry, surface, guides, onSkillLoa
     canAffordPaidTool: () => boolean
     wasRerouted?: (toolCallId: string) => boolean
     preloadedSkills?: string[]
+    onLazyCallOutcome?: (outcome: LazyCallOutcome) => void
 }): SkillSurfaceResult {
     const preloaded = preloadedSkills.flatMap((name) => {
         const skill = agentToolSkills.findSkill({ name })
@@ -19,7 +21,7 @@ export function buildSkillSurface({ tools: registry, surface, guides, onSkillLoa
     })
     preloaded.forEach(onSkillLoaded)
     const loadedSkills = new Set<string>(preloaded.map((skill) => skill.name))
-    const skillTools = createSkillTools({ registry, surface, guides, loadedSkills, onSkillLoaded, canAffordPaidTool, wasRerouted })
+    const skillTools = createSkillTools({ registry, surface, guides, loadedSkills, onSkillLoaded, canAffordPaidTool, wasRerouted, onLazyCallOutcome })
     const surfaceTools = { ...registry, ...skillTools }
     const allToolNames = Object.keys(surfaceTools)
     const directToolNames = allToolNames.length <= MAX_CORE_TOOLS
@@ -67,12 +69,11 @@ export async function decodeReroutedInput({ target, input }: { target: ToolSet[s
     if (!isObject(input) || Array.isArray(input)) {
         return input
     }
-    const schema = plainJsonSchema<unknown>(await asSchema(target.inputSchema).jsonSchema)
-    const properties = isObject(schema) && isObject(schema['properties']) ? schema['properties'] : {}
+    const { properties } = await lazyCallRepair.inputSchemaOf(target)
     return Object.fromEntries(Object.entries(input).map(([key, value]) => [key, decodedArg({ value, propertySchema: properties[key] })]))
 }
 
-function createSkillTools({ registry, surface, guides, loadedSkills, onSkillLoaded, canAffordPaidTool, wasRerouted }: {
+function createSkillTools({ registry, surface, guides, loadedSkills, onSkillLoaded, canAffordPaidTool, wasRerouted, onLazyCallOutcome }: {
     registry: ToolSet
     surface: SkillSurface
     guides: Record<string, string>
@@ -80,6 +81,7 @@ function createSkillTools({ registry, surface, guides, loadedSkills, onSkillLoad
     onSkillLoaded: (skill: AgentSkill) => void
     canAffordPaidTool: () => boolean
     wasRerouted: (toolCallId: string) => boolean
+    onLazyCallOutcome: (outcome: LazyCallOutcome) => void
 }): ToolSet {
     const core = new Set(agentToolSkills.coreToolNames({ surface }))
     const loadableSkills = AGENT_SKILLS.filter((skill) => skill.toolNames.some((name) => name in registry) || (skill.guideTopic !== undefined && skill.guideTopic in guides))
@@ -128,8 +130,8 @@ function createSkillTools({ registry, surface, guides, loadedSkills, onSkillLoad
             },
         }),
         [LAZY_TOOL_NAME]: tool({
-            description: 'Run any tool by name. `tool` is the tool name and `input` is that tool\'s arguments, shaped exactly by its input schema, both at the top level: {"tool": "ap_validate_flow", "input": {"flowId": "..."}}. Never wrap them in another object, and put every argument inside `input`, even one the tool itself calls input: {"tool": "ap_explore_data", "input": {"pieceName": "...", "actionName": "get_rows", "input": {...}}}. Numbers, booleans and lists keep their JSON types. Always set title, activeTitle and doneTitle on this call: they are the step label the user sees, so name their thing in plain words, never the tool.',
-            inputSchema: lazyToolInputSchema({ registry, canAffordPaidTool }),
+            description: 'Run any tool by name. `tool` is the tool name and `input` is that tool\'s arguments, shaped exactly by its input schema, both at the top level: {"tool": "ap_validate_flow", "input": {"flowId": "..."}}. Never wrap them in another object, and put every argument inside `input`, even one the tool itself calls input: {"tool": "ap_explore_data", "input": {"pieceName": "...", "actionName": "get_rows", "input": {...}}}. Numbers, booleans and lists keep their JSON types. Always set title, activeTitle and doneTitle next to `tool` and `input`, never inside `input`: they are the step label the user sees, so name their thing in plain words, never the tool.',
+            inputSchema: lazyToolInputSchema({ registry, canAffordPaidTool, onLazyCallOutcome }),
             execute: async ({ tool: toolName, input }, options: ToolExecutionOptions<undefined>) => {
                 const target = registry[toolName]
                 if (target?.execute === undefined) {
@@ -175,36 +177,103 @@ function lazyToolModelOutput({ output, reroutedTool }: { output: ToolResultPart[
     return output
 }
 
-function lazyToolInputSchema({ registry, canAffordPaidTool }: { registry: ToolSet, canAffordPaidTool: () => boolean }): Schema<LazyToolInput> {
+function lazyToolInputSchema({ registry, canAffordPaidTool, onLazyCallOutcome }: {
+    registry: ToolSet
+    canAffordPaidTool: () => boolean
+    onLazyCallOutcome: (outcome: LazyCallOutcome) => void
+}): Schema<LazyToolInput> {
     const advertised = asSchema(LAZY_TOOL_ADVERTISED_SCHEMA)
     return jsonSchema<LazyToolInput>(async () => plainJsonSchema(stripSchemaNoise(plainJsonSchema<unknown>(await advertised.jsonSchema))), {
         validate: async (value) => {
-            const call = agentToolSkills.lazyCall(value)
-            if (call === undefined) {
-                return { success: false, error: new Error(`${LAZY_CALL_SHAPE} This call named no \`tool\`.`) }
+            const strict = await checkLazyCall({ value, registry, canAffordPaidTool })
+            if (strict.success) {
+                return strict
             }
-            const parsed = LAZY_TOOL_OUTER_SCHEMA.safeParse({ input: {}, ...call })
-            if (!parsed.success) {
-                return { success: false, error: new Error(`${LAZY_CALL_SHAPE} ${parsed.error.message}`) }
+            const tool = lazyCallRepair.knownToolName({ toolName: agentToolSkills.lazyCall(value)?.tool, registry })
+            const repaired = await lazyCallRepair.repair({ value, registry, check: async (candidate) => checkLazyCall({ value: candidate, registry, canAffordPaidTool }) })
+            if (repaired.success) {
+                onLazyCallOutcome({ tool, outcome: 'repaired', rules: repaired.rules, reason: strict.reason, fitCount: undefined })
+                return { success: true, value: repaired.value }
             }
-            const { tool: toolName, input } = parsed.data
-            if (agentToolSkills.isMetaTool(toolName)) {
-                return { success: false, error: new Error(`"${toolName}" is attached to you: call it by its own name, not through ${LAZY_TOOL_NAME}.`) }
-            }
-            const target = registry[toolName]
-            if (target?.execute === undefined) {
-                return { success: false, error: new Error(`There is no tool named "${toolName}". Use a name from a loaded skill or from your instructions.`) }
-            }
-            if (chatBilling.isPaidTool(toolName) && !canAffordPaidTool()) {
-                return { success: false, error: new Error(paidToolRefusal(toolName)) }
-            }
-            const inner = await validateToolInput({ target, input: await withOuterLabels({ target, outer: parsed.data, input }) })
-            if (!inner.success) {
-                return { success: false, error: new Error(`Invalid input for "${toolName}": ${inner.error.message}\nInput schema: ${JSON.stringify(await jsonSchemaOf(target))}`) }
-            }
-            return { success: true, value: { ...parsed.data, input: inner.value } }
+            const fits = strict.reason === 'no_tool' ? await fittingToolNames({ value, registry }) : undefined
+            onLazyCallOutcome({ tool, outcome: 'rejected', rules: repaired.rules, reason: strict.reason, fitCount: fits?.length })
+            const message = isNil(repaired.aliased)
+                ? `${strict.error.message}${fitHint(fits)}`
+                : `There is no tool named "${repaired.aliased.from}"; use "${repaired.aliased.to}". ${repaired.aliased.error.message}`
+            return { success: false, error: new Error(message) }
         },
     })
+}
+
+async function checkLazyCall({ value, registry, canAffordPaidTool }: { value: unknown, registry: ToolSet, canAffordPaidTool: () => boolean }): Promise<LazyCallCheckResult> {
+    const call = agentToolSkills.lazyCall(value)
+    if (call === undefined) {
+        return isObject(value) && Object.keys(value).length === 0
+            ? rejection({ reason: 'empty_call', message: `${EMPTY_CALL_NOTE} ${LAZY_CALL_SHAPE}` })
+            : rejection({ reason: 'no_tool', message: `${LAZY_CALL_SHAPE} This call named no \`tool\`.` })
+    }
+    const parsed = LAZY_TOOL_OUTER_SCHEMA.safeParse({ input: {}, ...call })
+    if (!parsed.success) {
+        return rejection({ reason: 'bad_shape', message: `${LAZY_CALL_SHAPE} ${parsed.error.message}` })
+    }
+    const { tool: toolName, input } = parsed.data
+    if (agentToolSkills.isMetaTool(toolName)) {
+        return rejection({ reason: 'meta_tool', message: `"${toolName}" is attached to you: call it by its own name, not through ${LAZY_TOOL_NAME}.` })
+    }
+    const target = registry[toolName]
+    if (target?.execute === undefined) {
+        const suggestion = lazyCallRepair.unknownToolHint({ toolName, registry })
+        return rejection({
+            reason: 'unknown_tool',
+            message: isNil(suggestion)
+                ? `There is no tool named "${toolName}". Use a name from a loaded skill or from your instructions.`
+                : `There is no tool named "${toolName}". Did you mean "${suggestion}"?`,
+        })
+    }
+    if (chatBilling.isPaidTool(toolName) && !canAffordPaidTool()) {
+        return rejection({ reason: 'unaffordable', message: paidToolRefusal(toolName) })
+    }
+    const inner = await validateToolInput({ target, input: await withOuterLabels({ target, outer: parsed.data, input }) })
+    if (!inner.success) {
+        const undeclared = lazyCallRepair.undeclaredKeys({ schema: (await lazyCallRepair.inputSchemaOf(target)).schema, input })
+        const undeclaredNote = undeclared.length === 0 ? '' : `\nKeys this tool does not take: ${undeclared.join(', ')}.`
+        return rejection({ reason: 'invalid_input', message: `Invalid input for "${toolName}": ${inner.error.message}${undeclaredNote}\nInput schema: ${JSON.stringify(await jsonSchemaOf(target))}` })
+    }
+    if (lazyCallRepair.hasFlatArgs(call)) {
+        return rejection({ reason: 'bad_shape', message: `${LAZY_CALL_SHAPE} Put tool arguments inside \`input\`, not at the top level.` })
+    }
+    return { success: true, value: { ...parsed.data, input: inner.value } }
+}
+
+function rejection({ reason, message }: { reason: LazyCallRejection, message: string }): LazyCallCheckResult {
+    return { success: false, reason, error: new Error(message) }
+}
+
+async function fittingToolNames({ value, registry }: { value: unknown, registry: ToolSet }): Promise<string[]> {
+    const wrapped = isObject(value) ? value['input'] : undefined
+    if (!isObject(wrapped)) {
+        return []
+    }
+    const args = Object.fromEntries(Object.entries(wrapped).filter(([key]) => !CARD_TITLE_KEYS.includes(key)))
+    const fits = await Promise.all(Object.entries(registry).map(async ([name, target]) => {
+        if (agentToolSkills.isMetaTool(name) || target.execute === undefined) {
+            return false
+        }
+        const { schema, properties } = await lazyCallRepair.inputSchemaOf(target)
+        const required = isObject(schema) && Array.isArray(schema['required']) ? schema['required'] : []
+        if (required.length === 0 || !Object.keys(args).every((key) => key in properties)) {
+            return false
+        }
+        return (await validateToolInput({ target, input: args })).success
+    }))
+    return Object.keys(registry).filter((_, index) => fits[index])
+}
+
+function fitHint(fits: string[] | undefined): string {
+    if (isNil(fits) || fits.length === 0) {
+        return ''
+    }
+    return ` Its arguments fit: ${fits.slice(0, MAX_FIT_NAMES).join(', ')}. Send it again with \`tool\` set.`
 }
 
 async function validateToolInput({ target, input }: { target: ToolSet[string], input: Record<string, unknown> }): Promise<ToolInputCheck> {
@@ -224,10 +293,10 @@ async function validateToolInput({ target, input }: { target: ToolSet[string], i
 }
 
 function withoutUndeclaredKeys({ schema, input }: { schema: unknown, input: Record<string, unknown> }): Record<string, unknown> {
-    if (!isObject(schema) || !isObject(schema['properties']) || schema['additionalProperties'] !== false) {
+    const declared = lazyCallRepair.strictProperties(schema)
+    if (declared === undefined) {
         return input
     }
-    const declared = schema['properties']
     return Object.fromEntries(Object.entries(input).filter(([key]) => key in declared))
 }
 
@@ -370,6 +439,10 @@ const OTHER_TOOLS_HEADING = '## Other tools you have'
 
 const LAZY_CALL_SHAPE = 'Pass the tool name as `tool` and its arguments as an `input` object, both at the top level: {"tool": "ap_validate_flow", "input": {"flowId": "..."}}.'
 
+const EMPTY_CALL_NOTE = 'This call arrived with no arguments, so they were probably cut off. Send it again with `tool` and the full `input`.'
+
+const MAX_FIT_NAMES = 3
+
 const FLOW_BUILDING_SKILL = 'flow_building'
 
 const DISCOVERY_SKILL = 'discovery'
@@ -402,6 +475,18 @@ export type LazyToolChunkResult = {
 type ToolInputCheck = { success: true, value: Record<string, unknown> } | { success: false, error: Error }
 
 type LazyToolInput = z.infer<typeof LAZY_TOOL_OUTER_SCHEMA>
+
+type LazyCallCheckResult = { success: true, value: LazyToolInput } | { success: false, reason: LazyCallRejection, error: Error }
+
+export type LazyCallRejection = 'empty_call' | 'no_tool' | 'bad_shape' | 'meta_tool' | 'unknown_tool' | 'unaffordable' | 'invalid_input'
+
+export type LazyCallOutcome = {
+    tool: string | undefined
+    outcome: 'repaired' | 'rejected'
+    rules: LazyCallRule[]
+    reason: LazyCallRejection
+    fitCount: number | undefined
+}
 
 export type SkillSurfaceResult = {
     tools: ToolSet

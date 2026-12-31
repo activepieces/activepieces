@@ -1,6 +1,7 @@
+import { stripeProps } from '../common/props';
+import { stripeClient } from '../common/client';
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { stripeAuth } from '../..';
-import { stripeCommon, getClient } from '../common';
+import { stripeAuth } from '../auth';
 
 import { subscriptionOutputSchema } from '../output-schemas';
 export const stripeCancelSubscription = createAction({
@@ -25,7 +26,7 @@ export const stripeCancelSubscription = createAction({
     },
   ],
   props: {
-    subscription: stripeCommon.subscription,
+    subscription: stripeProps.subscription({ required: true }),
     cancel_at_period_end: Property.Checkbox({
       displayName: 'Cancel at Period End',
       description:
@@ -38,7 +39,7 @@ export const stripeCancelSubscription = createAction({
   async run(context) {
     const { subscription, cancel_at_period_end } = context.propsValue;
 
-    const client = getClient(context.auth.secret_text);
+    const client = stripeClient.create({ auth: context.auth });
 
     if (cancel_at_period_end) {
       return await client.subscriptions.update(subscription, {

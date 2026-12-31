@@ -299,6 +299,25 @@ describe('webhook triggers', () => {
     expect(await call({ fn: newActivity.run, ctx: triggerContext({ store, props, body: { ...base, _id: 'a3', type: 'emailsReplied', campaignId: 'cam_1' } }) })).toHaveLength(1);
   });
 
+  it.each([
+    ['contacted', ['emailsSent', 'linkedinSent', 'whatsappMessageSent', 'smsSent', 'apiDone'], 'emailsOpened'],
+    ['hooked', ['emailsOpened', 'linkedinOpened', 'whatsappMessageOpened'], 'emailsClicked'],
+    ['attracted', ['emailsClicked', 'linkedinInviteAccepted'], 'emailsReplied'],
+    ['warmed', ['emailsReplied', 'linkedinReplied', 'whatsappReplied', 'smsReplied'], 'emailsSent'],
+    ['interested', ['interested', 'emailsInterested', 'aircallInterested', 'manualInterested'], 'emailsNotInterested'],
+    ['notInterested', ['notInterested', 'linkedinNotInterested', 'apiNotInterested'], 'apiInterested'],
+    ['emailsUnsubscribed', ['emailsUnsubscribed', 'apiUnsubscribed', 'manualUnsubscribed'], 'entityUnsubscribed'],
+  ])('run fires %s on the activities lemlist counts under it', async (wanted, members, other) => {
+    const store = storeWithSecret('lemlist_new_activity_trigger_key');
+    const props = { eventTypes: [wanted] };
+    const deliver = (type: string) =>
+      call({ fn: newActivity.run, ctx: triggerContext({ store, props, body: { _id: `act_${type}`, type, createdAt: now, secret: 'expected-secret' } }) });
+    for (const type of members) {
+      expect(await deliver(type), type).toHaveLength(1);
+    }
+    expect(await deliver(other)).toEqual([]);
+  });
+
   it('unsubscribed recipient fires on all unsubscribe types only', async () => {
     const store = storeWithSecret('lemlist_unsubscribed_recipient_trigger_key');
     const base = { createdAt: now, secret: 'expected-secret' };

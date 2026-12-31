@@ -1,4 +1,4 @@
-import { PieceAuth, Property } from '@activepieces/pieces-framework';
+import { PieceAuth } from '@activepieces/pieces-framework';
 import { makeRequest, ApitemplateAuthConfig } from './client';
 import { regionDropdown } from './props';
 import { HttpMethod } from '@activepieces/pieces-common';
@@ -14,7 +14,7 @@ Select the region closest to your location for better performance.
 `,
   props: {
     region: regionDropdown,
-    apiKey: Property.ShortText({
+    apiKey: PieceAuth.SecretText({
       displayName: 'API Key',
       description: 'Your APITemplate.io API key',
       required: true,

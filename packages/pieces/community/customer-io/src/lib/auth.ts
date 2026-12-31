@@ -27,12 +27,12 @@ export const customerIOAuth = PieceAuth.CustomAuth({
       description: 'From your Tracking API key.',
       required: true,
     }),
-    track_api_key: Property.ShortText({
+    track_api_key: PieceAuth.SecretText({
       displayName: 'Tracking API Key',
       description: 'The API key paired with the Site ID.',
       required: true,
     }),
-    api_bearer_token: Property.ShortText({
+    api_bearer_token: PieceAuth.SecretText({
       displayName: 'App API Key',
       description: 'Used by the trigger and the App Custom API Call.',
       required: true,

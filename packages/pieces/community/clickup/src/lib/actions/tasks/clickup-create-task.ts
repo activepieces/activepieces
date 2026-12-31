@@ -1,16 +1,14 @@
 import {
-  OAuth2PropertyValue,
+  MarkdownVariant,
   Property,
   createAction,
 } from '@activepieces/pieces-framework';
 import { HttpMethod, getAccessTokenOrThrow } from '@activepieces/pieces-common';
-import { MarkdownVariant } from '@activepieces/pieces-framework';
 
-import {
-  clickupCommon,
-  callClickUpApi,
-  listAccessibleCustomFields,
-} from '../../common';
+import { clickupCommon, callClickUpApi } from '../../common';
+import { clickupCustomFields } from '../../common/custom-fields';
+import { clickUpRateLimit } from '../../common/rate-limit';
+import { clickupTaskBody } from '../../common/task-body';
 import { clickupAuth } from '../../auth';
 import { taskOutputSchema } from '../../output-schemas';
 
@@ -59,22 +57,36 @@ export const clickupCreateTaskAi = createAction({
       displayName: 'Due Date',
       required: false,
     }),
-    due_date_time: Property.Checkbox({
-      description: 'Whether to include time in the due date',
+    due_date_time: Property.StaticDropdown<string, false>({
       displayName: 'Due Date Time',
+      description:
+        'Whether to keep the time of day of the due date. Answer Yes whenever a time is meant. Empty: the time is kept, except 00:00 UTC, which counts as no time.',
       required: false,
-      defaultValue: false,
+      options: {
+        disabled: false,
+        options: [
+          { label: 'Yes', value: 'yes' },
+          { label: 'No', value: 'no' },
+        ],
+      },
     }),
     start_date: Property.DateTime({
       description: 'The start date of the task',
       displayName: 'Start Date',
       required: false,
     }),
-    start_date_time: Property.Checkbox({
-      description: 'Whether to include time in the start date',
+    start_date_time: Property.StaticDropdown<string, false>({
       displayName: 'Start Date Time',
+      description:
+        'Whether to keep the time of day of the start date. Answer Yes whenever a time is meant. Empty: the time is kept, except 00:00 UTC, which counts as no time.',
       required: false,
-      defaultValue: false,
+      options: {
+        disabled: false,
+        options: [
+          { label: 'Yes', value: 'yes' },
+          { label: 'No', value: 'no' },
+        ],
+      },
     }),
     time_estimate: Property.Number({
       description: 'The time estimate for the task in milliseconds',
@@ -88,120 +100,29 @@ export const clickupCreateTaskAi = createAction({
       defaultValue: false,
     }),
     custom_fields_info: Property.MarkDown({
-      value: `Select custom fields\n\nFor custom dropdown fields, choose a dropdown value based on the index (in the list, the first option is index 0, second is 1, third is 2, etc.)`,
+      value: "For dropdown fields, enter an option's name or its position, starting at 0.",
       variant: MarkdownVariant.INFO,
     }),
-    custom_fields: Property.DynamicProperties({
-      auth: clickupAuth,
-      displayName: 'Custom Fields',
-      required: true,
-      refreshers: ['list_id', 'auth'],
-      props: async ({ list_id, auth }) => {
-        if (!list_id || !auth) {
-          return {};
-        }
-
-        const accessToken = getAccessTokenOrThrow(auth as OAuth2PropertyValue);
-
-        const { fields: customFields } = await listAccessibleCustomFields(
-          accessToken,
-          list_id.toString()
-        );
-
-        const dynamicProps: Record<string, any> = {};
-        customFields.forEach((field) => {
-          dynamicProps[field.id] = Property.ShortText({
-            displayName: field.name,
-            description: `Value for the custom field: ${field.name}`,
-            required: false,
-          });
-        });
-
-        return dynamicProps;
-      },
-    }),
+    custom_fields: clickupCustomFields.property(),
   },
 
   async run(configValue) {
-    const {
-      list_id,
-      name,
-      description,
-      status_id,
-      priority_id,
-      assignee_id,
-      is_markdown,
-      due_date,
-      due_date_time,
-      start_date,
-      start_date_time,
-      time_estimate,
-      check_required_custom_fields,
-      custom_fields,
-    } = configValue.propsValue;
+    const accessToken = getAccessTokenOrThrow(configValue.auth);
 
-    type TaskData = {
-      name: string;
-      status?: string | undefined | string[];
-      priority?: number | undefined;
-      assignees?: number[] | undefined;
-      markdown_content?: string;
-      description?: string;
-      due_date?: number;
-      due_date_time?: boolean;
-      start_date?: number;
-      start_date_time?: boolean;
-      time_estimate?: number;
-      check_required_custom_fields?: boolean;
-      custom_fields?: { id: string; value: any }[];
-    };
+    const body = await clickupTaskBody.forCreate({
+      accessToken,
+      input: configValue.propsValue,
+    });
 
-    const data: TaskData = {
-      name,
-      status: status_id,
-      priority: priority_id,
-      assignees: assignee_id,
-    };
-
-    if (is_markdown && description) {
-      data.markdown_content = description;
-    } else if (description) {
-      data.description = description;
-    }
-
-    if (due_date) {
-      data.due_date = new Date(due_date).getTime();
-      data.due_date_time = due_date_time || false;
-    }
-
-    if (start_date) {
-      data.start_date = new Date(start_date).getTime();
-      data.start_date_time = start_date_time || false;
-    }
-
-    if (time_estimate) {
-      data.time_estimate = time_estimate;
-    }
-
-    if (check_required_custom_fields) {
-      data.check_required_custom_fields = check_required_custom_fields;
-    }
-
-    if (custom_fields) {
-      data.custom_fields = Object.entries(custom_fields).map(
-        ([fieldId, value]) => ({
-          id: fieldId,
-          value,
-        })
-      );
-    }
-
-    const response = await callClickUpApi(
-      HttpMethod.POST,
-      `list/${list_id}/task`,
-      getAccessTokenOrThrow(configValue.auth),
-      data
-    );
+    const response = await clickUpRateLimit.retry({
+      request: () =>
+        callClickUpApi(
+          HttpMethod.POST,
+          `list/${configValue.propsValue.list_id}/task`,
+          accessToken,
+          body
+        ),
+    });
 
     return response.body;
   },
