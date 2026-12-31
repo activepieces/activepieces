@@ -1,7 +1,8 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { InputPropertyMap, MarkdownVariant, Property } from '@activepieces/pieces-framework';
+import { InputPropertyMap, Property } from '@activepieces/pieces-framework';
 import { heygenAuth } from './auth';
 import { heygenApiCall, heygenListAll } from './client';
+import { heygenErrors } from './errors';
 import { TemplateVariable } from './template-variables';
 
 const CONNECT_PLACEHOLDER = 'Connect your HeyGen account first';
@@ -119,40 +120,31 @@ export const templateVariables = Property.DynamicProperties({
 	refreshers: ['templateId'],
 	required: false,
 	props: async ({ auth, templateId }): Promise<InputPropertyMap> => {
-		if (!auth || !templateId) return {};
+		if (!templateId) return {};
+		if (!auth) throw new Error(CONNECT_PLACEHOLDER);
 
 		const apiKey = auth.secret_text;
+		const response = await heygenApiCall<{
+			data: { variables?: Record<string, TemplateVariable> | null };
+		}>({
+			apiKey,
+			method: HttpMethod.GET,
+			resourceUri: `/templates/${encodeURIComponent(String(templateId))}`,
+			apiVersion: 'v3',
+		});
+		const definitions = Object.entries(response.data.variables ?? {});
+		const hasType = (type: string) => definitions.some(([, definition]) => definition.type === type);
+		const [avatars, voices] = await Promise.all([
+			hasType('character') ? choicesOrFailure({ subject: 'avatars', load: () => listAvatarChoices(apiKey) }) : undefined,
+			hasType('voice') ? choicesOrFailure({ subject: 'voices', load: () => listVoiceChoices(apiKey) }) : undefined,
+		]);
 
-		try {
-			const response = await heygenApiCall<{
-				data: { variables?: Record<string, TemplateVariable> | null };
-			}>({
-				apiKey,
-				method: HttpMethod.GET,
-				resourceUri: `/templates/${String(templateId)}`,
-				apiVersion: 'v3',
-			});
-			const definitions = Object.entries(response.data.variables ?? {});
-			const hasType = (type: string) => definitions.some(([, definition]) => definition.type === type);
-			const [avatars, voices] = await Promise.all([
-				hasType('character') ? listAvatarChoices(apiKey) : undefined,
-				hasType('voice') ? listVoiceChoices(apiKey) : undefined,
-			]);
-
-			return Object.fromEntries(
-				definitions.flatMap(([name, definition]): [string, InputPropertyMap[string]][] => {
-					const field = variableField({ name, definition, avatars, voices });
-					return field === undefined ? [] : [[name, field]];
-				}),
-			);
-		} catch {
-			return {
-				load_error: Property.MarkDown({
-					value: 'Could not load the variables of this template. Check your API key, or open the template in HeyGen and save it again.',
-					variant: MarkdownVariant.WARNING,
-				}),
-			};
-		}
+		return Object.fromEntries(
+			definitions.flatMap(([name, definition]): [string, InputPropertyMap[string]][] => {
+				const field = variableField({ name, definition, avatars, voices });
+				return field === undefined ? [] : [[name, field]];
+			}),
+		);
 	},
 });
 
@@ -175,8 +167,22 @@ async function loadDropdown({
 		return options.length === 0
 			? { disabled: false, options, placeholder: emptyPlaceholder }
 			: { disabled: false, options };
-	} catch {
-		return { disabled: true, options: [], placeholder: `Could not load ${subject}. Check your API key.` };
+	} catch (error) {
+		return { disabled: true, options: [], placeholder: heygenErrors.loadFailureOf({ error, subject }) };
+	}
+}
+
+async function choicesOrFailure({
+	subject,
+	load,
+}: {
+	subject: string;
+	load: () => Promise<ChoiceList>;
+}): Promise<ChoiceList> {
+	try {
+		return await load();
+	} catch (error) {
+		return { options: [], hasMore: false, failure: heygenErrors.loadFailureOf({ error, subject }) };
 	}
 }
 
@@ -195,10 +201,10 @@ function variableField({
 		case 'text':
 			return Property.LongText({
 				displayName: name,
-				required: false,
+				required: !definition.content,
 				description: definition.content
 					? 'Leave empty to use the text saved in the template.'
-					: "No text is saved in the template. If empty, the video shows the variable's name.",
+					: 'The template has no saved text for this, so it needs a value.',
 			});
 		case 'image':
 			return Property.ShortText({
@@ -225,10 +231,10 @@ function variableField({
 			return Property.StaticDropdown({
 				displayName: name,
 				required: false,
-				description: withOverflowHint({
+				description: choiceDescription({
 					description: "The avatar to show. Empty: the template's own avatar.",
-					hint: ' Not listed? Switch to a dynamic value and enter an ID from List Avatars.',
-					hasMore: avatars?.hasMore,
+					hint: 'Switch to a dynamic value and enter an ID from List Avatars.',
+					choices: avatars,
 				}),
 				options: { disabled: false, options: avatars?.options ?? [] },
 			});
@@ -236,10 +242,10 @@ function variableField({
 			return Property.StaticDropdown({
 				displayName: name,
 				required: false,
-				description: withOverflowHint({
+				description: choiceDescription({
 					description: "The voice to use. Empty: the template's own voice.",
-					hint: ' Not listed? Switch to a dynamic value and enter an ID from List Voices.',
-					hasMore: voices?.hasMore,
+					hint: 'Switch to a dynamic value and enter an ID from List Voices.',
+					choices: voices,
 				}),
 				options: { disabled: false, options: voices?.options ?? [] },
 			});
@@ -248,16 +254,19 @@ function variableField({
 	}
 }
 
-function withOverflowHint({
+function choiceDescription({
 	description,
 	hint,
-	hasMore,
+	choices,
 }: {
 	description: string;
 	hint: string;
-	hasMore: boolean | undefined;
+	choices: ChoiceList | undefined;
 }): string {
-	return hasMore ? description + hint : description;
+	if (choices?.failure) {
+		return `${choices.failure} A saved choice is kept. ${hint}`;
+	}
+	return choices?.hasMore ? `${description} Not listed? ${hint}` : description;
 }
 
 async function listAvatarChoices(apiKey: string): Promise<ChoiceList> {
@@ -333,4 +342,5 @@ type Choice = {
 type ChoiceList = {
 	options: Choice[];
 	hasMore: boolean;
+	failure?: string;
 };
