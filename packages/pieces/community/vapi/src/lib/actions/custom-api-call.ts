@@ -1,6 +1,9 @@
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
+import { createCustomApiCallAction, toFailsafeOutput } from '@activepieces/pieces-common';
 import { createAction } from '@activepieces/pieces-framework';
 import { vapiAuth, VAPI_BASE_URL } from '../auth';
+
+const VAPI_HOST = new URL(VAPI_BASE_URL).hostname;
+const VAPI_ORIGIN = `https://${VAPI_HOST}`;
 
 const base = createCustomApiCallAction({
   baseUrl: () => VAPI_BASE_URL,
@@ -10,10 +13,15 @@ const base = createCustomApiCallAction({
   }),
   props: {
     url: {
-      description: `Full URL, or a path relative to ${VAPI_BASE_URL}`,
+      description: `Full URL, or a path relative to ${VAPI_BASE_URL}. Other hosts are called without your API key.`,
       placeholder: '/call',
     },
   },
+});
+
+const baseWithoutKey = createCustomApiCallAction({
+  baseUrl: () => VAPI_BASE_URL,
+  auth: vapiAuth,
 });
 
 export const vapiCustomApiCall = createAction({
@@ -27,8 +35,16 @@ export const vapiCustomApiCall = createAction({
   propertyGroups: base.propertyGroups,
   errorHandlingOptions: base.errorHandlingOptions,
   async run(context) {
-    assertOnVapiApi(readUrl(context.propsValue));
-    return base.run(context);
+    let sendsKey: boolean;
+    try {
+      sendsKey = isVapiApi(readUrl(context.propsValue));
+    } catch (error) {
+      if (context.propsValue.failsafe) {
+        return toFailsafeOutput({ error, requestBody: context.propsValue.body });
+      }
+      throw error;
+    }
+    return sendsKey ? base.run(context) : baseWithoutKey.run(context);
   },
 });
 
@@ -43,22 +59,22 @@ function readUrl(propsValue: unknown): string {
   return typeof field.url === 'string' ? field.url.trim() : '';
 }
 
-function assertOnVapiApi(url: string): void {
+function isVapiApi(url: string): boolean {
   if (!/^[a-z][a-z0-9+.-]*:/i.test(url) && !url.startsWith('//')) {
-    return;
+    return true;
   }
-  const allowed = new URL(VAPI_BASE_URL);
   let target: URL;
   try {
     target = new URL(url);
   } catch {
-    throw new Error(
-      `"${url}" is not a valid URL. Use a path such as /call, or a full URL under ${VAPI_BASE_URL}.`
-    );
+    throw new Error(`"${url}" is not a valid URL. Use a path such as /call, or a full URL under ${VAPI_ORIGIN}.`);
   }
-  if (target.origin !== allowed.origin || target.username !== '' || target.password !== '') {
-    throw new Error(
-      `Custom API Call only sends your Vapi API key to ${VAPI_BASE_URL}. Use a path such as /call, or a full URL under that address.`
-    );
+  const hasLogin = target.username !== '' || target.password !== '';
+  if (target.origin === VAPI_ORIGIN && !hasLogin) {
+    return true;
   }
+  if (target.hostname === VAPI_HOST || !['http:', 'https:'].includes(target.protocol)) {
+    throw new Error(`Use a path such as /call, or a full URL under ${VAPI_ORIGIN}.`);
+  }
+  return false;
 }
