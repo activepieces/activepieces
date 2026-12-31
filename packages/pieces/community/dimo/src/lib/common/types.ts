@@ -86,7 +86,7 @@ export type BooleanTrigger = {
 export type VehicleEventTrigger = NumericTrigger | BooleanTrigger;
 
 export interface CreateWebhookParams {
-	service: 'telemetry.signals' | 'telemetry.events';
+	service: 'signals' | 'events';
 	metricName: string;
 	condition: string;
 	coolDownPeriod: number;
