@@ -22,12 +22,12 @@ export const updateTask = createAction({
   displayName: 'Update Task',
   description: 'Updates an existing task in Motion.',
   audience: 'both',
-  aiMetadata: { description: 'Updates fields on an existing Motion task identified by task ID — name, description, due date, duration, status, priority, assignee, and labels. Use when an agent needs to modify a known task rather than create one. Requires the task ID; only the provided fields are changed. Idempotent: re-applying the same values leaves the task in the same state.', idempotent: true },
+  aiMetadata: { description: 'Updates fields on an existing Motion task identified by task ID — name, description, due date, duration, status, priority, project, assignee, and labels. Use when an agent needs to modify a known task rather than create one. Requires the task ID; only the provided fields are sent. Idempotent: re-applying the same values leaves the task in the same state.', idempotent: true },
   props: {
     workspaceId: workspaceId('Workspace'),
     taskId: taskId,
     emptyFieldsNote: Property.MarkDown({
-      value: 'Fields left empty keep their current value.',
+      value: 'Only the fields you fill in are sent to Motion.',
       variant: MarkdownVariant.INFO,
     }),
     name: Property.ShortText({
