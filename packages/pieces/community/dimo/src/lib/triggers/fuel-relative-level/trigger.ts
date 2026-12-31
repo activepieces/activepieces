@@ -3,9 +3,15 @@ import { HttpError } from '@activepieces/pieces-common';
 import { dimoAuth } from '../../auth';
 import { WebhookHandshakeStrategy } from '@activepieces/pieces-framework';
 import { DimoClient, getNumberExpression } from '../../common/helpers';
-import { CreateWebhookParams, WebhookInfo, WebhookPayload } from '../../common/types';
+import { CreateWebhookParams, WebhookInfo } from '../../common/types';
 import { TriggerField } from '../../common/constants';
-import { operatorStaticDropdown, verificationTokenInput } from '../../common/props';
+import {
+	operatorStaticDropdown,
+	verificationTokenInput,
+	vehicleTokenIdsInput,
+	coolDownPeriodInput,
+} from '../../common/props';
+import { dimoWebhooks } from '../../common/webhooks';
 
 const TRIGGER_KEY = 'dimo-fuel-relative-level-trigger';
 
@@ -13,33 +19,35 @@ export const fuelRelativeTrigger = createTrigger({
 	auth: dimoAuth,
 	name: 'fuel-relative-level-trigger',
 	classification: 'READ',
-	displayName: 'Fuel System Relative Level Trigger',
-	description: 'Triggers when vehicle fuel system relative level meets the specified condition.',
+	displayName: 'New Fuel Level (%)',
+	description: 'Triggers when the fuel level, in percent, meets your condition.',
 	aiMetadata: {
 		description:
 			'Fires via DIMO webhook when a monitored vehicle reports a fuel-system relative level reading (percent of tank capacity, 0-100) that satisfies the configured comparison operator against the threshold. Each event represents a single relative fuel-level telemetry signal and includes the vehicle token ID, timestamp, and the fuel percentage. Use to detect a fuel tank dropping below or rising above a percentage threshold.',
 	},
+	propertyGroups: [
+		{ key: 'vehicles', display: 'section', label: 'Vehicles', icon: 'location', props: ['vehicleTokenIds'] },
+		{ key: 'condition', display: 'section', label: 'Condition', icon: 'filter', props: ['operator', 'fuelPercentage'] },
+		{
+			key: 'webhook',
+			display: 'section',
+			label: 'Webhook settings',
+			icon: 'sliders',
+			props: ['coolDownPeriod', 'verificationToken'],
+		},
+	],
 	type: TriggerStrategy.WEBHOOK,
 
 	props: {
-		vehicleTokenIds: Property.Array({
-			displayName: 'Vehicle Token IDs',
-			description:
-				'List of vehicle token IDs to monitor (leave empty or select All Vehicles to monitor all vehicles with permissions).',
-			required: false,
-		}),
+		vehicleTokenIds: vehicleTokenIdsInput,
 		operator: operatorStaticDropdown,
 		fuelPercentage: Property.Number({
-			displayName: 'Fuel Level (%)',
-			description: 'The fuel level as a percentage (0-100) to compare against.',
+			displayName: 'Fuel Level',
+			description: 'Percent, from 0 to 100.',
 			required: true,
+			width: 'half',
 		}),
-		coolDownPeriod: Property.Number({
-			displayName: 'Cool Down Period (seconds)',
-			description: 'Minimum number of seconds between successive webhook firings',
-			required: true,
-			defaultValue: 30,
-		}),
+		coolDownPeriod: coolDownPeriodInput,
 		verificationToken: verificationTokenInput,
 	},
 	handshakeConfiguration: {
@@ -75,8 +83,8 @@ export const fuelRelativeTrigger = createTrigger({
 				? vehicleTokenIds.map(String)
 				: [];
 		const webhookPayload: CreateWebhookParams = {
-			service: 'telemetry.signals',
-			metricName: TriggerField.PowertrainFuelSystemRelativeLevel,
+			service: 'signals',
+			metricName: dimoWebhooks.signalMetricName({ field: TriggerField.PowertrainFuelSystemRelativeLevel }),
 			condition: getNumberExpression(operator, fuelPercentage),
 			coolDownPeriod,
 			description: `Fuel relative level trigger: ${operator} ${fuelPercentage}%`,
@@ -131,13 +139,9 @@ export const fuelRelativeTrigger = createTrigger({
 		}
 	},
 	async run(context) {
-		const webhookBody = context.payload.body as WebhookPayload;
+		const webhookBody = dimoWebhooks.parseSignalPayload({ body: context.payload.body });
 
-		if (
-			!webhookBody ||
-			typeof webhookBody !== 'object' ||
-			webhookBody.name !== TriggerField.PowertrainFuelSystemRelativeLevel
-		) {
+		if (!webhookBody || webhookBody.name !== TriggerField.PowertrainFuelSystemRelativeLevel) {
 			return [];
 		}
 		const fuelPercentage = webhookBody.valueNumber;

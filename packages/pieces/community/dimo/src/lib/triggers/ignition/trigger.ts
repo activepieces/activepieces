@@ -3,13 +3,14 @@ import { HttpError } from '@activepieces/pieces-common';
 import { dimoAuth } from '../../auth';
 import { WebhookHandshakeStrategy } from '@activepieces/pieces-framework';
 import { DimoClient, getBooleanExpression } from '../../common/helpers';
-import {
-	CreateWebhookParams,
-	WebhookInfo,
-	WebhookPayload,
-} from '../../common/types';
+import { CreateWebhookParams, WebhookInfo } from '../../common/types';
 import { TriggerField } from '../../common/constants';
-import { verificationTokenInput } from '../../common/props';
+import {
+	verificationTokenInput,
+	vehicleTokenIdsInput,
+	coolDownPeriodInput,
+} from '../../common/props';
+import { dimoWebhooks } from '../../common/webhooks';
 
 const TRIGGER_KEY = 'dimo-ignition-trigger';
 
@@ -17,38 +18,39 @@ export const ignitionTrigger = createTrigger({
 	auth: dimoAuth,
 	name: 'ignition-trigger',
 	classification: 'READ',
-	displayName: 'Ignition Status Trigger',
-	description: 'Triggers when vehicle ignition status changes (ON/OFF).',
+	displayName: 'New Ignition Status',
+	description: 'Triggers when a vehicle reports the ignition state you choose.',
 	aiMetadata: {
 		description:
 			"Fires via DIMO webhook when a monitored vehicle's ignition status matches the selected state (ON or OFF). Each event represents a single ignition telemetry signal and includes the vehicle token ID, timestamp, a boolean isIgnitionOn flag, and an ON/OFF label. Use to detect when a vehicle is started or shut off (e.g. trip start/end).",
 	},
+	propertyGroups: [
+		{ key: 'vehicles', display: 'section', label: 'Vehicles', icon: 'location', props: ['vehicleTokenIds'] },
+		{ key: 'condition', display: 'section', label: 'Condition', icon: 'filter', props: ['ignitionState'] },
+		{
+			key: 'webhook',
+			display: 'section',
+			label: 'Webhook settings',
+			icon: 'sliders',
+			props: ['coolDownPeriod', 'verificationToken'],
+		},
+	],
 	type: TriggerStrategy.WEBHOOK,
 	props: {
-		vehicleTokenIds: Property.Array({
-			displayName: 'Vehicle Token IDs',
-			description:
-				'List of vehicle token IDs to monitor (leave empty to monitor all vehicles with permissions).',
-			required: false,
-		}),
+		vehicleTokenIds: vehicleTokenIdsInput,
 		ignitionState: Property.StaticDropdown({
 			displayName: 'Ignition State',
-			description: 'Trigger when ignition turns ON or OFF.',
 			required: true,
 			defaultValue: 'on',
+			display: 'cards',
 			options: {
 				options: [
-					{ label: 'ON (ignition turned on)', value: 'on' },
-					{ label: 'OFF (ignition turned off)', value: 'off' },
+					{ label: 'On', value: 'on' },
+					{ label: 'Off', value: 'off' },
 				],
 			},
 		}),
-		coolDownPeriod: Property.Number({
-			displayName: 'Cool Down Period (seconds)',
-			description: 'Minimum number of seconds between successive webhook firings',
-			required: true,
-			defaultValue: 30,
-		}),
+		coolDownPeriod: coolDownPeriodInput,
 		verificationToken: verificationTokenInput,
 	},
 	handshakeConfiguration: {
@@ -83,8 +85,8 @@ export const ignitionTrigger = createTrigger({
 				: [];
 
 		const webhookPayload: CreateWebhookParams = {
-			service: 'telemetry.signals',
-			metricName: TriggerField.IsIgnitionOn,
+			service: 'signals',
+			metricName: dimoWebhooks.signalMetricName({ field: TriggerField.IsIgnitionOn }),
 			condition: getBooleanExpression(ignitionState.toLowerCase() === 'on'),
 			coolDownPeriod,
 			description: `Ignition trigger: ${ignitionState.toUpperCase()}`,
@@ -140,13 +142,9 @@ export const ignitionTrigger = createTrigger({
 		}
 	},
 	async run(context) {
-		const webhookBody = context.payload.body as WebhookPayload;
+		const webhookBody = dimoWebhooks.parseSignalPayload({ body: context.payload.body });
 
-		if (
-			!webhookBody ||
-			typeof webhookBody !== 'object' ||
-			webhookBody.name !== TriggerField.IsIgnitionOn
-		) {
+		if (!webhookBody || webhookBody.name !== TriggerField.IsIgnitionOn) {
 			return [];
 		}
 
@@ -178,7 +176,7 @@ export const ignitionTrigger = createTrigger({
 		timestamp: '2025-05-07T22:50:23Z',
 		signal: 'isIgnitionOn',
 		ignitionStatus: 'ON',
-		isIgnitionOn: 1,
+		isIgnitionOn: true,
 		rawValue: 1,
 		source: '0xF26421509Efe92861a587482100c6d728aBf1CD0',
 		producer: 'did:nft:137:0x9c94C395cBcBDe662235E0A9d3bB87Ad708561BA_31700',

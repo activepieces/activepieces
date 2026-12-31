@@ -3,13 +3,14 @@ import { HttpError } from '@activepieces/pieces-common';
 import { dimoAuth } from '../../auth';
 import { WebhookHandshakeStrategy } from '@activepieces/pieces-framework';
 import { DimoClient, getBooleanExpression } from '../../common/helpers';
-import {
-	CreateWebhookParams,
-	WebhookInfo,
-	WebhookPayload,
-} from '../../common/types';
+import { CreateWebhookParams, WebhookInfo } from '../../common/types';
 import { TriggerField } from '../../common/constants';
-import { verificationTokenInput } from '../../common/props';
+import {
+	verificationTokenInput,
+	vehicleTokenIdsInput,
+	coolDownPeriodInput,
+} from '../../common/props';
+import { dimoWebhooks } from '../../common/webhooks';
 
 const TRIGGER_KEY = 'dimo-battery-is-charging-trigger';
 
@@ -17,38 +18,39 @@ export const batteryChargingTrigger = createTrigger({
 	auth: dimoAuth,
 	name: 'battery-is-charging-trigger',
 	classification: 'READ',
-	displayName: 'Battery is Charging Trigger',
-	description: 'Triggers when vehicle battery charging status changes (True/False).',
+	displayName: 'New Battery Charging Status',
+	description: 'Triggers when a vehicle reports the charging state you choose.',
 	aiMetadata: {
 		description:
 			"Fires via DIMO webhook when a monitored vehicle's traction-battery charging status matches the selected state (charging = true, or not charging = false). Each event represents a single charging-status telemetry signal and includes the vehicle token ID, timestamp, a boolean isCharging flag, and a CHARGING/NOT CHARGING label. Use to detect when a vehicle starts or stops charging.",
 	},
+	propertyGroups: [
+		{ key: 'vehicles', display: 'section', label: 'Vehicles', icon: 'location', props: ['vehicleTokenIds'] },
+		{ key: 'condition', display: 'section', label: 'Condition', icon: 'filter', props: ['chargingState'] },
+		{
+			key: 'webhook',
+			display: 'section',
+			label: 'Webhook settings',
+			icon: 'sliders',
+			props: ['coolDownPeriod', 'verificationToken'],
+		},
+	],
 	type: TriggerStrategy.WEBHOOK,
 	props: {
-		vehicleTokenIds: Property.Array({
-			displayName: 'Vehicle Token IDs',
-			description:
-				'List of vehicle token IDs to monitor (leave empty to monitor all vehicles with permissions).',
-			required: false,
-		}),
+		vehicleTokenIds: vehicleTokenIdsInput,
 		chargingState: Property.StaticDropdown({
 			displayName: 'Charging State',
-			description: 'Trigger when battery starts or stops charging',
 			required: true,
 			defaultValue: 'true',
+			display: 'cards',
 			options: {
 				options: [
-					{ label: 'True (battery is charging)', value: 'true' },
-					{ label: 'False (battery is not charging)', value: 'false' },
+					{ label: 'Charging', value: 'true' },
+					{ label: 'Not charging', value: 'false' },
 				],
 			},
 		}),
-		coolDownPeriod: Property.Number({
-			displayName: 'Cool Down Period (seconds)',
-			description: 'Minimum number of seconds between successive webhook firings',
-			required: true,
-			defaultValue: 30,
-		}),
+		coolDownPeriod: coolDownPeriodInput,
 		verificationToken: verificationTokenInput,
 	},
 	handshakeConfiguration: {
@@ -81,8 +83,8 @@ export const batteryChargingTrigger = createTrigger({
 				: [];
 
 		const webhookPayload: CreateWebhookParams = {
-			service: 'telemetry.signals',
-			metricName: TriggerField.PowertrainTractionBatteryChargingIsCharging,
+			service: 'signals',
+			metricName: dimoWebhooks.signalMetricName({ field: TriggerField.PowertrainTractionBatteryChargingIsCharging }),
 			condition: getBooleanExpression(chargingState === 'true'),
 			coolDownPeriod,
 			description: `Battery charging trigger: ${
@@ -140,13 +142,9 @@ export const batteryChargingTrigger = createTrigger({
 		}
 	},
 	async run(context) {
-		const webhookBody = context.payload.body as WebhookPayload;
+		const webhookBody = dimoWebhooks.parseSignalPayload({ body: context.payload.body });
 
-		if (
-			!webhookBody ||
-			typeof webhookBody !== 'object' ||
-			webhookBody.name !== TriggerField.PowertrainTractionBatteryChargingIsCharging
-		) {
+		if (!webhookBody || webhookBody.name !== TriggerField.PowertrainTractionBatteryChargingIsCharging) {
 			return [];
 		}
 		const isCharging = webhookBody.valueNumber === 1;

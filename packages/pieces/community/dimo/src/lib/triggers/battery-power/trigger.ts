@@ -2,9 +2,15 @@ import { createTrigger, TriggerStrategy, Property } from '@activepieces/pieces-f
 import { HttpError } from '@activepieces/pieces-common';
 import { dimoAuth } from '../../auth';
 import { DimoClient, getNumberExpression } from '../../common/helpers';
-import { CreateWebhookParams, WebhookInfo, WebhookPayload } from '../../common/types';
+import { CreateWebhookParams, WebhookInfo } from '../../common/types';
 import { TriggerField } from '../../common/constants';
-import { operatorStaticDropdown, verificationTokenInput } from '../../common/props';
+import {
+	operatorStaticDropdown,
+	verificationTokenInput,
+	vehicleTokenIdsInput,
+	coolDownPeriodInput,
+} from '../../common/props';
+import { dimoWebhooks } from '../../common/webhooks';
 import { WebhookHandshakeStrategy } from '@activepieces/pieces-framework';
 
 const TRIGGER_KEY = 'dimo-battery-power-trigger';
@@ -13,32 +19,34 @@ export const batteryPowerTrigger = createTrigger({
 	auth: dimoAuth,
 	name: 'battery-power-trigger',
 	classification: 'READ',
-	displayName: 'Battery Current Power Trigger',
-	description: 'Triggers when vehicle battery current power meets the specified condition.',
+	displayName: 'New Battery Power Reading',
+	description: 'Triggers when the battery power meets your condition.',
 	aiMetadata: {
 		description:
-			'Fires via DIMO webhook when a monitored vehicle reports a traction-battery current-power reading (watts) that satisfies the configured comparison operator against the threshold. Each event represents a single battery-power telemetry signal and includes the vehicle token ID, timestamp, power in watts/kilowatts, and a derived status (Charging when negative, Discharging when positive, Idle). Use to monitor instantaneous battery power draw or charge flow.',
+			'Fires via DIMO webhook when a monitored vehicle reports a traction-battery current-power reading (watts) that satisfies the configured comparison operator against the threshold. Each event represents a single battery-power telemetry signal and includes the vehicle token ID, timestamp, power in watts/kilowatts, and a derived status (Charging when positive, Discharging when negative, Idle). Use to monitor instantaneous battery power draw or charge flow.',
 	},
+	propertyGroups: [
+		{ key: 'vehicles', display: 'section', label: 'Vehicles', icon: 'location', props: ['vehicleTokenIds'] },
+		{ key: 'condition', display: 'section', label: 'Condition', icon: 'filter', props: ['operator', 'powerWatts'] },
+		{
+			key: 'webhook',
+			display: 'section',
+			label: 'Webhook settings',
+			icon: 'sliders',
+			props: ['coolDownPeriod', 'verificationToken'],
+		},
+	],
 	type: TriggerStrategy.WEBHOOK,
 	props: {
-		vehicleTokenIds: Property.Array({
-			displayName: 'Vehicle Token IDs',
-			description:
-				'List of vehicle token IDs to monitor (leave empty to monitor all vehicles with permissions).',
-			required: false,
-		}),
+		vehicleTokenIds: vehicleTokenIdsInput,
 		operator: operatorStaticDropdown,
 		powerWatts: Property.Number({
-			displayName: 'Battery Power (Watts)',
-			description: 'The battery power in watts to compare against.',
+			displayName: 'Battery Power',
+			description: 'In watts. Positive while charging.',
 			required: true,
+			width: 'half',
 		}),
-		coolDownPeriod: Property.Number({
-			displayName: 'Cool Down Period (seconds)',
-			description: 'Minimum number of seconds between successive webhook firings',
-			required: true,
-			defaultValue: 30,
-		}),
+		coolDownPeriod: coolDownPeriodInput,
 		verificationToken: verificationTokenInput,
 	},
 	handshakeConfiguration: {
@@ -71,8 +79,8 @@ export const batteryPowerTrigger = createTrigger({
 				: [];
 
 		const webhookPayload: CreateWebhookParams = {
-			service: 'telemetry.signals',
-			metricName: TriggerField.PowertrainTractionBatteryCurrentPower,
+			service: 'signals',
+			metricName: dimoWebhooks.signalMetricName({ field: TriggerField.PowertrainTractionBatteryCurrentPower }),
 			condition: getNumberExpression(operator, powerWatts),
 			coolDownPeriod,
 			description: `Battery power trigger: ${operator} ${powerWatts}W`,
@@ -128,20 +136,16 @@ export const batteryPowerTrigger = createTrigger({
 		}
 	},
 	async run(context) {
-		const webhookBody = context.payload.body as WebhookPayload;
+		const webhookBody = dimoWebhooks.parseSignalPayload({ body: context.payload.body });
 
-		if (
-			!webhookBody ||
-			typeof webhookBody !== 'object' ||
-			webhookBody.name !== TriggerField.PowertrainTractionBatteryCurrentPower
-		) {
+		if (!webhookBody || webhookBody.name !== TriggerField.PowertrainTractionBatteryCurrentPower) {
 			return [];
 		}
 
 		const powerWatts = webhookBody.valueNumber;
 		const powerKw = Math.round((powerWatts / 1000) * 100) / 100; // Convert watts to kilowatts
-		const isCharging = powerWatts < 0; // Negative power typically means charging
-		const isDischarging = powerWatts > 0; // Positive power typically means discharging
+		const isCharging = powerWatts > 0;
+		const isDischarging = powerWatts < 0;
 
 		return [
 			{
@@ -172,11 +176,11 @@ export const batteryPowerTrigger = createTrigger({
 		timestamp: '2025-05-07T22:50:23Z',
 		signal: 'powertrainTractionBatteryCurrentPower',
 		powerWatts: 154.5,
-		powerKw: 1,
-		isCharging: false,
+		powerKw: 0.15,
+		isCharging: true,
 		isDischarging: false,
 		powerStatus: 'Charging',
-		rawValue: 22,
+		rawValue: 154.5,
 		source: '0xF26421509Efe92861a587482100c6d728aBf1CD0',
 		producer: 'did:nft:137:0x9c94C395cBcBDe662235E0A9d3bB87Ad708561BA_31700',
 		eventId: '2wmskfxoQk8r4chUZCat7tSnJLN',

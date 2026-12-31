@@ -3,9 +3,15 @@ import { HttpError } from '@activepieces/pieces-common';
 import { dimoAuth } from '../../auth';
 import { WebhookHandshakeStrategy } from '@activepieces/pieces-framework';
 import { DimoClient, getNumberExpression } from '../../common/helpers';
-import { CreateWebhookParams, WebhookInfo, WebhookPayload } from '../../common/types';
+import { CreateWebhookParams, WebhookInfo } from '../../common/types';
 import { TriggerField } from '../../common/constants';
-import { operatorStaticDropdown, verificationTokenInput } from '../../common/props';
+import {
+	operatorStaticDropdown,
+	verificationTokenInput,
+	vehicleTokenIdsInput,
+	coolDownPeriodInput,
+} from '../../common/props';
+import { dimoWebhooks } from '../../common/webhooks';
 
 const TRIGGER_KEY = 'dimo-speed-trigger';
 
@@ -13,33 +19,35 @@ export const speedTrigger = createTrigger({
 	auth: dimoAuth,
 	name: 'speed-trigger',
 	classification: 'READ',
-	displayName: 'Speed Trigger',
-	description: 'Triggers when vehicle speed meets specified conditions.',
+	displayName: 'New Speed Reading',
+	description: 'Triggers when the speed meets your condition.',
 	aiMetadata: {
 		description:
 			'Fires via DIMO webhook when a monitored vehicle reports a speed reading (km/h) that satisfies the configured comparison operator against the threshold. Each event represents a single speed telemetry signal and includes the vehicle token ID, timestamp, and the measured speed value. Use to detect speeding, movement, or a vehicle coming to a stop.',
 	},
+	propertyGroups: [
+		{ key: 'vehicles', display: 'section', label: 'Vehicles', icon: 'location', props: ['vehicleTokenIds'] },
+		{ key: 'condition', display: 'section', label: 'Condition', icon: 'filter', props: ['operator', 'speedValue'] },
+		{
+			key: 'webhook',
+			display: 'section',
+			label: 'Webhook settings',
+			icon: 'sliders',
+			props: ['coolDownPeriod', 'verificationToken'],
+		},
+	],
 	type: TriggerStrategy.WEBHOOK,
 
 	props: {
-		vehicleTokenIds: Property.Array({
-			displayName: 'Vehicle Token IDs',
-			description:
-				'List of vehicle token IDs to monitor (leave empty to monitor all vehicles with permissions).',
-			required: false,
-		}),
+		vehicleTokenIds: vehicleTokenIdsInput,
 		operator: operatorStaticDropdown,
 		speedValue: Property.Number({
-			displayName: 'Speed Value (km/h)',
-			description: 'Speed value to compare against in kilometers per hour',
+			displayName: 'Speed',
+			description: 'In km/h.',
 			required: true,
+			width: 'half',
 		}),
-		coolDownPeriod: Property.Number({
-			displayName: 'Cool Down Period (seconds)',
-			description: 'Minimum number of seconds between successive webhook firings',
-			required: true,
-			defaultValue: 30,
-		}),
+		coolDownPeriod: coolDownPeriodInput,
 		verificationToken: verificationTokenInput,
 	},
 	handshakeConfiguration: {
@@ -74,8 +82,8 @@ export const speedTrigger = createTrigger({
 				: [];
 
 		const webhookPayload: CreateWebhookParams = {
-			service: 'telemetry.signals',
-			metricName: TriggerField.Speed,
+			service: 'signals',
+			metricName: dimoWebhooks.signalMetricName({ field: TriggerField.Speed }),
 			condition: getNumberExpression(operator, speedValue),
 			coolDownPeriod,
 			description: `Speed trigger: ${operator} ${speedValue} km/h`,
@@ -132,12 +140,9 @@ export const speedTrigger = createTrigger({
 	},
 
 	async run(context) {
-		const webhookBody = context.payload.body as WebhookPayload;
-		if (
-			!webhookBody ||
-			typeof webhookBody !== 'object' ||
-			webhookBody.name !== TriggerField.Speed
-		) {
+		const webhookBody = dimoWebhooks.parseSignalPayload({ body: context.payload.body });
+
+		if (!webhookBody || webhookBody.name !== TriggerField.Speed) {
 			return [];
 		}
 
