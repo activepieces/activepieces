@@ -53,7 +53,7 @@ export const createChartAction = createAction({
     }),
     data_values: Property.Array({
       displayName: 'Data Values',
-      description: 'One number per label, in the same order.',
+      description: 'One number per label, in the same order. No thousands commas.',
       required: true,
     }),
     background_color: Property.ShortText({
@@ -84,7 +84,7 @@ export const createChartAction = createAction({
       options: {
         options: [
           { label: 'PNG', value: 'png', description: 'Most common', icon: 'file' },
-          { label: 'SVG', value: 'svg', description: 'Stays sharp', icon: 'code' },
+          { label: 'SVG', value: 'svg', description: 'For web pages', icon: 'code' },
         ],
       },
       defaultValue: 'png',
@@ -179,6 +179,7 @@ export const createChartAction = createAction({
     }
 
     const imageBuffer = await response.arrayBuffer();
+    chartImage.assertRendered(imageBuffer);
     const dataUrl = chartImage.toDataUrl({ image: imageBuffer, format });
 
     return {
