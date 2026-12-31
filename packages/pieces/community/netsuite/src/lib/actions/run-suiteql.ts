@@ -4,9 +4,9 @@ import {
   Property,
 } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
-import { netsuiteAuth } from '../..';
+import { netsuiteAuth } from '../auth';
 import { NetSuiteClient } from '../common/client';
-import { format as formatSQL, ParamItems } from 'sql-formatter';
+import { format as formatSQL } from 'sql-formatter';
 
 export const runSuiteQL = createAction({
   name: 'runSuiteQL',
@@ -53,16 +53,12 @@ export const runSuiteQL = createAction({
     const client = new NetSuiteClient(context.auth.props);
 
     const query = context.propsValue.query;
-    const args: string[] = (context.propsValue.args as string[]) || [];
+    const args = context.propsValue.args || [];
 
     // numbered placeholders: https://github.com/sql-formatter-org/sql-formatter/blob/master/docs/params.md#numbered-placeholders
-    const formattedArgs = args.reduce((acc, arg, idx) => {
-      // numbered placeholders are 1 indexed
-      const argNum = idx + 1;
-      // use q notation to escape quotes
-      acc[argNum] = `q'{${arg}}'`;
-      return acc;
-    }, {} as ParamItems);
+    const formattedArgs = Object.fromEntries(
+      args.map((arg, idx) => [String(idx + 1), textLiteral(String(arg))])
+    );
 
     // netsuite uses oracle sql: https://docs.oracle.com/en/cloud/saas/netsuite/ns-online-help/section_156257790831.html
     const formattedSQL = formatSQL(query, {
@@ -79,3 +75,7 @@ export const runSuiteQL = createAction({
     });
   },
 });
+
+function textLiteral(value: string): string {
+  return value.includes("}'") ? `'${value.replace(/'/g, "''")}'` : `q'{${value}}'`;
+}

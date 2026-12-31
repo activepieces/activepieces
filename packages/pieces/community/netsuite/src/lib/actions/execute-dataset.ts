@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
-import { netsuiteAuth } from '../..';
-import { NetSuiteClient } from '../common/client';
+import { netsuiteAuth } from '../auth';
+import { NetSuiteClient, netsuiteErrors } from '../common/client';
 
 export const executeDataset = createAction({
   name: 'executeDataset',
@@ -58,11 +58,11 @@ export const executeDataset = createAction({
               value: item.id,
             })),
           };
-        } catch {
+        } catch (error) {
           return {
             disabled: true,
             options: [],
-            placeholder: 'Failed to load datasets. Check your connection.',
+            placeholder: netsuiteErrors.datasetsMessage({ error }),
           };
         }
       },

@@ -1,6 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
-import { netsuiteAuth } from '../..';
+import { netsuiteAuth } from '../auth';
 import { NetSuiteClient } from '../common/client';
 
 export const getCustomer = createAction({
