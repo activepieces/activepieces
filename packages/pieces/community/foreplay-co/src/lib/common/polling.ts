@@ -29,7 +29,7 @@ function legacyPollingIntervalProp() {
 function pageSizeProp() {
   return Property.Number({
     displayName: 'Ads Checked per Poll',
-    description: 'Ads read per page, 1 to 50.',
+    description: `Ads read per page, 1 to ${MAX_PAGE_SIZE}. Empty: 10. Ads beyond ${MAX_POLL_PAGES} pages follow on the next poll.`,
     required: false,
     defaultValue: 10,
   });

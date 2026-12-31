@@ -11,7 +11,8 @@ const LEGACY_NICHES: Record<string, string> = { food: 'food/drink', health: 'hea
 const DROPPED_NICHES = ['finance', 'sports', 'travel', 'automotive'];
 const HUMAN_NICHE_OPTIONS = [
   ...options(NICHES),
-  ...[...Object.keys(LEGACY_NICHES), ...DROPPED_NICHES].map((n) => ({ label: `${label(n)} (legacy)`, value: n })),
+  ...Object.keys(LEGACY_NICHES).map((n) => ({ label: `${label(n)} (legacy)`, value: n })),
+  ...DROPPED_NICHES.map((n) => ({ label: `${label(n)} (retired, ignored)`, value: n })),
 ];
 const MARKET_TARGETS = ['b2b', 'b2c'];
 const LANGUAGES = ['Afrikaans', 'Albanian', 'Arabic', 'Armenian', 'Azerbaijani', 'Bambara', 'Basque', 'Bengali', 'Bosnian', 'Bulgarian', 'Burmese', 'Catalan, Valencian', 'Central Khmer', 'Chichewa, Chewa, Nyanja', 'Corsican', 'Croatian', 'Czech', 'Danish', 'Dutch, Flemish', 'English', 'Estonian', 'Finnish', 'French', 'Galician', 'Georgian', 'German', 'Greek (modern)', 'Guaraní', 'Hausa', 'Hebrew (modern)', 'Hindi', 'Hungarian', 'Icelandic', 'Indonesian', 'Italian', 'Japanese', 'Javanese', 'Kannada', 'Kazakh', 'Korean', 'Latin', 'Latvian', 'Lingala', 'Lithuanian', 'Luxembourgish, Letzeburgesch', 'Macedonian', 'Malagasy', 'Malay', 'Malayalam', 'Maltese', 'Maori', 'Marathi', 'Mongolian', 'Norwegian', 'Oriya', 'Oromo', 'Persian', 'Polish', 'Portuguese', 'Romanian, Moldavian, Moldovan', 'Russian', 'Serbian', 'Shona', 'Sinhala, Sinhalese', 'Slovak', 'Slovene', 'Spanish, Castilian', 'Sundanese', 'Swedish', 'Telugu', 'Thai', 'Turkish', 'Turkmen', 'Ukrainian', 'Urdu', 'Uzbek', 'Vietnamese', 'Welsh', 'Western Frisian'];
@@ -176,7 +177,7 @@ function aiAdFilterProps({ withDates = true, withRunningDays = true }: { withDat
     ...(withDates
       ? {
           startDate: Property.ShortText({ displayName: 'Start Date', description: 'Inclusive, YYYY-MM-DD or ISO 8601 date-time.', required: false }),
-          endDate: Property.ShortText({ displayName: 'End Date', description: 'Inclusive, YYYY-MM-DD or ISO 8601 date-time.', required: false }),
+          endDate: Property.ShortText({ displayName: 'End Date', description: 'Inclusive, YYYY-MM-DD (stops at 00:00 UTC that day) or ISO 8601 date-time.', required: false }),
         }
       : {}),
     live: Property.StaticDropdown({ displayName: 'Live Status', description: 'true = running now, false = stopped; empty = both.', required: false, options: { options: [{ label: 'Active only', value: 'true' }, { label: 'Inactive only', value: 'false' }] } }),
@@ -234,8 +235,8 @@ function humanAdFilterProps({ withDates = true }: { withDates?: boolean } = {}) 
   return {
     ...(withDates
       ? {
-          start_date: Property.DateTime({ displayName: 'Start Date', description: 'Only ads from this date on.', width: 'half', required: false }),
-          end_date: Property.DateTime({ displayName: 'End Date', description: 'Only ads up to this date.', width: 'half', required: false }),
+          start_date: Property.DateTime({ displayName: 'Start Date', description: 'Only ads from this date on. Empty: no limit.', width: 'half', required: false }),
+          end_date: Property.DateTime({ displayName: 'End Date', description: 'Only ads up to this date. A date with no time stops at 00:00 UTC. Empty: no limit.', width: 'half', required: false }),
         }
       : {}),
     live: Property.StaticDropdown({ displayName: 'Live Status', description: 'Empty: active and inactive ads.', required: false, options: { options: [{ label: 'Active Only', value: 'true' }, { label: 'Inactive Only', value: 'false' }] } }),

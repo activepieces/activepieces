@@ -22,7 +22,7 @@ const findAds = createAction({
     ...foreplayProps.humanAdFilterProps(),
     credit_info: Property.MarkDown({ value: 'Foreplay charges 1 credit per ad returned.', variant: MarkdownVariant.INFO }),
     order: foreplayProps.humanSortOrderProp({ width: 'half' }),
-    cursor: Property.ShortText({ displayName: 'Next Page Cursor', description: 'The metadata.cursor value from a Custom API Call response. Empty: first page.', required: false, advanced: true }),
+    cursor: Property.ShortText({ displayName: 'Next Page Cursor', description: 'body.metadata.cursor of a Custom API Call step. Empty: first page.', required: false, advanced: true }),
     limit: Property.Number({ displayName: 'Limit', description: 'Ads to return, 1 to 250.', required: false, defaultValue: 10, width: 'half' }),
   },
   propertyGroups: [

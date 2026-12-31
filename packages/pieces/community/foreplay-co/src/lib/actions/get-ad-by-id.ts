@@ -1,6 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { foreplayCoAuth } from '../auth';
-import { foreplayClient } from '../common/client';
+import { foreplayAdLookup } from '../common/ad-lookup';
 import { foreplayMappers } from '../common/mappers';
 import { foreplayOutputSchemas } from '../common/output-schemas';
 import { foreplayProps } from '../common/props';
@@ -22,11 +22,9 @@ const getAdById = createAction({
   },
   async run({ auth, propsValue }) {
     const id = foreplayProps.foreplayId({ value: propsValue.ad_id, label: 'Public Ad ID' });
-    const response = await foreplayClient.request({ auth, path: `/api/ad/${foreplayClient.pathId(id)}` });
+    const response = await foreplayAdLookup.fetchAd({ auth, id });
     const data = foreplayMappers.dataOf(response.body);
-    const item = Array.isArray(data) ? data[0] : data;
-    if (item === null || item === undefined || typeof item !== 'object') throw new Error(foreplayMappers.notFoundMessage);
-    return item;
+    return Array.isArray(data) ? data[0] : data;
   },
 });
 

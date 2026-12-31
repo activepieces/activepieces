@@ -40,7 +40,7 @@ const newAdInBoard = createTrigger({
     board_id: Property.Dropdown({
       auth: foreplayCoAuth,
       displayName: 'Board',
-      description: 'The board to watch.',
+      description: 'The board to watch. Only ads created after the newest ad already on it start the flow.',
       required: true,
       refreshers: [],
       options: async ({ auth }) => {

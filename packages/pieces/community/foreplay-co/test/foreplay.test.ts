@@ -47,6 +47,7 @@ function ok(data: unknown) {
 
 function mock(...responses: unknown[]) {
   const spy = vi.spyOn(httpClient, 'sendRequest');
+  spy.mockRejectedValue(new Error('Unexpected request: no response was mocked.'));
   for (const r of responses) spy.mockResolvedValueOnce(Object(r));
   return spy;
 }
@@ -139,7 +140,8 @@ describe('client', () => {
     await expect(run({ action: getAd, propsValue: { adId: 'a1' } })).rejects.toThrow('limit: Input should be less than or equal to 250');
   });
   it('throws on a 200 with success false', async () => {
-    mock({ status: 200, headers: {}, body: { metadata: { success: false, status_code: 404, message: 'Ad not found' }, data: [] } });
+    const failure = { status: 200, headers: {}, body: { metadata: { success: false, status_code: 404, message: 'Ad not found' }, data: [] } };
+    mock(failure, failure);
     await expect(run({ action: getAd, propsValue: { adId: 'a1' } })).rejects.toThrow('Foreplay API error (404): Ad not found');
   });
   it('retries a 429 after a fixed backoff (HttpError has no headers) then succeeds', async () => {
@@ -202,12 +204,17 @@ describe('ai actions', () => {
     expect(out).toMatchObject({ id: 'a:1', name: 'Ad a:1' });
   });
   it('get_ad null data (internal id) explains the public id', async () => {
-    mock(ok(null));
+    mock(ok(null), ok(null));
     await expect(run({ action: getAd, propsValue: { adId: 'a1' } })).rejects.toThrow('public ad library ID');
   });
   it('get_ad fails clearly on empty data', async () => {
-    mock(ok([]));
+    mock(ok([]), ok([]));
     await expect(run({ action: getAd, propsValue: { adId: 'a1' } })).rejects.toThrow('no record');
+  });
+  it('get_ad falls back to the public id route when the path route has no record', async () => {
+    const spy = mock(ok(null), ok(rawAd('a1')));
+    expect(await run({ action: getAd, propsValue: { adId: 'pub_a1' } })).toMatchObject({ id: 'a1' });
+    expect(nthUrl({ spy, index: 1 }).href).toBe(`${BASE}/api/ad?ad_id=pub_a1`);
   });
   it('list_ad_duplicates', async () => {
     const spy = mock(ok([rawAd('d1'), rawAd('d2')]));
@@ -376,8 +383,38 @@ describe('human actions keep raw output', () => {
     expect(spy.mock.calls[0][0].url).toBe(`${BASE}/api/ad/a1`);
   });
   it('getAdById null data (internal id) throws a clear error', async () => {
-    mock(ok(null));
+    mock(ok(null), ok(null));
     await expect(run({ action: getAdById, propsValue: { ad_id: 'internal1' } })).rejects.toThrow('public ad library ID');
+  });
+  it('getAdById makes one call when the path route has the ad', async () => {
+    const spy = mock(ok(rawAd('a1')));
+    await run({ action: getAdById, propsValue: { ad_id: 'pub_a1' } });
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+  it('getAdById falls back to the public id route after a 404', async () => {
+    const spy = vi.spyOn(httpClient, 'sendRequest').mockRejectedValueOnce(httpFailure({ status: 404, body: {} })).mockResolvedValueOnce(Object(ok(rawAd('a1'))));
+    expect(await run({ action: getAdById, propsValue: { ad_id: 'pub_a1' } })).toEqual(rawAd('a1'));
+    expect(nthUrl({ spy, index: 1 }).href).toBe(`${BASE}/api/ad?ad_id=pub_a1`);
+  });
+  it('getAdById reports other failures without a second call', async () => {
+    const spy = vi.spyOn(httpClient, 'sendRequest').mockRejectedValueOnce(httpFailure({ status: 402, body: {} }));
+    await expect(run({ action: getAdById, propsValue: { ad_id: 'pub_a1' } })).rejects.toThrow('out of API credits');
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+  it('getAdsByPage collects from Meta only when asked and the page is empty', async () => {
+    const spy = mock(ok([]), ok([rawAd('a1')]));
+    expect(await run({ action: getAdsByPage, propsValue: { page_id: '123', limit: 10, collect_if_empty: true } })).toEqual([rawAd('a1')]);
+    expect(urlOf(spy).searchParams.has('collect')).toBe(false);
+    expect(Object.fromEntries(nthUrl({ spy, index: 1 }).searchParams)).toEqual({ page_id: '123', limit: '10', collect: 'true' });
+  });
+  it.each([{}, { collect_if_empty: false }, { collect_if_empty: true, cursor: 'c1' }])('getAdsByPage returns an empty page in one call with %o', async (extra) => {
+    const spy = mock(ok([]));
+    expect(await run({ action: getAdsByPage, propsValue: { page_id: '123', ...extra } })).toEqual([]);
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+  it('retired niches are labelled as ignored', () => {
+    const offered = JSON.stringify(findAds.props['niches']);
+    for (const n of ['Travel', 'Finance', 'Sports', 'Automotive']) expect(offered).toContain(`"label":"${n} (retired, ignored)"`);
   });
   it('findBrands allows up to 100', async () => {
     const spy = mock(ok([]));
