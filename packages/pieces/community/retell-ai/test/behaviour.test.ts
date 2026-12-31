@@ -4,7 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { createBatchCallAction } from '../src/lib/actions/create-batch-call';
 import { createPhoneNumber } from '../src/lib/actions/create-phone-number';
+import { retellCustomApiCall } from '../src/lib/actions/custom-api-call';
 import { getCall } from '../src/lib/actions/get-call';
+import { getVoice } from '../src/lib/actions/get-voice';
 import { makePhoneCall } from '../src/lib/actions/make-phone-call';
 import { createPhoneCallAction } from '../src/lib/actions/ai/create-phone-call';
 import { deleteCallAction } from '../src/lib/actions/ai/delete-call';
@@ -23,7 +25,7 @@ import { callAnalyzedTrigger } from '../src/lib/triggers/call-analyzed';
 import { callEndedTrigger } from '../src/lib/triggers/call-ended';
 import { newCallTrigger } from '../src/lib/triggers/new-call';
 import { CALL } from './fixtures';
-import { API_KEY, invoke, makeContext, makeStore, stubFetch, toDropdown } from './helpers';
+import { API_KEY, BASE, invoke, makeContext, makeStore, stubFetch, toDropdown, toRecord } from './helpers';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -382,5 +384,81 @@ describe('webhook triggers', () => {
   it('sample data matches the real {event, call} shape', () => {
     expect(newCallTrigger.sampleData).toMatchObject({ event: 'call_started', call: { call_id: expect.any(String) } });
     expect(callAnalyzedTrigger.sampleData).toMatchObject({ event: 'call_analyzed', call: { call_analysis: expect.any(Object) } });
+  });
+});
+
+describe('Custom API Call', () => {
+  const call = (props: Record<string, unknown>) => runAction({ action: retellCustomApiCall, props: { method: HttpMethod.GET, ...props } });
+
+  it.each(['/list-voices', 'list-voices', `${BASE}/list-voices`])('sends the API key for %s', async (url) => {
+    const calls = stubFetch([{ body: [] }]);
+    const output = toRecord(await call({ url: { url } }));
+    expect(calls[0].url.toString()).toBe(`${BASE}/list-voices`);
+    expect(calls[0].headers['authorization']).toBe(`Bearer ${API_KEY}`);
+    expect(output['status']).toBe(200);
+    expect(toRecord(output['headers'])['content-type']).toBe('application/json');
+  });
+
+  it.each([
+    'https://files.example.com/a.png',
+    'http://files.example.com/a.png',
+    'https://api.retellai.com.evil.example.com/x',
+    'https://api.retellai.com@evil.example.com/x',
+  ])('calls %s without the API key', async (url) => {
+    const calls = stubFetch([{ body: {} }]);
+    await call({ url: { url } });
+    expect(calls[0].url.host).toBe(new URL(url).host);
+    expect(JSON.stringify(calls)).not.toContain(API_KEY);
+  });
+
+  it('keeps a double-slash path on the Retell host', async () => {
+    const calls = stubFetch([{ body: {} }]);
+    await call({ url: { url: '//evil.example.com/x' } });
+    expect(calls[0].url.host).toBe('api.retellai.com');
+  });
+
+  const refused = ['http://api.retellai.com/list-voices', 'https://api.retellai.com:8443/x', 'https://a:b@api.retellai.com/x', 'ftp://files.example.com/x', 'https://'];
+
+  it.each(refused)('refuses %s', async (url) => {
+    const calls = stubFetch([]);
+    await expect(call({ url: { url } })).rejects.toThrow('Use a path such as /list-voices');
+    expect(calls).toHaveLength(0);
+  });
+
+  it.each(refused)('returns the refusal of %s when Return Error as Output is on', async (url) => {
+    const calls = stubFetch([]);
+    const output = await call({ url: { url }, failsafe: true, method: HttpMethod.POST, body_type: 'json', body: { data: { a: 1 } } });
+    expect(output).toEqual({
+      response: { status: 0, body: `Use a path such as /list-voices, or a full URL under ${BASE}.` },
+      request: { body: { a: 1 } },
+    });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('keeps the request body in the failsafe output', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    stubFetch([{ status: 422, body: { error_message: 'bad' } }]);
+    const output = await call({ url: { url: '/create-agent' }, method: HttpMethod.POST, failsafe: true, body_type: 'json', body: { data: { a: 1 } } });
+    expect(output).toEqual({ response: { status: 422, body: { error_message: 'bad' } }, request: { body: { a: 1 } } });
+  });
+
+  it('joins lists with commas and allows ".." inside a query value', async () => {
+    const calls = stubFetch([{ body: {} }]);
+    await call({ url: { url: '/list-voices?range=1/../2' }, queryParams: { ids: [1, 2] }, headers: { 'X-Ids': ['a', 'b'] } });
+    expect(calls[0].url.searchParams.get('range')).toBe('1/../2');
+    expect(calls[0].url.searchParams.get('ids')).toBe('1,2');
+    expect(calls[0].headers['x-ids']?.replace(/\s/g, '')).toBe('a,b');
+  });
+
+  it('sends the body of a step saved without a body type', async () => {
+    const calls = stubFetch([{ body: {} }]);
+    await call({ url: { url: '/create-agent' }, method: HttpMethod.POST, body: { a: 1 } });
+    expect(calls[0].body).toEqual({ a: 1 });
+  });
+});
+
+describe('labels in errors', () => {
+  it('Get Voice names the Voice field', async () => {
+    await expect(runAction({ action: getVoice, props: { voiceId: '' } })).rejects.toThrow(/^(?!.*Voice ID).*Voice/);
   });
 });

@@ -28,7 +28,7 @@ export const makePhoneCall = createAction({
     }),
     toNumber: Property.ShortText({
       displayName: 'To Number',
-      description: 'In E.164 format. Numbers bought from Retell can only call the US.',
+      description: 'In E.164 format. Numbers bought from Retell can only call the countries Retell supports.',
       required: true,
       placeholder: '+14155550199',
       width: 'half',
@@ -39,7 +39,7 @@ export const makePhoneCall = createAction({
     }),
     overrideAgentVersion: Property.Number({
       displayName: 'Agent Version',
-      description: 'Agent version for this call only. Empty = the bound version.',
+      description: 'For this call only. Empty = the latest version of the Agent above, or the version bound to From Number if no Agent is set.',
       required: false,
     }),
     dynamicVariables: Property.Object({

@@ -21,7 +21,7 @@ export const createPhoneCallAction = createAction({
   },
   props: {
     from_number: retellAiProps.e164Number({ displayName: 'From Number', description: 'A number bought from or imported to Retell.' }),
-    to_number: retellAiProps.e164Number({ displayName: 'To Number', description: 'The number to call. Retell-bought numbers can only call US numbers.' }),
+    to_number: retellAiProps.e164Number({ displayName: 'To Number', description: 'The number to call. Numbers bought from Retell can only call the countries Retell supports.' }),
     agent_id: retellAiProps.id({
       displayName: 'Agent ID',
       description: 'Optional voice agent ID (agent_...) for this call. Empty = the outbound agent bound to From Number.',

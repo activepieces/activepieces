@@ -30,7 +30,7 @@ export const createPhoneNumber = createAction({
     }),
     areaCode: Property.Number({
       displayName: 'Area Code',
-      description: '3-digit area code, for example 415.',
+      description: '3-digit US area code, for example 415. Canadian area codes are not supported.',
       required: false,
       width: 'half',
     }),

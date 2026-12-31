@@ -25,7 +25,7 @@ export const getVoice = createAction({
     return retellApiCall({
       apiKey: apiKeyOf(auth),
       method: HttpMethod.GET,
-      path: `/get-voice/${retellInput.seg({ value: propsValue.voiceId, label: 'Voice ID' })}`,
+      path: `/get-voice/${retellInput.seg({ value: propsValue.voiceId, label: 'Voice' })}`,
       retryRateLimit: true,
     });
   },
