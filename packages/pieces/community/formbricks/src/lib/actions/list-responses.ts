@@ -20,8 +20,8 @@ export const listResponsesAction = createAction({
     workspaceId: formbricksProps.workspace({ required: false, description: 'Narrows the Survey list to one workspace.' }),
     surveyId: formbricksProps.survey({ required: false, description: 'Only responses to this survey. Empty: all surveys.' }),
     startDate: Property.DateTime({ displayName: 'From', description: 'Created on or after this date.', required: false, width: 'half' }),
-    endDate: Property.DateTime({ displayName: 'To', description: 'Created on or before this date.', required: false, width: 'half' }),
-    limit: Property.Number({ displayName: 'Limit', description: 'Responses per page, up to 250.', required: false, defaultValue: 50, display: 'stepper', min: 1, max: 250, step: 1, width: 'half' }),
+    endDate: Property.DateTime({ displayName: 'To', description: 'Created up to this time. A date alone means 00:00 UTC, so that day is left out.', required: false, width: 'half' }),
+    limit: Property.Number({ displayName: 'Limit', description: 'Responses per page, up to 250. Empty: 50.', required: false, defaultValue: 50, width: 'half' }),
     skip: Property.Number({ displayName: 'Skip', description: 'Responses to skip. Add the limit to get the next page.', required: false, defaultValue: 0, width: 'half' }),
   },
   propertyGroups: [

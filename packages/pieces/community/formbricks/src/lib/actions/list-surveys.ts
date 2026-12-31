@@ -20,29 +20,22 @@ export const listSurveysAction = createAction({
     workspaceId: formbricksProps.workspace({
       required: false,
       description: 'Only surveys in this workspace. Empty: every workspace.',
-      icon: 'inbox',
     }),
     status: Property.StaticDropdown({
       displayName: 'Status',
       description: 'Only list surveys with this status.',
       required: false,
-      icon: 'sliders',
       options: { options: SURVEY_STATUS_FILTER_CHOICES },
     }),
     limit: Property.Number({
       displayName: 'Limit',
-      description: 'How many surveys to return, up to 500.',
+      description: 'How many surveys to return, up to 500. Empty: 100.',
       required: false,
       defaultValue: 100,
-      display: 'stepper',
-      min: 1,
-      max: 500,
-      step: 1,
     }),
   },
   propertyGroups: [
-    { key: 'filters', display: 'builder', label: 'Filters', icon: 'filter', props: ['workspaceId', 'status'] },
-    { key: 'footer', display: 'footer', props: ['limit'] },
+    { key: 'filters', display: 'section', label: 'Which surveys', icon: 'filter', props: ['workspaceId', 'status', 'limit'] },
   ],
   outputSchema: formbricksSchemas.listSurveys,
   async run({ auth, propsValue }) {

@@ -4,13 +4,12 @@ import { formbricksApi } from './api';
 import { SURVEY_STATUS_LABELS } from './inputs';
 
 export const formbricksProps = {
-  workspace: ({ required, description, icon }: { required: boolean; description?: string; icon?: string }) =>
+  workspace: ({ required, description }: { required: boolean; description?: string }) =>
     Property.Dropdown({
       auth: formBricksAuth,
       displayName: 'Workspace',
       description: description ?? 'The Formbricks workspace to use.',
       required,
-      ...(icon === undefined ? {} : { icon }),
       refreshers: [],
       options: async ({ auth }) => {
         if (!auth) {

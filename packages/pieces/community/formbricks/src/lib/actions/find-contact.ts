@@ -21,7 +21,7 @@ export const findContactAction = createAction({
     email: Property.ShortText({ displayName: 'Email', description: "The contact's email address.", placeholder: 'jane@example.com', required: false }),
     userId: Property.ShortText({ displayName: 'User ID', description: 'Used only when Email is empty.', required: false }),
   },
-  propertyGroups: [{ key: 'lookup', display: 'tabs', label: 'Find by', props: ['email', 'userId'] }],
+  propertyGroups: [{ key: 'lookup', display: 'section', label: 'Find by', icon: 'user', props: ['workspaceId', 'email', 'userId'] }],
   outputSchema: formbricksSchemas.findContact,
   async run({ auth, propsValue }) {
     return formbricksApi.findContact({

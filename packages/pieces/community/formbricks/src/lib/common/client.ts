@@ -81,7 +81,7 @@ export function encodeId({ id, label }: { id: string; label: string }): string {
 
 let verifiedTlsAgent: Promise<unknown> | undefined;
 
-export function verifiedTls(): Promise<unknown> {
+function verifiedTls(): Promise<unknown> {
   verifiedTlsAgent ??= import('undici').then(({ Agent }) => new Agent({ connect: { rejectUnauthorized: true } }));
   return verifiedTlsAgent;
 }

@@ -24,10 +24,6 @@ export const getContactSurveyLinkAction = createAction({
       displayName: 'Expires After',
       description: 'Days the link works, 1 to 365. Empty: never expires.',
       required: false,
-      display: 'stepper',
-      min: 1,
-      max: 365,
-      step: 1,
     }),
   },
   propertyGroups: [
