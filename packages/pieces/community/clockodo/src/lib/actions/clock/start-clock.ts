@@ -1,4 +1,8 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import {
+  MarkdownVariant,
+  Property,
+  createAction,
+} from '@activepieces/pieces-framework';
 import { clockodoCommon, makeClient } from '../../common';
 import { clockodoRequests } from '../../common/requests';
 import { clockodoOutputSchemas } from '../../common/output-schemas';
@@ -17,22 +21,39 @@ export default createAction({
       'Starts the Clockodo stopwatch for the connection user on a customer and service, optionally a project, description and billable flag, and returns the running entry. If a clock is already running, Clockodo stops it at this start time and the new entry starts. Not idempotent: each call starts a new entry.',
     idempotent: false,
   },
+  propertyGroups: [
+    {
+      key: 'work',
+      display: 'section',
+      label: 'Work',
+      icon: 'tag',
+      props: ['info', 'customer_id', 'project_id', 'service_id', 'text'],
+    },
+    {
+      key: 'billing',
+      display: 'section',
+      label: 'Billing',
+      icon: 'sliders',
+      props: ['billable_status'],
+    },
+  ],
   props: {
+    info: Property.MarkDown({
+      value: 'If a clock is already running, Clockodo stops it first.',
+      variant: MarkdownVariant.INFO,
+    }),
     customer_id: clockodoCommon.customer_id(),
     service_id: clockodoCommon.service_id(),
     project_id: clockodoCommon.project_id(false),
     text: Property.LongText({
       displayName: 'Description',
+      description: 'What you are working on.',
       required: false,
     }),
-    billable: Property.Checkbox({
-      displayName: 'Billable',
-      description: 'Tick to start a billable entry. Unticked uses the default of the project or customer. Clockodo ignores this for a connection user without the right "Set billability of time entries", unless they may edit the entries of the customer or project.',
-      required: false,
-    }),
+    billable: clockodoCommon.legacyCheckbox({ displayName: 'Billable', statusName: 'Billable Status' }),
     billable_status: clockodoCommon.keepYesNo({
       displayName: 'Billable Status',
-      description: 'Yes starts a billable entry and No a non-billable one, overriding the checkbox above; Keep or empty follows the checkbox. Clockodo ignores this for a connection user without the right "Set billability of time entries", unless they may edit the entries of the customer or project.',
+      description: 'Keep or empty uses the default. Ignored if you lack billing rights.',
     }),
   },
   async run({ auth, propsValue }) {

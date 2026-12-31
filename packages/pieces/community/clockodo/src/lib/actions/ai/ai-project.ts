@@ -136,7 +136,7 @@ export const aiDeleteProject = createAction({
   outputSchema: clockodoOutputSchemas.deleted,
   aiMetadata: {
     description:
-      'Permanently deletes a Clockodo project by its numeric project id. The project must be inactive first (Update Project with active "no"). Not idempotent: a second call for the same id fails because the project is gone.',
+      'Permanently deletes a Clockodo project by its numeric project id, together with all time entries of the project and its subprojects. The project must be inactive first (Update Project with active "no"). Not idempotent: a second call for the same id fails because the project is gone.',
     idempotent: false,
   },
   props: {

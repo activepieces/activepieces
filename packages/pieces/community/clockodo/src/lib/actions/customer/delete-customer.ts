@@ -1,6 +1,6 @@
 import { clockodoRequests } from '../../common/requests';
 import { clockodoOutputSchemas } from '../../common/output-schemas';
-import { createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import { clockodoCommon, makeClient, deletedResult } from '../../common';
 import { clockodoAuth } from '../../auth';
 
@@ -14,13 +14,17 @@ export default createAction({
   outputSchema: clockodoOutputSchemas.deleted,
   aiMetadata: {
     description:
-      'Permanently deletes a Clockodo customer identified by its numeric customer_id. Clockodo only deletes inactive customers: set it inactive first (Update Customer with Active Status = No), otherwise it fails with "The resource must be inactive". Not idempotent: a second call for the same id fails because the customer no longer exists.',
+      'Permanently deletes a Clockodo customer identified by its numeric customer_id, together with all of its time entries. Clockodo only deletes inactive customers: set it inactive first (Update Customer with Active Status = No), otherwise it fails with "The resource must be inactive". Not idempotent: a second call for the same id fails because the customer no longer exists.',
     idempotent: false,
   },
   props: {
+    warning: Property.MarkDown({
+      value: 'This cannot be undone. All time entries of the customer are deleted too. First delete its projects, then set **Active Status** to No in **Update Customer**.',
+      variant: MarkdownVariant.WARNING,
+    }),
     customer_id: {
       ...clockodoCommon.customer_id(true, false),
-      description: 'Only inactive customers can be deleted; set it inactive first (Update Customer › Active Status = No).',
+      description: 'Only inactive customers are listed.',
     },
   },
   async run({ auth, propsValue }) {

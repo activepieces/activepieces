@@ -70,7 +70,7 @@ export const aiDeleteService = createAction({
   outputSchema: clockodoOutputSchemas.deleted,
   aiMetadata: {
     description:
-      'Permanently deletes a Clockodo service by its numeric service id. The service must be inactive first (Update Service with active "no"). Not idempotent: a second call for the same id fails because the service is gone.',
+      'Permanently deletes a Clockodo service by its numeric service id, together with all of its time entries. The service must be inactive first (Update Service with active "no"). Not idempotent: a second call for the same id fails because the service is gone.',
     idempotent: false,
   },
   props: {

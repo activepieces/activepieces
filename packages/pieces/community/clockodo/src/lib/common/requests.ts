@@ -135,7 +135,7 @@ function projectBudget({
   const flagsGiven = isSet(input.is_hours) || isSet(input.is_not_strict);
   if (input.amount === undefined || input.amount === null) {
     if (flagsGiven) {
-      throw new Error('Set Budget as well when setting "Budget in hours?" or "Soft Budget"; Clockodo stores them together.');
+      throw new Error('Set Budget as well when setting "Budget in Hours" or "Soft Budget"; Clockodo stores them together.');
     }
     return undefined;
   }

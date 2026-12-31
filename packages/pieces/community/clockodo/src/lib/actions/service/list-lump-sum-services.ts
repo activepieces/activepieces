@@ -19,7 +19,7 @@ export default createAction({
   props: {
     active_only: Property.Checkbox({
       displayName: 'Only Active',
-      description: 'Only return active lump-sum services',
+      description: 'Leaves out inactive lump-sum services.',
       required: false,
     }),
   },

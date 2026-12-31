@@ -21,7 +21,6 @@ export default createAction({
     entry_id: Property.Number({
       displayName: 'Entry ID',
       description: 'Numeric ID of the time entry (from Get Entries).',
-      placeholder: 'e.g. 158722301',
       required: true,
     }),
   },

@@ -104,7 +104,7 @@ const userFields: OutputSchemaField[] = [
   { key: 'name', label: 'Name' },
   { key: 'number', label: 'Number' },
   { key: 'initials', label: 'Initials' },
-  { key: 'email', label: 'E-Mail', format: 'email' },
+  { key: 'email', label: 'Email', format: 'email' },
   { key: 'start_date', label: 'Start Date', format: 'date' },
   { key: 'role', label: 'Role' },
   { key: 'active', label: 'Active', format: 'boolean' },

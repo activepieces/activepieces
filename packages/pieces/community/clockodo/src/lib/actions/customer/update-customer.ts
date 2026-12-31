@@ -13,41 +13,59 @@ export default createAction({
   audience: 'human',
   outputSchema: clockodoOutputSchemas.customer,
   aiMetadata: { description: 'Update an existing Clockodo customer identified by their numeric customer ID, changing only the fields you supply (name, number, active flag, billable default, note, color). Idempotent: re-sending the same values leaves the customer unchanged. Requires a customer ID; use Create Customer to add a new one.', idempotent: true },
+  propertyGroups: [
+    {
+      key: 'target',
+      display: 'section',
+      label: 'Customer to update',
+      icon: 'user',
+      props: ['customer_id'],
+    },
+    {
+      key: 'changes',
+      display: 'section',
+      label: 'Changes',
+      icon: 'sliders',
+      props: ['update_info', 'name', 'number', 'color', 'active_status', 'billable_status', 'note'],
+    },
+  ],
   props: {
+    update_info: clockodoCommon.updateInfo(),
     customer_id: clockodoCommon.customer_id(true, null),
     name: Property.ShortText({
       displayName: 'Name',
-      description: 'The name as shown in Clockodo.',
       placeholder: 'e.g. Acme GmbH',
       required: false,
+      width: 'half',
     }),
     number: Property.ShortText({
       displayName: 'Number',
-      description: 'Optional reference number of your own.',
+      description: 'Your own reference number.',
       placeholder: 'e.g. C-1001',
       required: false,
+      width: 'half',
     }),
-    active: Property.Checkbox({
+    active: clockodoCommon.legacyCheckbox({
       displayName: 'Active',
-      description: 'Tick to set to yes. Leaving it unticked changes nothing — use Active Status to set no.',
-      required: false,
+      statusName: 'Active Status',
     }),
     active_status: clockodoCommon.keepYesNo({
       displayName: 'Active Status',
-      description: 'Yes or No overrides the checkbox above. Keep or empty follows the checkbox: ticked sets yes, unticked leaves it unchanged.',
+      description: 'No hides it from time tracking.',
+      width: 'half',
     }),
-    billable: Property.Checkbox({
+    billable: clockodoCommon.legacyCheckbox({
       displayName: 'Billable',
-      description: 'Tick to set to yes. Leaving it unticked changes nothing — use Billable Status to set no.',
-      required: false,
+      statusName: 'Billable Status',
     }),
     billable_status: clockodoCommon.keepYesNo({
       displayName: 'Billable Status',
-      description: 'Yes or No overrides the checkbox above. Keep or empty follows the checkbox: ticked sets yes, unticked leaves it unchanged.',
+      description: 'Whether new entries are billable by default.',
+      width: 'half',
     }),
     note: Property.LongText({
       displayName: 'Note',
-      description: 'Optional internal note.',
+      description: 'Internal note.',
       placeholder: 'e.g. Agreed by phone',
       required: false,
     }),
