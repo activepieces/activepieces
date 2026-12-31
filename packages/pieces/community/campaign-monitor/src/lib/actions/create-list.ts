@@ -31,7 +31,12 @@ export const createListAction = createAction({
       display: 'section',
       label: 'Signup and unsubscribe',
       icon: 'sliders',
-      props: ['unsubscribeSetting', 'confirmedOptIn', 'unsubscribePage'],
+      props: [
+        'unsubscribeSetting',
+        'confirmedOptIn',
+        'confirmationSuccessPage',
+        'unsubscribePage',
+      ],
     },
   ],
   props: {
@@ -59,11 +64,11 @@ export const createListAction = createAction({
       description: 'New subscribers must confirm by email first.',
       required: false,
       defaultValue: false,
-      reveals: ['confirmationSuccessPage'],
     }),
     confirmationSuccessPage: Property.ShortText({
       displayName: 'Confirmation Success Page URL',
-      description: 'Page shown after they confirm. Empty: the default page.',
+      description:
+        'Only used with Confirmed Opt-In. Empty: the default page.',
       required: false,
       placeholder: 'https://example.com/welcome',
     }),

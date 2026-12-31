@@ -45,7 +45,7 @@ export const addSubscriberToListAction = createAction({
   props: {
     overwriteNote: Property.MarkDown({
       value:
-        'If the email is already on the list, its details are overwritten.',
+        'If the email is already on the list, its details are overwritten. An empty Name may clear the saved one.',
       variant: MarkdownVariant.INFO,
     }),
     clientId: clientId,

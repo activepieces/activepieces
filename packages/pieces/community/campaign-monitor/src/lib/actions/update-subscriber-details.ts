@@ -23,7 +23,7 @@ export const updateSubscriberDetailsAction = createAction({
   audience: 'human',
   aiMetadata: {
     description:
-      'Builder form with a custom field per list field; agents use the JSON fields variant. Updates an existing subscriber, identified by their current email address, in a specific Campaign Monitor list under a client — changing email address (via New Email Address), name, phone, custom fields, and tracking/SMS consent. The output emailAddress is the address the subscriber has after the update. Choose this to modify a contact already on a list rather than to add one. Idempotent when the email is not changed: it keys on the email and overwrites the same record, so repeating with identical input leaves the subscriber in the same state. Custom fields left blank are not sent, so their stored values are kept.',
+      'Builder form with a custom field per list field; agents use the JSON fields variant. Updates an existing subscriber, identified by their current email address, in a specific Campaign Monitor list under a client — changing email address (via New Email Address), name, phone, custom fields, and tracking/SMS consent. The output emailAddress is the address the subscriber has after the update. Choose this to modify a contact already on a list rather than to add one. Idempotent when the email is not changed: it keys on the email and overwrites the same record, so repeating with identical input leaves the subscriber in the same state. Name, phone and custom fields left blank are not sent and keep their stored values, except multi-select custom fields: pass every option the subscriber should have each time, because options left out may be removed. SMS consent is only recorded when a phone is passed in the same call.',
     idempotent: true,
   },
   propertyGroups: [
@@ -60,7 +60,7 @@ export const updateSubscriberDetailsAction = createAction({
     }),
     changesNote: Property.MarkDown({
       value:
-        'Empty fields keep their current value. In custom fields with several choices, your picks replace the old ones.',
+        'Empty fields keep their current value. For custom fields with several choices, pick every choice they should have: the ones you leave out may be removed.',
       variant: MarkdownVariant.INFO,
     }),
     newEmail: Property.ShortText({

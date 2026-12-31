@@ -34,7 +34,7 @@ export const unsubscribeSubscriberAction = createAction({
   props: {
     unsubscribeNote: Property.MarkDown({
       value:
-        "Depending on the list settings, this can also add them to the client's suppression list, which blocks all its campaigns.",
+        "Depending on the list settings, this can also add them to the client's suppression list, which blocks its campaigns on every list that uses it.",
       variant: MarkdownVariant.INFO,
     }),
     clientId: clientId,

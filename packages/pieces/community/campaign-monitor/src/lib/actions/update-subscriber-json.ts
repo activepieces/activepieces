@@ -19,7 +19,7 @@ export const updateSubscriberJsonAction = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Updates an existing subscriber, identified by their current email, in a Campaign Monitor list given its list ID: change email (New Email Address), name, phone, tracking/SMS consent and custom fields passed as a JSON object keyed by field name (spaces are ignored, so "Favorite Color" maps to [FavoriteColor]), e.g. {"Company":"Acme","Age":30}; use an array value for multi-select fields and YYYY-MM-DD for dates. Fields left out or empty keep their stored values. The output emailAddress is the address after the update. Idempotent when the email is not changed: repeating with identical input leaves the subscriber in the same state.',
+      'Updates an existing subscriber, identified by their current email, in a Campaign Monitor list given its list ID: change email (New Email Address), name, phone, tracking/SMS consent and custom fields passed as a JSON object keyed by field name (spaces are ignored, so "Favorite Color" maps to [FavoriteColor]), e.g. {"Company":"Acme","Age":30}; use an array value for multi-select fields and YYYY-MM-DD for dates. Fields left out or empty keep their stored values, except multi-select fields: pass every option the subscriber should have each time, because options left out may be removed. SMS consent is only recorded when a phone is passed in the same call. The output emailAddress is the address after the update. Idempotent when the email is not changed: repeating with identical input leaves the subscriber in the same state.',
     idempotent: true,
   },
   props: {
@@ -61,7 +61,7 @@ export const updateSubscriberJsonAction = createAction({
     }),
     consentToSendSms: Property.StaticDropdown({
       displayName: 'Consent to Send SMS',
-      description: 'Whether the subscriber has consented to send SMS.',
+      description: 'Only saved when Phone is filled in here.',
       required: false,
       defaultValue: 'Unchanged',
       options: {
@@ -81,7 +81,7 @@ export const updateSubscriberJsonAction = createAction({
     customFields: Property.Json({
       displayName: 'Custom Fields',
       description:
-        'JSON object of field name to value, e.g. {"Company":"Acme"}.',
+        'JSON object of field name to value, e.g. {"Company":"Acme"}. For multi-select fields, pass every option to keep.',
       required: false,
     }),
   },

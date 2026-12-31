@@ -19,7 +19,7 @@ export const addSubscriberJsonAction = createAction({
   audience: 'ai',
   aiMetadata: {
     description:
-      'Adds a subscriber (by email) to a Campaign Monitor list given its list ID, optionally setting name, phone, tracking/SMS consent and custom fields passed as a JSON object keyed by field name (spaces are ignored, so "Favorite Color" maps to [FavoriteColor]), e.g. {"Company":"Acme","Age":30}; use an array value for multi-select fields and YYYY-MM-DD for dates. Empty values are skipped. Use List Lists to find the list ID. Enable Resubscribe to re-add someone who previously unsubscribed. Not idempotent: each call posts a new subscription and may overwrite or re-add the contact.',
+      'Adds a subscriber (by email) to a Campaign Monitor list given its list ID, optionally setting name, phone, tracking/SMS consent and custom fields passed as a JSON object keyed by field name (spaces are ignored, so "Favorite Color" maps to [FavoriteColor]), e.g. {"Company":"Acme","Age":30}; use an array value for multi-select fields and YYYY-MM-DD for dates. Empty custom fields are skipped. If the email is already on the list, its details are overwritten, and leaving Name empty may clear the saved name. SMS consent is only recorded when a phone is passed in the same call. Use List Lists to find the list ID. Enable Resubscribe to re-add someone who previously unsubscribed. Not idempotent: each call posts a new subscription and may overwrite or re-add the contact.',
     idempotent: false,
   },
   props: {
@@ -55,7 +55,7 @@ export const addSubscriberJsonAction = createAction({
     }),
     consentToSendSms: Property.StaticDropdown({
       displayName: 'Consent to Send SMS',
-      description: 'Whether the subscriber has consented to send SMS.',
+      description: 'Only saved when Phone is filled in here.',
       required: false,
       defaultValue: 'Unchanged',
       options: {
