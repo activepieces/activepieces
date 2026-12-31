@@ -32,7 +32,7 @@ export const retrieveSharableVideoUrlAction = createAction({
     const response = await heygenApiCall<{ data: { video_page_url?: string | null } }>({
       apiKey: auth.secret_text,
       method: HttpMethod.GET,
-      resourceUri: `/videos/${videoId}`,
+      resourceUri: `/videos/${encodeURIComponent(videoId)}`,
       apiVersion: 'v3',
     });
 

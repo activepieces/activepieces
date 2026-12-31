@@ -29,7 +29,7 @@ export const retrieveTranslatedVideoStatus = createAction({
     }>({
       apiKey: auth.secret_text,
       method: HttpMethod.GET,
-      resourceUri: `/video-translations/${videoId}`,
+      resourceUri: `/video-translations/${encodeURIComponent(videoId)}`,
       apiVersion: 'v3',
     });
 

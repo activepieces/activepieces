@@ -140,6 +140,21 @@ const CONTENT_TYPE_EXTENSIONS: Record<string, string> = {
 	'image/webp': 'webp',
 	'image/svg+xml': 'svg',
 	'video/mp4': 'mp4',
+	'video/webm': 'webm',
+	'video/quicktime': 'mov',
+	'audio/mpeg': 'mp3',
+	'audio/mp3': 'mp3',
+	'audio/mp4': 'm4a',
+	'audio/x-m4a': 'm4a',
+	'audio/aac': 'aac',
+	'audio/wav': 'wav',
+	'audio/x-wav': 'wav',
+	'audio/wave': 'wav',
+	'audio/ogg': 'ogg',
+	'audio/webm': 'webm',
+	'text/vtt': 'vtt',
+	'text/srt': 'srt',
+	'application/x-subrip': 'srt',
 };
 
 export const heygenCustomApiCall = createAction({

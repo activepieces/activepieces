@@ -1,6 +1,7 @@
 import { HttpMethod } from '@activepieces/pieces-common';
 import { PieceAuth } from '@activepieces/pieces-framework';
 import { heygenApiCall } from './client';
+import { heygenErrors } from './errors';
 
 export const heygenAuth = PieceAuth.SecretText({
 	displayName: 'API Key',
@@ -14,14 +15,17 @@ export const heygenAuth = PieceAuth.SecretText({
 			await heygenApiCall({
 				apiKey: auth as string,
 				method: HttpMethod.GET,
-				resourceUri: '/users/me',
+				resourceUri: '/api_keys/self',
 				apiVersion: 'v3',
 			});
 			return { valid: true };
-		} catch {
+		} catch (error) {
 			return {
 				valid: false,
-				error: 'Invalid API Key.',
+				error:
+					heygenErrors.statusOf(error) === 401
+						? 'Invalid API Key.'
+						: 'HeyGen could not check the API key right now. Try again in a minute.',
 			};
 		}
 	},
