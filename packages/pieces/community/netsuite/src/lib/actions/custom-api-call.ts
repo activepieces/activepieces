@@ -1,6 +1,5 @@
 import { createCustomApiCallAction, toFailsafeOutput } from '@activepieces/pieces-common';
 import { createAction } from '@activepieces/pieces-framework';
-import { tryCatchSync } from '@activepieces/core-utils';
 import { netsuiteAuth } from '../auth';
 import { netsuiteHosts } from '../common/client';
 import { createOAuthHeader } from '../common/oauth';
@@ -51,13 +50,13 @@ export const netsuiteCustomApiCall = createAction({
   propertyGroups: base.propertyGroups,
   errorHandlingOptions: base.errorHandlingOptions,
   async run(context) {
-    const { data: target, error } = tryCatchSync(() =>
-      resolveTarget({
+    let target: Target;
+    try {
+      target = resolveTarget({
         text: readUrl(context.propsValue),
         accountId: context.auth.props.accountId,
-      })
-    );
-    if (error) {
+      });
+    } catch (error) {
       if (context.propsValue.failsafe) {
         return toFailsafeOutput({ error, requestBody: undefined });
       }
@@ -116,15 +115,13 @@ function resolveTarget({ text, accountId }: { text: string; accountId: string })
 
 function parseUrl({ text, baseUrl }: { text: string; baseUrl: string }): URL {
   const isAbsolute = /^([a-z][a-z0-9+.-]*:)?\/\//i.test(text);
-  const { data, error } = tryCatchSync(() =>
-    isAbsolute ? new URL(text, baseUrl) : new URL(`${baseUrl}/${text.replace(/^\//, '')}`)
-  );
-  if (error) {
+  const url = isAbsolute ? text : `${baseUrl}/${text.replace(/^\//, '')}`;
+  if (!URL.canParse(url, baseUrl)) {
     throw new Error(
       `"${text}" is not a valid URL. Use a path such as /services/rest/record/v1/customer, or a full https:// URL.`
     );
   }
-  return data;
+  return new URL(url, baseUrl);
 }
 
 type Target = {
