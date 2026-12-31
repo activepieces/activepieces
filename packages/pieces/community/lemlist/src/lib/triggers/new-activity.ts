@@ -1,7 +1,7 @@
 import { createTrigger, Property, TriggerStrategy } from '@activepieces/pieces-framework';
 import { lemlistAuth } from '../common/constants';
 import { campaignsDropdown } from '../common/props';
-import { LEMLIST_EVENT_OPTIONS } from '../common/events';
+import { LEMLIST_EVENT_GROUPS, LEMLIST_EVENT_OPTIONS } from '../common/events';
 import { SAMPLE_ACTIVITY } from '../common/sample';
 import { lemlistSchemas } from '../common/schemas';
 import { lemlistWebhook } from '../common/webhook';
@@ -21,7 +21,8 @@ export const newActivity = createTrigger({
   props: {
     eventTypes: Property.StaticMultiSelectDropdown({
       displayName: 'Event Types',
-      description: 'Leave empty to trigger on every event.',
+      description:
+        'Leave empty to trigger on every event. For unsubscribe link clicks, pick Contact Unsubscribed.',
       required: false,
       options: {
         disabled: false,
@@ -59,7 +60,10 @@ export const newActivity = createTrigger({
       storeKey: CACHE_KEY,
       nowMs: Date.now(),
       accept: (event) => {
-        const wanted = context.propsValue.eventTypes ?? [];
+        const wanted = (context.propsValue.eventTypes ?? []).flatMap((type) => [
+          type,
+          ...(LEMLIST_EVENT_GROUPS[type] ?? []),
+        ]);
         const campaignId = context.propsValue.campaignId;
         const typeOk = wanted.length === 0 || wanted.includes(String(event['type']));
         const campaignOk =

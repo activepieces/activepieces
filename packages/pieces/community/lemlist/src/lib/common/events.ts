@@ -1,10 +1,10 @@
 export const LEMLIST_EVENT_OPTIONS: { value: string; label: string }[] = [
-  { value: 'contacted', label: 'Contacted' },
-  { value: 'hooked', label: 'Hooked' },
-  { value: 'attracted', label: 'Attracted' },
-  { value: 'warmed', label: 'Warmed' },
-  { value: 'interested', label: 'Interested' },
-  { value: 'notInterested', label: 'Not Interested' },
+  { value: 'contacted', label: 'Contacted (Any Channel)' },
+  { value: 'hooked', label: 'Hooked (Opened a Message)' },
+  { value: 'attracted', label: 'Attracted (Clicked or Accepted Invite)' },
+  { value: 'warmed', label: 'Warmed (Replied)' },
+  { value: 'interested', label: 'Interested (Any Channel)' },
+  { value: 'notInterested', label: 'Not Interested (Any Channel)' },
   { value: 'emailsSent', label: 'Email Sent' },
   { value: 'emailsOpened', label: 'Email Opened' },
   { value: 'emailsClicked', label: 'Email Clicked' },
@@ -32,7 +32,21 @@ export const LEMLIST_EVENT_OPTIONS: { value: string; label: string }[] = [
   { value: 'manualNotInterested', label: 'Marked Not Interested (Manual)' },
 ];
 
-export const LEMLIST_EVENT_TYPES = LEMLIST_EVENT_OPTIONS.map((option) => option.value);
+export const LEMLIST_EVENT_GROUPS: Record<string, string[]> = {
+  contacted: ['emailsSent', 'linkedinSent', 'linkedinVoiceNoteDone', 'whatsappMessageSent', 'smsSent', 'apiDone'],
+  hooked: ['emailsOpened', 'linkedinOpened', 'whatsappMessageOpened'],
+  attracted: ['emailsClicked', 'linkedinInviteAccepted'],
+  warmed: ['emailsReplied', 'linkedinReplied', 'whatsappReplied', 'smsReplied'],
+  interested: ['emailsInterested', 'linkedinInterested', 'aircallInterested', 'apiInterested', 'manualInterested'],
+  notInterested: [
+    'emailsNotInterested',
+    'linkedinNotInterested',
+    'aircallNotInterested',
+    'apiNotInterested',
+    'manualNotInterested',
+  ],
+  emailsUnsubscribed: ['apiUnsubscribed', 'manualUnsubscribed'],
+};
 
 export const LEMLIST_UNSUBSCRIBE_TYPES = [
   'emailsUnsubscribed',
