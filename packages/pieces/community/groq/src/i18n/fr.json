@@ -86,7 +86,7 @@
   "Spellings or earlier text in English to guide the translation.": "Orthographes ou texte antérieur en anglais pour guider la traduction.",
   "Groq model ID, e.g. \"openai/gpt-oss-20b\". Use List Models to find the IDs on this account.": "ID du modèle Groq, par ex. \"openai/gpt-oss-20b\". Utilisez Lister les modèles pour trouver les ID de ce compte.",
   "The conversation as a JSON array of messages, oldest first, e.g. [{\"role\": \"system\", \"content\": \"Be brief.\"}, {\"role\": \"user\", \"content\": \"Hello\"}]. Roles: system, user, assistant, tool.": "La conversation sous forme de tableau JSON de messages, du plus ancien au plus récent, par ex. [{\"role\": \"system\", \"content\": \"Soyez bref.\"}, {\"role\": \"user\", \"content\": \"Bonjour\"}]. Rôles : system, user, assistant, tool.",
-  "Includes reasoning. When empty, Groq's own low limit cuts long replies.": "Inclut le raisonnement. Réglez-le pour les réponses longues : la valeur par défaut de Groq est faible.",
+  "Includes reasoning. When empty, Groq's own low limit cuts long replies.": "Inclut le raisonnement. Lorsqu'il est vide, la propre faible limite de Groq tronque les longues réponses.",
   "Sampling temperature from 0 to 2. Lower is more focused. Defaults to 1.": "Température d'échantillonnage de 0 à 2. Plus bas, c'est plus focalisé. La valeur par défaut est 1.",
   "Nucleus sampling from 0 to 1. Set this or Temperature, not both. Defaults to 1.": "Échantillonnage nucleus de 0 à 1. Définissez ceci ou Temperature, pas les deux. La valeur par défaut est 1.",
   "Up to 4 strings that end generation. The reply does not include them.": "Jusqu'à 4 chaînes qui mettent fin à la génération. La réponse ne les inclut pas.",
