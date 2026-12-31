@@ -4,13 +4,15 @@ import { motionAuth } from '../auth';
 import { BASE_URL } from '../common/props';
 
 const MOTION_ORIGIN = new URL(BASE_URL).origin;
-const MOTION_PATH = new URL(BASE_URL).pathname;
 
 const base = createCustomApiCallAction({
   auth: motionAuth,
   baseUrl: () => BASE_URL,
   authMapping: async (auth) => ({ 'X-API-Key': auth.secret_text }),
-  props: { url: { description: `Full URL, or a path relative to ${BASE_URL}`, placeholder: '/tasks' } },
+  props: {
+    url: { description: `Full URL, or a path relative to ${BASE_URL}`, placeholder: '/tasks' },
+    followRedirects: { description: 'Not used: redirects are never followed, to protect your API key.' },
+  },
 });
 
 export const motionCustomApiCall = createAction({
@@ -28,25 +30,24 @@ export const motionCustomApiCall = createAction({
   },
   aiMetadata: {
     description:
-      'Sends any request to the Motion API under https://api.usemotion.com/v1 with the connection API key, for endpoints the other actions do not cover. Returns status, headers and body. Can change data depending on the endpoint.',
+      'Sends any request to the Motion API at https://api.usemotion.com with the connection API key (relative paths go to /v1, use a full URL for /beta), for endpoints the other actions do not cover. Returns status, headers and body. Can change data depending on the endpoint.',
     idempotent: false,
   },
   props: base.props,
   propertyGroups: base.propertyGroups,
   async run({ auth, propsValue, files }) {
-    const request = {
-      method: methodOf(propsValue.method),
-      url: urlOf(propsValue.url),
-      headers: { ...stringRecord(propsValue.headers), 'X-API-Key': auth.secret_text },
-      queryParams: stringRecord(propsValue.queryParams),
-      timeout: typeof propsValue.timeout === 'number' && propsValue.timeout > 0 ? propsValue.timeout * 1000 : 0,
-      followRedirects: false,
-      body: bodyOf({ body: propsValue.body, bodyType: propsValue.body_type }),
-      responseType: propsValue.response_is_binary ? ('arraybuffer' as const) : ('json' as const),
-      redactBodyInErrors: true,
-    };
     try {
-      const response = await httpClient.sendRequest(request);
+      const response = await httpClient.sendRequest({
+        method: methodOf(propsValue.method),
+        url: urlOf(propsValue.url),
+        headers: { ...withoutAuthHeaders(stringRecord(propsValue.headers)), 'X-API-Key': auth.secret_text },
+        queryParams: stringRecord(propsValue.queryParams),
+        timeout: typeof propsValue.timeout === 'number' && propsValue.timeout > 0 ? propsValue.timeout * 1000 : 0,
+        followRedirects: false,
+        body: bodyOf({ body: propsValue.body, bodyType: propsValue.body_type }),
+        responseType: propsValue.response_is_binary ? 'arraybuffer' : 'json',
+        redactBodyInErrors: true,
+      });
       const data: unknown = response.body;
       if (propsValue.response_is_binary && (Buffer.isBuffer(data) || data instanceof ArrayBuffer)) {
         const buffer = Buffer.isBuffer(data) ? data : Buffer.from(new Uint8Array(data));
@@ -80,16 +81,10 @@ function urlOf(value: unknown): string {
   if (text.length === 0) {
     throw new Error('URL is required.');
   }
-  if (text.split(/[/?#\\]/).some((part) => part === '..' || part === '.' || /^%2e(%2e)?$/i.test(part) || /%2f|%5c/i.test(part))) {
-    throw new Error('The URL must not contain "." or ".." segments or encoded slashes.');
-  }
-  if (text.includes('\\')) {
-    throw new Error('The URL must not contain backslashes.');
-  }
-  const absolute = /^[a-z][a-z0-9+.-]*:/i.test(text) || text.startsWith('//');
-  const parsed = new URL(absolute ? text : relativeUrl(text));
-  if (parsed.origin !== MOTION_ORIGIN || parsed.username || parsed.password || !(parsed.pathname === MOTION_PATH || parsed.pathname.startsWith(`${MOTION_PATH}/`))) {
-    throw new Error(`The URL must be under ${BASE_URL}, so your Motion API key is not sent anywhere else.`);
+  const absolute = /^[a-z][a-z0-9+.-]*:/i.test(text) ? text : relativeUrl(text);
+  const parsed = URL.canParse(absolute) ? new URL(absolute) : undefined;
+  if (!parsed || parsed.origin !== MOTION_ORIGIN || parsed.username || parsed.password) {
+    throw new Error(`The URL must start with ${MOTION_ORIGIN}, so your Motion API key is not sent anywhere else.`);
   }
   return parsed.toString();
 }
@@ -162,32 +157,35 @@ function stringRecord(value: unknown): Record<string, string> {
     return {};
   }
   return Object.fromEntries(
-    Object.entries(value).flatMap(([key, entry]) =>
-      entry === undefined || entry === null || key.toLowerCase() === 'authorization' || key.toLowerCase() === 'x-api-key'
-        ? []
-        : [[key, typeof entry === 'string' ? entry : JSON.stringify(entry)]]
-    )
+    Object.entries(value).flatMap(([key, entry]) => (entry === undefined || entry === null ? [] : [[key, textOf(entry)]]))
   );
 }
 
-function bodyOf({ body, bodyType }: { body: unknown; bodyType: unknown }): FormData | string | Record<string, unknown> | unknown[] | undefined {
+function textOf(value: unknown): string {
+  if (Array.isArray(value)) {
+    return value.map(textOf).join(',');
+  }
+  return typeof value === 'string' ? value : JSON.stringify(value) ?? '';
+}
+
+function withoutAuthHeaders(headers: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(headers).filter(([key]) => !['authorization', 'x-api-key'].includes(key.toLowerCase()))
+  );
+}
+
+function bodyOf({ body, bodyType }: { body: unknown; bodyType: unknown }): unknown {
   if (!bodyType) {
-    return legacyBodyOf({ body });
+    return body || undefined;
   }
   if (bodyType === 'none' || typeof body !== 'object' || body === null) {
     return undefined;
   }
   const data: unknown = Reflect.get(body, 'data');
-  if (bodyType === 'raw') {
-    return typeof data === 'string' ? data : undefined;
-  }
-  if (bodyType === 'json') {
-    if (Array.isArray(data)) {
-      return data;
+  if (bodyType === 'form_data') {
+    if (!Array.isArray(data)) {
+      throw new Error('Form Data must be a list of fields.');
     }
-    return typeof data === 'object' && data !== null ? Object.fromEntries(Object.entries(data)) : undefined;
-  }
-  if (bodyType === 'form_data' && Array.isArray(data)) {
     const form = new FormData();
     for (const field of data) {
       const name: unknown = Reflect.get(field, 'fieldName');
@@ -202,18 +200,11 @@ function bodyOf({ body, bodyType }: { body: unknown; bodyType: unknown }): FormD
         if (Buffer.isBuffer(fileData)) {
           form.append(name, new Blob([new Uint8Array(fileData)]), typeof filename === 'string' ? filename : 'file');
         }
-      } else if (typeof textValue === 'string') {
+      } else if (typeof textValue === 'string' && textValue.length > 0) {
         form.append(name, textValue);
       }
     }
     return form;
   }
-  return undefined;
-}
-
-function legacyBodyOf({ body }: { body: unknown }): string | Record<string, unknown> | unknown[] | undefined {
-  if (typeof body === 'string' || Array.isArray(body)) {
-    return body;
-  }
-  return typeof body === 'object' && body !== null ? Object.fromEntries(Object.entries(body)) : undefined;
+  return data ?? undefined;
 }
