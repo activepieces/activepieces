@@ -1,6 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { tryCatch } from '@activepieces/core-utils';
-import { Property } from '@activepieces/pieces-framework';
+import { Property, tryCatch } from '@activepieces/pieces-framework';
 import { freshsalesAuth } from '../auth';
 import { freshsalesClient, FreshsalesAuthValue } from './client';
 
