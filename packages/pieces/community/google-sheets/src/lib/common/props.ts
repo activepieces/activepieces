@@ -1,6 +1,6 @@
 import { DropdownOption, Property } from '@activepieces/pieces-framework';
 import { sheets as googleSheets } from '@googleapis/sheets';
-import { drive as googleDrive, drive_v3 } from '@googleapis/drive';
+import { drive as googleDrive } from '@googleapis/drive';
 import { driveQuery } from './drive-query';
 import {
 	columnToLabel,
@@ -36,6 +36,7 @@ export const spreadsheetIdProp = (displayName: string, description: string, requ
 		auth: googleSheetsAuth,
 		required,
 		refreshers: ['includeTeamDrives'],
+		refreshOnSearch: true,
 		options: async ({ auth, includeTeamDrives }, { searchValue }) => {
 			if (!auth) {
 				return createEmptyOptionList('Connect your account first');
@@ -53,33 +54,25 @@ export const spreadsheetIdProp = (displayName: string, description: string, requ
 				q.push(`name contains '${driveQuery.escapeLiteral(searchValue)}'`);
 			}
 
-			let nextPageToken;
-			const options: DropdownOption<string>[] = [];
-			do {
-				const response: any = await drive.files.list({
-					q: q.join(' and '),
-					pageToken: nextPageToken,
-					orderBy: 'createdTime desc',
-					fields: 'nextPageToken, files(id, name)',
-					supportsAllDrives: true,
-					includeItemsFromAllDrives: includeTeamDrives ? true : false,
-					corpora: includeTeamDrives ? 'allDrives' : 'user',
-				});
-				const fileList: drive_v3.Schema$FileList = response.data;
+			const response = await drive.files.list({
+				q: q.join(' and '),
+				pageSize: SPREADSHEET_DROPDOWN_PAGE_SIZE,
+				orderBy: 'createdTime desc',
+				fields: 'nextPageToken, files(id, name)',
+				supportsAllDrives: true,
+				includeItemsFromAllDrives: includeTeamDrives ? true : false,
+				corpora: includeTeamDrives ? 'allDrives' : 'user',
+			});
 
-				if (fileList.files) {
-					for (const file of fileList.files) {
-						options.push({
-							label: file.name!,
-							value: file.id!,
-						});
-					}
-				}
-				nextPageToken = response.data.nextPageToken;
-			} while (nextPageToken);
+			const options: DropdownOption<string>[] = (response.data.files ?? []).flatMap((file) =>
+				isNil(file.id) || isNil(file.name) ? [] : [{ label: file.name, value: file.id }],
+			);
 
 			return {
 				disabled: false,
+				placeholder: isNil(response.data.nextPageToken)
+					? undefined
+					: `Showing the first ${options.length} spreadsheets. Type to narrow the list.`,
 				options,
 			};
 		},
@@ -298,3 +291,5 @@ export const hiddenStateValue = (value: unknown): boolean | undefined => {
 	if (normalized === false || normalized === 'no' || normalized === 'false') return false;
 	return undefined;
 };
+
+const SPREADSHEET_DROPDOWN_PAGE_SIZE = 1000;
