@@ -1,6 +1,4 @@
-import dayjs from 'dayjs';
-
-import { DedupeStrategy, Polling, QueryParams, pollingHelper } from '@activepieces/pieces-common';
+import { DedupeStrategy, Polling, pollingHelper } from '@activepieces/pieces-common';
 import {
 	AppConnectionValueForAuthProperty,
 	Property,
@@ -15,7 +13,10 @@ import { workdayProps } from '../common/props';
 import { workdayUtils } from '../common/utils';
 
 const props = {
-	sourceNotice: workdayProps.sourceNotice({}),
+	sourceNotice: workdayProps.sourceNotice({
+		extra:
+			'To watch workers, use SOAP. REST returns no change date for Worker and Time Entry, so they cannot be watched that way. For Case, REST finds new cases, not updates.',
+	}),
 	source: workdayProps.source({ required: false }),
 	module: workdayProps.module({
 		required: false,
@@ -62,33 +63,17 @@ const polling: Polling<
 		const module = workdayUtils.toWorkdayModule({
 			module: propsValue.module ?? '',
 		});
-		const isTest = lastFetchEpochMS === 0;
-		const updatedAfter = isTest
-			? dayjs().subtract(7, 'day').toISOString()
-			: dayjs(lastFetchEpochMS).toISOString();
-
-		const queryParams: QueryParams = {
-			updatedSince: updatedAfter,
-			...workdayUtils.toQueryParams({ value: propsValue.additionalFilters }),
-		};
-
-		const records = isTest
-			? await workdayApi.listBusinessObjects({
-					auth,
-					businessObject,
-					query: { ...queryParams, limit: '10' },
-			  })
-			: await workdayApi.searchBusinessObjects({ auth, businessObject, query: queryParams });
-
-		return records.map((record) => {
-			const timestamp =
-				workdayUtils.getRecordTimestamp({ record, preferredField: propsValue.dateField }) ??
-				new Date().toISOString();
-			return {
-				epochMilliSeconds: dayjs(timestamp).valueOf(),
-				data: workdayUtils.formatOutput({ record, module }),
-			};
+		const changed = await workdayApi.listChangedRestObjects({
+			auth,
+			businessObject,
+			additionalFilters: propsValue.additionalFilters,
+			dateField: propsValue.dateField,
+			sinceEpochMS: lastFetchEpochMS,
 		});
+		return changed.map(({ record, epochMilliSeconds }) => ({
+			epochMilliSeconds,
+			data: workdayUtils.formatOutput({ record, module }),
+		}));
 	},
 };
 
@@ -100,7 +85,7 @@ export const newOrUpdatedBusinessObjectTrigger = createTrigger({
 	description: 'Triggers when a Workday business object is created or updated.',
 	aiMetadata: {
 		description:
-			"Fires once per Workday business object created or changed since the last poll. With the SOAP source (the default, needs ISU credentials) it uses Workday's transaction log for Worker, Job Profile, Position, Job Requisition, or Evergreen Requisition. With the REST source it polls a module's Worker, Case, or Time Entry collection or a custom REST path, judging recency by a configurable date field (default lastFunctionallyUpdated) with optional JSON filters. Use when downstream work should run per record; use the batch variant to handle all changed records in one run.",
+			"Fires once per Workday business object created or changed since the last poll. With the SOAP source (the default, needs ISU credentials) it uses Workday's transaction log for Worker, Job Profile, Position, Job Requisition, or Evergreen Requisition. With the REST source it polls the Case collection (new cases only) or a custom REST path; REST Worker and Time Entry records carry no change date and fail. Recency is judged by a configurable date field (default lastFunctionallyUpdated) with optional JSON filters. Use when downstream work should run per record; use the batch variant to handle all changed records in one run.",
 	},
 	propertyGroups: [
 		{

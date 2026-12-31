@@ -49,7 +49,7 @@ export const workdayOAuth2Auth = PieceAuth.OAuth2({
 	required: true,
 	description: `1. In Workday, run the **Register API Client** task and choose **Authorization Code Grant**.
 2. Paste the redirect URL from this window as the Redirection URI.
-3. Under Scope, include Staffing, Expenses, Time Tracking and Resource Management.
+3. Under Scope, include Staffing, Expenses, Time Tracking and Resource Management. Add System for steps that use WQL, and Help for cases.
 4. Save, then copy the Client ID and Client Secret here.
 
 Add ISU credentials below for steps that use SOAP, such as Hire Employee, Update Supplier or Search Business Object.`,

@@ -21,7 +21,11 @@ const props = {
 			'The query must return the date column named below, with a time. If the column is missing, misspelt or holds only a date, new rows are missed. A test does not check the column.',
 		variant: MarkdownVariant.WARNING,
 	}),
-	connectionNotice: workdayProps.connectionNotice({ connection: 'oauth' }),
+	connectionNotice: workdayProps.connectionNotice({
+		connection: 'oauth',
+		extra:
+			"Each check reads every row the query returns. For a large data source, add a date filter so the check does not time out, e.g. `WHERE createdMoment >= '2026-12-01 00:00:00Z'`.",
+	}),
 	query: Property.LongText({
 		displayName: 'WQL Query',
 		description: 'Workday Query Language, similar to SQL.',
@@ -32,6 +36,7 @@ const props = {
 		required: false,
 		description:
 			'The date column in your query. Empty: lastFunctionallyUpdated.',
+		defaultValue: 'createdMoment',
 	}),
 };
 

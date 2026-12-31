@@ -115,24 +115,66 @@ describe('search_business_object_batch', () => {
 });
 
 describe('update_business_object', () => {
-	it('PUTs to the record path and standardizes the response', async () => {
-		sendRequest.mockResolvedValue(resp({ id: 'w-1', status: 'Inactive' }));
+	it('PATCHes a case with only the changed fields', async () => {
+		sendRequest.mockResolvedValue(resp({ id: 'c-1', status: 'Closed' }));
+
+		const out = await updateBusinessObjectAction.run(
+			context({
+				module: 'hr_services_time_tracking',
+				businessObject: { objectType: 'cases' },
+				objectId: 'c-1',
+				body: { status: 'Closed' },
+			}),
+		);
+
+		const req = requests()[0];
+		expect(req.method).toBe(HttpMethod.PATCH);
+		expect(req.url).toBe(
+			'https://wd2-impl-services1.workday.com/ccx/api/helpCase/v4/mytenant/cases/c-1',
+		);
+		expect(req.body).toEqual({ status: 'Closed' });
+		expect(out).toMatchObject({ case_id: 'c-1' });
+	});
+
+	it('PUTs a custom object to its record path', async () => {
+		sendRequest.mockResolvedValue(resp({ id: 'j-1' }));
 
 		await updateBusinessObjectAction.run(
 			context({
-				module: 'onboarding',
-				businessObject: { objectType: 'workers' },
-				objectId: 'w-1',
-				body: { status: 'Inactive' },
+				module: 'recruiting',
+				businessObject: {
+					objectType: '__custom__',
+					customPath: '/jobPostings',
+					customService: 'recruiting/v4',
+				},
+				objectId: 'j-1',
+				body: { title: 'Lead' },
 			}),
 		);
 
 		const req = requests()[0];
 		expect(req.method).toBe(HttpMethod.PUT);
 		expect(req.url).toBe(
-			'https://wd2-impl-services1.workday.com/ccx/api/staffing/v6/mytenant/workers/w-1',
+			'https://wd2-impl-services1.workday.com/ccx/api/recruiting/v4/mytenant/jobPostings/j-1',
 		);
-		expect(req.body).toEqual({ status: 'Inactive' });
+		expect(req.body).toEqual({ title: 'Lead' });
+	});
+
+	it.each([
+		{ module: 'onboarding', objectType: 'workers', label: 'Worker' },
+		{ module: 'hr_services_time_tracking', objectType: 'timeEntries', label: 'Time Entry' },
+	])('refuses to update $label without a request', async ({ module, objectType, label }) => {
+		await expect(
+			updateBusinessObjectAction.run(
+				context({
+					module,
+					businessObject: { objectType },
+					objectId: 'x-1',
+					body: { status: 'Inactive' },
+				}),
+			),
+		).rejects.toThrow(`Workday's REST API can't update ${label} records.`);
+		expect(sendRequest).not.toHaveBeenCalled();
 	});
 });
 

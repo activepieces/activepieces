@@ -152,12 +152,13 @@ function dateField<R extends boolean>({
 	required,
 	displayName = 'Date Field Name',
 	description = 'Date column used to spot new rows.',
-}: PropParams<R>) {
+	defaultValue = 'lastFunctionallyUpdated',
+}: PropParams<R> & { defaultValue?: string }) {
 	return Property.ShortText({
 		displayName,
 		description,
 		required,
-		defaultValue: 'lastFunctionallyUpdated',
+		defaultValue,
 	});
 }
 

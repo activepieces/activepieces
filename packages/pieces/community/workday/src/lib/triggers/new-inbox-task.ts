@@ -1,34 +1,14 @@
-import { DedupeStrategy, Polling, pollingHelper } from '@activepieces/pieces-common';
-import {
-	AppConnectionValueForAuthProperty,
-	StaticPropsValue,
-	TriggerStrategy,
-	createTrigger,
-} from '@activepieces/pieces-framework';
+import { TriggerStrategy, createTrigger } from '@activepieces/pieces-framework';
 
 import { workdayAuth } from '../auth';
 import { workdayApi } from '../common/api';
 import { workdayProps } from '../common/props';
+import { workdayUtils } from '../common/utils';
+
+import type { WorkdayRecord } from '../common/types';
 
 const props = {
-	connectionNotice: workdayProps.connectionNotice({
-		connection: 'oauth',
-		extra: 'Checks up to 100 waiting tasks of the connected user.',
-	}),
-};
-
-const polling: Polling<
-	AppConnectionValueForAuthProperty<typeof workdayAuth>,
-	StaticPropsValue<typeof props>
-> = {
-	strategy: DedupeStrategy.LAST_ITEM,
-	items: async ({ auth }) => {
-		const items = await workdayApi.listInboxTasks({ auth });
-		return items.map((item) => ({
-			id: JSON.stringify(item),
-			data: item,
-		}));
-	},
+	connectionNotice: workdayProps.connectionNotice({ connection: 'oauth' }),
 };
 
 export const newInboxTaskTrigger = createTrigger({
@@ -49,16 +29,70 @@ export const newInboxTaskTrigger = createTrigger({
 		},
 	},
 	type: TriggerStrategy.POLLING,
-	async test(context) {
-		return await pollingHelper.test(polling, context);
+	async test({ auth }) {
+		const tasks = await workdayApi.listInboxTasks({ auth });
+		return tasks.slice(0, 5);
 	},
-	async onEnable(context) {
-		await pollingHelper.onEnable(polling, context);
+	async onEnable({ auth, store, isRepublish }) {
+		if (isRepublish) {
+			const seenTaskIds = await store.get<string[]>(SEEN_TASK_IDS_KEY);
+			const lastItem = await store.get<string>(LEGACY_LAST_ITEM_KEY);
+			if (seenTaskIds || lastItem) {
+				return;
+			}
+		}
+		const tasks = await workdayApi.listInboxTasks({ auth });
+		await store.put(
+			SEEN_TASK_IDS_KEY,
+			tasks.map((task) => readTaskId({ task })),
+		);
 	},
-	async onDisable(context) {
-		await pollingHelper.onDisable(polling, context);
+	async onDisable() {
+		return;
 	},
-	async run(context) {
-		return await pollingHelper.poll(polling, context);
+	async run({ auth, store }) {
+		const tasks = await workdayApi.listInboxTasks({ auth });
+		const seenTaskIds = await store.get<string[]>(SEEN_TASK_IDS_KEY);
+		const newTasks = seenTaskIds
+			? tasksNotSeen({ tasks, seenTaskIds })
+			: tasksBeforeLastItem({
+					tasks,
+					lastItem: await store.get<string>(LEGACY_LAST_ITEM_KEY),
+			  });
+		await store.put(
+			SEEN_TASK_IDS_KEY,
+			tasks.map((task) => readTaskId({ task })),
+		);
+		return newTasks;
 	},
 });
+
+function readTaskId({ task }: { task: WorkdayRecord }): string {
+	const id = workdayUtils.readNestedId({ value: task['businessProcess'] });
+	return typeof id === 'string' ? id : JSON.stringify(task);
+}
+
+function tasksNotSeen({
+	tasks,
+	seenTaskIds,
+}: {
+	tasks: WorkdayRecord[];
+	seenTaskIds: string[];
+}): WorkdayRecord[] {
+	const seen = new Set(seenTaskIds);
+	return tasks.filter((task) => !seen.has(readTaskId({ task })));
+}
+
+function tasksBeforeLastItem({
+	tasks,
+	lastItem,
+}: {
+	tasks: WorkdayRecord[];
+	lastItem: string | null;
+}): WorkdayRecord[] {
+	const lastItemIndex = tasks.findIndex((task) => JSON.stringify(task) === lastItem);
+	return lastItemIndex === -1 ? tasks : tasks.slice(0, lastItemIndex);
+}
+
+const SEEN_TASK_IDS_KEY = 'seenTaskIds';
+const LEGACY_LAST_ITEM_KEY = 'lastItem';

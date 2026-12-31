@@ -60,7 +60,9 @@ async function paginate<T>({
 	path,
 	query,
 	service,
-}: PaginateParams & { auth: WorkdayAuthValue }): Promise<T[]> {
+	checkFirstPage,
+	isLastPage,
+}: PaginateParams<T> & { auth: WorkdayAuthValue }): Promise<T[]> {
 	const allItems: T[] = [];
 	let offset = 0;
 	let hasMore = true;
@@ -75,10 +77,13 @@ async function paginate<T>({
 		});
 
 		const items = page.data ?? [];
+		if (offset === 0) {
+			checkFirstPage?.({ items });
+		}
 		allItems.push(...items);
 		offset += REST_PAGE_SIZE;
 
-		if (items.length < REST_PAGE_SIZE) {
+		if (items.length < REST_PAGE_SIZE || isLastPage?.({ items })) {
 			hasMore = false;
 		} else {
 			hasMore = typeof page.total !== 'number' || offset < page.total;
@@ -119,12 +124,11 @@ async function wqlAll<T>({ auth, query }: { auth: WorkdayAuthValue; query: strin
 		const page = await wql<WorkdayPage<T>>({ auth, query, limit: WQL_PAGE_SIZE, offset });
 		const rows = page.data ?? [];
 		allRows.push(...rows);
+		offset += rows.length;
 
-		if (rows.length < WQL_PAGE_SIZE) {
-			break;
-		}
-		offset += WQL_PAGE_SIZE;
-		if (typeof page.total === 'number' && offset >= page.total) {
+		const isLastPage =
+			typeof page.total === 'number' ? offset >= page.total : rows.length < WQL_PAGE_SIZE;
+		if (rows.length === 0 || isLastPage) {
 			break;
 		}
 	}
@@ -309,10 +313,12 @@ type RequestParams = {
 	service?: string;
 };
 
-type PaginateParams = {
+type PaginateParams<T> = {
 	path: string;
 	query?: QueryParams;
 	service?: string;
+	checkFirstPage?: (params: { items: T[] }) => void;
+	isLastPage?: (params: { items: T[] }) => boolean;
 };
 
 type WqlParams = {
