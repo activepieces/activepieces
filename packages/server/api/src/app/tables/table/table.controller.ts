@@ -127,6 +127,7 @@ export const tablesController: FastifyPluginAsyncZod = async (fastify) => {
             projectId: request.projectId,
             id: request.params.id,
             request: request.body,
+            log: request.log,
         })
     })
 
@@ -149,7 +150,6 @@ export const tablesController: FastifyPluginAsyncZod = async (fastify) => {
             projectId: request.projectId,
             records: deletedRecords,
             logger: request.log,
-            authorization: request.headers.authorization as string,
         }, 'deleted')
     })
 }

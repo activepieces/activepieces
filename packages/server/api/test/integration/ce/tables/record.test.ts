@@ -846,6 +846,84 @@ describe('Record API', () => {
             expect(countRuns()).toBe(0)
         })
     })
+
+    describeWithAuth('Record events sent to table webhook flows', () => app!, (setup) => {
+        afterEach(() => {
+            vi.restoreAllMocks()
+        })
+
+        it('sends created, updated and deleted records to the flow without the writer\'s authorization header', async () => {
+            const ctx = await setup()
+            const { table, field } = await createTableWithField(ctx)
+            const { payloadsSent } = await subscribeFlowToRecordEvents({ ctx, tableId: table.id })
+
+            const created = await ctx.post('/v1/records', {
+                tableId: table.id,
+                records: [[{ fieldId: field.id, value: 'new' }]],
+            })
+            const recordId = created?.json()[0].id
+            await vi.waitFor(async () => expect(await payloadsSent()).toHaveLength(1), { timeout: 5000 })
+            const updated = await ctx.post(`/v1/records/${recordId}`, {
+                tableId: table.id,
+                cells: [{ fieldId: field.id, value: 'changed' }],
+            })
+            await vi.waitFor(async () => expect(await payloadsSent()).toHaveLength(2), { timeout: 5000 })
+            const deleted = await ctx.inject({
+                method: 'DELETE',
+                url: '/api/v1/records',
+                body: { tableId: table.id, ids: [recordId] },
+            })
+            await vi.waitFor(async () => expect(await payloadsSent()).toHaveLength(3), { timeout: 5000 })
+
+            expect(created?.statusCode).toBe(StatusCodes.CREATED)
+            expect(updated?.statusCode).toBe(StatusCodes.OK)
+            expect(deleted?.statusCode).toBe(StatusCodes.OK)
+            for (const payload of await payloadsSent()) {
+                expect(payload.headers).toStrictEqual({})
+                expect(payload.body).toEqual({ record: expect.objectContaining({ id: recordId }) })
+            }
+        })
+
+        it('sends records removed by clearing the table to the flow without the writer\'s authorization header', async () => {
+            const ctx = await setup()
+            const { table, field } = await createTableWithField(ctx)
+            const [record] = await saveRecordsWithValues({ ctx, table, field, values: ['kept until clear'] })
+            const { payloadsSent } = await subscribeFlowToRecordEvents({ ctx, tableId: table.id })
+
+            const response = await ctx.post(`/v1/tables/${table.id}/clear`)
+            await vi.waitFor(async () => expect(await payloadsSent()).toHaveLength(1), { timeout: 5000 })
+
+            expect(response?.statusCode).toBe(StatusCodes.NO_CONTENT)
+            const [payload] = await payloadsSent()
+            expect(payload.headers).toStrictEqual({})
+            expect(payload.body).toEqual({ record: expect.objectContaining({ id: record.id }) })
+        })
+
+        it('does not send records to a flow from another project linked before flows were checked', async () => {
+            const ctx = await setup()
+            const { table, field } = await createTableWithField(ctx)
+            const { payloadsSent } = await subscribeFlowToRecordEvents({ ctx, tableId: table.id })
+            const otherCtx = await createTestContext(app!)
+            const otherProjectFlow = createMockFlow({ projectId: otherCtx.project.id })
+            await db.save('flow', otherProjectFlow)
+            await db.save('table_webhook', {
+                id: apId(),
+                projectId: ctx.project.id,
+                tableId: table.id,
+                flowId: otherProjectFlow.id,
+                events: [TableWebhookEventType.RECORD_CREATED],
+            })
+
+            await ctx.post('/v1/records', {
+                tableId: table.id,
+                records: [[{ fieldId: field.id, value: 'new' }]],
+            })
+            await vi.waitFor(async () => expect(await payloadsSent()).toHaveLength(1), { timeout: 5000 })
+
+            const flowsCalled = vi.mocked(webhookService.handleWebhook).mock.calls.map(([params]) => params.flowId)
+            expect(flowsCalled).not.toContain(otherProjectFlow.id)
+        })
+    })
 })
 
 async function createTableWithField(ctx: TestContext) {
@@ -885,6 +963,23 @@ async function subscribeFlowToRecordUpdated({ ctx, tableId }: { ctx: TestContext
     expect(response?.statusCode).toBe(StatusCodes.OK)
     return {
         countRuns: (): number => handleWebhook.mock.calls.filter(([params]) => params.flowId === flow.id).length,
+    }
+}
+
+async function subscribeFlowToRecordEvents({ ctx, tableId }: { ctx: TestContext, tableId: string }) {
+    const handleWebhook = vi.spyOn(webhookService, 'handleWebhook').mockResolvedValue({ status: StatusCodes.OK, body: {}, headers: {} })
+    const flow = createMockFlow({ projectId: ctx.project.id })
+    await db.save('flow', flow)
+    const response = await ctx.post(`/v1/tables/${tableId}/webhooks`, {
+        events: [TableWebhookEventType.RECORD_CREATED, TableWebhookEventType.RECORD_UPDATED, TableWebhookEventType.RECORD_DELETED],
+        webhookUrl: `http://localhost:4200/api/v1/webhooks/${flow.id}`,
+        flowId: flow.id,
+    })
+    expect(response?.statusCode).toBe(StatusCodes.OK)
+    return {
+        payloadsSent: () => Promise.all(handleWebhook.mock.calls
+            .filter(([params]) => params.flowId === flow.id)
+            .map(([params]) => params.data(ctx.project.id))),
     }
 }
 

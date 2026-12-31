@@ -14,11 +14,23 @@ function flattenBodyToPlainText(body: docs_v1.Schema$Body | undefined): string {
 		const paragraph = element.paragraph;
 		if (!paragraph) continue;
 		const text = (paragraph.elements ?? [])
-			.map((paragraphElement) => paragraphElement.textRun?.content ?? '')
+			.map(paragraphElementText)
 			.join('');
 		lines.push(text);
 	}
 	return lines.join('').replace(/\n+$/, '');
+}
+
+function paragraphElementText(element: docs_v1.Schema$ParagraphElement): string {
+	return (
+		element.textRun?.content ??
+		element.person?.personProperties?.name ??
+		element.person?.personProperties?.email ??
+		element.richLink?.richLinkProperties?.title ??
+		element.richLink?.richLinkProperties?.uri ??
+		element.dateElement?.dateElementProperties?.displayText ??
+		''
+	);
 }
 
 export const getDocumentPlaintextAction = createAction({
@@ -30,7 +42,7 @@ export const getDocumentPlaintextAction = createAction({
 	audience: 'ai',
 	aiMetadata: {
 		description:
-			'Returns just the body prose of a Google Docs document as a plain string, flattened from the document.get response. Pick this over Read Document when you only need the text to summarize/extract/classify and want to avoid the large nested structural JSON. Only top-level paragraph text is included — tables, headers, footers, footnotes, and tabs are omitted. Read-only and idempotent.',
+			'Returns just the body prose of a Google Docs document as a plain string, flattened from the document.get response. Pick this over Read Document when you only need the text to summarize/extract/classify and want to avoid the large nested structural JSON. Only top-level paragraph text is included, with smart chips (people, dates, file links) as their display text and pending suggestions left out — tables, headers, footers, footnotes, and tabs are omitted. Read-only and idempotent.',
 		idempotent: true,
 	},
 	outputSchema: getDocumentPlaintextActionOutputSchema,
@@ -48,6 +60,7 @@ export const getDocumentPlaintextAction = createAction({
 		try {
 			const response = await docs.documents.get({
 				documentId: context.propsValue.documentId,
+				suggestionsViewMode: 'PREVIEW_WITHOUT_SUGGESTIONS',
 			});
 
 			const plainText = flattenBodyToPlainText(response.data.body);

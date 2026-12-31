@@ -1,11 +1,8 @@
+import { stripeProps } from '../common/props';
+import { stripeClient } from '../common/client';
 import { createAction, Property } from '@activepieces/pieces-framework';
-import {
-  httpClient,
-  HttpMethod,
-  AuthenticationType,
-} from '@activepieces/pieces-common';
-import { stripeAuth } from '../..';
-import { stripeCommon } from '../common';
+import { HttpMethod } from '@activepieces/pieces-common';
+import { stripeAuth } from '../auth';
 
 import { priceOutputSchema } from '../output-schemas';
 export const stripeCreatePrice = createAction({
@@ -37,7 +34,7 @@ export const stripeCreatePrice = createAction({
     },
   ],
   props: {
-    product: stripeCommon.product, 
+    product: stripeProps.product({ required: true }),
     unit_amount: Property.Number({
       displayName: 'Amount',
       description: "In the currency's main unit, e.g. 10.50 for $10.50.",
@@ -109,19 +106,14 @@ export const stripeCreatePrice = createAction({
       }
     }
 
-    const response = await httpClient.sendRequest({
+    const response = await stripeClient.request({
+      auth: context.auth,
       method: HttpMethod.POST,
-      url: `${stripeCommon.baseUrl}/prices`,
-      authentication: {
-        type: AuthenticationType.BEARER_TOKEN,
-        token: context.auth.secret_text,
-      },
-      headers: {
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
+      path: '/prices',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: body,
     });
 
-    return response.body;
+    return response;
   },
 });

@@ -1,4 +1,6 @@
 import { PieceAuth, Property } from '@activepieces/pieces-framework';
+import { supabaseClient } from './common/client';
+import { supabaseSchema } from './common/schema';
 
 const markdown = `
 ## Supabase Connection Setup
@@ -10,19 +12,12 @@ const markdown = `
 - Copy the **Project URL** (format: \`https://your-project-ref.supabase.co\`)
 
 ### 2. Get Your API Key
-Choose the appropriate key based on your use case:
+- Go to **Settings** → **API Keys**
+- Copy a **secret key** (starts with \`sb_secret_\`), or the **Service Role Key** from the legacy keys
 
-**For Actions (Database Operations):**
-- Use **Service Role Key** (secret) for server-side operations
-- Has full access to bypass Row Level Security (RLS)
+These keys can list your tables and read every row, because they bypass Row Level Security (RLS). Keep them secret.
 
-**For Triggers (Webhooks):**
-- Use **Anonymous Key** (public) if your webhooks don't need elevated permissions
-- Use **Service Role Key** for elevated permissions
-
-**Security Note:** Keep your Service Role Key secret - it bypasses all RLS policies.
-
-Find your keys in **Settings** → **API** → **Project API keys**
+A publishable key or the Anonymous Key also connects, but it cannot list tables and columns, and it reads only the rows that your RLS policies allow.
 `;
 
 export const supabaseAuth = PieceAuth.CustomAuth({
@@ -36,7 +31,7 @@ export const supabaseAuth = PieceAuth.CustomAuth({
     }),
     apiKey: PieceAuth.SecretText({
       displayName: 'API Key',
-      description: 'Service Role Key (for actions) or Anonymous Key (for basic triggers)',
+      description: 'A secret key (sb_secret_...) or the Service Role Key.',
       required: true,
     }),
   },
@@ -65,41 +60,38 @@ export const supabaseAuth = PieceAuth.CustomAuth({
         };
       }
       
-      if (!apiKey.startsWith('eyJ') && !apiKey.startsWith('sbp_')) {
+      if (!KEY_PREFIXES.some((prefix) => apiKey.trim().startsWith(prefix))) {
         return {
           valid: false,
-          error: 'Invalid API key format. Use either the Service Role Key or Anonymous Key from your Supabase project settings'
+          error: 'Invalid API key format. Use a secret key (sb_secret_...) or the Service Role Key from your Supabase project settings'
         };
       }
-      
-      try {
-        const response = await fetch(`${url}/rest/v1/`, {
-          method: 'GET',
-          headers: {
-            'apikey': apiKey,
-            'Authorization': `Bearer ${apiKey}`,
-            'Content-Type': 'application/json'
-          }
-        });
 
-        if (response.status >= 200 && response.status < 300) {
+      const headers = supabaseClient.headers({ apiKey });
+
+      try {
+        const root = await request({ url: new URL('/rest/v1/', url), headers });
+        if (root.response.ok) {
           return { valid: true };
         }
-        
-        if (response.status === 401 || response.status === 403) {
+
+        const reason = supabaseSchema.failureReason(root);
+        const isRefused = root.response.status === 401 || root.response.status === 403;
+        if (isRefused && (/schema is forbidden/i.test(reason) || (await canReachTables({ url, headers })))) {
           return { valid: true };
         }
-        
-        const errorText = await response.text();
         return {
           valid: false,
-          error: `HTTP ${response.status}: ${errorText}. Please verify your URL and API key.`
+          error: supabaseClient.redact({
+            text: `Supabase refused the connection (${root.response.status}): ${reason}. Please verify your URL and API key.`,
+            apiKey,
+          }),
         };
-        
+
       } catch (networkError) {
         return {
           valid: false,
-          error: `Network error: ${networkError instanceof Error ? networkError.message : 'Could not connect to Supabase'}. Please check your URL.`
+          error: `Network error: ${networkError instanceof Error ? supabaseClient.redact({ text: networkError.message, apiKey }) : 'Could not connect to Supabase'}. Please check your URL.`
         };
       }
       
@@ -111,3 +103,17 @@ export const supabaseAuth = PieceAuth.CustomAuth({
     }
   }
 });
+
+async function canReachTables({ url, headers }: { url: string; headers: Record<string, string> }): Promise<boolean> {
+  const { response, text } = await request({ url: new URL(`/rest/v1/${PROBE_TABLE}?limit=1`, url), headers });
+  const { code } = supabaseSchema.parseObject(text);
+  return response.ok || (typeof code === 'string' && /^(PGRST2\d\d|42P01|42501)$/.test(code));
+}
+
+async function request({ url, headers }: { url: URL; headers: Record<string, string> }) {
+  const response = await fetch(url, { headers, signal: AbortSignal.timeout(20_000) });
+  return { response, text: await response.text() };
+}
+
+const PROBE_TABLE = 'activepieces_connection_check';
+const KEY_PREFIXES = ['eyJ', 'sb_secret_', 'sb_publishable_'];

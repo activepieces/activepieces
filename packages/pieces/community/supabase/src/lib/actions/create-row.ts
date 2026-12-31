@@ -1,7 +1,9 @@
 import { createAction, Property } from "@activepieces/pieces-framework";
 import { supabaseAuth } from '../auth';
-import { createClient } from "@supabase/supabase-js";
+import { supabaseClient } from "../common/client";
 import { supabaseCommon } from "../common/props";
+import { supabaseRows } from "../common/rows";
+import { supabaseSchema } from "../common/schema";
 import { createRowActionOutputSchema } from '../output-schemas';
 
 export const createRow = createAction({
@@ -14,6 +16,7 @@ export const createRow = createAction({
     auth: supabaseAuth,
     props: {
         table_name: supabaseCommon.table_name,
+        schema: supabaseCommon.schema,
         row_data: supabaseCommon.table_columns,
         return_row: Property.Checkbox({
             displayName: 'Return Created Row',
@@ -24,36 +27,22 @@ export const createRow = createAction({
     },
     outputSchema: createRowActionOutputSchema,
     async run(context) {
-        const { table_name, row_data, return_row } = context.propsValue;
-        const { url, apiKey } = context.auth.props;
+        const { table_name, schema, row_data, return_row } = context.propsValue;
 
-        const supabase = createClient(url, apiKey);
-        
-        const baseQuery = supabase.from(table_name as string).insert(row_data);
-        
-        const { data, error } = return_row 
-            ? await baseQuery.select()
-            : await baseQuery;
+        const auth = context.auth.props;
+        const lookup = supabaseSchema.lookup({ auth, schema, table: table_name });
+        const insertQuery = supabaseClient
+            .create({ auth, schema })
+            .from(table_name)
+            .insert(await supabaseRows.toInsert({ data: row_data, lookup }));
+
+        const { data, error } = return_row
+            ? await insertQuery.select()
+            : await insertQuery;
 
         if (error) {
-            let errorMessage = error.message || 'Unknown error occurred';
-            
-            if (error.code === '23505') {
-                errorMessage = `Duplicate value: ${error.message}`;
-            } else if (error.code === '23503') {
-                errorMessage = `Foreign key constraint violation: ${error.message}`;
-            } else if (error.code === '23502') {
-                errorMessage = `Required field missing: ${error.message}`;
-            } else if (error.code === '42703') {
-                errorMessage = `Column does not exist: ${error.message}`;
-            } else if (error.code === '42P01') {
-                errorMessage = `Table does not exist: ${error.message}`;
-            }
-            
-            throw new Error(errorMessage);
+            throw new Error(supabaseRows.errorMessage(error));
         }
-
-
 
         return data;
     },

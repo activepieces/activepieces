@@ -5,7 +5,7 @@ export function toImageReplacements(images: unknown): ImageReplacement[] {
         return [];
       }
       if (isEditorRow(row)) {
-        return hasBothColumns(row) ? [{ imageObjectId: String(row.imageObjectId), url: String(row.url) }] : [];
+        return hasBothColumns(row) && isLink(row.url) ? [{ imageObjectId: String(row.imageObjectId), url: row.url }] : [];
       }
       return fromDictionary(row);
     });
@@ -25,7 +25,11 @@ function hasBothColumns(row: object): row is Record<EditorColumn, unknown> {
 }
 
 function fromDictionary(dictionary: object): ImageReplacement[] {
-  return Object.entries(dictionary).map(([imageObjectId, url]) => ({ imageObjectId, url: String(url) }));
+  return Object.entries(dictionary).flatMap(([imageObjectId, url]) => (isLink(url) ? [{ imageObjectId, url }] : []));
+}
+
+function isLink(url: unknown): url is string {
+  return typeof url === 'string' && url.trim().length > 0;
 }
 
 const EDITOR_COLUMNS = ['imageObjectId', 'url'] as const;
