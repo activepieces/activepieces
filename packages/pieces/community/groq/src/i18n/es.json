@@ -86,7 +86,7 @@
   "Spellings or earlier text in English to guide the translation.": "Ortografías o texto anterior en inglés para orientar la traducción.",
   "Groq model ID, e.g. \"openai/gpt-oss-20b\". Use List Models to find the IDs on this account.": "ID del modelo de Groq, p. ej. \"openai/gpt-oss-20b\". Usa List Models para encontrar los IDs en esta cuenta.",
   "The conversation as a JSON array of messages, oldest first, e.g. [{\"role\": \"system\", \"content\": \"Be brief.\"}, {\"role\": \"user\", \"content\": \"Hello\"}]. Roles: system, user, assistant, tool.": "La conversación como un array JSON de mensajes, primero los más antiguos, p. ej. [{\"role\": \"system\", \"content\": \"Sé breve.\"}, {\"role\": \"user\", \"content\": \"Hola\"}]. Roles: system, user, assistant, tool.",
-  "Includes reasoning. When empty, Groq's own low limit cuts long replies.": "Incluye razonamiento. Configúralo para respuestas largas: el valor predeterminado de Groq es bajo.",
+  "Includes reasoning. When empty, Groq's own low limit cuts long replies.": "Incluye razonamiento. Cuando está vacío, el propio límite bajo de Groq corta las respuestas largas.",
   "Sampling temperature from 0 to 2. Lower is more focused. Defaults to 1.": "Temperatura de muestreo de 0 a 2. Un valor menor es más focalizado. El valor predeterminado es 1.",
   "Nucleus sampling from 0 to 1. Set this or Temperature, not both. Defaults to 1.": "Muestreo de núcleo de 0 a 1. Configura esto o Temperature, no ambos. El valor predeterminado es 1.",
   "Up to 4 strings that end generation. The reply does not include them.": "Hasta 4 cadenas que finalizan la generación. La respuesta no las incluye.",
