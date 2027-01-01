@@ -417,6 +417,136 @@ const runFunction: OutputSchema = {
     ],
 };
 
+const agentRunSummaryFields: Fields = [
+    { key: 'id', label: 'Run ID' },
+    { key: 'status', label: 'Status' },
+    { key: 'created_at', label: 'Created At', format: 'datetime' },
+    { key: 'completed_at', label: 'Completed At', format: 'datetime' },
+    { key: 'expires_at', label: 'Expires At', format: 'datetime' },
+];
+
+const startAgentRun: OutputSchema = {
+    fields: [
+        { key: 'run_id', label: 'Run ID' },
+        { key: 'status', label: 'Status' },
+    ],
+};
+
+const getAgentRun: OutputSchema = {
+    fields: [
+        { key: 'id', label: 'Run ID' },
+        { key: 'status', label: 'Status' },
+        { key: 'data', label: 'Result Data' },
+        { key: 'error', label: 'Error' },
+        { key: 'human_request', label: 'Human Handoff Request' },
+        { key: 'steps', label: 'Steps' },
+        { key: 'actions', label: 'Actions' },
+        { key: 'html', label: 'Captured HTML' },
+        { key: 'markdown', label: 'Captured Markdown' },
+        { key: 'links', label: 'Captured Links' },
+        { key: 'screenshot_file', label: 'Screenshot File', format: 'url' },
+        { key: 'format_errors', label: 'Format Errors' },
+        { key: 'replay_error', label: 'Replay Error' },
+        { key: 'turns', label: 'Turns' },
+        { key: 'truncated', label: 'Truncated', format: 'boolean' },
+        { key: 'created_at', label: 'Created At', format: 'datetime' },
+        { key: 'completed_at', label: 'Completed At', format: 'datetime' },
+        { key: 'expires_at', label: 'Expires At', format: 'datetime' },
+    ],
+};
+
+const listAgentRuns: OutputSchema = {
+    fields: [
+        { key: 'count', label: 'Count', format: 'number' },
+        { key: 'has_more', label: 'Has More', format: 'boolean' },
+        { key: 'next_cursor', label: 'Next Cursor' },
+        { key: 'runs', label: 'Agent Runs', listItems: agentRunSummaryFields },
+    ],
+};
+
+const cancelAgentRun: OutputSchema = {
+    fields: [
+        { key: 'run_id', label: 'Run ID' },
+        { key: 'cancelled', label: 'Cancelled', format: 'boolean' },
+        { key: 'deleted', label: 'Deleted', format: 'boolean' },
+        { key: 'status', label: 'Status' },
+        { key: 'message', label: 'Message' },
+    ],
+};
+
+const startBatchScrape: OutputSchema = {
+    fields: [
+        { key: 'batch_id', label: 'Batch Job ID' },
+        { key: 'status_url', label: 'Status URL', format: 'url' },
+        { key: 'invalid_urls', label: 'Invalid URLs' },
+    ],
+};
+
+const getBatchScrape: OutputSchema = {
+    fields: [
+        { key: 'batch_id', label: 'Batch Job ID' },
+        { key: 'status', label: 'Status' },
+        { key: 'total', label: 'Total URLs', format: 'number' },
+        { key: 'completed', label: 'Completed', format: 'number' },
+        { key: 'failed', label: 'Failed', format: 'number' },
+        { key: 'expires_at', label: 'Expires At', format: 'datetime' },
+        { key: 'skip', label: 'Skipped', format: 'number' },
+        { key: 'page_count', label: 'Pages in Batch', format: 'number' },
+        { key: 'has_more', label: 'Has More', format: 'boolean' },
+        { key: 'next_skip', label: 'Next Skip', format: 'number' },
+        { key: 'pages', label: 'Pages', listItems: crawlPageFields },
+    ],
+};
+
+const cancelBatchScrape: OutputSchema = {
+    fields: [
+        { key: 'batch_id', label: 'Batch Job ID' },
+        { key: 'cancelled', label: 'Cancelled', format: 'boolean' },
+        { key: 'status', label: 'Status' },
+        { key: 'message', label: 'Message' },
+    ],
+};
+
+const listScrapers: OutputSchema = {
+    fields: [
+        { key: 'version', label: 'Catalog Version' },
+        { key: 'count', label: 'Scraper Count', format: 'number' },
+        { key: 'scrapers', label: 'Scrapers' },
+    ],
+};
+
+const runScraper: OutputSchema = {
+    fields: [
+        { key: 'ok', label: 'OK', format: 'boolean' },
+        { key: 'scraper', label: 'Scraper' },
+        { key: 'api', label: 'API' },
+        { key: 'data', label: 'Data' },
+        { key: 'error', label: 'Error' },
+        { key: 'truncated', label: 'Truncated', format: 'boolean' },
+    ],
+};
+
+const exportPage: OutputSchema = {
+    fields: [
+        { key: 'file', label: 'Exported File', format: 'url', description: 'Pass this to steps that take a file.' },
+        { key: 'file_name', label: 'File Name' },
+        { key: 'size_bytes', label: 'Size', format: 'filesize' },
+        { key: 'mime_type', label: 'MIME Type' },
+        { key: 'source', label: 'Source URL', format: 'url' },
+        { key: 'site_status_code', label: 'Site Status Code', format: 'number' },
+        { key: 'final_url', label: 'Final URL', format: 'url' },
+    ],
+};
+
+const downloadFile: OutputSchema = {
+    fields: [
+        { key: 'file', label: 'Downloaded File', format: 'url', description: 'Pass this to steps that take a file.' },
+        { key: 'file_name', label: 'File Name' },
+        { key: 'size_bytes', label: 'Size', format: 'filesize' },
+        { key: 'mime_type', label: 'MIME Type' },
+    ],
+};
+
 export const browserlessOutputSchemas = {
     captureScreenshot,
     generatePdf,
@@ -435,6 +565,17 @@ export const browserlessOutputSchemas = {
     runFunction,
     fileOnly,
     auditPagePerformance,
+    startAgentRun,
+    getAgentRun,
+    listAgentRuns,
+    cancelAgentRun,
+    startBatchScrape,
+    getBatchScrape,
+    cancelBatchScrape,
+    listScrapers,
+    runScraper,
+    exportPage,
+    downloadFile,
 };
 
 type Fields = OutputSchema['fields'];

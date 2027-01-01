@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 describe('piece metadata', () => {
-    test('19 actions, existing names kept', () => {
+    test('30 actions, existing names kept', () => {
         expect(actions.map((action) => action.name).sort()).toEqual(
             [
                 'cancel_crawl',
@@ -40,6 +40,17 @@ describe('piece metadata', () => {
                 'take_screenshot',
                 'create_pdf',
                 'audit_page_performance',
+                'start_agent_run',
+                'get_agent_run',
+                'list_agent_runs',
+                'cancel_agent_run',
+                'start_batch_scrape',
+                'get_batch_scrape',
+                'cancel_batch_scrape',
+                'list_scrapers',
+                'run_scraper',
+                'export_page',
+                'download_file',
             ].sort(),
         );
     });
@@ -52,9 +63,9 @@ describe('piece metadata', () => {
     });
     test('classification by side effect', () => {
         const byClass = (cls: string) => nonCustom.filter((action) => action.classification === cls).map((action) => action.name).sort();
-        expect(byClass('DESTRUCTIVE')).toEqual(['cancel_crawl']);
-        expect(byClass('WRITE')).toEqual(['run_bql_query', 'run_function']);
-        expect(byClass('SEARCH')).toEqual(['list_crawls', 'map_website', 'search_web', 'start_crawl']);
+        expect(byClass('DESTRUCTIVE')).toEqual(['cancel_agent_run', 'cancel_batch_scrape', 'cancel_crawl']);
+        expect(byClass('WRITE')).toEqual(['download_file', 'run_bql_query', 'run_function', 'start_agent_run']);
+        expect(byClass('SEARCH')).toEqual(['list_agent_runs', 'list_crawls', 'list_scrapers', 'map_website', 'search_web', 'start_batch_scrape', 'start_crawl']);
     });
     test('ai actions never return base64 or the raw Lighthouse report', () => {
         for (const action of nonCustom.filter((item) => item.audience === 'ai')) {
