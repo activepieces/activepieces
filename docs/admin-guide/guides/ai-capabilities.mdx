@@ -11,7 +11,7 @@ icon: "bicep"
 Go to **Platform admin** → **AI Center** → **Providers**. **Defaults** is the first section on the page.
 
 <Note>
-  The Images, Web scraping and Embeddings rows are available on Cloud and self-hosted Enterprise. Community Edition shows the Chat and Web search rows.
+  The Web scraping and Embeddings rows are available on Cloud and self-hosted Enterprise. Community Edition shows the Chat, Web search and Images rows.
 </Note>
 
 ## The jobs
@@ -72,6 +72,15 @@ When **Web Search** is on in an Ask AI step, builders pick where the search runs
 So a step on a model with no web search, like Mistral, can still search through Tavily or SearXNG. Steps saved before this option keep using the model's own search.
 
 If the picked source is removed later, the step uses the platform default. With **Include Sources** on, the step output says so in `searchNote`.
+
+## Images in Generate Image steps
+
+A new Generate Image step starts on **Platform default** in its **Provider** field, so builders don't need to pick a model:
+
+- When **Images** has a source, the step uses it: an AI provider key and its image model, or fal.ai (Flux Pro 1.1).
+- On **Auto**, the step uses the image model of your default chat key when that provider makes images. If nothing can make images, the step fails and asks for an Images default.
+
+When you saved a fal.ai key, builders can also pick **fal.ai** and one of its models: Flux Pro 1.1, Ideogram v3, Recraft v3 or Flux Dev. fal.ai models make new images only, so a step with input images needs an AI provider model. Steps saved with a provider and model keep using them.
 
 ## Use your own SearXNG
 

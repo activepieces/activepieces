@@ -223,6 +223,7 @@ function usedByOf(capability: AiToolCapability): string {
     case AiToolCapability.WEB_SEARCH:
       return t('Chat, agents and Ask AI steps');
     case AiToolCapability.IMAGE_GENERATION:
+      return t('Chat, agents and Generate Image steps');
     case AiToolCapability.WEB_SCRAPING:
       return t('Chat and agents');
   }
@@ -239,7 +240,10 @@ const JOB_ORDER: AiToolCapability[] = [
   AiToolCapability.EMBEDDINGS,
 ];
 
-const COMMUNITY_JOBS: AiToolCapability[] = [AiToolCapability.WEB_SEARCH];
+const COMMUNITY_JOBS: AiToolCapability[] = [
+  AiToolCapability.WEB_SEARCH,
+  AiToolCapability.IMAGE_GENERATION,
+];
 
 const JOB_ICON: Record<AiToolCapability, LucideIcon> = {
   [AiToolCapability.WEB_SEARCH]: Search,

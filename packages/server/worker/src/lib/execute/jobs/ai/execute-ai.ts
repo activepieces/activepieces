@@ -5,7 +5,7 @@ import { generateText, ModelMessage, stepCountIs, ToolSet } from 'ai'
 import { JobContext, JobHandler, JobResult, JobResultKind } from '../../types'
 import { resolveAiFiles } from './ai-files'
 import { extractStructuredData } from './extract-structured-data'
-import { generateImageStep } from './generate-image'
+import { generateImageStep, generateServiceImageStep } from './generate-image'
 import { routeStep } from './route'
 import { CandidateRun, runWithFallback } from './run-with-fallback'
 import { buildStepSearchTools, stepSearchSources } from './step-search-tool'
@@ -61,8 +61,13 @@ async function callTheModel({ ctx, data }: { ctx: JobContext, data: ExecuteAiJob
             const files = await resolveAiFiles({ ctx, data })
             return { answer: await withModel({ ctx, data, attempt: ({ candidate, maxRetries }) => extractStructuredData({ data, resolved: candidate, modelId: candidate.modelId, flowStep, billing, files, maxRetries }) }) }
         }
-        case AiStepAction.GENERATE_IMAGE:
-            return { answer: await generateImageStep({ ctx, data, resolved: await resolveSpecificModel({ ctx, data }), flowStep, billing, inputImages: await resolveAiFiles({ ctx, data }) }) }
+        case AiStepAction.GENERATE_IMAGE: {
+            const inputImages = await resolveAiFiles({ ctx, data })
+            if (!isNil(data.imageService)) {
+                return { answer: await generateServiceImageStep({ ctx, data, imageService: data.imageService, inputImages }) }
+            }
+            return { answer: await generateImageStep({ ctx, data, resolved: await resolveSpecificModel({ ctx, data }), flowStep, billing, inputImages }) }
+        }
         case AiStepAction.ROUTE:
             return routeStep({ data, resolved: await resolveSpecificModel({ ctx, data }), billing })
         case AiStepAction.ASK_AI:
@@ -99,6 +104,9 @@ async function withModel<T>({ ctx, data, attempt }: { ctx: JobContext, data: Exe
 }
 
 async function resolveSpecificModel({ ctx, data }: { ctx: JobContext, data: ExecuteAiJobData }): Promise<ResolveAiProviderResponse> {
+    if (isNil(data.provider)) {
+        throw new Error('This step has no AI provider. Pick a provider and model, or the platform default.')
+    }
     return ctx.apiClient.resolveAiProvider({
         projectId: data.projectId,
         platformId: data.platformId,

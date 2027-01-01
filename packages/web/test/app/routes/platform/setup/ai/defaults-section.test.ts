@@ -7,9 +7,10 @@ import { describe, expect, it } from 'vitest';
 import { defaultsJobs } from '@/app/routes/platform/setup/ai/providers-tab/defaults-section';
 
 describe('defaultsJobs.forEdition', () => {
-  it('shows only the web search row in the community edition', () => {
+  it('shows the web search and images rows in the community edition', () => {
     expect(defaultsJobs.forEdition(ApEdition.COMMUNITY)).toEqual([
       AiToolCapability.WEB_SEARCH,
+      AiToolCapability.IMAGE_GENERATION,
     ]);
   });
 

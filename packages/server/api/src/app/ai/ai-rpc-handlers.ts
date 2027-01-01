@@ -1,5 +1,5 @@
 import { ActivepiecesError, ErrorCode, isNil, sanitizeObjectForPostgresql, tryCatch } from '@activepieces/core-utils'
-import { AiToolCapability, FileCompression, FileSizeError, FileType, ReadFlowStepFileRequest, ReadFlowStepFileResponse, ReportAiKeyOutcomeRequest, ReportAiUsageRequest, ResolveAiModelCandidatesRequest, ResolveAiModelCandidatesResponse, ResolveAiProviderRequest, ResolveAiProviderResponse, ResolveWebSearchToolRequest, ResolveWebSearchToolResponse, ResumeAiStepRequest, SaveFlowStepFileRequest, SaveFlowStepFileResponse, spreadIfDefined } from '@activepieces/shared'
+import { AiToolCapability, FileCompression, FileSizeError, FileType, ReadFlowStepFileRequest, ReadFlowStepFileResponse, ReportAiKeyOutcomeRequest, ReportAiUsageRequest, ResolveAiModelCandidatesRequest, ResolveAiModelCandidatesResponse, ResolveAiProviderRequest, ResolveAiProviderResponse, ResolveAiToolServiceRequest, ResolveAiToolServiceResponse, ResumeAiStepRequest, SaveFlowStepFileRequest, SaveFlowStepFileResponse, spreadIfDefined } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { fileService } from '../file/file.service'
 import { filesService } from '../file/files-service'
@@ -41,8 +41,8 @@ export const aiRpcHandlers = (log: FastifyBaseLogger) => ({
         rejectedPromiseHandler(aiProviderService(log).confirmReportedOutcome({ platformId: input.platformId, providerId: input.providerConfigId, signal: input.signal }), log)
     },
 
-    async resolveWebSearchTool(input: ResolveWebSearchToolRequest): Promise<ResolveWebSearchToolResponse> {
-        return aiToolConfigService(log).getServiceTool({ platformId: input.platformId, capability: AiToolCapability.WEB_SEARCH, provider: input.provider })
+    async resolveAiToolService(input: ResolveAiToolServiceRequest): Promise<ResolveAiToolServiceResponse> {
+        return aiToolConfigService(log).getServiceTool({ platformId: input.platformId, capability: RPC_CAPABILITY[input.capability], provider: input.provider })
     },
 
     async saveFlowStepFile(input: SaveFlowStepFileRequest): Promise<SaveFlowStepFileResponse> {
@@ -130,5 +130,9 @@ function isFlowRunGone(error: unknown): boolean {
         && error.error.params.entityType === FLOW_RUN_ENTITY_TYPE
 }
 
+const RPC_CAPABILITY: Record<ResolveAiToolServiceRequest['capability'], AiToolCapability> = {
+    WEB_SEARCH: AiToolCapability.WEB_SEARCH,
+    IMAGE_GENERATION: AiToolCapability.IMAGE_GENERATION,
+}
 const FLOW_RUN_ENTITY_TYPE = 'flow_run'
 const BYTES_PER_MB = 1024 * 1024

@@ -36,7 +36,7 @@ export function stepSearchSources({ steps }: { steps: ReadonlyArray<{ toolResult
 async function searchFor({ ctx, data, source, billing }: { ctx: JobContext, data: ExecuteAiJobData, source: Exclude<AiStepWebSearchSource, { kind: 'model' }>, billing: ActivepiecesAiBilling }): Promise<(query: string) => Promise<SearchAnswer>> {
     switch (source.kind) {
         case 'service': {
-            const service = await ctx.apiClient.resolveWebSearchTool({ platformId: data.platformId, provider: source.provider })
+            const service = await ctx.apiClient.resolveAiToolService({ platformId: data.platformId, capability: 'WEB_SEARCH', provider: source.provider })
             if (isNil(service)) {
                 throw new Error(`The ${source.provider} search service is no longer set up. Ask your admin to set it up again or pick another source.`)
             }
