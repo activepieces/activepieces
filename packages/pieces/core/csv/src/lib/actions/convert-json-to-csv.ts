@@ -74,6 +74,9 @@ export const jsonToCsvAction = createAction({
       header: true,
       delimiter: delimiter_type,
       columns: collectColumns(flattened),
+      cast: {
+        boolean: (value) => (value ? '1' : '0'),
+      },
     });
   },
 });
