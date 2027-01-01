@@ -1332,6 +1332,9 @@
       "@activepieces/piece-soap": [
         "packages/pieces/community/soap/src/index.ts"
       ],
+      "@activepieces/piece-social-media-studio": [
+        "packages/pieces/community/social-media-studio/src/index.ts"
+      ],
       "@activepieces/piece-socialkit": [
         "packages/pieces/community/socialkit/src/index.ts"
       ],
