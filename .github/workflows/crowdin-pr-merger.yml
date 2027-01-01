@@ -195,12 +195,32 @@ jobs:
         with:
           github-token: ${{ secrets.CROWDIN_PRS }}
           script: |
-            await github.rest.pulls.merge({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              pull_number: context.issue.number,
-              merge_method: 'squash'
-            });
+            // Right after our push the PR can sit in `blocked` while required checks start on
+            // the new head, and the merge API answers 405 "not mergeable". Retry for a while
+            // instead of failing on the first try.
+            const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+            for (let i = 0; i < 30; i++) {
+              try {
+                await github.rest.pulls.merge({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  pull_number: context.issue.number,
+                  merge_method: 'squash'
+                });
+                return;
+              } catch (e) {
+                if (e.status !== 405) throw e;
+                const { data: pr } = await github.rest.pulls.get({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  pull_number: context.issue.number
+                });
+                console.log(`merge returned 405 (${e.message}), mergeable_state=${pr.mergeable_state}, retrying`);
+                if (pr.mergeable_state === 'dirty') throw e;
+                await wait(10000);
+              }
+            }
+            core.setFailed('PR still not mergeable after 5 minutes of merge retries');
 
       - name: Delete branch after merge
         uses: actions/github-script@v8
