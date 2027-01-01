@@ -8,12 +8,12 @@ Templates are a library of reusable flow (and table) blueprints users can browse
 
 ### Entities & services
 - **Template** entity: name, summary, description, type, status, platformId (nullable), flows (jsonb `FlowVersionTemplate[]`), tables, tags, categories (indexed text[]), pieces (indexed text[]).
-- **TemplateType**: `OFFICIAL` (AP-curated, platformId=null), `CUSTOM` (platform-owned, needs `manageTemplatesEnabled`), `SHARED` (ad-hoc share URL, not listable).
+- **TemplateType**: `OFFICIAL` (AP-curated, platformId=null), `CUSTOM` (platform-owned, needs `manageTemplatesEnabled`), `SHARED` (made by **Share** in a flow menu, opened by its `/templates/:id` link, not listable).
 - **TemplateStatus**: `PUBLISHED` (visible) or `ARCHIVED` (hidden).
 - Services: `template.service.ts` (CRUD + list), `template-validator.ts`, `community-templates.service.ts`, EE `platform-template.service.ts`.
 
 ### How it works
-- Routes under `/v1/templates`: `GET /categories`, `GET /:id`, `GET /` (public list, official + custom merged), `POST /`, `POST /:id`, `DELETE /:id` (platform-owner only).
+- Routes under `/v1/templates`: `GET /categories`, `GET /:id` and `GET /` (public; the list merges official + custom), `POST /` (`SHARED`: any user or API key of the platform; `CUSTOM`: platform owner), `POST /:id` and `DELETE /:id` (`CUSTOM` only, platform owner).
 - **Official template storage differs by edition**: on Cloud they live in the DB with null platformId; on self-hosted (CE/EE) they're proxied at request time from `https://cloud.activepieces.com/api/v1/templates` via `communityTemplates`.
 - List filtering: ArrayOverlap for `pieces`, ArrayContains for `categories`, ILIKE for `search`. Only PUBLISHED templates returned.
 - `FlowVersionTemplate` is a flow version stripped of runtime-only fields (id, flowId, state) for embedding.
@@ -25,6 +25,8 @@ Templates are a library of reusable flow (and table) blueprints users can browse
 - Flow version migration (`migrateFlowVersionTemplateList`) runs as a `preValidation` hook on create/update to handle schema evolution in stored flows.
 - An update only replaces a template's workflow when it carries a non-empty `flows`. The update `preValidation` turns an absent `flows` into `[]`, so `templateService.update` treats an empty list as "keep what's stored": it validates and prepares flows (against the template's own platform) only when some are sent, then hands those prepared `flows` and `pieces` to `platformTemplateService.update` for CUSTOM. Before GIT-1834 the CUSTOM branch got the raw request instead, so a details-only edit wrote `flows: []` over the export, skipped validation, and took `pieces` from the first flow only.
 - `pieces` and `categories` are denormalized + indexed for fast filtering.
+- **Explore (`/templates`) lists one type only.** It asks for `OFFICIAL` when the plan lacks `manageTemplatesEnabled` and for `CUSTOM` when the plan has it, so a platform with the flag and no custom templates sees an empty Explore page.
+- **A shared link needs no sign-in to view.** `/templates/:id` of a `SHARED` template renders the `ShareTemplate` card outside the project layout; **Use Template** sends a signed-out visitor to sign-in, then imports into the current project. The API cannot delete a `SHARED` template, so each **Share** leaves a row.
 - **On CE/EE the official templates are optional data fetched live from `cloud.activepieces.com` on every request.** Air-gapped and egress-restricted installs are supported, so every `communityTemplates` call goes through `fetchFromCloud` (`safeHttp.axios`, 10 s timeout) and degrades to "none" on any failure: categories `null`, list `[]`, detail 404. A call that throws turns Explore and Automations into a 500 and hides the platform's custom templates too (ENG-829). If DNS sends the host to a private IP (an internal egress proxy), the SSRF filter blocks it until the IP is added to `AP_SSRF_ALLOW_LIST`.
 - **A flow export (`GET /v1/flows/:id/template`) keeps its connection refs.** `removeConnectionsFromInput` in `flow-version.service.ts` strips only the old `{{connections.x}}` dot syntax, and the builder has written `{{connections['x']}}` since 2023. Import keeps the ref, so a flow re-imported where a connection with that External ID exists just works, and users rely on it. Fixing the regex is a functional breaking change, not a cleanup (GIT-1957).
 
@@ -40,9 +42,11 @@ Entry point: `templateController`, registered in `template.module.ts` under the 
 - `packages/server/api/src/app/ee/template/platform-template.service.ts` — EE only, creates and updates CUSTOM templates for a platform
 - `packages/core/shared/src/lib/management/template/` — shared types and request schemas (`Template`, `TemplateType`, `TemplateStatus`, `FlowVersionTemplate`, `TableTemplate`, `TemplateTag`, the Create/Update/List request bodies)
 - `packages/web/src/features/templates/api/` — frontend API client
-- `packages/web/src/features/templates/components/` — browse dialog, use-template import dialog, share dialog, explore card
+- `packages/web/src/features/templates/components/` — browse dialog (embed), use-template import dialog, shared-link card (`ShareTemplate`), explore card
+- `packages/web/src/features/flows/components/share-template-dialog.tsx` — the **Share** dialog of the flow menu, which creates the `SHARED` template
 - `packages/web/src/features/templates/hooks/` — templates data hooks
-- `packages/web/src/app/routes/templates/` — public-facing template gallery page
+- `packages/web/src/app/routes/templates/` — the Explore page and the template details page
 - `packages/web/src/app/routes/platform/setup/templates/` — the platform admin page (`PlatformTemplatesPage`) with the create and edit dialogs
+- `packages/tests-e2e/scenarios/rail/explore.spec.ts` — E2E: shared link and empty search (CE and EE); `scenarios/ce/rail/explore.spec.ts` uses a template, with the official catalog stubbed in the browser so no run depends on Cloud
 
-Paths verified 2026-07-17.
+Paths verified 2026-11-29.
