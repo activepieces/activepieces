@@ -1,5 +1,5 @@
 import { ActivepiecesError, ErrorCode, isNil } from '@activepieces/core-utils'
-import { ALL_PRINCIPAL_TYPES, ApEdition, ApFlagId, CreateTemplateRequestBody, ListTemplatesRequestQuery, Principal, PrincipalType, SERVICE_KEY_SECURITY_OPENAPI, Template, TemplateType, UpdateTemplateRequestBody } from '@activepieces/shared'
+import { ALL_PRINCIPAL_TYPES, ApEdition, ApFlagId, CreateTemplateRequestBody, ListPopularTemplatesResponse, ListTemplatesRequestQuery, Principal, PrincipalType, SERVICE_KEY_SECURITY_OPENAPI, Template, TemplateType, UpdateTemplateRequestBody } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
@@ -11,6 +11,7 @@ import { migrateFlowVersionTemplateList } from '../flows/flow-version/migrations
 import { system } from '../helper/system/system'
 import { platformService } from '../platform/platform.service'
 import { communityTemplates } from './community-templates.service'
+import { templateUsageService } from './template-usage.service'
 import { templateService } from './template.service'
 
 const edition = system.getEdition()
@@ -40,6 +41,11 @@ export const templateController: FastifyPluginAsyncZod = async (app) => {
             return flagService(request.log).getOne(ApFlagId.TEMPLATES_CATEGORIES)
         }
         return communityTemplates(request.log).getCategories()
+    })
+
+    app.get('/popular', ListPopularParams, async (request) => {
+        const data = await templateUsageService.listPopular({ platformId: request.principal.platform.id })
+        return { data }
     })
 
     app.get('/', ListTemplatesParams, async (request) => {
@@ -178,6 +184,19 @@ const ListTemplatesParams = {
         description: 'List templates.',
         security: [SERVICE_KEY_SECURITY_OPENAPI],
         querystring: ListTemplatesRequestQuery,
+    },
+}
+
+const ListPopularParams = {
+    config: {
+        security: securityAccess.publicPlatform([PrincipalType.USER]),
+    },
+    schema: {
+        tags: ['templates'],
+        description: 'List the platform\'s most used templates, by how many flows were created from each.',
+        response: {
+            [StatusCodes.OK]: ListPopularTemplatesResponse,
+        },
     },
 }
 
