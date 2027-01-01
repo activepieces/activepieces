@@ -1,6 +1,6 @@
 import { ActivepiecesAiBilling, ActivepiecesAiConsumerSource, AdminChangeSummary, AiCallContext, AIProviderName, AiUsageEnvironment, ErrorCode, formatPieceError, isNil, isObject, spreadIfDefined, tryCatch, tryCatchSync } from '@activepieces/core-utils'
 import { aiUtils, SaveFullOutput, wideEvent } from '@activepieces/server-utils'
-import { AGENT_RUN_USAGE_ORIGIN, AgentAbortReason, AgentConfigResponse, AgentEvent, AgentEventType, AgentKnowledgeBaseTool, AgentMcpTool, AgentModelCandidate, AgentOutputField, AgentPhase, AgentPieceTool, AgentResult, AgentRunSource, AgentTool, agentToolSkills, AgentToolType, AiProviderCredentials, apErrorOf, chatBilling, EngineResponseStatus, ExecuteAgentRunJobData, MAX_AGENT_TURN_WALL_CLOCK_MS, PersistedAgentMessage, PersistedAgentMessageSchema, PersistedAgentPart, PersistedAgentPartType, PersistedAgentRole, ResolvedAgentFlowTool, RpcTimeoutError, SaveAgentMessagesRequest, SkillSurface, WorkerJobType } from '@activepieces/shared'
+import { AGENT_RUN_USAGE_ORIGIN, AgentAbortReason, AgentConfigResponse, AgentEvent, AgentEventType, AgentKnowledgeBaseTool, AgentMcpTool, AgentModelCandidate, AgentOutputField, AgentPhase, AgentPieceTool, AgentResult, AgentRunSource, AgentTool, agentToolSkills, AgentToolType, AiProviderCredentials, apErrorOf, chatBilling, EngineResponseStatus, ExecuteAgentRunJobData, MAX_AGENT_TURN_WALL_CLOCK_MS, PersistedAgentMessageSchema, PersistedAgentPart, PersistedAgentPartType, PersistedAgentRole, ResolvedAgentFlowTool, RpcTimeoutError, SaveAgentMessagesRequest, SkillSurface, WorkerJobType } from '@activepieces/shared'
 import { createUIMessageStream, LanguageModel, ModelMessage, streamText, ToolSet, toUIMessageStream } from 'ai'
 import { FireAndForgetJobResult, JobContext, JobHandler, JobResultKind } from '../../../types'
 import { toResolvedAiFile } from '../../ai/ai-files'
@@ -9,6 +9,7 @@ import { agentMcpClient, McpConnection } from './agent-mcp-client'
 import { stepResultFrom } from './agent-step-result'
 import { agentTitle } from './agent-title'
 import { agentToolPolicy } from './agent-tool-policy'
+import { agentTranscript } from './agent-transcript'
 import { agentWorkerTools, GateDecision, TaintState } from './agent-worker-tools'
 import { creditLedger } from './credit-ledger'
 import { declinedActions } from './declined-actions'
@@ -116,6 +117,7 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
                 ...spreadIfDefined('promptOverride', promptOverride),
                 ...spreadIfDefined('dryRun', dryRun),
                 ...spreadIfDefined('discoveryOnly', discoveryOnly),
+                omitAllMessages: true,
             })
 
             configLoaded = true
@@ -355,7 +357,7 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
                                         conversationId,
                                         runId,
                                         turn: {
-                                            baseMessageCount: config.allMessages.length,
+                                            baseMessageCount: agentTranscript.storedMessageCountOf({ config }),
                                             messages: responseMessages,
                                             baseUiMessageCount: config.previousUiMessages.length,
                                             uiMessages: [
@@ -385,11 +387,11 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
                 const cancelSavePayload = {
                     conversationId,
                     runId,
-                    messages: [...(config.allMessages as ModelMessage[]), ...accumulatedResponseMessages],
-                    uiMessages: [
-                        ...(config.previousUiMessages as PersistedAgentMessage[]),
-                        ...(uiParts.length > 0 ? [{ role: PersistedAgentRole.ASSISTANT, parts: uiParts, thinkingDurationMs, toolDurationMs: turn.toolDurationMs, tainted: taintState.readInThisReply() }] : []),
-                    ],
+                    ...agentTranscript.saveOf({
+                        config,
+                        turnMessages: accumulatedResponseMessages,
+                        turnUiMessages: uiParts.length > 0 ? [{ role: PersistedAgentRole.ASSISTANT, parts: uiParts, thinkingDurationMs, toolDurationMs: turn.toolDurationMs, tainted: taintState.readInThisReply() }] : [],
+                    }),
                     ...answeredByOf({ answeredBy: turn.answeredBy }),
                 }
                 const { error: cancelSaveError } = await tryCatch(() => ctx.apiClient.saveAgentMessages(cancelSavePayload))
@@ -419,7 +421,7 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
                         conversationId,
                         runId,
                         turn: {
-                            baseMessageCount: config.allMessages.length,
+                            baseMessageCount: agentTranscript.storedMessageCountOf({ config }),
                             messages: accumulatedResponseMessages,
                             baseUiMessageCount: config.previousUiMessages.length,
                             uiMessages: [
@@ -453,11 +455,11 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
             const savePayload = {
                 conversationId,
                 runId,
-                messages: [...(config.allMessages as ModelMessage[]), ...accumulatedResponseMessages],
-                uiMessages: [
-                    ...(config.previousUiMessages as PersistedAgentMessage[]),
-                    ...(uiParts.length > 0 ? [{ role: PersistedAgentRole.ASSISTANT, parts: uiParts, thinkingDurationMs, toolDurationMs: turn.toolDurationMs, tainted: taintState.readInThisReply() }] : []),
-                ],
+                ...agentTranscript.saveOf({
+                    config,
+                    turnMessages: accumulatedResponseMessages,
+                    turnUiMessages: uiParts.length > 0 ? [{ role: PersistedAgentRole.ASSISTANT, parts: uiParts, thinkingDurationMs, toolDurationMs: turn.toolDurationMs, tainted: taintState.readInThisReply() }] : [],
+                }),
                 ...spreadIfDefined('title', autoTitle),
                 ...spreadIfDefined('modelName', isNil(data.modelName) && isNil(config.platformTier) ? config.tier.id : undefined),
                 ...answeredByOf({ answeredBy: turn.answeredBy }),

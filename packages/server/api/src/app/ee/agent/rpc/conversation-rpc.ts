@@ -1,5 +1,5 @@
 import { ActivepiecesError, ErrorCode, isNil, sanitizeObjectForPostgresql, spreadIfDefined } from '@activepieces/core-utils'
-import { AgentConversationStatus, AgentCreditsLeftRequest, AgentRunSource, FileCompression, FileType, HeartbeatAgentConversationRequest, PersistedAgentPartType, PersistedAgentRole, ReadAgentFileRequest, ReadFlowStepFileResponse, SaveAgentFileRequest, SaveAgentFileResponse, SaveAgentMessagesRequest, UpdateAgentProgressRequest, UpdateProjectContextRequest } from '@activepieces/shared'
+import { AgentConversationStatus, AgentCreditsLeftRequest, AgentProgressTurn, AgentRunSource, FileCompression, FileType, HeartbeatAgentConversationRequest, PersistedAgentPartType, PersistedAgentRole, ReadAgentFileRequest, ReadFlowStepFileResponse, SaveAgentFileRequest, SaveAgentFileResponse, SaveAgentMessagesRequest, UpdateAgentProgressRequest, UpdateProjectContextRequest } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { readConversationFile } from '.././agent-file-utils'
 import { agentHelpers } from '.././agent-helpers'
@@ -58,7 +58,8 @@ export const conversationRpc = (log: FastifyBaseLogger) => ({
     },
 
     async saveAgentMessages(input: SaveAgentMessagesRequest): Promise<void> {
-        const isSuccessfulCompletion = input.messages.length > 0
+        const incomingMessageCount = incomingMessageCountOf({ input })
+        const isSuccessfulCompletion = incomingMessageCount > 0
         const updates: Record<string, unknown> = {
             status: isSuccessfulCompletion ? AgentConversationStatus.IDLE : AgentConversationStatus.ERROR,
         }
@@ -73,12 +74,14 @@ export const conversationRpc = (log: FastifyBaseLogger) => ({
         // overwrite is suppressed. (uiMessages tracks messages, so we gate both on the same check.)
         const stored = await agentHelpers.conversationRepo().findOneBy({ id: input.conversationId })
         const storedMessageCount = stored?.messages.length ?? 0
-        const wouldShrinkHistory = input.messages.length < storedMessageCount
+        const wouldShrinkHistory = incomingMessageCount < storedMessageCount
         const persistContent = isSuccessfulCompletion && !wouldShrinkHistory
+        const turnParameters = persistContent && !isNil(input.turn) ? turnParametersOf({ turn: input.turn }) : null
 
         if (persistContent) {
-            updates.messages = input.messages
-            updates.uiMessages = sanitizeObjectForPostgresql(input.uiMessages)
+            Object.assign(updates, isNil(input.turn)
+                ? { messages: input.messages, uiMessages: sanitizeObjectForPostgresql(input.uiMessages ?? []) }
+                : TURN_UPDATES)
             if (input.title) updates.title = input.title
             if (input.modelName && isNil(stored?.modelTierId) && isNil(stored?.providerConfigId)) updates.modelName = input.modelName
         }
@@ -93,7 +96,7 @@ export const conversationRpc = (log: FastifyBaseLogger) => ({
             log.warn({
                 conversation: { id: input.conversationId },
                 run: { id: input.runId },
-                incomingMessageCount: input.messages.length,
+                incomingMessageCount,
                 storedMessageCount,
             }, '[agentRpc#saveAgentMessages] Refused shrinking save — kept incrementally-persisted history')
         }
@@ -102,9 +105,12 @@ export const conversationRpc = (log: FastifyBaseLogger) => ({
             conversationId: input.conversationId,
             runId: input.runId,
             updates,
-            ...spreadIfDefined('parameters', isNil(failureAppend) ? undefined : {
-                failureUiMessages: JSON.stringify(sanitizeObjectForPostgresql(failureAppend.uiMessages)),
-                failureModelMessages: JSON.stringify(sanitizeObjectForPostgresql(failureAppend.modelMessages)),
+            ...spreadIfDefined('parameters', isNil(failureAppend) && isNil(turnParameters) ? undefined : {
+                ...turnParameters,
+                ...(isNil(failureAppend) ? {} : {
+                    failureUiMessages: JSON.stringify(sanitizeObjectForPostgresql(failureAppend.uiMessages)),
+                    failureModelMessages: JSON.stringify(sanitizeObjectForPostgresql(failureAppend.modelMessages)),
+                }),
             }),
         })
         if (!saveLanded) {
@@ -112,14 +118,14 @@ export const conversationRpc = (log: FastifyBaseLogger) => ({
         }
         log.info({
             conversation: { id: input.conversationId },
-            messageCount: input.messages.length,
-            uiMessageCount: input.uiMessages.length,
+            messageCount: incomingMessageCount,
+            uiMessageCount: isNil(input.turn) ? input.uiMessages?.length ?? 0 : input.turn.baseUiMessageCount + input.turn.uiMessages.length,
             contentPersisted: persistContent,
             status: updates.status,
             titlePresent: !isNil(input.title),
         }, '[agentRpc#saveAgentMessages] Conversation persisted')
 
-        if (saveLanded && input.messages.length > 0) {
+        if (saveLanded && isSuccessfulCompletion) {
             const conversation = await agentHelpers.conversationRepo().findOneBy({ id: input.conversationId })
             if (conversation) {
                 chatAnalyticsTelemetry(log).sendConversationUpdate({ conversation })
@@ -133,16 +139,8 @@ export const conversationRpc = (log: FastifyBaseLogger) => ({
             await updateConversationForRun({
                 conversationId: input.conversationId,
                 runId: input.runId,
-                updates: {
-                    messages: () => replaceTurnSql({ column: '"messages"', baseParam: 'baseMessageCount', turnParam: 'turnMessages' }),
-                    uiMessages: () => replaceTurnSql({ column: 'coalesce("uiMessages", \'[]\'::jsonb)', baseParam: 'baseUiMessageCount', turnParam: 'turnUiMessages' }),
-                },
-                parameters: {
-                    baseMessageCount: input.turn.baseMessageCount,
-                    turnMessages: JSON.stringify(sanitizeObjectForPostgresql(input.turn.messages)),
-                    baseUiMessageCount: input.turn.baseUiMessageCount,
-                    turnUiMessages: JSON.stringify(sanitizeObjectForPostgresql(input.turn.uiMessages)),
-                },
+                updates: TURN_UPDATES,
+                parameters: turnParametersOf({ turn: input.turn }),
                 onlyWhileStreaming: true,
             })
             log.debug({ conversation: { id: input.conversationId }, baseMessageCount: input.turn.baseMessageCount, turnMessageCount: input.turn.messages.length }, '[agentRpc#updateAgentProgress] Turn progress persisted')
@@ -213,6 +211,21 @@ export const conversationRpc = (log: FastifyBaseLogger) => ({
 
 })
 
+function incomingMessageCountOf({ input }: { input: SaveAgentMessagesRequest }): number {
+    return isNil(input.turn)
+        ? input.messages?.length ?? 0
+        : input.turn.baseMessageCount + input.turn.messages.length
+}
+
+function turnParametersOf({ turn }: { turn: AgentProgressTurn }): Record<string, unknown> {
+    return {
+        baseMessageCount: turn.baseMessageCount,
+        turnMessages: JSON.stringify(sanitizeObjectForPostgresql(turn.messages)),
+        baseUiMessageCount: turn.baseUiMessageCount,
+        turnUiMessages: JSON.stringify(sanitizeObjectForPostgresql(turn.uiMessages)),
+    }
+}
+
 function replaceTurnSql({ column, baseParam, turnParam }: { column: string, baseParam: string, turnParam: string }): string {
     return `CASE WHEN jsonb_array_length(${column}) >= :${baseParam}::int
         THEN jsonb_path_query_array(${column}, '$[0 to $last]', jsonb_build_object('last', :${baseParam}::int - 1)) || :${turnParam}::jsonb
@@ -235,6 +248,11 @@ function failureAppendFor({ stored, failure }: { stored: unknown[], failure: { m
         uiMessages: [...userTurn, failureReply],
         modelMessages: restoresUserTurn ? [{ role: 'user', content: failure.userMessage }] : [],
     }
+}
+
+const TURN_UPDATES = {
+    messages: () => replaceTurnSql({ column: '"messages"', baseParam: 'baseMessageCount', turnParam: 'turnMessages' }),
+    uiMessages: () => replaceTurnSql({ column: 'coalesce("uiMessages", \'[]\'::jsonb)', baseParam: 'baseUiMessageCount', turnParam: 'turnUiMessages' }),
 }
 
 type FailureAppend = {

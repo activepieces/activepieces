@@ -294,6 +294,64 @@ describe('agentRpcHandlers.saveAgentMessages — no-shrink guard against context
     })
 })
 
+describe('agentRpcHandlers.saveAgentMessages — a turn is saved on top of the stored history', () => {
+    beforeEach(() => {
+        mockSet.mockClear()
+        mockSetParameters.mockClear()
+        mockFindOneBy.mockReset()
+    })
+
+    it('writes only the turn to the database, never a copy of the stored history', async () => {
+        mockFindOneBy.mockResolvedValue({ messages: Array.from({ length: 65 }, () => ({ role: 'user' })) })
+        const turnMessages = [{ role: 'assistant', content: 'done' }]
+        const turnUiMessages = [{ role: 'assistant', parts: [] }]
+
+        await agentRpcHandlers(noopLogger as never).saveAgentMessages({
+            conversationId: 'conv-1',
+            runId: 'run-1',
+            turn: { baseMessageCount: 65, messages: turnMessages, baseUiMessageCount: 65, uiMessages: turnUiMessages },
+        })
+
+        const updates = mockSet.mock.calls[0][0]
+        expect(updates.status).toBe('IDLE')
+        expect(typeof updates.messages).toBe('function')
+        expect(typeof updates.uiMessages).toBe('function')
+        const parameters = mockSetParameters.mock.calls[0][0]
+        expect(parameters.baseMessageCount).toBe(65)
+        expect(parameters.baseUiMessageCount).toBe(65)
+        expect(JSON.parse(parameters.turnMessages)).toEqual(turnMessages)
+        expect(JSON.parse(parameters.turnUiMessages)).toEqual(turnUiMessages)
+    })
+
+    it('saves a stopped turn with no new messages as a success, keeping the stored history', async () => {
+        mockFindOneBy.mockResolvedValue({ messages: Array.from({ length: 65 }, () => ({ role: 'user' })) })
+
+        await agentRpcHandlers(noopLogger as never).saveAgentMessages({
+            conversationId: 'conv-1',
+            runId: 'run-1',
+            turn: { baseMessageCount: 65, messages: [], baseUiMessageCount: 65, uiMessages: [] },
+        })
+
+        const updates = mockSet.mock.calls[0][0]
+        expect(updates.status).toBe('IDLE')
+        expect(mockSetParameters.mock.calls[0][0].baseMessageCount).toBe(65)
+    })
+
+    it('still refuses a turn that would leave fewer messages than are already stored', async () => {
+        mockFindOneBy.mockResolvedValue({ messages: Array.from({ length: 68 }, () => ({ role: 'user' })) })
+
+        await agentRpcHandlers(noopLogger as never).saveAgentMessages({
+            conversationId: 'conv-1',
+            runId: 'run-1',
+            turn: { baseMessageCount: 65, messages: [{ role: 'assistant' }], baseUiMessageCount: 65, uiMessages: [] },
+        })
+
+        const updates = mockSet.mock.calls[0][0]
+        expect(updates).not.toHaveProperty('messages')
+        expect(updates).not.toHaveProperty('uiMessages')
+    })
+})
+
 describe('agentRpcHandlers.saveAgentMessages — billing a row the run no longer owns', () => {
     beforeEach(() => {
         mockSet.mockClear()
