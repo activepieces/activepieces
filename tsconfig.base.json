@@ -1143,6 +1143,9 @@
       "@activepieces/piece-rabbitmq": [
         "packages/pieces/community/rabbitmq/src/index.ts"
       ],
+      "@activepieces/piece-railwatch": [
+        "packages/pieces/community/railwatch/src/index.ts"
+      ],
       "@activepieces/piece-raindrop": [
         "packages/pieces/community/raindrop/src/index.ts"
       ],
