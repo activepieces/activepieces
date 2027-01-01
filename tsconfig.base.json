@@ -953,6 +953,9 @@
       "@activepieces/piece-netsuite": [
         "packages/pieces/community/netsuite/src/index.ts"
       ],
+      "@activepieces/piece-nexapilot": [
+        "packages/pieces/community/nexapilot/src/index.ts"
+      ],
       "@activepieces/piece-nifty": [
         "packages/pieces/community/nifty/src/index.ts"
       ],
