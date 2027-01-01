@@ -100,10 +100,9 @@ test.describe('Automations › flows', { tag: ['@feature:flows-list', '@surface'
     });
   });
 
-  test('the flows table pages, filters and searches by the spec prefix', async ({ page, seed, flowsList }) => {
+  test('the flows table pages and searches by the spec prefix', async ({ page, seed, flowsList }) => {
     const prefix = flowsList.newPrefix();
-    await flowsList.seedFlows({ prefix, count: PAGE_SIZE, publish: false });
-    const [published] = await flowsList.seedFlows({ prefix, count: 1, publish: true });
+    await flowsList.seedFlows({ prefix, count: PAGE_SIZE + 1, publish: false });
     const unmatched = await seed.flow({ template: webhookEcho, publish: false });
     const automationsPage = new AutomationsPage(page);
     await automationsPage.visitFlows();
@@ -114,11 +113,21 @@ test.describe('Automations › flows', { tag: ['@feature:flows-list', '@surface'
 
     await automationsPage.nextPage();
     await expect(automationsPage.rowsMatching(prefix)).toHaveCount(1);
-    await expect(automationsPage.row(published.flowName)).toBeHidden();
+  });
+
+  test('the flows table filters by status and keeps the search after reload', async ({ page, flowsList }) => {
+    const prefix = flowsList.newPrefix();
+    const [[draft], [published]] = await Promise.all([
+      flowsList.seedFlows({ prefix, count: 1, publish: false }),
+      flowsList.seedFlows({ prefix, count: 1, publish: true }),
+    ]);
+    const automationsPage = new AutomationsPage(page);
+    await automationsPage.searchFlows(prefix);
+    await expect(automationsPage.rowsMatching(prefix)).toHaveCount(2);
 
     await automationsPage.filterByStatus('Enabled');
     await expect(automationsPage.row(published.flowName)).toBeVisible();
-    await expect(automationsPage.rowsMatching(prefix)).toHaveCount(1);
+    await expect(automationsPage.row(draft.flowName)).toBeHidden();
 
     await page.reload();
     await expect(automationsPage.searchInput()).toHaveValue(prefix);
