@@ -81,6 +81,7 @@ export const ListUserInvitationsRequest = z.object({
     type: z.nativeEnum(InvitationType),
     projectId: Nullable(z.string()),
     status: z.nativeEnum(InvitationStatus).optional(),
+    search: z.string().trim().max(100).optional(),
 })
 
 export type ListUserInvitationsRequest = z.infer<typeof ListUserInvitationsRequest>

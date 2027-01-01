@@ -6,16 +6,12 @@ import {
   UserInvitation,
   UserWithMetaInformation,
 } from '@activepieces/shared';
-import { ColumnDef } from '@tanstack/react-table';
 import { t } from 'i18next';
-import { Info, Trash2, User, Shield, ChevronDown } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
-import { RowDataWithActions } from '@/components/custom/data-table';
-import { DataTableColumnHeader } from '@/components/custom/data-table/data-table-column-header';
 import { ConfirmationDeleteDialog } from '@/components/custom/delete-dialog';
-import { PermissionNeededTooltip } from '@/components/custom/permission-needed-tooltip';
 import { TextWithTooltip } from '@/components/custom/text-with-tooltip';
 import { UserAvatar } from '@/components/custom/user-avatar';
 import { Badge } from '@/components/ui/badge';
@@ -24,7 +20,6 @@ import { internalErrorToast } from '@/components/ui/sonner';
 import {
   Tooltip,
   TooltipContent,
-  TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import {
@@ -42,57 +37,100 @@ import { api } from '@/lib/api';
 import { formatUtils } from '@/lib/format-utils';
 
 import { LastProjectDialog } from './last-project-dialog';
+import { useMemberListCache } from './use-member-rows';
 
-export type MemberRowData =
-  | {
-      id: string;
-      type: 'member';
-      data: ProjectMemberWithUser;
-    }
-  | {
-      id: string;
-      type: 'invitation';
-      data: UserInvitation;
-    }
-  | {
-      id: string;
-      type: 'platform-admin-operator';
-      data: UserWithMetaInformation;
-    };
-
-type MembersTableColumnsProps = {
-  refetch: () => void;
-};
-
-const RoleCell = ({
+export const MemberRow = ({
   row,
   refetch,
 }: {
-  row: { original: MemberRowData };
+  row: MemberRowData;
   refetch: () => void;
 }) => {
+  return (
+    <div
+      role="row"
+      className="flex h-15 items-center gap-3 border-b border-gray-5"
+      data-testid="project-member-row"
+    >
+      <PersonCell row={row} />
+      <div role="cell" className="w-42 shrink-0">
+        <RoleCell row={row} />
+      </div>
+      <div
+        role="cell"
+        className="flex size-8 shrink-0 items-center justify-center"
+      >
+        <ActionsCell row={row} refetch={refetch} />
+      </div>
+    </div>
+  );
+};
+
+export const MembersListHeader = () => (
+  <div
+    role="row"
+    className="sticky top-12 z-10 flex h-9 shrink-0 items-center gap-3 border-b border-gray-6 bg-panel text-[13px] text-gray-11"
+  >
+    <div role="columnheader" className="flex-1 pl-11">
+      {t('Name')}
+    </div>
+    <div role="columnheader" className="w-42 shrink-0 pl-3">
+      {t('Role')}
+    </div>
+    <div role="columnheader" className="w-8 shrink-0" />
+  </div>
+);
+
+const PersonCell = ({ row }: { row: MemberRowData }) => {
+  const currentUserId = userHooks.useCurrentUser().data?.id;
+  const person = personOf(row);
+  return (
+    <div role="cell" className="flex min-w-0 flex-1 items-center gap-3">
+      <UserAvatar
+        name={person.name}
+        email={person.email}
+        size={32}
+        disableTooltip={true}
+        imageUrl={
+          row.type === 'platform-admin-operator' ? row.data.imageUrl : null
+        }
+      />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex min-w-0 items-center gap-2">
+          <TextWithTooltip tooltipMessage={person.name}>
+            <p className="truncate text-sm font-medium leading-5">
+              {person.name}
+              {person.userId === currentUserId && (
+                <span className="font-normal text-gray-11"> {t('(you)')}</span>
+              )}
+            </p>
+          </TextWithTooltip>
+          {row.type === 'invitation' &&
+            row.data.type === InvitationType.PLATFORM && (
+              <PlatformInviteBadge />
+            )}
+        </div>
+        <TextWithTooltip tooltipMessage={person.subtitle}>
+          <p className="truncate text-[13px] leading-[18px] text-gray-11">
+            {person.subtitle}
+          </p>
+        </TextWithTooltip>
+      </div>
+    </div>
+  );
+};
+
+const RoleCell = ({ row }: { row: MemberRowData }) => {
   const { data: rolesData, isPending: rolesLoading } =
     projectRoleQueries.useProjectRoles(true);
-
-  const roles = rolesData?.data ?? [];
   const { checkAccess } = useAuthorization();
   const { project } = projectCollectionUtils.useCurrentProject();
-  const userHasPermissionToUpdateRole =
-    checkAccess(Permission.WRITE_PROJECT_MEMBER) &&
-    row.original.type === 'member';
-
-  const isOwner =
-    row.original.type === 'member' &&
-    project.ownerId === row.original.data.userId;
-
-  const isPlatformAdminOrOperator =
-    row.original.type === 'platform-admin-operator';
-
+  const cache = useMemberListCache();
   const { mutate, isPending: isAssigningRole } =
     projectMembersMutations.useUpdateMemberRole({
       onSuccess: (variables) => {
-        if (row.original.type === 'member') {
-          const { user } = row.original.data;
+        if (row.type === 'member') {
+          const { user } = row.data;
           toast.success(
             t('{firstName} {lastName} role has become {roleName}', {
               firstName: user.firstName,
@@ -100,70 +138,45 @@ const RoleCell = ({
               roleName: variables.role,
             }),
           );
+          const role = rolesData?.data.find(
+            (projectRole) => projectRole.name === variables.role,
+          );
+          cache.setRole({ memberId: row.data.id, role });
         }
-        refetch();
       },
       onError: (error) => {
         internalErrorToast({ error });
       },
     });
 
-  const handleValueChange = (value: string) => {
-    if (row.original.type === 'member') {
-      mutate({ memberId: row.original.data.id, role: value });
-    }
-  };
-
-  const roleName =
-    row.original.type === 'member'
-      ? row.original.data.projectRole.name
-      : row.original.type === 'platform-admin-operator'
-      ? formatUtils.convertEnumToHumanReadable(row.original.data.platformRole)
-      : row.original.data.projectRole?.name ?? '';
-
-  if (isOwner || isPlatformAdminOrOperator) {
-    return <span className="text-sm">{roleName}</span>;
-  }
-
-  if (row.original.type === 'invitation') {
+  if (row.type === 'platform-admin-operator') {
     return (
-      <div className="relative">
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Info className="h-4 w-4 text-warning-11 absolute left-0 top-1/2 -translate-y-1/2 -translate-x-6" />
-            </TooltipTrigger>
-            <TooltipContent>
-              <p>{t('Pending Invitation')}</p>
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-        <Button
-          variant="outline"
-          className="w-[150px] justify-between cursor-not-allowed"
-          disabled={true}
-        >
-          <span>{roleName}</span>
-          <ChevronDown className="ml-2 h-4 w-4 opacity-50" />
-        </Button>
-      </div>
+      <span className="pl-3 text-sm text-gray-11">
+        {formatUtils.convertEnumToHumanReadable(row.data.platformRole)}
+      </span>
+    );
+  }
+  if (row.type === 'invitation') {
+    return (
+      <span className="pl-3 text-sm">{row.data.projectRole?.name ?? ''}</span>
     );
   }
 
+  const roleName = row.data.projectRole.name;
+  const canUpdateRole = checkAccess(Permission.WRITE_PROJECT_MEMBER);
+  if (project.ownerId === row.data.userId || !canUpdateRole) {
+    return <span className="pl-3 text-sm">{roleName}</span>;
+  }
+
   return (
-    <PermissionNeededTooltip hasPermission={userHasPermissionToUpdateRole}>
-      <div className="w-[150px]">
-        <RoleSelector
-          type="project"
-          value={roleName}
-          onValueChange={handleValueChange}
-          disabled={!userHasPermissionToUpdateRole}
-          roles={roles}
-          isLoading={rolesLoading}
-          isAssigningRole={isAssigningRole}
-        />
-      </div>
-    </PermissionNeededTooltip>
+    <RoleSelector
+      type="project"
+      value={roleName}
+      onValueChange={(role) => mutate({ memberId: row.data.id, role })}
+      roles={rolesData?.data ?? []}
+      isLoading={rolesLoading}
+      isAssigningRole={isAssigningRole}
+    />
   );
 };
 
@@ -171,7 +184,7 @@ const ActionsCell = ({
   row,
   refetch,
 }: {
-  row: { original: MemberRowData };
+  row: MemberRowData;
   refetch: () => void;
 }) => {
   const { checkAccess } = useAuthorization();
@@ -182,67 +195,55 @@ const ActionsCell = ({
   const isPlatformAdmin = currentUser?.platformRole === PlatformRole.ADMIN;
   const [isConfirmOpen, setIsConfirmOpen] = useState(false);
   const [isLastProjectOpen, setIsLastProjectOpen] = useState(false);
-  const isLastProject =
-    row.original.type === 'member' && row.original.data.isLastProject === true;
+  const cache = useMemberListCache();
 
+  if (row.type === 'platform-admin-operator') {
+    return null;
+  }
+
+  const isLastProject = row.type === 'member' && row.data.isLastProject;
   const userHasPermissionToDelete =
-    row.original.type === 'member'
+    row.type === 'member'
       ? checkAccess(Permission.WRITE_PROJECT_MEMBER)
       : checkAccess(Permission.WRITE_INVITATION);
-
-  const isOwner =
-    row.original.type === 'member' &&
-    project.ownerId === row.original.data.userId;
-
-  const isPlatformAdminOrOperator =
-    row.original.type === 'platform-admin-operator';
-
+  const isOwner = row.type === 'member' && project.ownerId === row.data.userId;
   const isPlatformInvitation =
-    row.original.type === 'invitation' &&
-    row.original.data.type === InvitationType.PLATFORM;
-
+    row.type === 'invitation' && row.data.type === InvitationType.PLATFORM;
+  const invitesPlatformMember =
+    isPlatformInvitation && row.data.platformRole === PlatformRole.MEMBER;
   const stillJoinsAsDefaultProject =
-    row.original.type === 'invitation' &&
-    row.original.data.type === InvitationType.PLATFORM &&
-    row.original.data.platformRole === PlatformRole.MEMBER &&
-    activeDefaultProjectIds.includes(project.id);
-
+    invitesPlatformMember && activeDefaultProjectIds.includes(project.id);
   const revokesInvite =
-    row.original.type === 'invitation' &&
-    row.original.data.type === InvitationType.PLATFORM &&
-    row.original.data.platformRole === PlatformRole.MEMBER &&
+    invitesPlatformMember &&
     !personalProjectsActive &&
     activeDefaultProjectIds.length === 0;
 
-  const deleteMember = async () => {
-    if (row.original.type === 'member') {
-      await projectMembersApi.delete(row.original.data.id);
-    } else if (isPlatformInvitation) {
-      await userInvitationApi.removeProject({
-        id: row.original.data.id,
-        projectId: project.id,
-      });
-    } else {
-      await userInvitationApi.delete(row.original.data.id);
-    }
-    refetch();
-  };
-
   if (
     isOwner ||
-    isPlatformAdminOrOperator ||
+    !userHasPermissionToDelete ||
     (isPlatformInvitation && !isPlatformAdmin)
   ) {
     return null;
   }
 
-  const displayName =
-    row.original.type === 'member'
-      ? `${row.original.data.user.firstName} ${row.original.data.user.lastName}`
-      : row.original.data.email;
+  const deleteMember = async () => {
+    if (row.type === 'member') {
+      await projectMembersApi.delete(row.data.id);
+    } else if (isPlatformInvitation) {
+      await userInvitationApi.removeProject({
+        id: row.data.id,
+        projectId: project.id,
+      });
+    } else {
+      await userInvitationApi.delete(row.data.id);
+    }
+    cache.remove(row);
+  };
+
+  const displayName = personOf(row).name;
 
   return (
-    <PermissionNeededTooltip hasPermission={userHasPermissionToDelete}>
+    <>
       <ConfirmationDeleteDialog
         open={isConfirmOpen}
         onOpenChange={(open) => {
@@ -264,7 +265,7 @@ const ActionsCell = ({
         title={
           isPlatformInvitation
             ? t('Remove from this project?')
-            : row.original.type === 'invitation'
+            : row.type === 'invitation'
             ? t('Remove Invitation')
             : t('Remove Member')
         }
@@ -283,7 +284,7 @@ const ActionsCell = ({
                 email: displayName,
                 projectName: project.displayName,
               })
-            : row.original.type === 'invitation'
+            : row.type === 'invitation'
             ? t('This invitation will be revoked immediately.')
             : t('This member will lose access to the project immediately.')
         }
@@ -294,11 +295,10 @@ const ActionsCell = ({
         <Button
           variant="ghost"
           size="icon-sm"
-          disabled={!userHasPermissionToDelete}
           aria-label={t('Remove')}
           data-testid="project-member-remove"
         >
-          <Trash2 className="h-4 w-4 text-danger-11" />
+          <Trash2 className="size-4 text-gray-11" />
         </Button>
       </ConfirmationDeleteDialog>
       <LastProjectDialog
@@ -306,130 +306,74 @@ const ActionsCell = ({
         onOpenChange={setIsLastProjectOpen}
         memberName={displayName}
       />
-    </PermissionNeededTooltip>
+    </>
   );
 };
 
 const PlatformInviteBadge = () => (
-  <TooltipProvider>
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Badge variant="outline" className="w-fit text-gray-11">
-          {t('Platform invite')}
-        </Badge>
-      </TooltipTrigger>
-      <TooltipContent>
-        {t('Invited to the platform with this project.')}
-      </TooltipContent>
-    </Tooltip>
-  </TooltipProvider>
+  <Tooltip>
+    <TooltipTrigger asChild>
+      <Badge variant="outline" className="shrink-0 text-gray-11">
+        {t('Platform invite')}
+      </Badge>
+    </TooltipTrigger>
+    <TooltipContent>
+      {t('Invited to the platform with this project.')}
+    </TooltipContent>
+  </Tooltip>
 );
 
-export const membersTableColumns = ({
-  refetch,
-}: MembersTableColumnsProps): (ColumnDef<RowDataWithActions<MemberRowData>> & {
-  accessorKey: string;
-})[] => [
-  {
-    accessorKey: 'member',
-    size: 250,
-    header: ({ column }) => (
-      <DataTableColumnHeader
-        column={column}
-        title={t('User Name')}
-        icon={User}
-      />
-    ),
-    cell: ({ row }) => {
-      if (row.original.type === 'invitation') {
-        const email = row.original.data.email;
-        return (
-          <div className="flex items-center space-x-4 min-w-0">
-            <UserAvatar
-              name={email}
-              email={email}
-              size={32}
-              disableTooltip={true}
-            />
-            <div className="flex flex-col gap-1 min-w-0">
-              <TextWithTooltip tooltipMessage={email}>
-                <p className="text-sm text-warning-11">{email}</p>
-              </TextWithTooltip>
-              {row.original.data.type === InvitationType.PLATFORM && (
-                <PlatformInviteBadge />
-              )}
-            </div>
-          </div>
-        );
-      }
+function personOf(row: MemberRowData) {
+  switch (row.type) {
+    case 'member':
+      return {
+        name: nameOrEmail(row.data.user),
+        email: row.data.user.email,
+        subtitle: row.data.user.email,
+        userId: row.data.userId,
+      };
+    case 'platform-admin-operator':
+      return {
+        name: nameOrEmail(row.data),
+        email: row.data.email,
+        subtitle: row.data.email,
+        userId: row.data.id,
+      };
+    case 'invitation':
+      return {
+        name: row.data.email,
+        email: row.data.email,
+        subtitle: t('Pending invitation'),
+        userId: null,
+      };
+  }
+}
 
-      if (row.original.type === 'platform-admin-operator') {
-        const email = row.original.data.email;
-        const name = `${row.original.data.firstName} ${row.original.data.lastName}`;
+function nameOrEmail({
+  firstName,
+  lastName,
+  email,
+}: {
+  firstName: string;
+  lastName: string;
+  email: string;
+}) {
+  return `${firstName} ${lastName}`.trim() || email;
+}
 
-        return (
-          <div className="flex items-center space-x-4 min-w-0">
-            <UserAvatar
-              name={name}
-              email={email}
-              size={32}
-              disableTooltip={true}
-              imageUrl={row.original.data.imageUrl}
-            />
-            <div className="flex flex-col gap-1 min-w-0">
-              <p className="text-sm font-medium leading-none">{name}</p>
-              <TextWithTooltip tooltipMessage={email}>
-                <p className="text-sm text-gray-11">{email}</p>
-              </TextWithTooltip>
-            </div>
-          </div>
-        );
-      }
-
-      const email = row.original.data.user.email;
-      const name = `${row.original.data.user.firstName} ${row.original.data.user.lastName}`;
-
-      return (
-        <div className="flex items-center space-x-4 min-w-0">
-          <UserAvatar
-            name={name}
-            email={email}
-            size={32}
-            disableTooltip={true}
-          />
-          <div className="flex flex-col gap-1 min-w-0">
-            <p className="text-sm font-medium leading-none">{name}</p>
-            <TextWithTooltip tooltipMessage={email}>
-              <p className="text-sm text-gray-11">{email}</p>
-            </TextWithTooltip>
-          </div>
-        </div>
-      );
-    },
-  },
-  {
-    accessorKey: 'role',
-    size: 180,
-    header: ({ column }) => (
-      <DataTableColumnHeader column={column} title={t('Role')} icon={Shield} />
-    ),
-    cell: ({ row }) => {
-      return (
-        <div onClick={(e) => e.stopPropagation()}>
-          <RoleCell row={row} refetch={refetch} />
-        </div>
-      );
-    },
-  },
-  {
-    accessorKey: 'actions',
-    header: ({ column }) => <DataTableColumnHeader column={column} title="" />,
-    cell: ({ row }) => {
-      return (
-        <div onClick={(e) => e.stopPropagation()}>
-          <ActionsCell row={row} refetch={refetch} />
-        </div>
-      );
-    },
-  },
-];
+export type MemberRowData =
+  | {
+      id: string;
+      type: 'member';
+      data: ProjectMemberWithUser;
+    }
+  | {
+      id: string;
+      type: 'invitation';
+      data: UserInvitation;
+    }
+  | {
+      id: string;
+      type: 'platform-admin-operator';
+      data: UserWithMetaInformation;
+    };

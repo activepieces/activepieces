@@ -47,24 +47,6 @@ export const userInvitationsHooks = {
       refetch: query.refetch,
     };
   },
-  useProjectPlatformInvitations: ({
-    projectId,
-  }: {
-    projectId: string | null;
-  }) => {
-    return useQuery<UserInvitation[]>({
-      queryFn: () => {
-        return userInvitationApi.listAll({
-          type: InvitationType.PLATFORM,
-          projectId,
-          limit: 100,
-        });
-      },
-      queryKey: [userInvitationsQueryKey, 'platform', projectId],
-      enabled: !isNil(projectId),
-      staleTime: 0,
-    });
-  },
 };
 
 export const userInvitationMutations = {
