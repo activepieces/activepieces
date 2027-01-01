@@ -442,6 +442,66 @@ describe('flow with branching different  branches', () => {
         })
     })
 
+    it('should not execute branch with boolean is true condition when the text is false', async () => {
+        const result = await executeBranchActionWithOneCondition(
+            {
+                operator: BranchOperator.BOOLEAN_IS_TRUE,
+                firstValue: 'FALSE',
+            },
+        )
+        expect(result.verdict.status).toBe(FlowRunStatus.RUNNING)
+        expect(result.steps.router.output).toEqual({
+            branches: [
+                {
+                    branchIndex: 1,
+                    branchName: 'Test Branch',
+                    evaluation: false,
+                },
+            ],
+        })
+        expect(result.steps.echo_step).toBeUndefined()
+    })
+
+    it('should not execute branch with boolean is true condition when the text is zero', async () => {
+        const result = await executeBranchActionWithOneCondition(
+            {
+                operator: BranchOperator.BOOLEAN_IS_TRUE,
+                firstValue: '0',
+            },
+        )
+        expect(result.verdict.status).toBe(FlowRunStatus.RUNNING)
+        expect(result.steps.router.output).toEqual({
+            branches: [
+                {
+                    branchIndex: 1,
+                    branchName: 'Test Branch',
+                    evaluation: false,
+                },
+            ],
+        })
+        expect(result.steps.echo_step).toBeUndefined()
+    })
+
+    it('should execute branch with boolean is false condition when the text is false', async () => {
+        const result = await executeBranchActionWithOneCondition(
+            {
+                operator: BranchOperator.BOOLEAN_IS_FALSE,
+                firstValue: 'false',
+            },
+        )
+        expect(result.verdict.status).toBe(FlowRunStatus.RUNNING)
+        expect(result.steps.router.output).toEqual({
+            branches: [
+                {
+                    branchIndex: 1,
+                    branchName: 'Test Branch',
+                    evaluation: true,
+                },
+            ],
+        })
+        expect(result.steps.echo_step).toBeDefined()
+    })
+
     it('should execute branch with two equal numbers', async () => {
         const result = await executeBranchActionWithOneCondition(
             {

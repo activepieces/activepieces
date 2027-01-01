@@ -72,8 +72,8 @@ const CONDITION_EVALUATORS: Record<BranchOperator, (condition: ConditionValues) 
     [BranchOperator.NUMBER_IS_LESS_THAN]: (c) => parseStringToNumber(c.firstValue) < parseStringToNumber(c.secondValue),
     // eslint-disable-next-line eqeqeq
     [BranchOperator.NUMBER_IS_EQUAL_TO]: (c) => parseStringToNumber(c.firstValue) == parseStringToNumber(c.secondValue),
-    [BranchOperator.BOOLEAN_IS_TRUE]: (c) => !!c.firstValue,
-    [BranchOperator.BOOLEAN_IS_FALSE]: (c) => !c.firstValue,
+    [BranchOperator.BOOLEAN_IS_TRUE]: (c) => parseBoolean(c.firstValue),
+    [BranchOperator.BOOLEAN_IS_FALSE]: (c) => !parseBoolean(c.firstValue),
     [BranchOperator.DATE_IS_AFTER]: (c) => compareDates(c, (first, second) => first.isAfter(second)),
     [BranchOperator.DATE_IS_EQUAL]: (c) => compareDates(c, (first, second) => first.isSame(second)),
     [BranchOperator.DATE_IS_BEFORE]: (c) => compareDates(c, (first, second) => first.isBefore(second)),
@@ -141,6 +141,16 @@ function text(value: unknown, { caseSensitive }: ConditionValues): string {
 function parseStringToNumber(str: string | undefined): number | string {
     const num = Number(str)
     return isNaN(num) ? String(str) : num
+}
+
+function parseBoolean(value: unknown): boolean {
+    if (typeof value === 'string') {
+        const normalized = value.trim().toLowerCase()
+        if (normalized === 'false' || normalized === '0') {
+            return false
+        }
+    }
+    return Boolean(value)
 }
 
 function parseListAsArray(input: unknown): unknown[] | undefined {
