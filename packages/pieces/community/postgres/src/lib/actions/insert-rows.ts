@@ -85,7 +85,7 @@ export const insertRows = createAction({
     client.on('error', () => undefined);
     try {
       const tableColumns = await postgresUtils.listColumnDetails({ client, table });
-      const records = insertRowsUtils.parseArrayColumns({ records: submittedRecords, tableColumns });
+      const records = insertRowsUtils.parseArrayColumns({ records: insertRowsUtils.fillEmptyText({ records: submittedRecords, tableColumns }), tableColumns });
       const statements = insertRowsUtils.buildStatements({
         qualifiedTable: postgresUtils.qualifiedName(table),
         columns: insertRowsUtils.collectColumns({ records }),
@@ -129,8 +129,17 @@ function toRecords({ rows, keepEmptyStrings }: { rows: unknown; keepEmptyStrings
     if (typeof row !== 'object' || row === null || Array.isArray(row)) {
       throw new Error(`Row ${index + 1} must be an object of column names mapped to values.`);
     }
-    return Object.fromEntries(Object.entries(row).filter(([, value]) => value !== undefined && (keepEmptyStrings || value !== '')));
+    return Object.fromEntries(Object.entries(row).filter(([, value]) => keepEmptyStrings || (value !== undefined && value !== '')));
   });
+}
+
+function fillEmptyText({ records, tableColumns }: { records: Record<string, unknown>[]; tableColumns: PostgresColumn[] }): Record<string, unknown>[] {
+  const textColumns = new Set(tableColumns.filter((column) => TEXT_TYPES.includes(column.data_type)).map((column) => column.column_name));
+  return records.map((record) => Object.fromEntries(
+    Object.entries(record)
+      .map(([column, value]) => [column, value === undefined && textColumns.has(column) ? '' : value])
+      .filter(([, value]) => value !== undefined),
+  ));
 }
 
 function parseArrayColumns({ records, tableColumns }: { records: Record<string, unknown>[]; tableColumns: PostgresColumn[] }): Record<string, unknown>[] {
@@ -241,9 +250,11 @@ function sizeOf({ value }: { value: unknown }): number {
 const MAX_PARAMETERS = 65535;
 const MAX_ROWS_PER_STATEMENT = 1000;
 const MAX_STATEMENT_BYTES = 1024 * 1024;
+const TEXT_TYPES = ['text', 'character varying', 'character'];
 
 export const insertRowsUtils = {
   toRecords,
+  fillEmptyText,
   collectColumns,
   parseArrayColumns,
   buildStatements,

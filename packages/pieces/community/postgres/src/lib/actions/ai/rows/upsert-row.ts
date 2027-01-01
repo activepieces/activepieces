@@ -2,6 +2,7 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import format from 'pg-format';
 import { postgresAuth } from '../../../auth';
 import { postgresAi, postgresAiProps } from '../../../ai-common';
+import { postgresUtils } from '../../../common';
 import { postgresUpsertRowOutputSchema } from '../../../output-schemas';
 
 export const upsertRow = createAction({
@@ -52,7 +53,10 @@ export const upsertRow = createAction({
     const sql = `INSERT INTO ${postgresAi.quoteName({ name: table })} (${columns.map((column) => format.ident(column)).join(', ')}) VALUES (${columns.map((_, index) => `$${index + 1}`).join(', ')}) ON CONFLICT (${conflict.map((column) => format.ident(column)).join(', ')}) DO UPDATE SET ${toUpdate.map((column) => `${format.ident(column)} = EXCLUDED.${format.ident(column)}`).join(', ')} RETURNING *, (xmax = 0)`;
     const result = await postgresAi.withClient({
       auth: context.auth,
-      fn: (client) => client.query<unknown[]>({ text: sql, values: columns.map((column) => values[column]), rowMode: 'array' }),
+      fn: async (client) => {
+        const bind = await postgresUtils.jsonListBinder({ client, relation: postgresAi.quoteName({ name: table }) });
+        return client.query<unknown[]>({ text: sql, values: columns.map((column) => bind({ column, value: values[column] })), rowMode: 'array' });
+      },
     });
     const stored = result.rows[0] ?? [];
     const rowFields = result.fields.slice(0, -1);

@@ -2,6 +2,7 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import format from 'pg-format';
 import { postgresAuth } from '../../../auth';
 import { postgresAi, postgresAiProps } from '../../../ai-common';
+import { postgresUtils } from '../../../common';
 import { postgresInsertRowsOutputSchema } from '../../../output-schemas';
 
 export const insertRowsAi = createAction({
@@ -31,23 +32,26 @@ export const insertRowsAi = createAction({
     if (columns.length === 0 && records.length > 1) {
       throw new Error('Every row is empty; give at least one column per row, or insert one empty row at a time.');
     }
-    const values: unknown[] = [];
+    const params: { column: string; value: unknown }[] = [];
     const tuples = records.map((record) => `(${columns.map((column) => {
       if (!(column in record)) {
         return 'DEFAULT';
       }
-      values.push(record[column]);
-      return `$${values.length}`;
+      params.push({ column, value: record[column] });
+      return `$${params.length}`;
     }).join(', ')})`);
-    if (values.length > MAX_PARAMETERS) {
-      throw new Error(`These rows need ${values.length} values, more than Postgres accepts in one statement (${MAX_PARAMETERS}). Split them into smaller calls.`);
+    if (params.length > MAX_PARAMETERS) {
+      throw new Error(`These rows need ${params.length} values, more than Postgres accepts in one statement (${MAX_PARAMETERS}). Split them into smaller calls.`);
     }
     const target = columns.length > 0
       ? ` (${columns.map((column) => format.ident(column)).join(', ')}) VALUES ${tuples.join(', ')}`
       : ' DEFAULT VALUES';
     const result = await postgresAi.withClient({
       auth: context.auth,
-      fn: (client) => client.query(`INSERT INTO ${postgresAi.quoteName({ name: table })}${target} RETURNING *`, values),
+      fn: async (client) => {
+        const bind = await postgresUtils.jsonListBinder({ client, relation: postgresAi.quoteName({ name: table }) });
+        return client.query(`INSERT INTO ${postgresAi.quoteName({ name: table })}${target} RETURNING *`, params.map(bind));
+      },
     });
     return { rows: result.rows, rowCount: result.rowCount ?? 0 };
   },

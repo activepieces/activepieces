@@ -41,18 +41,15 @@ export const insertRow = createAction({
   },
   async run(context) {
     const { table, values, return_row } = context.propsValue;
-    const columns = Object.keys(values);
-    if (columns.length === 0) {
-      throw new Error('Values must contain at least one column.');
-    }
-
+    const columns = postgresUtils.namedColumns(values);
     const quotedColumns = columns.map((column) => postgresUtils.quoteIdentifier(column)).join(', ');
     const placeholders = columns.map((_, index) => `$${index + 1}`).join(', ');
     const query = `INSERT INTO ${postgresUtils.qualifiedName(table)} (${quotedColumns}) VALUES (${placeholders})${return_row === false ? '' : ' RETURNING *'}`;
 
     const client = await pgClient(context.auth);
     try {
-      const result = await client.query(query, columns.map((column) => values[column]));
+      const bind = await postgresUtils.jsonListBinder({ client, relation: postgresUtils.qualifiedName(table) });
+      const result = await client.query(query, columns.map((column) => bind({ column, value: values[column] })));
       return {
         row: result.rows[0] ?? null,
         rowCount: result.rowCount,

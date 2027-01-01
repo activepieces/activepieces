@@ -70,7 +70,7 @@ export const runQuery = createAction({
     const args = context.propsValue.args || [];
     try {
       const result = await client.query(queryWithMetadata, args);
-      return result.rows;
+      return Array.isArray(result) ? result.at(-1)?.rows ?? [] : result.rows;
     } finally {
       await client.end();
     }
