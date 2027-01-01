@@ -1,6 +1,7 @@
 import { SeekPage } from '@activepieces/core-utils';
 import {
   CreateTemplateRequestBody,
+  ListPopularTemplatesResponse,
   ListTemplatesRequestQuery,
   Template,
   UpdateTemplateRequestBody,
@@ -21,6 +22,9 @@ export const templatesApi = {
   },
   list(request: ListTemplatesRequestQuery) {
     return api.get<SeekPage<Template>>(`/v1/templates`, request);
+  },
+  listPopular() {
+    return api.get<ListPopularTemplatesResponse>(`/v1/templates/popular`);
   },
   delete(templateId: string) {
     return api.delete<void>(`/v1/templates/${templateId}`);

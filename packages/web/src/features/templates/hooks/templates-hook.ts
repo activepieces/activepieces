@@ -1,5 +1,5 @@
 import { isNil } from '@activepieces/core-utils';
-import { Template, TemplateType } from '@activepieces/shared';
+import { PopularTemplate, Template, TemplateType } from '@activepieces/shared';
 import {
   skipToken,
   useMutation,
@@ -10,6 +10,7 @@ import { t } from 'i18next';
 import { useSearchParams } from 'react-router-dom';
 import { useDebounce } from 'use-debounce';
 
+import { platformHooks } from '@/hooks/platform-hooks';
 import { runEach, RunEachResult } from '@/lib/run-each';
 
 import { templatesApi } from '../api/templates-api';
@@ -87,7 +88,39 @@ export const templatesHooks = {
       setCategory,
     };
   },
+
+  useTemplateGallery: () => {
+    const { platform } = platformHooks.useCurrentPlatform();
+    const type = platform.plan.manageTemplatesEnabled
+      ? TemplateType.CUSTOM
+      : TemplateType.OFFICIAL;
+
+    const list = useQuery<Template[], Error>({
+      queryKey: [...templateKeys.all, 'gallery', type],
+      queryFn: async () => (await templatesApi.list({ type })).data,
+      staleTime: 5 * 60 * 1000,
+    });
+    const popular = useQuery<PopularTemplate[], Error>({
+      queryKey: [...templateKeys.all, 'popular'],
+      queryFn: async () => (await templatesApi.listPopular()).data,
+      staleTime: 5 * 60 * 1000,
+    });
+    const categories = templatesHooks.useTemplateCategories();
+
+    return {
+      templates: list.data ?? NO_TEMPLATES,
+      usage: popular.data ?? NO_USAGE,
+      preferredOrder: categories.data ?? NO_CATEGORIES,
+      isLoading: list.isLoading,
+      isLoadingError: list.isLoadingError,
+      refetch: list.refetch,
+    };
+  },
 };
+
+const NO_TEMPLATES: Template[] = [];
+const NO_USAGE: PopularTemplate[] = [];
+const NO_CATEGORIES: string[] = [];
 
 export const templateKeys = {
   all: ['templates'] as const,
