@@ -133,7 +133,7 @@
     "tailwindcss": "4.3.3",
     "typescript": "5.5.4",
     "@vitejs/plugin-react": "6.1.2",
-    "vite": "8.3.5",
+    "vite": "8.3.7",
     "vite-plugin-checker": "0.14.5",
     "vitest": "5.0.5"
   },
