@@ -168,4 +168,30 @@ describe('flowProvisioning.resolve', () => {
             expect(resolved.failedStep?.message).toContain('turned off')
         }
     })
+
+    it('miss + step with a malformed piece name → disabled like a missing piece, not an internal error', async () => {
+        const disableFlow = vi.fn(async () => undefined)
+        const getPiece = vi.fn(async () => httpPiece)
+        const malformed = flowWithPiece()
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        ;(malformed.trigger.nextAction as any).settings.pieceName = '/box/P'
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        ;(malformed.trigger.nextAction as any).settings.pieceVersion = '0.0.1'
+        const apiClient = {
+            async getFlowBundle() { return null },
+            async getFlowVersion() { return malformed },
+            getPiece,
+            disableFlow,
+        } as unknown as WorkerToApiContract
+
+        const resolved = await flowProvisioning(fakeLog, apiClient, uniqueBasePath(), getSettings).resolve({ flow, platformId: 'plat1' })
+
+        expect(resolved.kind).toBe('disabled')
+        expect(getPiece).not.toHaveBeenCalled()
+        expect(disableFlow).toHaveBeenCalledWith({ flowId: 'flow1', projectId: 'p1' })
+        if (resolved.kind === 'disabled') {
+            expect(resolved.failedStep?.name).toBe('step_1')
+            expect(resolved.failedStep?.message).toContain('/box/P@0.0.1')
+        }
+    })
 })

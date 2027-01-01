@@ -3,6 +3,7 @@ import { type ApLogger, wideEvent } from '@activepieces/server-utils'
 import { FailedStep, FlowVersion, FlowVersionState, LATEST_FLOW_SCHEMA_VERSION, PiecePackage, WorkerToApiContract } from '@activepieces/shared'
 import { CodeArtifact, SandboxSettings } from '../../types'
 import { pieceCache, PieceNotFoundError } from '../pieces/piece-cache'
+import { isValidPackageName } from '../pieces/piece-installer'
 import { flowBundleStore } from './flow-bundle-store'
 import { flowCache } from './flow-cache'
 import { flowSteps } from './flow-steps'
@@ -69,6 +70,10 @@ async function resolvePieces({ flowVersion, platformId, log, apiClient, basePath
         pieceVersion: step.settings.pieceVersion,
     }))
     const uniquePieceRefs = dedupePieceRefs(stepPieceRefs)
+    const malformedRef = uniquePieceRefs.find((ref) => !isValidPackageName(ref.pieceName))
+    if (!isNil(malformedRef)) {
+        throw new PieceNotFoundError(malformedRef.pieceName, malformedRef.pieceVersion)
+    }
     return Promise.all(uniquePieceRefs.map((ref) =>
         pieceCache(log, apiClient, basePath, getSettings).getPiece({
             pieceName: ref.pieceName,
