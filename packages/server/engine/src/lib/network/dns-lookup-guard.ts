@@ -1,7 +1,7 @@
 import dns from 'node:dns'
 import { ssrfIpClassifier } from '@activepieces/core-utils'
 import { SSRFBlockedError } from '@activepieces/shared'
-import type { GuardPolicy, UninstallFn } from './ssrf-guard'
+import { normalizeHostname, normalizeIp, type GuardPolicy, type UninstallFn } from './ssrf-guard'
 
 export function installDnsLookupGuard(policy: GuardPolicy): UninstallFn {
     const originalLookup = dns.lookup
@@ -42,6 +42,19 @@ function buildGuardedCallbackLookup({ policy, boundLookup }: BuildCallbackLookup
                 return
             }
             const entries = toAddressList({ address, family })
+            if (allowInternalApiResolution({ hostname, entries, policy })) {
+                if (callerOptions?.all) {
+                    callback(null, entries)
+                    return
+                }
+                const first = entries[0]
+                if (!first) {
+                    callback(null, '' as string, 0)
+                    return
+                }
+                callback(null, first.address, first.family)
+                return
+            }
             const blocked = findBlockedEntry({ entries, allowList: policy.allowList })
             if (blocked) {
                 callback(buildBlockedError({ host: hostname, ip: blocked.address }), '' as string, 0)
@@ -66,6 +79,9 @@ function buildGuardedCallbackLookup({ policy, boundLookup }: BuildCallbackLookup
 function buildGuardedPromiseLookup({ policy, boundPromisesLookup }: BuildPromiseLookupParams): GuardedPromiseLookup {
     return async function promiseLookup(hostname, options) {
         const allEntries = await boundPromisesLookup(hostname, { ...options, all: true })
+        if (allowInternalApiResolution({ hostname, entries: allEntries, policy })) {
+            return options?.all ? allEntries : allEntries[0]
+        }
         const blocked = findBlockedEntry({ entries: allEntries, allowList: policy.allowList })
         if (blocked) {
             throw buildBlockedError({ host: hostname, ip: blocked.address })
@@ -77,6 +93,13 @@ function buildGuardedPromiseLookup({ policy, boundPromisesLookup }: BuildPromise
 function toAddressList({ address, family }: ToAddressListParams): dns.LookupAddress[] {
     if (Array.isArray(address)) return address
     return [{ address: address as string, family: family ?? 4 }]
+}
+
+function allowInternalApiResolution({ hostname, entries, policy }: { hostname: string, entries: dns.LookupAddress[], policy: GuardPolicy }): boolean {
+    const allowed = policy.allowedInternalApi
+    if (!allowed || normalizeHostname(hostname) !== allowed.hostname) return false
+    allowed.resolvedIps = new Set(entries.map((entry) => entry.address).filter(Boolean).map(normalizeIp))
+    return true
 }
 
 function findBlockedEntry({ entries, allowList }: FindBlockedEntryParams): dns.LookupAddress | undefined {

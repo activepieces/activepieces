@@ -231,6 +231,91 @@ describe('ssrf-guard', () => {
         })
     })
 
+    describe('internalApiUrl exemption (split worker deployment)', () => {
+        let apiServer: ReturnType<typeof createServer>
+        let otherServer: ReturnType<typeof createServer>
+        let apiPort: number
+        let otherPort: number
+
+        beforeEach(async () => {
+            apiServer = createServer((s) => s.end())
+            otherServer = createServer((s) => s.end())
+            await new Promise<void>((r) => apiServer.listen(0, '127.0.0.1', () => r()))
+            await new Promise<void>((r) => otherServer.listen(0, '127.0.0.1', () => r()))
+            apiPort = (apiServer.address() as { port: number }).port
+            otherPort = (otherServer.address() as { port: number }).port
+        })
+
+        afterEach(() => {
+            ssrfGuard.uninstall()
+            vi.restoreAllMocks()
+            apiServer.close()
+            otherServer.close()
+        })
+
+        it('allows DNS lookup for internalApiUrl hostname resolving to private IP, while blocking other hostnames', async () => {
+            vi.spyOn(dns.promises, 'lookup').mockResolvedValue([
+                { address: '192.168.32.4', family: 4 },
+            ] as unknown as dns.LookupAddress)
+            ssrfGuard.install({ enabled: true, allowList: [], internalApiUrl: 'http://ap-app.internal:3000/api/' })
+
+            const allowed = await dns.promises.lookup('ap-app.internal')
+            expect((allowed as dns.LookupAddress).address).toBe('192.168.32.4')
+
+            await expect(dns.promises.lookup('other-service.internal')).rejects.toBeInstanceOf(SSRFBlockedError)
+        })
+
+        it('allows callback dns.lookup for internalApiUrl hostname resolving to private IP', async () => {
+            vi.spyOn(dns, 'lookup').mockImplementation(((host: string, _opts: unknown, cb: (err: null, addrs: dns.LookupAddress[]) => void) => {
+                cb(null, [{ address: '192.168.32.4', family: 4 }])
+            }) as unknown as typeof dns.lookup)
+            ssrfGuard.install({ enabled: true, allowList: [], internalApiUrl: 'http://ap-app.internal:3000/api/' })
+
+            const resolved = await new Promise<{ err: unknown, address: string }>((resolve) => {
+                dns.lookup('ap-app.internal', (err, address) => resolve({ err, address: String(address) }))
+            })
+            expect(resolved.err).toBeNull()
+            expect(resolved.address).toBe('192.168.32.4')
+        })
+
+        it('allows socket connect only to the resolved IP and exact port of internalApiUrl', async () => {
+            ssrfGuard.install({ enabled: true, allowList: [], internalApiUrl: `http://localhost:${apiPort}/api/` })
+            await dns.promises.lookup('localhost', { family: 4 })
+
+            const allowedResult = await connectOnce({ host: '127.0.0.1', port: apiPort })
+            expect(allowedResult.connected).toBe(true)
+
+            const blockedPortResult = await connectOnce({ host: '127.0.0.1', port: otherPort })
+            expect(blockedPortResult.connected).toBe(false)
+            expect(blockedPortResult.error).toBeInstanceOf(SSRFBlockedError)
+        })
+
+        it('allows raw-IP internalApiUrl only on its configured port', async () => {
+            ssrfGuard.install({ enabled: true, allowList: [], internalApiUrl: `http://127.0.0.1:${apiPort}/api/` })
+
+            const allowedResult = await connectOnce({ host: '127.0.0.1', port: apiPort })
+            expect(allowedResult.connected).toBe(true)
+
+            const blockedPortResult = await connectOnce({ host: '127.0.0.1', port: otherPort })
+            expect(blockedPortResult.connected).toBe(false)
+            expect(blockedPortResult.error).toBeInstanceOf(SSRFBlockedError)
+        })
+
+        it('reads AP_INTERNAL_API_URL from process.env when internalApiUrl option is omitted', async () => {
+            const prev = process.env['AP_INTERNAL_API_URL']
+            process.env['AP_INTERNAL_API_URL'] = `http://127.0.0.1:${apiPort}/api/`
+            try {
+                ssrfGuard.install({ enabled: true, allowList: [] })
+                const allowedResult = await connectOnce({ host: '127.0.0.1', port: apiPort })
+                expect(allowedResult.connected).toBe(true)
+            }
+            finally {
+                if (prev === undefined) delete process.env['AP_INTERNAL_API_URL']
+                else process.env['AP_INTERNAL_API_URL'] = prev
+            }
+        })
+    })
+
     describe('disabled guard', () => {
         it('leaves dns.lookup untouched', async () => {
             ssrfGuard.install({ enabled: false })

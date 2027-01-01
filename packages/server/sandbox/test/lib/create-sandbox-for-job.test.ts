@@ -296,5 +296,43 @@ describe('createSandboxForJob', () => {
             const env = createSandboxMock.mock.calls[0][2].env
             expect(env.AP_NETWORK_MODE).toBe(NetworkMode.UNRESTRICTED)
         })
+
+        it('forwards AP_INTERNAL_API_URL in split WORKER deployment with AP_FRONTEND_URL', () => {
+            const prevType = process.env['AP_CONTAINER_TYPE']
+            const prevUrl = process.env['AP_FRONTEND_URL']
+            process.env['AP_CONTAINER_TYPE'] = 'WORKER'
+            process.env['AP_FRONTEND_URL'] = 'http://ap-app.internal:3000/'
+            try {
+                const settings = buildSettings({ NETWORK_MODE: NetworkMode.STRICT })
+                createSandboxForJob({ log, boxId: 1, reusable: false, basePath: '/tmp', getSettings: () => settings })
+                const env = createSandboxMock.mock.calls[0][2].env
+                expect(env.AP_INTERNAL_API_URL).toBe('http://ap-app.internal:3000/api/')
+            }
+            finally {
+                if (prevType === undefined) delete process.env['AP_CONTAINER_TYPE']
+                else process.env['AP_CONTAINER_TYPE'] = prevType
+                if (prevUrl === undefined) delete process.env['AP_FRONTEND_URL']
+                else process.env['AP_FRONTEND_URL'] = prevUrl
+            }
+        })
+
+        it('omits AP_INTERNAL_API_URL in single-container WORKER_AND_APP deployment', () => {
+            const prevType = process.env['AP_CONTAINER_TYPE']
+            const prevUrl = process.env['AP_FRONTEND_URL']
+            process.env['AP_CONTAINER_TYPE'] = 'WORKER_AND_APP'
+            process.env['AP_FRONTEND_URL'] = 'http://ap-app.internal:3000'
+            try {
+                const settings = buildSettings({ NETWORK_MODE: NetworkMode.STRICT })
+                createSandboxForJob({ log, boxId: 1, reusable: false, basePath: '/tmp', getSettings: () => settings })
+                const env = createSandboxMock.mock.calls[0][2].env
+                expect('AP_INTERNAL_API_URL' in env).toBe(false)
+            }
+            finally {
+                if (prevType === undefined) delete process.env['AP_CONTAINER_TYPE']
+                else process.env['AP_CONTAINER_TYPE'] = prevType
+                if (prevUrl === undefined) delete process.env['AP_FRONTEND_URL']
+                else process.env['AP_FRONTEND_URL'] = prevUrl
+            }
+        })
     })
 })
