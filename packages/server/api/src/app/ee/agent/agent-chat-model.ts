@@ -6,10 +6,10 @@ import { aiKeyScope, ProviderScope } from '../../ai/ai-key-scope'
 import { aiModelOptionsService } from '../../ai/ai-model-options-service'
 import { AIProviderEntity, AIProviderSchema } from '../../ai/ai-provider-entity'
 import { aiProviderService } from '../../ai/ai-provider-service'
+import { modelTierResolution } from '../../ai/model-tier-resolution'
 import { transaction } from '../../core/db/transaction'
 import { AgentConversationEntity } from './agent-conversation-entity'
 import { agentHelpers } from './agent-helpers'
-import { agentModelResolution } from './agent-model-resolution'
 import { agentModelTier } from './agent-model-tier'
 
 export const agentChatModel = (log: FastifyBaseLogger) => ({
@@ -40,7 +40,7 @@ export const agentChatModel = (log: FastifyBaseLogger) => ({
         const config = await aiProviderService(log).findKeyConfig({ platformId, configId, scope })
         const modelId = isNil(config) || isNil(modelName)
             ? null
-            : agentModelResolution.resolvePinnedModelId({ provider: config.provider, modelName, config: config.config, modelScope: config.modelScope, modelIds: config.modelIds, log })
+            : modelTierResolution.resolvePinnedModelId({ provider: config.provider, modelName, config: config.config, modelScope: config.modelScope, modelIds: config.modelIds, log })
         if (isNil(config) || isNil(modelId)) {
             throw unavailableError()
         }
@@ -79,8 +79,8 @@ export const agentChatModel = (log: FastifyBaseLogger) => ({
         const keepsTier = isNil(selectedModel)
             ? managed
             : managed
-                ? agentModelResolution.isTierId({ modelName: selectedModel })
-                : !isNil(agentModelResolution.findTier({ tierId: selectedModel, surface: 'chat' }))
+                ? modelTierResolution.isTierId({ modelName: selectedModel })
+                : !isNil(modelTierResolution.findTier({ tierId: selectedModel, surface: 'chat' }))
         return { modelTierId: null, providerConfigId: config.configId, modelName: keepsTier ? runTierId : resolvedModelId }
     },
 
@@ -89,7 +89,7 @@ export const agentChatModel = (log: FastifyBaseLogger) => ({
             ? key.projectScope === 'all'
             : aiKeyScope.rowAllowsScope({ row: key, scope: { type: 'project', projectId: conversation.projectId } })
         const servesModel = isNil(conversation.modelName)
-            || !isNil(agentModelResolution.resolvePinnedModelId({ provider: key.provider, modelName: conversation.modelName, config: key.config, modelScope: key.modelScope, modelIds: key.modelIds, log }))
+            || !isNil(modelTierResolution.resolvePinnedModelId({ provider: key.provider, modelName: conversation.modelName, config: key.config, modelScope: key.modelScope, modelIds: key.modelIds, log }))
         return servesProject && servesModel
     },
 

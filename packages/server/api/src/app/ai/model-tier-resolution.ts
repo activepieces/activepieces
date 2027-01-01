@@ -74,7 +74,7 @@ function isTierId({ modelName }: { modelName: string }): boolean {
 function publishedTierModelId({ tierId, surface, log }: { tierId: string, surface: ModelTierSurface, log: FastifyBaseLogger }): string {
     const tier = findTier({ tierId, surface })
     if (isNil(tier)) {
-        log.warn({ tier: { id: tierId }, surface }, '[agentModelResolution] Tier is no longer published; running the surface default')
+        log.warn({ tier: { id: tierId }, surface }, '[modelTierResolution] Tier is no longer published; running the surface default')
     }
     return (tier ?? resolveTier({ tierId, surface })).modelId
 }
@@ -162,7 +162,7 @@ function resolveModelIdForAnalytics({ provider, selectedModel, surface, pinned }
     return aiProviderUtils.isCuratedChatModelId({ modelId: selectedModel }) ? selectedModel : null
 }
 
-export const agentModelResolution = {
+export const modelTierResolution = {
     surfaceOf,
     findTier,
     resolveTier,

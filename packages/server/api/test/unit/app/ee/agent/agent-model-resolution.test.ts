@@ -2,8 +2,8 @@ import { ActivepiecesError, AIProviderName, ErrorCode, tryCatchSync } from '@act
 import { ModelTierSurface } from '@activepieces/server-utils'
 import { AgentRunSource, AI_PROVIDER_ENTITY_TYPES, AIProviderModelType, aiProviderUtils } from '@activepieces/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { modelTierResolution } from '../../../../../src/app/ai/model-tier-resolution'
 import { agentHelpers } from '../../../../../src/app/ee/agent/agent-helpers'
-import { agentModelResolution } from '../../../../../src/app/ee/agent/agent-model-resolution'
 import { publishedTierReaders } from './model-tier-fixture'
 
 const getChatProviderName = vi.fn()
@@ -21,14 +21,14 @@ const warn = vi.fn()
 const log = { info: vi.fn(), warn, error: vi.fn(), debug: vi.fn() } as never
 
 const resolve = ({ provider, selectedModel, surface = 'flow' }: { provider: AIProviderName, selectedModel: string | null, surface?: ModelTierSurface }) =>
-    agentModelResolution.resolveModelIdForProvider({ provider, selectedModel, surface })
+    modelTierResolution.resolveModelIdForProvider({ provider, selectedModel, surface })
 
 describe('surfaceOf', () => {
     it('sends the sources that name their own model to the flow list and the rest to the chat list', () => {
-        expect(agentModelResolution.surfaceOf({ source: AgentRunSource.FLOW_STEP })).toBe('flow')
-        expect(agentModelResolution.surfaceOf({ source: AgentRunSource.AGENT })).toBe('flow')
-        expect(agentModelResolution.surfaceOf({ source: AgentRunSource.CHAT })).toBe('chat')
-        expect(agentModelResolution.surfaceOf({ source: AgentRunSource.AGENT_BUILDER })).toBe('chat')
+        expect(modelTierResolution.surfaceOf({ source: AgentRunSource.FLOW_STEP })).toBe('flow')
+        expect(modelTierResolution.surfaceOf({ source: AgentRunSource.AGENT })).toBe('flow')
+        expect(modelTierResolution.surfaceOf({ source: AgentRunSource.CHAT })).toBe('chat')
+        expect(modelTierResolution.surfaceOf({ source: AgentRunSource.AGENT_BUILDER })).toBe('chat')
     })
 })
 
@@ -45,8 +45,8 @@ describe('resolveModelIdForProvider', () => {
             { modelId: 'gemini-2.5-flash', modelType: AIProviderModelType.TEXT },
         ])
 
-        expect(agentModelResolution.resolveModelIdForProvider({ provider: AIProviderName.VERTEX, selectedModel: 'smart', surface: 'flow', config })).toBe('claude-3-5-sonnet@20241022')
-        expect(agentModelResolution.resolveModelIdForProvider({ provider: AIProviderName.VERTEX, selectedModel: 'gemini-2.5-flash', surface: 'flow', config })).toBe('gemini-2.5-flash')
+        expect(modelTierResolution.resolveModelIdForProvider({ provider: AIProviderName.VERTEX, selectedModel: 'smart', surface: 'flow', config })).toBe('claude-3-5-sonnet@20241022')
+        expect(modelTierResolution.resolveModelIdForProvider({ provider: AIProviderName.VERTEX, selectedModel: 'gemini-2.5-flash', surface: 'flow', config })).toBe('gemini-2.5-flash')
     })
 
     it('picks the listed model whose real model is the tier native model, not the first listed one', () => {
@@ -59,21 +59,21 @@ describe('resolveModelIdForProvider', () => {
             ],
         }
 
-        expect(agentModelResolution.resolveModelIdForProvider({ provider: AIProviderName.LITELLM, selectedModel: 'fast', surface: 'chat', config })).toBe('ap-fast')
-        expect(agentModelResolution.resolveModelIdForProvider({ provider: AIProviderName.LITELLM, selectedModel: 'prod-smart', surface: 'chat', config })).toBe('prod-smart')
-        expect(agentModelResolution.resolveModelIdForProvider({ provider: AIProviderName.LITELLM, selectedModel: 'smart', surface: 'chat', config })).toBe('prod-smart')
-        expect(agentModelResolution.resolveModelIdForProvider({ provider: AIProviderName.LITELLM, selectedModel: 'fast', surface: 'chat', config, modelScope: 'selected', modelIds: ['prod-smart'] })).toBe('prod-smart')
+        expect(modelTierResolution.resolveModelIdForProvider({ provider: AIProviderName.LITELLM, selectedModel: 'fast', surface: 'chat', config })).toBe('ap-fast')
+        expect(modelTierResolution.resolveModelIdForProvider({ provider: AIProviderName.LITELLM, selectedModel: 'prod-smart', surface: 'chat', config })).toBe('prod-smart')
+        expect(modelTierResolution.resolveModelIdForProvider({ provider: AIProviderName.LITELLM, selectedModel: 'smart', surface: 'chat', config })).toBe('prod-smart')
+        expect(modelTierResolution.resolveModelIdForProvider({ provider: AIProviderName.LITELLM, selectedModel: 'fast', surface: 'chat', config, modelScope: 'selected', modelIds: ['prod-smart'] })).toBe('prod-smart')
     })
 
     it('honours the key model allow-list over the curated default', () => {
         const scoped = { modelScope: 'selected' as const, modelIds: ['gemini-2.5-flash'] }
 
-        expect(agentModelResolution.resolveModelIdForProvider({ provider: AIProviderName.GOOGLE, selectedModel: 'smart', surface: 'flow', ...scoped })).toBe('gemini-2.5-flash')
-        expect(agentModelResolution.resolveModelIdForProvider({ provider: AIProviderName.GOOGLE, selectedModel: 'gemini-2.5-pro', surface: 'flow', ...scoped })).toBe('gemini-2.5-flash')
+        expect(modelTierResolution.resolveModelIdForProvider({ provider: AIProviderName.GOOGLE, selectedModel: 'smart', surface: 'flow', ...scoped })).toBe('gemini-2.5-flash')
+        expect(modelTierResolution.resolveModelIdForProvider({ provider: AIProviderName.GOOGLE, selectedModel: 'gemini-2.5-pro', surface: 'flow', ...scoped })).toBe('gemini-2.5-flash')
     })
 
     it('refuses when the allow-list excludes every candidate', () => {
-        expect(() => agentModelResolution.resolveModelIdForProvider({
+        expect(() => modelTierResolution.resolveModelIdForProvider({
             provider: AIProviderName.GOOGLE,
             selectedModel: 'smart',
             surface: 'flow',
@@ -85,8 +85,8 @@ describe('resolveModelIdForProvider', () => {
     it('refuses a key that lists no text model rather than falling back to one it never offered', () => {
         const imageOnly = vertexConfig([{ modelId: 'imagen-4.0-generate-001', modelType: AIProviderModelType.IMAGE }])
 
-        expect(() => agentModelResolution.resolveModelIdForProvider({ provider: AIProviderName.VERTEX, selectedModel: 'smart', surface: 'flow', config: imageOnly })).toThrow()
-        expect(() => agentModelResolution.resolveModelIdForProvider({ provider: AIProviderName.VERTEX, selectedModel: 'smart', surface: 'flow', config: vertexConfig([]) })).toThrow()
+        expect(() => modelTierResolution.resolveModelIdForProvider({ provider: AIProviderName.VERTEX, selectedModel: 'smart', surface: 'flow', config: imageOnly })).toThrow()
+        expect(() => modelTierResolution.resolveModelIdForProvider({ provider: AIProviderName.VERTEX, selectedModel: 'smart', surface: 'flow', config: vertexConfig([]) })).toThrow()
     })
 
     it('keeps the published tier model id for the activepieces provider', () => {
@@ -133,12 +133,12 @@ describe('resolveModelIdForProvider', () => {
     })
 
     it('lends a published tier with no native model the native model of the bundled tier with the same id', () => {
-        expect(agentModelResolution.nativeModelIdFor({ tier: publishedTierReaders.chat.resolveTier({ tierId: 'smart' }) })).toBe('claude-sonnet-4-6')
+        expect(modelTierResolution.nativeModelIdFor({ tier: publishedTierReaders.chat.resolveTier({ tierId: 'smart' }) })).toBe('claude-sonnet-4-6')
         expect(resolve({ provider: AIProviderName.ANTHROPIC, selectedModel: 'smart', surface: 'chat' })).toBe('claude-sonnet-4-6')
     })
 
     it('has no native model for a tier the release never shipped, so a curated provider takes its first model', () => {
-        expect(agentModelResolution.nativeModelIdFor({ tier: publishedTierReaders.chat.resolveTier({ tierId: 'turbo' }) })).toBeNull()
+        expect(modelTierResolution.nativeModelIdFor({ tier: publishedTierReaders.chat.resolveTier({ tierId: 'turbo' }) })).toBeNull()
         expect(resolve({ provider: AIProviderName.GOOGLE, selectedModel: 'turbo', surface: 'chat' })).toBe('gemini-3.7-flash')
     })
 
@@ -169,7 +169,7 @@ describe('resolveModelIdForProvider', () => {
 
 describe('resolvePinnedModelId', () => {
     const pinned = ({ provider, modelName, modelScope, modelIds }: { provider: AIProviderName, modelName: string, modelScope?: 'all' | 'selected', modelIds?: string[] }) =>
-        agentModelResolution.resolvePinnedModelId({ provider, modelName, modelScope, modelIds, log })
+        modelTierResolution.resolvePinnedModelId({ provider, modelName, modelScope, modelIds, log })
 
     it('refuses a managed tier the catalog no longer publishes, instead of running the default', () => {
         expect(pinned({ provider: AIProviderName.ACTIVEPIECES, modelName: 'a-retired-tier' })).toBeNull()
@@ -186,7 +186,7 @@ describe('resolvePinnedModelId', () => {
 
 describe('resolveModelIdForAnalytics', () => {
     const forAnalytics = ({ provider, selectedModel, surface = 'chat', pinned = false }: { provider: AIProviderName | null, selectedModel: string | null, surface?: ModelTierSurface, pinned?: boolean }) =>
-        agentModelResolution.resolveModelIdForAnalytics({ provider, selectedModel, surface, pinned })
+        modelTierResolution.resolveModelIdForAnalytics({ provider, selectedModel, surface, pinned })
 
     it('reports a pinned model as stored, even on a key with no curated list', () => {
         expect(forAnalytics({ provider: AIProviderName.CUSTOM, selectedModel: 'my-model', pinned: true })).toBe('my-model')
@@ -256,21 +256,21 @@ describe('resolveChatProviderName', () => {
 
 describe('defaultModelIdForProvider', () => {
     it('picks the default tier model of the surface for a provider we have a catalogue for', () => {
-        expect(agentModelResolution.defaultModelIdForProvider({ provider: AIProviderName.ANTHROPIC, surface: 'flow' })).toBe('claude-sonnet-4-6')
-        expect(agentModelResolution.defaultModelIdForProvider({ provider: AIProviderName.ACTIVEPIECES, surface: 'flow' })).toBe('anthropic/claude-sonnet-4.6')
-        expect(agentModelResolution.defaultModelIdForProvider({ provider: AIProviderName.ACTIVEPIECES, surface: 'chat' })).toBe('google/gemini-3.7-flash')
+        expect(modelTierResolution.defaultModelIdForProvider({ provider: AIProviderName.ANTHROPIC, surface: 'flow' })).toBe('claude-sonnet-4-6')
+        expect(modelTierResolution.defaultModelIdForProvider({ provider: AIProviderName.ACTIVEPIECES, surface: 'flow' })).toBe('anthropic/claude-sonnet-4.6')
+        expect(modelTierResolution.defaultModelIdForProvider({ provider: AIProviderName.ACTIVEPIECES, surface: 'chat' })).toBe('google/gemini-3.7-flash')
     })
 
     it('answers nothing for a provider whose models we do not know, so no invented id is ever stored', () => {
         for (const provider of [AIProviderName.BEDROCK, AIProviderName.AZURE, AIProviderName.XAI]) {
-            expect(agentModelResolution.defaultModelIdForProvider({ provider, surface: 'flow' }), provider).toBeNull()
+            expect(modelTierResolution.defaultModelIdForProvider({ provider, surface: 'flow' }), provider).toBeNull()
         }
     })
 })
 
 describe('resolveRunTier', () => {
     const runTier = ({ provider = AIProviderName.ACTIVEPIECES, modelName, surface = 'flow' }: { provider?: AIProviderName, modelName: string | null, surface?: ModelTierSurface }) =>
-        agentModelResolution.resolveRunTier({ provider, modelName, selectedModel: modelName, surface })
+        modelTierResolution.resolveRunTier({ provider, modelName, selectedModel: modelName, surface })
 
     it('gives a run that names a managed tier that tier, so Heavy thinks on its own budget rather than the default one', () => {
         expect(runTier({ modelName: 'premium' })).toMatchObject({ id: 'premium', thinkingBudget: 20_000 })
@@ -299,7 +299,7 @@ describe('resolveNamedModelId', () => {
     })
 
     const named = ({ provider, modelName, surface = 'flow', ...scope }: { provider: AIProviderName, modelName: string, surface?: ModelTierSurface, modelScope?: 'selected', modelIds?: string[] }) =>
-        agentModelResolution.resolveNamedModelId({ provider, modelName, surface, log, ...scope })
+        modelTierResolution.resolveNamedModelId({ provider, modelName, surface, log, ...scope })
 
     const denialFor = ({ modelName, surface, ...scope }: { modelName: string, surface?: ModelTierSurface, modelScope?: 'selected', modelIds?: string[] }) => {
         const { error } = tryCatchSync(() => named({ provider: AIProviderName.ACTIVEPIECES, modelName, ...(surface ? { surface } : {}), ...scope }))

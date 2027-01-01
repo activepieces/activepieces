@@ -424,9 +424,19 @@ export const AiStepWebSearchOptions = z.object({
 })
 export type AiStepWebSearchOptions = z.infer<typeof AiStepWebSearchOptions>
 
+export const AiStepWebSearchSource = z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('service'), provider: z.string() }),
+    z.object({ kind: z.literal('key'), provider: z.enum(AIProviderName), configId: z.string(), modelId: z.string() }),
+    z.object({ kind: z.literal('model') }),
+])
+export type AiStepWebSearchSource = z.infer<typeof AiStepWebSearchSource>
+
 export const AiStepWebSearch = z.object({
     enabled: z.boolean(),
     options: AiStepWebSearchOptions.optional(),
+    searchWith: z.string().optional(),
+    source: AiStepWebSearchSource.optional(),
+    note: z.string().optional(),
 })
 export type AiStepWebSearch = z.infer<typeof AiStepWebSearch>
 
