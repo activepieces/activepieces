@@ -3,7 +3,7 @@ import { aiToolServices, aiUtils } from '@activepieces/server-utils'
 import { AI_TOOL_SERVICES, AIProviderModelType, AiProviderToolChoices, AiProviderToolConfig, aiProviderUtils, AIProviderWithoutSensitiveData, AiToolAuthConfig, AiToolCapability, AiToolConfigWithoutSensitiveData, AiToolProvider, AiToolProviderConfig, AiToolService, CreateAiToolConfigRequest, GetEnabledAiToolsResponse, isAiToolService, ResolvedAiTool, UpdateAiToolConfigRequest } from '@activepieces/shared'
 import { embed } from 'ai'
 import { FastifyBaseLogger } from 'fastify'
-import { EntityManager } from 'typeorm'
+import { EntityManager, Not } from 'typeorm'
 import { repoFactory } from '../core/db/repo-factory'
 import { transaction } from '../core/db/transaction'
 import { encryptUtils } from '../helper/encryption'
@@ -17,12 +17,12 @@ const aiToolConfigRepo = repoFactory<AiToolConfigSchema>(AiToolConfigEntity)
 
 export const aiToolConfigService = (log: FastifyBaseLogger) => ({
     async list(platformId: PlatformId): Promise<AiToolConfigWithoutSensitiveData[]> {
-        const configs = await aiToolConfigRepo().findBy({ platformId })
+        const configs = await aiToolConfigRepo().findBy({ platformId, isDefault: true })
         return Promise.all(configs.filter((row) => row.provider === AiToolProvider.AI_PROVIDER || isAiToolService(row.provider)).map(toWithoutSensitiveData))
     },
 
     async upsert(platformId: PlatformId, request: CreateAiToolConfigRequest): Promise<void> {
-        const existing = await aiToolConfigRepo().findOneBy({ platformId, capability: request.capability })
+        const existing = await aiToolConfigRepo().findOneBy({ platformId, capability: request.capability, provider: request.provider })
         assertProviderKindFits({ capability: request.capability, provider: request.provider })
         if (request.provider === AiToolProvider.AI_PROVIDER) {
             await assertProviderChoice({ platformId, capability: request.capability, config: request.config, log })
@@ -34,15 +34,21 @@ export const aiToolConfigService = (log: FastifyBaseLogger) => ({
             platformId,
             capability: request.capability,
             choice: request.provider === AiToolProvider.AI_PROVIDER ? request.config : null,
-            write: (manager) => aiToolConfigRepo(manager).save({
-                id: existing?.id ?? apId(),
-                platformId,
-                capability: request.capability,
-                provider: request.provider,
-                auth: encryptedAuth,
-                config: request.config ?? null,
-                enabled: request.enabled ?? true,
-            }),
+            write: async (manager) => {
+                const current = await aiToolConfigRepo(manager).findOneBy({ platformId, capability: request.capability, provider: request.provider })
+                const id = current?.id ?? apId()
+                await demoteOtherSources({ manager, platformId, capability: request.capability, keepId: id })
+                await aiToolConfigRepo(manager).save({
+                    id,
+                    platformId,
+                    capability: request.capability,
+                    provider: request.provider,
+                    auth: encryptedAuth,
+                    config: request.config ?? null,
+                    enabled: request.enabled ?? true,
+                    isDefault: true,
+                })
+            },
         })
     },
 
@@ -54,12 +60,21 @@ export const aiToolConfigService = (log: FastifyBaseLogger) => ({
                 params: { entityId: id, entityType: 'AiToolConfig' },
             })
         }
-        const provider = request.provider ?? config.provider
-        assertProviderKindFits({ capability: config.capability, provider })
-        if (provider === AiToolProvider.AI_PROVIDER && (!isNil(request.provider) || !isNil(request.config))) {
-            await assertProviderChoice({ platformId, capability: config.capability, config: request.config ?? config.config, log })
+        if (!isNil(request.provider) && request.provider !== config.provider) {
+            return this.upsert(platformId, {
+                capability: config.capability,
+                provider: request.provider,
+                ...spreadIfDefined('auth', request.auth),
+                ...spreadIfDefined('config', request.config),
+                enabled: request.enabled ?? config.enabled,
+            })
         }
-        const changesService = provider !== AiToolProvider.AI_PROVIDER && (!isNil(request.provider) || !isNil(request.config) || !isNil(request.auth))
+        const provider = config.provider
+        assertProviderKindFits({ capability: config.capability, provider })
+        if (provider === AiToolProvider.AI_PROVIDER && !isNil(request.config)) {
+            await assertProviderChoice({ platformId, capability: config.capability, config: request.config, log })
+        }
+        const changesService = provider !== AiToolProvider.AI_PROVIDER && (!isNil(request.config) || !isNil(request.auth))
         const encryptedAuth = changesService
             ? await checkedServiceAuth({ provider, auth: request.auth, config: request.config ?? config.config, saved: config })
             : undefined
@@ -67,12 +82,19 @@ export const aiToolConfigService = (log: FastifyBaseLogger) => ({
             platformId,
             capability: config.capability,
             choice: provider === AiToolProvider.AI_PROVIDER ? request.config ?? config.config : null,
-            write: (manager) => aiToolConfigRepo(manager).update(id, {
-                ...spreadIfDefined('provider', request.provider),
-                ...spreadIfDefined('auth', encryptedAuth),
-                ...spreadIfDefined('config', request.config),
-                ...spreadIfDefined('enabled', request.enabled),
-            }),
+            write: async (manager) => {
+                const current = await aiToolConfigRepo(manager).findOneBy({ platformId, id })
+                const promotes = !isNil(current) && !current.isDefault && request.enabled === true
+                if (promotes) {
+                    await demoteOtherSources({ manager, platformId, capability: config.capability, keepId: id })
+                }
+                await aiToolConfigRepo(manager).update({ platformId, id }, {
+                    ...spreadIfDefined('auth', encryptedAuth),
+                    ...spreadIfDefined('config', request.config),
+                    ...spreadIfDefined('enabled', request.enabled),
+                    ...(promotes ? { isDefault: true } : {}),
+                })
+            },
         })
     },
 
@@ -81,7 +103,7 @@ export const aiToolConfigService = (log: FastifyBaseLogger) => ({
     },
 
     async getEnabledTools({ platformId }: { platformId: PlatformId }): Promise<GetEnabledAiToolsResponse> {
-        const configs = await aiToolConfigRepo().findBy({ platformId, enabled: true })
+        const configs = await aiToolConfigRepo().findBy({ platformId, enabled: true, isDefault: true })
         const result: GetEnabledAiToolsResponse = {}
         for (const config of configs.filter((row) => isAiToolService(row.provider))) {
             const resolved = await toResolvedTool(config)
@@ -106,7 +128,7 @@ export const aiToolConfigService = (log: FastifyBaseLogger) => ({
     },
 
     async getProviderChoices({ platformId }: { platformId: PlatformId }): Promise<AiProviderToolChoices> {
-        const configs = await aiToolConfigRepo().findBy({ platformId, enabled: true, provider: AiToolProvider.AI_PROVIDER })
+        const configs = await aiToolConfigRepo().findBy({ platformId, enabled: true, isDefault: true, provider: AiToolProvider.AI_PROVIDER })
         return Object.fromEntries(configs.flatMap((config) => {
             const choice = AiProviderToolConfig.safeParse(config.config)
             const key = CHOICE_KEY_BY_CAPABILITY[config.capability]
@@ -114,6 +136,11 @@ export const aiToolConfigService = (log: FastifyBaseLogger) => ({
         }))
     },
 })
+
+async function demoteOtherSources({ manager, platformId, capability, keepId }: { manager: EntityManager, platformId: PlatformId, capability: AiToolCapability, keepId: string }): Promise<void> {
+    await aiToolConfigRepo(manager).delete({ platformId, capability, provider: AiToolProvider.AI_PROVIDER, id: Not(keepId) })
+    await aiToolConfigRepo(manager).update({ platformId, capability, id: Not(keepId) }, { isDefault: false, enabled: false })
+}
 
 async function saveUnderPlatformLock({ platformId, capability, choice, write }: { platformId: PlatformId, capability: AiToolCapability, choice: AiToolProviderConfig | null | undefined, write: (manager: EntityManager) => Promise<unknown> }): Promise<void> {
     await transaction(async (manager) => {

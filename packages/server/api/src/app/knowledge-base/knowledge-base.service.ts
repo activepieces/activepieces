@@ -1,13 +1,12 @@
 import { ActivepiecesAiBilling, ActivepiecesAiConsumerSource, ActivepiecesError, AiUsageEnvironment, AiUsageOrigin, apId, ErrorCode, isNil, spreadIfDefined, tryCatch } from '@activepieces/core-utils'
 import { aiUtils } from '@activepieces/server-utils'
-import { aiProviderUtils, FileCompression, FileType, GetProviderConfigResponse, KnowledgeBaseEmbeddingSource, KnowledgeBaseFile, KnowledgeBaseFileListItem } from '@activepieces/shared'
+import { FileCompression, FileType, KnowledgeBaseEmbeddingSource, KnowledgeBaseFile, KnowledgeBaseFileListItem } from '@activepieces/shared'
 import { SharedV3ProviderOptions } from '@ai-sdk/provider'
 import { EmbeddingModel, embedMany } from 'ai'
 import { parse as parseCsv } from 'csv-parse/sync'
 import { FastifyBaseLogger } from 'fastify'
 import { And, In, IsNull, Not } from 'typeorm'
-import { aiProviderService } from '../ai/ai-provider-service'
-import { aiToolConfigService } from '../ai/ai-tool-config-service'
+import { aiToolSources, EmbeddingSource } from '../ai/ai-tool-sources'
 import { repoFactory } from '../core/db/repo-factory'
 import { transaction } from '../core/db/transaction'
 import { databaseConnection } from '../database/database-connection'
@@ -111,10 +110,6 @@ function toVector(embedding: number[]): string {
     return `[${embedding.join(',')}]`
 }
 
-function defaultEmbeddingModel({ key }: { key: GetProviderConfigResponse }): string | undefined {
-    return aiProviderUtils.embeddingModelIds({ provider: key.provider, config: key.config })[0]
-}
-
 async function extractTextFromFile(fileBuffer: Buffer, fileName: string): Promise<string> {
     const lowerName = (fileName ?? '').toLowerCase()
     if (lowerName.endsWith('.pdf')) {
@@ -199,22 +194,8 @@ export const knowledgeBaseService = (log: FastifyBaseLogger) => ({
         return { ...built, embeddedWith: embeddedWithOf({ configId: credentials.configId, modelId }) }
     },
 
-    async embeddingSourceFor({ platformId, projectId }: { platformId: string, projectId: string }): Promise<{ credentials: GetProviderConfigResponse, modelId: string } | null> {
-        const scope = { type: 'project' as const, projectId }
-        const choice = (await aiToolConfigService(log).getProviderChoices({ platformId })).embeddings
-        const chosen = isNil(choice) ? null : await aiProviderService(log).findKeyConfig({ platformId, configId: choice.aiProviderId, scope })
-        if (!isNil(chosen)) {
-            const pickedModel = choice?.modelId ?? defaultEmbeddingModel({ key: chosen })
-            return isNil(pickedModel) ? null : { credentials: chosen, modelId: pickedModel }
-        }
-        const defaultKey = await aiProviderService(log).getChatProvider({ platformId, scope })
-        const defaultKeyModel = isNil(defaultKey) ? undefined : defaultEmbeddingModel({ key: defaultKey })
-        if (!isNil(defaultKey) && !isNil(defaultKeyModel)) {
-            return { credentials: defaultKey, modelId: defaultKeyModel }
-        }
-        const credits = await aiProviderService(log).findCreditsConfig({ platformId, scope })
-        const creditsModel = isNil(credits) ? undefined : defaultEmbeddingModel({ key: credits })
-        return isNil(credits) || isNil(creditsModel) ? null : { credentials: credits, modelId: creditsModel }
+    async embeddingSourceFor({ platformId, projectId }: { platformId: string, projectId: string }): Promise<EmbeddingSource | null> {
+        return aiToolSources(log).forEmbeddings({ platformId, scope: { type: 'project', projectId } })
     },
 
     async getEmbeddingSource({ platformId, projectId }: { platformId: string, projectId: string }): Promise<KnowledgeBaseEmbeddingSource> {

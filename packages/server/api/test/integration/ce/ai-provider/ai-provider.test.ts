@@ -1006,6 +1006,29 @@ describe('key scope hardening', () => {
         expect((await resolve()).providerConfigId).toBe(key.id)
     })
 
+    it('deleting a key clears the job defaults that use it', async () => {
+        const key = await mockAndSaveAIProvider({ platformId: ctx.platform.id, provider: AIProviderName.OPENAI })
+        const other = await mockAndSaveAIProvider({ platformId: ctx.platform.id, provider: AIProviderName.GOOGLE })
+        const toolRow = (aiProviderId: string, capability: string) => ({
+            id: apId(),
+            created: new Date().toISOString(),
+            updated: new Date().toISOString(),
+            platformId: ctx.platform.id,
+            capability,
+            provider: 'ai_provider',
+            config: { aiProviderId },
+            auth: { iv: 'unused', data: 'unused' },
+            enabled: true,
+        })
+        await db.save('ai_tool_config', [toolRow(key.id, 'WEB_SEARCH'), toolRow(other.id, 'EMBEDDINGS')])
+
+        const response = await ctx.delete(`/v1/ai-providers/${key.id}`)
+
+        expect(response.statusCode).toBe(StatusCodes.NO_CONTENT)
+        const left = await db.findBy<{ capability: string }>('ai_tool_config', { platformId: ctx.platform.id })
+        expect(left.map((row) => row.capability)).toEqual(['EMBEDDINGS'])
+    })
+
     it('refuses to limit the projects of a key a capability uses for every project', async () => {
         const key = await mockAndSaveAIProvider({ platformId: ctx.platform.id, provider: AIProviderName.OPENAI })
         await db.save('ai_tool_config', {

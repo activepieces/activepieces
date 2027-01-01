@@ -199,6 +199,71 @@ describe('AI Tools API', () => {
         })
     })
 
+    describe('keeping saved keys when the default changes', () => {
+        it('keeps a saved service key when the default moves away and back', async () => {
+            const aiProvider = await mockAndSaveAIProvider({ platformId: ctx.platform.id, provider: AIProviderName.GOOGLE, projectScope: 'all' })
+            await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.TAVILY, auth: { apiKey: 'tavily-key' } })
+            await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.AI_PROVIDER, config: { aiProviderId: aiProvider.id } })
+
+            const back = await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.TAVILY })
+
+            expect(back?.statusCode).toBe(StatusCodes.OK)
+            const tools = await aiToolConfigService(app!.log).getEnabledTools({ platformId: ctx.platform.id })
+            expect(tools.webSearch).toEqual({ provider: AiToolProvider.TAVILY, apiKey: 'tavily-key' })
+            const choices = await aiToolConfigService(app!.log).getProviderChoices({ platformId: ctx.platform.id })
+            expect(choices.webSearch).toBeUndefined()
+        })
+
+        it('lists only the default of each job', async () => {
+            const aiProvider = await mockAndSaveAIProvider({ platformId: ctx.platform.id, provider: AIProviderName.GOOGLE, projectScope: 'all' })
+            await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.TAVILY, auth: { apiKey: 'tavily-key' } })
+            await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.AI_PROVIDER, config: { aiProviderId: aiProvider.id } })
+
+            const listed = (await ctx.get('/v1/ai-tools'))?.json()
+
+            expect(listed.map((config: { provider: string, enabled: boolean }) => [config.provider, config.enabled])).toEqual([[AiToolProvider.AI_PROVIDER, true]])
+            const saved = await db.findOneByOrFail<{ isDefault: boolean, enabled: boolean }>('ai_tool_config', { platformId: ctx.platform.id, provider: AiToolProvider.TAVILY })
+            expect(saved).toMatchObject({ isDefault: false, enabled: false })
+        })
+
+        it('keeps the old service key when the service is switched through update', async () => {
+            await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.TAVILY, auth: { apiKey: 'tavily-key' } })
+            const [config] = (await ctx.get('/v1/ai-tools'))?.json()
+            await ctx.post(`/v1/ai-tools/${config.id}`, { provider: AiToolProvider.SEARXNG, config: { baseUrl: 'http://10.0.0.5:8080' } })
+
+            const back = await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.TAVILY })
+
+            expect(back?.statusCode).toBe(StatusCodes.OK)
+            const tools = await aiToolConfigService(app!.log).getEnabledTools({ platformId: ctx.platform.id })
+            expect(tools.webSearch).toEqual({ provider: AiToolProvider.TAVILY, apiKey: 'tavily-key' })
+        })
+
+        it('keeps a turned-off job off when its service is switched through update', async () => {
+            await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.TAVILY, auth: { apiKey: 'tavily-key' }, enabled: false })
+            const [config] = (await ctx.get('/v1/ai-tools'))?.json()
+
+            await ctx.post(`/v1/ai-tools/${config.id}`, { provider: AiToolProvider.SEARXNG, config: { baseUrl: 'http://10.0.0.5:8080' } })
+
+            const listed = (await ctx.get('/v1/ai-tools'))?.json()
+            expect(listed.map((row: { provider: string, enabled: boolean }) => [row.provider, row.enabled])).toEqual([[AiToolProvider.SEARXNG, false]])
+        })
+
+        it('makes a saved key the default again when it is turned on', async () => {
+            const aiProvider = await mockAndSaveAIProvider({ platformId: ctx.platform.id, provider: AIProviderName.GOOGLE, projectScope: 'all' })
+            await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.TAVILY, auth: { apiKey: 'tavily-key' } })
+            await ctx.post('/v1/ai-tools', { capability: AiToolCapability.WEB_SEARCH, provider: AiToolProvider.AI_PROVIDER, config: { aiProviderId: aiProvider.id } })
+            const saved = await db.findOneByOrFail<{ id: string }>('ai_tool_config', { platformId: ctx.platform.id, provider: AiToolProvider.TAVILY })
+
+            const response = await ctx.post(`/v1/ai-tools/${saved.id}`, { enabled: true })
+
+            expect(response?.statusCode).toBe(StatusCodes.OK)
+            const listed = (await ctx.get('/v1/ai-tools'))?.json()
+            expect(listed.map((config: { provider: string }) => config.provider)).toEqual([AiToolProvider.TAVILY])
+            const choices = await aiToolConfigService(app!.log).getProviderChoices({ platformId: ctx.platform.id })
+            expect(choices.webSearch).toBeUndefined()
+        })
+    })
+
     describe('using an AI provider as the source', () => {
         it('saves a web search choice for a provider that searches and serves every project', async () => {
             const aiProvider = await mockAndSaveAIProvider({ platformId: ctx.platform.id, provider: AIProviderName.GOOGLE, projectScope: 'all' })
