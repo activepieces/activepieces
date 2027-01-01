@@ -185,4 +185,14 @@ function FileUploadTrigger({
   );
 }
 
-export { FileUpload, FileUploadTrigger, useFileUploadDragging };
+function useFileUploadPicker(): () => void {
+  const context = useContext(FileUploadContext);
+  return () => context?.inputRef.current?.click();
+}
+
+export {
+  FileUpload,
+  FileUploadTrigger,
+  useFileUploadDragging,
+  useFileUploadPicker,
+};

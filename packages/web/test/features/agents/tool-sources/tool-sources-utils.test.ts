@@ -49,4 +49,11 @@ describe('toolSourcesUtils', () => {
     ).toBe(true);
     expect(toolSourcesUtils.isStale({ options, choice: 'model' })).toBe(false);
   });
+
+  it('reads what the platform default resolves to from its label', () => {
+    expect(
+      toolSourcesUtils.defaultDetail('Platform default (OpenAI key search)'),
+    ).toBe('OpenAI key search');
+    expect(toolSourcesUtils.defaultDetail("Model's own search")).toBeNull();
+  });
 });

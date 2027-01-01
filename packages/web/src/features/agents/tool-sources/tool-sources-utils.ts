@@ -40,10 +40,16 @@ function isStale({
   return !options.some((option) => option.value === choice);
 }
 
+function defaultDetail(label: string): string | null {
+  const match = /^Platform default \((.+)\)$/.exec(label);
+  return match ? match[1] : null;
+}
+
 export const toolSourcesUtils = {
   choiceOf,
   withChoice,
   isStale,
+  defaultDetail,
 };
 
 export const DEFAULT_TOOL_CHOICE = 'default';

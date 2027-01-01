@@ -4,8 +4,13 @@ import { t } from 'i18next';
 import { ChevronsUpDown, Wrench } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
-import { ToolSourcesMenu } from './tool-sources-menu';
+import { ToolSourcesMenuItems } from './tool-sources-menu';
 
 export function ToolSourcesButton({
   projectId,
@@ -20,12 +25,8 @@ export function ToolSourcesButton({
 }) {
   const custom = !isNil(value);
   return (
-    <ToolSourcesMenu
-      projectId={projectId}
-      value={value}
-      onChange={onChange}
-      disabled={disabled}
-      trigger={
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild disabled={disabled}>
         <Button
           type="button"
           variant="outline"
@@ -43,7 +44,18 @@ export function ToolSourcesButton({
           </span>
           <ChevronsUpDown className="size-4 text-gray-11" />
         </Button>
-      }
-    />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        className="w-(--radix-dropdown-menu-trigger-width) min-w-64"
+        data-testid="tool-sources-menu"
+      >
+        <ToolSourcesMenuItems
+          projectId={projectId}
+          value={value}
+          onChange={onChange}
+        />
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

@@ -17,8 +17,8 @@ export class AgentToolSourcesPage extends BasePage {
     return this.page.getByTestId('tool-sources-menu');
   }
 
-  source(job: 'Search with' | 'Images with' | 'Scrape with') {
-    return this.menu().getByRole('combobox', { name: job });
+  source(job: ToolJob) {
+    return this.menu().getByTestId(`tool-source-${job}`);
   }
 
   async openMenu(): Promise<void> {
@@ -26,11 +26,16 @@ export class AgentToolSourcesPage extends BasePage {
     await expect(this.menu()).toBeVisible();
   }
 
-  async pickSource({ job, option }: { job: 'Search with' | 'Images with' | 'Scrape with'; option: string }): Promise<void> {
-    await this.source(job).click();
-    await this.page.getByRole('option', { name: option, exact: true }).click();
+  async pickSource({ job, option }: { job: ToolJob; option: string }): Promise<void> {
+    await this.source(job).hover();
+    const options = this.page.getByTestId(`tool-source-${job}-options`);
+    await expect(options).toBeVisible();
+    await options.getByRole('option', { name: option, exact: true }).click();
     await expect(this.source(job)).toContainText(option);
     await this.page.keyboard.press('Escape');
+    if (await this.menu().isVisible()) {
+      await this.page.keyboard.press('Escape');
+    }
     await expect(this.menu()).toBeHidden();
   }
 
@@ -41,3 +46,5 @@ export class AgentToolSourcesPage extends BasePage {
     expect(response.ok(), await response.text()).toBe(true);
   }
 }
+
+type ToolJob = 'search' | 'images' | 'scrape';

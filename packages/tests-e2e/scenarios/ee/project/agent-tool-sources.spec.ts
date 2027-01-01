@@ -10,11 +10,11 @@ test.describe('Agent tool sources', { tag: '@feature:ai-defaults' }, () => {
       await toolSourcesPage.open({ projectId: session.projectId, agentId: agent.id });
       await expect(toolSourcesPage.trigger()).toContainText('Platform defaults');
       await toolSourcesPage.openMenu();
-      await expect(toolSourcesPage.source('Search with')).toContainText('Platform default');
+      await expect(toolSourcesPage.source('search')).toContainText('Default');
     });
 
     await test.step('Picking the model\'s own search saves it on the agent', async () => {
-      await toolSourcesPage.pickSource({ job: 'Search with', option: 'Model\'s own search' });
+      await toolSourcesPage.pickSource({ job: 'search', option: 'Model\'s own search' });
       await expect(toolSourcesPage.trigger()).toContainText('Custom sources');
       await toolSourcesPage.publish({ agentId: agent.id });
       const saved = await e2eApi.callApi<{ draft: { toolChoices?: unknown } }>({ request, session, method: 'GET', path: `/api/v1/agents/${agent.id}` });
@@ -25,7 +25,7 @@ test.describe('Agent tool sources', { tag: '@feature:ai-defaults' }, () => {
       await page.reload();
       await expect(toolSourcesPage.trigger()).toContainText('Custom sources');
       await toolSourcesPage.openMenu();
-      await expect(toolSourcesPage.source('Search with')).toContainText('Model\'s own search');
+      await expect(toolSourcesPage.source('search')).toContainText('Model\'s own search');
     });
   });
 });
