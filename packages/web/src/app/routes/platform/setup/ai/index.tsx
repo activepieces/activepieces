@@ -4,7 +4,6 @@ import { Navigate } from 'react-router-dom';
 import { AdminPage } from '@/app/components/admin';
 import { flagsHooks } from '@/hooks/flags-hooks';
 
-import { CapabilitiesTab } from './capabilities-tab';
 import { ProvidersTab } from './providers-tab';
 import { TiersTab } from './tiers-tab';
 import { UsageTab } from './usage-tab';
@@ -19,8 +18,7 @@ function AICenter({ section }: { section: AISection }) {
   const { data: edition } = flagsHooks.useFlag<ApEdition>(ApFlagId.EDITION);
 
   if (
-    (section === 'capabilities' ||
-      section === 'usage' ||
+    (section === 'usage' ||
       section === 'usage-list' ||
       section === 'usage-detail') &&
     edition === ApEdition.COMMUNITY
@@ -38,10 +36,8 @@ function AICenter({ section }: { section: AISection }) {
         <UsageTab />
       ) : section === 'usage-list' ? (
         <UsageListPage />
-      ) : section === 'usage-detail' ? (
-        <UsageDetailPage />
       ) : (
-        <CapabilitiesTab />
+        <UsageDetailPage />
       )}
     </AdminPage>
   );
@@ -49,7 +45,6 @@ function AICenter({ section }: { section: AISection }) {
 
 type AISection =
   | 'providers'
-  | 'capabilities'
   | 'tiers'
   | 'usage'
   | 'usage-list'

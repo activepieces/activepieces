@@ -124,6 +124,7 @@ vi.mock('@/app/routes/platform/setup/ai/providers-tab/provider-logo', () => ({
 vi.mock('@/features/platform-admin', () => ({
   aiProviderApi: { listModelsForConfig: vi.fn() },
   aiProviderKeys: { configModels: () => ['ai-provider', 'models'] },
+  aiToolConfigQueries: { useAiToolConfigs: () => ({ data: [] }) },
 }));
 
 vi.mock('@/features/platform-admin/hooks/platform-model-tier-hooks', () => ({

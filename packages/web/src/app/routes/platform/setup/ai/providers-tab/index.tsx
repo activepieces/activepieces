@@ -48,6 +48,7 @@ import {
   aiProviderKeys,
   aiProviderMutations,
   aiProviderQueries,
+  aiToolConfigQueries,
 } from '@/features/platform-admin';
 import { platformModelTierQueries } from '@/features/platform-admin/hooks/platform-model-tier-hooks';
 import { projectCollectionUtils } from '@/features/projects';
@@ -57,7 +58,7 @@ import { cn } from '@/lib/utils';
 
 import { ConfigDetail } from './config-detail';
 import { ConnectProviderDialog } from './connect-provider-dialog';
-import { DefaultChatModelCard } from './default-chat-model-card';
+import { DefaultsSection } from './defaults-section';
 import { KeyAbilityChips, keyAbilities } from './key-ability-chips';
 import { KeyStatusBadge, keyStatusText } from './key-status';
 import { ProjectSwatch } from './project-selection-panel';
@@ -258,7 +259,8 @@ export function ProvidersTab() {
       </AdminPageHeader>
 
       {!locked && !isProvidersError && (configs.length > 0 || hasCredits) && (
-        <DefaultChatModelCard
+        <DefaultsSection
+          showChat={configs.length > 0 || hasCredits}
           configs={configs}
           tiers={tiers ?? []}
           projectIds={(projects ?? []).map((project) => project.id)}
@@ -403,6 +405,7 @@ function ConfigRow({
   onDelete: () => Promise<unknown>;
 }) {
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const { data: toolConfigs } = aiToolConfigQueries.useAiToolConfigs();
   const namedProjects = projects.filter((project) =>
     config.projectIds.includes(project.id),
   );
@@ -471,7 +474,12 @@ function ConfigRow({
             </span>
           )}
         </div>
-        <KeyAbilityChips abilities={keyAbilities.of(config)} />
+        <KeyAbilityChips
+          abilities={keyAbilities.of(config)}
+          defaults={keyAbilities
+            .defaultsOf({ keyId: config.id, toolConfigs: toolConfigs ?? [] })
+            .map((keyDefault) => keyDefault.ability)}
+        />
       </div>
 
       {config.projectScope !== 'all' && (

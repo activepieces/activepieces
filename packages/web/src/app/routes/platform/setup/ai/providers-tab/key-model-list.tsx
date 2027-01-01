@@ -4,7 +4,7 @@ import {
   AIProviderWithoutSensitiveData,
 } from '@activepieces/shared';
 import { t } from 'i18next';
-import { Search } from 'lucide-react';
+import { Search, Star } from 'lucide-react';
 import { MouseEvent, ReactNode, useId, useState } from 'react';
 
 import { adminSurface } from '@/app/components/admin';
@@ -35,6 +35,7 @@ import { cn } from '@/lib/utils';
 
 import { SelectedOnlyButton } from '../components/selected-only-button';
 
+import { KeyAbility, KeyDefault } from './key-ability-chips';
 import { keyModelFilters, ModelSort, ModelTypeTab } from './key-model-filters';
 import { KeyModelSelection, keyModelSelection } from './key-model-selection';
 
@@ -43,6 +44,7 @@ export function KeyModelList({
   models,
   staleIds,
   tiersByModel,
+  defaultJobs,
   selection,
   isLoading,
   isError,
@@ -313,6 +315,9 @@ export function KeyModelList({
                     stale={staleIds.includes(model.id)}
                     tierNames={tierNames}
                     alwaysOn={alwaysOnIds.includes(model.id)}
+                    defaultFor={defaultJobs
+                      .filter((job) => job.modelId === model.id)
+                      .map((job) => job.ability)}
                   />
                 </span>
               </label>
@@ -366,17 +371,32 @@ function UsedAs({
   stale,
   tierNames,
   alwaysOn,
+  defaultFor,
 }: {
   stale: boolean;
   tierNames: string[] | undefined;
   alwaysOn: boolean;
+  defaultFor: KeyAbility[];
 }) {
-  if (!stale && tierNames === undefined && !alwaysOn) {
+  if (
+    !stale &&
+    tierNames === undefined &&
+    !alwaysOn &&
+    defaultFor.length === 0
+  ) {
     return <span className="text-sm text-gray-11">{EMPTY}</span>;
   }
   return (
     <>
       {stale && <Badge variant="warning">{t('Not offered anymore')}</Badge>}
+      {defaultFor.map((ability) => (
+        <Badge key={ability} variant="outline" className="gap-1">
+          <Star className="size-3 fill-current text-warning-11" />
+          {ability === 'embeddings'
+            ? t('Embeddings default')
+            : t('Images default')}
+        </Badge>
+      ))}
       {tierNames?.map((tier) => (
         <Badge key={tier} variant="info">
           {tier}
@@ -464,6 +484,7 @@ type KeyModelListProps = {
   models: AIProviderModel[];
   staleIds: string[];
   tiersByModel: Map<string, string[]>;
+  defaultJobs: KeyDefault[];
   selection: KeyModelSelection;
   isLoading: boolean;
   isError: boolean;

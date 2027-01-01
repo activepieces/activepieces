@@ -40,11 +40,6 @@ const PAGES: AdminPageEntry[] = [
     unreadable: true,
   },
   {
-    pattern: '/platform/ai/capabilities',
-    name: () => t('AI Center'),
-    doc: 'guides/ai-capabilities',
-  },
-  {
     pattern: '/platform/ai/tiers',
     name: () => t('AI Center'),
     doc: 'guides/ai-tiers',

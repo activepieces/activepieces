@@ -37,7 +37,6 @@ const PAGE_KEYS: Record<string, string[]> = {
   '/platform/sso': ['sso-providers', 'email-domains'],
   '/platform/ai': AI_KEYS,
   '/platform/ai/tiers': AI_KEYS,
-  '/platform/ai/capabilities': AI_KEYS,
   '/platform/pieces': [
     'pieces-registry',
     'piece-sets',

@@ -11,7 +11,7 @@ import { t } from 'i18next';
 import { MessageSquare, TriangleAlert } from 'lucide-react';
 import { useMemo } from 'react';
 
-import { SettingsPanel, SettingsRow } from '@/app/components/admin';
+import { SettingsRow } from '@/app/components/admin';
 import { DataFetchErrorState } from '@/components/custom/data-fetch-error-state';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -28,7 +28,7 @@ import { platformModelTierMutations } from '@/features/platform-admin/hooks/plat
 import { platformConfigurationHooks } from '@/hooks/platform-configuration-hooks';
 import { AdminControl, adminControl } from '@/lib/admin-control';
 
-export function DefaultChatModelCard({
+export function DefaultChatModelRow({
   configs,
   tiers,
   projectIds,
@@ -54,6 +54,7 @@ export function DefaultChatModelCard({
   const hasEmbeddingsKey = (toolConfigs ?? []).some(
     (toolConfig) =>
       toolConfig.capability === AiToolCapability.EMBEDDINGS &&
+      toolConfig.isDefault &&
       toolConfig.enabled,
   );
   const status = isNil(options)
@@ -69,82 +70,79 @@ export function DefaultChatModelCard({
 
   if (isLoadingError) {
     return (
-      <SettingsPanel flush>
-        <SettingsRow
-          icon={<MessageSquare />}
-          title={t('Default chat model')}
-          description={t('New chats start on this model.')}
-        >
-          <DataFetchErrorState
-            variant="inline"
-            entity={t('default chat model')}
-            onRetry={refetch}
-          />
-        </SettingsRow>
-      </SettingsPanel>
+      <SettingsRow
+        icon={<MessageSquare />}
+        title={t('Chat')}
+        description={t('New chats start on this model.')}
+      >
+        <DataFetchErrorState
+          variant="inline"
+          entity={t('default chat model')}
+          onRetry={refetch}
+        />
+      </SettingsRow>
     );
   }
 
   return (
-    <SettingsPanel flush>
-      <SettingsRow
-        icon={<MessageSquare />}
-        title={t('Default chat model')}
-        description={t('New chats start on this model.')}
-      >
-        <div className="flex min-w-0 items-center gap-2">
-          <div className="flex min-w-7 shrink-0 items-center justify-end max-sm:empty:hidden">
-            {!isNil(status) && status.unavailable && (
+    <SettingsRow
+      icon={<MessageSquare />}
+      title={t('Chat')}
+      description={t('New chats start on this model.')}
+      data-testid="ai-default-row-chat"
+    >
+      <div className="flex min-w-0 items-center gap-2">
+        <div className="flex min-w-7 shrink-0 items-center justify-end max-sm:empty:hidden">
+          {!isNil(status) && status.unavailable && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  className="text-warning-11"
+                  disabled={isPending}
+                  onClick={() => save(null)}
+                >
+                  {t('Use default')}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>{status.warnings.join(' ')}</TooltipContent>
+            </Tooltip>
+          )}
+          {!isNil(status) &&
+            !status.unavailable &&
+            status.warnings.length > 0 && (
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    className="text-warning-11"
-                    disabled={isPending}
-                    onClick={() => save(null)}
-                  >
-                    {t('Use default')}
-                  </Button>
+                  <TriangleAlert
+                    className="size-4 text-warning-11"
+                    aria-label={status.warnings.join(' ')}
+                  />
                 </TooltipTrigger>
                 <TooltipContent>{status.warnings.join(' ')}</TooltipContent>
               </Tooltip>
             )}
-            {!isNil(status) &&
-              !status.unavailable &&
-              status.warnings.length > 0 && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <TriangleAlert
-                      className="size-4 text-warning-11"
-                      aria-label={status.warnings.join(' ')}
-                    />
-                  </TooltipTrigger>
-                  <TooltipContent>{status.warnings.join(' ')}</TooltipContent>
-                </Tooltip>
-              )}
-          </div>
-          <div
-            className="w-64 min-w-0"
-            {...adminControl(AdminControl.AI_DEFAULT_CHAT_MODEL_SELECT)}
-          >
-            {isNil(configuration) ? (
-              <Skeleton className="h-9 w-full" />
-            ) : (
-              <ModelPicker
-                surface="chat"
-                value={value}
-                disabled={isPending}
-                placeholder={status?.placeholder}
-                onChange={(choice) =>
-                  save(sameChoice({ a: choice, b: value }) ? null : choice)
-                }
-              />
-            )}
-          </div>
         </div>
-      </SettingsRow>
-    </SettingsPanel>
+        <div
+          className="w-64 min-w-0"
+          {...adminControl(AdminControl.AI_DEFAULT_CHAT_MODEL_SELECT)}
+        >
+          {isNil(configuration) ? (
+            <Skeleton className="h-9 w-full" />
+          ) : (
+            <ModelPicker
+              surface="chat"
+              value={value}
+              disabled={isPending}
+              placeholder={status?.placeholder}
+              onChange={(choice) =>
+                save(sameChoice({ a: choice, b: value }) ? null : choice)
+              }
+            />
+          )}
+        </div>
+      </div>
+    </SettingsRow>
   );
 }
 

@@ -48,9 +48,15 @@ export const AiToolConfigWithoutSensitiveData = z.object({
     provider: z.enum(AiToolProvider),
     config: AiToolProviderConfig.nullable(),
     enabled: z.boolean(),
+    isDefault: z.boolean(),
     hasApiKey: z.boolean(),
 })
 export type AiToolConfigWithoutSensitiveData = z.infer<typeof AiToolConfigWithoutSensitiveData>
+
+export const ListAiToolConfigsRequest = z.object({
+    include: z.enum(['saved']).optional(),
+})
+export type ListAiToolConfigsRequest = z.infer<typeof ListAiToolConfigsRequest>
 
 export const CreateAiToolConfigRequest = z.object({
     capability: z.enum(AiToolCapability),
