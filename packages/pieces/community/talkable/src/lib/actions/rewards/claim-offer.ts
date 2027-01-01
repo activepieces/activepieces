@@ -1,10 +1,10 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { httpClient, HttpMethod } from '@activepieces/pieces-common';
-import { talkableAuth } from '../../..';
-import { TALKABLE_API_URL } from '../../common/constants';
+import { HttpMethod } from '@activepieces/pieces-common';
+import { talkableAuth } from '../../common/auth';
+import { talkableClient } from '../../common/client';
 
 export const claimOffer = createAction({
-  name: 'claim-offer', // Must be a unique across the piece, this shouldn't be changed.
+  name: 'claim-offer',
   classification: 'WRITE',
   auth: talkableAuth,
   displayName: 'Share and claim offer',
@@ -30,21 +30,12 @@ export const claimOffer = createAction({
   },
   async run(context) {
     const { site, api_key } = context.auth.props;
-    const claimOffer = await httpClient
-      .sendRequest<string[]>({
-        method: HttpMethod.POST,
-        url: `${TALKABLE_API_URL}/offer_claims`,
-        headers: {
-          Authorization: `Bearer ${api_key}`,
-          'Content-Type': 'application/json',
-        },
-        body: {
-          site_slug: site,
-          advocate_email: context.propsValue['advocate_email'],
-          friend_email: context.propsValue['friend_email'],
-          campaign_tag: context.propsValue['campaign_tag'],
-        },
-      });
-    return claimOffer.body;
+    const { advocate_email, friend_email, campaign_tag } = context.propsValue;
+    return talkableClient.request({
+      auth: { api_key },
+      method: HttpMethod.POST,
+      path: ['offer_claims'],
+      body: { site_slug: site, advocate_email, friend_email, campaign_tag },
+    });
   },
 });
