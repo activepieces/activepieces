@@ -38,7 +38,10 @@ export const CreditsCard = ({
         </span>
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-baseline gap-2">
-            <span className="text-3xl font-semibold text-gray-12">
+            <span
+              data-testid="billing-credits-amount"
+              className="text-3xl font-semibold text-gray-12"
+            >
               {Math.floor(isUnlimited ? used : total).toLocaleString()}
             </span>
             <span className="text-sm text-gray-11">{t('credits')}</span>
@@ -47,7 +50,10 @@ export const CreditsCard = ({
         {!isUnlimited && (
           <>
             <Progress value={percentUsed} usage />
-            <span className="text-sm text-gray-11">
+            <span
+              data-testid="billing-credits-remaining"
+              className="text-sm text-gray-11"
+            >
               {t('{amount} remaining', {
                 amount: Math.floor(remaining).toLocaleString(),
               })}
