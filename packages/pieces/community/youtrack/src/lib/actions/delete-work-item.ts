@@ -18,6 +18,9 @@ export const deleteWorkItemAction = createAction({
       'Permanently delete one work item (logged time) from an issue, given the issue ID and the work item ID from Find Work Items. Not idempotent: a second call fails because the work item no longer exists.',
     idempotent: false,
   },
+  propertyGroups: [
+    { key: 'workItem', display: 'section', label: 'Work item to delete', icon: 'trash', props: ['issue', 'workItem'] },
+  ],
   props: {
     issue: issueDropdown,
     workItem: workItemDropdown,

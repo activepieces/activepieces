@@ -1,4 +1,4 @@
-import { AppConnectionValueForAuthProperty, createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
+import { AppConnectionValueForAuthProperty, createTrigger, MarkdownVariant, Property, TriggerStrategy } from '@activepieces/pieces-framework';
 import { DedupeStrategy, Polling, pollingHelper } from '@activepieces/pieces-common';
 import { youtrackAuth } from '../auth';
 import { flattenIssue, getYoutrackUserTimeZoneId, formatYoutrackDateTimeLiteral } from '../common';
@@ -7,7 +7,7 @@ import { issuePolling } from '../common/issue-polling';
 import { newIssueTriggerOutputSchema } from '../output-schemas';
 
 
-const polling: Polling<AppConnectionValueForAuthProperty<typeof youtrackAuth>, Record<string, never>> = {
+const polling: Polling<AppConnectionValueForAuthProperty<typeof youtrackAuth>, Record<string, unknown>> = {
   strategy: DedupeStrategy.TIMEBASED,
   items: async ({ auth, lastFetchEpochMS }) => {
     youtrackClient.connectionOf(auth);
@@ -34,7 +34,12 @@ export const newIssueTrigger = createTrigger({
   aiMetadata: {
     description: 'Fires when a new issue is created in any YouTrack project the connected account can access. Each event represents one newly created issue with its summary, project, reporter, tags and field values.',
   },
-  props: {},
+  props: {
+    info: Property.MarkDown({
+      variant: MarkdownVariant.INFO,
+      value: 'Runs for new issues in every project the connected account can see.',
+    }),
+  },
   sampleData: {
     idReadable: 'SP-42',
     summary: 'Fix login page crash',

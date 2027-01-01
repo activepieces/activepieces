@@ -18,11 +18,15 @@ export const createArticleAction = createAction({
       'Create a Knowledge Base article in a project (ID like "0-5" or short name) with a summary, optional Markdown content and optional parent article (ID from Search Articles). Not idempotent: each call creates another article, so check Search Articles first.',
     idempotent: false,
   },
+  propertyGroups: [
+    { key: 'target', display: 'section', label: 'Create in', icon: 'inbox', props: ['project', 'parentArticle'] },
+    { key: 'article', display: 'section', label: 'Article', icon: 'text', props: ['summary', 'content'] },
+  ],
   props: {
     project: projectDropdown,
-    summary: Property.ShortText({ displayName: 'Title', description: 'The article title.', required: true }),
-    content: Property.LongText({ displayName: 'Content', description: 'Optional article body. Supports Markdown.', required: false }),
-    parentArticle: Property.ShortText({ displayName: 'Parent Article ID', description: 'Optional ID of the parent article (like "167-3" or "APT-A-1"), from Search Articles.', required: false }),
+    summary: Property.ShortText({ displayName: 'Title', required: true }),
+    content: Property.LongText({ displayName: 'Content', description: 'Markdown is rendered.', required: false }),
+    parentArticle: Property.ShortText({ displayName: 'Parent Article ID', description: 'Files the new article under this one. See Search Articles.', placeholder: 'APT-A-1', required: false }),
   },
   async run(context) {
     const summary = youtrackClient.optionalText(context.propsValue.summary);

@@ -17,15 +17,19 @@ export const searchIssuesAction = createAction({
       'Search issues using YouTrack query syntax (e.g. "#unresolved", "assignee: me", "Priority: Critical"), optionally scoped to one project given by short name (like "APT") or project ID (like "0-5"). Leave both the project and query empty to list all accessible issues. Limit (default 100) caps the rows; use Skip to read further. Use to find issues before acting on them. Read-only and idempotent.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Issues to find', icon: 'filter', props: ['project', 'query'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit', 'skip'] },
+  ],
   props: {
     project: Property.Dropdown({
       auth: youtrackAuth,
       displayName: 'Project',
-      description: 'Optional: filter by project. Leave empty to search across all projects. You can also map a project short name or ID from List Projects.',
+      description: 'Empty searches all projects. Or use a short name like APT.',
       required: false,
       refreshers: [],
       options: async ({ auth }) => {
-        if (!auth) return { disabled: true, options: [], placeholder: 'Please connect your account first' };
+        if (!auth) return { disabled: true, options: [], placeholder: 'Connect YouTrack first' };
         try {
           const projects = await youtrackClient.listAll({
             auth,
@@ -46,7 +50,7 @@ export const searchIssuesAction = createAction({
           };
         } catch (error) {
           if (error instanceof YoutrackCapError) {
-            return { disabled: false, options: [{ label: '[All projects]', value: '' }], placeholder: 'Too many projects to list: map the project short name instead.' };
+            return { disabled: false, options: [{ label: '[All projects]', value: '' }], placeholder: 'Too many. Use a short name.' };
           }
           return dropdownError({ prefix: 'Failed to load projects', error });
         }
@@ -54,23 +58,21 @@ export const searchIssuesAction = createAction({
     }),
     query: Property.LongText({
       displayName: 'Search Query',
-      description: 'YouTrack search query. Examples:\n' +
-        '- #unresolved — all unresolved issues\n' +
-        '- assignee: me — assigned to you\n' +
-        '- Priority: Critical — critical priority\n' +
-        '- created: this week — created this week\n' +
-        '- summary: login — issues mentioning "login"',
+      description: 'The same search syntax you use in YouTrack. Empty skips this filter.',
+      placeholder: '#unresolved assignee: me',
       required: false,
     }),
     limit: Property.Number({
       displayName: 'Limit',
-      description: 'Maximum issues to return. Default is 100.',
+      description: 'Empty returns 100.',
+      width: 'half',
       required: false,
       defaultValue: 100,
     }),
     skip: Property.Number({
       displayName: 'Skip',
-      description: 'Number of matching issues to skip, for reading the next page. Default 0.',
+      description: 'Skip this many to read the next page.',
+      width: 'half',
       required: false,
     }),
   },

@@ -17,9 +17,12 @@ export const listAttachmentsAction = createAction({
       'List the attachments on an issue, given its ID, with metadata (name, size, content type, author), up to Limit (default 50). Use to find attachment IDs for Download Attachment or Delete Attachment. Read-only and idempotent.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'attachments', display: 'section', label: 'Attachments to list', icon: 'paperclip', props: ['issue', 'limit'] },
+  ],
   props: {
     issue: issueDropdown,
-    limit: Property.Number({ displayName: 'Limit', description: 'Max attachments. Default 50.', required: false, defaultValue: 50 }),
+    limit: Property.Number({ displayName: 'Limit', description: 'Empty returns 50.', required: false, defaultValue: 50 }),
   },
   async run(context) {
     const items = await youtrackClient.listUpTo({

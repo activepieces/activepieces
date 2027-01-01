@@ -17,9 +17,12 @@ export const listCommentsAction = createAction({
       'List the comments on an issue, given its ID, with author and timestamp details (up to Limit, default 100). Use to read the discussion on an issue or to find a comment ID for Update Comment or Delete Comment. Read-only and idempotent.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'comments', display: 'section', label: 'Comments to list', icon: 'text', props: ['issue', 'limit'] },
+  ],
   props: {
     issue: issueDropdown,
-    limit: Property.Number({ displayName: 'Limit', description: 'Max comments. Default 100.', required: false, defaultValue: 100 }),
+    limit: Property.Number({ displayName: 'Limit', description: 'Empty returns 100.', required: false, defaultValue: 100 }),
   },
   async run(context) {
     const items = await youtrackClient.listUpTo({

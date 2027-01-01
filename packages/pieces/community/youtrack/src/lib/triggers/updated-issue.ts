@@ -1,4 +1,4 @@
-import { AppConnectionValueForAuthProperty, createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
+import { AppConnectionValueForAuthProperty, createTrigger, MarkdownVariant, Property, TriggerStrategy } from '@activepieces/pieces-framework';
 import { DedupeStrategy, Polling, pollingHelper } from '@activepieces/pieces-common';
 import { youtrackAuth } from '../auth';
 import { flattenIssue, getYoutrackUserTimeZoneId, formatYoutrackDateTimeLiteral } from '../common';
@@ -14,7 +14,7 @@ function isRealUpdate(issue: Record<string, unknown>): boolean {
   return typeof created === 'number' && typeof updated === 'number' && updated - created > CREATED_VS_UPDATED_EPSILON_MS;
 }
 
-const polling: Polling<AppConnectionValueForAuthProperty<typeof youtrackAuth>, Record<string, never>> = {
+const polling: Polling<AppConnectionValueForAuthProperty<typeof youtrackAuth>, Record<string, unknown>> = {
   strategy: DedupeStrategy.TIMEBASED,
   items: async ({ auth, lastFetchEpochMS }) => {
     youtrackClient.connectionOf(auth);
@@ -43,7 +43,12 @@ export const updatedIssueTrigger = createTrigger({
   aiMetadata: {
     description: 'Fires when an existing issue is modified — its summary, description, custom fields, or other attributes change. Each event represents one updated issue (issues created within the same polling window are excluded). Use to react to changes on already-existing issues rather than brand-new ones.',
   },
-  props: {},
+  props: {
+    info: Property.MarkDown({
+      variant: MarkdownVariant.INFO,
+      value: 'Runs for changed issues in every project the connected account can see. A new issue counts once it changes.',
+    }),
+  },
   sampleData: {
     idReadable: 'SP-42',
     summary: 'Fixed login page crash',

@@ -17,10 +17,14 @@ export const listSprintsAction = createAction({
       'List the sprints of one agile board (board ID from List Agile Boards) with ID, name, goal, start and finish (epoch ms), archived flag and unresolved issue count. Use the sprint ID for Add Issue to Sprint. Returns items plus hasMore. Read-only and idempotent.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'board', display: 'section', label: 'Sprints to list', icon: 'calendar', props: ['board'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit', 'skip'] },
+  ],
   props: {
     board: boardDropdown,
-    limit: Property.Number({ displayName: 'Limit', description: `Max sprints to return (1-${LIST_LIMIT_MAX}). Default ${LIST_LIMIT_DEFAULT}.`, required: false }),
-    skip: Property.Number({ displayName: 'Skip', description: 'Number of sprints to skip. Default 0.', required: false }),
+    limit: Property.Number({ displayName: 'Limit', description: `Up to ${LIST_LIMIT_MAX}. Empty returns ${LIST_LIMIT_DEFAULT}.`, required: false, width: 'half' }),
+    skip: Property.Number({ displayName: 'Skip', description: 'Skip this many to read the next page.', required: false, width: 'half' }),
   },
   async run(context) {
     const { items, hasMore } = await youtrackClient.listPage({

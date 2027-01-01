@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, Property, MarkdownVariant } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { youtrackAuth } from '../auth';
 import { boardDropdown, SPRINT_FIELDS, sprintRow, yesNoDropdown, yesNoFlag } from '../common';
@@ -18,13 +18,19 @@ export const createSprintAction = createAction({
       'Create a sprint on an agile board (board ID from List Agile Boards) with a name and optional goal, start and finish dates (YYYY-MM-DD or ISO-8601 with a time zone). Sprint names must be unique on a board: a repeat with the same name fails (HTTP 400 "Sprint is not unique"), so check List Sprints first. Not idempotent.',
     idempotent: false,
   },
+  propertyGroups: [
+    { key: 'target', display: 'section', label: 'Create on', icon: 'inbox', props: ['board'] },
+    { key: 'sprint', display: 'section', label: 'Sprint', icon: 'text', props: ['name', 'goal', 'isDefault'] },
+    { key: 'dates', display: 'section', label: 'Dates', icon: 'calendar', props: ['datesInfo', 'start', 'finish'] },
+  ],
   props: {
     board: boardDropdown,
-    name: Property.ShortText({ displayName: 'Name', description: 'Sprint name, like "Sprint 12".', required: true }),
-    goal: Property.LongText({ displayName: 'Goal', description: 'Optional sprint goal.', required: false }),
-    start: Property.ShortText({ displayName: 'Start Date', description: 'Optional start: YYYY-MM-DD (midnight UTC) or an ISO-8601 date-time with a time zone, like 2026-12-01T09:00:00Z.', required: false }),
-    finish: Property.ShortText({ displayName: 'Finish Date', description: 'Optional finish: YYYY-MM-DD (midnight UTC) or an ISO-8601 date-time with a time zone.', required: false }),
-    isDefault: yesNoDropdown({ displayName: 'Default Sprint', description: 'Yes makes this the default sprint for new issues on the board. Leave empty for the YouTrack default.' }),
+    name: Property.ShortText({ displayName: 'Name', placeholder: 'Sprint 12', required: true }),
+    goal: Property.LongText({ displayName: 'Goal', required: false }),
+    datesInfo: Property.MarkDown({ variant: MarkdownVariant.INFO, value: 'Enter a day like `2026-12-01`, or a time with its time zone like `2026-12-01T09:00:00Z`. A day starts at midnight UTC.' }),
+    start: Property.ShortText({ displayName: 'Start Date', placeholder: '2026-12-01', required: false, width: 'half' }),
+    finish: Property.ShortText({ displayName: 'Finish Date', placeholder: '2026-12-01', required: false, width: 'half' }),
+    isDefault: yesNoDropdown({ displayName: 'Default Sprint', description: 'Yes adds new issues on this board to this sprint.' }),
   },
   async run(context) {
     const name = youtrackClient.optionalText(context.propsValue.name);

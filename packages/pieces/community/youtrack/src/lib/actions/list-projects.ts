@@ -45,14 +45,18 @@ export const listProjectsAction = createAction({
       'List YouTrack projects visible to the connected account, with each project\'s ID (like "0-5"), short name (like "APT") and name; optionally filter by a text contained in the name or short name. Use to find the project ID for Create Issue, Get Project, List Project Custom Fields or Create Article, or the short name for Search Issues. Returns items plus hasMore; use Skip for the next page. Read-only and idempotent.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Projects to list', icon: 'filter', props: ['query'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit', 'skip'] },
+  ],
   props: {
     query: Property.ShortText({
-      displayName: 'Filter',
-      description: 'Only projects whose name or short name contains this text (case-insensitive). Leave empty for all.',
+      displayName: 'Filter by Name',
+      description: 'Matches the name or short name. Empty lists all projects.',
       required: false,
     }),
-    limit: Property.Number({ displayName: 'Limit', description: `Max projects to return (1-${LIST_LIMIT_MAX}). Default ${LIST_LIMIT_DEFAULT}.`, required: false }),
-    skip: Property.Number({ displayName: 'Skip', description: 'Number of matching projects to skip. Default 0.', required: false }),
+    limit: Property.Number({ displayName: 'Limit', description: `Up to ${LIST_LIMIT_MAX}. Empty returns ${LIST_LIMIT_DEFAULT}.`, required: false, width: 'half' }),
+    skip: Property.Number({ displayName: 'Skip', description: 'Skip this many to read the next page.', required: false, width: 'half' }),
   },
   async run(context) {
     const limit = youtrackClient.boundedLimit({ value: context.propsValue.limit, fallback: LIST_LIMIT_DEFAULT, max: LIST_LIMIT_MAX });

@@ -42,14 +42,14 @@ function parseInput(value: unknown): CustomFieldsInput {
     try {
       return parseInput(JSON.parse(text));
     } catch {
-      throw new Error(`Custom Fields (JSON) is not valid JSON. ${EXAMPLE_TEXT}`);
+      throw new Error(`Custom Fields is not valid JSON. ${EXAMPLE_TEXT}`);
     }
   }
   if (Array.isArray(value)) {
     if (value.length === 0) return { kind: 'none' };
     const entries = value.map((entry, index) => {
       if (!youtrackClient.isRecord(entry)) {
-        throw new Error(`Custom Fields (JSON) entry ${index + 1} must be an object with "name" and "value". ${EXAMPLE_TEXT}`);
+        throw new Error(`Custom Fields entry ${index + 1} must be an object with "name" and "value". ${EXAMPLE_TEXT}`);
       }
       return entry;
     });
@@ -59,7 +59,7 @@ function parseInput(value: unknown): CustomFieldsInput {
     if (Object.keys(value).length === 0) return { kind: 'none' };
     return { kind: 'map', map: value };
   }
-  throw new Error(`Custom Fields (JSON) must be an object of field names to values, or an array of field objects. ${EXAMPLE_TEXT}`);
+  throw new Error(`Custom Fields must be an object of field names to values, or an array of field objects. ${EXAMPLE_TEXT}`);
 }
 
 function needsSchema(input: CustomFieldsInput): boolean {
@@ -93,7 +93,7 @@ async function fieldsForProject({ auth, projectId, withValues }: { auth: unknown
   const sample = youtrackClient.records(body)[0];
   if (sample === undefined) {
     throw new Error(
-      `The token user cannot read the custom field settings of project ${project.shortName} (that needs project admin rights), and the project has no issue to read them from. Pass Custom Fields (JSON) as entries with "$type", for example [{ "name": "Priority", "$type": "SingleEnumIssueCustomField", "value": { "name": "Critical" } }].`
+      `The token user cannot read the custom field settings of project ${project.shortName} (that needs project admin rights), and the project has no issue to read them from. Pass Custom Fields as entries with "$type", for example [{ "name": "Priority", "$type": "SingleEnumIssueCustomField", "value": { "name": "Critical" } }].`
     );
   }
   return { fields: issueFieldsOf(sample), source: 'sample issue' };
@@ -307,10 +307,10 @@ async function resolveCustomFields({ value, loadFields }: { value: unknown; load
     if (typeof entry['$type'] === 'string') return entry;
     const name = youtrackClient.optionalText(entry['name']);
     if (name === undefined) {
-      throw new Error(`Custom Fields (JSON) entry ${index + 1} has no "name". ${EXAMPLE_TEXT}`);
+      throw new Error(`Custom Fields entry ${index + 1} has no "name". ${EXAMPLE_TEXT}`);
     }
     if (!('value' in entry)) {
-      throw new Error(`Custom Fields (JSON) entry ${index + 1} ("${name}") has no "value". Use null to clear the field.`);
+      throw new Error(`Custom Fields entry ${index + 1} ("${name}") has no "value". Use null to clear the field.`);
     }
     return buildEntry({ field: findField({ fields, name }), value: entry['value'] });
   });

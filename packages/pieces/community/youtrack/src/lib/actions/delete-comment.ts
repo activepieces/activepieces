@@ -1,4 +1,4 @@
-import { createAction } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { youtrackAuth } from '../auth';
 import { commentDropdown, issueDropdown } from '../common';
@@ -18,7 +18,14 @@ export const deleteCommentAction = createAction({
       'Delete one comment from an issue, given the issue ID and the comment ID from List Comments. Not idempotent: a second call may fail because the comment no longer exists.',
     idempotent: false,
   },
+  propertyGroups: [
+    { key: 'comment', display: 'section', label: 'Comment to delete', icon: 'trash', props: ['warning', 'issue', 'comment'] },
+  ],
   props: {
+    warning: Property.MarkDown({
+      variant: MarkdownVariant.WARNING,
+      value: 'This deletes the comment for good. It cannot be restored in YouTrack.',
+    }),
     issue: issueDropdown,
     comment: commentDropdown,
   },

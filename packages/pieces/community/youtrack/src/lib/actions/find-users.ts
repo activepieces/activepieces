@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, Property, MarkdownVariant } from '@activepieces/pieces-framework';
 import { youtrackAuth } from '../auth';
 import { LIST_LIMIT_DEFAULT, LIST_LIMIT_MAX } from '../common';
 import { youtrackClient } from '../common/client';
@@ -17,10 +17,15 @@ export const findUsersAction = createAction({
       `Find YouTrack users whose name, login or email matches the search text (leave empty to list users), returning ID, login, full name and email. Use the login for an Assignee in Create Issue or Update Issue custom fields or the Author of Log Work on Issue, and the ID for Add User to Project Team. Returns items plus hasMore; Skip and Limit count matching users. With search text, at most the first ${youtrackClient.SEARCH_MAX_ROWS} users are checked, and scanLimitReached is true when more were not checked (use a more specific name, login or email). Read-only and idempotent.`,
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Who to find', icon: 'user', props: ['info', 'query'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit', 'skip'] },
+  ],
   props: {
-    query: Property.ShortText({ displayName: 'Search', description: `Name, login or email to search for. Leave empty to list users. Only the first ${youtrackClient.SEARCH_MAX_ROWS} users are searched; Scan Limit Reached is true when there were more.`, required: false }),
-    limit: Property.Number({ displayName: 'Limit', description: `Max users to return (1-${LIST_LIMIT_MAX}). Default ${LIST_LIMIT_DEFAULT}.`, required: false }),
-    skip: Property.Number({ displayName: 'Skip', description: 'Number of users to skip. Default 0.', required: false }),
+    info: Property.MarkDown({ variant: MarkdownVariant.INFO, value: `A search checks the first ${youtrackClient.SEARCH_MAX_ROWS} users. **Scan Limit Reached** in the output is true when there were more.` }),
+    query: Property.ShortText({ displayName: 'Search', description: 'Name, login or email. Empty lists all users.', placeholder: 'jane.doe', required: false }),
+    limit: Property.Number({ displayName: 'Limit', description: `Up to ${LIST_LIMIT_MAX}. Empty returns ${LIST_LIMIT_DEFAULT}.`, required: false, width: 'half' }),
+    skip: Property.Number({ displayName: 'Skip', description: 'Skip this many to read the next page.', required: false, width: 'half' }),
   },
   async run(context) {
     const search = youtrackClient.optionalText(context.propsValue.query);

@@ -18,6 +18,9 @@ export const addUserToTeamAction = createAction({
       'Add a user as a direct member of a project team, granting them access to the project; requires the project ID (from List Projects) and the user ID (from Find Users). Idempotent: adding a user who is already a team member leaves membership unchanged.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'member', display: 'section', label: 'New team member', icon: 'users', props: ['project', 'user'] },
+  ],
   props: { project: projectDropdown, user: userDropdown },
   async run(context) {
     const response = await youtrackClient.request<unknown>({

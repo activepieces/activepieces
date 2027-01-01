@@ -17,13 +17,18 @@ export const findWorkItemsAction = createAction({
       'Find logged time (work items) across YouTrack: filter by an issue query (e.g. "issue id: APT-5" or "project: APT"), by author login ("me" for the token user) and by a date range (YYYY-MM-DD). Each row has the work item ID (for Delete Work Item), date, duration in minutes and as text, work type, author and issue. Returns items plus hasMore. Read-only and idempotent.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Work to find', icon: 'filter', props: ['query', 'author'] },
+    { key: 'dates', display: 'section', label: 'Dates', icon: 'calendar', props: ['startDate', 'endDate'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit', 'skip'] },
+  ],
   props: {
-    query: Property.ShortText({ displayName: 'Issue Query', description: 'Optional YouTrack issue query, like "issue id: APT-5" or "project: APT".', required: false }),
-    author: Property.ShortText({ displayName: 'Author', description: 'Optional author login, or "me" for the token user.', required: false }),
-    startDate: Property.ShortText({ displayName: 'From Date', description: 'Optional first day, YYYY-MM-DD.', required: false }),
-    endDate: Property.ShortText({ displayName: 'To Date', description: 'Optional last day, YYYY-MM-DD.', required: false }),
-    limit: Property.Number({ displayName: 'Limit', description: `Max work items to return (1-${LIST_LIMIT_MAX}). Default ${LIST_LIMIT_DEFAULT}.`, required: false }),
-    skip: Property.Number({ displayName: 'Skip', description: 'Number of work items to skip. Default 0.', required: false }),
+    query: Property.ShortText({ displayName: 'Issue Query', description: 'Which issues to look at, in YouTrack search syntax.', placeholder: 'project: APT', required: false }),
+    author: Property.ShortText({ displayName: 'Author', description: 'A login, or "me" for the connected account.', placeholder: 'jane.doe', required: false }),
+    startDate: Property.ShortText({ displayName: 'From Date', placeholder: 'YYYY-MM-DD', required: false, width: 'half' }),
+    endDate: Property.ShortText({ displayName: 'To Date', placeholder: 'YYYY-MM-DD', required: false, width: 'half' }),
+    limit: Property.Number({ displayName: 'Limit', description: `Up to ${LIST_LIMIT_MAX}. Empty returns ${LIST_LIMIT_DEFAULT}.`, required: false, width: 'half' }),
+    skip: Property.Number({ displayName: 'Skip', description: 'Skip this many to read the next page.', required: false, width: 'half' }),
   },
   async run(context) {
     const startDate = youtrackClient.optionalText(context.propsValue.startDate);
