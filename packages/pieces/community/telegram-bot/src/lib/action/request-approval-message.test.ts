@@ -15,9 +15,9 @@ import { telegramRequestApprovalMessageAction } from './request-approval-message
 const RESUME_URL = 'https://cloud.activepieces.com/api/v1/flow-runs/run-1/waitpoints/wp-1';
 const PUBLIC_RESUME_URL = 'https://embed.example.com/api/v1/flow-runs/run-1/waitpoints/wp-1';
 
-function buildContext({ publicResumeUrl }: { publicResumeUrl?: string }) {
+function buildContext({ publicResumeUrl, messageThreadId }: { publicResumeUrl?: string; messageThreadId?: number }) {
   const context = createMockActionContext({
-    propsValue: { chat_id: '12345', message: 'Please approve' },
+    propsValue: { chat_id: '12345', message: 'Please approve', message_thread_id: messageThreadId },
   });
   return {
     ...context,
@@ -48,5 +48,11 @@ describe('telegram request approval message', () => {
   test('falls back to the resume url when the server sends no public one', async () => {
     await telegramRequestApprovalMessageAction.run(buildContext({}));
     expect(sentButtonUrl()).toBe(`${RESUME_URL}/confirm?chat_id=12345`);
+  });
+
+  test('sends the message to the given topic when a topic id is set', async () => {
+    await telegramRequestApprovalMessageAction.run(buildContext({ messageThreadId: 42 }));
+    expect(sendRequestMock).toHaveBeenCalledTimes(1);
+    expect(sendRequestMock.mock.calls[0][0].body.message_thread_id).toBe(42);
   });
 });
