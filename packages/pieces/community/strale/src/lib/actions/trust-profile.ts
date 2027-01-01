@@ -9,13 +9,13 @@ import { straleAuth } from '../auth';
 export const trustProfile = createAction({
   name: 'trust_profile',
   auth: straleAuth,
-  displayName: 'Trust Profile',
+  displayName: 'Test Results',
   description:
-    'Returns the trust profile for a capability: SQS quality score (0-100), Quality grade (A-F), Reliability grade (A-F), and execution guidance. Use this before relying on a capability for high-stakes decisions. No API key required.',
+    'Returns the latest automated test results for a capability or solution: tests passed and failed, pass rate, and response time. No API key required.',
   audience: 'both',
   aiMetadata: {
     description:
-      'Fetch the trust profile for a Strale slug — quality score (0-100), quality and reliability grades (A-F), and execution guidance. Set the type to look up either an individual capability or a bundled solution. Use this to gauge reliability before depending on a capability for high-stakes decisions. Read-only and idempotent; requires the target slug.',
+      'Fetch the latest automated test results for a Strale slug — tests passed and failed, pass rate, and average response time. Set the type to look up either an individual capability or a bundled solution. Read-only and idempotent; requires the target slug.',
     idempotent: true,
   },
   props: {
@@ -42,8 +42,8 @@ export const trustProfile = createAction({
     const { slug, type } = context.propsValue;
     const endpoint =
       type === 'solution'
-        ? `/v1/internal/trust/solutions/${encodeURIComponent(slug)}`
-        : `/v1/internal/trust/capabilities/${encodeURIComponent(slug)}`;
+        ? `/v1/public/ops/tests/solutions/${encodeURIComponent(slug)}`
+        : `/v1/public/ops/tests/capabilities/${encodeURIComponent(slug)}`;
     const response = await httpClient.sendRequest({
       url: `https://api.strale.io${endpoint}`,
       method: HttpMethod.GET,

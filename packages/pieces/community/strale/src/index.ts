@@ -10,7 +10,7 @@ import { trustProfile } from './lib/actions/trust-profile';
 export const strale = createPiece({
   displayName: 'Strale',
   description:
-    'Trust layer for AI agents. 271 quality-scored API capabilities: company verification across 27 countries, sanctions screening, IBAN/VAT validation, web intelligence, and more. Every result includes a quality score and audit trail.',
+    'Hundreds of pay-per-call tools for agents: company records, screening, validation, web reading.',
   auth: straleAuth,
   minimumSupportedRelease: '0.30.0',
   logoUrl: 'https://cdn.activepieces.com/pieces/strale.png',
