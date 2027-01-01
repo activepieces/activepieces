@@ -10,7 +10,7 @@ const MIGRATION_DIRS = [
 ]
 
 function getChangedMigrationFiles(): string[] {
-    const baseBranch = process.env.GITHUB_BASE_REF ?? 'main'
+    const baseBranch = process.env.GITHUB_BASE_REF || 'main'
     const diffOutput = execSync(
         `git diff --name-only --diff-filter=A origin/${baseBranch}...HEAD`,
         { encoding: 'utf-8' },
