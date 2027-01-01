@@ -5,6 +5,7 @@ import { omnihrAuth } from '../src/lib/auth';
 const PASSWORD = 'pt-secret-password';
 const USERNAME = 'pt_user@example.com';
 const credentials = { username: USERNAME, password: PASSWORD, origin: 'https://acme.omnihr.co' };
+const API_TOKEN = 'omni_pat_test';
 const server = { apiUrl: 'http://localhost:3000/', publicUrl: 'http://localhost:4200/' };
 
 afterEach(() => {
@@ -22,12 +23,12 @@ function silenceConsoleError() {
   return vi.spyOn(console, 'error').mockImplementation(() => undefined);
 }
 
-function validate() {
-  return omnihrAuth.validate?.(Object.assign(Object.create(null), { auth: credentials, server }));
+function validate(auth: object = credentials) {
+  return omnihrAuth.validate?.(Object.assign(Object.create(null), { auth, server }));
 }
 
-function generateToken() {
-  return omnihrAuth.refresh?.generate(Object.assign(Object.create(null), { auth: credentials, server }));
+function generateToken(auth: object = credentials) {
+  return omnihrAuth.refresh?.generate(Object.assign(Object.create(null), { auth, server }));
 }
 
 describe('omnihr connection check', () => {
@@ -89,5 +90,36 @@ describe('omnihr token refresh', () => {
     expect(error).toBeInstanceOf(Error);
     expect(inspect(error, { depth: 10 })).not.toContain(PASSWORD);
     expect(inspect(consoleError.mock.calls, { depth: 10 })).not.toContain(PASSWORD);
+  });
+});
+
+describe('omnihr api token', () => {
+  it('is accepted without a request, even when a password is set', async () => {
+    const fetchMock = stubLogin({ status: 401, body: '{}' });
+
+    await expect(validate({ ...credentials, apiToken: API_TOKEN })).resolves.toEqual({ valid: true });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('is used as a non-expiring access token without a login request', async () => {
+    const fetchMock = stubLogin({ status: 200, body: '{}' });
+
+    await expect(generateToken({ ...credentials, apiToken: ` ${API_TOKEN}\n` })).resolves.toEqual({ access_token: API_TOKEN, expires_in: 0 });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the username and password when blank', async () => {
+    const accessExp = Math.floor(Date.now() / 1000) + 3600;
+    const fetchMock = stubLogin({ status: 200, body: JSON.stringify({ access: 'jwt', access_exp: String(accessExp) }) });
+
+    await expect(generateToken({ ...credentials, apiToken: ' ' })).resolves.toMatchObject({ access_token: 'jwt' });
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.omnihr.co/api/v1/auth/token/');
+  });
+
+  it.each([{}, { apiToken: ' ' }, { username: USERNAME }, { password: PASSWORD }])('is required unless both username and password are set: %o', async (auth) => {
+    const fetchMock = stubLogin({ status: 200, body: '{}' });
+
+    await expect(validate({ ...auth, origin: credentials.origin })).resolves.toMatchObject({ valid: false });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
