@@ -28,6 +28,7 @@ import { platformHooks } from '@/hooks/platform-hooks';
 import { useElementSize } from '@/hooks/use-element-size';
 import { cn } from '@/lib/utils';
 
+import { BuilderBrowserPanel } from './browser-panel/builder-browser-panel';
 import { BuilderHeader } from './builder-header/builder-header';
 import { FlowCanvas } from './flow-canvas';
 import { flowCanvasHooks } from './flow-canvas/hooks';
@@ -164,83 +165,92 @@ const BuilderPage = () => {
       <div className="z-40">
         <BuilderHeader isFlowLocked={!isNil(lockedBy)} />
       </div>
-      <ResizablePanelGroup orientation="horizontal">
-        <ResizablePanel defaultSize="100%" id="flow-canvas">
-          <div ref={middlePanelRef} className="relative h-full w-full">
-            <CursorPositionProvider>
-              <FlowCanvas
-                setHasCanvasBeenInitialised={setHasCanvasBeenInitialised}
-              ></FlowCanvas>
-            </CursorPositionProvider>
+      <div className="flex min-h-0 flex-1">
+        <div className="min-w-0 flex-1">
+          <ResizablePanelGroup orientation="horizontal">
+            <ResizablePanel defaultSize="100%" id="flow-canvas">
+              <div ref={middlePanelRef} className="relative h-full w-full">
+                <CursorPositionProvider>
+                  <FlowCanvas
+                    setHasCanvasBeenInitialised={setHasCanvasBeenInitialised}
+                  ></FlowCanvas>
+                </CursorPositionProvider>
 
-            <BuilderBanner lockedBy={lockedBy} takeOver={takeOver} />
-            {middlePanelRef.current &&
-              middlePanelRef.current.clientWidth > 0 && (
-                <CanvasControls
-                  canvasHeight={middlePanelRef.current?.clientHeight ?? 0}
-                  canvasWidth={middlePanelRef.current?.clientWidth ?? 0}
-                  hasCanvasBeenInitialised={hasCanvasBeenInitialised}
-                  selectedStep={selectedStepName}
-                ></CanvasControls>
-              )}
+                <BuilderBanner lockedBy={lockedBy} takeOver={takeOver} />
+                {middlePanelRef.current &&
+                  middlePanelRef.current.clientWidth > 0 && (
+                    <CanvasControls
+                      canvasHeight={middlePanelRef.current?.clientHeight ?? 0}
+                      canvasWidth={middlePanelRef.current?.clientWidth ?? 0}
+                      hasCanvasBeenInitialised={hasCanvasBeenInitialised}
+                      selectedStep={selectedStepName}
+                    ></CanvasControls>
+                  )}
 
-            <ShowPoweredBy
-              position="absolute"
-              show={platform?.plan.showPoweredBy}
+                <ShowPoweredBy
+                  position="absolute"
+                  show={platform?.plan.showPoweredBy}
+                />
+                <DataSelector
+                  parentHeight={middlePanelSize.height}
+                  parentWidth={middlePanelSize.width}
+                ></DataSelector>
+              </div>
+            </ResizablePanel>
+
+            <ResizableHandle
+              disabled={rightSidebar === RightSideBarType.NONE}
+              withHandle={rightSidebar !== RightSideBarType.NONE}
+              onPointerDown={() => setIsDraggingHandle(true)}
+              onPointerUp={() => setIsDraggingHandle(false)}
+              onPointerCancel={() => setIsDraggingHandle(false)}
+              className={
+                rightSidebar === RightSideBarType.NONE ? 'bg-transparent' : ''
+              }
             />
-            <DataSelector
-              parentHeight={middlePanelSize.height}
-              parentWidth={middlePanelSize.width}
-            ></DataSelector>
-          </div>
-        </ResizablePanel>
 
-        <ResizableHandle
-          disabled={rightSidebar === RightSideBarType.NONE}
-          withHandle={rightSidebar !== RightSideBarType.NONE}
-          onPointerDown={() => setIsDraggingHandle(true)}
-          onPointerUp={() => setIsDraggingHandle(false)}
-          onPointerCancel={() => setIsDraggingHandle(false)}
-          className={
-            rightSidebar === RightSideBarType.NONE ? 'bg-transparent' : ''
-          }
-        />
-
-        <ResizablePanel
-          panelRef={rightHandleRef}
-          id="right-sidebar"
-          collapsedSize="0%"
-          defaultSize="0%"
-          minSize={
-            rightSidebar === RightSideBarType.NONE ? '0%' : DEFAULT_MIN_SIZE
-          }
-          maxSize={
-            rightSidebar === RightSideBarType.NONE
-              ? '0%'
-              : prefersSplitLayout
-              ? '95%'
-              : '60%'
-          }
-          className={cn('min-w-0 bg-gray-1 z-30', {
-            [animateResizeClassName]: !isDraggingHandle,
-          })}
-          style={{
-            transitionDuration: `${
-              isDraggingHandle ? 0 : flowCanvasConsts.SIDEBAR_ANIMATION_DURATION
-            }ms`,
-          }}
-        >
-          <div ref={rightSidePanelRef} className="h-full w-full">
-            <StepSettingsPanel
-              pieceModel={pieceModel}
-              pieceModelLoading={pieceModelLoading}
-              pieceModelNotFound={pieceModelNotFound}
-            />
-            {rightSidebar === RightSideBarType.RUNS && <RunsList />}
-            {rightSidebar === RightSideBarType.VERSIONS && <FlowVersionsList />}
-          </div>
-        </ResizablePanel>
-      </ResizablePanelGroup>
+            <ResizablePanel
+              panelRef={rightHandleRef}
+              id="right-sidebar"
+              collapsedSize="0%"
+              defaultSize="0%"
+              minSize={
+                rightSidebar === RightSideBarType.NONE ? '0%' : DEFAULT_MIN_SIZE
+              }
+              maxSize={
+                rightSidebar === RightSideBarType.NONE
+                  ? '0%'
+                  : prefersSplitLayout
+                  ? '95%'
+                  : '60%'
+              }
+              className={cn('min-w-0 bg-gray-1 z-30', {
+                [animateResizeClassName]: !isDraggingHandle,
+              })}
+              style={{
+                transitionDuration: `${
+                  isDraggingHandle
+                    ? 0
+                    : flowCanvasConsts.SIDEBAR_ANIMATION_DURATION
+                }ms`,
+              }}
+            >
+              <div ref={rightSidePanelRef} className="h-full w-full">
+                <StepSettingsPanel
+                  pieceModel={pieceModel}
+                  pieceModelLoading={pieceModelLoading}
+                  pieceModelNotFound={pieceModelNotFound}
+                />
+                {rightSidebar === RightSideBarType.RUNS && <RunsList />}
+                {rightSidebar === RightSideBarType.VERSIONS && (
+                  <FlowVersionsList />
+                )}
+              </div>
+            </ResizablePanel>
+          </ResizablePanelGroup>
+        </div>
+        <BuilderBrowserPanel />
+      </div>
 
       <ChatDrawer />
     </div>

@@ -41,7 +41,9 @@ function normalizeToolName(raw: string): string {
 }
 
 function getToolIcon(toolName: string): LucideIcon {
-  return TOOL_ICONS[normalizeToolName(toolName)] ?? DEFAULT_TOOL_ICON;
+  const name = normalizeToolName(toolName);
+  if (name.startsWith('browser_') && !TOOL_ICONS[name]) return Globe;
+  return TOOL_ICONS[name] ?? DEFAULT_TOOL_ICON;
 }
 
 const DEFAULT_TOOL_ICON: LucideIcon = Wrench;

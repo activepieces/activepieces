@@ -32,6 +32,7 @@ export type UpdateSampleDataParams = {
 
 export type RunState = {
   run: FlowRun | null;
+  activeTestRunId: string | null;
   setRun: (run: FlowRun, flowVersion: FlowVersion) => void;
   clearRun: (userHasPermissionToEditFlow: boolean) => void;
   loopsIndexes: Record<string, number>;
@@ -86,6 +87,7 @@ export const createRunState = (
   return {
     revertSampleDataLocallyCallbacks: {},
     run: initialState.run,
+    activeTestRunId: null,
     batchesIndexes: {},
     setBatchIndex: ({ stepName, index }) =>
       set((state) => {
@@ -226,6 +228,7 @@ export const createRunState = (
       }
       const socket = initialState.socket;
       get().beforeStepTestPreparation(step);
+      set({ activeTestRunId: runId });
       const handleStepFinished = (response: StepRunResponse) => {
         if (response.runId === runId) {
           get().removeStepTestListener(stepName);

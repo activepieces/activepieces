@@ -1,5 +1,9 @@
 // @vitest-environment jsdom
-import { ActionPreviewEvent, BuildPlanEvent } from '@activepieces/shared';
+import {
+  ActionPreviewEvent,
+  agentGateIds,
+  BuildPlanEvent,
+} from '@activepieces/shared';
 import { toast } from 'sonner';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -160,6 +164,24 @@ describe('gate decision failing', () => {
       preview,
     );
     expect(store.getState().dismissedGateIds['gate_1']).toBeUndefined();
+  });
+
+  it('brings back a later card on the same tool call by its own gate id', async () => {
+    const store = createChatStore();
+    store.getState().setConversationId('conv_1');
+    const secondGate = agentGateIds.cardGateId({
+      toolCallId: 'gate_1',
+      index: 1,
+    });
+    const secondPreview = { ...preview, gateId: secondGate };
+    store.setState({
+      toolCallMeta: { gate_1: { actionPreview: secondPreview } },
+    });
+    await fail(() => store.getState().approveGate(secondGate));
+    expect(store.getState().toolCallMeta['gate_1']?.actionPreview).toBe(
+      secondPreview,
+    );
+    expect(store.getState().dismissedGateIds[secondGate]).toBeUndefined();
   });
 
   it('keeps a receipt that arrived first, with no error toast', async () => {

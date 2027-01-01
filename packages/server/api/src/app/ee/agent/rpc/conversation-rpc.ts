@@ -35,6 +35,7 @@ export const conversationRpc = (log: FastifyBaseLogger) => ({
             fileId: file.id,
             fileType: file.type,
             platformId: input.platformId,
+            ...spreadIfDefined('expiresInSeconds', input.linkTtlSeconds),
         })
         return { fileId: file.id, url }
     },

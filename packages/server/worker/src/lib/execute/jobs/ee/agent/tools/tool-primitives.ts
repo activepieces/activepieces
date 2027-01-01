@@ -1,5 +1,5 @@
 import { isNil, isObject } from '@activepieces/core-utils'
-import { ActionPreviewEvent, ActionReceiptEvent, agentToolClassification, agentToolPhases, BuildPlanEvent, FileProducedEvent, ImageGeneratedEvent, MISSING_AUTH_INPUT_TEXT, PersistedAgentMessageSchema, PersistedAgentRole, SubagentProgressEvent, ToolProgressEvent } from '@activepieces/shared'
+import { ActionPreviewEvent, ActionReceiptEvent, agentToolClassification, agentToolPhases, BuildPlanEvent, FileProducedEvent, ImageGeneratedEvent, MISSING_AUTH_INPUT_TEXT, PersistedAgentMessageSchema, PersistedAgentRole, SubagentProgressEvent, ToolProgressEvent, UntrustedContentEvent } from '@activepieces/shared'
 import { JSONSchema7, ToolExecutionOptions, ToolSet } from 'ai'
 import { z } from 'zod'
 
@@ -31,25 +31,44 @@ export const richOptionSchema = z.object({
     description: z.string().optional().describe('Optional one-line subtitle under the label'),
 })
 
-export async function withToolTimeout<T>({ fn, timeoutMs, toolName }: {
+export async function withToolTimeout<T>({ fn, timeoutMs, toolName, abortSignal }: {
     fn: (signal: AbortSignal) => Promise<T>
     timeoutMs: number
     toolName: string
+    abortSignal?: AbortSignal
 }): Promise<T> {
     const abortController = new AbortController()
     let timeoutId: ReturnType<typeof setTimeout> | undefined
+    let abortListener: (() => void) | undefined
     const timeoutPromise = new Promise<never>((_resolve, reject) => {
         timeoutId = setTimeout(() => {
             abortController.abort()
             reject(new Error(`Tool "${toolName}" timed out after ${timeoutMs / 1_000} seconds. The operation took too long to complete. You may retry with different parameters or skip this step.`))
         }, timeoutMs)
     })
+    const abortPromise = new Promise<never>((_resolve, reject) => {
+        if (isNil(abortSignal)) {
+            return
+        }
+        abortListener = () => {
+            abortController.abort()
+            reject(new Error(`Tool "${toolName}" was cancelled before it completed.`))
+        }
+        if (abortSignal.aborted) {
+            abortListener()
+            return
+        }
+        abortSignal.addEventListener('abort', abortListener, { once: true })
+    })
     try {
-        return await Promise.race([fn(abortController.signal), timeoutPromise])
+        return await Promise.race([fn(abortController.signal), timeoutPromise, abortPromise])
     }
     finally {
         if (timeoutId !== undefined) {
             clearTimeout(timeoutId)
+        }
+        if (!isNil(abortSignal) && !isNil(abortListener)) {
+            abortSignal.removeEventListener('abort', abortListener)
         }
     }
 }
@@ -162,6 +181,7 @@ export type AgentEventEmitter = {
     emitFileProduced(data: FileProducedEvent): void
     emitBuildPlan(data: BuildPlanEvent): void
     emitSubagentProgress(data: SubagentProgressEvent): void
+    emitUntrustedContent?(data: UntrustedContentEvent): void
 }
 
 export type TaintState = { tainted: boolean }
@@ -212,6 +232,6 @@ export const SHAPED_OUTPUT_TOOL_NAMES = [TASK_TOOL_NAME, RESEARCH_TOOL_NAME]
 export type ResolvedToolConfig = { provider: string, apiKey?: string, config?: Record<string, unknown> }
 export type ImageStyle = 'realistic' | 'graphic_text' | 'brand_vector' | 'abstract'
 export type ImageAspect = 'square' | 'landscape' | 'portrait'
-export type ScrapedPage = { markdown: string, metadata: Record<string, unknown> }
+export type ScrapedPage = { markdown: string, metadata: Record<string, unknown>, finalUrl: string | null }
 export type GeneratedImage = { bytes: Buffer, mediaType: string, extension: string }
 export type TrackedTaintState = TaintState & { readInThisReply: () => boolean }

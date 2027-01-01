@@ -1,6 +1,6 @@
 import { ActivepiecesAiBilling, isNil, isObject, spreadIfDefined, tryCatch, tryCatchSync } from '@activepieces/core-utils'
 import { aiToolServices, safeHttp, WebSearchResult } from '@activepieces/server-utils'
-import { AiProviderCredentials, SaveAgentFileResponse } from '@activepieces/shared'
+import { AiProviderCredentials, browserSessionUtils, SaveAgentFileResponse } from '@activepieces/shared'
 import { tool, ToolExecutionOptions, ToolSet } from 'ai'
 import { stripHtml } from 'string-strip-html'
 import { z } from 'zod'
@@ -8,7 +8,7 @@ import { ResolvedAiFile } from '../../../ai/ai-files'
 import { getGeneratedImage, imageBytesOf } from '../../../ai/generate-image'
 import { AgentEventEmitter, cardTitleFields, describeHttpError, FETCH_URL_TIMEOUT_MS, GeneratedImage, ImageAspect, ImageStyle, isReadableTextContentType, MAX_FETCH_URL_BYTES, ResolvedToolConfig, ScrapedPage, TaintState, withToolTimeout } from './tool-primitives'
 
-export function createWebTools({ taintState }: { taintState: TaintState }): ToolSet {
+export function createWebTools({ taintState, allowedSites = null, strict = false }: { taintState: TaintState, allowedSites?: readonly string[] | null, strict?: boolean }): ToolSet {
     return {
         ap_fetch_url: tool({
             description: 'Fetch the readable text of a public web page or API URL over HTTPS (read-only GET). Use it to read a specific page in full — e.g. the API docs you found via web search before building an http_fallback step, or a link the user shared. HTML is stripped to text; JSON/plain text is returned as-is.',
@@ -23,8 +23,13 @@ export function createWebTools({ taintState }: { taintState: TaintState }): Tool
                 taintState.tainted = true
                 return withToolTimeout({
                     fn: async (signal) => {
-                        const { data: response, error } = await tryCatch(() => safeHttp.axios.get<string>(toolInput.url, {
+                        const { data: response, error } = await tryCatch(() => (strict ? safeHttp.strictAxios : safeHttp.axios).get<string>(toolInput.url, {
                             signal,
+                            beforeRedirect: (redirect: { href?: string }) => {
+                                if (!isNil(allowedSites) && allowedSites.length > 0 && !browserSessionUtils.isHostAllowed({ url: redirect.href ?? '', allowedDomains: allowedSites })) {
+                                    throw new Error('The page redirected to an address outside the allowed sites')
+                                }
+                            },
                             timeout: FETCH_URL_TIMEOUT_MS,
                             maxContentLength: MAX_FETCH_URL_BYTES,
                             maxBodyLength: MAX_FETCH_URL_BYTES,
@@ -57,6 +62,7 @@ export function createWebTools({ taintState }: { taintState: TaintState }): Tool
 
 const SEARCH_TIMEOUT_MS = 30 * 1_000
 const SCRAPE_TIMEOUT_MS = 60 * 1_000
+const SCRAPE_LEFT_ALLOWED_SITES_MESSAGE = 'That page was not read: it ended up on an address outside the allowed sites, or the scraper could not say where it ended up. Use only the allowed sites.'
 const IMAGE_TIMEOUT_MS = 120 * 1_000
 const MAX_SEARCH_RESULTS = 5
 const MAX_LISTED_IMAGES = 10
@@ -147,7 +153,7 @@ export function createProviderSearchTools({ search, billedAtCost, taintState }: 
     }
 }
 
-export function createScrapeTools({ scraping, taintState }: { scraping: ResolvedToolConfig, taintState: TaintState }): ToolSet {
+export function createScrapeTools({ scraping, taintState, allowedSites = null }: { scraping: ResolvedToolConfig, taintState: TaintState, allowedSites?: readonly string[] | null }): ToolSet {
     return {
         ap_scrape_url: tool({
             description: 'Scrape a web page and return its clean main content as markdown, including JavaScript-rendered pages. Prefer this over ap_fetch_url when you need the full, readable content of an article, docs page, or product page.',
@@ -167,6 +173,9 @@ export function createScrapeTools({ scraping, taintState }: { scraping: Resolved
                         const { data: scraped, error } = await tryCatch(() => scrapeWith({ provider: scraping.provider, url: toolInput.url, apiKey: scraping.apiKey ?? '', signal }))
                         if (error) {
                             return { content: [{ type: 'text', text: `Failed to scrape ${toolInput.url}: ${error instanceof Error ? error.message : String(error)}` }] }
+                        }
+                        if (!isNil(allowedSites) && allowedSites.length > 0 && (isNil(scraped.finalUrl) || !browserSessionUtils.isHostAllowed({ url: scraped.finalUrl, allowedDomains: allowedSites }))) {
+                            return { content: [{ type: 'text', text: SCRAPE_LEFT_ALLOWED_SITES_MESSAGE }] }
                         }
                         return { url: toolInput.url, markdown: scraped.markdown, metadata: scraped.metadata }
                     },
@@ -332,9 +341,11 @@ async function scrapeWithFirecrawl({ url, apiKey, signal }: { url: string, apiKe
     })
     const body = isObject(response.data) ? response.data : {}
     const data = isObject(body['data']) ? body['data'] : {}
+    const metadata = isObject(data['metadata']) ? data['metadata'] : {}
     return {
         markdown: typeof data['markdown'] === 'string' ? data['markdown'] : '',
-        metadata: isObject(data['metadata']) ? data['metadata'] : {},
+        metadata,
+        finalUrl: firstText([metadata['url'], metadata['sourceURL']]),
     }
 }
 
@@ -353,10 +364,16 @@ async function scrapeWithApify({ url, apiKey, signal }: { url: string, apiKey: s
     const markdown = typeof first['markdown'] === 'string'
         ? first['markdown']
         : (typeof first['text'] === 'string' ? first['text'] : '')
+    const crawl = isObject(first['crawl']) ? first['crawl'] : {}
     return {
         markdown,
         metadata: isObject(first['metadata']) ? first['metadata'] : {},
+        finalUrl: firstText([crawl['loadedUrl'], first['url']]),
     }
+}
+
+function firstText(values: unknown[]): string | null {
+    return values.find((value): value is string => typeof value === 'string' && value.length > 0) ?? null
 }
 
 async function generateImageWithFal({ modelId, imageSize, prompt, apiKey, signal }: {

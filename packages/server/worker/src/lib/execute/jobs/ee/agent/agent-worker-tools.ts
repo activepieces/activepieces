@@ -8,6 +8,7 @@ import { createAgentSurfaceTools, createBuildPlanTools, createLocalTools, create
 import { unwrapLazyToolChunk } from './tools/skill-tools'
 import { createTaintState, extractResultText, extractUserFacingError, isSuccessResult, normalizePieceName, previousReplyReadData, TOOL_EXECUTION_TIMEOUT_MS, withToolTimeout, wrapToolsWithTaint } from './tools/tool-primitives'
 import { wrapToolsWithUserWaitBarrier } from './tools/user-wait-barrier'
+import { wrapWebEgress } from './tools/web-egress'
 import { createImageTools, createProviderSearchTools, createScrapeTools, createSearchTools, createWebTools, falImageGenerator, providerImageGenerator } from './tools/web-media-tools'
 
 export { AgentEventEmitter, GateDecision, TaintState } from './tools/tool-primitives'
@@ -15,6 +16,7 @@ export { AgentEventEmitter, GateDecision, TaintState } from './tools/tool-primit
 export const agentWorkerTools = {
     wrapToolsWithTaint,
     wrapToolsWithUserWaitBarrier,
+    wrapWebEgress,
     previousReplyReadData,
     createTaintState,
     createEventEmitter,

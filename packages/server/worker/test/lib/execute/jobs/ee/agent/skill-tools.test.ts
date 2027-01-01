@@ -1,4 +1,4 @@
-import { LAZY_TOOL_NAME, MAX_CORE_TOOLS } from '@activepieces/shared'
+import { BROWSER_TOOL_NAMES, LAZY_TOOL_NAME, MAX_CORE_TOOLS } from '@activepieces/shared'
 import { asSchema, jsonSchema, Schema, tool, ToolSet } from 'ai'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
@@ -97,6 +97,27 @@ describe('buildSkillSurface cap', () => {
         const surface = agentSurface(MAX_CORE_TOOLS - 1)
         expect(surface.coreToolNames.length).toBeLessThanOrEqual(MAX_CORE_TOOLS)
         expect(surface.catalogNote).toContain('tool_0')
+    })
+})
+
+describe('a saved agent with the browser on', () => {
+    it('keeps its own tools reachable and attaches the browser once the browser skill loads', async () => {
+        const surface = buildSkillSurface({
+            tools: stubTools(['gmail_find_email', 'run_my_flow', 'ap_show_questions', ...BROWSER_TOOL_NAMES]),
+            surface: 'AGENT',
+            guides: { browser: 'BROWSER GUIDE' },
+            onSkillLoaded: vi.fn(),
+            canAffordPaidTool: () => true,
+        })
+        expect(surface.coreToolNames).toEqual(expect.arrayContaining(['ap_load_skill', LAZY_TOOL_NAME, 'ap_show_questions']))
+        expect(surface.catalogNote).toContain('gmail_find_email')
+        expect(surface.catalogNote).toContain('run_my_flow')
+        expect(surface.attachedToolNames()).not.toContain('browser_navigate')
+
+        const playbook = String(await surface.tools['ap_load_skill']?.execute?.({ skills: ['browser'] }, CALL_OPTIONS))
+
+        expect(playbook).toContain('BROWSER GUIDE')
+        expect(surface.attachedToolNames()).toEqual(expect.arrayContaining([...BROWSER_TOOL_NAMES]))
     })
 })
 
@@ -415,6 +436,20 @@ describe('ap_get_tool_schema', () => {
         const lazySchema = JSON.stringify(await asSchema(chatSurface().tools[LAZY_TOOL_NAME]?.inputSchema).jsonSchema)
         expect(lazySchema).not.toContain('propertyNames')
         expect(lazySchema).not.toContain('additionalProperties')
+    })
+})
+
+describe('skills that need their tools', () => {
+    it('does not offer the browser skill when no browser tool is registered, even with its guide', async () => {
+        const surface = buildSkillSurface({ tools: stubTools(CHAT_TOOL_NAMES), surface: 'CHAT', guides: { browser: 'BROWSER GUIDE', build_flow: 'BUILD GUIDE' }, onSkillLoaded: vi.fn(), canAffordPaidTool: () => true })
+        const schema = await asSchema(surface.tools['ap_load_skill']?.inputSchema).jsonSchema
+        expect(JSON.stringify(schema)).not.toContain('"browser"')
+    })
+
+    it('offers the browser skill when browser tools are registered', async () => {
+        const surface = buildSkillSurface({ tools: stubTools([...CHAT_TOOL_NAMES, 'browser_navigate']), surface: 'CHAT', guides: { browser: 'BROWSER GUIDE' }, onSkillLoaded: vi.fn(), canAffordPaidTool: () => true })
+        const schema = await asSchema(surface.tools['ap_load_skill']?.inputSchema).jsonSchema
+        expect(JSON.stringify(schema)).toContain('"browser"')
     })
 })
 

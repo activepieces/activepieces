@@ -24,6 +24,7 @@ export enum SystemJobName {
     AUDIT_LOG_RETENTION = 'audit-log-retention',
     TRIAL_SEAT_GRACE_SWEEP = 'trial-seat-grace-sweep',
     FLOW_VERSION_BACKUP_SWEEP = 'flow-version-backup-sweep',
+    BROWSER_SESSION_CLEANUP = 'browser-session-cleanup',
 }
 
 type DeleteFlowDurableSystemJobData =  {
@@ -90,6 +91,7 @@ type SystemJobDataMap = {
     [SystemJobName.AUDIT_LOG_RETENTION]: Record<string, never>
     [SystemJobName.TRIAL_SEAT_GRACE_SWEEP]: Record<string, never>
     [SystemJobName.FLOW_VERSION_BACKUP_SWEEP]: Record<string, never>
+    [SystemJobName.BROWSER_SESSION_CLEANUP]: Record<string, never>
 }
 
 export type SystemJobData<T extends SystemJobName = SystemJobName> = T extends SystemJobName ? SystemJobDataMap[T] : never

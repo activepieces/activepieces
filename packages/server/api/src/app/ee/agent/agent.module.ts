@@ -3,6 +3,7 @@ import { platformMustHaveFeatureEnabled } from '../authentication/ee-authorizati
 import { agentController } from './agent-controller'
 import { agentConversationController } from './agent-conversation-controller'
 import { agentRunHistoryController } from './agent-run-history-controller'
+import { browserController } from './browser/browser-controller'
 import { chatVisibilityGuard } from './chat-visibility-helper'
 import { chatPersonalizationController } from './personalization/chat-personalization-controller'
 
@@ -16,5 +17,6 @@ export const agentModule: FastifyPluginAsyncZod = async (app) => {
         agentSurface.addHook('preHandler', platformMustHaveFeatureEnabled((platform) => platform.plan.agentsEnabled))
         await agentSurface.register(agentController, { prefix: '/v1/agents' })
         await agentSurface.register(agentRunHistoryController, { prefix: '/v1/agents' })
+        await agentSurface.register(browserController, { prefix: '/v1/agents' })
     })
 }

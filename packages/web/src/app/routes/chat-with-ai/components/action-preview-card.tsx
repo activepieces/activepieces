@@ -57,6 +57,7 @@ function ActionPreviewBody({
     enabled: !!preview.pieceName && !!preview.actionName,
   });
   const labels = propLabels(pieceModel?.actions[preview.actionName]?.props);
+  const browserAction = isBrowserAction(preview.actionName);
 
   const samples = preview.batchSamples ?? [];
   const totalCount = preview.batchCount ?? samples.length;
@@ -108,17 +109,21 @@ function ActionPreviewBody({
         }
       />
 
-      {preview.isBatch
-        ? samples.length > 0 && (
-            <BatchApprovalTable samples={samples} labels={labels} />
-          )
-        : entries.length > 0 && (
-            <KeyValueWell
-              entries={entries}
-              labels={labels}
-              className="max-h-[min(50vh,24rem)]"
-            />
-          )}
+      {browserAction ? (
+        <BrowserActionBody preview={preview} />
+      ) : preview.isBatch ? (
+        samples.length > 0 && (
+          <BatchApprovalTable samples={samples} labels={labels} />
+        )
+      ) : (
+        entries.length > 0 && (
+          <KeyValueWell
+            entries={entries}
+            labels={labels}
+            className="max-h-[min(50vh,24rem)]"
+          />
+        )
+      )}
 
       {showCount && (
         <span className="text-[13px] leading-5 text-gray-11">
@@ -132,17 +137,51 @@ function ActionPreviewBody({
       {!running && (
         <CardFooter
           leading={{
-            label: t('Cancel'),
+            label: browserAction ? t('Decline') : t('Cancel'),
             onClick: () => submit(onCancel),
           }}
           primary={{
-            label: approve.label,
-            destructive: approve.destructive,
+            label: browserAction ? t('Approve') : approve.label,
+            destructive: !browserAction && approve.destructive,
             onClick: () => submit(onRun),
           }}
         />
       )}
     </StatusCard>
+  );
+}
+
+function BrowserActionBody({ preview }: { preview: ActionPreviewEvent }) {
+  const description =
+    typeof preview.input['description'] === 'string'
+      ? preview.input['description']
+      : '';
+  const screenshotUrl = preview.input['screenshotUrl'];
+  const showsScreenshot =
+    typeof screenshotUrl === 'string' && screenshotUrl.startsWith('https://');
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-gray-12">
+        {preview.actionName === BROWSER_REOPEN_ACTION
+          ? t('The agent wants to open a new browser.')
+          : description}
+      </p>
+      {showsScreenshot && (
+        <img
+          src={screenshotUrl}
+          alt={t('Browser screenshot')}
+          referrerPolicy="no-referrer"
+          className="h-auto w-full rounded-xl border"
+        />
+      )}
+    </div>
+  );
+}
+
+function isBrowserAction(actionName: string): boolean {
+  return (
+    actionName === BROWSER_APPROVAL_ACTION ||
+    actionName === BROWSER_REOPEN_ACTION
   );
 }
 
@@ -176,6 +215,8 @@ function approveButton(preview: ActionPreviewEvent): {
 }
 
 const MAX_VERB_LENGTH = 24;
+const BROWSER_APPROVAL_ACTION = 'browser_request_approval';
+const BROWSER_REOPEN_ACTION = 'browser_reopen';
 const DESTRUCTIVE_VERBS = new Set(['remove', 'delete', 'revoke']);
 const APPROVE_VERBS = new Set([
   'add',

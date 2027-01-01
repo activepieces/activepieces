@@ -3,7 +3,7 @@ import { DEFAULT_MCP_DATA, RunEnvironment } from '@activepieces/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const queuedRun = vi.fn<(key: string) => Promise<Record<string, unknown> | null>>()
-const savedRun = vi.fn<() => Promise<{ flowId: string, environment: RunEnvironment } | null>>()
+const savedRun = vi.fn<() => Promise<{ flowId: string, environment: RunEnvironment, triggeredBy?: string | null } | null>>()
 
 vi.mock('../../../../src/app/database/redis-connections', () => ({
     distributedStore: { hgetJson: (key: string) => queuedRun(key) },
@@ -46,6 +46,19 @@ describe('aiCallContext', () => {
         const context = await aiCallContext.forFlowRun({ flowRunId: apId(), projectId: apId() })
         expect(context.environment).toBe(AiUsageEnvironment.TESTING)
         expect(context.flowId).toBe(flowId)
+    })
+
+    it('carries who started the run, from the queued metadata or the saved row', async () => {
+        const userId = apId()
+        queuedRun.mockResolvedValue({ flowId: apId(), environment: RunEnvironment.TESTING, triggeredBy: userId })
+        expect(await aiCallContext.runOf({ flowRunId: apId(), projectId: apId() })).toMatchObject({ environment: AiUsageEnvironment.TESTING, triggeredBy: userId })
+
+        queuedRun.mockResolvedValue(null)
+        savedRun.mockResolvedValue({ flowId: apId(), environment: RunEnvironment.TESTING, triggeredBy: userId })
+        expect(await aiCallContext.runOf({ flowRunId: apId(), projectId: apId() })).toMatchObject({ triggeredBy: userId })
+
+        savedRun.mockResolvedValue({ flowId: apId(), environment: RunEnvironment.TESTING, triggeredBy: null })
+        expect((await aiCallContext.runOf({ flowRunId: apId(), projectId: apId() })).triggeredBy).toBeUndefined()
     })
 
     it('caches a run so the second AI call of the same run does no lookup', async () => {

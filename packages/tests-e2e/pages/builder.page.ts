@@ -153,6 +153,10 @@ export class BuilderPage extends BasePage {
     }
   }
 
+  async expectSwitchProperty(name: string) {
+    await expect(this.sidebar().getByRole('switch', { name, exact: true })).toBeVisible();
+  }
+
   async waitForPropsThatMention(text: string): Promise<void> {
     await this.page.waitForResponse(
       async (response) =>

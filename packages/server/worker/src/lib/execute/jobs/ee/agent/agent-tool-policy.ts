@@ -43,6 +43,7 @@ function selectToolsForSource({ source, groups }: { source: AgentRunSource, grou
             ...groups.email,
             ...groups.agentSurface,
             ...groups.mcp,
+            ...groups.browser,
         }
     }
     const configured = {
@@ -68,12 +69,14 @@ function selectToolsForSource({ source, groups }: { source: AgentRunSource, grou
             ...groups.thinking,
             ...groups.result,
             ...groups.completion,
+            ...groups.browser,
         }
     }
     // Nobody is reading, and an agent that asks an empty room reads the silence as a refusal.
     return {
         ...configured,
         ...pick({ tools: groups.web, names: UNATTENDED_WEB_TOOLS }),
+        ...(source === AgentRunSource.FLOW_STEP ? groups.browser : {}),
         ...groups.result,
         ...groups.completion,
     }
@@ -97,4 +100,5 @@ export type AgentToolGroups = {
     configuredFlow: ToolSet
     knowledgeBase: ToolSet
     completion: ToolSet
+    browser: ToolSet
 }

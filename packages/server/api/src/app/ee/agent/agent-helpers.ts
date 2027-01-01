@@ -29,6 +29,8 @@ import { UserMemoryEntity } from './user-memory-entity'
 const STREAMING_STALENESS_TIMEOUT_MS = 90 * 1_000
 const STARTED_RUN_MARKER_TTL_SECONDS = 24 * 60 * 60
 const HANDED_OFF_RUN_TTL_SECONDS = 60
+const CHAT_MESSAGES_PER_WINDOW = 40
+const CHAT_MESSAGE_RATE_WINDOW_SECONDS = 10 * 60
 
 // Interactive-eval conversations carry this id prefix (within the 21-char id column) so both the
 // eval endpoints and the regular chat path can tell them apart from real user conversations.
@@ -344,6 +346,21 @@ async function failAbandonedFlowStep({ conversation, log }: { conversation: Swep
     }
 }
 
+async function assertMessageRateLimitNotExceeded({ platformId, userId, log }: { platformId: string, userId: string, log: FastifyBaseLogger }): Promise<void> {
+    const { allowed, count } = await incrementAndCheckLimit({
+        key: `chat-message-rate:${platformId}:${userId}`,
+        limit: CHAT_MESSAGES_PER_WINDOW,
+        ttlSeconds: CHAT_MESSAGE_RATE_WINDOW_SECONDS,
+    })
+    if (!allowed) {
+        log.warn({ user: { id: userId }, count }, '[agentHelpers] Chat message rate limit exceeded')
+        throw new ActivepiecesError({
+            code: ErrorCode.CHAT_MESSAGE_LIMIT_EXCEEDED,
+            params: { limit: CHAT_MESSAGES_PER_WINDOW, windowSeconds: CHAT_MESSAGE_RATE_WINDOW_SECONDS },
+        })
+    }
+}
+
 async function incrementAndCheckLimit({ key, limit, ttlSeconds }: { key: string, limit: number, ttlSeconds: number }): Promise<{ allowed: boolean, count: number }> {
     const redis = await redisConnections.useExisting()
     // INCR + EXPIRE in one atomic script: a crash between the two would otherwise leave a key with
@@ -593,6 +610,7 @@ export const agentHelpers = {
     assertProjectSwitchKeepsKey,
     recoverAllStaleStreamingConversations,
     incrementAndCheckLimit,
+    assertMessageRateLimitNotExceeded,
     conversationRepo,
     getUserMemory,
     memoryImportNudgeEligible,

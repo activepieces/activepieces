@@ -1,6 +1,7 @@
 import { isNil, Permission } from '@activepieces/core-utils';
 import {
   Agent,
+  agentBrowserUtils,
   AgentConfig,
   AgentIcon,
   AgentToolType,
@@ -66,6 +67,8 @@ import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
 import { agentEditState } from '../../lib/agent-edit-state';
+
+import { AgentBrowserSettings } from './browser-settings';
 
 const ConfigureAgentSchema = z.object({
   displayName: z.string().min(1, formErrors.required),
@@ -313,6 +316,9 @@ const ConfigureBehaviorTab = ({
           </FormItem>
         )}
       />
+      <AgentBrowserSettings
+        label={<PanelSectionLabel label={t('Browser')} />}
+      />
       <AdvancedSection>
         <FormField
           control={form.control}
@@ -477,13 +483,19 @@ const formValuesOf = (agent: Agent): ConfigureAgentInput => ({
   description: agent.description ?? '',
   icon: agent.icon,
   color: agent.color,
-  draft: agent.draft,
+  draft: withBrowserObject(agent.draft),
 });
 
 const liveValuesOf = (agent: Agent): ConfigureAgentInput | null =>
   isNil(agent.published)
     ? null
-    : { ...formValuesOf(agent), draft: agent.published };
+    : { ...formValuesOf(agent), draft: withBrowserObject(agent.published) };
+
+function withBrowserObject(config: AgentConfig): AgentConfig {
+  return isNil(config.browser)
+    ? config
+    : { ...config, browser: agentBrowserUtils.toConfig(config.browser) };
+}
 
 const ScrollFade = ({
   className,
@@ -583,9 +595,15 @@ const AgentConfigurePanel = forwardRef<
       message: api.extractServerErrorMessage(error, fallback),
     });
 
-  const markSavedUnlessEditedSince = (written: ConfigureAgentInput) => {
+  const markSavedUnlessEditedSince = ({
+    submitted,
+    written,
+  }: {
+    submitted: ConfigureAgentInput;
+    written: ConfigureAgentInput;
+  }) => {
     if (
-      !agentEditState.sameConfig({ left: form.getValues(), right: written })
+      !agentEditState.sameConfig({ left: form.getValues(), right: submitted })
     ) {
       return;
     }
@@ -597,9 +615,10 @@ const AgentConfigurePanel = forwardRef<
 
   const handleSubmit = (values: ConfigureAgentValues) => {
     form.clearErrors('root.serverError');
+    const submitted = structuredClone(form.getValues());
     updateAgent.mutate(toUpdateRequest(values), {
       onSuccess: () => {
-        markSavedUnlessEditedSince(values);
+        markSavedUnlessEditedSince({ submitted, written: values });
         toast(t('Live — every flow using this agent just got the update'));
       },
       onError: (error) =>

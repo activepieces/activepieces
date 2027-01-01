@@ -22,6 +22,7 @@ const GROUPS: AgentToolGroups = {
     configuredFlow: toolSet('run_my_flow'),
     knowledgeBase: toolSet('search_handbook'),
     completion: toolSet('ap_return_output'),
+    browser: toolSet('browser_navigate', 'browser_close'),
 }
 
 function namesFor(source: AgentRunSource): string[] {
@@ -264,3 +265,23 @@ describe('withValidNames', () => {
 })
 
 const PROVIDER_PATTERN = /^[a-zA-Z_][a-zA-Z0-9_-]{0,63}$/
+
+describe('who gets the live browser', () => {
+    it('gives the browser tools to chat runs', () => {
+        expect(namesFor(AgentRunSource.CHAT)).toContain('browser_navigate')
+    })
+
+    it('passes a saved agent the browser group, which the run fills only when the agent turned the browser on', () => {
+        expect(namesFor(AgentRunSource.AGENT)).toContain('browser_navigate')
+        expect(namesFor(AgentRunSource.AGENT)).toContain('gmail_find_email')
+        expect(Object.keys(agentToolPolicy.selectToolsForSource({ source: AgentRunSource.AGENT, groups: { ...GROUPS, browser: {} } }))).not.toContain('browser_navigate')
+    })
+
+    it('keeps the browser out of the agent builder', () => {
+        expect(namesFor(AgentRunSource.AGENT_BUILDER)).not.toContain('browser_navigate')
+    })
+
+    it('passes a flow step the browser group, which the run fills only when the step turned the browser on', () => {
+        expect(namesFor(AgentRunSource.FLOW_STEP)).toContain('browser_navigate')
+    })
+})

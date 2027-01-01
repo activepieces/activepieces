@@ -1,5 +1,6 @@
 import { AgentRunSource } from '@activepieces/core-execution'
 import { TASK_COMPLETION_TOOL_NAME } from '@activepieces/core-piece-types'
+import { BROWSER_TOOL_NAMES } from './browser-tools'
 
 function surfaceFor({ source }: { source: AgentRunSource }): SkillSurface | null {
     if (source === AgentRunSource.CHAT) {
@@ -225,6 +226,7 @@ const AGENT_SKILLS: readonly AgentSkill[] = [
         toolNames: ['ap_platform_guide', 'ap_platform_read', 'ap_platform_write'],
     },
     { name: 'about_activepieces', loadWhen: 'when asked what Activepieces is, how it is hosted or priced', guideTopic: 'about_activepieces', entersBuildPhase: false, toolNames: [] },
+    { name: 'browser', loadWhen: 'before using a live browser the user can watch: opening a website to log in, click, fill a form or submit something there', guideTopic: 'browser', entersBuildPhase: false, requiresTools: true, toolNames: [...BROWSER_TOOL_NAMES] },
 ]
 
 export const agentToolSkills = {
@@ -248,6 +250,7 @@ export type AgentSkill = {
     loadWhen: string
     guideTopic?: string
     entersBuildPhase: boolean
+    requiresTools?: boolean
     toolNames: string[]
 }
 

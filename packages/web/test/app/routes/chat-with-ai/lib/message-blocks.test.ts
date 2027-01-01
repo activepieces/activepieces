@@ -830,6 +830,52 @@ describe('adjacent text parts', () => {
   });
 });
 
+describe('buildMessageBlocks — browser help request', () => {
+  it('lifts browser_request_user out of the thinking steps into its own block with the reason', () => {
+    const { blocks } = buildMessageBlocks({
+      parts: [
+        tool({
+          name: 'browser_navigate',
+          id: 'nav',
+          input: { url: 'https://a.com' },
+        }),
+        tool({
+          name: 'browser_request_user',
+          id: 'help',
+          input: { reason: 'Please solve the captcha' },
+          state: 'input-available',
+        }),
+      ],
+      isStreaming: false,
+      toolCallMeta: {},
+      claimedBuildIds: new Set(),
+    });
+
+    expect(blocks.map((b) => b.kind)).toEqual([
+      'thinking',
+      'browser-request-user',
+    ]);
+    expect(blocks[1]).toEqual({
+      kind: 'browser-request-user',
+      toolCallId: 'help',
+      reason: 'Please solve the captcha',
+    });
+  });
+
+  it('falls back to an empty reason when the input has none', () => {
+    const { blocks } = buildMessageBlocks({
+      parts: [tool({ name: 'browser_request_user', id: 'help' })],
+      isStreaming: false,
+      toolCallMeta: {},
+      claimedBuildIds: new Set(),
+    });
+
+    expect(blocks).toEqual([
+      { kind: 'browser-request-user', toolCallId: 'help', reason: '' },
+    ]);
+  });
+});
+
 const SUMMARY = {
   v: 1,
   risk: 'setting',

@@ -45,6 +45,8 @@ function humanizePieceName(raw: string): string {
   );
 }
 
+const BROWSER_TOOL_PREFIX = 'browser_';
+
 // i18next-parser reads translationKey('...') like t('...'), so these labels
 // get extracted and are translated when they're shown.
 const translationKey = (key: string): string => key;
@@ -161,6 +163,66 @@ const TOOL_LABELS: Record<string, { active: string; done: string }> = {
     active: translationKey('Reading the page'),
     done: translationKey('Read the page'),
   },
+  browser_request_approval: {
+    active: translationKey('Asking for approval'),
+    done: translationKey('Asked for approval'),
+  },
+  browser_navigate: {
+    active: translationKey('Opening'),
+    done: translationKey('Opened'),
+  },
+  browser_navigate_back: {
+    active: translationKey('Going back'),
+    done: translationKey('Went back'),
+  },
+  browser_snapshot: {
+    active: translationKey('Reading the page'),
+    done: translationKey('Read the page'),
+  },
+  browser_take_screenshot: {
+    active: translationKey('Taking a screenshot'),
+    done: translationKey('Took a screenshot'),
+  },
+  browser_click: {
+    active: translationKey('Clicking'),
+    done: translationKey('Clicked'),
+  },
+  browser_hover: {
+    active: translationKey('Hovering over'),
+    done: translationKey('Hovered over'),
+  },
+  browser_type: {
+    active: translationKey('Typing into'),
+    done: translationKey('Typed into'),
+  },
+  browser_fill_form: {
+    active: translationKey('Filling in the form'),
+    done: translationKey('Filled in the form'),
+  },
+  browser_select_option: {
+    active: translationKey('Choosing an option in'),
+    done: translationKey('Chose an option in'),
+  },
+  browser_press_key: {
+    active: translationKey('Pressing'),
+    done: translationKey('Pressed'),
+  },
+  browser_wait_for: {
+    active: translationKey('Waiting for the page'),
+    done: translationKey('Waited for the page'),
+  },
+  browser_handle_dialog: {
+    active: translationKey('Answering a dialog'),
+    done: translationKey('Answered a dialog'),
+  },
+  browser_close: {
+    active: translationKey('Closing the browser'),
+    done: translationKey('Closed the browser'),
+  },
+  browser_request_user: {
+    active: translationKey('Asking you to take over'),
+    done: translationKey('Asked you to take over'),
+  },
   ap_explore_data: {
     active: translationKey('Exploring your data'),
     done: translationKey('Explored your data'),
@@ -197,6 +259,11 @@ function labelForRawToolName(raw: string, variant: 'active' | 'done'): string {
   }
   const label = translateLabel(TOOL_LABELS[raw]?.[variant]);
   if (label) return label;
+  if (raw.startsWith(BROWSER_TOOL_PREFIX)) {
+    return variant === 'active'
+      ? t('Using the browser')
+      : t('Used the browser');
+  }
   if (!raw.startsWith('ap_'))
     return formatUtils.convertEnumToHumanReadable(raw);
   const words = raw.replace(/^ap_/, '').split('_').join(' ');
@@ -234,6 +301,10 @@ function extractToolContext({
   if (!input) return null;
   const parts: string[] = [];
 
+  const browserTarget = browserTargetOf({ input });
+  if (browserTarget) {
+    return browserTarget;
+  }
   if (typeof input.pieceName === 'string') {
     parts.push(humanizePieceName(input.pieceName));
   }
@@ -262,6 +333,24 @@ function extractToolContext({
   }
 
   return parts.length > 0 ? parts.join(' ') : null;
+}
+
+function browserTargetOf({
+  input,
+}: {
+  input: Record<string, unknown>;
+}): string | null {
+  if (typeof input.url === 'string') {
+    const parsed = URL.canParse(input.url) ? new URL(input.url) : null;
+    return parsed?.hostname ?? null;
+  }
+  if (typeof input.element === 'string' && input.element) {
+    return input.element.slice(0, 60);
+  }
+  if (typeof input.key === 'string' && input.key) {
+    return input.key;
+  }
+  return null;
 }
 
 function historyMsgToParts(msg: AgentHistoryMessage): ChatUIMessage['parts'] {

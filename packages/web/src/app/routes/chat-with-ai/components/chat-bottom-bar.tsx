@@ -25,6 +25,7 @@ import {
 import { skippedLabelOf } from '../lib/skipped-label';
 
 import { ActionPreviewCard } from './action-preview-card';
+import { BrowserConnectCard } from './browser-cards';
 import { ChatCardSkeleton } from './chat-card-primitives';
 import { ChatInput, ComposerHandle, ComposerNote } from './chat-input';
 import { ConnectionPickerCard } from './connection-picker-card';
@@ -91,22 +92,23 @@ export function ChatBottomBar({
   let skip: { label: string; run: () => void; blocked: boolean } | null = null;
 
   if (pendingActionPreview) {
-    const toolCallId = pendingActionPreview.toolCallId;
+    const gateId =
+      pendingActionPreview.gateId ?? pendingActionPreview.toolCallId;
     skip = {
       label: pendingActionPreview.adminChange
         ? adminChangeFormat.skipped(pendingActionPreview.adminChange)
         : t('Skipped running {name}', {
             name: pendingActionPreview.actionDisplayName,
           }),
-      run: () => rejectGate(toolCallId, { restoreOnFailure: false }),
+      run: () => rejectGate(gateId, { restoreOnFailure: false }),
       blocked: false,
     };
     activeCard = (
       <ActionPreviewCard
-        key={toolCallId}
+        key={gateId}
         preview={pendingActionPreview}
-        onRun={() => approveGate(toolCallId)}
-        onCancel={() => rejectGate(toolCallId)}
+        onRun={() => approveGate(gateId)}
+        onCancel={() => rejectGate(gateId)}
       />
     );
   } else if (activeDisplayTool) {
@@ -290,6 +292,8 @@ function BlockingDisplayCard({
           onDismiss={onSkip}
         />
       );
+    case 'ap_show_browser_connect':
+      return <BrowserConnectCard onResolve={onResolve} onDismiss={onSkip} />;
     case 'ap_show_project_picker':
       return (
         <ProjectPickerCard

@@ -1,4 +1,5 @@
 import { AIProviderName, AiUsageEnvironment, AiUsageOrigin } from '@activepieces/core-utils'
+import { BrowserProvider } from '@activepieces/shared'
 import { z } from 'zod'
 
 const ID_MAX = 21
@@ -18,7 +19,7 @@ export const AiUsageBlock = z.object({
     agentId: nullableId,
     userId: nullableId,
     runId: nullableId,
-    provider: z.enum(AIProviderName),
+    provider: z.union([z.enum(AIProviderName), z.enum(BrowserProvider)]),
     providerConfigId: nullableId,
     modelId: z.string().min(1).max(MODEL_ID_MAX),
     inputTokens: tokenCounter,

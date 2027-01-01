@@ -1,9 +1,9 @@
 import { ActivepiecesAiConsumerSource, AIProviderName, assertNotNullOrUndefined, ErrorCode } from '@activepieces/core-utils'
 import { aiUtils, modelCatalog, modelTierCatalog } from '@activepieces/server-utils'
 import { AgentConversation, AIProviderModelType, aiProviderUtils, AiToolCapability, AiToolProvider, WorkerJobType } from '@activepieces/shared'
+import { MockEmbeddingModelV3 } from 'ai/test'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
-import { MockEmbeddingModelV3 } from 'ai/test'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { aiProviderService } from '../../../../src/app/ai/ai-provider-service'
 import { aiToolConfigService } from '../../../../src/app/ai/ai-tool-config-service'
@@ -11,6 +11,7 @@ import { aiProviders } from '../../../../src/app/ai/providers'
 import { agentChatModel } from '../../../../src/app/ee/agent/agent-chat-model'
 import { agentHelpers } from '../../../../src/app/ee/agent/agent-helpers'
 import { agentRpcHandlers } from '../../../../src/app/ee/agent/agent-rpc-handlers'
+import * as browserConnectionModule from '../../../../src/app/ee/agent/browser/browser-connection-service'
 import { knowledgeBaseService } from '../../../../src/app/knowledge-base/knowledge-base.service'
 import * as jobQueueModule from '../../../../src/app/workers/job-queue/job-queue'
 import { db } from '../../../helpers/db'
@@ -294,6 +295,24 @@ describe('a chat with no model picked', () => {
 
         expect(response.statusCode).toBe(StatusCodes.OK)
         expect(add.mock.calls.some(([call]) => call.data.jobType === WorkerJobType.EXECUTE_AGENT_RUN)).toBe(true)
+    })
+
+    it('turns the browser off for the turn only when no browser key serves the user', async () => {
+        const ctx = await context()
+        const key = await customKey({ ctx, name: 'Team', models: ['team-model'] })
+        await createTier({ ctx, entries: [{ configId: key.id, modelId: 'team-model' }] })
+        const add = vi.fn()
+        vi.spyOn(jobQueueModule, 'jobQueue').mockImplementation((log) => ({ ...originalJobQueue(log), add }))
+        const conversation = await createConversation({ ctx, body: {} })
+
+        await ctx.post(`${CONVERSATIONS_URL}/${conversation.id}/messages`, { content: 'hello' })
+        await releaseRun({ conversationId: conversation.id })
+        const originalService = browserConnectionModule.browserConnectionService
+        vi.spyOn(browserConnectionModule, 'browserConnectionService').mockImplementation((log) => ({ ...originalService(log), hasConnection: async (): Promise<boolean> => true }))
+        await ctx.post(`${CONVERSATIONS_URL}/${conversation.id}/messages`, { content: 'hello again' })
+
+        const runs = add.mock.calls.map(([call]) => call.data).filter((data) => data.jobType === WorkerJobType.EXECUTE_AGENT_RUN)
+        expect(runs.map((data) => data.browserDenied)).toEqual([true, undefined])
     })
 })
 

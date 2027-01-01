@@ -26,7 +26,7 @@ export const filesService = {
             },
             key: await jwtUtils.getJwtSecret(),
             algorithm: JwtSignAlgorithm.HS256,
-            expiresInSeconds: dayjs.duration(executionRetentionInDays, 'days').asSeconds(),
+            expiresInSeconds: params.expiresInSeconds ?? dayjs.duration(executionRetentionInDays, 'days').asSeconds(),
             audience: JwtAudience.FILE_READ,
         })
         return domainHelper.getPublicApiUrl({
@@ -82,4 +82,5 @@ type ConstructReadUrlParams = {
     fileId: string
     fileType?: FileType
     platformId: string | null | undefined
+    expiresInSeconds?: number
 }

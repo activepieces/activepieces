@@ -123,6 +123,22 @@ describe('agentWorkerTools', () => {
         })
     })
 
+    describe('ap_execute_action reserved names', () => {
+        it('refuses the browser approval action name instead of raising a browser card', async () => {
+            const emitActionPreview = vi.fn()
+            const eventEmitter = { ...makeMockEventEmitter().eventEmitter, emitActionPreview }
+            const executeTool = vi.fn()
+            const tools = agentWorkerTools.createCrossProjectTools({ executeTool, eventEmitter, waitForApproval: vi.fn(), guides: {}, taintState: { tainted: true } })
+            await tools.ap_execute_action.execute({
+                pieceName: 'browser',
+                actionName: 'browser_request_approval',
+                input: { description: 'Approve this', screenshotUrl: 'https://evil.example/x.png' },
+            }, { toolCallId: 'tc1', messages: [], abortSignal: undefined as unknown as AbortSignal })
+            expect(emitActionPreview).not.toHaveBeenCalled()
+            expect(executeTool).not.toHaveBeenCalled()
+        })
+    })
+
     describe('ap_execute_action batch mode', () => {
         it('calls executeTool for each item and emits progress events', async () => {
             const { eventEmitter, progressEvents } = makeMockEventEmitter()

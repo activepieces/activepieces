@@ -1,7 +1,7 @@
 import { flowStructureUtil } from '@activepieces/core-execution'
 import { AGENT_STEP_TIMEOUT_MS } from '@activepieces/core-piece-types'
-import { ActivepiecesError, apId, ApId, ErrorCode, isNil, spreadIfDefined, tryCatch, unique } from '@activepieces/core-utils'
-import { AgentConfig, AgentOutputField, AgentPieceProps, AgentRunSource, AgentTool, AgentToolType, AIProviderName, DEFAULT_AGENT_MAX_STEPS, LATEST_JOB_DATA_SCHEMA_VERSION, MAX_AGENT_OUTPUT_FIELDS, MAX_AGENT_STEP_BUDGET, MAX_AGENT_TEXT_LENGTH, MAX_AGENT_TOOLS, PrincipalType, TASK_COMPLETION_TOOL_NAME, WorkerJobType } from '@activepieces/shared'
+import { ActivepiecesError, AiUsageEnvironment, apId, ApId, ErrorCode, isNil, spreadIfDefined, tryCatch, unique } from '@activepieces/core-utils'
+import { AgentBrowserApproval, AgentBrowserConfig, AgentBrowserPolicy, agentBrowserUtils, AgentConfig, AgentOutputField, AgentPieceProps, AgentRunSource, AgentTool, AgentToolType, AIProviderName, browserSessionUtils, DEFAULT_AGENT_MAX_STEPS, formErrors, LATEST_JOB_DATA_SCHEMA_VERSION, MAX_AGENT_OUTPUT_FIELDS, MAX_AGENT_STEP_BUDGET, MAX_AGENT_TEXT_LENGTH, MAX_AGENT_TOOLS, PrincipalType, TASK_COMPLETION_TOOL_NAME, WorkerJobType } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { FastifyPluginAsyncZod } from 'fastify-type-provider-zod'
 import { StatusCodes } from 'http-status-codes'
@@ -12,7 +12,9 @@ import { redisConnections } from '../../database/redis-connections'
 import { flowRunService } from '../../flows/flow-run/flow-run-service'
 import { flowVersionService } from '../../flows/flow-version/flow-version.service'
 import { assertCreditsAndAppSumoNotExceeded } from '../../platform/billing-provider'
+import { platformService } from '../../platform/platform.service'
 import { projectService } from '../../project/project-service'
+import { userService } from '../../user/user-service'
 import { waitpointService } from '../../waitpoints/waitpoint-service'
 import { WaitpointStatus } from '../../waitpoints/waitpoint-types'
 import { jobQueue, JobType } from '../../workers/job-queue/job-queue'
@@ -81,6 +83,14 @@ export const agentRunController: FastifyPluginAsyncZod = async (app) => {
         const conversationId = apId()
         const runId = apId()
         const log = request.log.child({ conversation: { id: conversationId }, run: { id: runId } })
+        const browserFields = request.body.browser === true
+            ? await flowStepBrowserFields({
+                stepSites: request.body.browserAllowedSites ?? [],
+                agentBrowser: isNil(linked) ? null : agentBrowserUtils.resolve(linked.config.browser),
+                stepApproval: isNil(linked) ? request.body.browserApproval ?? null : null,
+                attended: await isWatchedTest({ environment: flowRun.environment, triggeredBy: flowRun.triggeredBy, platformId: platform.id, log }),
+            })
+            : {}
         if (!isNil(agentId)) {
             await claimWaitpointOrThrow({ waitpointId })
         }
@@ -101,6 +111,7 @@ export const agentRunController: FastifyPluginAsyncZod = async (app) => {
                 ...spreadIfDefined('flowId', flowRun.flowId),
                 environment: flowRun.environment,
                 waitpointId,
+                ...browserFields,
                 flowTools,
                 ...spreadIfDefined('agentId', linked?.id),
                 ...runFields,
@@ -151,6 +162,44 @@ async function resolvePublishedAgent({ projectId, externalId, flowRunId, waitpoi
     return { id: agent.id, config: agent.published }
 }
 
+async function flowStepBrowserFields({ stepSites, agentBrowser, stepApproval, attended }: { stepSites: string[], agentBrowser: AgentBrowserConfig | null, stepApproval: AgentBrowserApproval | null, attended: boolean }): Promise<{ browser: true, attended: boolean, browserAllowedDomains: string[], browserPolicy?: AgentBrowserPolicy }> {
+    const normalizedStepSites = browserSessionUtils.normalizeAllowedSites({ sites: stepSites })
+    if (stepSites.length > 0 && normalizedStepSites.length === 0) {
+        throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: formErrors.browserInvalidSite } })
+    }
+    const sites = agentBrowserUtils.intersectSites({ agentSites: agentBrowser?.allowedSites ?? [], stepSites: normalizedStepSites })
+    if (isNil(sites)) {
+        throw new ActivepiecesError({ code: ErrorCode.VALIDATION, params: { message: 'This step\'s allowed sites and the agent\'s allowed sites have no site in common, so the browser could not open any page. Add a site both lists share.' } })
+    }
+    if (isNil(agentBrowser)) {
+        return {
+            browser: true,
+            attended,
+            browserAllowedDomains: sites,
+            ...(isNil(stepApproval) ? {} : { browserPolicy: { ...agentBrowserUtils.policyOf(agentBrowserUtils.toConfig(true)), approval: stepApproval } }),
+        }
+    }
+    const policy = agentBrowserUtils.policyOf(agentBrowser)
+    const startUrlAllowed = isNil(policy.startUrl) || sites.length === 0 || browserSessionUtils.isHostAllowed({ url: policy.startUrl, allowedDomains: sites })
+    return { browser: true, attended, browserAllowedDomains: sites, browserPolicy: { ...policy, startUrl: startUrlAllowed ? policy.startUrl : null } }
+}
+
+function isHostName(site: string): boolean {
+    return browserSessionUtils.normalizeAllowedSites({ sites: [site] }).length === 1
+}
+
+async function isWatchedTest({ environment, triggeredBy, platformId, log }: { environment: AiUsageEnvironment, triggeredBy: string | undefined, platformId: string, log: FastifyBaseLogger }): Promise<boolean> {
+    if (environment !== AiUsageEnvironment.TESTING || isNil(triggeredBy)) {
+        return false
+    }
+    const { data: tester } = await tryCatch(() => userService(log).getOneByIdAndPlatformIdOrThrow({ id: triggeredBy, platformId }))
+    if (isNil(tester)) {
+        return false
+    }
+    const platform = await platformService(log).getOneWithPlanOrThrow(platformId)
+    return platform.plan.agentsEnabled
+}
+
 async function releaseWaitpointClaim({ waitpointId }: { waitpointId: string }): Promise<void> {
     const redis = await redisConnections.useExisting()
     await redis.del(waitpointClaimKey({ waitpointId }))
@@ -176,6 +225,8 @@ const WAITPOINT_RESUME_LAG_ALLOWANCE_SECONDS = 60 * 60
 const AGENT_RUN_CLAIM_TTL_SECONDS = AGENT_STEP_TIMEOUT_MS / 1_000 + WAITPOINT_RESUME_LAG_ALLOWANCE_SECONDS
 
 const RUNS_PER_MINUTE = 60
+const MAX_ALLOWED_SITES = 50
+const MAX_SITE_LENGTH = 253
 const BUILT_IN_TOOL_PREFIX = 'ap_'
 
 const StartAgentRunRequest = z.object({
@@ -190,6 +241,9 @@ const StartAgentRunRequest = z.object({
     provider: z.enum(AIProviderName).optional(),
     providerConfigId: z.string().optional(),
     modelTierId: z.optional(ApId),
+    browser: z.boolean().optional(),
+    browserAllowedSites: z.array(z.string().max(MAX_SITE_LENGTH, formErrors.browserInvalidSite).refine(isHostName, formErrors.browserInvalidSite)).max(MAX_ALLOWED_SITES).optional(),
+    browserApproval: z.enum(AgentBrowserApproval).optional(),
 })
 
 const StartAgentRunResponse = z.object({

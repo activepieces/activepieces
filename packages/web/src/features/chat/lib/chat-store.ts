@@ -1,6 +1,7 @@
 import { omit } from '@activepieces/core-utils';
 import {
   ActionPreviewEvent,
+  agentGateIds,
   ActionReceiptEvent,
   BatchProgressData,
   BuildPlanEvent,
@@ -38,7 +39,12 @@ function decideGate(
   },
 ): void {
   const before = store.get();
-  const meta = before.toolCallMeta[gateId];
+  const metaKey = agentGateIds.toolCallIdOfGate(gateId);
+  const keyedMeta = before.toolCallMeta[metaKey];
+  const meta =
+    (keyedMeta?.actionPreview?.gateId ?? metaKey) === gateId
+      ? keyedMeta
+      : undefined;
   const { conversationId, interactionEpoch } = before;
   const runsInPlace =
     approved && !!meta?.actionPreview && !meta.actionPreview.isBatch;
@@ -46,8 +52,8 @@ function decideGate(
     ...dismissAndCleanup(prev, gateId),
     ...(runsInPlace && {
       toolCallMeta: {
-        ...omit(prev.toolCallMeta, [gateId]),
-        [gateId]: { approvedPreview: meta.actionPreview },
+        ...omit(prev.toolCallMeta, [metaKey]),
+        [metaKey]: { approvedPreview: meta.actionPreview },
       },
     }),
   }));
@@ -56,9 +62,9 @@ function decideGate(
     const sameSession =
       now.conversationId === conversationId &&
       now.interactionEpoch === interactionEpoch;
-    store.set((prev) => ({ toolCallMeta: stopRunning(prev, gateId) }));
+    store.set((prev) => ({ toolCallMeta: stopRunning(prev, metaKey) }));
     if (!restoreOnFailure || !meta?.actionPreview || !sameSession) return;
-    if (store.get().toolCallMeta[gateId]) return;
+    if (store.get().toolCallMeta[metaKey]) return;
     store.set((prev) => restoreGate(prev, gateId, meta));
     toast.error(t("Couldn't send your decision. Try again."));
   });
@@ -66,12 +72,12 @@ function decideGate(
 
 function stopRunning(
   prev: ChatStoreState,
-  gateId: string,
+  metaKey: string,
 ): Record<string, ToolCallMeta> {
-  const rest = omit(prev.toolCallMeta[gateId] ?? {}, ['approvedPreview']);
+  const rest = omit(prev.toolCallMeta[metaKey] ?? {}, ['approvedPreview']);
   return Object.keys(rest).length > 0
-    ? { ...prev.toolCallMeta, [gateId]: rest }
-    : omit(prev.toolCallMeta, [gateId]);
+    ? { ...prev.toolCallMeta, [metaKey]: rest }
+    : omit(prev.toolCallMeta, [metaKey]);
 }
 
 function restoreGate(
@@ -81,7 +87,10 @@ function restoreGate(
 ): Partial<ChatStoreState> {
   return {
     dismissedGateIds: omit(prev.dismissedGateIds, [gateId]),
-    toolCallMeta: { ...prev.toolCallMeta, [gateId]: meta },
+    toolCallMeta: {
+      ...prev.toolCallMeta,
+      [agentGateIds.toolCallIdOfGate(gateId)]: meta,
+    },
   };
 }
 
@@ -121,6 +130,7 @@ export type ChatStoreState = {
   lastDismissedFormId: string | null;
   taskPanelToolCallId: string | null;
   taskPanelAutoOpen: boolean;
+  browserPanelDismissedKey: string | null;
   chatAreaWidth: number;
   interactionEpoch: number;
 
@@ -137,6 +147,8 @@ export type ChatStoreState = {
   openTaskPanel: (toolCallId: string) => void;
   setChatAreaWidth: (width: number) => void;
   closeTaskPanel: () => void;
+  dismissBrowserPanel: (sessionKey: string) => void;
+  showBrowserPanel: () => void;
 };
 
 export type ChatStore = ReturnType<typeof createChatStore>;
@@ -147,7 +159,9 @@ function dismissAndCleanup(
 ): Partial<ChatStoreState> {
   return {
     dismissedGateIds: { ...prev.dismissedGateIds, [gateId]: true },
-    toolCallMeta: omit(prev.toolCallMeta, [gateId]),
+    toolCallMeta: omit(prev.toolCallMeta, [
+      agentGateIds.toolCallIdOfGate(gateId),
+    ]),
   };
 }
 
@@ -162,6 +176,7 @@ export const createChatStore = () =>
     lastDismissedFormId: null,
     taskPanelToolCallId: null,
     taskPanelAutoOpen: true,
+    browserPanelDismissedKey: null,
     chatAreaWidth: 0,
     interactionEpoch: 0,
 
@@ -214,6 +229,12 @@ export const createChatStore = () =>
     closeTaskPanel: () => {
       set({ taskPanelToolCallId: null, taskPanelAutoOpen: false });
     },
+    dismissBrowserPanel: (sessionKey: string) => {
+      set({ browserPanelDismissedKey: sessionKey });
+    },
+    showBrowserPanel: () => {
+      set({ browserPanelDismissedKey: null, taskPanelToolCallId: null });
+    },
     setChatAreaWidth: (width: number) => {
       set({ chatAreaWidth: width });
     },
@@ -252,10 +273,14 @@ function selectPendingActionPreview({
     predicate: (_name, p) => {
       if (p.state !== 'input-available') return false;
       const id = chatPartUtils.getToolCallId(p);
-      return !!id && !!state.toolCallMeta[id]?.actionPreview;
+      const preview = id ? state.toolCallMeta[id]?.actionPreview : undefined;
+      return (
+        !!preview &&
+        !state.dismissedGateIds[preview.gateId ?? preview.toolCallId]
+      );
     },
   });
-  if (!isNotDismissed(part, state)) return taskActionPreview(state);
+  if (!part) return taskActionPreview(state);
   const toolCallId = chatPartUtils.getToolCallId(part);
   return state.toolCallMeta[toolCallId]?.actionPreview ?? null;
 }
