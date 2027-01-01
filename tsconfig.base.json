@@ -1304,6 +1304,9 @@
       "@activepieces/piece-skyvern": [
         "packages/pieces/community/skyvern/src/index.ts"
       ],
+      "@activepieces/piece-skavio": [
+        "packages/pieces/community/skavio/src/index.ts"
+      ],
       "@activepieces/piece-slack": [
         "packages/pieces/community/slack/src/index.ts"
       ],
