@@ -1,7 +1,8 @@
-import { Node, useReactFlow } from '@xyflow/react';
+import { useReactFlow } from '@xyflow/react';
 import { useCallback, useEffect } from 'react';
 
 import { useBuilderStateContext } from '../../builder-hooks';
+import { flowCanvasHooks } from '../hooks';
 import { flowCanvasConsts } from '../utils/consts';
 import { flowCanvasUtils } from '../utils/flow-canvas-utils';
 import { ApNode, CanvasOrientation } from '../utils/types';
@@ -19,7 +20,8 @@ const useFitToView = ({
   hasCanvasBeenInitialised: boolean;
   selectedStep: string | null;
 }) => {
-  const { setViewport, getNodes, getNode, getViewport } = useReactFlow();
+  const { setViewport, getNodes } = useReactFlow();
+  const revealStep = flowCanvasHooks.useRevealStep();
   const canvasOrientation = useBuilderStateContext(
     (state) => state.canvasOrientation,
   );
@@ -98,92 +100,17 @@ const useFitToView = ({
     [getNodes, canvasHeight, setViewport, canvasWidth, canvasOrientation],
   );
 
-  const adjustViewportForSelectedStep = (stepId: string) => {
-    const node = getNode(stepId);
-    if (!node) return;
-
-    const viewport = getViewport();
-
-    const canvas = {
-      height: canvasHeight / viewport.zoom,
-      width: canvasWidth / viewport.zoom,
-    };
-
-    const nodePositionInRelationToCanvas = calculateNodePositionInCanvas(
-      canvasWidth,
-      node,
-      viewport.zoom,
-    );
-
-    if (isNodeOutOfView(nodePositionInRelationToCanvas, canvas)) {
-      const delta = calculateViewportDelta(
-        nodePositionInRelationToCanvas,
-        canvas,
-      );
-
-      setViewport({
-        x: viewport.x + delta.x,
-        y: viewport.y - delta.y - flowCanvasConsts.AP_NODE_SIZE.STEP.height,
-        zoom: viewport.zoom,
-      });
-    }
-  };
-
   useEffect(() => {
     if (!hasCanvasBeenInitialised) return;
 
     handleFitToView({ isInitialRenderCall: true });
 
     if (selectedStep) {
-      adjustViewportForSelectedStep(selectedStep);
+      revealStep({ stepName: selectedStep, animate: false });
     }
   }, [hasCanvasBeenInitialised]);
 
   return { handleFitToView };
 };
-
-const calculateNodePositionInCanvas = (
-  canvasWidth: number,
-  node: Node,
-  zoom: number,
-) => ({
-  x:
-    node.position.x +
-    canvasWidth / 2 -
-    (flowCanvasConsts.AP_NODE_SIZE.STEP.width * zoom) / 2,
-  y:
-    node.position.y +
-    flowCanvasConsts.AP_NODE_SIZE.GRAPH_END_WIDGET.height +
-    verticalPaddingOnFitView * zoom,
-});
-
-const isNodeOutOfView = (
-  nodePosition: { x: number; y: number },
-  canvas: { width: number; height: number },
-) =>
-  nodePosition.y > canvas.height ||
-  nodePosition.x > canvas.width ||
-  nodePosition.x < 0;
-
-const calculateViewportDelta = (
-  nodePosition: { x: number; y: number },
-  canvas: { width: number; height: number },
-) => ({
-  x:
-    nodePosition.x > canvas.width
-      ? -1 *
-        (nodePosition.x -
-          canvas.width +
-          flowCanvasConsts.AP_NODE_SIZE.STEP.width * 2)
-      : nodePosition.x < 0
-      ? -1 * nodePosition.x
-      : 0,
-  y:
-    nodePosition.y > canvas.height
-      ? nodePosition.y -
-        canvas.height +
-        flowCanvasConsts.AP_NODE_SIZE.STEP.height
-      : 0,
-});
 
 export { useFitToView };
