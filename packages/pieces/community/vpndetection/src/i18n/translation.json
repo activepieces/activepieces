@@ -1,0 +1,12 @@
+{
+  "Detect VPN, Tor, relay, proxy, hosting and bot IP addresses, with location and ASN.": "Detect VPN, Tor, relay, proxy, hosting and bot IP addresses, with location and ASN.",
+  "Get a free key, with no card, at https://app.vpndetection.io and paste it here.\n\nA free key answers the VPN, Tor and relay flags, location and ASN. A paid plan, at the volume you need, answers more fields, among them hosting, proxy, CDN and bot detection: https://vpndetection.io/pricing": "Get a free key, with no card, at https://app.vpndetection.io and paste it here.\n\nA free key answers the VPN, Tor and relay flags, location and ASN. A paid plan, at the volume you need, answers more fields, among them hosting, proxy, CDN and bot detection: https://vpndetection.io/pricing",
+  "Lookup IP": "Lookup IP",
+  "Lookup IPs": "Lookup IPs",
+  "Checks whether an IP address is a VPN, Tor, relay, proxy, hosting or bot address, with its location and ASN.": "Checks whether an IP address is a VPN, Tor, relay, proxy, hosting or bot address, with its location and ASN.",
+  "Checks up to 1000 IP addresses in one call. Needs a key on a paid plan.": "Checks up to 1000 IP addresses in one call. Needs a key on a paid plan.",
+  "IP Address": "IP Address",
+  "IP Addresses": "IP Addresses",
+  "The IPv4 or IPv6 address to check.": "The IPv4 or IPv6 address to check.",
+  "The addresses to check, at most 1000. Duplicates are looked up once.": "The addresses to check, at most 1000. Duplicates are looked up once."
+}
