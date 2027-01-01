@@ -12,7 +12,7 @@
     "@activepieces/core-utils": "workspace:*",
     "@activepieces/core-piece-types": "workspace:*",
     "dayjs": "1.11.9",
-    "semver": "7.6.0",
+    "semver": "7.8.6",
     "socket.io-client": "4.8.1",
     "tslib": "2.6.2",
     "zod": "4.3.6"
