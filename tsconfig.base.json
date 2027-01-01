@@ -135,6 +135,9 @@
       "@activepieces/piece-attio": [
         "packages/pieces/community/attio/src/index.ts"
       ],
+      "@activepieces/piece-authkey": [
+        "packages/pieces/community/authkey/src/index.ts"
+      ],
       "@activepieces/piece-autocalls": [
         "packages/pieces/community/autocalls/src/index.ts"
       ],
