@@ -4,17 +4,13 @@ import { HttpMethod } from '@activepieces/pieces-common';
 import { campaignMonitorAuth } from '../auth';
 
 export const clientId = Property.Dropdown({
-  displayName: 'Client Account',
+  displayName: 'Client',
   refreshers: [],
   required: true,
   auth: campaignMonitorAuth,
   options: async ({ auth }) => {
     if (!auth) {
-      return {
-        disabled: true,
-        placeholder: 'Please connect your account.',
-        options: [],
-      };
+      return disabledDropdown('Connect your account first.');
     }
 
     const response = await makeRequest<{ ClientID: string; Name: string }[]>({
@@ -26,6 +22,7 @@ export const clientId = Property.Dropdown({
 
     return {
       disabled: false,
+      placeholder: clients.length === 0 ? 'No clients found.' : undefined,
       options: clients.map((client) => {
         return {
           label: client.Name,
@@ -38,16 +35,15 @@ export const clientId = Property.Dropdown({
 
 export const listId = Property.Dropdown({
   auth: campaignMonitorAuth,
-  displayName: 'List ID',
+  displayName: 'List',
   refreshers: ['clientId'],
   required: true,
   options: async ({ auth, clientId }) => {
-    if (!auth || !clientId) {
-      return {
-        disabled: true,
-        placeholder: 'Please connect your account.',
-        options: [],
-      };
+    if (!auth) {
+      return disabledDropdown('Connect your account first.');
+    }
+    if (!clientId) {
+      return disabledDropdown('Select a client first.');
     }
 
     const response = await makeRequest<{ ListID: string; Name: string }[]>({
@@ -59,6 +55,7 @@ export const listId = Property.Dropdown({
 
     return {
       disabled: false,
+      placeholder: lists.length === 0 ? 'No lists found.' : undefined,
       options: lists.map((list) => {
         return {
           label: list.Name,
@@ -129,6 +126,13 @@ export const customFields = Property.DynamicProperties({
             },
           });
           break;
+        case 'Country':
+        case 'USState':
+          fields[field.Key] = buildLocationField({
+            displayName: field.FieldName,
+            options: field.FieldOptions,
+          });
+          break;
         case 'MultiSelectMany':
           fields[field.Key] = Property.StaticMultiSelectDropdown({
             displayName: field.FieldName,
@@ -151,16 +155,15 @@ export const customFields = Property.DynamicProperties({
 export const sentCampaignId = Property.Dropdown({
   auth: campaignMonitorAuth,
   displayName: 'Campaign',
-  description: 'A sent campaign of the selected client, newest first.',
+  description: 'Sent campaigns, newest first.',
   refreshers: ['clientId'],
   required: true,
   options: async ({ auth, clientId }) => {
-    if (!auth || !clientId) {
-      return {
-        disabled: true,
-        placeholder: 'Please connect your account and select a client.',
-        options: [],
-      };
+    if (!auth) {
+      return disabledDropdown('Connect your account first.');
+    }
+    if (!clientId) {
+      return disabledDropdown('Select a client first.');
     }
     const options: { label: string; value: string }[] = [];
     let page = 1;
@@ -197,16 +200,15 @@ export const sentCampaignId = Property.Dropdown({
 export const smartEmailId = Property.Dropdown({
   auth: campaignMonitorAuth,
   displayName: 'Smart Email',
-  description: 'An active smart transactional email of the selected client.',
+  description: 'Only active smart emails are listed.',
   refreshers: ['clientId'],
   required: true,
   options: async ({ auth, clientId }) => {
-    if (!auth || !clientId) {
-      return {
-        disabled: true,
-        placeholder: 'Please connect your account and select a client.',
-        options: [],
-      };
+    if (!auth) {
+      return disabledDropdown('Connect your account first.');
+    }
+    if (!clientId) {
+      return disabledDropdown('Select a client first.');
     }
     const response = await makeRequest<{ ID: string; Name: string }[]>({
       auth: { apiKey: auth.secret_text },
@@ -228,16 +230,14 @@ export const smartEmailId = Property.Dropdown({
 export const draftCampaignId = Property.Dropdown({
   auth: campaignMonitorAuth,
   displayName: 'Draft Campaign',
-  description: 'A draft campaign of the selected client.',
   refreshers: ['clientId'],
   required: true,
   options: async ({ auth, clientId }) => {
-    if (!auth || !clientId) {
-      return {
-        disabled: true,
-        placeholder: 'Please connect your account and select a client.',
-        options: [],
-      };
+    if (!auth) {
+      return disabledDropdown('Connect your account first.');
+    }
+    if (!clientId) {
+      return disabledDropdown('Select a client first.');
     }
     const response = await makeRequest<
       { CampaignID: string; Name: string; Subject: string }[]
@@ -262,16 +262,14 @@ export const draftCampaignId = Property.Dropdown({
 export const listIds = Property.MultiSelectDropdown({
   auth: campaignMonitorAuth,
   displayName: 'Lists',
-  description: 'Lists the campaign is sent to.',
   refreshers: ['clientId'],
   required: false,
   options: async ({ auth, clientId }) => {
-    if (!auth || !clientId) {
-      return {
-        disabled: true,
-        placeholder: 'Please connect your account and select a client.',
-        options: [],
-      };
+    if (!auth) {
+      return disabledDropdown('Connect your account first.');
+    }
+    if (!clientId) {
+      return disabledDropdown('Select a client first.');
     }
     const response = await makeRequest<{ ListID: string; Name: string }[]>({
       auth: { apiKey: auth.secret_text },
@@ -280,6 +278,7 @@ export const listIds = Property.MultiSelectDropdown({
     });
     return {
       disabled: false,
+      placeholder: response.body.length === 0 ? 'No lists found.' : undefined,
       options: response.body.map((list) => ({
         label: list.Name,
         value: list.ListID,
@@ -291,16 +290,14 @@ export const listIds = Property.MultiSelectDropdown({
 export const segmentIds = Property.MultiSelectDropdown({
   auth: campaignMonitorAuth,
   displayName: 'Segments',
-  description: 'Segments the campaign is sent to.',
   refreshers: ['clientId'],
   required: false,
   options: async ({ auth, clientId }) => {
-    if (!auth || !clientId) {
-      return {
-        disabled: true,
-        placeholder: 'Please connect your account and select a client.',
-        options: [],
-      };
+    if (!auth) {
+      return disabledDropdown('Connect your account first.');
+    }
+    if (!clientId) {
+      return disabledDropdown('Select a client first.');
     }
     const response = await makeRequest<{ SegmentID: string; Title: string }[]>({
       auth: { apiKey: auth.secret_text },
@@ -318,3 +315,31 @@ export const segmentIds = Property.MultiSelectDropdown({
     };
   },
 });
+
+function disabledDropdown(placeholder: string) {
+  return {
+    disabled: true,
+    placeholder,
+    options: [],
+  };
+}
+
+function buildLocationField({
+  displayName,
+  options,
+}: {
+  displayName: string;
+  options: string[];
+}) {
+  if (options.length === 0) {
+    return Property.ShortText({ displayName, required: false });
+  }
+  return Property.StaticDropdown({
+    displayName,
+    required: false,
+    options: {
+      disabled: false,
+      options: options.map((option) => ({ label: option, value: option })),
+    },
+  });
+}

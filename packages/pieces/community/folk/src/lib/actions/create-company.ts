@@ -11,74 +11,51 @@ export const createCompany = createAction({
   name: 'createCompany',
   classification: 'WRITE',
   displayName: 'Create Company',
-  description: 'Create a new company in your Folk workspace. You can add emails, links, phone numbers, and assign it to a group.',
+  description: 'Create a company in your Folk workspace, or update the one that already has the same name.',
   audience: 'human',
   outputSchema: folkOutputSchemas.legacyCompanyWrite,
   aiMetadata: {
-    description: 'Creates a new company record in the Folk CRM, optionally attaching addresses, emails, phone numbers, URLs, an industry, and a group assignment. Use when a company does not yet exist in Folk; only the company name is required. Not idempotent: each call creates a separate company even with identical input, so guard against duplicates (e.g. search with Find Company first).',
+    description: 'Creates a company record in the Folk CRM, optionally attaching addresses, emails, phone numbers, URLs, an industry, and a group assignment. Only the company name is required. Company names are unique in Folk: if the name already exists, that company is updated and returned instead, with the given text fields replaced and the given lists and group added. Search with Find Company first to avoid changing an existing company.',
     idempotent: false,
   },
+  propertyGroups: [
+    {
+      key: 'company',
+      label: 'Company',
+      icon: 'users',
+      display: 'section',
+      props: ['name', 'industry', 'description', 'groupId'],
+    },
+    {
+      key: 'contact',
+      label: 'Contact Details',
+      icon: 'inbox',
+      display: 'section',
+      props: ['emails', 'phones', 'urls', 'addresses'],
+    },
+  ],
   props: {
     name: Property.ShortText({
       displayName: 'Company Name',
-      description: 'The name of the company',
+      description: 'If Folk already has a company with this name, that company is updated instead.',
       required: true,
-    }),
-    description: Property.LongText({
-      displayName: 'Description',
-      description: 'A short description of the company',
-      required: false,
+      placeholder: 'e.g. Acme Inc.',
     }),
     industry: Property.ShortText({
       displayName: 'Industry',
-      description: 'The industry the company operates in',
       required: false,
+      placeholder: 'e.g. Software',
     }),
-    addresses: Property.Array({
-      displayName: 'Addresses',
-      description: 'Physical addresses for the company. The first address is primary.',
+    description: Property.LongText({
+      displayName: 'Description',
       required: false,
-      properties: {
-        value: Property.ShortText({
-          displayName: 'Address',
-          required: true,
-        }),
-      },
+      placeholder: 'What the company does',
     }),
-    emails: Property.Array({
-      displayName: 'Emails',
-      description: 'Email addresses for the company. The first email is primary.',
-      required: false,
-      properties: {
-        value: Property.ShortText({
-          displayName: 'Email',
-          required: true,
-        }),
-      },
-    }),
-    phones: Property.Array({
-      displayName: 'Phone Numbers',
-      description: 'Phone numbers for the company. The first phone is primary.',
-      required: false,
-      properties: {
-        value: Property.ShortText({
-          displayName: 'Phone Number',
-          required: true,
-        }),
-      },
-    }),
-    urls: Property.Array({
-      displayName: 'URLs',
-      description: 'Website URLs for the company. The first URL is primary.',
-      required: false,
-      properties: {
-        value: Property.ShortText({
-          displayName: 'URL',
-          required: true,
-        }),
-      },
-    }),
-    groupId: folkProps.group_id(false, 'Group ID'),
+    groupId: folkProps.group_id({ description: 'The company is added to this group.' }),
+    emails: folkProps.emails(),
+    phones: folkProps.phones(),
+    urls: folkProps.urls(),
+    addresses: folkProps.addresses(),
   },
   async run(context) {
     const body = folkLegacy.companyBody({ props: context.propsValue });

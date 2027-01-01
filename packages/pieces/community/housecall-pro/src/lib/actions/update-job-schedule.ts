@@ -1,4 +1,4 @@
-import { createAction, Property } from "@activepieces/pieces-framework";
+import { createAction, MarkdownVariant, Property } from "@activepieces/pieces-framework";
 import { housecallProAuth, makeHousecallProRequest } from "../common";
 import { HttpMethod } from "@activepieces/pieces-common";
 
@@ -7,46 +7,55 @@ export const updateJobSchedule = createAction({
   name: "update_job_schedule",
   classification: 'WRITE',
   displayName: "Update Job Schedule",
-  description: "Updates a job's schedule. Jobs with multi days feature containing more than 1 appointment can't be updated through this action.",
+  description: "Sets a job's schedule.",
   audience: 'both',
   aiMetadata: { description: 'Overwrites the schedule (start time, end time, arrival window, dispatched employees) of an existing Housecall Pro job, identified by job ID. Use to reschedule or re-dispatch a single-appointment job; not idempotent since it mutates the job and can trigger customer/pro notifications on each call. Cannot update multi-day jobs that contain more than one appointment.', idempotent: false },
+  propertyGroups: [
+    { key: "job", label: "Job", display: "section", icon: "inbox", props: ["job_id"] },
+    { key: "schedule", label: "Schedule", display: "section", icon: "calendar", props: ["info", "start_time", "end_time", "arrival_window_in_minutes", "notify", "notify_pro", "dispatched_employees"] },
+  ],
   props: {
     job_id: Property.ShortText({
       displayName: "Job ID",
-      description: "The ID of the job to update schedule for",
+      description: "ID of the job, e.g. from a Get Jobs step.",
       required: true,
+    }),
+    info: Property.MarkDown({
+      value: "Replaces the job's schedule. Multi-day jobs can't be updated here.",
+      variant: MarkdownVariant.INFO,
     }),
     start_time: Property.ShortText({
       displayName: "Start Time",
-      description: "Start time of job in ISO8601 format (e.g., 2021-01-14T20:14:00)",
+      placeholder: "2026-01-14T09:00",
+      width: "half",
       required: true,
     }),
     end_time: Property.ShortText({
       displayName: "End Time",
-      description: "End time of job in ISO8601 format (e.g., 2021-01-14T21:14:00)",
+      placeholder: "2026-01-14T11:00",
+      width: "half",
       required: true,
     }),
     arrival_window_in_minutes: Property.Number({
-      displayName: "Arrival Window (minutes)",
-      description: "Integer value in minutes of arrival window",
+      displayName: "Arrival Window",
+      description: "Length of the customer's arrival window, in minutes.",
       required: false,
     }),
     notify: Property.Checkbox({
-      displayName: "Notify",
-      description: "Notify the customer of the update schedule",
+      displayName: "Notify Customer",
       required: false,
       defaultValue: true,
     }),
     notify_pro: Property.Checkbox({
       displayName: "Notify Pro",
-      description: "Notify the pros of the update schedule",
       required: false,
       defaultValue: true,
     }),
     expand: Property.StaticMultiSelectDropdown({
-      displayName: "Expand",
-      description: "Expand related entities",
+      displayName: "Include Related Data",
+      description: "Extra data to add to the response.",
       required: false,
+      advanced: true,
       options: {
         options: [
           { label: "Assigned Employees", value: "assigned_employees" },
@@ -55,7 +64,7 @@ export const updateJobSchedule = createAction({
     }),
     dispatched_employees: Property.Array({
       displayName: "Dispatched Employees",
-      description: "Array of employee objects with employee_id",
+      description: "Each item is an object with an employee_id.",
       required: false,
     }),
   },

@@ -392,9 +392,7 @@ async function upsertContact({
 	};
 	if (fields) {
 		body['fields'] = Object.fromEntries(
-			Object.entries(fields).filter(
-				([, value]) => value !== null && value !== undefined && value !== '',
-			),
+			Object.entries(fields).filter(([, value]) => !isEmptyFieldValue(value)),
 		);
 	}
 	if (status) {
@@ -492,11 +490,62 @@ async function startAutomation({
 	});
 }
 
-function contactPathId({ contact }: { contact: string }): string {
-	if (!contact.includes('@')) {
-		return contact;
+async function listAllLists({
+	auth,
+}: {
+	auth: EmailOctopusAuthValue;
+}): Promise<EmailOctopusListDetails[]> {
+	return await collectAllPages({
+		fetchPage: ({ startingAfter }) =>
+			listListsPage({ auth, limit: MAX_PAGE_SIZE, startingAfter }),
+	});
+}
+
+async function listAllCampaigns({
+	auth,
+}: {
+	auth: EmailOctopusAuthValue;
+}): Promise<EmailOctopusCampaign[]> {
+	return await collectAllPages({
+		fetchPage: ({ startingAfter }) =>
+			listCampaignsPage({ auth, limit: MAX_PAGE_SIZE, startingAfter }),
+	});
+}
+
+async function collectAllPages<T>({
+	fetchPage,
+}: {
+	fetchPage: (params: { startingAfter?: string }) => Promise<EmailOctopusPage<T>>;
+}): Promise<T[]> {
+	let items: T[] = [];
+	let cursor: string | undefined = undefined;
+	for (let pageIndex = 0; pageIndex < MAX_PAGES; pageIndex++) {
+		const page: EmailOctopusPage<T> = await fetchPage({ startingAfter: cursor });
+		items = [...items, ...page.data];
+		const next: string | undefined = page.paging?.next?.starting_after;
+		if (!next || next === cursor) {
+			break;
+		}
+		cursor = next;
 	}
-	return createHash('md5').update(contact.toLowerCase()).digest('hex');
+	return items;
+}
+
+function isEmptyFieldValue(value: unknown): boolean {
+	return (
+		value === null ||
+		value === undefined ||
+		value === '' ||
+		(Array.isArray(value) && value.length === 0)
+	);
+}
+
+function contactPathId({ contact }: { contact: string }): string {
+	const trimmed = contact.trim();
+	if (!trimmed.includes('@')) {
+		return trimmed;
+	}
+	return createHash('md5').update(trimmed.toLowerCase()).digest('hex');
 }
 
 function pageQuery({ limit, startingAfter }: PageParams): QueryParams {
@@ -508,6 +557,7 @@ function pageQuery({ limit, startingAfter }: PageParams): QueryParams {
 
 export const emailOctopusApi = {
 	listLists,
+	listAllLists,
 	listListsPage,
 	getList,
 	createList,
@@ -521,6 +571,7 @@ export const emailOctopusApi = {
 	updateTag,
 	deleteTag,
 	listCampaigns,
+	listAllCampaigns,
 	listCampaignsPage,
 	getCampaign,
 	getCampaignContactReport,
@@ -537,6 +588,9 @@ export const emailOctopusApi = {
 	updateContactsBatch,
 	startAutomation,
 };
+
+const MAX_PAGE_SIZE = 100;
+const MAX_PAGES = 50;
 
 type PageParams = { limit?: number; startingAfter?: string };
 

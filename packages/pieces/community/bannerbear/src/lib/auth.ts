@@ -4,9 +4,17 @@ import { bannerbearClient } from './common/client';
 
 export const bannerbearAuth = PieceAuth.SecretText({
   displayName: 'API Key',
-  description: `Your Bannerbear API key. Both key types work:
-- **V5 key** (starts with \`bb_ak_v5_\`): in Bannerbear open **Settings → API Keys** and create a key.
-- **V2 project key** (older accounts): open your project, then **Settings → API Key**.
+  description: `Your Bannerbear API key. Both key types work.
+
+**V5 key** (starts with \`bb_ak_v5_\`)
+1. Open [API Keys](https://app.bannerbear.com/v5/api_keys) in Bannerbear.
+2. Create a key and copy it.
+3. Paste it below.
+
+**V2 project key** (older accounts)
+1. Open your project in Bannerbear.
+2. Go to **Settings → Project API Key**.
+3. Copy the key and paste it below.
 
 Master keys are not supported.`,
   required: true,

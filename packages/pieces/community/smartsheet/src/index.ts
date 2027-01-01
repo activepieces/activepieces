@@ -1,6 +1,5 @@
-import { createPiece, PieceAuth } from '@activepieces/pieces-framework';
+import { createPiece } from '@activepieces/pieces-framework';
 import { PieceCategory } from '@activepieces/pieces-framework';
-import { HttpMethod, HttpRequest, httpClient } from '@activepieces/pieces-common';
 
 // Actions
 import { addRowToSheet } from './lib/actions/add-row-to-sheet';
@@ -17,28 +16,15 @@ import { newAttachmentTrigger } from './lib/triggers/new-attachment-trigger';
 import { newCommentTrigger } from './lib/triggers/new-comment-trigger';
 import { smartsheetAuth } from './lib/auth';
 
-const markdownDescription = `
-To obtain your Smartsheet access token:
-
-1. Sign in to your Smartsheet account.
-2. Click on your profile picture in the top right corner.
-3. Select **Personal Settings** from the dropdown menu.
-4. In the left panel, click **API Access**.
-5. Click **Generate new access token**.
-6. Enter a name for your token (e.g., "Activepieces Integration").
-7. Click **OK** to generate the token..
-8. Copy the access token and paste it into the connection field.
-`;
-
 export const smartsheet = createPiece({
 	displayName: 'Smartsheet',
 	description:
 		'Dynamic work execution platform for teams to plan, capture, manage, automate, and report on work at scale.',
 	auth: smartsheetAuth,
-	minimumSupportedRelease: '0.36.1',
+	minimumSupportedRelease: '0.88.2',
 	logoUrl: 'https://cdn.activepieces.com/pieces/smartsheet.png',
 	categories: [PieceCategory.PRODUCTIVITY],
-	authors: ['onyedikachi-david', 'kishanprmr'],
+	authors: ['onyedikachi-david', 'kishanprmr', 'Talaljaber'],
 	actions: [
 		addRowToSheet,
 		updateRow,

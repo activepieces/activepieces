@@ -1,7 +1,8 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction } from '@activepieces/pieces-framework';
 import { raindropAuth } from '../auth';
 import { raindropClient } from '../common/client';
+import { raindropProps } from '../common/props';
 import type { RaindropItem } from '../common/types';
 import { raindropUtils } from '../common/utils';
 import { getRaindropOutputSchema } from '../output-schemas';
@@ -20,12 +21,7 @@ export const getRaindropAction = createAction({
     idempotent: true,
   },
   props: {
-    raindrop_id: Property.ShortText({
-      displayName: 'Bookmark ID',
-      description:
-        'The numeric ID of the bookmark. You can find it in the URL when viewing the bookmark in Raindrop.io (e.g. raindrop.io/app/raindrop/123456789).',
-      required: true,
-    }),
+    raindrop_id: raindropProps.bookmarkId(),
   },
   async run(context) {
     const { raindrop_id } = context.propsValue;

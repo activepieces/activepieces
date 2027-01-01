@@ -1,14 +1,14 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
-import { netsuiteAuth } from '../..';
-import { NetSuiteClient } from '../common/client';
+import { netsuiteAuth } from '../auth';
+import { NetSuiteClient, netsuiteErrors } from '../common/client';
 
 export const executeDataset = createAction({
   name: 'executeDataset',
   classification: 'SEARCH',
   auth: netsuiteAuth,
   displayName: 'Execute Dataset',
-  description: 'Execute Dataset on NetSuite.',
+  description: 'Runs a saved dataset and returns every result row.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -19,6 +19,7 @@ export const executeDataset = createAction({
     datasetId: Property.Dropdown({
       auth: netsuiteAuth,
       displayName: 'Dataset',
+      description: 'Datasets saved in NetSuite Analytics.',
       required: true,
       refreshers: [],
       options: async ({ auth }) => {
@@ -32,21 +33,38 @@ export const executeDataset = createAction({
 
         const client = new NetSuiteClient(auth.props);
 
-        const items = await client.makePaginatedRequest<{
-          id: string;
-          name: string;
-        }>({
-          method: HttpMethod.GET,
-          url: `${client.baseUrl}/services/rest/query/v1/dataset`,
-        });
+        try {
+          const items = await client.makePaginatedRequest<{
+            id: string;
+            name: string;
+          }>({
+            method: HttpMethod.GET,
+            url: `${client.baseUrl}/services/rest/query/v1/dataset`,
+          });
 
-        return {
-          disabled: false,
-          options: items.map((item) => ({
-            label: item.name,
-            value: item.id,
-          })),
-        };
+          if (items.length === 0) {
+            return {
+              disabled: false,
+              options: [],
+              placeholder:
+                'No datasets found. Create one in NetSuite Analytics first.',
+            };
+          }
+
+          return {
+            disabled: false,
+            options: items.map((item) => ({
+              label: item.name,
+              value: item.id,
+            })),
+          };
+        } catch (error) {
+          return {
+            disabled: true,
+            options: [],
+            placeholder: netsuiteErrors.datasetsMessage({ error }),
+          };
+        }
       },
     }),
   },

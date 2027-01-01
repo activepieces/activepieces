@@ -15,12 +15,16 @@ export const timeoutUser = createAction({
       'Time out a user in a Twitch channel\'s chat for duration seconds (1 to 1209600 = 14 days; default channel: the connected account). Requires moderator:manage:banned_users; the connected account acts as the moderator and must have moderator rights. Repeating replaces the current timeout; a permanently banned user cannot be timed out. Returns broadcaster_id, moderator_id, user_id, created_at and end_time. Not idempotent: end_time moves on each call. This takes away the user\'s access or role; confirm with the user before calling it.',
     idempotent: false,
   },
+  propertyGroups: [
+    { key: 'channel', display: 'section', label: 'Channel', icon: 'user', props: ['broadcaster_id'] },
+    { key: 'user_to_time_out', display: 'section', label: 'User to time out', icon: 'user', props: ['user_id', 'duration', 'reason'] },
+  ],
   props: {
-    broadcaster_id: twitchCommon.props.broadcasterId(),
-    user_id: twitchCommon.props.userId({ displayName: 'User ID', description: 'Numeric Twitch ID of the user. Use Get Users to find it.' }),
+    broadcaster_id: twitchCommon.props.broadcasterId({ access: 'moderator' }),
+    user_id: twitchCommon.props.userId({ displayName: 'User ID', description: 'Numeric ID of the user, from Get Users.' }),
     duration: Property.Number({
-      displayName: 'Duration (seconds)',
-      description: '1 to 1209600 (14 days).',
+      displayName: 'Duration',
+      description: 'In seconds, 1 to 1209600 (14 days).',
       required: true,
     }),
     reason: Property.ShortText({

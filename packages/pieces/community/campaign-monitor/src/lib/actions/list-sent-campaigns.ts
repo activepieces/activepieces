@@ -18,39 +18,61 @@ export const listSentCampaignsAction = createAction({
     idempotent: true,
   },
   outputSchema: listCampaignsOutputSchema,
+  propertyGroups: [
+    {
+      key: 'campaigns',
+      display: 'section',
+      label: 'Campaigns',
+      icon: 'inbox',
+      props: ['clientId', 'pageSize'],
+    },
+    {
+      key: 'filters',
+      display: 'section',
+      label: 'Filters',
+      icon: 'filter',
+      props: ['sentFromDate', 'sentToDate', 'tags'],
+    },
+  ],
   props: {
     clientId: clientId,
     sentFromDate: Property.DateTime({
-      displayName: 'Sent From Date',
-      description: 'Only campaigns sent on or after this date.',
+      displayName: 'Sent From',
+      description: 'This day is included.',
+      placeholder: '2026-12-31',
+      width: 'half',
       required: false,
     }),
     sentToDate: Property.DateTime({
-      displayName: 'Sent To Date',
-      description:
-        'Only campaigns sent before this date (the date itself is excluded).',
+      displayName: 'Sent Before',
+      description: 'This day is not included.',
+      placeholder: '2026-12-31',
+      width: 'half',
       required: false,
     }),
     tags: Property.ShortText({
       displayName: 'Tags',
-      description: 'Only campaigns with these tags, as a comma-separated list.',
+      description: 'Comma-separated. Campaigns must have all of these tags.',
+      placeholder: 'newsletter, spring',
       required: false,
     }),
     page: Property.Number({
       displayName: 'Page',
-      description: 'Page number to return, starting at 1.',
+      description: 'Raise this to read past the first page.',
       required: false,
+      advanced: true,
       defaultValue: 1,
     }),
     pageSize: Property.Number({
       displayName: 'Page Size',
-      description: 'Campaigns per page, between 10 and 1000.',
+      description: 'Campaigns to return, from 10 to 1000.',
       required: false,
       defaultValue: 100,
     }),
     orderDirection: Property.StaticDropdown({
       displayName: 'Order Direction',
       required: false,
+      advanced: true,
       defaultValue: 'desc',
       options: {
         options: [

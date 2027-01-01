@@ -8,7 +8,7 @@ export const subscriptionCancelledTrigger = createTrigger({
   name: 'subscription_cancelled',
   classification: 'READ',
   displayName: 'Subscription Cancelled',
-  description: 'Triggers when a subscription is cancelled manually by the customer or store owner',
+  description: 'Triggers when the customer or store owner cancels a subscription',
   aiMetadata: {
     description: 'Fires when a subscription in Lemon Squeezy is cancelled by the customer or store owner. The subscription typically remains active until the period end; the record carries the cancelled status and end date.',
   },

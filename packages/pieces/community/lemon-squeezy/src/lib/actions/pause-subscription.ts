@@ -12,29 +12,41 @@ export const pauseSubscription = createAction({
   classification: 'WRITE',
   aiMetadata: {
     description:
-      'Pauses payment collection on a Lemon Squeezy subscription. Mode "void" stops access while paused; mode "free" keeps access for free. Optional resume date (ISO 8601); without it the pause lasts until Unpause Subscription. Idempotent.',
+      'Pauses payment collection on a Lemon Squeezy subscription. Mode "void" voids the invoices, so customers are not charged while you cannot provide the service; mode "free" offers the service for free while payment collection is halted. Optional resume date (ISO 8601); without it the pause lasts until Unpause Subscription. Idempotent.',
     idempotent: true,
   },
   outputSchema: recordSchema(flatFields.subscription),
   props: {
     subscriptionId: Property.ShortText({
       displayName: 'Subscription ID',
-      description: 'The numeric ID of the subscription.',
+      description: 'Numeric ID from a subscription trigger or List Subscriptions.',
       required: true,
+      placeholder: '123456',
     }),
     mode: Property.StaticDropdown({
       displayName: 'Pause Mode',
-      description: 'Void stops access while paused; Free keeps access without paying.',
+      description: 'What happens to billing while paused.',
       required: true,
       defaultValue: 'void',
-      options: { options: [{ label: 'Void (no access)', value: 'void' }, { label: 'Free (keep access)', value: 'free' }] },
+      display: 'cards',
+      options: {
+        options: [
+          { label: 'Void', value: 'void', description: 'Invoices voided', icon: 'file' },
+          { label: 'Free', value: 'free', description: 'Free service', icon: 'user' },
+        ],
+      },
     }),
     resumesAt: Property.ShortText({
       displayName: 'Resumes At',
-      description: 'Auto-resume date (ISO 8601). Empty keeps it paused until unpaused.',
+      description: 'Empty: stays paused until you unpause it.',
       required: false,
+      placeholder: '2027-01-31T00:00:00Z',
     }),
   },
+  propertyGroups: [
+    { key: 'subscription', display: 'section', label: 'Subscription', icon: 'tag', props: ['subscriptionId'] },
+    { key: 'pause', display: 'section', label: 'Pause', icon: 'sliders', props: ['mode', 'resumesAt'] },
+  ],
   async run(context) {
     const { auth, propsValue } = context;
     if (propsValue.mode !== 'void' && propsValue.mode !== 'free') throw new Error('Pause Mode must be "void" or "free".');

@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction } from '@activepieces/pieces-framework';
 import { twitchAuth } from '../auth';
 import { twitchCommon } from '../common';
 
@@ -11,15 +11,15 @@ export const getVips = createAction({
   audience: 'both',
   aiMetadata: {
     description:
-      'List the VIPs of the connected account\'s own Twitch channel (broadcaster only). Requires channel:read:vips. Optionally pass up to 100 user_ids to check whether those users are VIPs. Returns vips[] (user_id, user_login, user_name), count and next_cursor.',
+      'List the VIPs of the connected account\'s own Twitch channel (broadcaster only). Requires channel:read:vips. Optionally pass up to 100 user_ids to check whether those users are VIPs. An empty list, or one with only blank IDs, returns everyone, so make sure the ID is filled in and compare it with the returned user_id. Returns vips[] (user_id, user_login, user_name), count and next_cursor.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'filter', display: 'section', label: 'Filter', icon: 'filter', props: ['user_ids'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit'] },
+  ],
   props: {
-    user_ids: Property.Array({
-      displayName: 'User IDs',
-      description: 'Only return these users (up to 100), to check their status.',
-      required: false,
-    }),
+    user_ids: twitchCommon.props.userIds(),
     limit: twitchCommon.props.limit({ max: 1000 }),
   },
   outputSchema: {

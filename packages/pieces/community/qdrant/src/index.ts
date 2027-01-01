@@ -14,7 +14,7 @@ import { qdrantClient } from './lib/common/client';
 
 export const qdrant = createPiece({
   displayName: 'Qdrant',
-  description: 'Make any action on your qdrant vector database',
+  description: 'Store and search vector embeddings in Qdrant.',
   auth: qdrantAuth,
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/qdrant.png',
@@ -33,6 +33,12 @@ export const qdrant = createPiece({
       auth: qdrantAuth,
       baseUrl: (auth) => (auth ? qdrantClient.baseUrl({ auth }) : ''),
       authMapping: async (auth) => ({ 'api-key': auth.props.key }),
+      props: {
+        url: {
+          description: 'Full URL, or a path relative to your Qdrant server address.',
+          placeholder: '/collections',
+        },
+      },
     }),
   ],
   triggers: [],

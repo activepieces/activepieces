@@ -4,13 +4,12 @@ import { emailOctopusApi } from './common/api';
 
 export const emailOctopusAuth = PieceAuth.SecretText({
 	displayName: 'API Key',
-	description: `
-    To get your API key:
-    1. Log in to your EmailOctopus account.
-    2. Go to your **account settings**.
-    3. Generate a new API key.
-    **Note:** If you have a 'legacy' key, you must generate a new one for API v2.
-    `,
+	description: `To get your API key:
+1. Log in to EmailOctopus and open **Developer > API keys** (https://dashboard.emailoctopus.com/developer/api-keys).
+2. Click **Add key**, name it and click **Create**.
+3. Copy the key: it is shown only once.
+
+Legacy (v1) keys do not work; create a new key.`,
 	required: true,
 	validate: async ({ auth }) => {
 		try {

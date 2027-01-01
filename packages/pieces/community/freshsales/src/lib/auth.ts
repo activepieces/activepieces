@@ -5,7 +5,7 @@ import { freshsalesClient } from './common/client';
 const markdownDescription = `
 Connect your Freshsales (Freshworks CRM) account:
 
-1. Log in to Freshsales and look at the address bar: **https://<alias>.myfreshworks.com**. The part before \`.myfreshworks.com\` is your alias.
+1. Log in to Freshsales and look at the address bar, for example **https://acme.myfreshworks.com**. The part before \`.myfreshworks.com\` (here \`acme\`) is your alias.
 2. Click your profile icon in the top-right corner and select **Settings**.
 3. Open **API Settings** (under Personal settings).
 4. Copy the API key shown on that page. If no key is shown, ask your Freshsales admin to enable API access for your user.
@@ -16,7 +16,7 @@ export const freshsalesAuth = PieceAuth.BasicAuth({
   displayName: 'Freshsales Connection',
   description: markdownDescription,
   username: Property.ShortText({
-    displayName: 'Bundle alias',
+    displayName: 'Bundle Alias',
     description: 'Alias or URL, e.g. acme or https://acme.myfreshworks.com',
     required: true,
   }),

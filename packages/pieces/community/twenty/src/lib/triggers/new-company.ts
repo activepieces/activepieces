@@ -43,9 +43,8 @@ export const newCompanyTrigger = createTrigger({
   sampleData: {
     id: '404040-4040-4040',
     name: 'Acme Corp',
-    domainName: 'acme.com',
-    address: '123 Main St',
-    employees: 50,
+    domainName: { primaryLinkUrl: 'acme.com', primaryLinkLabel: '' },
+    address: { addressStreet1: '123 Main St' },
     createdAt: '2026-02-27T10:00:00Z',
   },
   async test(context) {

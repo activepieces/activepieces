@@ -20,7 +20,13 @@ export const metabase = createPiece({
   auth: metabaseAuth,
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/metabase.png',
-  authors: ['AdamSelene', 'abuaboud', 'valentin-mourtialon', 'Kevinyu-alan'],
+  authors: [
+    'AdamSelene',
+    'abuaboud',
+    'valentin-mourtialon',
+    'Kevinyu-alan',
+    'Talaljaber',
+  ],
   actions: [
     getQuestion,
     getQuestionPngPreview,
@@ -30,6 +36,12 @@ export const metabase = createPiece({
     ...metabaseAiActions,
     createCustomApiCallAction({
       auth: metabaseAuth,
+      props: {
+        url: {
+          description: 'Full URL, or a path after /api on your Metabase URL.',
+          placeholder: '/card/42',
+        },
+      },
       baseUrl: (auth) =>
         auth ? `${auth.props.baseUrl.replace(/\/$/, '')}/api` : '',
       authMapping: async (auth) => ({

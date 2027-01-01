@@ -17,11 +17,16 @@ export const getJourney = createAction({
     idempotent: true,
   },
   outputSchema: tarventOutputSchemas.journeyPage,
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['name', 'tags', 'status'] },
+    { key: 'paging', display: 'section', label: 'Paging', icon: 'sliders', props: ['limit'] },
+  ],
   props: {
-    name: Property.ShortText({ displayName: 'Journey name', description: 'Find journeys whose name contains this text.', required: false }),
-    tags: Property.LongText({ displayName: 'Journey tags', description: 'Find journeys with any of these tags. Separate multiple tags with a comma.', required: false }),
+    name: Property.ShortText({ displayName: 'Name', description: 'Journeys whose name contains this text.', required: false }),
+    tags: Property.LongText({ displayName: 'Tags', description: 'Comma-separated. Matches any of them.', required: false }),
     status: Property.StaticDropdown({
-      displayName: 'Journey status',
+      displayName: 'Status',
+      description: 'Only journeys with this status.',
       required: false,
       options: {
         options: [

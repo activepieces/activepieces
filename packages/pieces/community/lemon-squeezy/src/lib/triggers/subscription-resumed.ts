@@ -8,7 +8,7 @@ export const subscriptionResumedTrigger = createTrigger({
   name: 'subscription_resumed',
   classification: 'READ',
   displayName: 'Subscription Resumed',
-  description: 'Triggers when a subscription is resumed after being previously cancelled',
+  description: 'Triggers when a cancelled subscription is resumed',
   aiMetadata: {
     description: 'Fires when a previously cancelled subscription in Lemon Squeezy is resumed and returns to active billing. Represents the reactivated subscription with its restored renewal date.',
   },

@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { vapiAuth } from '../auth';
 import { vapiApi, vapiUtils } from '../common/vapi-api';
@@ -121,52 +121,88 @@ export const updateAssistant = createAction({
   name: 'update_assistant',
   classification: 'WRITE',
   displayName: 'Update Assistant',
-  description:
-    'Update an existing Vapi assistant (name, first message, model, system prompt and any other setting). Existing tools, temperature and other model settings are kept.',
+  description: "Change an assistant's name, messages, model or system prompt.",
   audience: 'human',
   outputSchema: vapiOutputSchemas.assistant,
+  propertyGroups: [
+    {
+      key: 'assistant',
+      display: 'section',
+      label: 'Assistant to Update',
+      icon: 'user',
+      props: ['assistantId'],
+    },
+    {
+      key: 'changes',
+      display: 'section',
+      label: 'Changes',
+      icon: 'text',
+      props: ['changesInfo', 'name', 'firstMessage', 'endCallMessage'],
+    },
+    {
+      key: 'model',
+      display: 'section',
+      label: 'Model Settings',
+      icon: 'sliders',
+      props: ['modelInfo', 'provider', 'model', 'instructions'],
+    },
+  ],
   props: {
     assistantId: Property.ShortText({
       displayName: 'Assistant ID',
-      description: 'The unique identifier of the assistant to update.',
+      description: 'Find it on the Assistants page of your Vapi dashboard.',
+      placeholder: '5b0a4a08-133c-4146-9315-0984f8c6be80',
       required: true,
+    }),
+    changesInfo: Property.MarkDown({
+      value: 'Empty fields keep their current value.',
+      variant: MarkdownVariant.INFO,
     }),
     name: Property.ShortText({
       displayName: 'Name',
-      description: 'A new name for the assistant.',
+      placeholder: 'Support Agent',
       required: false,
     }),
     firstMessage: Property.LongText({
       displayName: 'First Message',
-      description: 'The first message the assistant will say when a call starts. For a Vapi variable, write [[customerName]].',
-      required: false,
-    }),
-    instructions: Property.LongText({
-      displayName: 'System Prompt / Instructions',
-      description:
-        "Replaces the assistant's system prompt. Other model settings (tools, temperature, other messages) are kept. For a Vapi variable, write [[customerName]].",
-      required: false,
-    }),
-    model: Property.ShortText({
-      displayName: 'Model',
-      description: 'Optional model name (e.g. gpt-4o). Must be given together with Provider.',
-      required: false,
-    }),
-    provider: Property.ShortText({
-      displayName: 'Provider',
-      description: 'Optional model provider (e.g. openai). Must be given together with Model.',
+      description: 'Said when a call starts. Write Vapi variables as [[customerName]].',
+      placeholder: 'Hi, this is Ava from Acme. How can I help?',
       required: false,
     }),
     endCallMessage: Property.LongText({
       displayName: 'End Call Message',
-      description: 'The message the assistant says before ending the call. For a Vapi variable, write [[customerName]].',
+      description: 'Said before hanging up. Write Vapi variables as [[customerName]].',
+      placeholder: 'Thanks for calling. Goodbye!',
+      required: false,
+    }),
+    modelInfo: Property.MarkDown({
+      value:
+        'Fill Provider and Model together, or leave both empty. Other model settings, such as tools and temperature, are kept.',
+      variant: MarkdownVariant.INFO,
+    }),
+    provider: Property.ShortText({
+      displayName: 'Provider',
+      placeholder: 'openai',
+      required: false,
+      width: 'half',
+    }),
+    model: Property.ShortText({
+      displayName: 'Model',
+      placeholder: 'gpt-4o',
+      required: false,
+      width: 'half',
+    }),
+    instructions: Property.LongText({
+      displayName: 'System Prompt',
+      description: 'Replaces the current prompt. Write Vapi variables as [[customerName]].',
+      placeholder: 'You are a friendly receptionist for Acme Dental.',
       required: false,
     }),
     overrides: Property.Json({
       displayName: 'Additional Overrides',
-      description:
-        'Optional JSON object with any other assistant fields (e.g. voice, transcriber). A "model" object here is merged into the existing model. The fields above take priority.',
+      description: 'Other assistant fields to change, as JSON. Fields above win.',
       required: false,
+      advanced: true,
     }),
   },
   async run(context) {

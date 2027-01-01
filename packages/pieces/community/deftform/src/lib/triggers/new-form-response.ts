@@ -2,13 +2,15 @@ import { createTrigger, TriggerStrategy, Property } from '@activepieces/pieces-f
 import { deftformAuth } from '../auth';
 
 const setupMarkdown = `
-**Setup instructions:**
-1. In your Deftform workspace go to **Settings → Notifications / Connections**.
-2. Under **Webhook**, click **ADD ENDPOINT** and paste the URL below:
-\`\`\`
+**Set up the webhook in Deftform**
+1. Go to **Settings → Connections** (https://deftform.com/settings/connect) and find **Webhook**.
+2. Click **ADD ENDPOINT**, paste this URL and save:
+\`\`\`text
 {{webhookUrl}}
 \`\`\`
-3. Save the endpoint, then open the form you want to watch, go to its **Notifications / Connections** tab, and enable the webhook you just created.
+3. Open the form you want to watch, edit it and add this webhook as a connection.
+
+The flow runs for every form that has this webhook added.
 `;
 
 export const newFormResponseTrigger = createTrigger({
@@ -24,6 +26,12 @@ export const newFormResponseTrigger = createTrigger({
         instructions: Property.MarkDown({ value: setupMarkdown }),
     },
     sampleData: {
+        id: '9f8e7d6c-5b4a-4938-8271-605f4e3d2c1b',
+        number: 42,
+        number_formatted: '42',
+        form_id: '1a2b3c4d-5e6f-4081-92a3-b4c5d6e7f809',
+        form_name: 'Contact form',
+        referrer: null,
         data: [
             [
                 { label: 'Full name', response: 'John Doe', uuid: '6403fc2b-6d52-4231-b63f-db6ea9f651dd', custom_key: 'full_name' },

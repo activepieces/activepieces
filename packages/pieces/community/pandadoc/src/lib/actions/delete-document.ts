@@ -1,7 +1,7 @@
 import { createAction } from '@activepieces/pieces-framework';
 import { pandadocAuth } from '../common/auth';
 import { pandadocApi } from '../common/api';
-import { pandadocAiProps } from '../common/ai-props';
+import { pandadocProps } from '../common/props';
 import { pandadocInputs } from '../common/inputs';
 import { pandadocSchemas } from '../common/schemas';
 
@@ -18,7 +18,7 @@ export const deleteDocument = createAction({
     idempotent: true,
   },
   props: {
-    document_id: pandadocAiProps.documentId(),
+    document_id: pandadocProps.documentId(),
   },
   outputSchema: pandadocSchemas['deleted'],
   async run({ auth, propsValue }) {

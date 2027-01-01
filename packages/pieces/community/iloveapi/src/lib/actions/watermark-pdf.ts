@@ -1,4 +1,4 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import { iloveapiAuth } from '../common/auth';
 import { iloveSchemas } from '../common/schemas';
 import { fileToUploadInput, regionOf, sharedProps, webhookOf } from '../common/props';
@@ -18,43 +18,84 @@ export const watermarkPdfAction = createAction({
       'Overlay a watermark onto chosen pages of a PDF. Pick "text" mode to stamp a string (with font, color, rotation, transparency, mosaic, and layer controls) or "image" mode to stamp a supplied JPG/PNG; the matching text or image input is required for the selected mode. Each run writes a new watermarked file rather than reusing a previous result.',
     idempotent: false,
   },
+  propertyGroups: [
+    {
+      key: 'source',
+      display: 'section',
+      label: 'Source',
+      icon: 'file',
+      props: ['file', 'pages'],
+    },
+    {
+      key: 'watermark',
+      display: 'section',
+      label: 'Watermark',
+      icon: 'text',
+      props: ['mode', 'info', 'text', 'image'],
+    },
+    {
+      key: 'placement',
+      display: 'section',
+      label: 'Placement',
+      icon: 'sliders',
+      props: ['vertical_position', 'horizontal_position', 'rotation', 'transparency', 'layer', 'mosaic'],
+    },
+    {
+      key: 'style',
+      display: 'section',
+      label: 'Text style',
+      icon: 'type',
+      props: ['font_family', 'font_style', 'font_size', 'font_color'],
+    },
+    {
+      key: 'result',
+      display: 'section',
+      label: 'Result',
+      icon: 'file',
+      props: ['output_filename'],
+    },
+  ],
   props: {
     file: Property.File({
       displayName: 'PDF File',
       required: true,
     }),
+    pages: Property.ShortText({
+      displayName: 'Pages',
+      description: 'Use all, or pages and ranges such as 1-3,5.',
+      required: false,
+      defaultValue: 'all',
+    }),
     mode: Property.StaticDropdown({
-      displayName: 'Watermark Mode',
+      displayName: 'Watermark Type',
       required: true,
       defaultValue: 'text',
+      display: 'cards',
       options: {
         disabled: false,
         options: [
-          { label: 'Text', value: 'text' },
-          { label: 'Image', value: 'image' },
+          { label: 'Text', value: 'text', description: 'Your own words' },
+          { label: 'Image', value: 'image', description: 'A logo or picture' },
         ],
       },
     }),
+    info: Property.MarkDown({
+      value: 'Text needs a watermark text, Image needs a watermark image. The text style is only used for Text.',
+      variant: MarkdownVariant.INFO,
+    }),
     text: Property.ShortText({
-      displayName: 'Text',
-      description: 'Required when mode is "Text". The watermark text to stamp.',
+      displayName: 'Watermark Text',
+      placeholder: 'CONFIDENTIAL',
       required: false,
     }),
     image: Property.File({
       displayName: 'Watermark Image',
-      description:
-        'Required when mode is "Image". JPG/PNG image used as the watermark.',
+      description: 'JPG or PNG, up to 1 MB.',
       required: false,
-    }),
-    pages: Property.ShortText({
-      displayName: 'Pages',
-      description:
-        'Pages to apply watermark to. Use "all", a single page, or ranges like "1-3,5".',
-      required: false,
-      defaultValue: 'all',
     }),
     vertical_position: Property.StaticDropdown({
-      displayName: 'Vertical Position',
+      displayName: 'Vertical',
+      width: 'half',
       required: false,
       defaultValue: 'middle',
       options: {
@@ -67,7 +108,8 @@ export const watermarkPdfAction = createAction({
       },
     }),
     horizontal_position: Property.StaticDropdown({
-      displayName: 'Horizontal Position',
+      displayName: 'Horizontal',
+      width: 'half',
       required: false,
       defaultValue: 'center',
       options: {
@@ -80,22 +122,18 @@ export const watermarkPdfAction = createAction({
       },
     }),
     rotation: Property.Number({
-      displayName: 'Rotation (degrees)',
-      description: 'Rotation between 0 and 360 degrees.',
+      displayName: 'Rotation',
+      width: 'half',
+      description: 'In degrees, 0 to 360.',
       required: false,
       defaultValue: 0,
     }),
     transparency: Property.Number({
-      displayName: 'Transparency (%)',
-      description: '0 = solid, 100 = fully transparent.',
+      displayName: 'Opacity',
+      width: 'half',
+      description: '1 (faint) to 100 (solid). 0 or empty means solid.',
       required: false,
-      defaultValue: 0,
-    }),
-    mosaic: Property.Checkbox({
-      displayName: 'Mosaic',
-      description: 'Repeat the watermark across the entire page.',
-      required: false,
-      defaultValue: false,
+      defaultValue: 100,
     }),
     layer: Property.StaticDropdown({
       displayName: 'Layer',
@@ -110,8 +148,14 @@ export const watermarkPdfAction = createAction({
         ],
       },
     }),
+    mosaic: Property.Checkbox({
+      displayName: 'Repeat Watermark',
+      description: 'Shows it 9 times in a 3 by 3 grid, ignoring the position.',
+      required: false,
+      defaultValue: false,
+    }),
     font_family: Property.StaticDropdown({
-      displayName: 'Font (text mode)',
+      displayName: 'Font',
       required: false,
       defaultValue: 'Arial',
       options: {
@@ -128,19 +172,8 @@ export const watermarkPdfAction = createAction({
         ],
       },
     }),
-    font_size: Property.Number({
-      displayName: 'Font Size (text mode)',
-      required: false,
-      defaultValue: 14,
-    }),
-    font_color: Property.ShortText({
-      displayName: 'Font Color (text mode)',
-      description: 'Hex color, e.g. #000000.',
-      required: false,
-      defaultValue: '#000000',
-    }),
     font_style: Property.StaticDropdown({
-      displayName: 'Font Style (text mode)',
+      displayName: 'Font Style',
       required: false,
       defaultValue: '',
       options: {
@@ -151,6 +184,20 @@ export const watermarkPdfAction = createAction({
           { label: 'Italic', value: 'Italic' },
         ],
       },
+    }),
+    font_size: Property.Number({
+      displayName: 'Font Size',
+      width: 'half',
+      description: 'In pixels.',
+      required: false,
+      defaultValue: 14,
+    }),
+    font_color: Property.ShortText({
+      displayName: 'Font Color',
+      width: 'half',
+      description: 'Hex code, such as #000000.',
+      required: false,
+      defaultValue: '#000000',
     }),
     ...sharedProps,
   },
@@ -176,18 +223,18 @@ export const watermarkPdfAction = createAction({
     } = context.propsValue;
 
     if (mode === 'text' && !text) {
-      throw new Error('"Text" is required when watermark mode is "Text".');
+      throw new Error('"Watermark Text" is required when the watermark type is "Text".');
     }
     if (mode === 'image' && !image) {
       throw new Error(
-        'A watermark image is required when watermark mode is "Image".'
+        '"Watermark Image" is required when the watermark type is "Image".'
       );
     }
     if (rotation !== undefined && rotation !== null && (rotation < 0 || rotation > 360)) {
       throw new Error('Rotation must be between 0 and 360 degrees.');
     }
     if (transparency !== undefined && transparency !== null && (transparency < 0 || transparency > 100)) {
-      throw new Error('Transparency must be between 0 and 100.');
+      throw new Error('Opacity must be between 0 and 100.');
     }
 
     const baseOptions: Record<string, unknown> = {
@@ -196,7 +243,7 @@ export const watermarkPdfAction = createAction({
       vertical_position: vertical_position ?? 'middle',
       horizontal_position: horizontal_position ?? 'center',
       rotation: rotation ?? 0,
-      transparency: transparency ?? 0,
+      transparency: transparency || 100,
       mosaic: mosaic ?? false,
       layer: layer ?? 'above',
     };

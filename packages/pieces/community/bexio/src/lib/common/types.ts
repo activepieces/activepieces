@@ -51,7 +51,8 @@ export interface BexioAccount {
 export interface BexioTax {
   id: number;
   name: string;
-  percentage: string;
+  display_name?: string;
+  value: number;
 }
 
 export interface BexioCurrency {

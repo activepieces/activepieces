@@ -1,7 +1,8 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { HttpMethod, QueryParams } from '@activepieces/pieces-common';
 import { podioClient } from '../common/client';
 import { podioProps } from '../common/props';
+import { podioUtils } from '../common/utils';
 import { podioAuth } from '../auth';
 import { createTaskOutputSchema } from '../output-schemas';
 
@@ -14,68 +15,82 @@ export const updateTaskAction = createAction({
   description: 'Modify an existing task\'s details or status. Only specified fields will be updated.',
   audience: 'human',
   aiMetadata: { description: 'Updates an existing Podio task identified by task id; only the fields you supply change, and this includes toggling its completed flag, reassigning it, or editing text, due date, labels, and reminders. Use to edit or complete a known task; requires the task id and at least one field to change. Idempotent — repeating with the same values yields the same task state.', idempotent: true },
+  propertyGroups: [
+    { key: 'target', display: 'section', label: 'Task to update', icon: 'file', props: ['taskId'] },
+    { key: 'changes', display: 'section', label: 'Changes', icon: 'text', props: ['changesNote', 'text', 'description', 'dueDate', 'dueTime', 'responsible', 'completed', 'private'] },
+    { key: 'extras', display: 'section', label: 'Labels and files', icon: 'tag', props: ['labels', 'fileIds'] },
+    { key: 'destination', display: 'section', label: 'Destination', icon: 'inbox', props: ['orgId', 'spaceId', 'refType', 'appId', 'refId'] },
+  ],
   props: {
     taskId: podioProps.taskId({ required: true }),
+
+    changesNote: Property.MarkDown({
+      value: 'Empty fields keep their current value.',
+      variant: MarkdownVariant.INFO,
+    }),
     text: Property.LongText({
-      displayName: 'Text',
-      description: 'The updated text (title) for the task',
+      displayName: 'Task Text',
       required: false,
     }),
     description: Property.LongText({
       displayName: 'Description',
-      description: 'The updated description for the task',
       required: false,
     }),
     dueDate: Property.DateTime({
       displayName: 'Due Date',
-      description: 'The new due date for the task (in users timezone)',
+      description: 'Date only.',
       required: false,
+      width: 'half',
+      placeholder: '2026-12-31',
     }),
     dueTime: Property.ShortText({
       displayName: 'Due Time',
-      description: 'The new due time for the task in local timezone (HH:MM:SS format, e.g., "14:30:00")',
+      description: 'In your Podio time zone.',
       required: false,
+      width: 'half',
+      placeholder: '14:30:00',
     }),
-    private: Property.Checkbox({
-      displayName: 'Private',
-      description: 'Whether the task should be private (only creator, assignee and assignor can see it)',
+    responsible: Property.Number({
+      displayName: 'Responsible User ID',
+      description: 'The new owner\'s Podio user ID.',
       required: false,
     }),
     completed: Property.Checkbox({
       displayName: 'Completed',
-      description: 'Mark the task as completed or not completed',
+      description: 'Turn on to complete the task. Off changes nothing.',
+      required: false,
+    }),
+    private: Property.Checkbox({
+      displayName: 'Private',
+      description: 'Turn on to make the task private. Off changes nothing.',
       required: false,
     }),
 
-    orgId: podioProps.orgId({ required: true }),
-    spaceId: podioProps.spaceId({ required: true }),
-    appId: podioProps.appId({ required: true }),
-    
-    refType: podioProps.refType({ required: false }),
-    refId: podioProps.refId({ required: false }),
-
-    responsible: Property.Number({
-      displayName: 'Responsible User ID',
-      description: 'The user ID of the person responsible for this task',
-      required: false,
-    }),
     labels: Property.Array({
       displayName: 'Labels',
-      description: 'The labels for the task. Either a list of label ids or label texts',
+      description: 'Label names.',
       required: false,
     }),
     fileIds: Property.Array({
-      displayName: 'File IDs',
-      description: 'The list of files that should be attached to the task',
+      displayName: 'Attach Files',
+      description: 'IDs of files already uploaded to Podio. Include the current files too, they may be replaced.',
       required: false,
     }),
+
+    orgId: podioProps.orgId({ required: false }),
+    spaceId: podioProps.spaceId({ required: false, description: 'Narrows the lists below.' }),
+    refType: podioProps.refType({ required: false }),
+    appId: podioProps.appId({ required: false, description: 'Only needed to list items to pick from.' }),
+    refId: podioProps.refId({ required: false }),
+
     reminder: Property.Object({
       displayName: 'Reminder',
-      description: 'Optional reminder on this task. Format: {"remind_delta": minutes_before_due_date}. If empty, existing reminder is deleted.',
+      description: 'Key: remind_delta, in minutes before due. Empty value removes it.',
       required: false,
+      advanced: true,
     }),
-    hook: podioProps.hook({ required: false }),
-    silent: podioProps.silent({ required: false }),
+    hook: podioProps.hook({ required: false, advanced: true }),
+    silent: podioProps.silent({ required: false, advanced: true }),
   },
   async run(context) {
     const { 
@@ -86,10 +101,7 @@ export const updateTaskAction = createAction({
       dueTime, 
       private: isPrivate,
       completed,
-      orgId,
-      spaceId,
-      appId,
-      refType, 
+      refType,
       refId, 
       responsible, 
       labels, 
@@ -104,33 +116,19 @@ export const updateTaskAction = createAction({
     }
 
     if (refType && !refId) {
-      throw new Error('Reference Object is required when Reference Type is specified. Please select an object from the dropdown.');
+      throw new Error('Object is required when Attach To is set. Please select an object from the dropdown.');
     }
 
     if (!refType && refId) {
-      throw new Error('Reference Type is required when Reference Object is specified. Please select a reference type first.');
-    }
-
-    if (refType === 'item' && !appId) {
-      throw new Error('App selection is required when referencing items. Please select an app first.');
-    }
-
-    if ((refType === 'status' || refType === 'task') && !spaceId) {
-      throw new Error('Space selection is required when referencing status updates or tasks. Please select a space first.');
+      throw new Error('Attach To is required when Object is set. Please choose what to attach to first.');
     }
 
     if (fileIds && !Array.isArray(fileIds)) {
-      throw new Error('File IDs must be provided as an array of numbers.');
+      throw new Error('Attach Files must be provided as an array of numbers.');
     }
 
     if (labels && !Array.isArray(labels)) {
       throw new Error('Labels must be provided as an array of strings or numbers.');
-    }
-
-    if (reminder && typeof reminder === 'object' && reminder['remind_delta'] !== undefined) {
-      if (typeof reminder['remind_delta'] !== 'number' && reminder['remind_delta'] !== null) {
-        throw new Error('Reminder remind_delta must be a number (minutes before due date) or null to delete existing reminder.');
-      }
     }
 
     const body: UpdateTaskBody = {};
@@ -153,7 +151,7 @@ export const updateTaskAction = createAction({
     }
 
     if (dueDate !== undefined) {
-      body.due_date = dueDate;
+      body.due_date = podioUtils.dueDate({ value: dueDate });
       updateCount++;
     }
 
@@ -190,18 +188,18 @@ export const updateTaskAction = createAction({
       updateCount++;
     }
 
-    if (labels && Array.isArray(labels) && labels.length > 0) {
-      body.labels = labels.filter((label: unknown) => 
-        (typeof label === 'string' && label.trim().length > 0) || 
-        typeof label === 'number'
-      );
+    const usableLabels = (labels ?? []).filter((label: unknown) =>
+      (typeof label === 'string' && label.trim().length > 0) ||
+      typeof label === 'number'
+    );
+    if (usableLabels.length > 0) {
+      body.labels = usableLabels;
       updateCount++;
     }
 
-    if (fileIds && Array.isArray(fileIds) && fileIds.length > 0) {
-      body.file_ids = fileIds.filter((id: unknown) => 
-        typeof id === 'number' || (typeof id === 'string' && !isNaN(Number(id)))
-      );
+    const usableFileIds = podioUtils.usableIds({ values: fileIds ?? [] });
+    if (usableFileIds.length > 0) {
+      body.file_ids = usableFileIds;
       updateCount++;
     }
 
@@ -209,9 +207,12 @@ export const updateTaskAction = createAction({
       if (reminder['remind_delta'] === null || reminder['remind_delta'] === '') {
         body.reminder = { remind_delta: null };
         updateCount++;
-      } else if (typeof reminder['remind_delta'] === 'number') {
-        body.reminder = reminder;
-        updateCount++;
+      } else {
+        const parsedReminder = podioUtils.reminder({ value: reminder });
+        if (parsedReminder) {
+          body.reminder = parsedReminder;
+          updateCount++;
+        }
       }
     }
 

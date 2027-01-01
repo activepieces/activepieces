@@ -10,11 +10,19 @@ import { bexioRevertQuoteIssue, bexioDeclineQuote, bexioSendQuote, bexioCreateOr
 import { bexioCreateInvoiceFromOrder, bexioCreateOrder } from '../src/lib/actions/ai/orders';
 import { bexioCreateMilestone, bexioCreateWorkPackage } from '../src/lib/actions/ai/projects';
 import { createManualEntryAction } from '../src/lib/actions/create-manual-entry';
+import { createSalesInvoiceAction } from '../src/lib/actions/create-sales-invoice';
+import { createSalesOrderAction } from '../src/lib/actions/create-sales-order';
+import { createSalesQuoteAction } from '../src/lib/actions/create-sales-quote';
+import { createTimeTrackingAction } from '../src/lib/actions/create-time-tracking';
+import { bexioCustomApiCall } from '../src/lib/actions/custom-api-call';
+import { findPersonAction } from '../src/lib/actions/find-person';
 import { bexioUnarchiveProject } from '../src/lib/actions/ai/projects';
 import { updatePersonAction } from '../src/lib/actions/update-person';
 import { updateProductAction } from '../src/lib/actions/update-product';
 import { bexio } from '../src';
 import { newProductTrigger } from '../src/lib/triggers/new-product';
+import { newProjectTrigger } from '../src/lib/triggers/new-project';
+import { bexioCommon } from '../src/lib/common';
 import { bexioAi } from '../src/lib/common/ai-helpers';
 
 const AUTH = { access_token: 'token-1' };
@@ -45,8 +53,8 @@ afterEach(() => {
 });
 
 describe('piece metadata', () => {
-  it('requires 0.86.4 and exposes ai atomics with metadata', () => {
-    expect(bexio.minimumSupportedRelease).toBe('0.86.4');
+  it('requires 0.88.2 and exposes ai atomics with metadata', () => {
+    expect(bexio.minimumSupportedRelease).toBe('0.88.2');
     expect(bexioAiActions.length).toBeGreaterThanOrEqual(95);
     const names = new Set<string>();
     for (const action of bexioAiActions) {
@@ -338,5 +346,140 @@ describe('new product upgrade', () => {
     expect(data.get('lastItem')).toBe(800);
     const fired = await hook({ name: 'run', context: triggerContext({ data, isRepublish: false }) });
     expect(fired).toEqual(products({ ids: [802, 801] }));
+  });
+});
+
+describe('Custom API Call', () => {
+  const callProps = ({ url, extra }: { url: string; extra?: Record<string, unknown> }) => ({ method: HttpMethod.GET, url: { url }, ...extra });
+
+  it.each([
+    ['/2.0/contact', 'https://api.bexio.com/2.0/contact'],
+    ['2.0/contact', 'https://api.bexio.com/2.0/contact'],
+    ['https://api.bexio.com/2.0/contact', 'https://api.bexio.com/2.0/contact'],
+    ['https://auth.bexio.com/realms/bexio/protocol/openid-connect/userinfo', 'https://auth.bexio.com/realms/bexio/protocol/openid-connect/userinfo'],
+    ['//evil.example.com/x', 'https://api.bexio.com//evil.example.com/x'],
+  ])('sends the token for %s', async (url, expected) => {
+    const spy = mockBodies([[]]);
+    await run({ action: bexioCustomApiCall, propsValue: callProps({ url }) });
+    expect(requestAt({ spy, index: 0 })).toMatchObject({ url: expected, headers: { Authorization: 'Bearer token-1' } });
+  });
+
+  it.each(['https://files.example.com/a.pdf', 'http://files.example.com/a.pdf', 'https://api.bexio.com.evil.example.com/x', 'https://api.bexio.com@evil.example.com/x'])('calls %s without the token', async (url) => {
+    const spy = mockBodies(['file']);
+    await run({ action: bexioCustomApiCall, propsValue: callProps({ url }) });
+    expect(requestAt({ spy, index: 0 }).url).toBe(url);
+    expect(JSON.stringify(requestAt({ spy, index: 0 }))).not.toContain('token-1');
+  });
+
+  it.each(['http://api.bexio.com/2.0/contact', 'https://api.bexio.com:8443/x', 'https://a:b@api.bexio.com/x', 'https://'])('refuses %s and follows Return Error as Output', async (url) => {
+    const spy = mockBodies([]);
+    await expect(run({ action: bexioCustomApiCall, propsValue: callProps({ url }) })).rejects.toThrow('Use a path such as /2.0/contact');
+    await expect(run({ action: bexioCustomApiCall, propsValue: callProps({ url, extra: { failsafe: true } }) })).resolves.toMatchObject({
+      response: { status: 0, body: expect.stringContaining('Use a path such as /2.0/contact') },
+    });
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('returns the response headers and passes headers, query lists and a text body through', async () => {
+    const spy = vi.spyOn(httpClient, 'sendRequest').mockResolvedValueOnce({ status: 200, headers: { 'ratelimit-remaining': '9' }, body: { ok: true } });
+    const out = await run({
+      action: bexioCustomApiCall,
+      propsValue: { method: HttpMethod.POST, url: { url: '/2.0/contact/search' }, headers: { 'X-Test': 'a' }, queryParams: { ids: [1, 2] }, body_type: 'raw', body: { data: 'plain text' } },
+    });
+    expect(out).toEqual({ status: 200, headers: { 'ratelimit-remaining': '9' }, body: { ok: true } });
+    expect(requestAt({ spy, index: 0 })).toMatchObject({ headers: { 'X-Test': 'a' }, queryParams: { ids: [1, 2] }, body: 'plain text' });
+  });
+
+  it('names a downloaded xlsx file .xlsx', async () => {
+    const write = vi.fn(async ({ fileName }: { fileName: string }) => fileName);
+    vi.spyOn(httpClient, 'sendRequest').mockResolvedValueOnce({
+      status: 200,
+      headers: { 'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+      body: Buffer.from('x'),
+    });
+    const base = createMockActionContext<InputPropertyMap>({ propsValue: {} });
+    const out = await Promise.resolve(
+      Reflect.apply(bexioCustomApiCall.run, bexioCustomApiCall, [{ ...base, auth: AUTH, files: { write }, propsValue: callProps({ url: '/file', extra: { response_is_binary: true } }) }]),
+    );
+    expect(out).toMatchObject({ body: 'output.xlsx' });
+  });
+});
+
+describe('form fixes', () => {
+  it.each([
+    ['1, 2', ['1', '2']],
+    ['["Meyer, AG","Muster"]', ['Meyer, AG', 'Muster']],
+    ['[1,2]', ['1', '2']],
+    ['5', ['5']],
+    ['[abc, d', ['[abc', 'd']],
+  ])('sends the Is One Of value %s as a list', async (value, expected) => {
+    const spy = mockBodies([[]]);
+    await run({ action: findPersonAction, propsValue: { search_criteria: [{ field: 'name_1', value, criteria: 'in' }] } });
+    expect(requestAt({ spy, index: 0 }).body).toEqual([
+      { field: 'name_1', value: expected, criteria: 'in' },
+      { field: 'contact_type_id', value: '2', criteria: '=' },
+    ]);
+  });
+
+  it('leaves other operators as typed', async () => {
+    const spy = mockBodies([[]]);
+    await run({ action: findPersonAction, propsValue: { search_criteria: [{ field: 'name_1', value: '[1,2]', criteria: 'like' }] } });
+    expect(requestAt({ spy, index: 0 }).body).toContainEqual({ field: 'name_1', value: '[1,2]', criteria: 'like' });
+  });
+
+  it('sends a time range as start and end in the Bexio format', async () => {
+    const spy = mockBodies([{ id: 1 }]);
+    await run({
+      action: createTimeTrackingAction,
+      propsValue: { user_id: 1, client_service_id: 2, tracking_type: 'range', tracking_details: { from: '2019-05-20T14:22:48.000Z', to: '2019-05-20T16:13:25.000Z' } },
+    });
+    expect(requestAt({ spy, index: 0 }).body).toMatchObject({ tracking: { type: 'range', start: '2019-05-20 14:22:48', end: '2019-05-20 16:13:25' } });
+  });
+
+  it.each([
+    [createSalesInvoiceAction, 'kb_invoice'],
+    [createSalesOrderAction, 'kb_order'],
+    [createSalesQuoteAction, 'kb_offer'],
+  ])('sends discount lines with the documented fields (%#)', async (action, path) => {
+    const spy = mockBodies([{ id: 1 }]);
+    const positions = [
+      { type: 'KbPositionCustom', amount: '1', unit_price: '100.00', discount_in_percent: '5', text: '' },
+      { type: 'KbPositionDiscount', amount: '1', text: 'Partner discount', discount_in_percent: '10' },
+      { type: 'KbPositionDiscount', amount: '1', unit_price: '20.00' },
+    ];
+    await run({ action, propsValue: { positionFields: { positions } } });
+    expect(requestAt({ spy, index: 0 }).url).toBe(`https://api.bexio.com/2.0/${path}`);
+    expect(requestAt({ spy, index: 0 }).body).toMatchObject({
+      positions: [
+        { type: 'KbPositionCustom', amount: '1', unit_price: '100.00', discount_in_percent: '5' },
+        { type: 'KbPositionDiscount', text: 'Partner discount', is_percentual: true, value: '10' },
+        { type: 'KbPositionDiscount', amount: '1', unit_price: '20.00' },
+      ],
+    });
+  });
+
+  it('labels taxes with their display name, or the rate when there is none', () => {
+    expect(bexioCommon.taxLabel({ id: 1, name: 'lib.name', display_name: 'UN81 - 8.10%', value: 8.1 })).toBe('UN81 - 8.10%');
+    expect(bexioCommon.taxLabel({ id: 1, name: 'Sales', value: 8.1 })).toBe('Sales (8.1%)');
+  });
+
+  it('New Project fires only newer projects when the last one left the status filter', async () => {
+    const data = new Map<string, unknown>([['lastItem', 50]]);
+    const store = {
+      get: async (key: string) => data.get(key) ?? null,
+      put: async (key: string, value: unknown) => {
+        data.set(key, value);
+        return value;
+      },
+      delete: async (key: string) => {
+        data.delete(key);
+      },
+    };
+    const poll = () => Promise.resolve(Reflect.apply(newProjectTrigger.run, newProjectTrigger, [{ auth: AUTH, propsValue: { status_id: 1 }, store }]));
+    mockBodies([[{ id: 52 }, { id: 49 }, { id: 48 }], [{ id: 49 }, { id: 48 }]]);
+    await expect(poll()).resolves.toEqual([{ id: 52 }]);
+    expect(data.get('lastItem')).toBe(52);
+    await expect(poll()).resolves.toEqual([]);
+    expect(data.get('lastItem')).toBe(52);
   });
 });

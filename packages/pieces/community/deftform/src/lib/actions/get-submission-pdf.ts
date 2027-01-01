@@ -14,7 +14,8 @@ export const getSubmissionPdf = createAction({
     props: {
         responseUuid: Property.ShortText({
             displayName: 'Response UUID',
-            description: 'The unique identifier of the submission. You can find this in the form responses list.',
+            description: 'Use the "uuid" value from Get Form Responses.',
+            placeholder: '6403fc2b-6d52-4231-b63f-db6ea9f651dd',
             required: true,
         }),
     },

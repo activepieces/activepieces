@@ -19,7 +19,8 @@ export const getCustomer = createAction({
   props: {
     customerId: Property.ShortText({
       displayName: 'Customer ID',
-      description: 'The numeric ID of the customer.',
+      description: 'Numeric ID from Find Customer by Email or List Customers.',
+      placeholder: '123456',
       required: true,
     }),
   },

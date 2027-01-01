@@ -59,6 +59,11 @@ export const createImageFromJsonAction = createAction({
       apiKey,
       templateUid,
       modifications,
+      layers: await bannerbearClient.loadV5Layers({
+        apiKey,
+        templateUid,
+        modifications,
+      }),
       transparent: propsValue.transparent,
       renderPdf: propsValue.render_pdf,
       metadata: propsValue.metadata,

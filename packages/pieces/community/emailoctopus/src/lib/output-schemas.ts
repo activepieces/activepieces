@@ -254,12 +254,10 @@ export const contactEventTriggerOutputSchema: OutputSchema = {
 	],
 };
 
+export const contactUnsubscribedTriggerOutputSchema: OutputSchema = { fields: webhookEventFields };
+
 export const emailEventTriggerOutputSchema: OutputSchema = {
-	fields: [
-		...webhookEventFields,
-		{ key: 'campaign_id', label: 'Campaign ID' },
-		{ key: 'contact_status', label: 'Contact Status' },
-	],
+	fields: [...webhookEventFields, { key: 'campaign_id', label: 'Campaign ID' }],
 };
 
 export const startAutomationOutputSchema: OutputSchema = {

@@ -2,15 +2,13 @@ import { AppConnectionType, PieceAuth, Property } from '@activepieces/pieces-fra
 
 import { workdayApi } from './common/api';
 
-const apiHostDescription =
-	'Your Workday services host, without https://, e.g. `wd2-impl-services1.workday.com`. It is the host of the Token Endpoint or Workday REST API Endpoint shown in **View API Clients**.';
+const apiHostDescription = 'Host of the Token Endpoint in View API Clients, without https://.';
 
-const tenantDescription =
-	'Your Workday tenant name, e.g. `acme_impl`. It is the part after the host in your Workday URL (`https://<host>/<tenant>/...`).';
+const tenantDescription = 'The part after the host in your Workday URL.';
 
 const wwsVersionProperty = Property.ShortText({
 	displayName: 'WWS Version',
-	description: 'Workday Web Services (SOAP) version, e.g. `v47.0`. Leave empty for v47.0.',
+	description: 'Version of Workday Web Services (SOAP). Empty: v47.0.',
 	required: false,
 	defaultValue: 'v47.0',
 });
@@ -19,8 +17,7 @@ export const workdayOAuth2Auth = PieceAuth.OAuth2({
 	props: {
 		authHost: Property.ShortText({
 			displayName: 'Authorization Host',
-			description:
-				'The Authorization Endpoint from **View API Clients**, without https:// and without `/<tenant>/authorize`, e.g. `wd2-impl.workday.com` or `impl.wd5.myworkday.com/wday/authgwy`.',
+			description: 'Authorization Endpoint in View API Clients, without https:// and /<tenant>/authorize.',
 			required: true,
 			defaultValue: 'impl.workday.com',
 		}),
@@ -34,22 +31,28 @@ export const workdayOAuth2Auth = PieceAuth.OAuth2({
 			displayName: 'Tenant',
 			description: tenantDescription,
 			required: true,
+			placeholder: 'acme_impl',
 		}),
 		isuUsername: Property.ShortText({
-			displayName: 'ISU Username (for write operations)',
-			description:
-				'Integration System User username for SOAP API write operations (create, update, hire). Format: username@tenant',
+			displayName: 'ISU Username',
+			description: 'Integration System User, for SOAP actions such as hire or update.',
 			required: false,
+			placeholder: 'isu_activepieces',
 		}),
 		isuPassword: PieceAuth.SecretText({
-			displayName: 'ISU Password (for write operations)',
-			description: 'Integration System User password for SOAP API write operations.',
+			displayName: 'ISU Password',
+			description: 'Password of the Integration System User.',
 			required: false,
 		}),
 		wwsVersion: wwsVersionProperty,
 	},
 	required: true,
-	description: 'Authenticate with Workday',
+	description: `1. In Workday, run the **Register API Client** task and choose **Authorization Code Grant**.
+2. Paste the redirect URL from this window as the Redirection URI.
+3. Under Scope, include Staffing, Expenses, Time Tracking and Resource Management. Add System for steps that use WQL, and Help for cases.
+4. Save, then copy the Client ID and Client Secret here.
+
+Add ISU credentials below for steps that use SOAP, such as Hire Employee, Update Supplier or Search Business Object.`,
 	authUrl: 'https://{authHost}/{tenant}/authorize',
 	tokenUrl: 'https://{apiHost}/ccx/oauth2/{tenant}/token',
 	scope: ['staffing', 'expenses', 'timeTracking', 'resourceManagement'],
@@ -68,20 +71,23 @@ The ISU needs a security group with access to the domains and business processes
 			displayName: 'API Host',
 			description: apiHostDescription,
 			required: true,
+			placeholder: 'wd2-impl-services1.workday.com',
 		}),
 		tenant: Property.ShortText({
 			displayName: 'Tenant',
 			description: tenantDescription,
 			required: true,
+			placeholder: 'acme_impl',
 		}),
 		username: Property.ShortText({
 			displayName: 'Username',
-			description:
-				'The ISU username, e.g. `isu_activepieces` (`@<tenant>` is added for SOAP when missing).',
+			description: 'The @tenant part is added when missing.',
 			required: true,
+			placeholder: 'isu_activepieces',
 		}),
 		password: PieceAuth.SecretText({
 			displayName: 'Password',
+			description: 'Password of the Integration System User.',
 			required: true,
 		}),
 		wwsVersion: wwsVersionProperty,

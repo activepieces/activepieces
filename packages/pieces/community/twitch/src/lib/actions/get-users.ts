@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { twitchAuth } from '../auth';
 import { HelixPage, twitchCommon, TwitchUser } from '../common';
 
@@ -15,10 +15,14 @@ export const getUsers = createAction({
       'Look up Twitch user profiles by login name and/or numeric user ID (up to 100 combined). Leave both lists empty to return the profile of the connected account. Use it to turn a username or channel URL into the user ID that other Twitch actions need (broadcaster_id, user_id). Returns users[] with id, login, display_name, type, broadcaster_type, description, profile_image_url, offline_image_url and created_at. Unknown names are silently omitted by Twitch.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'users', display: 'section', label: 'Users to get', icon: 'users', props: ['info', 'logins', 'ids'] },
+  ],
   props: {
+    info: Property.MarkDown({ value: 'Leave both empty to get your own profile. Up to 100 values in total.', variant: MarkdownVariant.INFO }),
     logins: Property.Array({
-      displayName: 'Usernames or Channel URLs',
-      description: 'For example loltyler1 or https://twitch.tv/faker.',
+      displayName: 'Usernames',
+      description: 'Usernames or channel URLs, such as loltyler1.',
       required: false,
     }),
     ids: Property.Array({
@@ -48,7 +52,7 @@ export const getUsers = createAction({
     ],
   },
   async run({ auth, propsValue }) {
-    const logins = twitchCommon.requireValidLogins({ inputs: propsValue.logins ?? [], label: 'Usernames or Channel URLs' });
+    const logins = twitchCommon.requireValidLogins({ inputs: propsValue.logins ?? [], label: 'Usernames' });
     const ids = twitchCommon.toStringList(propsValue.ids);
     if (logins.length + ids.length > 100) {
       throw new Error('Twitch accepts at most 100 usernames and user IDs combined.');

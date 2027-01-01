@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { pandadocAuth } from '../common/auth';
 import { pandadocApi } from '../common/api';
-import { pandadocAiProps } from '../common/ai-props';
+import { pandadocProps } from '../common/props';
 import { pandadocInputs } from '../common/inputs';
 import { pandadocSchemas } from '../common/schemas';
 
@@ -18,21 +18,26 @@ export const sendDocument = createAction({
     idempotent: false,
   },
   props: {
-    document_id: pandadocAiProps.documentId(),
-    subject: Property.ShortText({ displayName: 'Email Subject', required: false }),
+    document_id: { ...pandadocProps.documentId(), description: 'Must be a draft. From a trigger, a create step or Find Documents.' },
+    subject: Property.ShortText({ displayName: 'Email Subject', placeholder: 'Your proposal from Acme', required: false }),
     message: Property.LongText({ displayName: 'Email Message', required: false }),
     silent: Property.Checkbox({
-      displayName: 'Silent (No Email)',
-      description: 'Send without emailing recipients, for example when you share a signing link yourself.',
+      displayName: 'Send Without Email',
+      description: 'No email goes to recipients or the sender. Approvers still get theirs.',
       required: false,
       defaultValue: false,
     }),
     sender_email: Property.ShortText({
       displayName: 'Sender Email',
-      description: 'Email of a workspace member to send as. Leave empty to send as the API key owner.',
+      description: 'Workspace member to send as. Empty: the API key owner.',
+      placeholder: 'sales@example.com',
       required: false,
     }),
   },
+  propertyGroups: [
+    { key: 'document', display: 'section', label: 'Document', icon: 'file', props: ['document_id'] },
+    { key: 'email', display: 'section', label: 'Email', icon: 'send', props: ['subject', 'message', 'sender_email', 'silent'] },
+  ],
   outputSchema: pandadocSchemas['sentDocument'],
   async run({ auth, propsValue }) {
     const subject = pandadocInputs.optionalString(propsValue.subject);

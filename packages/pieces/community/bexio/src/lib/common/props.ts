@@ -1,4 +1,5 @@
 import { Property } from '@activepieces/pieces-framework';
+import { bexioCommon } from './index';
 import { BexioClient } from './client';
 import { BexioAccount, BexioTax, BexioCurrency } from './types';
 import { bexioAuth } from '../auth';
@@ -69,7 +70,7 @@ export const bexioCommonProps = {
         return {
           disabled: false,
           options: taxes.map((tax) => ({
-            label: `${tax.name} (${tax.percentage}%)`,
+            label: bexioCommon.taxLabel(tax),
             value: tax.id,
           })),
         };

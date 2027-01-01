@@ -158,6 +158,18 @@ describe('contact matching', () => {
     expect(request({ fetchMock, call: 2 })).toMatchObject({ method: 'PUT', path: '/contacts/exact' });
   });
 
+  it('upsert clears a custom field that is sent empty and keeps the others', async () => {
+    const fetchMock = stubFetch({
+      responses: [
+        { status: 200, body: page({ data: [{ id: 'c1', email: 'jane@example.com' }] }) },
+        { status: 200, body: { data: { id: 'c1', fields: { keep: 'yes', drop: 'old' } } } },
+        { status: 200, body: { data: { id: 'c1' } } },
+      ],
+    });
+    await runAction({ name: 'upsert_contact', propsValue: { email: 'jane@example.com', customFields: { drop: '' } } });
+    expect(request({ fetchMock, call: 2 }).body).toEqual({ email: 'jane@example.com', fields: { keep: 'yes' } });
+  });
+
   it('create contact in update-existing mode updates the 409 match', async () => {
     const fetchMock = stubFetch({
       responses: [
@@ -242,6 +254,20 @@ describe('custom api call', () => {
     const action = ninjapipe.getAction('custom_api_call');
     expect(action?.audience).toBe('human');
     expect(action?.aiMetadata?.description).toBeTruthy();
+  });
+});
+
+describe('form notes', () => {
+  it.each([
+    { action: 'delete_project', prop: 'deleteWarning', text: /tasks in the project are deleted too/ },
+    { action: 'delete_pipeline', prop: 'deleteWarning', text: /items in the pipeline are deleted too/ },
+    { action: 'update_contact', prop: 'updateInfo', text: /empty value inside Custom Fields clears that key/ },
+    { action: 'upsert_contact', prop: 'updateInfo', text: /empty value inside Custom Fields clears that key/ },
+    { action: 'list_tasks', prop: 'sortBy', text: /Manual Order/ },
+    { action: 'list_tasks', prop: 'sortOrder', text: /Ascending/ },
+    { action: 'list_orders', prop: 'sortOrder', text: /Descending/ },
+  ])('$action.$prop says what really happens', ({ action, prop, text }) => {
+    expect(ninjapipe.getAction(action)?.props[prop].description).toMatch(text);
   });
 });
 

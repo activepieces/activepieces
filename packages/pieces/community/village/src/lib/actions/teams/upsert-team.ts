@@ -10,7 +10,7 @@ export const upsertTeam = createAction({
   classification: 'WRITE',
   displayName: 'Create or Update Team',
   description:
-    'Create or update a team. The team ID is derived from the team name; repeated calls with the same name update the same team (requires admin permissions on update).',
+    'Create a team, or update the team that has the same name.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -18,15 +18,25 @@ export const upsertTeam = createAction({
     idempotent: true,
   },
   outputSchema: villageSchemas.upsertTeamOrGroup,
+  propertyGroups: [
+    {
+      key: 'team',
+      display: 'section',
+      label: 'Team',
+      icon: 'users',
+      props: ['name', 'logo'],
+    },
+  ],
   props: {
     name: Property.ShortText({
       displayName: 'Name',
-      description: 'Team name (max 100 characters)',
+      description: 'Up to 100 characters. An existing team with this name is updated.',
       required: true,
     }),
     logo: Property.ShortText({
       displayName: 'Logo',
-      description: 'URL to the team logo image',
+      description: 'Link to the logo image.',
+      placeholder: 'https://acme.com/logo.png',
       required: false,
     }),
   },

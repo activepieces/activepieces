@@ -2,6 +2,7 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import { pandadocAuth } from '../common/auth';
 import { pandadocApi } from '../common/api';
 import { pandadocInputs } from '../common/inputs';
+import { pandadocProps } from '../common/props';
 import { pandadocSchemas } from '../common/schemas';
 
 export const listTemplates = createAction({
@@ -16,12 +17,16 @@ export const listTemplates = createAction({
     idempotent: true,
   },
   props: {
-    query: Property.ShortText({ displayName: 'Search Text', description: 'Matches template name.', required: false }),
-    tag: Property.ShortText({ displayName: 'Tag', required: false }),
-    folder_id: Property.ShortText({ displayName: 'Folder ID', required: false }),
-    count: Property.Number({ displayName: 'Results per Page', description: '1 to 100, default 50.', required: false }),
-    page: Property.Number({ displayName: 'Page', description: 'Starts at 1.', required: false }),
+    query: Property.ShortText({ displayName: 'Search Text', description: 'Matches the template name.', required: false }),
+    tag: Property.ShortText({ displayName: 'Tag', description: 'Only templates with this tag.', required: false }),
+    folder_id: Property.ShortText({ displayName: 'Folder ID', description: 'Only templates in this template folder.', required: false }),
+    count: pandadocProps.resultsPerPage(),
+    page: pandadocProps.page(),
   },
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['query', 'tag', 'folder_id'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['count', 'page'] },
+  ],
   outputSchema: pandadocSchemas['templateList'],
   async run({ auth, propsValue }) {
     const tag = pandadocInputs.optionalString(propsValue.tag);

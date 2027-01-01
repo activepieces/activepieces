@@ -1,7 +1,8 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { createAction } from '@activepieces/pieces-framework';
 
 import { workdayAuth } from '../auth';
 import { workdayApi } from '../common/api';
+import { workdayProps } from '../common/props';
 
 export const findPurchaseOrderAction = createAction({
 	auth: workdayAuth,
@@ -16,9 +17,9 @@ export const findPurchaseOrderAction = createAction({
 		idempotent: true,
 	},
 	props: {
-		purchaseOrderId: Property.ShortText({
+		connectionNotice: workdayProps.connectionNotice({ connection: 'oauth', withIds: true }),
+		purchaseOrderId: workdayProps.workdayId({
 			displayName: 'Purchase Order ID',
-			description: 'The ID of the purchase order to find.',
 			required: true,
 		}),
 	},

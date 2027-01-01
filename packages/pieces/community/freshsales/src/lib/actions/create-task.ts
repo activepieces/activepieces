@@ -19,21 +19,34 @@ export const createTask = createAction({
     idempotent: false,
   },
   outputSchema: taskOutputSchema,
+  propertyGroups: [
+    {
+      key: 'task',
+      label: 'Task',
+      icon: 'text',
+      display: 'section',
+      props: ['title', 'description', 'due_date', 'owner_id'],
+    },
+    {
+      key: 'related',
+      label: 'Related Record',
+      icon: 'user',
+      display: 'section',
+      props: ['targetable_type', 'targetable_id'],
+    },
+  ],
   props: {
     title: Property.ShortText({
       displayName: 'Title',
-      description: 'Title of the task',
       placeholder: 'Follow up on proposal',
       required: true,
     }),
     description: Property.LongText({
       displayName: 'Description',
-      description: 'Details of the task',
       required: false,
     }),
     due_date: Property.DateTime({
       displayName: 'Due Date',
-      description: 'When the task is due',
       required: true,
     }),
     owner_id: freshsalesProps.owner({ required: true, description: 'User the task is assigned to' }),

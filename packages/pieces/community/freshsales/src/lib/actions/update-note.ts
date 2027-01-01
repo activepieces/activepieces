@@ -18,16 +18,32 @@ export const updateNote = createAction({
     idempotent: true,
   },
   outputSchema: noteOutputSchema,
+  propertyGroups: [
+    {
+      key: 'record',
+      label: 'Note to Update',
+      icon: 'text',
+      display: 'section',
+      props: ['note_id'],
+    },
+    {
+      key: 'note',
+      label: 'New Text',
+      icon: 'type',
+      display: 'section',
+      props: ['description'],
+    },
+  ],
   props: {
     note_id: Property.ShortText({
       displayName: 'Note ID',
-      description: 'ID of the note to update',
+      description: 'Use the ID from an Add Note step',
       placeholder: '16000123456',
       required: true,
     }),
     description: Property.LongText({
       displayName: 'Note',
-      description: 'New text of the note',
+      description: 'Replaces the whole text of the note',
       required: true,
     }),
   },

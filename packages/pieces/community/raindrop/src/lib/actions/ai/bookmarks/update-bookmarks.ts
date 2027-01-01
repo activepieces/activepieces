@@ -17,7 +17,7 @@ export const raindropUpdateBookmarksAction = createAction({
   classification: 'WRITE',
   aiMetadata: {
     description:
-      'Updates every bookmark in a collection that matches the given IDs and/or search, or the whole collection when All Bookmarks is true (an empty ID list never means all): favourite flag, cover, move to another collection, or tags (appended; Clear Tags removes all). Collection 0 covers every collection except Trash. Use Update Bookmark for a single bookmark or to replace its tags.',
+      'Updates every bookmark in a collection that matches the given IDs and/or search, or the whole collection when All Bookmarks is true (an empty ID list never means all): favorite flag, cover, move to another collection, or tags (appended; Clear Tags removes all). Collection 0 covers every collection except Trash. Use Update Bookmark for a single bookmark or to replace its tags.',
     idempotent: true,
   },
   props: {
@@ -44,8 +44,8 @@ export const raindropUpdateBookmarksAction = createAction({
     }),
     important: raindropAiProps.booleanChoice({
       required: false,
-      displayName: 'Favourite',
-      description: 'Mark or unmark the bookmarks as favourites.',
+      displayName: 'Favorite',
+      description: 'Mark or unmark the bookmarks as favorites.',
     }),
     tags: raindropAiProps.tags({
       required: false,
@@ -97,7 +97,7 @@ export const raindropUpdateBookmarksAction = createAction({
     };
     if (Object.keys(changes).length === 0) {
       throw new Error(
-        'Set at least one change: Favourite, Tags, Clear Tags, Cover URL or Move to Collection ID.',
+        'Set at least one change: Favorite, Tags, Clear Tags, Cover URL or Move to Collection ID.',
       );
     }
     return await raindropClient.request<RaindropUpdateBookmarksResponse>({

@@ -10,7 +10,7 @@ To get your credentials, follow these steps:
    - Enable [Two-Factor Authentication](https://www.twitch.tv/settings/security) on your account
    - Navigate to the Applications tab and click "Register Your Application"
    - Set your application name (must be unique)
-   - Add an OAuth Redirect URL
+   - Set the OAuth Redirect URL to {{redirectUrl}}
    - Select a category for your application
    - Select the Client Type as "Confidential"
    - Click Create

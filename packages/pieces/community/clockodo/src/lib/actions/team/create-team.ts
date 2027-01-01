@@ -17,6 +17,15 @@ export default createAction({
       'Creates a new Clockodo team with the given name and optional leader user id and returns it with its numeric id. Not idempotent: each call adds another team even with the same name, so check Get Teams first. Requires a Clockodo plan with teams and an owner/admin API user.',
     idempotent: false,
   },
+  propertyGroups: [
+    {
+      key: 'team',
+      display: 'section',
+      label: 'Team',
+      icon: 'users',
+      props: ['name', 'leader_id'],
+    },
+  ],
   props: {
     name: Property.ShortText({
       displayName: 'Name',
@@ -24,7 +33,7 @@ export default createAction({
     }),
     leader_id: Property.ShortText({
       displayName: 'Leader User ID',
-      description: 'Optional numeric user ID of the team leader (from Get Users).',
+      description: 'User ID from Get Users.',
       placeholder: 'e.g. 489171',
       required: false,
     }),

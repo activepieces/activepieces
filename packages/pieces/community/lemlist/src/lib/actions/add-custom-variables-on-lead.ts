@@ -8,8 +8,8 @@ export const addCustomVariablesOnLead = createAction({
   auth: lemlistAuth,
   name: 'addCustomVariablesOnLead',
   classification: 'WRITE',
-  displayName: 'Add Custom Variables on Lead',
-  description: 'Add new custom variables to a lead.',
+  displayName: 'Add Custom Variables to Lead',
+  description: 'Create new custom variables on a lead.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -19,14 +19,13 @@ export const addCustomVariablesOnLead = createAction({
   props: {
     leadId: Property.ShortText({
       displayName: 'Lead ID',
-      description:
-        'The unique identifier of the lead (e.g. lea_8xJSc7sV7ggpiVnXe). Available as the _id field returned by the Add Lead To A Campaign and Search Lead actions.',
+      description: "The lead's ID, from Add Lead to Campaign or Find Lead by Email.",
+      placeholder: 'lea_8xJSc7sV7ggpiVnXe',
       required: true,
     }),
     customVariables: Property.Object({
       displayName: 'Custom Variables',
-      description:
-        'New custom variables to create on the lead. Each key is the variable name and each value is its content. Names must not match an existing default or custom variable.',
+      description: 'Variable names and values. Names must not already exist on the lead.',
       required: true,
     }),
   },

@@ -122,15 +122,16 @@ const aiProps = {
 	limit: (fallback: number) =>
 		Property.Number({
 			displayName: 'Limit',
-			description: `How many items to return in one call (1-1000, default ${fallback}).`,
+			description: 'How many items to return, from 1 to 1000.',
 			required: false,
 			defaultValue: fallback,
 		}),
 	offset: () =>
 		Property.Number({
 			displayName: 'Offset',
-			description: 'How many items to skip. Use the previous offset plus the number of items returned to get the next page.',
+			description: 'How many items to skip. Raise it by the Limit for the next page.',
 			required: false,
+			advanced: true,
 			defaultValue: 0,
 		}),
 };

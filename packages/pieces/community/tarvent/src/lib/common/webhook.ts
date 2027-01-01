@@ -80,13 +80,13 @@ function campaignCondition({ type, params }: { type: TarventWebhookType; params:
       const range = Reflect.get(scope, 'campaignRange');
       const period = Reflect.get(scope, 'campaignPeriod');
       if (range === undefined || range === null || range === '' || !period) {
-        throw new Error('Set the campaign scope range and period for "Any campaigns within last...".');
+        throw new Error('Set Within Last and Period when Which Campaigns is "Any within a time window".');
       }
       return [{ dataFieldId: null, fieldName: `Campaign.AnyWithinLast.${verb}`, operator: 'IF_TRUE', value: `${range}${period}` }];
     }
     case 'Specific': {
       if (!params.campaignId) {
-        throw new Error('Select a campaign when the campaign type is "A specific campaign".');
+        throw new Error('Select a Campaign when Which Campaigns is "A specific campaign".');
       }
       const link = type === 'contactClicked' && params.linkId ? `.${params.linkId}` : '';
       return [{ dataFieldId: null, fieldName: `Campaign.${params.campaignId}.${verb}${link}`, operator: 'IF_TRUE', value: null }];

@@ -6,8 +6,8 @@ export const removeJobTag = createAction({
   auth: housecallProAuth,
   name: "remove_job_tag",
   classification: 'WRITE',
-  displayName: "Remove job tag",
-  description: "Remove a tag from a job",
+  displayName: "Remove Job Tag",
+  description: "Removes a tag from a job.",
   audience: 'both',
   aiMetadata: {
     description: "Detach a tag (by tag ID) from a Housecall Pro job. Effectively idempotent since removing a tag that is not present leaves the job's tag set unchanged. To attach a tag use Add job tag.",
@@ -16,12 +16,11 @@ export const removeJobTag = createAction({
   props: {
     job_id: Property.ShortText({
       displayName: "Job ID",
-      description: "The ID of the job",
+      description: "ID of the job, e.g. from a Get Jobs step.",
       required: true,
     }),
     tag_id: Property.ShortText({
       displayName: "Tag ID",
-      description: "The ID of the tag to remove",
       required: true,
     }),
   },

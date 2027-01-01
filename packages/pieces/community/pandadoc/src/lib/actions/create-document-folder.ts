@@ -16,9 +16,12 @@ export const createDocumentFolder = createAction({
     idempotent: false,
   },
   props: {
-    name: Property.ShortText({ displayName: 'Folder Name', required: true }),
-    parent_folder_id: Property.ShortText({ displayName: 'Parent Folder ID', description: 'Leave empty to create a top-level folder.', required: false }),
+    name: Property.ShortText({ displayName: 'Folder Name', placeholder: 'Contracts 2026', required: true }),
+    parent_folder_id: Property.ShortText({ displayName: 'Parent Folder ID', description: 'From List Document Folders. Empty: a top-level folder.', required: false }),
   },
+  propertyGroups: [
+    { key: 'folder', display: 'section', label: 'Folder', icon: 'inbox', props: ['name', 'parent_folder_id'] },
+  ],
   outputSchema: pandadocSchemas['folder'],
   async run({ auth, propsValue }) {
     return pandadocApi.createFolder({

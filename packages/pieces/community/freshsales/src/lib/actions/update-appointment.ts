@@ -1,5 +1,9 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  MarkdownVariant,
+  Property,
+} from '@activepieces/pieces-framework';
 import { freshsalesAuth } from '../auth';
 import { freshsalesClient } from '../common/client';
 import { freshsalesRecords } from '../common/records';
@@ -19,47 +23,81 @@ export const updateAppointment = createAction({
     idempotent: true,
   },
   outputSchema: appointmentOutputSchema,
+  propertyGroups: [
+    {
+      key: 'record',
+      label: 'Appointment to Update',
+      icon: 'calendar',
+      display: 'section',
+      props: ['appointment_id'],
+    },
+    {
+      key: 'changes',
+      label: 'Changes',
+      icon: 'text',
+      display: 'section',
+      props: ['empty_fields_info', 'title', 'description', 'location'],
+    },
+    {
+      key: 'when',
+      label: 'When',
+      icon: 'calendar',
+      display: 'section',
+      props: ['from_date', 'end_date', 'is_allday', 'time_zone'],
+    },
+    {
+      key: 'related',
+      label: 'Related Record',
+      icon: 'user',
+      display: 'section',
+      props: ['targetable_type', 'targetable_id'],
+    },
+  ],
   props: {
     appointment_id: Property.ShortText({
       displayName: 'Appointment ID',
-      description: 'ID of the appointment to update',
+      description: 'Use the ID from a Create Appointment step',
       placeholder: '16000123456',
       required: true,
     }),
+    empty_fields_info: Property.MarkDown({
+      value: 'Empty fields keep their current value.',
+      variant: MarkdownVariant.INFO,
+    }),
     title: Property.ShortText({
       displayName: 'Title',
-      description: 'New title of the appointment',
+      placeholder: 'Demo call',
       required: false,
     }),
     from_date: Property.DateTime({
       displayName: 'Start',
-      description: 'New start date and time',
+      width: 'half',
       required: false,
     }),
     end_date: Property.DateTime({
       displayName: 'End',
-      description: 'New end date and time',
+      description: 'Cannot be before Start',
+      width: 'half',
       required: false,
     }),
     time_zone: Property.ShortText({
       displayName: 'Time Zone',
-      description: 'Time zone of the appointment',
+      description: 'Named the way Freshsales lists it',
       placeholder: 'Eastern Time (US & Canada)',
       required: false,
     }),
     location: Property.ShortText({
       displayName: 'Location',
-      description: 'Where it takes place',
+      placeholder: 'Zoom',
       required: false,
     }),
     description: Property.LongText({
       displayName: 'Description',
-      description: 'New details of the appointment',
       required: false,
     }),
     is_allday: Property.StaticDropdown({
       displayName: 'All Day',
-      description: 'Whether it lasts all day; leave empty to keep',
+      description: 'Leave empty to keep the current setting',
       required: false,
       options: {
         disabled: false,

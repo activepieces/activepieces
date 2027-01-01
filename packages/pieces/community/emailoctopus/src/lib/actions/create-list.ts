@@ -19,7 +19,9 @@ export const createListAction = createAction({
   props: {
     name: Property.ShortText({
       displayName: 'List Name',
-      description: 'The name for the new list.',
+      description:
+        'A new list is created on every run, even if the name exists.',
+      placeholder: 'Newsletter subscribers',
       required: true,
     }),
   },

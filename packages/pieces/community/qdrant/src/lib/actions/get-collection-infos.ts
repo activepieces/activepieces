@@ -10,8 +10,8 @@ export const collectionInfos = createAction({
   name: 'collection_infos',
   outputSchema: qdrantGetCollectionOutputSchema,
   classification: 'READ',
-  displayName: 'Get Collection Infos',
-  description: 'Get the all the infos of a specific collection',
+  displayName: 'Get Collection Info',
+  description: 'Get the settings and status of a collection.',
   audience: 'human',
   aiMetadata: {
     description:

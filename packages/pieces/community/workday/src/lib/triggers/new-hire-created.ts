@@ -3,17 +3,23 @@ import dayjs from 'dayjs';
 import { DedupeStrategy, Polling, pollingHelper } from '@activepieces/pieces-common';
 import {
 	AppConnectionValueForAuthProperty,
+	StaticPropsValue,
 	TriggerStrategy,
 	createTrigger,
 } from '@activepieces/pieces-framework';
 
 import { workdayAuth } from '../auth';
 import { workdayApi } from '../common/api';
+import { workdayProps } from '../common/props';
 import { workdayUtils } from '../common/utils';
+
+const props = {
+	connectionNotice: workdayProps.connectionNotice({ connection: 'oauth' }),
+};
 
 const polling: Polling<
 	AppConnectionValueForAuthProperty<typeof workdayAuth>,
-	Record<string, never>
+	StaticPropsValue<typeof props>
 > = {
 	strategy: DedupeStrategy.TIMEBASED,
 	items: async ({ auth, lastFetchEpochMS }) => {
@@ -41,11 +47,16 @@ export const newHireCreatedTrigger = createTrigger({
 		description:
 			'Fires for each worker hired in Workday after the trigger was enabled, detected by polling workers by hire date. Represents an employee onboarding event. Use to drive onboarding workflows (account provisioning, welcome notifications).',
 	},
-	props: {},
+	props,
 	sampleData: {
 		id: '3aa5550b7fe348b98d7b5741afc65534',
 		descriptor: 'John Smith',
-		hireDate: '2026-04-01',
+		worker: {
+			id: '3aa5550b7fe348b98d7b5741afc65534',
+			descriptor: 'John Smith',
+		},
+		hireDate: '2026-11-03',
+		createdMoment: '2026-10-14T08:00:00.000Z',
 	},
 	type: TriggerStrategy.POLLING,
 	async test(context) {

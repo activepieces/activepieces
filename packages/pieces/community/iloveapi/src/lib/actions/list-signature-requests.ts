@@ -13,19 +13,19 @@ export const listSignatureRequestsAction = createAction({
   outputSchema: iloveSchemas.signatureList,
   aiMetadata: {
     description:
-      'List the project\'s signature requests one page at a time (newest first), returning each request\'s requester token, status and signers. Use the returned requester token with Get Signature Status, reminders, void or downloads. When "has_more" is true, call again with "next_page". Read-only.',
+      'List the project\'s signature requests one page at a time (oldest first), returning each request\'s requester token, status and signers. Use the returned requester token with Get Signature Status, reminders, void or downloads. When "has_more" is true, call again with "next_page". Read-only.',
     idempotent: true,
   },
   props: {
     page: Property.Number({
       displayName: 'Page',
-      description: 'Page number, starting at 1.',
+      description: 'Starts at 1.',
       required: false,
       defaultValue: 1,
     }),
     per_page: Property.Number({
       displayName: 'Per Page',
-      description: '1 to 100. Default 20.',
+      description: '1 to 100.',
       required: false,
       defaultValue: 20,
     }),

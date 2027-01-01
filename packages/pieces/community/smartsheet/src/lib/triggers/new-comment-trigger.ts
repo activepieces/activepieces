@@ -17,7 +17,7 @@ export const newCommentTrigger = createTrigger({
 	name: 'new_comment_webhook',
 	classification: 'READ',
 	displayName: 'New Comment Added',
-	description: 'Triggers when a new comment is added to a discussion on a sheet.',
+	description: 'Triggers when a comment is added to a sheet or row.',
 	aiMetadata: {
 		description: 'Fires when a new comment is posted to a discussion within the configured Smartsheet sheet, delivering the comment event with fetched full comment details. The comment may belong to a discussion on a row or on the sheet.',
 	},
@@ -30,13 +30,17 @@ export const newCommentTrigger = createTrigger({
 		eventType: 'created',
 		objectType: 'comment',
 		id: 89012, // Comment ID
-		discussionId: 45678,
-		parentId: 67890, // e.g., Row ID comment is on
-		parentType: 'ROW',
 		timestamp: '2023-10-28T12:15:00Z',
 		userId: 54321,
 		commentData: {
-			/* ... full comment data ... */
+			id: 89012,
+			discussionId: 45678,
+			text: 'Please review this row.',
+			createdAt: '2023-10-28T12:15:00Z',
+			createdBy: {
+				name: 'Jane Doe',
+				email: 'jane@example.com',
+			},
 		},
 	},
 	handshakeConfiguration: {
@@ -121,12 +125,11 @@ export const newCommentTrigger = createTrigger({
 				const objectSheetId = payload.scopeObjectId?.toString();
 				if (objectSheetId) {
 					try {
-						eventOutput.commentData = await getCommentFullDetails(
-							context.auth.secret_text,
-							objectSheetId,
-							event.discussionId.toString(),
-							event.id.toString(),
-						);
+						eventOutput.commentData = await getCommentFullDetails({
+							accessToken: context.auth.secret_text,
+							sheetId: objectSheetId,
+							commentId: event.id.toString(),
+						});
 					} catch (error: any) {
 						eventOutput.fetchError = error.message;
 					}

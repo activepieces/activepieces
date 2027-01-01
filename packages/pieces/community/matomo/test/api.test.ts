@@ -109,7 +109,7 @@ describe('matomoApi', () => {
   it('validate rejects a domain without a scheme', async () => {
     const spy = mockMatomo({ body: {} });
     const result = await matomoAuth.validate?.({ auth: { domain: 'localhost:8081', tokenAuth: 'abc123', siteId: '1' }, server: { apiAddress: '', publicUrl: '' } });
-    expect(result).toEqual({ valid: false, error: 'Matomo Domain must start with http:// or https://' });
+    expect(result).toEqual({ valid: false, error: 'Matomo URL must start with http:// or https://' });
     expect(spy).not.toHaveBeenCalled();
   });
 

@@ -7,34 +7,30 @@ import { propsValidation } from '@activepieces/pieces-common';
 import { matomoApi } from './api';
 
 
-const description = `
-Authenticate with Matomo.
+const description = `Connect your Matomo instance.
 
-Matomo Domain: the address you open Matomo at, e.g. matomo.example.com with https:// in front.
-
-Token Auth: in Matomo go to Administration → Personal → Security → Auth tokens → Create new token. Matomo shows the token only once, so copy it right away. If your Matomo runs on plain http, untick 'Only allow secure requests' when creating the token.
-
-Site ID: the number shown for your website under Administration → Websites → Manage.
-`;
+1. **Matomo URL**: the address you open Matomo at, starting with http:// or https://.
+2. **Auth Token**: in Matomo, go to **Administration > Personal > Security** and click **Create new token**. Matomo shows the token only once, so copy it right away. If your Matomo runs on plain http, untick **Only allow secure requests** when creating the token.
+3. **Site ID**: go to **Administration > Websites > Manage**; the ID is shown under each site name.`;
 
 export const matomoAuth = PieceAuth.CustomAuth({
   description: description,
   props: {
     domain: Property.ShortText({
-      displayName: 'Matomo Domain',
-      description:
-        'The address of your Matomo, starting with http:// or https://.',
+      displayName: 'Matomo URL',
+      description: 'The address you open Matomo at, starting with http:// or https://.',
+      placeholder: 'https://matomo.example.com',
       required: true,
     }),
     tokenAuth: PieceAuth.SecretText({
-      displayName: 'Token Auth',
-      description: 'The Token Auth key from your Matomo account',
+      displayName: 'Auth Token',
+      description: 'Created under Administration > Personal > Security.',
       required: true,
     }),
     siteId: Property.ShortText({
       displayName: 'Site ID',
-      description:
-        'The site ID that will be associated to this connection. Site IDs can be found on the main Websites page.',
+      description: 'Shown under each site name in Administration > Websites > Manage.',
+      placeholder: '1',
       required: true,
     }),
   },
@@ -47,7 +43,7 @@ export const matomoAuth = PieceAuth.CustomAuth({
     } catch (e) {
       return {
         valid: false,
-        error: e instanceof Error ? e.message : 'Could not connect to Matomo. Check the domain, token and site ID.',
+        error: e instanceof Error ? e.message : 'Could not connect to Matomo. Check the URL, token and site ID.',
       };
     }
   },
@@ -56,7 +52,7 @@ export const matomoAuth = PieceAuth.CustomAuth({
 
 const validateAuth = async (auth: MatomoAuthType) => {
   if (!/^https?:\/\//i.test(auth.domain.trim())) {
-    throw new Error('Matomo Domain must start with http:// or https://');
+    throw new Error('Matomo URL must start with http:// or https://');
   }
   try {
     await propsValidation.validateZod({ ...auth, tokenAuth: auth.tokenAuth.trim(), siteId: auth.siteId.trim() }, {
@@ -65,7 +61,7 @@ const validateAuth = async (auth: MatomoAuthType) => {
       siteId: z.string().check(z.regex(/^[0-9]+$/)),
     });
   } catch {
-    throw new Error('Invalid connection details: the domain must be a full URL (https://matomo.example.com), the token must be letters and digits only, and the site ID must be a number.');
+    throw new Error('Invalid connection details: the Matomo URL must be a full URL (https://matomo.example.com), the token must be letters and digits only, and the site ID must be a number.');
   }
   try {
     await matomoApi.call({ auth, method: 'SitesManager.getSiteFromId', idSite: auth.siteId, timeoutMs: 50000 });

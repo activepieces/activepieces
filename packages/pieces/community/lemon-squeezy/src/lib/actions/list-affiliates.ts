@@ -17,9 +17,10 @@ export const listAffiliates = createAction({
     idempotent: true,
   },
   outputSchema: listSchema({ fields: flatFields.affiliate, itemLabel: 'user_email' }),
+  propertyGroups: [{ key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['storeId', 'userEmail'] }],
   props: {
-    storeId: Property.ShortText({ displayName: 'Store ID', description: 'Only affiliates of this store.', required: false }),
-    userEmail: Property.ShortText({ displayName: 'Affiliate Email', description: 'Exact email of the affiliate.', required: false }),
+    storeId: Property.ShortText({ displayName: 'Store ID', description: 'Only affiliates of this store.', required: false, width: 'half', placeholder: '123456' }),
+    userEmail: Property.ShortText({ displayName: 'Affiliate Email', description: 'Exact email of the affiliate.', required: false, width: 'half', placeholder: 'jane@example.com' }),
     ...pageProps('affiliates'),
   },
   async run(context) {

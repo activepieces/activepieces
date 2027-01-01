@@ -17,10 +17,12 @@ export const listLicenseKeyInstances = createAction({
     idempotent: true,
   },
   outputSchema: listSchema({ fields: flatFields.licenseKeyInstance, itemLabel: 'name' }),
+  propertyGroups: [{ key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['licenseKeyId'] }],
   props: {
     licenseKeyId: Property.ShortText({
       displayName: 'License Key ID',
       description: 'Only activations of this license key.',
+      placeholder: '123456',
       required: false,
     }),
     ...pageProps('activations'),

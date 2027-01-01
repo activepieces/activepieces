@@ -20,7 +20,6 @@ export const compressPdfAction = createAction({
   props: {
     file: Property.File({
       displayName: 'PDF File',
-      description: 'PDF file to compress.',
       required: true,
     }),
     compression_level: Property.StaticDropdown({

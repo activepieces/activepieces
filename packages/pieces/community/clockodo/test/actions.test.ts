@@ -459,7 +459,7 @@ describe('auth validate', () => {
     sendRequest.mockRejectedValue(new HttpError({}, { status: 403, responseBody: { errors: [{ message: 'API access is not part of your plan.' }] } }));
     const res = await validate({ company_name: 'Acme', company_email: 'a@x.test' });
     expect(res).toEqual({ valid: false, error: expect.stringContaining('API access is not part of your plan.') });
-    expect(res.error).not.toMatch(/Invalid Clockodo e-mail or API key/);
+    expect(res.error).not.toMatch(/Invalid Clockodo email or API key/);
   });
 
   it('a non-Latin-1 company name is measured as sent', async () => {
@@ -523,7 +523,7 @@ describe('round 7', () => {
   });
 
   it('billing descriptions say it marks all entries', () => {
-    expect(updateProject.props.billing_complete.description).toMatch(/Marks all entries of this project as billed \(Yes\) or not billed \(No\)/);
+    expect(updateProject.props.billing_complete_status.description).toMatch(/Marks all entries of this project as billed \(Yes\) or not billed \(No\)/);
     expect(updateProject.props.billed_amount.description).toMatch(/^Not used: Clockodo no longer has a billed amount/);
   });
 });

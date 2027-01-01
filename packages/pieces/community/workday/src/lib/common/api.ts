@@ -135,6 +135,55 @@ async function listBusinessObjects({
 	return page.data ?? [];
 }
 
+async function listChangedRestObjects({
+	auth,
+	businessObject,
+	additionalFilters,
+	dateField,
+	sinceEpochMS,
+}: {
+	auth: WorkdayAuthValue;
+	businessObject: WorkdayBusinessObject;
+	additionalFilters: WorkdayRecord | undefined;
+	dateField: string | undefined;
+	sinceEpochMS: number;
+}): Promise<{ record: WorkdayRecord; epochMilliSeconds: number }[]> {
+	const isTest = sinceEpochMS === 0;
+	const updatedSince = isTest ? dayjs().subtract(7, 'day') : dayjs(sinceEpochMS);
+	const query: QueryParams = {
+		updatedSince: updatedSince.toISOString(),
+		...workdayUtils.toQueryParams({ value: additionalFilters }),
+		...businessObject.newestFirstQuery,
+	};
+	const checkFirstPage = ({ items }: { items: WorkdayRecord[] }) =>
+		assertRecordsCarryDate({ records: items, businessObject, dateField });
+	const reachesSeenRecords = ({ items }: { items: WorkdayRecord[] }) =>
+		items.some((record) => {
+			const epochMilliSeconds = readRecordEpoch({ record, dateField });
+			return epochMilliSeconds !== undefined && epochMilliSeconds <= sinceEpochMS;
+		});
+
+	const records = isTest
+		? await listBusinessObjects({ auth, businessObject, query: { ...query, limit: '10' } })
+		: await workdayClient.paginate<WorkdayRecord>({
+				auth,
+				path: businessObject.path,
+				query,
+				service: businessObject.service,
+				checkFirstPage,
+				isLastPage: businessObject.newestFirstQuery ? reachesSeenRecords : undefined,
+		  });
+	if (isTest) {
+		checkFirstPage({ items: records });
+	}
+
+	const dated = records.flatMap((record) => {
+		const epochMilliSeconds = readRecordEpoch({ record, dateField });
+		return epochMilliSeconds === undefined ? [] : [{ record, epochMilliSeconds }];
+	});
+	return isTest ? dated : dated.filter((entry) => entry.epochMilliSeconds > sinceEpochMS);
+}
+
 async function listSoapObjects({
 	auth,
 	object,
@@ -255,9 +304,14 @@ async function updateBusinessObject({
 	objectId: string;
 	body: unknown;
 }): Promise<WorkdayRecord> {
+	if (businessObject.readOnly) {
+		throw new Error(
+			`Workday's REST API can't update ${businessObject.label} records. Use Call Operation with SOAP instead.`,
+		);
+	}
 	return await workdayClient.request<WorkdayRecord>({
 		auth,
-		method: HttpMethod.PUT,
+		method: businessObject.updateMethod ?? HttpMethod.PUT,
 		path: `${businessObject.path}/${objectId}`,
 		body,
 		service: businessObject.service,
@@ -368,20 +422,20 @@ async function findSupplierPayments({
 	}
 
 	const whereClause = conditions.length > 0 ? ` WHERE ${conditions.join(' AND ')}` : '';
-	return await runWql({
+	const rows = await runWqlAll({
 		auth,
 		query: `SELECT supplierPayment FROM supplierPayments(dataSourceFilter = supplierPaymentsFilter, company = (${companyIds.join(
 			', ',
 		)}))${whereClause}`,
 	});
+	return { total: rows.length, data: rows };
 }
 
 async function listInboxTasks({ auth }: { auth: WorkdayAuthValue }): Promise<WorkdayRecord[]> {
-	const page = await runWql({
+	return await runWqlAll({
 		auth,
-		query: `SELECT businessProcess FROM businessProcessTransactionsAwaitingMyAction LIMIT 100`,
+		query: 'SELECT businessProcess FROM businessProcessTransactionsAwaitingMyAction',
 	});
-	return page.data ?? [];
 }
 
 async function listTerminations({
@@ -752,7 +806,7 @@ async function createPreHire({
               </bsvc:Name_Detail_Data>
             </bsvc:Legal_Name_Data>
           </bsvc:Name_Data>
-          <bsvc:Contact_Data>
+          <bsvc:Contact_Data>${phoneXml}
             <bsvc:Email_Address_Data>
               <bsvc:Email_Address>${workdayUtils.escapeXml({ value: email })}</bsvc:Email_Address>
               <bsvc:Usage_Data bsvc:Public="true">
@@ -762,7 +816,7 @@ async function createPreHire({
                   </bsvc:Type_Reference>
                 </bsvc:Type_Data>
               </bsvc:Usage_Data>
-            </bsvc:Email_Address_Data>${phoneXml}
+            </bsvc:Email_Address_Data>
           </bsvc:Contact_Data>
         </bsvc:Personal_Data>
       </bsvc:Applicant_Data>
@@ -913,9 +967,9 @@ async function createWorkerTimeBlock({
       <bsvc:Reported_Time_Block_Data>
         <bsvc:Worker_Reference>
           <bsvc:ID bsvc:type="WID">${workdayUtils.escapeXml({ value: workerId })}</bsvc:ID>
-        </bsvc:Worker_Reference>
+        </bsvc:Worker_Reference>${timeEntryCodeXml}
         <bsvc:Date>${workdayUtils.escapeXml({ value: date })}</bsvc:Date>
-        <bsvc:Quantity>${hours}</bsvc:Quantity>${timeEntryCodeXml}${commentXml}
+        <bsvc:Quantity>${hours}</bsvc:Quantity>${commentXml}
       </bsvc:Reported_Time_Block_Data>
     </bsvc:Put_Reported_Time_Blocks_for_Worker_Request>`;
 
@@ -1099,6 +1153,39 @@ async function updateSupplierInvoice({
 	return await workdayClient.soap({ auth, service: 'Resource_Management', operationXml });
 }
 
+function assertRecordsCarryDate({
+	records,
+	businessObject,
+	dateField,
+}: {
+	records: WorkdayRecord[];
+	businessObject: WorkdayBusinessObject;
+	dateField: string | undefined;
+}): void {
+	const hasDatedRecord = records.some(
+		(record) => readRecordEpoch({ record, dateField }) !== undefined,
+	);
+	if (records.length > 0 && !hasDatedRecord) {
+		throw new Error(
+			`Workday returned no date for these ${businessObject.label} records, so new and updated ones can't be told apart. For workers, set Source to Workday Web Services (SOAP). For other objects, set Date Field Name to a date the records contain.`,
+		);
+	}
+}
+
+function readRecordEpoch({
+	record,
+	dateField,
+}: {
+	record: WorkdayRecord;
+	dateField: string | undefined;
+}): number | undefined {
+	const timestamp = workdayUtils.getRecordTimestamp({
+		record: { ...workdayUtils.flattenRecord({ value: record }), ...record },
+		preferredField: dateField,
+	});
+	return timestamp === undefined ? undefined : dayjs(timestamp).valueOf();
+}
+
 function parseIsoDate({ value, label }: { value: string; label: string }): Date {
 	const trimmed = value.trim();
 	const date = new Date(`${trimmed}T00:00:00.000Z`);
@@ -1199,6 +1286,7 @@ export const workdayApi = {
 	getBusinessObject,
 	searchBusinessObjects,
 	listBusinessObjects,
+	listChangedRestObjects,
 	listSoapObjects,
 	listChangedSoapObjects,
 	updateBusinessObject,

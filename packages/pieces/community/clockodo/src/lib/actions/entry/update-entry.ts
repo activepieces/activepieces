@@ -1,6 +1,6 @@
 import { clockodoRequests } from '../../common/requests';
 import { clockodoOutputSchemas } from '../../common/output-schemas';
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import { clockodoCommon, makeClient, reformatDateTime } from '../../common';
 import { clockodoAuth } from '../../auth';
 
@@ -14,32 +14,52 @@ export default createAction({
   outputSchema: clockodoOutputSchemas.entry,
   aiMetadata: {
     description:
-      'Modifies an existing Clockodo time-record entry identified by entry_id, changing any of its customer, project, service, user, time window, or description. Use to correct or amend an already-logged entry rather than creating a new one (use Create Entry for new records). Idempotent: applying the same field values to the same entry_id converges to the same state.',
+      'Modifies an existing Clockodo time-record entry identified by entry_id, changing any of its customer, project, service, user, time window, or description. A new customer or project also resets billable to its default, unless the entry is billed. Use to correct or amend an already-logged entry rather than creating a new one (use Create Entry for new records). Idempotent: applying the same field values to the same entry_id converges to the same state.',
     idempotent: true,
   },
+  propertyGroups: [
+    {
+      key: 'target',
+      display: 'section',
+      label: 'Entry to update',
+      icon: 'calendar',
+      props: ['entry_id'],
+    },
+    {
+      key: 'changes',
+      display: 'section',
+      label: 'Changes',
+      icon: 'sliders',
+      props: ['update_info', 'customer_id', 'project_id', 'service_id', 'text', 'time_since', 'time_until', 'user_id'],
+    },
+  ],
   props: {
+    update_info: Property.MarkDown({
+      value: 'Empty fields keep their current value. A new Customer or Project also resets billable to its default, unless the entry is billed.',
+      variant: MarkdownVariant.INFO,
+    }),
     entry_id: Property.Number({
       displayName: 'Entry ID',
       description: 'Numeric ID of the time entry (from Get Entries).',
-      placeholder: 'e.g. 158722301',
       required: true,
     }),
     customer_id: clockodoCommon.customer_id(false),
     project_id: clockodoCommon.project_id(false),
     service_id: clockodoCommon.service_id(false),
     time_since: Property.DateTime({
+      width: 'half',
       displayName: 'Start Time',
-      description: 'When the work started.',
       required: false,
     }),
     time_until: Property.DateTime({
+      width: 'half',
       displayName: 'End Time',
-      description: 'When the work ended (must be after Start Time).',
+      description: 'Must be after Start Time.',
       required: false,
     }),
     text: Property.LongText({
       displayName: 'Description',
-      description: 'New description of the work. Leave empty to keep the current one.',
+      description: 'New description of the work.',
       placeholder: 'e.g. Sprint planning',
       required: false,
     }),

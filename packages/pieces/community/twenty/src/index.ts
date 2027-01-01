@@ -1,7 +1,5 @@
 import { createPiece, PieceCategory } from '@activepieces/pieces-framework';
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { twentyAuth } from './lib/auth';
-import { twentyClient } from './lib/common/client';
 import { createContactAction } from './lib/actions/create-contact';
 import { createCompanyAction } from './lib/actions/create-company';
 import { createOpportunityAction } from './lib/actions/create-opportunity';
@@ -9,6 +7,7 @@ import { findPersonAction } from './lib/actions/find-person';
 import { findCompanyAction } from './lib/actions/find-company';
 import { updatePersonAction } from './lib/actions/update-person';
 import { updateCompanyAction } from './lib/actions/update-company';
+import { twentyCustomApiCall } from './lib/actions/custom-api-call';
 import { twentyAiActions } from './lib/actions/ai';
 import { newPersonTrigger } from './lib/triggers/new-person';
 import { newCompanyTrigger } from './lib/triggers/new-company';
@@ -32,13 +31,7 @@ export const twenty = createPiece({
     updatePersonAction,
     updateCompanyAction,
     ...twentyAiActions,
-    createCustomApiCallAction({
-      baseUrl: (auth) => (auth ? twentyClient.baseUrl({ auth }) : ''),
-      auth: twentyAuth,
-      authMapping: async (auth) => ({
-        Authorization: `Bearer ${auth.props.api_key}`,
-      }),
-    }),
+    twentyCustomApiCall,
   ],
   triggers: [newPersonTrigger, newCompanyTrigger],
 });

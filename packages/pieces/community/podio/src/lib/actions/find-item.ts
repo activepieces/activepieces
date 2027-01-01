@@ -3,6 +3,7 @@ import { HttpMethod, QueryParams } from '@activepieces/pieces-common';
 import { podioApi } from '../common/api';
 import { podioClient } from '../common/client';
 import { podioProps } from '../common/props';
+import { podioUtils } from '../common/utils';
 import { podioAuth } from '../auth';
 import type { PodioItemFilter } from '../common/types';
 import { findItemOutputSchema } from '../output-schemas';
@@ -13,71 +14,78 @@ export const findItemAction = createAction({
   outputSchema: findItemOutputSchema,
   classification: 'SEARCH',
   displayName: 'Find Item',
-  description: 'Retrieve a single item by ID or field value.',
+  description: 'Get one item by ID, or list the items in an app that match your filters.',
   audience: 'human',
   aiMetadata: { description: 'Looks up Podio items in one of two modes: fetch a single item directly by its item id, or filter items within an app by field criteria (with limit, offset, and sorting). Use to read a known record or search an app for matching records; the filter mode requires an app id. Idempotent — a read that does not modify data.', idempotent: true },
+  propertyGroups: [
+    { key: 'search', display: 'section', label: 'How to search', icon: 'filter', props: ['searchType'] },
+    { key: 'location', display: 'section', label: 'Where to look', icon: 'inbox', props: ['orgId', 'spaceId', 'appId'] },
+    { key: 'single', display: 'section', label: 'Get one item', icon: 'file', props: ['selectedItem', 'itemId', 'markAsViewed'] },
+    { key: 'filtering', display: 'section', label: 'Filter items', icon: 'filter', props: ['filters', 'sortBy', 'sortDesc', 'limit'] },
+  ],
   props: {
     searchType: Property.Dropdown({
       auth: podioAuth,
       displayName: 'Search Method',
-      description: 'How to find the item',
       required: true,
       refreshers: [],
       options: async () => {
         return {
           options: [
-            { label: 'Get by Item ID', value: 'by_id' },
+            { label: 'Get One Item', value: 'by_id' },
             { label: 'Filter Items in App', value: 'filter' },
           ],
         };
       },
     }),
 
+    orgId: podioProps.orgId({ required: false }),
+    spaceId: podioProps.spaceId({ required: false }),
+    appId: podioProps.appId({ required: false, description: 'Needed to list or filter items.' }),
+
+    selectedItem: podioProps.itemId({ required: false, description: 'Shows up to 50 items. For another one, use Item ID below.' }),
     itemId: Property.Number({
       displayName: 'Item ID',
-      description: 'The specific item ID to retrieve',
+      description: 'Used only when no item is picked above.',
       required: false,
     }),
-    selectedItem: podioProps.itemId({ required: true }),
     markAsViewed: Property.Checkbox({
       displayName: 'Mark as Viewed',
-      description: 'Mark any new notifications on this item as viewed',
+      description: 'Marks notifications about this item as read.',
       required: false,
       defaultValue: true,
     }),
 
-    orgId: podioProps.orgId({ required: true }),
-    spaceId: podioProps.spaceId({ required: true }),
-    appId: podioProps.appId({ required: true }),
-
     filters: Property.Object({
       displayName: 'Search Filters',
-      description: 'Filter criteria as JSON object. Use field external_id as keys.',
+      description: 'Field ID or external ID, and the value. Lists go in brackets: [1, 2].',
       required: false,
-    }),
-
-    limit: Property.Number({
-      displayName: 'Limit',
-      description: 'Maximum number of results to return (1-500, default: 20)',
-      required: false,
-      defaultValue: 20,
-    }),
-    offset: Property.Number({
-      displayName: 'Offset',
-      description: 'Number of results to skip for pagination (default: 0)',
-      required: false,
-      defaultValue: 0,
     }),
     sortBy: Property.ShortText({
       displayName: 'Sort By',
-      description: 'Field to sort results by (e.g., "created_on", "last_edit_on")',
+      description: 'A field ID, or created_on, last_edit_on or title.',
       required: false,
+      placeholder: 'created_on',
     }),
     sortDesc: Property.Checkbox({
       displayName: 'Sort Descending',
-      description: 'Sort results in descending order',
+      description: 'Only used with Sort By.',
       required: false,
       defaultValue: false,
+    }),
+    limit: Property.Number({
+      displayName: 'Limit',
+      description: 'Items to return, from 1 to 500.',
+      required: false,
+      defaultValue: 20,
+    }),
+
+    offset: Property.Number({
+      displayName: 'Offset',
+      description: 'Items to skip, to read past the first page.',
+      required: false,
+      defaultValue: 0,
+      advanced: true,
     }),
   },
   async run(context) {
@@ -130,7 +138,7 @@ export const findItemAction = createAction({
       const body: PodioItemFilter = {};
       
       if (filters && typeof filters === 'object' && Object.keys(filters).length > 0) {
-        body.filters = filters;
+        body.filters = podioUtils.structuredEntries({ values: filters });
       }
 
       if (limit) {
@@ -148,7 +156,7 @@ export const findItemAction = createAction({
 
       return await podioApi.filterItems({ auth: context.auth, appId, body });
     } else {
-      throw new Error('Invalid search method. Please select either "Get by Item ID" or "Filter Items in App".');
+      throw new Error('Invalid search method. Please select either "Get One Item" or "Filter Items in App".');
     }
   },
 });

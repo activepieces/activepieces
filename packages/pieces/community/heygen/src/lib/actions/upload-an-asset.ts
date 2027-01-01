@@ -8,16 +8,16 @@ export const uploadAssetAction = createAction({
 	classification: 'WRITE',
 	displayName: 'Upload an Asset',
 	description:
-		'Upload media files (images, videos, or audio) to HeyGen. Supports JPEG, PNG, MP4, WEBM, and MPEG files.',
+		'Upload media files (images, videos, or audio) to HeyGen. Supports JPEG, PNG, MP4, WEBM, MPEG, and MP3 files.',
 	audience: 'both',
 	aiMetadata: {
-		description: 'Uploads a media file (image, video, or audio) to HeyGen so it can be referenced in later video/template generation. Use to stage assets before composing a video. Only JPEG, PNG, MP4, WEBM, and MPEG are accepted; content type is inferred from the file extension. Each call creates a new asset, so it is not idempotent.',
+		description: 'Uploads a media file (image, video, or audio) to HeyGen so it can be referenced in later video/template generation. Use to stage assets before composing a video. Only JPEG, PNG, MP4, WEBM, MPEG, and MP3 are accepted; content type is inferred from the file extension. Each call creates a new asset, so it is not idempotent.',
 		idempotent: false,
 	},
 	props: {
 		file: Property.File({
 			displayName: 'File',
-			description: 'The file to upload (JPEG, PNG, MP4, WEBM, or MPEG).',
+			description: 'File name must end in .jpg, .jpeg, .png, .mp4, .webm, .mpeg or .mp3.',
 			required: true,
 		}),
 	},
@@ -38,6 +38,7 @@ export const uploadAssetAction = createAction({
 					return 'video/webm';
 				case 'mpeg':
 				case 'mpg':
+				case 'mp3':
 					return 'audio/mpeg';
 				default:
 					throw new Error(`Unsupported file type: ${extension}`);

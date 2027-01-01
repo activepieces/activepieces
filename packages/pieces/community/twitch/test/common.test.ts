@@ -1,4 +1,5 @@
 import { httpClient, HttpError, HttpMethod } from '@activepieces/pieces-common';
+import { twitch } from '../src';
 import { banUser } from '../src/lib/actions/ban-user';
 import { updateChatSettings } from '../src/lib/actions/update-chat-settings';
 import { getChannelSchedule } from '../src/lib/actions/get-channel-schedule';
@@ -8,6 +9,8 @@ import { getGames } from '../src/lib/actions/get-games';
 import { getPolls } from '../src/lib/actions/get-polls';
 import { sendShoutout } from '../src/lib/actions/send-shoutout';
 import { getStreamMarkers } from '../src/lib/actions/get-stream-markers';
+import { createScheduleSegment } from '../src/lib/actions/create-schedule-segment';
+import { twitchCustomApiCall } from '../src/lib/actions/custom-api-call';
 import { streamStarted } from '../src/lib/triggers/stream-started';
 import { createMockPollingTriggerContext } from '@activepieces/pieces-framework';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -154,8 +157,7 @@ describe('moderation: ban_user', () => {
 });
 
 describe('moderation: moderator is always the token user', () => {
-  it('no action exposes a Moderator ID input', async () => {
-    const { twitch } = await import('../src');
+  it('no action exposes a Moderator ID input', () => {
     const withModeratorProp = Object.values(twitch.actions()).filter((action) => 'moderator_id' in action.props);
     expect(withModeratorProp.map((action) => action.name)).toEqual([]);
   });
@@ -194,6 +196,142 @@ describe('schedule: get_channel_schedule', () => {
   it('rethrows other errors', async () => {
     mockTwitch(() => ({ status: 500, body: { message: 'boom' } }));
     await expect(getChannelSchedule.run(ctx({ broadcaster_id: '42' }))).rejects.toBeInstanceOf(HttpError);
+  });
+});
+
+describe('schedule: create_schedule_segment', () => {
+  it.each([[undefined], [null]])('sends the default duration when it is %s', async (duration) => {
+    const calls = mockTwitch(() => ({ status: 200, body: { data: { segments: [] } } }));
+    await createScheduleSegment.run(ctx({ start_time: '2030-01-01T18:00:00Z', timezone: 'America/New_York', duration, is_recurring: 'yes' }));
+    const post = calls.find((c) => c.url.includes('/schedule/segment'));
+    expect(post?.body).toMatchObject({ duration: '240' });
+  });
+});
+
+describe('custom_api_call', () => {
+  const HELIX = 'https://api.twitch.tv/helix';
+
+  function mockFetch({ status = 200, body = '{"ok":true}', headers = {} }: { status?: number; body?: string; headers?: Record<string, string> } = {}) {
+    const sent: { url: string; method?: string; headers: Headers; body: unknown }[] = [];
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      sent.push({ url, method: init.method, headers: new Headers(init.headers), body: init.body });
+      return new Response(status === 204 ? null : body, { status, headers });
+    });
+    return sent;
+  }
+
+  function callApi({ url, method = HttpMethod.GET, ...rest }: { url: string; method?: HttpMethod } & Record<string, unknown>) {
+    return twitchCustomApiCall.run(ctx({ method, url: { url }, ...rest }));
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps its name and does not hide headers or the error output behind an output schema', () => {
+    expect(twitchCustomApiCall.name).toBe('custom_api_call');
+    expect(twitchCustomApiCall.outputSchema).toBeUndefined();
+  });
+
+  it.each([
+    ['/streams', `${HELIX}/streams`],
+    ['streams', `${HELIX}/streams`],
+    [`${HELIX}/streams`, `${HELIX}/streams`],
+    ['http://api.twitch.tv/helix/streams?first=5', `${HELIX}/streams?first=5`],
+    ['https://id.twitch.tv/oauth2/validate', 'https://id.twitch.tv/oauth2/validate'],
+    ['//example.com/x', `${HELIX}//example.com/x`],
+  ])('calls %s with the access token over https', async (url, expected) => {
+    const sent = mockFetch();
+    const result = await callApi({ url });
+    expect(sent.map((request) => request.url)).toEqual([expected]);
+    expect(sent[0].headers.get('authorization')).toBe('Bearer tok');
+    expect(sent[0].headers.get('client-id')).toBe('cid');
+    expect(result).toMatchObject({ status: 200, body: { ok: true } });
+    expect(result).toHaveProperty('headers');
+  });
+
+  it.each([
+    'https://example.com/helix/users',
+    'http://example.com/helix/users',
+    'https://api.twitch.tv.evil.com/helix/users',
+    'https://api.twitch.tv@evil.com/helix/users',
+  ])('calls %s without the access token', async (url) => {
+    const sent = mockFetch();
+    await callApi({ url });
+    expect(sent).toHaveLength(1);
+    expect(new URL(sent[0].url).hostname).toBe(new URL(url).hostname);
+    expect(sent[0].headers.has('authorization')).toBe(false);
+    expect(sent[0].headers.has('client-id')).toBe(false);
+  });
+
+  it('replaces connection headers supplied by the user and joins header lists', async () => {
+    const sent = mockFetch();
+    await callApi({ url: '/streams', headers: { authorization: 'Bearer other', 'client-id': 'other', 'X-Trace': ['1', '2'] } });
+    expect(sent[0].headers.get('authorization')).toBe('Bearer tok');
+    expect(sent[0].headers.get('client-id')).toBe('cid');
+    expect(sent[0].headers.get('x-trace')).toBe('1, 2');
+  });
+
+  it('sends every query value, number lists included', async () => {
+    const sent = mockFetch();
+    await callApi({ url: '/streams', queryParams: { first: 5, user_id: [1, 2], after: null } });
+    expect(Object.fromEntries(new URL(sent[0].url).searchParams)).toEqual({ first: '5', user_id: '1,2', after: 'null' });
+  });
+
+  it('passes a raw text body through', async () => {
+    const sent = mockFetch();
+    await callApi({ url: '/polls', method: HttpMethod.POST, body_type: 'raw', body: { data: '{"a":1}' } });
+    expect(sent[0].body).toBe('{"a":1}');
+  });
+
+  it.each([
+    { url: '/moderation/chat', message_id: '' },
+    { url: '/moderation/chat', message_id: ' ' },
+    { url: 'moderation/chat/', message_id: null },
+    { url: '/moderation/chat', message_id: undefined },
+    { url: `${HELIX}/moderation/chat`, message_id: [] },
+    { url: 'http://api.twitch.tv/helix/moderation/chat', message_id: '' },
+  ])('refuses to delete a chat message when message_id is blank: %j', async ({ url, message_id }) => {
+    const sent = mockFetch({ status: 204 });
+    const queryParams = { broadcaster_id: '1', moderator_id: '1', message_id };
+    await expect(callApi({ url, method: HttpMethod.DELETE, queryParams })).rejects.toThrow('message_id is empty');
+    expect(await callApi({ url, method: HttpMethod.DELETE, queryParams, failsafe: true })).toEqual({
+      response: { status: 0, body: expect.stringContaining('message_id is empty') },
+      request: { body: undefined },
+    });
+    expect(sent).toHaveLength(0);
+  });
+
+  it('refuses a blank message_id written in the URL', async () => {
+    const sent = mockFetch({ status: 204 });
+    await expect(callApi({ url: '/moderation/chat?broadcaster_id=1&message_id=', method: HttpMethod.DELETE })).rejects.toThrow('message_id is empty');
+    expect(sent).toHaveLength(0);
+  });
+
+  it.each([
+    [{ message_id: 'abc' }, 'abc'],
+    [{ message_id: [7] }, '7'],
+    [{}, null],
+  ])('deletes chat messages with %j', async (extra, expected) => {
+    const sent = mockFetch({ status: 204 });
+    await callApi({ url: '/moderation/chat', method: HttpMethod.DELETE, queryParams: { broadcaster_id: '1', ...extra } });
+    expect(sent.map((request) => request.method)).toEqual(['DELETE']);
+    expect(new URL(sent[0].url).searchParams.get('message_id')).toBe(expected);
+  });
+
+  it('returns a failed request as output when Return Error as Output is on', async () => {
+    mockFetch({ status: 404, body: '{"message":"nope"}' });
+    expect(await callApi({ url: 'https://example.com/x', failsafe: true })).toMatchObject({ response: { status: 404, body: { message: 'nope' } } });
+  });
+
+  it('names a binary calendar response output.ics', async () => {
+    mockFetch({ body: 'BEGIN:VCALENDAR', headers: { 'content-type': 'text/calendar; charset=utf-8' } });
+    const write = vi.fn(async () => 'file-url');
+    await twitchCustomApiCall.run({
+      ...ctx({ method: HttpMethod.GET, url: { url: '/schedule/icalendar' }, response_is_binary: true }),
+      files: { write },
+    });
+    expect(write).toHaveBeenCalledWith({ fileName: 'output.ics', data: Buffer.from('BEGIN:VCALENDAR') });
   });
 });
 

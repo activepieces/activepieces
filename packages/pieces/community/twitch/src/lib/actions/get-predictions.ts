@@ -14,6 +14,10 @@ export const getPredictions = createAction({
       'List Channel Points predictions of the connected account\'s own Twitch channel (most recent first) or get up to 25 by ID. Requires channel:read:predictions. Works on any channel; channels without Channel Points simply have no predictions. Returns predictions[] (id, title, outcomes[] with id/title/users/channel_points/color/top_predictors, winning_outcome_id, prediction_window, status ACTIVE/LOCKED/RESOLVED/CANCELED, created_at, locked_at, ended_at), count and next_cursor.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'filter', display: 'section', label: 'Filter', icon: 'filter', props: ['prediction_ids'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit'] },
+  ],
   props: {
     prediction_ids: Property.Array({
       displayName: 'Prediction IDs',

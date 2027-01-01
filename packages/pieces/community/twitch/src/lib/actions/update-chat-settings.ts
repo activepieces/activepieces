@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { twitchAuth } from '../auth';
 import { HelixPage, twitchCommon } from '../common';
 
@@ -15,29 +15,40 @@ export const updateChatSettings = createAction({
       'Change chat settings of a Twitch channel (default: the connected account). Requires moderator:manage:chat_settings; the connected account acts as the moderator and must have moderator rights. Each mode is "yes" (on), "no" (off) or left empty (unchanged): emote_mode, follower_mode (+ follower_mode_duration 0-129600 minutes), slow_mode (+ slow_mode_wait_time 3-120 seconds), subscriber_mode, unique_chat_mode, non_moderator_chat_delay (+ duration 2, 4 or 6 seconds). Setting a duration also turns its mode on. Returns the full updated settings. Repeating the same call leaves chat unchanged.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'channel', display: 'section', label: 'Channel', icon: 'user', props: ['broadcaster_id', 'info'] },
+    { key: 'who_can_chat', display: 'section', label: 'Who can chat', icon: 'users', props: ['follower_mode', 'follower_mode_duration', 'subscriber_mode'] },
+    { key: 'messages', display: 'section', label: 'Messages', icon: 'text', props: ['slow_mode', 'slow_mode_wait_time', 'emote_mode', 'unique_chat_mode'] },
+    { key: 'moderation_delay', display: 'section', label: 'Moderation delay', icon: 'sliders', props: ['non_moderator_chat_delay', 'non_moderator_chat_delay_duration'] },
+  ],
   props: {
-    broadcaster_id: twitchCommon.props.broadcasterId(),
-    emote_mode: twitchCommon.props.yesNo({ displayName: 'Emote-Only Mode', description: 'Leave empty to keep the current value.' }),
-    follower_mode: twitchCommon.props.yesNo({ displayName: 'Follower-Only Mode', description: 'Leave empty to keep the current value.' }),
+    broadcaster_id: twitchCommon.props.broadcasterId({ access: 'moderator' }),
+    info: Property.MarkDown({
+      value: 'Settings left empty keep their current value.',
+      variant: MarkdownVariant.INFO,
+    }),
+    follower_mode: twitchCommon.props.yesNo({ displayName: 'Follower-Only Mode', description: 'Only followers can send messages.', placeholder: 'No change' }),
     follower_mode_duration: Property.Number({
-      displayName: 'Follower Mode Minimum Follow Time (minutes)',
-      description: '0 to 129600. Turns follower-only mode on.',
+      displayName: 'Minimum Follow Time',
+      description: 'In minutes, 0 to 129600 (90 days). Turns follower-only mode on.',
       required: false,
     }),
-    slow_mode: twitchCommon.props.yesNo({ displayName: 'Slow Mode', description: 'Leave empty to keep the current value.' }),
+    subscriber_mode: twitchCommon.props.yesNo({ displayName: 'Subscriber-Only Mode', description: 'Only subscribers can send messages.', placeholder: 'No change' }),
+    slow_mode: twitchCommon.props.yesNo({ displayName: 'Slow Mode', description: 'Users must wait between messages.', placeholder: 'No change' }),
     slow_mode_wait_time: Property.Number({
-      displayName: 'Slow Mode Wait (seconds)',
-      description: '3 to 120. Turns slow mode on.',
+      displayName: 'Slow Mode Wait',
+      description: 'In seconds, 3 to 120. Turns slow mode on. Twitch\'s default is 30.',
       required: false,
     }),
-    subscriber_mode: twitchCommon.props.yesNo({ displayName: 'Subscriber-Only Mode', description: 'Leave empty to keep the current value.' }),
-    unique_chat_mode: twitchCommon.props.yesNo({ displayName: 'Unique Chat Mode', description: 'Leave empty to keep the current value.' }),
-    non_moderator_chat_delay: twitchCommon.props.yesNo({ displayName: 'Non-Moderator Chat Delay', description: 'Leave empty to keep the current value.' }),
+    emote_mode: twitchCommon.props.yesNo({ displayName: 'Emote-Only Mode', description: 'Messages can contain only emotes.', placeholder: 'No change' }),
+    unique_chat_mode: twitchCommon.props.yesNo({ displayName: 'Unique Chat Mode', description: 'Blocks repeated messages.', placeholder: 'No change' }),
+    non_moderator_chat_delay: twitchCommon.props.yesNo({ displayName: 'Non-Moderator Chat Delay', description: 'Lets moderators remove messages first. Yes needs a Delay Length.', placeholder: 'No change' }),
     non_moderator_chat_delay_duration: Property.StaticDropdown({
-      displayName: 'Non-Moderator Chat Delay (seconds)',
+      displayName: 'Delay Length',
       description: 'Turns the chat delay on.',
       required: false,
       options: {
+        placeholder: 'No change',
         options: [
           { label: '2 seconds', value: '2' },
           { label: '4 seconds', value: '4' },
@@ -62,8 +73,8 @@ export const updateChatSettings = createAction({
     ],
   },
   async run({ auth, propsValue }) {
-    const followerDuration = twitchCommon.assertInteger({ value: propsValue.follower_mode_duration, min: 0, max: 129600, label: 'Follower mode minimum follow time' });
-    const slowWait = twitchCommon.assertInteger({ value: propsValue.slow_mode_wait_time, min: 3, max: 120, label: 'Slow mode wait' });
+    const followerDuration = twitchCommon.assertInteger({ value: propsValue.follower_mode_duration, min: 0, max: 129600, label: 'Minimum Follow Time' });
+    const slowWait = twitchCommon.assertInteger({ value: propsValue.slow_mode_wait_time, min: 3, max: 120, label: 'Slow Mode Wait' });
     const delayDuration = propsValue.non_moderator_chat_delay_duration ? Number(propsValue.non_moderator_chat_delay_duration) : undefined;
     const followerMode = twitchCommon.triState(propsValue.follower_mode);
     const slowMode = twitchCommon.triState(propsValue.slow_mode);

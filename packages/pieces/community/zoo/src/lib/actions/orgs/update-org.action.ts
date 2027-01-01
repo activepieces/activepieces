@@ -14,6 +14,7 @@ export const updateOrgAction = createAction({
   props: {
     name: Property.ShortText({
       displayName: 'Organization Name',
+      placeholder: 'Acme Inc',
       required: true,
       description: 'The new name for your organization',
     }),

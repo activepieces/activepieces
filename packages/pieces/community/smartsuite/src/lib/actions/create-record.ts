@@ -9,8 +9,8 @@ import { outputSchemas } from '../output-schemas';
 export const createRecord = createAction({
 	name: 'create_record',
 	classification: 'WRITE',
-	displayName: 'Create a Record',
-	description: 'Creates a new record in the specified table.',
+	displayName: 'Create Record',
+	description: 'Creates a record in the selected table.',
 	audience: 'human',
 	aiMetadata: {
 		description: 'Adds a new record (row) to a SmartSuite table using form fields built from the table schema; the output is keyed by field label. Agents should use Create Record (by Table ID) instead. Not idempotent: each call creates a separate record.',
@@ -22,6 +22,10 @@ export const createRecord = createAction({
 		tableId: smartsuiteCommon.tableId,
 		fields: smartsuiteCommon.tableFields,
 	},
+	propertyGroups: [
+		{ key: 'table', display: 'section', label: 'Table', icon: 'file', props: ['solutionId', 'tableId'] },
+		{ key: 'values', display: 'section', label: 'Field Values', icon: 'sliders', props: ['fields'] },
+	],
 	outputSchema: outputSchemas['labelledRecord'],
 	async run({ auth, propsValue }) {
 		const { tableId, fields } = propsValue;

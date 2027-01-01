@@ -2,6 +2,7 @@ import { createAction, Property } from '@activepieces/pieces-framework';
 import { bexioAuth } from '../auth';
 import { BexioClient } from '../common/client';
 import { bexioOutputSchemas } from '../common/output-schemas';
+import { bexioSearch } from '../common/search';
 
 export const findProductAction = createAction({
   auth: bexioAuth,
@@ -14,13 +15,12 @@ export const findProductAction = createAction({
   aiMetadata: { description: 'Searches Bexio products/articles by internal name or internal code with operators such as contains or equals, with ordering and paging. Use to resolve a product to its id before referencing it on an invoice/order position or before Update Product. Read-only and idempotent.', idempotent: true },
   props: {
     search_criteria: Property.Array({
-      displayName: 'Search Criteria',
-      description: 'Search criteria for finding products',
+      displayName: 'Filters',
+      description: 'Every row must match.',
       required: true,
       properties: {
         field: Property.StaticDropdown({
-          displayName: 'Search Field',
-          description: 'Field to search in',
+          displayName: 'Field',
           required: true,
           options: {
             disabled: false,
@@ -31,44 +31,36 @@ export const findProductAction = createAction({
           },
         }),
         value: Property.ShortText({
-          displayName: 'Search Value',
-          description: 'Value to search for',
+          displayName: 'Value',
+          description: 'For Is One Of, separate values with commas.',
           required: true,
         }),
         criteria: Property.StaticDropdown({
-          displayName: 'Criteria',
-          description: 'Search criteria type',
+          displayName: 'Operator',
           required: false,
           defaultValue: 'like',
           options: {
             disabled: false,
             options: [
-              { label: 'Contains (like)', value: 'like' },
-              { label: 'Exact match (=)', value: '=' },
-              { label: 'Exact match (equal)', value: 'equal' },
-              { label: 'Not equal (!=)', value: '!=' },
-              { label: 'Not equal (not_equal)', value: 'not_equal' },
-              { label: 'Greater than (>)', value: '>' },
-              { label: 'Greater than (greater_than)', value: 'greater_than' },
-              { label: 'Greater or equal (>=)', value: '>=' },
-              { label: 'Greater or equal (greater_equal)', value: 'greater_equal' },
-              { label: 'Less than (<)', value: '<' },
-              { label: 'Less than (less_than)', value: 'less_than' },
-              { label: 'Less or equal (<=)', value: '<=' },
-              { label: 'Less or equal (less_equal)', value: 'less_equal' },
-              { label: 'Does not contain (not_like)', value: 'not_like' },
-              { label: 'Is NULL', value: 'is_null' },
-              { label: 'Is not NULL', value: 'not_null' },
-              { label: 'In (array)', value: 'in' },
-              { label: 'Not in (array)', value: 'not_in' },
+              { label: 'Contains', value: 'like' },
+              { label: 'Equals', value: '=' },
+              { label: 'Not Equal', value: '!=' },
+              { label: 'Greater Than', value: '>' },
+              { label: 'Greater or Equal', value: '>=' },
+              { label: 'Less Than', value: '<' },
+              { label: 'Less or Equal', value: '<=' },
+              { label: 'Does Not Contain', value: 'not_like' },
+              { label: 'Is Empty', value: 'is_null' },
+              { label: 'Is Not Empty', value: 'not_null' },
+              { label: 'Is One Of', value: 'in' },
+              { label: 'Is Not One Of', value: 'not_in' },
             ],
           },
         }),
       },
     }),
     order_by: Property.StaticDropdown({
-      displayName: 'Order By',
-      description: 'Field to order results by',
+      displayName: 'Sort By',
       required: false,
       defaultValue: 'id',
       options: {
@@ -80,18 +72,22 @@ export const findProductAction = createAction({
       },
     }),
     limit: Property.Number({
-      displayName: 'Limit',
-      description: 'Maximum number of results to return (max 2000)',
+      displayName: 'Max Results',
+      description: 'Up to 2000.',
       required: false,
       defaultValue: 500,
     }),
     offset: Property.Number({
-      displayName: 'Offset',
-      description: 'Number of results to skip',
+      displayName: 'Skip',
+      description: 'Number of results to skip.',
       required: false,
       defaultValue: 0,
     }),
   },
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['search_criteria'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['order_by', 'limit', 'offset'] },
+  ],
   async run({ auth, propsValue }) {
     const client = new BexioClient(auth);
     const searchCriteria = propsValue['search_criteria'] as Array<Record<string, unknown>>;
@@ -99,11 +95,14 @@ export const findProductAction = createAction({
     const limit = propsValue['limit'] as number | undefined;
     const offset = propsValue['offset'] as number | undefined;
 
-    const searchBody = searchCriteria.map((criteria) => ({
-      field: criteria['field'] as string,
-      value: criteria['value'] as string,
-      criteria: (criteria['criteria'] as string) || 'like',
-    }));
+    const searchBody = searchCriteria.map((criteria) => {
+      const operator = typeof criteria['criteria'] === 'string' && criteria['criteria'] !== '' ? criteria['criteria'] : 'like';
+      return {
+        field: typeof criteria['field'] === 'string' ? criteria['field'] : '',
+        value: bexioSearch.toValue({ value: criteria['value'], operator }),
+        criteria: operator,
+      };
+    });
 
     const queryParams: Record<string, string> = {};
     if (orderBy) {
@@ -161,4 +160,3 @@ export const findProductAction = createAction({
     return response;
   },
 });
-

@@ -1,6 +1,9 @@
 import { createHmac } from 'crypto';
+import 'undici';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createOrUpdateContact } from '../src/lib/actions/create-or-update-contact';
+import { listDocumentFields } from '../src/lib/actions/list-document-fields';
+import { folderFilterDropdown, templateFilterDropdown } from '../src/lib/common/dynamic-dropdowns';
 import { buildPandaDocError, buildPandaDocUrl, fileNameFromDisposition, PandaDocApiError } from '../src/lib/common/client';
 import { pandadocInputs, metadataQuery } from '../src/lib/common/inputs';
 import { pandadocNormalize } from '../src/lib/common/normalize';
@@ -235,5 +238,68 @@ describe('create or update contact', () => {
       propsValue: { contact_id: 'c1', company: '', phone: '  ', city: 'Amman' },
     }]);
     expect(bodies[0]).toEqual({ company: '', phone: '', city: 'Amman' });
+  });
+});
+
+describe('list document fields', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('asks for inline fields only when Include Inline Fields is on', async () => {
+    const urls: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      urls.push(String(url));
+      return new Response(JSON.stringify({ fields: [] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }));
+    for (const include_inline of [undefined, false, true]) {
+      await Reflect.apply(listDocumentFields.run, undefined, [{ auth: { secret_text: 'key' }, propsValue: { document_id: 'd1', include_inline } }]);
+    }
+    const base = 'https://api.pandadoc.com/public/v1/documents/d1/fields';
+    expect(urls).toEqual([base, base, `${base}?placement=all`]);
+  });
+});
+
+describe('list dropdowns', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function stubPages({ total, failFrom }: { total: number; failFrom?: number }): string[] {
+    const pages: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const page = Number(new URL(String(url)).searchParams.get('page'));
+      pages.push(String(page));
+      if (failFrom !== undefined && page >= failFrom) {
+        return new Response(JSON.stringify({ detail: 'Request was throttled.' }), { status: 429, headers: { 'content-type': 'application/json' } });
+      }
+      const size = Math.max(0, Math.min(100, total - (page - 1) * 100));
+      const results = Array.from({ length: size }, (_, index) => {
+        const id = `${page}-${index}`;
+        return { id, uuid: id, name: id };
+      });
+      return new Response(JSON.stringify({ results }), { status: 200, headers: { 'content-type': 'application/json' } });
+    }));
+    return pages;
+  }
+
+  it.each([
+    { name: 'templates', dropdown: templateFilterDropdown },
+    { name: 'folders', dropdown: folderFilterDropdown },
+  ])('lists $name past the first 100 and stops at 500', async ({ dropdown }) => {
+    const load = () => Reflect.apply(dropdown.options, undefined, [{ auth: { secret_text: 'key' } }, {}]);
+    const pages = stubPages({ total: 150 });
+    expect((await load()).options).toHaveLength(150);
+    expect(pages).toEqual(['1', '2']);
+    stubPages({ total: 900 });
+    expect((await load()).options).toHaveLength(500);
+  });
+
+  it('keeps the loaded pages when a later page fails, and reports a failed first page', async () => {
+    const load = () => Reflect.apply(templateFilterDropdown.options, undefined, [{ auth: { secret_text: 'key' } }, {}]);
+    stubPages({ total: 300, failFrom: 2 });
+    expect((await load()).options).toHaveLength(100);
+    stubPages({ total: 300, failFrom: 1 });
+    expect(await load()).toMatchObject({ disabled: true, placeholder: expect.stringContaining('rate limit') });
   });
 });

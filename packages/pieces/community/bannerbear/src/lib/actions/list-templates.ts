@@ -17,15 +17,33 @@ export const listTemplatesAction = createAction({
     idempotent: true,
   },
   outputSchema: bannerbearOutputSchemas['listTemplates'],
+  propertyGroups: [
+    {
+      key: 'filters',
+      display: 'section',
+      label: 'Filters',
+      icon: 'filter',
+      props: ['name', 'tag'],
+    },
+    {
+      key: 'results',
+      display: 'section',
+      label: 'Results',
+      icon: 'sliders',
+      props: ['page'],
+    },
+  ],
   props: {
     name: Property.ShortText({
       displayName: 'Name Contains',
-      description: 'Only templates whose name contains this text.',
+      description: 'Matches part of the template name.',
+      placeholder: 'e.g. Instagram',
       required: false,
     }),
     tag: Property.ShortText({
       displayName: 'Tag',
-      description: 'Only templates with this tag.',
+      description: 'Exact tag name.',
+      placeholder: 'e.g. social',
       required: false,
     }),
     page: Property.Number({

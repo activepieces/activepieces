@@ -488,7 +488,7 @@ async function getContactSurveyLink({
   expirationDays?: number;
 }): Promise<{ surveyUrl: string; expiresAt: string | null; surveyId: string; contactId: string }> {
   if (expirationDays !== undefined && (!Number.isInteger(expirationDays) || expirationDays < 1 || expirationDays > 365)) {
-    throw new Error('Expiration (days) must be a whole number from 1 to 365.');
+    throw new Error('Expires After must be a whole number of days from 1 to 365.');
   }
   const data = await formbricksData<unknown>({
     auth,

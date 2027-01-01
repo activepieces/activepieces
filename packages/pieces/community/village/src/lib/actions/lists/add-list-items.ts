@@ -15,9 +15,9 @@ export const addListItems = createAction({
   auth: villageAuth,
   name: 'add_list_items',
   classification: 'WRITE',
-  displayName: 'Add items to list',
+  displayName: 'Add Items to List',
   description:
-    'Add people or companies to a list. Each identifier is resolved (LinkedIn URLs, company domains, emails, or graph IDs) and added. Returns detailed results per item.',
+    'Add people or companies to a list. Returns the result for each item.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -25,30 +25,47 @@ export const addListItems = createAction({
     idempotent: true,
   },
   outputSchema: villageSchemas.addListItems,
+  propertyGroups: [
+    {
+      key: 'list',
+      display: 'section',
+      label: 'List',
+      icon: 'inbox',
+      props: ['id'],
+    },
+    {
+      key: 'items',
+      display: 'section',
+      label: 'What to Add',
+      icon: 'file',
+      props: ['items'],
+    },
+  ],
   props: {
     id: Property.ShortText({
       displayName: 'List ID',
-      description: 'List ID',
+      description: 'Copy it from the output of List All Lists or Create a List.',
       required: true,
     }),
     items: Property.Array({
       displayName: 'Items',
-      description: 'Items to add to the list (max 100)',
+      description: 'Up to 100 people or companies to add.',
       required: true,
       properties: {
         identifier: Property.ShortText({
           displayName: 'Identifier',
-          description: 'Identifier for the entity (LinkedIn URL, domain, email, or graph ID)',
+          description: 'LinkedIn URL, domain, email or Village ID.',
+          placeholder: 'https://www.linkedin.com/in/janedoe',
           required: true,
         }),
         type: Property.StaticDropdown({
           displayName: 'Type',
-          description: 'Entity type hint (optional, inferred from identifier if not provided)',
+          description: 'Leave empty to detect it from the identifier.',
           required: false,
           options: {
             options: [
               { label: 'People', value: 'people' },
-              { label: 'Company', value: 'company' },
+              { label: 'Companies', value: 'company' },
             ],
           },
         }),
@@ -71,7 +88,7 @@ export const addListItems = createAction({
 
     const normalizedItems = rows.map((row, index) => {
       if (!row.identifier) {
-        throw new Error(`Item at index ${index} is missing required 'identifier'`);
+        throw new Error(`Item at index ${index} is missing an Identifier`);
       }
       const entry: { identifier: string; type?: string } = { identifier: row.identifier };
       if (row.type) entry.type = row.type;

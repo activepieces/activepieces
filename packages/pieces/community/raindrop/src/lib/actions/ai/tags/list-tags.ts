@@ -16,7 +16,7 @@ export const raindropListTagsAction = createAction({
   classification: 'SEARCH',
   aiMetadata: {
     description:
-      'Lists every tag name (_id) with its bookmark count, across all collections or within one. Use it to find exact tag names before Rename Tag, Merge Tags or Delete Tags; use Get Filters for tag counts alongside type, favourite and broken-link counts.',
+      'Lists every tag name (_id) with its bookmark count, across all collections or within one. Use it to find exact tag names before Rename Tag, Merge Tags or Delete Tags; use Get Filters for tag counts alongside type, favorite and broken-link counts.',
     idempotent: true,
   },
   props: {

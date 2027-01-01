@@ -8,9 +8,9 @@ export const listLists = createAction({
   auth: villageAuth,
   name: 'list_lists',
   classification: 'SEARCH',
-  displayName: 'List all lists',
+  displayName: 'List All Lists',
   description:
-    'Get all your saved lists of people or companies. Supports pagination, filtering by type, and searching by title.',
+    'Get your saved lists of people or companies, optionally filtered by type or title.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -18,32 +18,56 @@ export const listLists = createAction({
     idempotent: true,
   },
   outputSchema: villageSchemas.listLists,
+  propertyGroups: [
+    {
+      key: 'filters',
+      display: 'section',
+      label: 'Filters',
+      icon: 'filter',
+      props: ['type', 'search'],
+    },
+    {
+      key: 'results',
+      display: 'section',
+      label: 'Results',
+      icon: 'sliders',
+      props: ['limit'],
+    },
+  ],
   props: {
     cursor: Property.ShortText({
       displayName: 'Cursor',
-      description: 'Opaque cursor for pagination (from previous response)',
+      description: "Next-page cursor from the previous run's output.",
+      placeholder: 'Leave empty for the first page',
+      advanced: true,
       required: false,
     }),
     limit: Property.Number({
       displayName: 'Limit',
-      description: 'Number of lists per page (max 100)',
+      description: 'Results per page, up to 100.',
       required: false,
       defaultValue: 20,
+      display: 'stepper',
+      min: 1,
+      max: 100,
+      step: 1,
     }),
     type: Property.StaticDropdown({
       displayName: 'Type',
-      description: 'Filter lists by type',
+      description: 'Only lists of this type.',
+      width: 'half',
       required: false,
       options: {
         options: [
           { label: 'People', value: 'people' },
-          { label: 'Company', value: 'company' },
+          { label: 'Companies', value: 'company' },
         ],
       },
     }),
     search: Property.ShortText({
       displayName: 'Search',
-      description: 'Search lists by title',
+      description: 'Matches list titles.',
+      width: 'half',
       required: false,
     }),
   },

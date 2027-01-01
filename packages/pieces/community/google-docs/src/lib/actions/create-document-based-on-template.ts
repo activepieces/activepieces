@@ -87,10 +87,10 @@ export const createDocumentBasedOnTemplateAction = createAction({
       display: 'cards',
       options: {
         options: [
-          { label: '{{KEY}}', value: 'curly_braces', description: 'Double curly braces' },
-          { label: '[[KEY]]', value: 'square_brackets', description: 'Double square brackets' },
-          { label: '{KEY}', value: 'single_curly', description: 'Single curly braces' },
-          { label: '[KEY]', value: 'single_square', description: 'Single square brackets' },
+          { label: 'Double curly braces', value: 'curly_braces', description: '{{KEY}}' },
+          { label: 'Double square brackets', value: 'square_brackets', description: '[[KEY]]' },
+          { label: 'Single curly braces', value: 'single_curly', description: '{KEY}' },
+          { label: 'Single square brackets', value: 'single_square', description: '[KEY]' },
         ],
       },
     }),

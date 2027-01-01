@@ -1,6 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
 import { createAction, Property } from '@activepieces/pieces-framework';
-import { retellAiProps } from '../common/ai-props';
 import { retellAiAuth } from '../common/auth';
 import { apiKeyOf, retellApiCall } from '../common/client';
 import { retellInput } from '../common/input';
@@ -20,13 +19,18 @@ export const createBatchCallAction = createAction({
     idempotent: false,
   },
   props: {
-    from_number: retellAiProps.e164Number({ displayName: 'From Number', description: 'A number bought from or imported to Retell.' }),
+    from_number: Property.ShortText({
+      displayName: 'From Number',
+      description: 'A number bought from or imported to Retell, in E.164 format.',
+      required: true,
+      placeholder: '+14155550123',
+    }),
     tasks: Property.Array({
       displayName: 'Calls',
-      description: `One entry per person to call, at most ${retellOptions.MAX_BATCH_TASKS}.`,
+      description: `One row per person to call, up to ${retellOptions.MAX_BATCH_TASKS}.`,
       required: true,
       properties: {
-        to_number: Property.ShortText({ displayName: 'To Number', description: 'E.164 number to call.', required: true }),
+        to_number: Property.ShortText({ displayName: 'To Number', description: 'Number to call, in E.164 format.', required: true, placeholder: '+14155550199' }),
         dynamic_variables: Property.Json({
           displayName: 'Dynamic Variables',
           description: 'Optional JSON object of prompt variables for this call.',
@@ -35,18 +39,41 @@ export const createBatchCallAction = createAction({
         metadata: Property.Json({ displayName: 'Metadata', description: 'Optional JSON object stored with this call.', required: false }),
       },
     }),
-    name: Property.ShortText({ displayName: 'Batch Name', description: 'Optional name for your reference.', required: false }),
-    agent_id: retellAiProps.id({
-      displayName: 'Agent ID',
-      description: 'Optional voice agent ID for every call. Empty = the outbound agent bound to From Number.',
+    name: Property.ShortText({
+      displayName: 'Batch Name',
+      description: 'A name to find this batch by in Retell.',
       required: false,
+      placeholder: 'January renewals',
     }),
     scheduled_time: Property.ShortText({
       displayName: 'Scheduled Time',
-      description: 'Optional ISO date or Unix time to start. Empty = start now.',
+      description: 'ISO date or Unix time to start. Empty = now.',
       required: false,
+      placeholder: '2026-01-31T09:00:00Z',
+    }),
+    agent_id: Property.ShortText({
+      displayName: 'Agent ID',
+      description: 'Voice agent for every call. Empty = the agent bound to From Number.',
+      required: false,
+      placeholder: 'agent_e7a1b2c3d4',
     }),
   },
+  propertyGroups: [
+    {
+      key: 'calls',
+      display: 'section',
+      label: 'Calls',
+      icon: 'send',
+      props: ['from_number', 'tasks'],
+    },
+    {
+      key: 'batch',
+      display: 'section',
+      label: 'Batch Options',
+      icon: 'sliders',
+      props: ['name', 'scheduled_time', 'agent_id'],
+    },
+  ],
   outputSchema: retellSchemas.batchCall,
   async run({ auth, propsValue }) {
     const entries = Array.isArray(propsValue.tasks) ? propsValue.tasks : [];

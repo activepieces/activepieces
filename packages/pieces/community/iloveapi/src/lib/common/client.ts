@@ -524,7 +524,7 @@ async function sendSignerReminder({ token, tokenRequester }: { token: string; to
 async function voidSignature({ token, tokenRequester }: { token: string; tokenRequester: string }) {
   return signatureCall({
     token,
-    method: HttpMethod.POST,
+    method: HttpMethod.PUT,
     path: `void/${tokenSegment({ value: tokenRequester, label: 'Requester Token' })}`,
   });
 }
@@ -540,7 +540,7 @@ async function increaseExpirationDays({
 }) {
   return signatureCall({
     token,
-    method: HttpMethod.POST,
+    method: HttpMethod.PUT,
     path: `increase-expiration-days/${tokenSegment({ value: tokenRequester, label: 'Requester Token' })}`,
     body: { days },
   });

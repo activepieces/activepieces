@@ -20,7 +20,7 @@ export const listResponsesAiAction = createAction({
     surveyId: Property.ShortText({ displayName: 'Survey ID', required: false }),
     contactId: Property.ShortText({ displayName: 'Contact ID', required: false }),
     startDate: Property.ShortText({ displayName: 'From (ISO date)', required: false }),
-    endDate: Property.ShortText({ displayName: 'To (ISO date)', required: false }),
+    endDate: Property.ShortText({ displayName: 'To (ISO date)', description: 'A date alone means 00:00 UTC, so that day is left out.', required: false }),
     dateField: Property.StaticDropdown({
       displayName: 'Date Field',
       description: 'Field the date range and sort order use. Default createdAt.',

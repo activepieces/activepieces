@@ -10,7 +10,7 @@ export const newCallTrigger = createTrigger({
   name: 'new_call',
   classification: 'READ',
   displayName: 'New Call',
-  description: 'Triggers when an inbound or outbound call starts (call_started event).',
+  description: 'Triggers when a phone or web call starts.',
   aiMetadata: {
     description:
       'Fires once per Retell call when it starts (call_started webhook event), inbound or outbound. Payload is {event, call} with the call ID, numbers, direction, agent and metadata; no transcript yet. Requires the account webhook URL set manually in Retell and a connection key with the webhook badge.',

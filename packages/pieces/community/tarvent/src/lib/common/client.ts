@@ -3,6 +3,7 @@ import { TarventApiError, TarventCredentials, tarventTransport } from './transpo
 const PAGE_SIZE = 50;
 const DROPDOWN_MAX_PAGES = 20;
 const NOT_FOUND_CODE = '1030';
+const JOURNEY_STATUSES: Record<string, string> = { RUNNING: 'STARTED', NOT_RUNNING: 'STOPPED' };
 
 const CONTACT_FIELDS = 'id email firstName lastName status tags groups { id name } rating latitude longitude streetAddress streetAddress2 addressLocality addressRegion postalCode addressCountry timeZone language sendFormat optInUtc confirmedUtc optOutUtc profileFields { id dataField { id labelText } value } createdUtc modifiedUtc';
 const AUDIENCE_FIELDS = 'id name companyName streetAddress streetAddress2 addressLocality addressRegion postalCode addressCountry phone website totalContacts totalActiveContacts totalUnconfirmedContacts totalUndeliverableContacts totalUnsubscribedContacts totalComplaintContacts totalSuppressedContacts tags customKeyDataField { id labelText } createdUtc lastModifiedUtc';
@@ -125,11 +126,12 @@ function campaignWhere({ name, tags, status }: { name?: string; tags?: string; s
 
 function journeyWhere({ name, tags, status }: { name?: string; tags?: string; status?: string }): Record<string, unknown> | null {
   const tagList = splitList(tags);
-  const statuses = splitList(status);
+  const statuses = splitList(status).map((s) => JOURNEY_STATUSES[s] ?? s);
+  const onlyStopped = statuses.length > 0 && statuses.every((s) => s === 'STOPPED');
   return andFilter([
     ...(name && name.trim() ? [{ name: { contains: name.trim() } }] : []),
     ...(tagList.length > 0 ? [{ tags: { some: { in: tagList } } }] : []),
-    ...(statuses.length > 0 ? [{ status: { in: statuses } }] : []),
+    ...(statuses.length > 0 ? [{ status: onlyStopped ? { nin: ['STARTED'] } : { in: statuses } }] : []),
   ]);
 }
 

@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { villageAuth } from '../../common/auth';
 import { villageApi } from '../../common/client';
@@ -28,7 +28,7 @@ export const importRelationships = createAction({
   classification: 'WRITE',
   displayName: 'Import Relationships',
   description:
-    "Import manual relationships to expand your network graph — useful for adding people you know but aren't connected to digitally. Provide email addresses or LinkedIn URLs with optional scores (0-10); higher scores indicate stronger relationships. Max 1000 per request.",
+    'Add people you know offline to your network, by email or LinkedIn URL.',
   audience: 'human',
   aiMetadata: {
     description:
@@ -36,22 +36,42 @@ export const importRelationships = createAction({
     idempotent: true,
   },
   outputSchema: villageSchemas.importRelationships,
+  propertyGroups: [
+    {
+      key: 'people',
+      display: 'section',
+      label: 'Who to Import',
+      icon: 'users',
+      props: ['info', 'people'],
+    },
+    {
+      key: 'defaults',
+      display: 'section',
+      label: 'Defaults',
+      icon: 'sliders',
+      props: ['min_score'],
+    },
+  ],
   props: {
+    info: Property.MarkDown({
+      value: 'One row per person: an email or LinkedIn URL, plus an optional score.',
+      variant: MarkdownVariant.INFO,
+    }),
     people: Property.Array({
       displayName: 'People',
-      description:
-        'Up to 1000 people to import. Each row: identifier (email or LinkedIn URL), optional score (0-10), optional relationship type.',
+      description: 'Up to 1,000 people to add to your network.',
       required: true,
       defaultValue: [],
       properties: {
         identifier: Property.ShortText({
           displayName: 'Identifier',
-          description: 'Email address or LinkedIn URL',
+          description: 'An email address or LinkedIn URL.',
+          placeholder: 'jane@example.com',
           required: true,
         }),
         score: Property.Number({
           displayName: 'Score',
-          description: `Relationship score (${MIN_SCORE}-${MAX_SCORE}). Falls back to "Default Score" or the system default.`,
+          description: '0 to 10; higher means a stronger relationship.',
           required: false,
         }),
         user_relationship_type: Property.StaticDropdown({
@@ -66,8 +86,12 @@ export const importRelationships = createAction({
     }),
     min_score: Property.Number({
       displayName: 'Default Score',
-      description: `Default score (${MIN_SCORE}-${MAX_SCORE}) applied to rows without an explicit score.`,
+      description: 'Score from 0 to 10 for rows without their own score.',
       required: false,
+      display: 'stepper',
+      min: MIN_SCORE,
+      max: MAX_SCORE,
+      step: 1,
     }),
   },
   async run(context) {
@@ -99,13 +123,13 @@ export const importRelationships = createAction({
     const peoplePayload = rows.map((row, index) => {
       const identifier = (row.identifier ?? '').trim();
       if (!identifier) {
-        throw new Error(`people[${index}].identifier is required`);
+        throw new Error(`Person ${index + 1} is missing an Identifier`);
       }
       const item: Record<string, unknown> = { identifier };
       if (row.score !== undefined && row.score !== null) {
         if (row.score < MIN_SCORE || row.score > MAX_SCORE) {
           throw new Error(
-            `people[${index}].score must be between ${MIN_SCORE} and ${MAX_SCORE} (got ${row.score})`,
+            `Score for person ${index + 1} must be between ${MIN_SCORE} and ${MAX_SCORE} (got ${row.score})`,
           );
         }
         item['score'] = row.score;

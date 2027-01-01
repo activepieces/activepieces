@@ -1,4 +1,4 @@
-import { createAction } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { tarventAuth } from '../auth';
 import { tarventCommon } from '../common';
 import { tarventClient } from '../common/client';
@@ -17,8 +17,15 @@ export const sendCampaign = createAction({
     idempotent: false,
   },
   outputSchema: tarventOutputSchemas.campaignSent,
+  propertyGroups: [
+    { key: 'campaign', display: 'section', label: 'Campaign', icon: 'send', props: ['campaignId', 'send_note'] },
+  ],
   props: {
-    campaignId: tarventCommon.campaignId(true, 'Select which campaign to send. **NOTE:** Make sure all campaign settings are correct (from, subject, content) before configuring this automation. Every run sends the campaign to its audience again.', true),
+    campaignId: tarventCommon.campaignId(true, '', true),
+    send_note: Property.MarkDown({
+      value: 'Every run sends this campaign to its whole audience again. Check its sender, subject and content first.',
+      variant: MarkdownVariant.WARNING,
+    }),
   },
   async run(context) {
     const campaignId = tarventCommon.requireText({ value: context.propsValue.campaignId, label: 'Campaign' });

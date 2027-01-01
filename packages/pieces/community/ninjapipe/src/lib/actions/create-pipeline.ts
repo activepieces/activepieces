@@ -18,6 +18,10 @@ export const createPipeline = createAction({
     idempotent: false,
   },
   outputSchema: ninjapipeSchemas.pipeline,
+  propertyGroups: [
+    { key: 'pipeline', display: 'section', label: 'Pipeline', icon: 'sliders', props: ['name', 'pipelineType', 'stages'] },
+    { key: 'details', display: 'section', label: 'Details', icon: 'text', props: ['description', 'status'] },
+  ],
   props: {
     name: Property.ShortText({ displayName: 'Name', required: true }),
     pipelineType: Property.StaticDropdown({
@@ -25,26 +29,27 @@ export const createPipeline = createAction({
       description: 'What this pipeline tracks.',
       required: true,
       defaultValue: 'general',
+      display: 'cards',
       options: {
         options: [
-          { label: 'Contacts', value: 'contacts' },
-          { label: 'Deals', value: 'deals' },
-          { label: 'General', value: 'general' },
+          { label: 'Contacts', value: 'contacts', icon: 'user', description: 'Track people' },
+          { label: 'Deals', value: 'deals', icon: 'tag', description: 'Track sales' },
+          { label: 'General', value: 'general', icon: 'inbox', description: 'Anything else' },
         ],
       },
     }),
     stages: Property.Array({
       displayName: 'Stages',
-      description: 'Stages in board order. Add at least one.',
+      description: 'One row per stage, in board order. Add at least one.',
       required: true,
       properties: {
-        name: Property.ShortText({ displayName: 'Name', description: 'Name shown on the board.', required: true }),
-        id: Property.ShortText({ displayName: 'ID', description: 'Optional stable ID, e.g. "won". Generated from the name when empty.', required: false }),
-        color: Property.ShortText({ displayName: 'Color', description: 'Optional hex color, e.g. #3b82f6.', required: false }),
+        name: Property.ShortText({ displayName: 'Name', placeholder: 'New Lead', required: true }),
+        id: Property.ShortText({ displayName: 'ID', description: 'Made from the name when empty.', placeholder: 'won', required: false }),
+        color: Property.ShortText({ displayName: 'Color', description: 'Hex color. Picked for you when empty.', placeholder: '#3b82f6', required: false }),
       },
     }),
     description: Property.LongText({ displayName: 'Description', required: false }),
-    status: Property.ShortText({ displayName: 'Status', description: 'e.g. Active.', required: false }),
+    status: Property.ShortText({ displayName: 'Status', required: false, placeholder: 'Active' }),
   },
   async run(context) {
     const p = context.propsValue;

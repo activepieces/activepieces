@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { ninjapipeAuth } from '../auth';
 import { ninjapipeClient } from '../common/client';
 import { ninjapipeFields } from '../common/fields';
@@ -18,12 +18,20 @@ export const updatePipeline = createAction({
     idempotent: true,
   },
   outputSchema: ninjapipeSchemas.pipeline,
+  propertyGroups: [
+    { key: 'record', display: 'section', label: 'Pipeline to Update', icon: 'sliders', props: ['pipelineId'] },
+    { key: 'changes', display: 'section', label: 'Changes', icon: 'text', props: ['updateInfo', 'name', 'pipelineType', 'description', 'status'] },
+  ],
   props: {
     pipelineId: ninjapipeProps.pipelineRequired(),
+    updateInfo: Property.MarkDown({
+      value: 'Fields left empty keep their current value. Stages are not changed. Description can be emptied with Clear Fields, under Advanced.',
+      variant: MarkdownVariant.INFO,
+    }),
     name: Property.ShortText({ displayName: 'Name', required: false }),
-    pipelineType: ninjapipeProps.staticDropdown({ displayName: 'Pipeline Type', description: 'What this pipeline tracks.', values: ['contacts', 'deals', 'general'] }),
+    pipelineType: ninjapipeProps.staticDropdown({ displayName: 'Pipeline Type', values: ['contacts', 'deals', 'general'], labels: { contacts: 'Contacts', deals: 'Deals', general: 'General' } }),
     description: Property.LongText({ displayName: 'Description', required: false }),
-    status: Property.ShortText({ displayName: 'Status', required: false }),
+    status: Property.ShortText({ displayName: 'Status', required: false, placeholder: 'Active' }),
     clearFields: ninjapipeProps.clearFields({ fields: { description: 'Description' } }),
   },
   async run(context) {

@@ -15,6 +15,10 @@ export const createTask = createAction({
   audience: 'human',
   aiMetadata: { description: 'Create a task in a NinjaPipe project. Not idempotent: each call creates another task.', idempotent: false },
   outputSchema: ninjapipeSchemas.task,
+  propertyGroups: [
+    { key: 'task', display: 'section', label: 'Task', icon: 'text', props: ['projectId', 'title', 'description'] },
+    { key: 'planning', display: 'section', label: 'Planning', icon: 'calendar', props: [...ninjapipeTasks.TASK_PLANNING_FIELDS] },
+  ],
   props: {
     projectId: ninjapipeProps.projectRequired(),
     ...ninjapipeTasks.taskProps({ titleRequired: true }),

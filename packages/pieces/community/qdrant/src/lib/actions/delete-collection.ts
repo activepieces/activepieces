@@ -11,7 +11,7 @@ export const deleteCollection = createAction({
   outputSchema: deleteCollectionOutputSchema,
   classification: 'DESTRUCTIVE',
   displayName: 'Delete Collection',
-  description: 'Delete a collection of your database',
+  description: 'Permanently delete a collection and all its points.',
   audience: 'human',
   aiMetadata: {
     description:

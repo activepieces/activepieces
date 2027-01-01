@@ -17,7 +17,7 @@ export const getTemplateDetails = createAction({
     idempotent: true,
   },
   props: {
-    template_id: Property.ShortText({ displayName: 'Template ID', required: true }),
+    template_id: Property.ShortText({ displayName: 'Template ID', description: 'From List Templates.', required: true }),
   },
   outputSchema: pandadocSchemas['templateDetails'],
   async run({ auth, propsValue }) {

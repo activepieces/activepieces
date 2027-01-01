@@ -21,7 +21,7 @@ export const officeToPdfAction = createAction({
   props: {
     file: Property.File({
       displayName: 'Office File',
-      description: 'Supported formats include DOCX, XLSX, PPTX, ODT, ODS, ODP, RTF, TXT.',
+      description: 'Such as DOCX, XLSX, PPTX, ODT, ODS, ODP, RTF or TXT.',
       required: true,
     }),
     ...sharedProps,

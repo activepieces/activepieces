@@ -17,6 +17,43 @@ export const pageNumbersPdfAction = createAction({
       'Print page numbers onto a PDF, with control over which pages, the starting number, the {n}/{p} number format, facing-page (book) layout, cover-skip, and font styling. Each run produces a new numbered file, so re-running re-stamps rather than reusing an earlier output.',
     idempotent: false,
   },
+  propertyGroups: [
+    {
+      key: 'source',
+      display: 'section',
+      label: 'Source',
+      icon: 'file',
+      props: ['file', 'pages'],
+    },
+    {
+      key: 'numbering',
+      display: 'section',
+      label: 'Numbering',
+      icon: 'text',
+      props: ['text', 'starting_number', 'first_cover'],
+    },
+    {
+      key: 'position',
+      display: 'section',
+      label: 'Position',
+      icon: 'sliders',
+      props: ['vertical_position', 'horizontal_position', 'facing_pages'],
+    },
+    {
+      key: 'style',
+      display: 'section',
+      label: 'Text style',
+      icon: 'type',
+      props: ['font_family', 'font_size', 'font_color'],
+    },
+    {
+      key: 'result',
+      display: 'section',
+      label: 'Result',
+      icon: 'file',
+      props: ['output_filename'],
+    },
+  ],
   props: {
     file: Property.File({
       displayName: 'PDF File',
@@ -24,32 +61,31 @@ export const pageNumbersPdfAction = createAction({
     }),
     pages: Property.ShortText({
       displayName: 'Pages',
-      description:
-        'Pages to number. Use "all" or ranges like "2-5,7". Defaults to all.',
+      description: 'Use all, or pages and ranges such as 1-3,5.',
       required: false,
       defaultValue: 'all',
     }),
+    text: Property.ShortText({
+      displayName: 'Number Format',
+      description: '{n} is the page, {p} the total. Example: {n} of {p}.',
+      required: false,
+      defaultValue: '{n}',
+    }),
     starting_number: Property.Number({
       displayName: 'Starting Number',
-      description: 'First page number to print. Defaults to 1.',
+      description: 'The first number to print.',
       required: false,
       defaultValue: 1,
     }),
     first_cover: Property.Checkbox({
-      displayName: 'Skip First Page (Cover)',
-      description: 'When enabled, skips numbering the first page.',
-      required: false,
-      defaultValue: false,
-    }),
-    facing_pages: Property.Checkbox({
-      displayName: 'Facing Pages (book mode)',
-      description:
-        'Alternate horizontal position for left/right pages, like a printed book.',
+      displayName: 'Skip First Page',
+      description: 'Leaves a cover page without a number.',
       required: false,
       defaultValue: false,
     }),
     vertical_position: Property.StaticDropdown({
-      displayName: 'Vertical Position',
+      displayName: 'Vertical',
+      width: 'half',
       required: false,
       defaultValue: 'bottom',
       options: {
@@ -61,7 +97,8 @@ export const pageNumbersPdfAction = createAction({
       },
     }),
     horizontal_position: Property.StaticDropdown({
-      displayName: 'Horizontal Position',
+      displayName: 'Horizontal',
+      width: 'half',
       required: false,
       defaultValue: 'center',
       options: {
@@ -73,11 +110,11 @@ export const pageNumbersPdfAction = createAction({
         ],
       },
     }),
-    text: Property.ShortText({
-      displayName: 'Number Format',
-      description: 'Use {n} for current page and {p} for total pages. Example: "{n} of {p}".',
+    facing_pages: Property.Checkbox({
+      displayName: 'Facing Pages',
+      description: 'Mirrors left and right pages, as in a book. Needs Left or Right.',
       required: false,
-      defaultValue: '{n}',
+      defaultValue: false,
     }),
     font_family: Property.StaticDropdown({
       displayName: 'Font',
@@ -96,12 +133,15 @@ export const pageNumbersPdfAction = createAction({
     }),
     font_size: Property.Number({
       displayName: 'Font Size',
+      width: 'half',
+      description: 'In pixels.',
       required: false,
       defaultValue: 14,
     }),
     font_color: Property.ShortText({
       displayName: 'Font Color',
-      description: 'Hex color, e.g. #000000.',
+      width: 'half',
+      description: 'Hex code, such as #000000.',
       required: false,
       defaultValue: '#000000',
     }),

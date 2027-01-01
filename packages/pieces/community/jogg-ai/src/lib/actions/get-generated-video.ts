@@ -12,8 +12,7 @@ export const getGeneratedVideo = createAction({
   name: 'getGeneratedVideo',
   classification: 'READ',
   displayName: 'Get Generated Video',
-  description:
-    'Get information about a specific generated video project using its ID',
+  description: "Gets a video's status and download link.",
   audience: 'human',
   outputSchema: joggAiOutputSchemas.getGeneratedVideo,
   aiMetadata: {
@@ -25,7 +24,8 @@ export const getGeneratedVideo = createAction({
   props: {
     project_id: Property.ShortText({
       displayName: 'Project ID',
-      description: 'The ID of the project to retrieve information for',
+      description: 'The project ID returned when you started the video.',
+      placeholder: 'vd_83c2da0e0c544721a96366a0f8960dc4',
       required: true,
     }),
   },

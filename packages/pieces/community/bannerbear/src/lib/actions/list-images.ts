@@ -17,18 +17,29 @@ export const listImagesAction = createAction({
     idempotent: true,
   },
   outputSchema: bannerbearOutputSchemas['listImages'],
+  propertyGroups: [
+    {
+      key: 'results',
+      display: 'section',
+      label: 'Results',
+      icon: 'sliders',
+      props: ['page', 'limit'],
+    },
+  ],
   props: {
     page: Property.Number({
       displayName: 'Page',
       description: 'Page number, starting at 1.',
       required: false,
       defaultValue: 1,
+      width: 'half',
     }),
     limit: Property.Number({
       displayName: 'Per Page',
       description: 'Images per page, 1 to 100.',
       required: false,
       defaultValue: 25,
+      width: 'half',
     }),
   },
   async run({ auth, propsValue }) {

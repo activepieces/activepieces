@@ -17,7 +17,7 @@ export const documentStateChanged = createTrigger({
   props: {
     filter_status: Property.StaticMultiSelectDropdown({
       displayName: 'Filter by Status',
-      description: 'Only trigger when the document moves into one of these statuses (leave empty for all).',
+      description: 'Only when the document moves to one of these. Empty: all.',
       required: false,
       options: {
         options: [

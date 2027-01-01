@@ -2,11 +2,12 @@ import { DropdownState, Property } from '@activepieces/pieces-framework';
 
 import { microsoft365PlannerAuth } from '../auth';
 import { microsoft365PlannerApi } from './api';
+import type { User } from './types';
 
 function groupId<R extends boolean>({
   required,
   displayName = 'Group',
-  description = 'Select the Grroup',
+  description = 'The Microsoft 365 group that will own the plan. You must be a member of it.',
 }: PropParams<R>) {
   return Property.Dropdown({
     auth: microsoft365PlannerAuth,
@@ -17,17 +18,20 @@ function groupId<R extends boolean>({
     options: async ({ auth }) => {
       if (!auth) {
         return disabledOptions({
-          placeholder: 'Please select an authentication first',
+          placeholder: 'Connect your account first',
         });
       }
-      const groups = await microsoft365PlannerApi.listGroups({ auth });
+      const { items: groups, truncated } =
+        await microsoft365PlannerApi.listGroupOptions({ auth });
       return {
         options: groups.map((group) => ({
           label: group.displayName ?? '',
           value: group.id ?? '',
         })),
         disabled: false,
-        placeholder: 'Select a group',
+        placeholder: truncated
+          ? cappedPlaceholder({ count: groups.length, idName: 'a group ID' })
+          : 'Select a group',
       };
     },
   });
@@ -36,7 +40,7 @@ function groupId<R extends boolean>({
 function planId<R extends boolean>({
   required,
   displayName = 'Plan',
-  description = 'Select the plan',
+  description = 'Plans you are a member of.',
 }: PropParams<R>) {
   return Property.Dropdown({
     auth: microsoft365PlannerAuth,
@@ -47,10 +51,10 @@ function planId<R extends boolean>({
     options: async ({ auth }) => {
       if (!auth) {
         return disabledOptions({
-          placeholder: 'Please select an authentication first',
+          placeholder: 'Connect your account first',
         });
       }
-      const plans = await microsoft365PlannerApi.listPlans({ auth });
+      const plans = await microsoft365PlannerApi.listAllPlans({ auth });
       return {
         options: plans.map((plan) => ({
           label: plan.title ?? '',
@@ -66,7 +70,7 @@ function planId<R extends boolean>({
 function bucketId<R extends boolean>({
   required,
   displayName = 'Bucket',
-  description = 'Select the bucket',
+  description = 'Buckets in the selected plan.',
 }: PropParams<R>) {
   return Property.Dropdown({
     auth: microsoft365PlannerAuth,
@@ -77,13 +81,13 @@ function bucketId<R extends boolean>({
     options: async ({ auth, planId }) => {
       if (!auth) {
         return disabledOptions({
-          placeholder: 'Please select an authentication first',
+          placeholder: 'Connect your account first',
         });
       }
       if (!planId) {
-        return disabledOptions({ placeholder: 'Please select a plan first' });
+        return disabledOptions({ placeholder: 'Select a plan first' });
       }
-      const buckets = await microsoft365PlannerApi.listBuckets({
+      const buckets = await microsoft365PlannerApi.listAllBuckets({
         auth,
         planId: String(planId),
       });
@@ -102,7 +106,7 @@ function bucketId<R extends boolean>({
 function taskId<R extends boolean>({
   required,
   displayName = 'Task',
-  description = 'Select the task',
+  description = 'Tasks in the selected plan.',
 }: PropParams<R>) {
   return Property.Dropdown({
     auth: microsoft365PlannerAuth,
@@ -113,13 +117,13 @@ function taskId<R extends boolean>({
     options: async ({ auth, planId }) => {
       if (!auth) {
         return disabledOptions({
-          placeholder: 'Please select an authentication first',
+          placeholder: 'Connect your account first',
         });
       }
       if (!planId) {
-        return disabledOptions({ placeholder: 'Please select a plan first' });
+        return disabledOptions({ placeholder: 'Select a plan first' });
       }
-      const tasks = await microsoft365PlannerApi.listTasks({
+      const tasks = await microsoft365PlannerApi.listAllTasks({
         auth,
         planId: String(planId),
       });
@@ -137,8 +141,8 @@ function taskId<R extends boolean>({
 
 function assignments<R extends boolean>({
   required,
-  displayName = 'Assignments',
-  description = 'Select users to assign the task to. If left empty, the task will be unassigned.',
+  displayName = 'Assignees',
+  description = 'People to assign. Leave empty for an unassigned task.',
 }: PropParams<R>) {
   return Property.MultiSelectDropdown({
     auth: microsoft365PlannerAuth,
@@ -149,17 +153,20 @@ function assignments<R extends boolean>({
     options: async ({ auth }) => {
       if (!auth) {
         return disabledOptions({
-          placeholder: 'Please select an authentication first',
+          placeholder: 'Connect your account first',
         });
       }
-      const users = await microsoft365PlannerApi.listUsers({ auth });
+      const { items: users, truncated } =
+        await microsoft365PlannerApi.listUserOptions({ auth });
       return {
         options: users.map((user) => ({
-          label: user.displayName || user.userPrincipalName || 'No Name',
+          label: userLabel({ user }),
           value: user.id || '',
         })),
         disabled: false,
-        placeholder: 'Select users to assign the task to',
+        placeholder: truncated
+          ? cappedPlaceholder({ count: users.length, idName: 'user IDs' })
+          : 'Select people',
       };
     },
   });
@@ -167,10 +174,34 @@ function assignments<R extends boolean>({
 
 function orderHint<R extends boolean>({
   required,
-  displayName = 'Order Hint',
-  description = 'Hint used to order items of this type in a list. The format is defined as outlined here: https://learn.microsoft.com/en-us/graph/api/resources/planner-order-hint-format?view=graph-rest-1.0',
+  displayName = 'Position Hint',
+  description = 'The Order Hint of the bucket before, a space, the Order Hint of the bucket after, then "!". Leave empty for the default position.',
 }: PropParams<R>) {
-  return Property.ShortText({ displayName, description, required });
+  return Property.ShortText({
+    displayName,
+    description,
+    placeholder: '5637 adhg!',
+    required,
+    advanced: true,
+  });
+}
+
+function userLabel({ user }: { user: User }): string {
+  const email = user.mail || user.userPrincipalName;
+  if (!user.displayName) {
+    return email || 'No Name';
+  }
+  return email ? `${user.displayName} (${email})` : user.displayName;
+}
+
+function cappedPlaceholder({
+  count,
+  idName,
+}: {
+  count: number;
+  idName: string;
+}): string {
+  return `First ${count} shown. For others, map ${idName}.`;
 }
 
 function disabledOptions({

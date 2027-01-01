@@ -3,6 +3,7 @@ export type RaindropAuthValue = { access_token: string };
 export type RaindropCollection = {
   _id: number;
   title: string;
+  parent?: { $id: number };
 };
 
 export type RaindropItem = {
@@ -28,6 +29,7 @@ export type RaindropFlatItem = {
   link: string | null;
   type: string | null;
   tags: string | null;
+  tag_list: string[];
   important: boolean;
   collection_id: number | null;
   cover: string | null;

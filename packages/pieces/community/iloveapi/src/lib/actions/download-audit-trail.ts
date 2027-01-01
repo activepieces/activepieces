@@ -1,4 +1,4 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 import { iloveapiAuth } from '../common/auth';
 import { iLoveApi } from '../common/client';
 import { iloveSchemas } from '../common/schemas';
@@ -18,20 +18,25 @@ export const downloadAuditTrailAction = createAction({
     idempotent: true,
   },
   props: {
+    info: Property.MarkDown({
+      value: 'Works once every signer has finished (status "completed").',
+      variant: MarkdownVariant.INFO,
+    }),
     token_requester: Property.ShortText({
       displayName: 'Requester Token',
-      description: 'The "token_requester" of the completed signature request.',
+      description: 'From Create Signature Request or List Signature Requests.',
       required: true,
     }),
     server: Property.ShortText({
       displayName: 'Server',
-      description:
-        'Optional. The "server" value returned by Create Signature Request. When empty, the server is looked up from the signature request.',
+      description: 'The server from Create Signature Request. Empty: looked up for you.',
+      advanced: true,
       required: false,
     }),
     file_name: Property.ShortText({
-      displayName: 'Output File Name',
-      description: 'Name to store the audit PDF under. Defaults to "audit-{token}.pdf".',
+      displayName: 'Output Filename',
+      description: 'With extension. Empty: audit-(token).pdf.',
+      placeholder: 'audit-trail.pdf',
       required: false,
     }),
   },

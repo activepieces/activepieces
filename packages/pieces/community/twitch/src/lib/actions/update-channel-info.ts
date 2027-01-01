@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { twitchAuth } from '../auth';
 import { twitchCommon } from '../common';
 
@@ -7,7 +7,7 @@ export const updateChannelInfo = createAction({
   auth: twitchAuth,
   name: 'update_channel_info',
   displayName: 'Update Channel Info',
-  description: 'Change the title, category, language, delay or tags of your own channel. Requires the channel:manage:broadcast scope.',
+  description: 'Change the title, category, language, delay or tags of your own channel.',
   classification: 'WRITE',
   audience: 'both',
   aiMetadata: {
@@ -15,36 +15,40 @@ export const updateChannelInfo = createAction({
       'Update the connected account\'s own Twitch channel (requires the channel:manage:broadcast scope). Only fields you provide are changed; omitted fields keep their current value. title is the stream title, game_id a category ID from Search Categories (use "0" to clear the category), broadcaster_language an ISO 639-1 code, delay seconds of stream delay (Partners only), tags up to 10 tags of max 25 characters without spaces; set clear_tags to remove all tags. Returns success, broadcaster_id and updated_fields. Repeating the call with the same values leaves the channel unchanged.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'details', display: 'section', label: 'Channel details', icon: 'text', props: ['info', 'title', 'game_id', 'broadcaster_language'] },
+    { key: 'tags', display: 'section', label: 'Tags', icon: 'tag', props: ['tags', 'clear_tags'] },
+  ],
   props: {
+    info: Property.MarkDown({ value: 'Empty fields keep their current value.', variant: MarkdownVariant.INFO }),
     title: Property.ShortText({
       displayName: 'Title',
+      description: 'The title viewers see on your stream.',
       required: false,
     }),
-    game_id: Property.ShortText({
-      displayName: 'Category ID',
-      description: 'Use Search Categories to find the ID. Use 0 to clear the category.',
-      required: false,
-    }),
+    game_id: twitchCommon.props.categoryId({ description: 'From Search Categories. Use 0 to clear the category.' }),
     broadcaster_language: Property.ShortText({
       displayName: 'Language',
-      description: 'Two-letter ISO 639-1 code, for example en, or "other".',
+      description: 'Two-letter code, such as en. Use other if Twitch lacks yours.',
       required: false,
-    }),
-    delay: Property.Number({
-      displayName: 'Delay (seconds)',
-      description: 'Stream delay, max 900. Only available to Partners.',
-      required: false,
+      placeholder: 'en',
     }),
     tags: Property.Array({
       displayName: 'Tags',
-      description: 'Up to 10 tags, max 25 characters each, no spaces. Replaces all current tags.',
+      description: 'Replaces all current tags. Up to 10, 25 characters each, no spaces.',
       required: false,
     }),
     clear_tags: Property.Checkbox({
       displayName: 'Clear Tags',
-      description: 'Remove all tags from the channel.',
+      description: 'Removes all tags. Leave Tags empty when this is on.',
       required: false,
       defaultValue: false,
+    }),
+    delay: Property.Number({
+      displayName: 'Delay',
+      description: 'Stream delay in seconds, up to 900. Partners only.',
+      required: false,
+      advanced: true,
     }),
   },
   outputSchema: {

@@ -16,7 +16,7 @@ export const getChatSettings = createAction({
     idempotent: true,
   },
   props: {
-    broadcaster_id: twitchCommon.props.broadcasterId(),
+    broadcaster_id: twitchCommon.props.broadcasterId({ access: 'any' }),
   },
   outputSchema: {
     fields: [

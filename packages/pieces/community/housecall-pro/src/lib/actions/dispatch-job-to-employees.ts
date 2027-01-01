@@ -6,8 +6,8 @@ export const dispatchJobToEmployees = createAction({
   auth: housecallProAuth,
   name: "dispatch_job_to_employees",
   classification: 'WRITE',
-  displayName: "Dispatch job to employees",
-  description: "Dispatch a job to employees",
+  displayName: "Dispatch Job to Employees",
+  description: "Sends a job to one or more employees.",
   audience: 'both',
   aiMetadata: {
     description: "Dispatch a Housecall Pro job to a set of employees, identified by job ID and an array of employee IDs. The call sets the dispatched employees for the job, so re-sending the same list is idempotent.",
@@ -16,12 +16,12 @@ export const dispatchJobToEmployees = createAction({
   props: {
     job_id: Property.ShortText({
       displayName: "Job ID",
-      description: "The ID of the job to dispatch",
+      description: "ID of the job, e.g. from a Get Jobs step.",
       required: true,
     }),
     dispatched_employees: Property.Array({
       displayName: "Dispatched Employees",
-      description: "Array of employees with employee_id to dispatch to",
+      description: "Each item is an object with an employee_id.",
       required: true,
     }),
   },

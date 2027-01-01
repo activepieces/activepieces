@@ -32,11 +32,19 @@ export async function listAllAgents({ apiKey, channel }: { apiKey: string; chann
   return { agents, truncated: true };
 }
 
-export const agentIdDropdown = ({ displayName, required = false }: { displayName: string; required?: boolean }) =>
+export const agentIdDropdown = ({
+  displayName,
+  description = 'Pick a voice agent from your workspace.',
+  required = false,
+}: {
+  displayName: string;
+  description?: string;
+  required?: boolean;
+}) =>
   Property.Dropdown({
     auth: retellAiAuth,
     displayName,
-    description: 'Select the Retell AI agent.',
+    description,
     required,
     refreshers: [],
     options: async ({ auth }) => {
@@ -67,8 +75,8 @@ export const agentIdDropdown = ({ displayName, required = false }: { displayName
 
 export const callIdDropdown = Property.Dropdown({
   auth: retellAiAuth,
-  displayName: 'Call ID',
-  description: 'The 100 most recent calls. Map a Call ID from an earlier step for older calls.',
+  displayName: 'Call',
+  description: 'Your 100 most recent calls. For older ones, map a Call ID.',
   required: true,
   refreshers: [],
   options: async ({ auth }) => {
@@ -109,6 +117,7 @@ export const callIdDropdown = Property.Dropdown({
 export const voiceIdDropdown = Property.Dropdown({
   auth: retellAiAuth,
   displayName: 'Voice',
+  description: 'Voices available to your Retell workspace.',
   required: true,
   refreshers: [],
   options: async ({ auth }) => {
@@ -147,7 +156,8 @@ export const voiceIdDropdown = Property.Dropdown({
 
 export const numberProviderDropdown = Property.StaticDropdown({
   displayName: 'Number Provider',
-  description: 'The provider to purchase the phone number from.',
+  description: 'Carrier Retell buys the number from.',
+  width: 'half',
   required: false,
   options: {
     options: [

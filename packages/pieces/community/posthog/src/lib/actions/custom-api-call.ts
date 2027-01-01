@@ -12,6 +12,12 @@ import { posthogClient, PostHogAuthValue } from '../common/client';
 const base = createCustomApiCallAction({
   auth: posthogAuth,
   baseUrl: (auth) => (auth ? posthogClient.apiHostOf(auth.props) : ''),
+  props: {
+    url: {
+      description: 'Full URL, or a path relative to your PostHog API Host.',
+      placeholder: '/api/projects/12345/feature_flags/',
+    },
+  },
   authMapping: async (auth, propsValue) => authHeaders({ auth: auth.props, url: urlOf(propsValue['url']) }),
 });
 

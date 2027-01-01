@@ -9,6 +9,7 @@ function flattenRaindrop({ raindrop }: { raindrop: RaindropItem }): RaindropFlat
     link: raindrop.link ?? null,
     type: raindrop.type ?? null,
     tags: Array.isArray(raindrop.tags) ? raindrop.tags.join(', ') : null,
+    tag_list: Array.isArray(raindrop.tags) ? raindrop.tags : [],
     important: raindrop.important ?? false,
     collection_id: raindrop.collection?.$id ?? null,
     cover: raindrop.cover ?? null,
@@ -25,4 +26,8 @@ function toStringList({ value }: { value: unknown[] | undefined }): string[] {
   return (value ?? []).map((item) => String(item));
 }
 
-export const raindropUtils = { flattenRaindrop, toBoolean, toStringList };
+function dropBlankTags({ tags }: { tags: unknown[] | undefined }): unknown[] {
+  return (tags ?? []).filter((tag) => String(tag ?? '').trim() !== '');
+}
+
+export const raindropUtils = { flattenRaindrop, dropBlankTags, toBoolean, toStringList };

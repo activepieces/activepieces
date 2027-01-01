@@ -17,13 +17,17 @@ export const sendToDatabin = createAction({
     idempotent: false,
   },
   outputSchema: ninjapipeSchemas.databin,
+  propertyGroups: [
+    { key: 'delivery', display: 'section', label: 'Delivery', icon: 'send', props: ['webhookUrl', 'payload'] },
+  ],
   props: {
     webhookUrl: Property.ShortText({
       displayName: 'Databin Webhook URL',
-      description: 'The full HTTPS webhook URL from your Databin. Must point to your connected NinjaPipe host and contain /api/webhooks/.',
+      description: 'Copy it from your Databin. It must be on your NinjaPipe address.',
+      placeholder: 'https://www.ninjapipe.app/api/webhooks/…',
       required: true,
     }),
-    payload: Property.Json({ displayName: 'Payload', description: 'JSON object to send.', required: true }),
+    payload: Property.Json({ displayName: 'Payload', required: true }),
   },
   async run(context) {
     const auth = ninjapipeClient.readAuth(context.auth);

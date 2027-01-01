@@ -2,7 +2,7 @@ import {
   HttpMethod,
   propsValidation,
 } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import * as z from 'zod/mini'
 import { joggAiAuth } from '../..';
 import { joggAiClient } from '../common/client';
@@ -13,7 +13,7 @@ export const createAvatarVideo = createAction({
   name: 'createAvatarVideo',
   classification: 'WRITE',
   displayName: 'Create Avatar Video',
-  description: 'Creates an avatar video using JoggAI API',
+  description: 'Starts a talking-avatar video from a script or an audio file.',
   audience: 'human',
   outputSchema: joggAiOutputSchemas.createAvatarVideo,
   aiMetadata: {
@@ -22,30 +22,52 @@ export const createAvatarVideo = createAction({
     idempotent: false,
   },
   auth: joggAiAuth,
+  propertyGroups: [
+    {
+      key: 'avatar',
+      display: 'section',
+      label: 'Avatar',
+      icon: 'user',
+      props: ['avatar_type', 'avatar_id'],
+    },
+    {
+      key: 'speech',
+      display: 'section',
+      label: 'Speech',
+      icon: 'text',
+      props: ['voice_id', 'speech_info', 'script', 'audio_url'],
+    },
+    {
+      key: 'video',
+      display: 'section',
+      label: 'Video',
+      icon: 'sliders',
+      props: ['screen_style', 'aspect_ratio', 'caption'],
+    },
+  ],
   props: {
-    screen_style: Property.StaticDropdown({
-      displayName: 'Screen Style',
-      description: 'Background style',
+    avatar_type: Property.StaticDropdown({
+      displayName: 'Avatar Source',
+      display: 'cards',
       required: true,
       options: {
         options: [
-          { label: 'With background', value: 1 },
-          { label: 'Green screen', value: 2 },
-          { label: 'WebM', value: 3 },
+          { label: 'JoggAI Avatars', value: 0 },
+          { label: 'My Avatars', value: 1 },
         ],
       },
     }),
     avatar_id: Property.Dropdown({
       auth: joggAiAuth,
       displayName: 'Avatar',
-      description: 'Select an avatar to use',
+      description: 'The avatar who presents the video.',
       required: true,
       refreshers: ['avatar_type'],
       async options({ auth, avatar_type }) {
         if (!auth) {
           return {
             disabled: true,
-            placeholder: 'Connect your Jogg AI account first',
+            placeholder: 'Connect your JoggAI account first',
             options: [],
           };
         }
@@ -53,28 +75,17 @@ export const createAvatarVideo = createAction({
         return joggAiDropdowns.avatars({ apiKey: auth.secret_text, isCustom: String(avatar_type) === '1' });
       },
     }),
-    avatar_type: Property.StaticDropdown({
-      displayName: 'Avatar Type',
-      description: 'Source type of the avatar',
-      required: true,
-      options: {
-        options: [
-          { label: 'Jogg avatar', value: 0 },
-          { label: 'Your avatar', value: 1 },
-        ],
-      },
-    }),
     voice_id: Property.Dropdown({
       auth: joggAiAuth,
       displayName: 'Voice',
-      description: 'Not listed? Use a dynamic value with the voice ID.',
+      description: 'The voice that reads the script. Not listed? Use a dynamic value with the voice ID.',
       required: true,
       refreshers: [],
       async options({ auth }) {
         if (!auth) {
           return {
             disabled: true,
-            placeholder: 'Connect your Jogg AI account first',
+            placeholder: 'Connect your JoggAI account first',
             options: [],
           };
         }
@@ -82,40 +93,58 @@ export const createAvatarVideo = createAction({
         return joggAiDropdowns.voices({ apiKey: auth.secret_text });
       },
     }),
+    speech_info: Property.MarkDown({
+      value: 'Fill in either Script or Audio URL, not both.',
+      variant: MarkdownVariant.INFO,
+    }),
     script: Property.LongText({
       displayName: 'Script',
-      description:
-        'Script content for the avatar to speak. Must provide either script or audio_url',
+      description: 'What the avatar says.',
+      placeholder: 'Hi! Here is what is new this month...',
       required: false,
     }),
     audio_url: Property.ShortText({
       displayName: 'Audio URL',
-      description: 'URL for audio. Must provide either script or audio_url',
+      description: 'Link to a voice recording the avatar lip-syncs to.',
+      placeholder: 'https://example.com/voiceover.mp3',
       required: false,
+    }),
+    screen_style: Property.StaticDropdown({
+      displayName: 'Screen Style',
+      description: 'How the area behind the avatar looks.',
+      display: 'cards',
+      required: true,
+      options: {
+        options: [
+          { label: 'With Background', value: 1 },
+          { label: 'Green Screen', value: 2 },
+          { label: 'WebM', value: 3 },
+        ],
+      },
     }),
     aspect_ratio: Property.StaticDropdown({
       displayName: 'Aspect Ratio',
-      description: 'Aspect ratio of the output video',
       required: false,
       defaultValue: 0,
       options: {
         options: [
-          { label: '9:16 (Portrait)', value: 0 },
-          { label: '16:9 (Landscape)', value: 1 },
-          { label: '1:1 (Square)', value: 2 },
+          { label: 'Portrait (9:16)', value: 0 },
+          { label: 'Landscape (16:9)', value: 1 },
+          { label: 'Square (1:1)', value: 2 },
         ],
       },
     }),
     caption: Property.Checkbox({
-      displayName: 'Caption',
-      description: 'Enable subtitles',
+      displayName: 'Captions',
       required: false,
       defaultValue: true,
     }),
     video_name: Property.ShortText({
       displayName: 'Video Name',
-      description: 'Name of the generated video',
+      description: 'Name of the video in your JoggAI projects.',
+      placeholder: 'Spring launch promo',
       required: false,
+      advanced: true,
     }),
   },
 
@@ -143,7 +172,7 @@ export const createAvatarVideo = createAction({
 
     if ((hasScript && hasAudioUrl) || (!hasScript && !hasAudioUrl)) {
       throw new Error(
-        'You must provide either a script or audio_url, but not both.'
+        'Fill in either Script or Audio URL, not both.'
       );
     }
 

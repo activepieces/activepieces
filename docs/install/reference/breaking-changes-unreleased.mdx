@@ -17,6 +17,194 @@ After you upgrade:
 - Review the policy under **Security → Agent Shield** in the platform admin. Switch a rule to **Monitor** to log detections without acting on them, or turn it off. See [Agent Shield](/admin-guide/security/agent-shield).
 - Two database tables, `shield_policy` and `shield_event`, are created on upgrade. No setup or environment variable is needed.
 
+#### Workday 0.4.0: Custom API Call only calls your own Workday host, and REST triggers need a date
+
+Existing steps keep their version and do not change until you upgrade them. After you upgrade a Workday step:
+
+- **Custom API Call** fails when the URL is on a host other than the connection's **API Host**, contains a `..` segment, or holds a username or password. These calls used to be sent with your Workday token.
+- **Custom API Call** with **Return Error as Output** on shows `[redacted]` instead of the request body.
+- **New/Updated Business Object** and its batch version, with **Source** set to REST, fail when the records have no readable date. This is always the case for Worker, and for Time Entry unless **Date Field Name** is set. They used to start runs for the same records on every check, or miss records.
+- **New/Updated Business Object (Batch)** with **Source** set to REST returns only the records that are new since the last check. It used to return every record it read.
+- **Update Business Object** fails for Worker and Time Entry before it calls Workday, because Workday's REST API has no update for them.
+
+#### What you need to do
+
+- Custom API Call steps that call another host: use the HTTP piece, with that host's own credentials.
+- Custom API Call steps with `..` in the URL: type the full `https://` URL on your API Host.
+- Triggers that watch workers: set **Source** to Workday Web Services (SOAP). This needs a connection with ISU credentials.
+- Triggers on a custom REST path: set **Date Field Name** to a date the records contain.
+- Triggers on Time Entry: Workday's REST API gives no change date for them, so they cannot be watched for changes.
+- Steps that update workers: use **Call Operation** with SOAP.
+
+#### ServiceNow 0.4.0: Custom API Call only calls your own instance, and email, search and trigger behavior changes
+
+After you upgrade a ServiceNow step to 0.4.0:
+
+- **Custom API Call** fails when the URL points to a host other than the connected instance. Before, it sent the ServiceNow username and password to that host.
+- **Send Email** sends the body as HTML, so line breaks in a plain-text body no longer show.
+- **Search Knowledge Articles** now applies **Limit** and **Offset**. ServiceNow ignored both before, so a search with the default limit returns 20 articles instead of 30.
+- **Add Comment or Work Note** fails instead of replacing the text when the table keeps comments as a plain text field that is already filled in, such as Configuration Item.
+- **New Record** and **Updated Record** read dates in UTC and up to 1,000 records per check. If your Activepieces server does not run in UTC, they can repeat records once after the upgrade, or miss records for as long as the server is behind UTC. They fail with a clear error when the connected user cannot read the date field.
+
+#### What you need to do
+
+- Custom API Call steps that call another host: use the HTTP piece for them.
+- Send Email steps with a plain-text body: put `<br>` where you want a new line.
+- Search Knowledge Articles steps that need more than 20 articles: set **Limit**, up to 100.
+
+#### Podio 0.4.0: Custom API Call only sends to podio.com, and some steps stop instead of dropping a value
+
+Existing steps keep their version and do not change until you upgrade them. After you upgrade:
+
+- **Custom API Call** sends your access token only to `https` addresses on `podio.com`. A full URL that starts with `http://` or points to another host now stops the step.
+- **Create Item** and **Update Item** stop when a link field holds a web address. It needs the ID of a link already added to Podio. Before, the value was left out and the step succeeded.
+- **Create Item** and **Create Task** stop when the reminder is not a number of minutes. **Create Item**, **Update Item** and **Create Task** stop when a weekly or monthly recurrence has no `config`. Before, these values were left out.
+- **Update Item** stops with "Nothing to update" when no field is filled in.
+- **Fields by ID** in **Create Item** and **Update Item** sends a value written as a JSON list or object, such as `[1, 2]`, as a list or object instead of as text.
+
+#### What you need to do
+
+- Custom API Call steps with a full URL: use `https://api.podio.com/...`, or a path such as `/org/`. For another host, use the HTTP piece.
+- Create Item and Update Item steps that fill a link field with a web address: add the link to Podio first with a `POST /embed/` Custom API Call, then map its `embed_id`.
+
+#### Backblaze 0.2.0: Upload File and Read File are no longer AI agent tools
+
+The Backblaze **Upload File** and **Read File** actions are now shown only in the flow builder; AI agents and MCP clients get the new **List Files**, **Get File Metadata**, **Read File**, **Upload File**, **Copy File** and **Delete File** tools instead. Their names and inputs are unchanged, so existing flows keep working.
+
+After you upgrade:
+
+- **Upload File** returns its `url` in path style (`https://s3.<region>.backblazeb2.com/<bucket>/<key>`), and returns `null` when no Backblaze endpoint or region is set.
+- The **New File** trigger's Folder Path matches only that folder (`docs` no longer matches `docs-old/...`, and `img` no longer matches `img123.png`). It starts fresh when you publish the flow with 0.2.0: files already in the bucket do not start a run, including any uploaded since the old trigger last checked. If you uploaded files just before publishing, check whether they started a run. A bucket or folder with more than 50,000 files makes the trigger fail, so set a narrower Folder Path there. A file that appears with an upload time more than 24 hours older than the newest one, for example from bucket replication, does not start a run.
+
+#### Google Chat 0.2.0: triggers start one run per message, and Send a Message stops instead of posting to the wrong place
+
+Existing steps keep their version and do not change until you upgrade them. After you upgrade a Google Chat step:
+
+- **New Message** and **New Mention** start one run for each message when Google sends several messages together. Each run has the message under `message`. Before, New Message started one run with a `messages` list, and New Mention started none.
+- **New Message** no longer starts a run for Google's notices about the subscription itself, such as the reminder before it expires.
+- **Send a Message** stops when **Send as Private Message** is on without a recipient. Before, the message was posted to the whole space.
+- **Send a Message** stops when **Reply Behavior** is set to reply only and **Thread** is empty. Before, it posted a new message.
+
+#### What you need to do
+
+- New Message flows that read the `messages` list: read `message` instead. A loop over the list is no longer needed.
+- Send a Message steps with **Send as Private Message** on and no recipient: turn it off if the whole space should see the message.
+
+#### Pinterest 0.4.0: the New Board and New Follower triggers check every page, and some steps return different results
+
+After you upgrade:
+
+- The **New Board** trigger reads all your boards on every check. Before, it stopped at the first page without a new board and could miss some. The first check can therefore start runs for boards it missed earlier. **Page Size** is no longer used, and an account with more than 5,000 boards gets an error.
+- The **New Follower** trigger no longer starts runs for old followers when somebody unfollows you. A follower who changes their username now starts a run. On an account with more than 5,000 followers, only the first 5,000 are compared.
+- **List Pins** also returns the Pins on your protected boards, such as ad-only Pins.
+- **List Following** returns only the accounts you follow directly, not accounts where you follow just a board.
+- **Create Pin** now adds the product tags. If they cannot be added, the step deletes the new Pin and fails. If the Pin cannot be deleted either, the error gives its ID. The step also fails, without creating a Pin, when a tag is not a numeric Pin ID or there are more than 24. **Note** is no longer sent, because Pinterest does not support it.
+- **Ad-Only Pin** in **Create Pin** (it was called **Removable**) puts the Pin on your Ad-only Pins board and ignores the board you chose. Before, Pinterest refused such a Pin.
+- **Update Board Details** offers **Public** and **Secret**. **Protected** is gone, because Pinterest refuses it on an update.
+- New connections ask for two more permissions, to write to secret boards.
+- The **New Board** and **New Pin on Board** triggers read Pinterest's dates as UTC. Before, they used the time zone of your server.
+
+#### What you need to do
+
+- To create or change secret boards and their Pins: add a new Pinterest connection and select it in the step. Reconnecting an old connection is not enough.
+- If a flow uses **Create Pin** with product tags: check that each tag is a public product Pin from a website you claimed on Pinterest. Otherwise the step now fails.
+- If a flow uses **List Following** or **List Pins**: check that the steps after it still fit the new results.
+- If your server does not run in UTC: turn flows that use **New Board** or **New Pin on Board** off and on again after the upgrade. Otherwise they can repeat or skip a few hours of items once.
+
+#### Qdrant 0.5.0: Search Points uses the Negative Embedding, and Delete Points stops on an empty filter
+
+Existing steps keep their version and do not change until you upgrade them. After you upgrade a Qdrant step:
+
+- **Search Points** uses the **Negative Embedding**, so a step that has one returns different points. Before, it was ignored. The step stops when the Negative Embedding does not have the same number of dimensions as the Embedding.
+- **Delete Points** by filter stops, and deletes nothing, when **Must Have** and **Must Not Have** are both empty. It also stops when a mapped **Select Points By** is not exactly `Ids` or `Filtering`. Before, both cases deleted every point in the collection.
+
+#### What you need to do
+
+- Search Points steps with a Negative Embedding: check the new results, or remove the Negative Embedding to keep the old ones.
+- Delete Points steps that were meant to empty a collection: use **Delete Collection** instead. **Add Points to Collection** creates the collection again when it does not exist.
+
+#### Groq 0.7.0: Transcribe Audio and Translate Audio return an object when Response Format is Text
+
+After you upgrade:
+
+- With **Response Format** set to **Text**, **Transcribe Audio** and **Translate Audio** return an object with a `text` field. Before, they returned the plain text itself, so **Transcribed Text** and **Translated Text** were empty in later steps.
+- **Create Speech** offers only WAV, and no longer sends **Speed** and **Sample Rate**, because Groq's voice models do not support them.
+- **Ask AI** tries the model you chose first, and uses the replacement of a retired model only when Groq says that the model is gone.
+
+#### What you need to do
+
+- If a later step uses the whole result of **Transcribe Audio** or **Translate Audio** with the Text format: select **Transcribed Text** or **Translated Text** instead.
+- If **Create Speech** has another audio format selected: choose WAV.
+
+#### Supabase 0.5.0: row steps treat blank, empty and wrong values differently
+
+These changes apply to steps you move to 0.5.0:
+
+- **Update Row** and **Upsert Row** no longer send empty lists or empty JSON objects. Use the new **Columns to Clear** field to empty a column. An **Upsert Row** step that sends an empty list to a column that requires a value and has no default fails.
+- **Create Row** sends an empty list or JSON object only when the column requires a value and has no default, or when your key cannot read the table's structure.
+- **Update Row** and **Upsert Row** fail with "Nothing to update" when every field is empty.
+- **Upsert Row** stops when the match value is blank, unless the match column is a primary key or has a generated default. It used to add a new row.
+- **Search Rows** returns rows in primary key order unless you choose another order. It makes one extra request to read the table's structure, and fails if Supabase keeps failing that request. Create, Update and Upsert Row can also make that request.
+- **Is one of** ignores spaces around values, and reads quoted values and lists.
+- The three **Count Rows** switches are gone. The number of changed rows is always in the output.
+- **New Row** ignores events from any table or schema other than the selected one.
+- **Upload File** refuses `#` and `%` in the file path, and stores files with their real type instead of `text/plain`.
+- New or re-saved connections refuse wrong keys and `sbp_` account tokens.
+- Once a step's fields are reloaded in the builder, JSON columns have a JSON field instead of a text field. JSON text such as `{"a":1}` is then stored as an object instead of as text. A value that is not a JSON object or list, such as `hello` or `5`, stops the step.
+- Once a step's fields are reloaded in the builder, dates are sent as written instead of being converted to UTC, so a date Supabase cannot read now fails the row. Also, long numbers and decimals are no longer rounded.
+
+#### What you need to do
+
+- Create Row and Update Row steps: open each yes/no field that shows False and clear it if you did not choose False yourself. Older versions saved False for fields nobody touched, and that value is still sent.
+- Create, Update and Upsert Row steps that write to a JSON column: give a JSON object or list, and check later steps that read the column as text.
+- Upsert Row steps: set the list columns again. They now have a list field, and the builder drops values saved in the old text field. The same goes for Create and Update Row steps in projects with a custom `get_table_columns` function that names the item type, such as `integer[]`.
+- Update Row and Upsert Row steps that map an empty list to empty a column: select the column in **Columns to Clear** instead.
+- Flows with the **New Row** trigger: check that the selected table and schema match the Supabase webhook.
+- Buckets that allow only `text/plain`: allow the file types you upload.
+
+#### Bitly 0.4.0: the Bitlink actions are no longer AI agent tools, and Update Bitlink no longer unarchives links on its own
+
+**Create Bitlink**, **Update Bitlink**, **Archive Bitlink**, **Get Bitlink Details** and **Create QR Code** are now shown only in the flow builder. AI agents and MCP clients get a separate set of agent actions instead: List Groups, Search Bitlinks, Get Bitlink, Shorten URL, Update Bitlink, Get Bitlink Clicks, List QR Codes and Create QR Code.
+
+After you upgrade:
+
+- **Update Bitlink**'s **Archived** field is now a Yes / No dropdown instead of a checkbox. Leaving it empty keeps the link's current archived state. Before, an unchecked box sent "not archived", so changing only the title or tags of an archived link quietly unarchived it. Saved steps where the box was unchecked now leave the archived state alone.
+- Saved **Update Bitlink** steps where the box was checked lose that value when you change the version in the builder, so they no longer archive the link until you set the field again.
+- A true/false value of `false` mapped into **Archived** from another step changes nothing, because it looks the same as an old unchecked box. Before, it unarchived the link. A mapped `true` still archives it, and the text `no` or `false` makes the link active again.
+- **Create Bitlink** fails when only some of the four mobile app deeplink fields are filled. Before, it created the link and left the deeplink out.
+- Bitly's own error message now shows on the failed step, instead of "Unknown error occurred".
+- The **New Bitlink Created** trigger's test returns your real links and fails on an invalid token, instead of returning sample links.
+
+#### What you need to do
+
+- Agents that used the Bitly actions as tools: switch to the new agent actions.
+- Update Bitlink steps that archive a link: set **Archived** to **Yes** again after you upgrade.
+- Update Bitlink steps that were meant to unarchive a link: set **Archived** to **No**, or map the text `no`.
+
+#### SendPulse 0.3.0: Change Variable for Subscriber is no longer an AI agent tool, and partial updates now fail the step
+
+**Change Variable for Subscriber** is now shown only in the flow builder. AI agents and MCP clients use **Update Subscriber**, which sets one or more variables and the phone number in one call.
+
+After you upgrade:
+
+- **Update Subscriber** fails the step when either the phone update or the variables update fails, and the error says which part was already applied. Before, the step succeeded with `hasFailures: true`.
+- The **Updated Subscriber** trigger reads up to 5,000 contacts in the list instead of only the first 100, and fails the poll on a SendPulse error instead of returning nothing. Lists with more than 5,000 contacts now fail with an error that names the limit, because the trigger's saved state must fit in the 512 KB trigger storage. A check also fails, and is tried again at the next one, when reading the list takes more than 45 seconds.
+- **New Subscriber** and **New Unsubscriber** give a different output. New Subscriber now has the contact's email and a proper event ID; before, the email was missing and the ID started with `undefined`. In both triggers, `mailingListId` is now text instead of a number.
+- **New Subscriber** and **New Unsubscriber** match the list whether SendPulse sends its ID as text or as a number, and also read the newer SendPulse webhook format. Flows that missed events because of this now run.
+- Turning on **New Subscriber** or **New Unsubscriber** first removes earlier SendPulse webhooks of the same flow. When SendPulse cannot be reached or refuses the connection, turning on fails and the error names the webhook, so that events don't start two runs. Before, the earlier webhook stayed behind without a message.
+- **Updated Subscriber** starts from the list as it is when you publish the upgrade. Changes made to contacts between the last check and the upgrade are not sent.
+- **Change Variable for Subscriber** fails when SendPulse cannot return the list's variables. Before, it skipped the check of the value's type and sent the update.
+- The piece needs Activepieces 0.88.2 or later.
+
+#### What you need to do
+
+- Agents that used Change Variable for Subscriber as a tool: use Update Subscriber.
+- Flows that read `hasFailures` from Update Subscriber to handle a partial failure: handle the failed step instead, for example with the step's error handling settings.
+- Steps that use `mailingListId` or `id` from New Subscriber or New Unsubscriber: check that they accept text, and that nothing depends on the old ID.
+- New Subscriber or New Unsubscriber in more than one flow: SendPulse allows one webhook per event in an account, so only one flow with each trigger can be on. Turning on a second one now fails with an error that says so.
+- New Subscriber or New Unsubscriber can't be turned on because of an earlier webhook: check the connection and try again, or delete that webhook in your SendPulse account.
+- Updated Subscriber on lists with more than 5,000 contacts: split the list, or use the New Subscriber trigger.
+
 #### ClickUp 0.11.0: comments stay unassigned, triggers match differently, and one trigger is removed
 
 These changes apply to steps you move to 0.11.0:

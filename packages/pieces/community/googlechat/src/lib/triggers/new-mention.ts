@@ -1,8 +1,14 @@
 import { createTrigger, TriggerStrategy } from '@activepieces/pieces-framework';
 import { propsValidation } from '@activepieces/pieces-common';
 import { googleChatApiAuth, googleChatCommon } from '../common';
-import { projectsDropdown, spacesDropdown, spacesMembersDropdown } from '../common/props';
+import {
+  projectsDropdown,
+  spacesDropdown,
+  spacesMembersDropdown,
+  triggerLimitsNotice,
+} from '../common/props';
 import { googleChatAPIService } from '../common/requests';
+import { chatEvents } from '../common/events';
 
 export const newMention = createTrigger({
   auth: googleChatApiAuth,
@@ -14,10 +20,27 @@ export const newMention = createTrigger({
     description: 'Fires when a new message containing an @-mention of a user is posted in Google Chat, delivered via a Pub/Sub webhook subscription. Optionally narrow it to mentions of one specific space member; otherwise it fires on any user mention in the watched space.',
   },
   props: {
+    notice: triggerLimitsNotice,
     projectId: projectsDropdown(['auth']),
     spaceId: spacesDropdown({refreshers: ['auth']}),
     spaceMemberId: spacesMembersDropdown(['auth', 'spaceId']),
   },
+  propertyGroups: [
+    {
+      key: 'project',
+      display: 'section',
+      label: 'Google Cloud',
+      icon: 'sliders',
+      props: ['notice', 'projectId'],
+    },
+    {
+      key: 'watch',
+      display: 'section',
+      label: 'What to watch',
+      icon: 'filter',
+      props: ['spaceId', 'spaceMemberId'],
+    },
+  ],
   sampleData: {},
   type: TriggerStrategy.WEBHOOK,
   async onEnable({ auth, propsValue, webhookUrl, store }) {
@@ -79,37 +102,12 @@ export const newMention = createTrigger({
       });
   },
   async run(context) {
-    const messageData = JSON.parse(
-      Buffer.from(
-        (context.payload.body as any).message.data,
-        'base64'
-      ).toString('utf-8')
-    );
-
     const { spaceMemberId } = context.propsValue;
 
-    if (!messageData.message?.annotations) {
-      return [];
-    }
-
-    const mentions = messageData.message.annotations.filter(
-      (a: any) => a.type === 'USER_MENTION'
-    );
-
-    if (mentions.length === 0) {
-      return [];
-    }
-
-    if (spaceMemberId) {
-      const isMatch = mentions.some(
-        (m: any) => m.userMention?.user?.name === spaceMemberId
+    return chatEvents
+      .readMessages(context.payload.body)
+      .filter((event) =>
+        chatEvents.mentionsUser({ event, userName: spaceMemberId })
       );
-
-      if (!isMatch) {
-        return [];
-      }
-    }
-
-    return [messageData];
   },
 });

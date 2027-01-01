@@ -1,20 +1,20 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { tarventAuth } from '../auth';
 import { tarventCommon } from '../common';
 import { tarventClient } from '../common/client';
 import { tarventOutputSchemas } from '../output-schemas';
 
 const TEXT_FIELDS: { key: string; label: string; max: number }[] = [
-  { key: 'firstName', label: 'First name', max: 100 },
-  { key: 'lastName', label: 'Last name', max: 100 },
-  { key: 'streetAddress', label: 'Street address', max: 100 },
-  { key: 'streetAddress2', label: 'Street address 2', max: 50 },
-  { key: 'addressLocality', label: 'City (Locality)', max: 100 },
-  { key: 'addressRegion', label: 'State (Region)', max: 100 },
-  { key: 'postalCode', label: 'Zip code (Postal code)', max: 15 },
+  { key: 'firstName', label: 'First Name', max: 100 },
+  { key: 'lastName', label: 'Last Name', max: 100 },
+  { key: 'streetAddress', label: 'Street Address', max: 100 },
+  { key: 'streetAddress2', label: 'Street Address 2', max: 50 },
+  { key: 'addressLocality', label: 'City', max: 100 },
+  { key: 'addressRegion', label: 'State or Region', max: 100 },
+  { key: 'postalCode', label: 'Postal Code', max: 15 },
   { key: 'addressCountry', label: 'Country', max: 100 },
   { key: 'language', label: 'Language', max: 20 },
-  { key: 'timeZone', label: 'Time zone', max: 100 },
+  { key: 'timeZone', label: 'Time Zone', max: 100 },
 ];
 
 export const updateContact = createAction({
@@ -33,18 +33,45 @@ export const updateContact = createAction({
   props: {
     audienceId: tarventCommon.audienceId(true, 'Audience the contact belongs to.'),
     contactId: tarventCommon.contactId,
-    email: Property.ShortText({ displayName: 'New email', description: 'Change the contact\'s email address.', required: false }),
-    firstName: Property.ShortText({ displayName: 'First name', required: false }),
-    lastName: Property.ShortText({ displayName: 'Last name', required: false }),
-    streetAddress: Property.ShortText({ displayName: 'Street address', required: false }),
-    streetAddress2: Property.ShortText({ displayName: 'Street address 2', required: false }),
-    addressLocality: Property.ShortText({ displayName: 'City (Locality)', required: false }),
-    addressRegion: Property.ShortText({ displayName: 'State (Region)', required: false }),
-    postalCode: Property.ShortText({ displayName: 'Zip code (Postal code)', required: false }),
-    addressCountry: Property.ShortText({ displayName: 'Country', required: false }),
-    language: Property.ShortText({ displayName: 'Language', description: 'A culture code such as en or en-US, or Auto.', required: false }),
-    timeZone: Property.ShortText({ displayName: 'Time zone', description: 'An IANA time zone such as America/Denver, or Auto.', required: false }),
+    changes_note: Property.MarkDown({
+      value: 'Fields left empty keep their current value.',
+      variant: MarkdownVariant.INFO,
+    }),
+    email: Property.ShortText({ displayName: 'New Email', description: 'Changes the contact\'s email address.', required: false }),
+    firstName: Property.ShortText({ displayName: 'First Name', required: false, width: 'half' }),
+    lastName: Property.ShortText({ displayName: 'Last Name', required: false, width: 'half' }),
+    language: Property.ShortText({ displayName: 'Language', description: 'A culture code such as en-US, or Auto.', placeholder: 'en-US', required: false }),
+    timeZone: Property.ShortText({ displayName: 'Time Zone', description: 'An IANA time zone such as America/Denver, or Auto.', placeholder: 'America/Denver', required: false }),
+    streetAddress: Property.ShortText({ displayName: 'Street Address', required: false, width: 'half' }),
+    streetAddress2: Property.ShortText({ displayName: 'Street Address 2', required: false, width: 'half' }),
+    addressLocality: Property.ShortText({ displayName: 'City', required: false, width: 'half' }),
+    addressRegion: Property.ShortText({ displayName: 'State or Region', required: false, width: 'half' }),
+    postalCode: Property.ShortText({ displayName: 'Postal Code', required: false, width: 'half' }),
+    addressCountry: Property.ShortText({ displayName: 'Country', required: false, width: 'half' }),
   },
+  propertyGroups: [
+    {
+      key: 'contact',
+      display: 'section',
+      label: 'Contact',
+      icon: 'user',
+      props: ['audienceId', 'contactId'],
+    },
+    {
+      key: 'changes',
+      display: 'section',
+      label: 'Changes',
+      icon: 'sliders',
+      props: ['changes_note', 'email', 'firstName', 'lastName', 'language', 'timeZone'],
+    },
+    {
+      key: 'address',
+      display: 'section',
+      label: 'Address',
+      icon: 'location',
+      props: ['streetAddress', 'streetAddress2', 'addressLocality', 'addressRegion', 'postalCode', 'addressCountry'],
+    },
+  ],
   async run(context) {
     const p = context.propsValue;
     const audienceId = tarventCommon.requireText({ value: p.audienceId, label: 'Audience' });
@@ -59,7 +86,7 @@ export const updateContact = createAction({
       }),
     );
     const email = tarventCommon.trimmed(p.email);
-    tarventCommon.checkLength({ value: email, label: 'New email', max: 320 });
+    tarventCommon.checkLength({ value: email, label: 'New Email', max: 320 });
     if (Object.keys(set).length === 0 && email === undefined) {
       throw new Error('Nothing to update. Set at least one field.');
     }

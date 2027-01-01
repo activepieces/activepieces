@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { twitchAuth } from '../auth';
 import { HelixPage, twitchCommon } from '../common';
 
@@ -15,12 +15,13 @@ export const createStreamMarker = createAction({
       'Add a marker (bookmark) at the current point of a live Twitch stream so it can be found later in the VOD. Requires channel:manage:broadcast; the channel (default: the connected account, or one it is editor of) must be live with VODs enabled and not a rerun. description is optional, max 140 characters. Returns id, created_at, description and position_seconds. Not idempotent: each call adds a marker.',
     idempotent: false,
   },
+  propertyGroups: [
+    { key: 'channel', display: 'section', label: 'Channel', icon: 'user', props: ['info', 'user_id'] },
+    { key: 'marker', display: 'section', label: 'Marker', icon: 'tag', props: ['description'] },
+  ],
   props: {
-    user_id: Property.ShortText({
-      displayName: 'Channel User ID',
-      description: 'Numeric ID of the live channel. Leave empty for your own channel.',
-      required: false,
-    }),
+    info: Property.MarkDown({ value: 'The channel must be live, with past broadcasts (VODs) turned on.', variant: MarkdownVariant.INFO }),
+    user_id: twitchCommon.props.broadcasterId({ access: 'editor' }),
     description: Property.ShortText({
       displayName: 'Description',
       description: 'Up to 140 characters.',

@@ -1,7 +1,8 @@
-import { Property, createAction } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, createAction } from '@activepieces/pieces-framework';
 
 import { workdayAuth } from '../auth';
 import { workdayApi } from '../common/api';
+import { workdayProps } from '../common/props';
 
 export const updateSupplierInvoiceAction = createAction({
 	auth: workdayAuth,
@@ -15,26 +16,45 @@ export const updateSupplierInvoiceAction = createAction({
 			'Updates an existing supplier invoice (identified by its invoice WID) in Workday, setting any of invoice date, invoice number, and total amount. Use to amend an existing supplier invoice. Idempotent: keyed on the invoice ID, so re-sending the same field values converges to the same state.',
 		idempotent: true,
 	},
+	propertyGroups: [
+		{
+			key: 'invoice',
+			display: 'section',
+			label: 'Invoice',
+			icon: 'file',
+			props: ['connectionNotice', 'invoiceId'],
+		},
+		{
+			key: 'changes',
+			display: 'section',
+			label: 'Changes',
+			icon: 'sliders',
+			props: ['changesNotice', 'invoiceNumber', 'invoiceDate', 'total'],
+		},
+	],
 	props: {
-		invoiceId: Property.ShortText({
-			displayName: 'Invoice ID',
-			description: 'The ID of the supplier invoice to update.',
-			required: true,
-		}),
-		invoiceDate: Property.ShortText({
-			displayName: 'Invoice Date',
-			description: 'Invoice date (YYYY-MM-DD).',
-			required: false,
+		connectionNotice: workdayProps.connectionNotice({ connection: 'isu', withIds: true }),
+		invoiceId: workdayProps.workdayId({ required: true, displayName: 'Invoice ID' }),
+		changesNotice: Property.MarkDown({
+			value: 'Empty fields are not sent to Workday.',
+			variant: MarkdownVariant.INFO,
 		}),
 		invoiceNumber: Property.ShortText({
 			displayName: 'Invoice Number',
-			description: 'Invoice number.',
 			required: false,
+			placeholder: 'SINV-10000885',
+		}),
+		invoiceDate: workdayProps.dateText({
+			required: false,
+			displayName: 'Invoice Date',
+			width: 'half',
 		}),
 		total: Property.ShortText({
 			displayName: 'Total Amount',
-			description: 'Invoice total amount.',
+			description: 'Number without a currency sign or commas.',
 			required: false,
+			placeholder: '1250.00',
+			width: 'half',
 		}),
 	},
 	async run({ auth, propsValue }) {

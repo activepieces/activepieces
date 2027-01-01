@@ -1,6 +1,4 @@
-import dayjs from 'dayjs';
-
-import { DedupeStrategy, Polling, QueryParams, pollingHelper } from '@activepieces/pieces-common';
+import { DedupeStrategy, Polling, pollingHelper } from '@activepieces/pieces-common';
 import {
 	AppConnectionValueForAuthProperty,
 	Property,
@@ -15,11 +13,14 @@ import { workdayProps } from '../common/props';
 import { workdayUtils } from '../common/utils';
 
 const props = {
+	sourceNotice: workdayProps.sourceNotice({
+		extra:
+			'To watch workers, use SOAP. REST returns no change date for Worker and Time Entry, so they cannot be watched that way. For Case, REST finds new cases, not updates.',
+	}),
 	source: workdayProps.source({ required: false }),
 	module: workdayProps.module({
 		required: false,
-		description:
-			'Workday functional area: Recruiting, Onboarding, or HR Services & Time Tracking. Only used with the REST source.',
+		description: 'Only for REST, where it is required.',
 	}),
 	businessObject: workdayProps.businessObject({
 		required: true,
@@ -27,12 +28,11 @@ const props = {
 	}),
 	dateField: workdayProps.dateField({
 		required: false,
-		description:
-			'Field used to detect new/updated records (e.g. `lastFunctionallyUpdated`). Only used with the REST source.',
+		description: 'Only for REST. Date field that shows when a record changed.',
 	}),
 	additionalFilters: Property.Json({
-		displayName: 'Additional Filters (JSON)',
-		description: 'Optional REST query parameters. Only used with the REST source.',
+		displayName: 'Additional Filters',
+		description: 'Only for REST. Extra query parameters, as JSON.',
 		required: false,
 	}),
 };
@@ -63,32 +63,17 @@ const polling: Polling<
 		const module = workdayUtils.toWorkdayModule({
 			module: propsValue.module ?? '',
 		});
-		const isTest = lastFetchEpochMS === 0;
-		const updatedAfter = isTest
-			? dayjs().subtract(7, 'day').toISOString()
-			: dayjs(lastFetchEpochMS).toISOString();
-
-		const queryParams: QueryParams = {
-			updatedSince: updatedAfter,
-			...workdayUtils.toQueryParams({ value: propsValue.additionalFilters }),
-		};
-		queryParams['limit'] = isTest ? '10' : '50';
-
-		const records = await workdayApi.listBusinessObjects({
+		const changed = await workdayApi.listChangedRestObjects({
 			auth,
 			businessObject,
-			query: queryParams,
+			additionalFilters: propsValue.additionalFilters,
+			dateField: propsValue.dateField,
+			sinceEpochMS: lastFetchEpochMS,
 		});
-
-		return records.map((record) => {
-			const timestamp =
-				workdayUtils.getRecordTimestamp({ record, preferredField: propsValue.dateField }) ??
-				new Date().toISOString();
-			return {
-				epochMilliSeconds: dayjs(timestamp).valueOf(),
-				data: workdayUtils.formatOutput({ record, module }),
-			};
-		});
+		return changed.map(({ record, epochMilliSeconds }) => ({
+			epochMilliSeconds,
+			data: workdayUtils.formatOutput({ record, module }),
+		}));
 	},
 };
 
@@ -100,8 +85,24 @@ export const newOrUpdatedBusinessObjectTrigger = createTrigger({
 	description: 'Triggers when a Workday business object is created or updated.',
 	aiMetadata: {
 		description:
-			"Fires once per Workday business object created or changed since the last poll. With the SOAP source (the default, needs ISU credentials) it uses Workday's transaction log for Worker, Job Profile, Position, Job Requisition, or Evergreen Requisition. With the REST source it polls a module's Worker, Case, or Time Entry collection or a custom REST path, judging recency by a configurable date field (default lastFunctionallyUpdated) with optional JSON filters. Use when downstream work should run per record; use the batch variant to handle all changed records in one run.",
+			"Fires once per Workday business object created or changed since the last poll. With the SOAP source (the default, needs ISU credentials) it uses Workday's transaction log for Worker, Job Profile, Position, Job Requisition, or Evergreen Requisition. With the REST source it polls the Case collection (new cases only) or a custom REST path; REST Worker and Time Entry records carry no change date and fail. Recency is judged by a configurable date field (default lastFunctionallyUpdated) with optional JSON filters. Use when downstream work should run per record; use the batch variant to handle all changed records in one run.",
 	},
+	propertyGroups: [
+		{
+			key: 'object',
+			display: 'section',
+			label: 'Object',
+			icon: 'filter',
+			props: ['sourceNotice', 'source', 'module', 'businessObject'],
+		},
+		{
+			key: 'rest',
+			display: 'section',
+			label: 'REST options',
+			icon: 'sliders',
+			props: ['dateField', 'additionalFilters'],
+		},
+	],
 	props,
 	sampleData: {
 		job_requisition_id: '3aa5550b7fe348b98d7b5741afc65534',

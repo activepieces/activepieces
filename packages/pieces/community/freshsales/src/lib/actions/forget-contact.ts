@@ -1,5 +1,5 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { freshsalesAuth } from '../auth';
 import { freshsalesClient } from '../common/client';
 import { deleteOutputSchema } from '../output-schemas';
@@ -17,12 +17,25 @@ export const forgetContact = createAction({
     idempotent: true,
   },
   outputSchema: deleteOutputSchema,
+  propertyGroups: [
+    {
+      key: 'record',
+      display: 'section',
+      label: 'Contact to Erase',
+      icon: 'trash',
+      props: ['contact_id', 'forget_warning'],
+    },
+  ],
   props: {
     contact_id: Property.ShortText({
       displayName: 'Contact ID',
-      description: 'ID of the contact to erase for good',
+      description: 'Use the ID from a Find Contact by Email or trigger step',
       placeholder: '16000123456',
       required: true,
+    }),
+    forget_warning: Property.MarkDown({
+      value: 'This erases the contact and all its data for good. It cannot be restored.',
+      variant: MarkdownVariant.WARNING,
     }),
   },
   async run(context) {

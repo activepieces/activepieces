@@ -65,6 +65,7 @@ const flatBookmarkFields: OutputSchema['fields'] = [
   { key: 'link', label: 'URL', format: 'url' },
   { key: 'type', label: 'Type' },
   { key: 'tags', label: 'Tags' },
+  { key: 'tag_list', label: 'Tag List' },
   { key: 'important', label: 'Favorite', format: 'boolean' },
   { key: 'collection_id', label: 'Collection ID', format: 'number' },
   { key: 'cover', label: 'Cover', format: 'image' },

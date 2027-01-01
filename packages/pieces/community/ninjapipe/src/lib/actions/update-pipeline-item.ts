@@ -16,9 +16,16 @@ export const updatePipelineItem = createAction({
   audience: 'human',
   aiMetadata: { description: 'Update or move a NinjaPipe pipeline item. Only filled fields change. Re-running with the same input gives the same result.', idempotent: true },
   outputSchema: ninjapipeSchemas.pipelineItem,
+  propertyGroups: [
+    { key: 'record', display: 'section', label: 'Item to Update', icon: 'location', props: ['pipelineId', 'itemId'] },
+    { key: 'changes', display: 'section', label: 'Changes', icon: 'text', props: ['updateInfo', 'stageId', 'title', ...ninjapipeItems.ITEM_DETAIL_FIELDS] },
+    { key: 'assignment', display: 'section', label: 'Assignment', icon: 'calendar', props: [...ninjapipeItems.ITEM_ASSIGNMENT_FIELDS] },
+    { key: 'reach', display: 'section', label: 'Contact Details', icon: 'inbox', props: [...ninjapipeItems.ITEM_CONTACT_FIELDS] },
+  ],
   props: {
     pipelineId: ninjapipeProps.pipelineRequired(),
     itemId: ninjapipeProps.pipelineItem(),
+    updateInfo: ninjapipeProps.updateInfo(),
     stageId: ninjapipeProps.stageOptional(),
     title: Property.ShortText({ displayName: 'Title', required: false }),
     ...ninjapipeItems.itemProps(),

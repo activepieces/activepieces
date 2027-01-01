@@ -15,7 +15,7 @@ export const deleteShortlinkAction = createAction({
     key: Property.ShortText({
       displayName: 'Key',
       required: true,
-      description: 'The key of the shortlink to delete',
+      description: 'The last part of the short URL, from List User Shortlinks.',
     }),
   },
   async run({ auth, propsValue }) {

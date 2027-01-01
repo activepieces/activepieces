@@ -1,20 +1,19 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  MarkdownVariant,
+  Property,
+} from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
-import { netsuiteAuth } from '../..';
+import { netsuiteAuth } from '../auth';
 import { NetSuiteClient } from '../common/client';
-import { format as formatSQL, ParamItems } from 'sql-formatter';
-
-const mkdown = `
-- **DO NOT** insert dynamic input directly into the query string. Instead, use :1, :2, :3 and add them in args for parameterized queries
-- Arguments are treated as string and inserted as a [Text Literal](https://docs.oracle.com/en/database/oracle/oracle-database/26/sqlrf/Literals.html)
-`;
+import { format as formatSQL } from 'sql-formatter';
 
 export const runSuiteQL = createAction({
   name: 'runSuiteQL',
   classification: 'SEARCH',
   auth: netsuiteAuth,
   displayName: 'Run SuiteQL Query',
-  description: 'Run SuiteQL Query on NetSuite.',
+  description: 'Runs a SuiteQL query and returns every matching row.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -23,35 +22,43 @@ export const runSuiteQL = createAction({
   },
   props: {
     markdown: Property.MarkDown({
-      value: mkdown,
+      variant: MarkdownVariant.WARNING,
+      value:
+        'Never put step data straight into the query. Write `:1`, `:2` where each value goes and list the values under **Arguments**; each is sent as text.',
     }),
 
     query: Property.ShortText({
       displayName: 'Query',
-      description: 'Please use :1, :2, :3 etc. for parameterized queries',
+      description: 'A SuiteQL (Oracle SQL) SELECT statement.',
+      placeholder: 'SELECT * FROM customer WHERE id = :1',
       required: true,
     }),
 
     args: Property.Array({
       displayName: 'Arguments',
-      description: 'Arguments to be used in the query',
+      description: 'Values for :1, :2 and so on, in order.',
       required: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'query',
+      display: 'section',
+      label: 'SuiteQL',
+      icon: 'code',
+      props: ['markdown', 'query', 'args'],
+    },
+  ],
   async run(context) {
     const client = new NetSuiteClient(context.auth.props);
 
     const query = context.propsValue.query;
-    const args: string[] = (context.propsValue.args as string[]) || [];
+    const args = context.propsValue.args || [];
 
     // numbered placeholders: https://github.com/sql-formatter-org/sql-formatter/blob/master/docs/params.md#numbered-placeholders
-    const formattedArgs = args.reduce((acc, arg, idx) => {
-      // numbered placeholders are 1 indexed
-      const argNum = idx + 1;
-      // use q notation to escape quotes
-      acc[argNum] = `q'{${arg}}'`;
-      return acc;
-    }, {} as ParamItems);
+    const formattedArgs = Object.fromEntries(
+      args.map((arg, idx) => [String(idx + 1), textLiteral(String(arg))])
+    );
 
     // netsuite uses oracle sql: https://docs.oracle.com/en/cloud/saas/netsuite/ns-online-help/section_156257790831.html
     const formattedSQL = formatSQL(query, {
@@ -68,3 +75,7 @@ export const runSuiteQL = createAction({
     });
   },
 });
+
+function textLiteral(value: string): string {
+  return value.includes("}'") ? `'${value.replace(/'/g, "''")}'` : `q'{${value}}'`;
+}

@@ -27,6 +27,7 @@ async function create({ credentials, solutionId, name }: { credentials: SmartSui
 function nameProp() {
 	return Property.ShortText({
 		displayName: 'Table Name',
+		placeholder: 'Projects',
 		required: true,
 	});
 }

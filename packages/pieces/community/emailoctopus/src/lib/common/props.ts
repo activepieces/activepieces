@@ -6,11 +6,12 @@ import {
 } from '@activepieces/pieces-framework';
 import { emailOctopusAuth } from '../auth';
 import { emailOctopusApi } from './api';
+import { emailOctopusUtils } from './utils';
 
 function listId<R extends boolean>({
   required,
   displayName = 'List',
-  description = 'The mailing list to use.',
+  description = 'The list the contact is in.',
 }: PropParams<R>) {
   return Property.Dropdown({
     auth: emailOctopusAuth,
@@ -22,11 +23,24 @@ function listId<R extends boolean>({
       if (!auth) {
         return disabledOptions({ placeholder: 'Connect your account first' });
       }
-      const lists = await emailOctopusApi.listLists({ auth });
-      return {
-        disabled: false,
-        options: lists.map((list) => ({ label: list.name, value: list.id })),
-      };
+      try {
+        const lists = await emailOctopusApi.listAllLists({ auth });
+        if (lists.length === 0) {
+          return {
+            disabled: false,
+            options: [],
+            placeholder: 'No lists found. Create one in EmailOctopus first.',
+          };
+        }
+        return {
+          disabled: false,
+          options: lists.map((list) => ({ label: list.name, value: list.id })),
+        };
+      } catch (error) {
+        return disabledOptions({
+          placeholder: emailOctopusUtils.loadErrorMessage({ error, items: 'lists' }),
+        });
+      }
     },
   });
 }
@@ -34,7 +48,7 @@ function listId<R extends boolean>({
 function campaignId<R extends boolean>({
   required,
   displayName = 'Campaign',
-  description = 'Select a campaign to filter events. Leave blank to trigger for all campaigns.',
+  description = 'Leave empty to trigger for every campaign and automation email.',
 }: PropParams<R>) {
   return Property.Dropdown({
     auth: emailOctopusAuth,
@@ -46,14 +60,27 @@ function campaignId<R extends boolean>({
       if (!auth) {
         return disabledOptions({ placeholder: 'Connect your account first' });
       }
-      const campaigns = await emailOctopusApi.listCampaigns({ auth });
-      return {
-        disabled: false,
-        options: campaigns.map((campaign) => ({
-          label: campaign.name,
-          value: campaign.id,
-        })),
-      };
+      try {
+        const campaigns = await emailOctopusApi.listAllCampaigns({ auth });
+        if (campaigns.length === 0) {
+          return {
+            disabled: false,
+            options: [],
+            placeholder: 'No campaigns found.',
+          };
+        }
+        return {
+          disabled: false,
+          options: campaigns.map((campaign) => ({
+            label: campaign.name,
+            value: campaign.id,
+          })),
+        };
+      } catch (error) {
+        return disabledOptions({
+          placeholder: emailOctopusUtils.loadErrorMessage({ error, items: 'campaigns' }),
+        });
+      }
     },
   });
 }

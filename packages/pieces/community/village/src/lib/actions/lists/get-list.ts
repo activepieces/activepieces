@@ -8,9 +8,9 @@ export const getList = createAction({
   auth: villageAuth,
   name: 'get_list',
   classification: 'READ',
-  displayName: 'Get a list',
+  displayName: 'Get a List',
   description:
-    'Get a list and one page of its items (20 by default). For people lists you own, items are sorted by connection strength (warmth score); a list opened by its public identifier has no warmth order.',
+    'Get a list and one page of its items. People lists you own are sorted by connection strength.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -18,22 +18,44 @@ export const getList = createAction({
     idempotent: true,
   },
   outputSchema: villageSchemas.getList,
+  propertyGroups: [
+    {
+      key: 'list',
+      display: 'section',
+      label: 'List',
+      icon: 'inbox',
+      props: ['id'],
+    },
+    {
+      key: 'results',
+      display: 'section',
+      label: 'Results',
+      icon: 'sliders',
+      props: ['limit'],
+    },
+  ],
   props: {
     id: Property.ShortText({
       displayName: 'List ID',
-      description: 'List ID',
+      description: 'Copy it from the output of List All Lists or Create a List.',
       required: true,
     }),
     cursor: Property.ShortText({
       displayName: 'Cursor',
-      description: 'Opaque cursor for items pagination (from previous response)',
+      description: "Next-page cursor from the previous run's output.",
+      placeholder: 'Leave empty for the first page',
+      advanced: true,
       required: false,
     }),
     limit: Property.Number({
       displayName: 'Limit',
-      description: 'Number of items per page (max 100)',
+      description: 'Results per page, up to 100.',
       required: false,
       defaultValue: 20,
+      display: 'stepper',
+      min: 1,
+      max: 100,
+      step: 1,
     }),
   },
   async run(context) {

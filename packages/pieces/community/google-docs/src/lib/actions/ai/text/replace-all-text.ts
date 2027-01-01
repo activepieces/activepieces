@@ -36,8 +36,8 @@ export const replaceAllTextAction = createAction({
 		}),
 		replace_text: Property.ShortText({
 			displayName: 'Replace With',
-			description: 'The text to replace every matched occurrence with.',
-			required: true,
+			description: 'The text to replace every matched occurrence with. Leave empty to remove every match.',
+			required: false,
 		}),
 		match_case: Property.Checkbox({
 			displayName: 'Match Case',
@@ -63,7 +63,7 @@ export const replaceAllTextAction = createAction({
 									text: find_text,
 									matchCase: match_case ?? false,
 								},
-								replaceText: replace_text,
+								replaceText: replace_text ?? '',
 							},
 						},
 					],

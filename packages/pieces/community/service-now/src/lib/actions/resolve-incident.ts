@@ -17,42 +17,58 @@ export const resolveIncidentAction = createAction({
   },
   props: {
     incident_sys_id: Property.ShortText({
-      displayName: 'Incident sys_id',
-      description: 'sys_id of the incident to resolve or close',
+      displayName: 'Incident Sys ID',
+      description:
+        'In ServiceNow, right-click the form header and choose Copy sys_id.',
+      placeholder: '9d385017c611228701d22104cc95c371',
       required: true,
     }),
     resolution: Property.StaticDropdown({
       displayName: 'Resolution',
-      description:
-        'Resolved keeps the record open for closure later; Closed finalizes it.',
       required: true,
       defaultValue: 'resolved',
+      display: 'cards',
       options: {
         disabled: false,
         options: [
-          { label: 'Resolved', value: 'resolved' },
-          { label: 'Closed', value: 'closed' },
+          { label: 'Resolved', value: 'resolved', description: 'Can reopen' },
+          { label: 'Closed', value: 'closed', description: 'Final' },
         ],
       },
     }),
     close_code: Property.ShortText({
       displayName: 'Close Code',
-      description:
-        'Close code (e.g., "Solved (Permanently)", "Solved Remotely", "Not Solved (Not Reproducible)")',
+      description: 'Must match a close code that exists on your instance.',
+      placeholder: 'Solved (Permanently)',
       required: true,
     }),
     close_notes: Property.LongText({
       displayName: 'Resolution Notes',
-      description: 'Resolution notes shown to the caller',
+      description: 'What fixed the incident. Shown to the caller.',
       required: true,
     }),
     resolved_by: Property.ShortText({
-      displayName: 'Resolved By (User sys_id)',
-      description:
-        'Optional sys_id of the user who resolved the incident. Defaults to the authenticated user.',
+      displayName: 'Resolved By',
+      description: 'Sys ID of the user. Empty means the connected user.',
       required: false,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'incident',
+      display: 'section',
+      label: 'Incident',
+      icon: 'tag',
+      props: ['incident_sys_id', 'resolution'],
+    },
+    {
+      key: 'closure',
+      display: 'section',
+      label: 'Resolution Details',
+      icon: 'text',
+      props: ['close_code', 'close_notes', 'resolved_by'],
+    },
+  ],
   async run(context) {
     const { incident_sys_id, resolution, close_code, close_notes, resolved_by } =
       context.propsValue;

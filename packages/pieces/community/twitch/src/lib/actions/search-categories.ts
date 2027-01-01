@@ -14,17 +14,18 @@ export const searchCategories = createAction({
       'Search Twitch categories (games) whose name matches a query. Use it to find the category ID that Get Live Streams, Get Clips and Update Channel Info take as game_id. Returns categories[] with id, name and box_art_url, plus count and next_cursor.',
     idempotent: true,
   },
+  propertyGroups: [
+    { key: 'search', display: 'section', label: 'Search', icon: 'filter', props: ['query'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit'] },
+  ],
   props: {
     query: Property.ShortText({
-      displayName: 'Query',
+      displayName: 'Search Term',
+      description: 'The start of the category name, or of any word in it.',
       required: true,
+      placeholder: 'Just Chatting',
     }),
-    limit: Property.Number({
-      displayName: 'Limit',
-      description: 'Maximum number of categories to return (1-1000).',
-      required: false,
-      defaultValue: 20,
-    }),
+    limit: twitchCommon.props.limit({ max: 1000 }),
   },
   outputSchema: {
     fields: [
@@ -45,7 +46,7 @@ export const searchCategories = createAction({
   async run({ auth, propsValue }) {
     const query = propsValue.query.trim();
     if (query.length === 0) {
-      throw new Error('Query must not be empty.');
+      throw new Error('Search Term must not be empty.');
     }
     const limit = twitchCommon.validateLimit(propsValue.limit);
     const { items, nextCursor } = await twitchCommon.paginate<TwitchCategory>({

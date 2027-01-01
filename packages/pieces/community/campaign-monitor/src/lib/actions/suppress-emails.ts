@@ -10,19 +10,29 @@ export const suppressEmailsAction = createAction({
   name: 'suppress_emails',
   classification: 'WRITE',
   displayName: 'Add Emails to Suppression List',
-  description: 'Stops a client from sending to the given email addresses.',
+  description: "Adds email addresses to a client's suppression list.",
   audience: 'both',
   aiMetadata: {
     description:
-      'Adds one or more email addresses to a Campaign Monitor client suppression list, so no campaign from that client is sent to them; their subscriber records stay in place. Reverse with Remove Email from Suppression List. Idempotent: suppressing an address that is already suppressed changes nothing.',
+      'Adds one or more email addresses to a Campaign Monitor client suppression list, so campaigns from that client are not sent to them, except through lists whose unsubscribe setting is OnlyThisList, which ignore the suppression list; their subscriber records stay in place. Reverse with Remove Email from Suppression List. Idempotent: suppressing an address that is already suppressed changes nothing.',
     idempotent: true,
   },
   outputSchema: suppressEmailsOutputSchema,
+  propertyGroups: [
+    {
+      key: 'emails',
+      display: 'section',
+      label: 'Emails to block',
+      icon: 'users',
+      props: ['clientId', 'emails'],
+    },
+  ],
   props: {
     clientId: clientId,
     emails: Property.Array({
       displayName: 'Email Addresses',
-      description: 'Addresses to add to the suppression list.',
+      description:
+        'Blocked on every list, except lists with the unsubscribe setting "Only this list".',
       required: true,
     }),
   },

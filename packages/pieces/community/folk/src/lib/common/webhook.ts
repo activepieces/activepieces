@@ -176,6 +176,6 @@ const CLAIM_SETTLE_MS = 300;
 
 export const folkWebhook = { verifySignature, sign, rememberDelivery, handlers, TOLERANCE_SECONDS, MAX_SEEN_IDS };
 
-type EnableContext = { auth: FolkAuthValue; webhookUrl: string; store: Store; propsValue?: { groupId?: string } };
+type EnableContext = { auth: FolkAuthValue; webhookUrl: string; store: Store; propsValue?: { groupId?: string; eventInfo?: undefined } };
 type DisableContext = { auth: FolkAuthValue; store: Store };
 type RunContext = { store: Store; payload: { body: unknown; headers?: Record<string, unknown>; rawBody?: unknown } };

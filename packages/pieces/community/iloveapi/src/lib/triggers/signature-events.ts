@@ -38,8 +38,7 @@ export const signatureSentTrigger = buildSignatureTrigger({
 export const signatureCompletedTrigger = buildSignatureTrigger({
   name: 'signature_completed',
   displayName: 'Signature Completed',
-  description:
-    'Fires when every signer has finished. Use this to drive contract-completion automations.',
+  description: 'Fires when every signer has finished.',
   aiMetadata: {
     description:
       'Fires when every signer has finished. Use this to drive contract-completion automations. Delivered by an iLoveSign webhook registered manually in the iLoveAPI dashboard; the payload holds the signature request and, for signer events, the signer.',
@@ -81,7 +80,8 @@ export const signatureVoidedTrigger = buildSignatureTrigger({
     description:
       'Fires when the requester cancels an in-progress signature. Delivered by an iLoveSign webhook registered manually in the iLoveAPI dashboard; the payload holds the signature request and, for signer events, the signer.',
   },
-  event: 'signature.voided',
+  event: 'signature.void',
+  otherEvents: ['signature.voided'],
   sampleData: signatureVoidedSample,
 });
 

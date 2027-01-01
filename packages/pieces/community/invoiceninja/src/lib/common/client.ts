@@ -71,21 +71,6 @@ function authHeaders(auth: InvoiceNinjaAuthValue): Record<string, string> {
   };
 }
 
-function isSameOrigin({ url, baseUrl }: { url: string; baseUrl: string }): boolean {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return false;
-  }
-  if (parsed.username || parsed.password) return false;
-  const base = new URL(baseUrl);
-  if (parsed.origin !== base.origin) return false;
-  const basePath = base.pathname.replace(/\/+$/, '');
-  if (basePath === '') return true;
-  return parsed.pathname === basePath || parsed.pathname.startsWith(`${basePath}/`);
-}
-
 function vendorMessage(body: unknown): string {
   if (isRecord(body)) {
     const message = typeof body['message'] === 'string' ? body['message'].trim() : '';
@@ -346,7 +331,6 @@ export const invoiceNinjaClient = {
   apiBaseUrl,
   authHeaders,
   tokenOf,
-  isSameOrigin,
   getRecord,
   listPage,
   bulk,

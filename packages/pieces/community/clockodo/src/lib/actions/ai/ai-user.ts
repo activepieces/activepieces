@@ -39,7 +39,7 @@ export const aiCreateUser = createAction({
   },
   props: {
     name: Property.ShortText({ displayName: 'Name', required: true }),
-    email: Property.ShortText({ displayName: 'E-Mail', required: true }),
+    email: Property.ShortText({ displayName: 'Email', required: true }),
     role: Property.StaticDropdown<string, true>({
       displayName: 'Role',
       description: 'worker or owner (Clockodo\'s API roles; finer rights come from access groups set in Clockodo).',
@@ -52,7 +52,7 @@ export const aiCreateUser = createAction({
     return makeClient(auth.props).createUser(
       clockodoRequests.userCreateBody({
         name: clockodoRequests.requireValue({ value: (propsValue.name ?? '').trim(), field: 'Name' }),
-        email: clockodoRequests.requireValue({ value: (propsValue.email ?? '').trim(), field: 'E-Mail' }),
+        email: clockodoRequests.requireValue({ value: (propsValue.email ?? '').trim(), field: 'Email' }),
         role: clockodoRequests.requireValue({ value: clockodoRequests.parseRole({ value: propsValue.role, required: true }), field: 'Role' }),
         number: clockodoRequests.optionalText(propsValue.number),
         teams_id: clockodoRequests.parseOptionalId({ value: propsValue.team_id, field: 'Team ID' }),
@@ -103,7 +103,7 @@ export const aiUpdateUser = createAction({
   props: {
     user_id: clockodoAiProps.id({ displayName: 'User ID', source: 'Get Users', required: true }),
     name: Property.ShortText({ displayName: 'Name', required: false }),
-    email: Property.ShortText({ displayName: 'E-Mail', required: false }),
+    email: Property.ShortText({ displayName: 'Email', required: false }),
     role: Property.StaticDropdown<string, false>({
       displayName: 'Role',
       description: 'worker or owner (Clockodo\'s API roles; finer rights come from access groups set in Clockodo).',
@@ -144,7 +144,7 @@ export const aiDeleteUser = createAction({
   outputSchema: clockodoOutputSchemas.deleted,
   aiMetadata: {
     description:
-      'Permanently deletes a Clockodo user by numeric user id. The user must be inactive first: call Update User with active "no" (which alone usually suffices to keep history). Not idempotent: a second call fails because the user is gone.',
+      'Permanently deletes a Clockodo user by numeric user id, together with all of their recorded times. The user must be inactive first: call Update User with active "no" (which alone usually suffices to keep history). Not idempotent: a second call fails because the user is gone.',
     idempotent: false,
   },
   props: {

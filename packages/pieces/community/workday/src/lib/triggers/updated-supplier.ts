@@ -3,17 +3,23 @@ import dayjs from 'dayjs';
 import { DedupeStrategy, Polling, pollingHelper } from '@activepieces/pieces-common';
 import {
 	AppConnectionValueForAuthProperty,
+	StaticPropsValue,
 	TriggerStrategy,
 	createTrigger,
 } from '@activepieces/pieces-framework';
 
 import { workdayAuth } from '../auth';
 import { workdayApi } from '../common/api';
+import { workdayProps } from '../common/props';
 import { workdayUtils } from '../common/utils';
+
+const props = {
+	connectionNotice: workdayProps.connectionNotice({ connection: 'oauth' }),
+};
 
 const polling: Polling<
 	AppConnectionValueForAuthProperty<typeof workdayAuth>,
-	Record<string, never>
+	StaticPropsValue<typeof props>
 > = {
 	strategy: DedupeStrategy.TIMEBASED,
 	items: async ({ auth, lastFetchEpochMS }) => {
@@ -46,8 +52,30 @@ export const updatedSupplierTrigger = createTrigger({
 		description:
 			'Fires when an existing supplier record is updated in Workday (polling). Use to react to supplier changes such as contact, banking, or status updates.',
 	},
-	props: {},
-	sampleData: { id: 'sup-001', descriptor: 'Acme Corp', lastUpdated: '2026-04-01T10:00:00Z' },
+	props,
+	sampleData: {
+		id: 'e2b4d6f8a0c143579bdf13579ace2468',
+		descriptor: 'Acme Corp',
+		lastUpdated: '2026-10-01T10:00:00.000Z',
+		businessProcessEvent: {
+			id: '1d3f5b7d9f1a4c6e8a0c2e4a6c8e0a2c',
+			descriptor: 'Supplier Change: Acme Corp',
+		},
+		businessProcessType: {
+			id: '753afb929c24100007bb327a66aa0011',
+			descriptor: 'Supplier Change',
+		},
+		worker: {
+			id: '7c1f5a0e2b914d0f9a3e6b8d4c2f1a90',
+			descriptor: 'Jane Doe',
+		},
+		subject: {
+			id: 'e2b4d6f8a0c143579bdf13579ace2468',
+			descriptor: 'Acme Corp',
+		},
+		dateAndTimeInitiated: '2026-10-01T09:30:00.000Z',
+		dateAndTimeCompleted: '2026-10-01T10:00:00.000Z',
+	},
 	type: TriggerStrategy.POLLING,
 	async test(context) {
 		return await pollingHelper.test(polling, context);

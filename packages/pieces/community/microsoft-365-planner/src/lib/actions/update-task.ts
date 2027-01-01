@@ -1,4 +1,8 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  MarkdownVariant,
+  Property,
+} from '@activepieces/pieces-framework';
 import { microsoft365PlannerAuth } from '../auth';
 import { microsoft365PlannerApi } from '../common/api';
 import { microsoft365PlannerProps } from '../common/props';
@@ -11,8 +15,7 @@ export const updateTaskAction = createAction({
   outputSchema: microsoft365PlannerSuccessOutputSchema,
   classification: 'WRITE',
   displayName: 'Update Task',
-  description:
-    'Modify existing task fields: title, due date, assignments, descriptions.',
+  description: "Change a task's title, assignees, dates or progress.",
   audience: 'human',
   aiMetadata: {
     description: 'Updates fields on an existing Planner task identified by task ID, such as title, assignees, due/start dates, priority, and percent complete. Use to edit a task; only provided fields are changed. Idempotent: applying the same field values repeatedly leaves the task in the same end state.',
@@ -21,36 +24,74 @@ export const updateTaskAction = createAction({
   props: {
     planId: microsoft365PlannerProps.planId({ required: true }),
     id: microsoft365PlannerProps.taskId({ required: true }),
+    info: Property.MarkDown({
+      value: 'Fields left empty keep their current value.',
+      variant: MarkdownVariant.INFO,
+    }),
     title: Property.ShortText({
       displayName: 'Title',
-      description: 'The new title of the task',
+      placeholder: 'Prepare the quarterly report',
       required: false,
     }),
-    assignments: microsoft365PlannerProps.assignments({ required: false }),
-    dueDateTime: Property.DateTime({
-      displayName: 'Due Date',
-      description: 'The due date and time for the task',
+    assignments: microsoft365PlannerProps.assignments({
       required: false,
-    }),
-    percentComplete: Property.Number({
-      displayName: 'Percent Complete',
-      description: 'The completion percentage of the task (0-100)',
-      required: false,
-    }),
-    priority: Property.Number({
-      displayName: 'Priority',
-      description:
-        'The priority of the task between 0 and 10, with the increasing value being lower priority (0 has the highest priority and 10 has the lowest priority).',
-      required: false,
+      description: 'People to add. Current assignees stay assigned.',
     }),
     startDateTime: Property.DateTime({
       displayName: 'Start Date',
-      description: 'The start date and time for the task',
       required: false,
+      width: 'half',
+    }),
+    dueDateTime: Property.DateTime({
+      displayName: 'Due Date',
+      required: false,
+      width: 'half',
+    }),
+    percentComplete: Property.Number({
+      displayName: 'Percent Complete',
+      description: '100 marks the task complete.',
+      required: false,
+      width: 'half',
+    }),
+    priority: Property.Number({
+      displayName: 'Priority',
+      description: 'Urgent 1, Important 3, Medium 5, Low 9.',
+      required: false,
+      width: 'half',
     }),
   },
+  propertyGroups: [
+    {
+      key: 'target',
+      display: 'section',
+      label: 'Task to Update',
+      icon: 'inbox',
+      props: ['planId', 'id'],
+    },
+    {
+      key: 'changes',
+      display: 'section',
+      label: 'Changes',
+      icon: 'text',
+      props: ['info', 'title', 'assignments'],
+    },
+    {
+      key: 'schedule',
+      display: 'section',
+      label: 'Schedule',
+      icon: 'calendar',
+      props: ['startDateTime', 'dueDateTime'],
+    },
+    {
+      key: 'progress',
+      display: 'section',
+      label: 'Progress',
+      icon: 'sliders',
+      props: ['percentComplete', 'priority'],
+    },
+  ],
   async run({ auth, propsValue }) {
-    const { planId: _planId, id, ...updateParams } = propsValue;
+    const { planId: _planId, id, info: _info, ...updateParams } = propsValue;
     if (!id) {
       throw new Error('Task ID is required to update a task.');
     }
@@ -60,6 +101,12 @@ export const updateTaskAction = createAction({
         ? microsoft365PlannerUtils.assignmentsFor({
             userIds: updateParams.assignments,
           })
+        : undefined,
+      dueDateTime: updateParams.dueDateTime
+        ? new Date(updateParams.dueDateTime).toISOString()
+        : undefined,
+      startDateTime: updateParams.startDateTime
+        ? new Date(updateParams.startDateTime).toISOString()
         : undefined,
     };
     return await microsoft365PlannerApi.updateTask({

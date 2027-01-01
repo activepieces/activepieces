@@ -8,7 +8,7 @@ export const addAnnotationAction = createAction({
   classification: 'WRITE',
   auth: matomoAuth,
   displayName: 'Add Annotation',
-  description: 'Add an annotation to a Matomo site',
+  description: "Adds a dated note to your Matomo site's graphs.",
   audience: 'both',
   aiMetadata: {
     description:
@@ -18,24 +18,28 @@ export const addAnnotationAction = createAction({
   props: {
     note: Property.ShortText({
       displayName: 'Note',
-      description: 'Text shown on the Matomo evolution graph.',
-      placeholder: 'Launched new pricing page',
-      required: true,
-    }),
-    date: Property.ShortText({
-      displayName: 'Date',
-      description: 'The day to add the note to, as YYYY-MM-DD in the site time zone.',
-      placeholder: '2026-01-31',
+      description: "Shown on Matomo's graphs on the date below.",
+      placeholder: 'Launched the spring campaign',
       required: true,
     }),
     starred: Property.Checkbox({
       displayName: 'Starred',
-      description: 'Pin the note as important.',
+      description: 'Star the note to highlight it in Matomo.',
       required: false,
       defaultValue: false,
     }),
     siteId: matomoProps.siteIdDropdown(),
+    date: Property.ShortText({
+      displayName: 'Date',
+      description: 'The day the note marks, as YYYY-MM-DD in the site time zone.',
+      placeholder: '2026-05-01',
+      required: true,
+    }),
   },
+  propertyGroups: [
+    { key: 'annotation', display: 'section', label: 'Annotation', icon: 'text', props: ['note', 'starred', 'siteId'] },
+    { key: 'when', display: 'section', label: 'When', icon: 'calendar', props: ['date'] },
+  ],
   outputSchema: {
     fields: [
       ...(matomoUtils.annotationOutputSchema.fields ?? []),

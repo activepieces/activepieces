@@ -13,13 +13,13 @@ export const ninjapipeAuth = PieceAuth.CustomAuth({
   props: {
     base_url: Property.ShortText({
       displayName: 'API Base URL',
-      description: 'Your workspace API base URL (e.g. https://www.ninjapipe.app/api).',
+      description: 'Keep the default unless NinjaPipe gave you a different address.',
       required: true,
       defaultValue: 'https://www.ninjapipe.app/api',
     }),
     api_key: PieceAuth.SecretText({
       displayName: 'API Key',
-      description: 'Your workspace API key from NinjaPipe Settings > API.',
+      description: 'Copy it from Workspace Settings > NinjaPipe API.',
       required: true,
     }),
   },

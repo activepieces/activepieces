@@ -1,4 +1,4 @@
-import { TriggerStrategy, createTrigger } from '@activepieces/pieces-framework';
+import { MarkdownVariant, Property, TriggerStrategy, createTrigger } from '@activepieces/pieces-framework';
 import { tarventAuth } from '../auth';
 import { tarventCommon } from '../common';
 import { tarventWebhook } from '../common/webhook';
@@ -9,17 +9,22 @@ export const campaignSendFinishedTrigger = createTrigger({
   name: 'tarvent_campaign_send_finished',
   classification: 'READ',
   displayName: 'Campaign Sent',
-  description: 'Triggers when a campaign has been sent to a contact. WARNING: This will fire for every contact the campaign is sent to, please be careful using this trigger.',
+  description: 'Triggers each time a campaign is delivered to a contact.',
   aiMetadata: {
     description: 'Fires once per contact each time a campaign is delivered to them, optionally scoped to a specific audience, group, or tag. High volume: it fires for every recipient of the campaign.',
   },
   type: TriggerStrategy.WEBHOOK,
   outputSchema: tarventOutputSchemas.contactEvent,
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Only Fire When', icon: 'filter', props: ['fires_note', 'audienceId', 'groupId', 'tagId'] },
+    { key: 'output', display: 'section', label: 'Output', icon: 'sliders', props: ['include'] },
+  ],
   props: {
+    fires_note: Property.MarkDown({ value: 'Fires once for every contact the campaign is sent to.', variant: MarkdownVariant.WARNING }),
+    audienceId: tarventCommon.audienceId(false, 'Only fire for contacts in this audience.'),
+    groupId: tarventCommon.audienceGroupId(false, 'Only fire for contacts in this group.'),
+    tagId: tarventCommon.tagId(false, 'Only fire for contacts with this tag.'),
     include: tarventCommon.include,
-    audienceId: tarventCommon.audienceId(false, 'If specified, the trigger will only fire if contact is in the selected audience.'),
-    groupId: tarventCommon.audienceGroupId(false, 'If specified, the trigger will only fire if contact is in the selected group.'),
-    tagId: tarventCommon.tagId(false, 'If specified, the trigger will only fire if contact has the selected tag.')
   },
   ...tarventWebhook.handlers({ type: 'campaignSendFinished', storeKey: 'tarvent_campaign_send_finished' }),
   sampleData: {

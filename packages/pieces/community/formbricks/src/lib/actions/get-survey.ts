@@ -17,9 +17,12 @@ export const getSurveyAction = createAction({
     idempotent: true,
   },
   props: {
-    workspaceId: formbricksProps.workspace({ required: false, description: 'Narrows the survey list. Optional.' }),
+    workspaceId: formbricksProps.workspace({ required: false, description: 'Narrows the Survey list to one workspace.' }),
     surveyId: formbricksProps.survey({ required: true }),
   },
+  propertyGroups: [
+    { key: 'survey', display: 'section', label: 'Pick a survey', icon: 'inbox', props: ['workspaceId', 'surveyId'] },
+  ],
   outputSchema: formbricksSchemas.surveyDetail,
   async run({ auth, propsValue }) {
     return formbricksApi.getSurvey({ auth, surveyId: formbricksInputs.requiredString({ value: propsValue.surveyId, label: 'Survey' }) });

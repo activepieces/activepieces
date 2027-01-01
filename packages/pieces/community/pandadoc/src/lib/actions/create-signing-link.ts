@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { pandadocAuth } from '../common/auth';
 import { pandadocApi } from '../common/api';
-import { pandadocAiProps } from '../common/ai-props';
+import { pandadocProps } from '../common/props';
 import { pandadocInputs } from '../common/inputs';
 import { pandadocSchemas } from '../common/schemas';
 
@@ -18,15 +18,19 @@ export const createSigningLink = createAction({
     idempotent: false,
   },
   props: {
-    document_id: pandadocAiProps.documentId(),
-    recipient_email: Property.ShortText({ displayName: 'Recipient Email', description: 'Must be a recipient of the document.', required: true }),
-    lifetime: Property.Number({ displayName: 'Lifetime (Seconds)', description: 'How long the link stays valid. Default 3600 (1 hour).', required: false }),
+    document_id: pandadocProps.documentId(),
+    recipient_email: Property.ShortText({ displayName: 'Recipient Email', description: 'Must already be a recipient of the document.', placeholder: 'jane@example.com', required: true }),
+    lifetime: Property.Number({ displayName: 'Link Lifetime', description: 'Seconds the link stays valid. Empty: 3600 (1 hour).', required: false }),
   },
+  propertyGroups: [
+    { key: 'document', display: 'section', label: 'Document', icon: 'file', props: ['document_id', 'recipient_email'] },
+    { key: 'link', display: 'section', label: 'Link', icon: 'send', props: ['lifetime'] },
+  ],
   outputSchema: pandadocSchemas['signingLink'],
   async run({ auth, propsValue }) {
     const lifetime = pandadocInputs.optionalNumber(propsValue.lifetime);
     if (lifetime !== undefined && (!Number.isInteger(lifetime) || lifetime < 1)) {
-      throw new Error('Lifetime must be a whole number of seconds greater than 0.');
+      throw new Error('Link Lifetime must be a whole number of seconds greater than 0.');
     }
     return pandadocApi.createSigningLink({
       apiKey: auth.secret_text,

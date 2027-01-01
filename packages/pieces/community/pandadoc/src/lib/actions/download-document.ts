@@ -19,22 +19,21 @@ export const downloadDocument = createAction({
   props: {
     document_id: documentDropdown,
     protected_copy: Property.Checkbox({
-      displayName: 'Download Protected (Completed) Copy',
-      description: 'Download the certified, tamper-protected PDF of a completed document. Only works for completed documents; watermark options are ignored.',
+      displayName: 'Protected Copy',
+      description: 'Certified PDF of a completed document. Needs a production API key.',
       required: false,
       defaultValue: false,
     }),
     separate_files: Property.Checkbox({
-      displayName: 'Download as Separate Files',
-      description: 'Download document bundle as a zip archive of separate PDFs (1 file per section)',
+      displayName: 'Separate Files',
+      description: 'A zip with one PDF per section.',
       required: false,
       defaultValue: false,
     }),
-    watermark_text: watermarkTextDropdown,
+    watermark_text: { ...watermarkTextDropdown, description: 'Not applied to a Protected Copy.' },
     custom_watermark_text: customWatermarkTextInput,
     watermark_color: Property.StaticDropdown({
       displayName: 'Watermark Color',
-      description: 'Select a watermark color or use custom HEX code',
       required: false,
       options: {
         options: [
@@ -51,19 +50,24 @@ export const downloadDocument = createAction({
     }),
     custom_watermark_color: Property.ShortText({
       displayName: 'Custom Watermark Color',
-      description: 'Enter a custom HEX color code (e.g., #FF5733). Only used if "Custom HEX Code" is selected above.',
+      description: 'Used when Watermark Color is Custom HEX Code.',
       required: false,
+      placeholder: '#FF5733',
     }),
-    watermark_font_size: Property.Number({ displayName: 'Watermark Font Size', description: 'Font size of the watermark text', required: false }),
-    watermark_opacity: Property.Number({ displayName: 'Watermark Opacity', description: 'Opacity of the watermark (0.0 to 1.0)', required: false }),
+    watermark_font_size: Property.Number({ displayName: 'Font Size', required: false, width: 'half' }),
+    watermark_opacity: Property.Number({ displayName: 'Opacity', description: 'From 0 to 1.', required: false, width: 'half' }),
   },
+  propertyGroups: [
+    { key: 'document', display: 'section', label: 'Document', icon: 'file', props: ['document_id', 'protected_copy', 'separate_files'] },
+    { key: 'watermark', display: 'section', label: 'Watermark', icon: 'text', props: ['watermark_text', 'custom_watermark_text', 'watermark_color', 'custom_watermark_color', 'watermark_font_size', 'watermark_opacity'] },
+  ],
   outputSchema: pandadocSchemas['downloadedFile'],
   async run({ auth, propsValue, files }) {
     const protectedCopy = propsValue.protected_copy === true;
     const separateFiles = propsValue.separate_files === true;
     const opacity = pandadocInputs.optionalNumber(propsValue.watermark_opacity);
     if (opacity !== undefined && (opacity < 0 || opacity > 1)) {
-      throw new Error('Watermark Opacity must be between 0.0 and 1.0.');
+      throw new Error('Opacity must be between 0 and 1.');
     }
     const query = protectedCopy
       ? { separate_files: separateFiles ? true : undefined }

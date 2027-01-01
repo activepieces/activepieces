@@ -1,5 +1,4 @@
 import { createPiece, PieceCategory } from '@activepieces/pieces-framework';
-import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { pandadocAuth } from './lib/common/auth';
 import { createDocumentFromTemplate } from './lib/actions/create-document-from-template';
 import { createAttachment } from './lib/actions/create-attachment';
@@ -37,6 +36,7 @@ import { documentUpdated } from './lib/triggers/document-updated';
 import { recipientCompleted } from './lib/triggers/recipient-completed';
 import { documentDeleted } from './lib/triggers/document-deleted';
 import { documentCreationFailed } from './lib/triggers/document-creation-failed';
+import { pandadocCustomApiCall } from './lib/actions/custom-api-call';
 
 export const pandadoc = createPiece({
   displayName: 'PandaDoc',
@@ -77,13 +77,7 @@ export const pandadoc = createPiece({
     searchDocumentsAi,
     listDocumentAttachmentsAi,
     getDocumentAi,
-    createCustomApiCallAction({
-      baseUrl: () => 'https://api.pandadoc.com/public/v1',
-      auth: pandadocAuth,
-      authMapping: async (auth) => ({
-        Authorization: `API-Key ${auth.secret_text}`,
-      }),
-    }),
+    pandadocCustomApiCall,
   ],
   triggers: [documentCompleted, documentStateChanged, documentUpdated, recipientCompleted, documentDeleted, documentCreationFailed],
 });

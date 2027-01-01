@@ -1,4 +1,4 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property } from '@activepieces/pieces-framework';
 import { HttpMethod } from '@activepieces/pieces-common';
 import { villageAuth } from '../../common/auth';
 import { villageApi } from '../../common/client';
@@ -10,7 +10,7 @@ export const checkCompanyPaths = createAction({
   classification: 'READ',
   displayName: 'Check Company Paths',
   description:
-    'Quickly check if you have connections to a company without fetching full details. Returns whether paths exist, an overall score, count of reachable people, and avatar thumbnails.',
+    'Check whether you have a connection to a company, with a score and reachable people count.',
   audience: 'both',
   aiMetadata: {
     description:
@@ -18,22 +18,36 @@ export const checkCompanyPaths = createAction({
     idempotent: true,
   },
   outputSchema: villageSchemas.checkCompanyPaths,
+  propertyGroups: [
+    {
+      key: 'company',
+      display: 'section',
+      label: 'Company',
+      icon: 'tag',
+      props: ['info', 'domain', 'linkedin_url', 'url'],
+    },
+  ],
   props: {
+    info: Property.MarkDown({
+      value: 'Fill in exactly one of Domain, LinkedIn URL or URL.',
+      variant: MarkdownVariant.INFO,
+    }),
     domain: Property.ShortText({
       displayName: 'Domain',
-      description: 'Company domain, e.g. "acme.com" (provide one of: domain, linkedin_url, url)',
+      description: "The company's website domain.",
+      placeholder: 'acme.com',
       required: false,
     }),
     linkedin_url: Property.ShortText({
       displayName: 'LinkedIn URL',
-      description:
-        'LinkedIn company page URL, e.g. "https://linkedin.com/company/acme-corp" (provide one of: domain, linkedin_url, url)',
+      description: "The company's LinkedIn page.",
+      placeholder: 'https://www.linkedin.com/company/acme',
       required: false,
     }),
     url: Property.ShortText({
       displayName: 'URL',
-      description:
-        'Generic company URL (auto-detected) (provide one of: domain, linkedin_url, url)',
+      description: 'Any link to the company; Village works out the type.',
+      placeholder: 'https://acme.com/about',
       required: false,
     }),
   },
@@ -42,10 +56,10 @@ export const checkCompanyPaths = createAction({
 
     const provided = [domain, linkedin_url, url].filter((value) => value !== undefined && value !== '');
     if (provided.length === 0) {
-      throw new Error('Provide one of: domain, linkedin_url, url');
+      throw new Error('Fill in exactly one of Domain, LinkedIn URL or URL.');
     }
     if (provided.length > 1) {
-      throw new Error('Provide only one of: domain, linkedin_url, url');
+      throw new Error('Fill in only one of Domain, LinkedIn URL or URL.');
     }
 
     const identifier: Record<string, string> = domain

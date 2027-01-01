@@ -8,10 +8,10 @@ import {
   createTrigger,
   TriggerStrategy,
 } from '@activepieces/pieces-framework';
-import dayjs from 'dayjs';
 import { zohoCampaignsAuth } from '../auth';
 import { zohoCampaignsApi } from '../common/api';
 import { zohoCampaignsProps } from '../common/props';
+import { zohoCampaignsUtils } from '../common/utils';
 import { zohoCampaignsContactOutputSchema } from '../output-schemas';
 
 const polling: Polling<
@@ -33,7 +33,7 @@ const polling: Polling<
     });
 
     return items.map((item) => ({
-      epochMilliSeconds: dayjs(item.added_time).valueOf(),
+      epochMilliSeconds: zohoCampaignsUtils.epochMs(item.added_time),
       data: item,
     }));
   },
@@ -45,7 +45,7 @@ export const newContactTrigger = createTrigger({
   outputSchema: zohoCampaignsContactOutputSchema,
   classification: 'READ',
   displayName: 'New Contact',
-  description: 'Fires when a new contact is added to a selected mailing list.',
+  description: 'Fires when a contact is added to a mailing list.',
   aiMetadata: {
     description:
       'Fires when a new contact appears in the selected Zoho Campaigns mailing list, representing a newly added subscriber. Polls the list and emits each new contact record.',

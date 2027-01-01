@@ -3,6 +3,7 @@ import { microsoft365PlannerClient } from './client';
 import type {
   Group,
   Microsoft365PlannerAuthValue,
+  Microsoft365PlannerCappedList,
   Microsoft365PlannerCreateBucketParams,
   Microsoft365PlannerCreateTaskParams,
   Microsoft365PlannerEtagged,
@@ -228,6 +229,28 @@ async function listAllTasks({
   return await listAllPages<PlannerTask>({
     auth,
     path: `/planner/plans/${planId}/tasks`,
+  });
+}
+
+async function listGroupOptions({
+  auth,
+}: {
+  auth: Microsoft365PlannerAuthValue;
+}): Promise<Microsoft365PlannerCappedList<Group>> {
+  return await listCappedPages<Group>({
+    auth,
+    path: "/groups?$filter=groupTypes/any(c:c eq 'Unified')&$select=id,displayName&$top=999",
+  });
+}
+
+async function listUserOptions({
+  auth,
+}: {
+  auth: Microsoft365PlannerAuthValue;
+}): Promise<Microsoft365PlannerCappedList<User>> {
+  return await listCappedPages<User>({
+    auth,
+    path: '/users?$select=id,displayName,mail,userPrincipalName&$top=999',
   });
 }
 
@@ -500,11 +523,21 @@ async function patchTask({
   taskId: string;
   fields: Record<string, unknown>;
 }): Promise<PlannerTask> {
-  return await updateWithEtag<PlannerTask>({
-    auth,
-    path: `/planner/tasks/${taskId}`,
-    body: fields,
-  });
+  const client = microsoft365PlannerClient.create({ auth });
+  const path = `/planner/tasks/${taskId}`;
+  const task: PlannerTask & Microsoft365PlannerEtagged = await client
+    .api(path)
+    .get();
+  const changes = withoutCurrentAssignees({ task, fields });
+  if (!changes) {
+    return task;
+  }
+  const response: PlannerTask = await client
+    .api(path)
+    .header('If-Match', task['@odata.etag'])
+    .header('Prefer', 'return=representation')
+    .update(changes);
+  return response;
 }
 
 async function getTaskDetails({
@@ -559,11 +592,17 @@ async function updateTask({
   id: string;
 }): Promise<{ success: boolean }> {
   const client = microsoft365PlannerClient.create({ auth });
-  const etag = await getEtag({ auth, path: `/planner/tasks/${id}` });
-  await client
-    .api(`/planner/tasks/${id}`)
-    .header('If-Match', etag)
-    .update(taskParams);
+  const path = `/planner/tasks/${id}`;
+  const task: PlannerTask & Microsoft365PlannerEtagged = await client
+    .api(path)
+    .get();
+  const changes = withoutCurrentAssignees({ task, fields: { ...taskParams } });
+  if (changes) {
+    await client
+      .api(path)
+      .header('If-Match', task['@odata.etag'])
+      .update(changes);
+  }
   return { success: true };
 }
 
@@ -589,6 +628,8 @@ export const microsoft365PlannerApi = {
   listGroupMembers,
   listPlans,
   listAllPlans,
+  listGroupOptions,
+  listUserOptions,
   listGroupPlans,
   getPlan,
   createPlan,
@@ -641,3 +682,75 @@ async function collectPages<T>({
     ? [...response.value, ...(await collectPages<T>({ client, url: nextLink }))]
     : response.value;
 }
+
+async function listCappedPages<T>({
+  auth,
+  path,
+}: {
+  auth: Microsoft365PlannerAuthValue;
+  path: string;
+}): Promise<Microsoft365PlannerCappedList<T>> {
+  const client = microsoft365PlannerClient.create({ auth });
+  return await collectCappedPages<T>({
+    client,
+    url: path,
+    pagesLeft: MAX_OPTION_PAGES,
+  });
+}
+
+async function collectCappedPages<T>({
+  client,
+  url,
+  pagesLeft,
+}: {
+  client: Client;
+  url: string;
+  pagesLeft: number;
+}): Promise<Microsoft365PlannerCappedList<T>> {
+  const response: Microsoft365PlannerList<T> = await client.api(url).get();
+  const nextLink = response['@odata.nextLink'];
+  if (!nextLink || pagesLeft <= 1) {
+    return { items: response.value, truncated: Boolean(nextLink) };
+  }
+  const rest = await collectCappedPages<T>({
+    client,
+    url: nextLink,
+    pagesLeft: pagesLeft - 1,
+  });
+  return {
+    items: [...response.value, ...rest.items],
+    truncated: rest.truncated,
+  };
+}
+
+function withoutCurrentAssignees({
+  task,
+  fields,
+}: {
+  task: PlannerTask;
+  fields: Record<string, unknown>;
+}): Record<string, unknown> | null {
+  const { assignments, ...otherFields } = fields;
+  if (typeof assignments !== 'object' || assignments === null) {
+    return fields;
+  }
+  const currentUserIds = Object.keys(task.assignments ?? {}).map((userId) =>
+    userId.toLowerCase()
+  );
+  const requested = Object.entries(assignments);
+  const changed = requested.filter(
+    ([userId, assignment]) =>
+      assignment === null || !currentUserIds.includes(userId.toLowerCase())
+  );
+  if (changed.length === requested.length) {
+    return fields;
+  }
+  if (changed.length > 0) {
+    return { ...otherFields, assignments: Object.fromEntries(changed) };
+  }
+  return Object.values(otherFields).some((value) => value !== undefined)
+    ? otherFields
+    : null;
+}
+
+const MAX_OPTION_PAGES = 5;

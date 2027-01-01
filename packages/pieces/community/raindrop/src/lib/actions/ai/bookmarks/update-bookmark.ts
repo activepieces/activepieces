@@ -17,7 +17,7 @@ export const raindropUpdateBookmarkAction = createAction({
   classification: 'WRITE',
   aiMetadata: {
     description:
-      'Changes only the fields you set on one bookmark (ID from List Bookmarks): URL, title, excerpt, note, cover, collection, tags or favourite flag. Tags replace the existing list; set Clear Tags to remove them all. Use Update Bookmarks to change many bookmarks at once.',
+      'Changes only the fields you set on one bookmark (ID from List Bookmarks): URL, title, excerpt, note, cover, collection, tags or favorite flag. Tags replace the existing list; set Clear Tags to remove them all. Use Update Bookmarks to change many bookmarks at once.',
     idempotent: true,
   },
   props: {
@@ -64,8 +64,8 @@ export const raindropUpdateBookmarkAction = createAction({
     }),
     important: raindropAiProps.booleanChoice({
       required: false,
-      displayName: 'Favourite',
-      description: 'Mark or unmark the bookmark as a favourite.',
+      displayName: 'Favorite',
+      description: 'Mark or unmark the bookmark as a favorite.',
     }),
     order: Property.Number({
       displayName: 'Order',

@@ -22,7 +22,7 @@ export const taskCompletedSample = {
 };
 
 export const taskFailedSample = {
-  event: 'task.failed',
+  event: 'task.fail',
   data: {
     task: {
       task: 'a1b2c3d4e5f60718293a4b5c6d7e8f90',
@@ -89,8 +89,8 @@ export const signatureExpiredSample = {
 };
 
 export const signatureVoidedSample = {
-  event: 'signature.voided',
-  data: { signature: { ...baseSignature, status: 'voided' } },
+  event: 'signature.void',
+  data: { signature: { ...baseSignature, status: 'void' } },
 };
 
 const baseSigner = {

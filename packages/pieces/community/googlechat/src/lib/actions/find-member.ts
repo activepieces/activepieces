@@ -19,10 +19,20 @@ export const findMember = createAction({
     spaceId: spacesDropdown({ refreshers: ['auth'], required: true }),
     email: Property.ShortText({
       displayName: 'Member Email',
-      description: 'The email address of the member to find',
+      description: 'Must be in your Google Workspace directory.',
+      placeholder: 'jane@example.com',
       required: true,
     }),
   },
+  propertyGroups: [
+    {
+      key: 'member',
+      display: 'section',
+      label: 'Member to find',
+      icon: 'user',
+      props: ['spaceId', 'email'],
+    },
+  ],
   async run({ auth, propsValue }) {
     await propsValidation.validateZod(propsValue, googleChatCommon.findMemberSchema);
 
@@ -30,28 +40,20 @@ export const findMember = createAction({
     const accessToken = auth.access_token;
 
     try {
-      const people = await googleChatAPIService.fetchPeople(
-        accessToken
-      );
-
-      const person = people.find((p: any) =>
-        p?.emailAddresses?.some(
-          (e: any) => e.value.toLowerCase() === email.toLowerCase()
-        )
-      );
-
-      if (!person) return { error: `No user found with email ${email}` };
-
-      const spaceMemberId = (person.resourceName as string).replace('people', 'users');
-
-      const spaceMembers = await googleChatAPIService.fetchSpaceMembers(
+      const person = await googleChatAPIService.findPersonByEmail({
         accessToken,
-        spaceId as string
-      );
+        email,
+      });
 
-      const matchingMember = spaceMembers.find(
-        (m: any) => m.member?.name === spaceMemberId
-      );
+      if (!person?.resourceName) return { error: `No user found with email ${email}` };
+
+      const spaceMemberId = person.resourceName.replace('people', 'users');
+
+      const matchingMember = await googleChatAPIService.findSpaceMember({
+        accessToken,
+        spaceId: spaceId as string,
+        userName: spaceMemberId,
+      });
 
       if (!matchingMember) return {
         error: `${email} is not a member of space ${spaceId}`,

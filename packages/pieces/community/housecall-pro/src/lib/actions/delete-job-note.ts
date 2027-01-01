@@ -6,19 +6,18 @@ export const deleteJobNote = createAction({
   auth: housecallProAuth,
   name: "delete_job_note",
   classification: 'DESTRUCTIVE',
-  displayName: "Delete job note",
-  description: "Delete a specific job note",
+  displayName: "Delete Job Note",
+  description: "Deletes a note from a job.",
   audience: 'both',
   aiMetadata: { description: "Delete a single note from a Housecall Pro job, identified by job ID and note ID. Idempotent: deleting an already-removed note has no further effect.", idempotent: true },
   props: {
     job_id: Property.ShortText({
       displayName: "Job ID",
-      description: "The ID of the job",
+      description: "ID of the job, e.g. from a Get Jobs step.",
       required: true,
     }),
     note_id: Property.ShortText({
       displayName: "Note ID",
-      description: "The ID of the note to delete",
       required: true,
     }),
   },

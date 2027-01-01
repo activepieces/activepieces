@@ -9,6 +9,7 @@ export const smartsuiteCommon = {
 	solutionId: Property.Dropdown({
 		auth: smartsuiteAuth,
 		displayName: 'Solution',
+		description: 'The workspace that holds your tables.',
 		required: true,
 		refreshers: [],
 		options: async ({ auth }) => {
@@ -255,6 +256,8 @@ export const smartsuiteCommon = {
 
 	recordId: Property.ShortText({
 		displayName: 'Record ID',
+		description: "The record's ID, from a trigger or an earlier step.",
+		placeholder: '64f1c2a3b4d5e6f7a8b9c0d1',
 		required: true,
 	}),
 

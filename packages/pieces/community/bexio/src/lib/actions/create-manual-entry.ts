@@ -1,7 +1,8 @@
-import { createAction, Property, DynamicPropsValue } from '@activepieces/pieces-framework';
+import { createAction, MarkdownVariant, Property, DynamicPropsValue, InputPropertyMap } from '@activepieces/pieces-framework';
 import { bexioAuth } from '../auth';
 import { BexioClient } from '../common/client';
-import { BexioManualEntry, BexioManualEntryResponse } from '../common/types';
+import { bexioCommon } from '../common';
+import { BexioManualEntry, BexioManualEntryResponse, BexioTax } from '../common/types';
 import { bexioAi } from '../common/ai-helpers';
 import { bexioOutputSchemas } from '../common/output-schemas';
 
@@ -17,48 +18,54 @@ export const createManualEntryAction = createAction({
   props: {
     type: Property.StaticDropdown({
       displayName: 'Entry Type',
-      description: 'Choose the type of manual entry',
       required: true,
       defaultValue: 'manual_single_entry',
+      display: 'cards',
       options: {
         disabled: false,
         options: [
           {
-            label: 'Single Entry - Simple one-line booking',
+            label: 'Single',
             value: 'manual_single_entry',
+            description: 'Debit + credit',
+            icon: 'text',
           },
           {
-            label: 'Compound Entry - Total distributed across multiple accounts',
+            label: 'Compound',
             value: 'manual_compound_entry',
+            description: 'Split a total',
+            icon: 'sliders',
           },
           {
-            label: 'Group Entry - Multiple separate bookings with same reference',
+            label: 'Group',
             value: 'manual_group_entry',
+            description: 'Many bookings',
+            icon: 'file',
           },
         ],
       },
     }),
     date: Property.ShortText({
       displayName: 'Booking Date',
-      description: 'Date of the booking (YYYY-MM-DD)',
+      placeholder: 'YYYY-MM-DD',
       required: true,
+      width: 'half',
     }),
     reference_nr: Property.ShortText({
       displayName: 'Reference Number',
-      description: 'Reference number for the booking',
       required: false,
+      width: 'half',
     }),
     entryFields: Property.DynamicProperties({
       auth: bexioAuth,
       displayName: 'Entry Details',
-      description: 'Configure the entry details based on selected type',
       required: true,
       refreshers: ['type', 'auth'],
-      props: async ({ type, auth }, ctx) => {
+      props: async ({ type, auth }): Promise<InputPropertyMap> => {
         const entryType = (type as unknown as string) || 'manual_single_entry';
         
         let accounts: Array<{ id: number; account_no: string; name: string }> = [];
-        let taxes: Array<{ id: number; name: string; percentage: string }> = [];
+        let taxes: BexioTax[] = [];
         let currencies: Array<{ id: number; name: string }> = [];
 
         if (auth) {
@@ -66,7 +73,7 @@ export const createManualEntryAction = createAction({
             const client = new BexioClient(auth);
             const accountPage = await bexioAi.listAll<{ id: number; account_no: string; name: string }>({ auth, path: '/2.0/accounts' });
             accounts = accountPage.truncated ? [] : accountPage.items;
-            taxes = await client.get<Array<{ id: number; name: string; percentage: string }>>('/taxes');
+            taxes = await client.get<BexioTax[]>('/taxes');
             currencies = await client.get<Array<{ id: number; name: string }>>('/3.0/currencies');
           } catch (error) {
             console.warn('Failed to fetch accounts/taxes/currencies:', error);
@@ -79,7 +86,7 @@ export const createManualEntryAction = createAction({
         }));
 
         const taxOptions = taxes.map((tax) => ({
-          label: `${tax.name} (${tax.percentage}%)`,
+          label: bexioCommon.taxLabel(tax),
           value: tax.id,
         }));
 
@@ -93,7 +100,7 @@ export const createManualEntryAction = createAction({
             debit_account: accountOptions.length > 0
               ? Property.StaticDropdown({
                   displayName: 'Debit Account',
-                  description: 'The account to debit',
+                  description: 'Account to debit.',
                   required: true,
                   options: {
                     disabled: false,
@@ -102,13 +109,13 @@ export const createManualEntryAction = createAction({
                 })
               : Property.Number({
                   displayName: 'Debit Account ID',
-                  description: 'The account ID to debit',
+                  description: 'Account ID to debit.',
                   required: true,
                 }),
             credit_account: accountOptions.length > 0
               ? Property.StaticDropdown({
                   displayName: 'Credit Account',
-                  description: 'The account to credit',
+                  description: 'Account to credit.',
                   required: true,
                   options: {
                     disabled: false,
@@ -117,23 +124,20 @@ export const createManualEntryAction = createAction({
                 })
               : Property.Number({
                   displayName: 'Credit Account ID',
-                  description: 'The account ID to credit',
+                  description: 'Account ID to credit.',
                   required: true,
                 }),
             amount: Property.Number({
               displayName: 'Amount',
-              description: 'The transaction amount',
               required: true,
             }),
             description: Property.ShortText({
               displayName: 'Description',
-              description: 'Description of the transaction',
               required: false,
             }),
             tax_id: taxOptions.length > 0
               ? Property.StaticDropdown({
                   displayName: 'Tax',
-                  description: 'Tax rate (optional)',
                   required: false,
                   options: {
                     disabled: false,
@@ -142,13 +146,12 @@ export const createManualEntryAction = createAction({
                 })
               : Property.Number({
                   displayName: 'Tax ID',
-                  description: 'Tax ID (optional)',
                   required: false,
                 }),
             tax_account: accountOptions.length > 0
               ? Property.StaticDropdown({
                   displayName: 'Tax Account',
-                  description: 'Account for tax calculation',
+                  description: 'Account for tax calculation.',
                   required: false,
                   options: {
                     disabled: false,
@@ -157,13 +160,12 @@ export const createManualEntryAction = createAction({
                 })
               : Property.Number({
                   displayName: 'Tax Account ID',
-                  description: 'Account ID for tax calculation',
+                  description: 'Account ID for tax calculation.',
                   required: false,
                 }),
             currency_id: currencyOptions.length > 0
               ? Property.StaticDropdown({
                   displayName: 'Currency',
-                  description: 'Currency (optional)',
                   required: false,
                   options: {
                     disabled: false,
@@ -172,86 +174,37 @@ export const createManualEntryAction = createAction({
                 })
               : Property.Number({
                   displayName: 'Currency ID',
-                  description: 'Currency ID (optional)',
                   required: false,
                 }),
             currency_factor: Property.Number({
               displayName: 'Currency Factor',
-              description: 'Exchange rate factor (defaults to 1)',
+              description: 'Exchange rate factor. Empty: 1.',
               required: false,
-            }),
-            helper_info: Property.MarkDown({
-              value: '',
-            }),
-            entries: Property.Array({
-              displayName: 'Entries',
-              description: 'Not used for single entries',
-              required: false,
-              properties: {},
             }),
           };
         } else {
           const isCompound = entryType === 'manual_compound_entry';
           
           return {
-            debit_account: Property.Number({
-              displayName: 'Debit Account',
-              description: 'Not used for compound/group entries',
-              required: false,
-            }),
-            credit_account: Property.Number({
-              displayName: 'Credit Account',
-              description: 'Not used for compound/group entries',
-              required: false,
-            }),
-            amount: Property.Number({
-              displayName: 'Amount',
-              description: 'Not used for compound/group entries',
-              required: false,
-            }),
-            description: Property.ShortText({
-              displayName: 'Description',
-              description: 'Not used for compound/group entries',
-              required: false,
-            }),
-            tax_id: Property.Number({
-              displayName: 'Tax ID',
-              description: 'Not used for compound/group entries',
-              required: false,
-            }),
-            tax_account: Property.Number({
-              displayName: 'Tax Account',
-              description: 'Not used for compound/group entries',
-              required: false,
-            }),
-            currency_id: Property.Number({
-              displayName: 'Currency ID',
-              description: 'Not used for compound/group entries',
-              required: false,
-            }),
-            currency_factor: Property.Number({
-              displayName: 'Currency Factor',
-              description: 'Not used for compound/group entries',
-              required: false,
-            }),
             helper_info: Property.MarkDown({
               value: isCompound
-                ? 'For compound entries, each entry should have EITHER debit_account_id OR credit_account_id (not both).'
-                : 'For group entries, each entry must have BOTH debit_account_id and credit_account_id.',
+                ? 'Each line books to one account: set either a debit or a credit account.'
+                : 'Each line is a full booking with a debit and a credit account.',
+              variant: MarkdownVariant.TIP,
             }),
             entries: Property.Array({
               displayName: 'Entries',
               description: isCompound
-                ? 'Multiple entries to distribute the total. Each entry should have either debit_account_id OR credit_account_id (not both).'
-                : 'Multiple complete bookings. Each entry must have both debit_account_id and credit_account_id.',
+                ? 'Lines that together distribute the total.'
+                : 'Complete bookings sharing one reference.',
               required: true,
               properties: {
                 debit_account_id: accountOptions.length > 0
                   ? Property.StaticDropdown({
                       displayName: 'Debit Account',
                       description: isCompound
-                        ? 'Account to debit (leave empty if this is a credit entry)'
-                        : 'Account to debit',
+                        ? 'Leave empty if this line is a credit.'
+                        : 'Account to debit.',
                       required: !isCompound,
                       options: {
                         disabled: false,
@@ -261,16 +214,16 @@ export const createManualEntryAction = createAction({
                   : Property.Number({
                       displayName: 'Debit Account ID',
                       description: isCompound
-                        ? 'Account ID to debit (leave 0 if this is a credit entry)'
-                        : 'Account ID to debit',
+                        ? 'Leave 0 if this line is a credit.'
+                        : 'Account ID to debit.',
                       required: !isCompound,
                     }),
                 credit_account_id: accountOptions.length > 0
                   ? Property.StaticDropdown({
                       displayName: 'Credit Account',
                       description: isCompound
-                        ? 'Account to credit (leave empty if this is a debit entry)'
-                        : 'Account to credit',
+                        ? 'Leave empty if this line is a debit.'
+                        : 'Account to credit.',
                       required: !isCompound,
                       options: {
                         disabled: false,
@@ -280,24 +233,22 @@ export const createManualEntryAction = createAction({
                   : Property.Number({
                       displayName: 'Credit Account ID',
                       description: isCompound
-                        ? 'Account ID to credit (leave 0 if this is a debit entry)'
-                        : 'Account ID to credit',
+                        ? 'Leave 0 if this line is a debit.'
+                        : 'Account ID to credit.',
                       required: !isCompound,
                     }),
                 amount: Property.Number({
                   displayName: 'Amount',
-                  description: 'The transaction amount',
                   required: true,
                 }),
                 description: Property.ShortText({
                   displayName: 'Description',
-                  description: 'Description for this entry',
+                  description: 'Text for this line.',
                   required: false,
                 }),
                 tax_id: taxOptions.length > 0
                   ? Property.StaticDropdown({
                       displayName: 'Tax',
-                      description: 'Tax rate (optional)',
                       required: false,
                       options: {
                         disabled: false,
@@ -306,13 +257,12 @@ export const createManualEntryAction = createAction({
                     })
                   : Property.Number({
                       displayName: 'Tax ID',
-                      description: 'Tax ID (optional)',
                       required: false,
                     }),
                 tax_account_id: accountOptions.length > 0
                   ? Property.StaticDropdown({
                       displayName: 'Tax Account',
-                      description: 'Account for tax calculation (optional)',
+                      description: 'Account for tax calculation.',
                       required: false,
                       options: {
                         disabled: false,
@@ -321,13 +271,12 @@ export const createManualEntryAction = createAction({
                     })
                   : Property.Number({
                       displayName: 'Tax Account ID',
-                      description: 'Account ID for tax calculation (optional)',
+                      description: 'Account ID for tax calculation.',
                       required: false,
                     }),
                 currency_id: currencyOptions.length > 0
                   ? Property.StaticDropdown({
                       displayName: 'Currency',
-                      description: 'Currency (optional)',
                       required: false,
                       options: {
                         disabled: false,
@@ -336,12 +285,11 @@ export const createManualEntryAction = createAction({
                     })
                   : Property.Number({
                       displayName: 'Currency ID',
-                      description: 'Currency ID (optional)',
                       required: false,
                     }),
                 currency_factor: Property.Number({
                   displayName: 'Currency Factor',
-                  description: 'Exchange rate factor (defaults to 1)',
+                  description: 'Exchange rate factor. Empty: 1.',
                   required: false,
                 }),
               },
@@ -351,6 +299,9 @@ export const createManualEntryAction = createAction({
       },
     }),
   },
+  propertyGroups: [
+    { key: 'entry', display: 'section', label: 'Entry', icon: 'file', props: ['type', 'date', 'reference_nr', 'entryFields'] },
+  ],
   async run(context) {
     const client = new BexioClient(context.auth);
     const entryType = context.propsValue.type as 'manual_single_entry' | 'manual_compound_entry' | 'manual_group_entry';

@@ -16,16 +16,20 @@ export const listContacts = createAction({
     idempotent: true,
   },
   outputSchema: ninjapipeSchemas.contactList,
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['search', 'statusFilter', 'ownerFilter', 'assignedTo'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['sortBy', 'sortOrder', 'returnAll', 'limit'] },
+  ],
   props: {
     search: ninjapipeProps.search(),
-    statusFilter: Property.ShortText({ displayName: 'Status', description: 'Only contacts with this status.', required: false }),
-    ownerFilter: ninjapipeProps.member({ displayName: 'Owner', description: 'Only contacts owned by this member (owner_id).' }),
-    assignedTo: ninjapipeProps.member({ displayName: 'Assigned To', description: 'Only contacts assigned to this member (assigned_to).' }),
-    sortBy: ninjapipeProps.staticDropdown({ displayName: 'Sort By', description: 'Field to sort by. Default: created_at.', values: ['created_at', 'updated_at', 'first_name', 'last_name', 'email', 'status'] }),
-    sortOrder: ninjapipeProps.staticDropdown({ displayName: 'Sort Order', description: 'Default: desc.', values: ['desc', 'asc'] }),
+    statusFilter: Property.ShortText({ displayName: 'Status', description: 'Only contacts with this status.', placeholder: 'Active', required: false }),
+    ownerFilter: ninjapipeProps.member({ displayName: 'Owner', description: 'Only contacts owned by this member.' }),
+    assignedTo: ninjapipeProps.member({ displayName: 'Assigned To', description: 'Only contacts assigned to this member.' }),
+    sortBy: ninjapipeProps.sortBy({ fields: { created_at: 'Date Created', updated_at: 'Date Updated', first_name: 'First Name', last_name: 'Last Name', email: 'Email', status: 'Status' } }),
+    sortOrder: ninjapipeProps.sortOrder(),
+    returnAll: ninjapipeProps.returnAll(),
     limit: ninjapipeProps.limit(),
     page: ninjapipeProps.page(),
-    returnAll: ninjapipeProps.returnAll(),
   },
   async run(context) {
     const p = context.propsValue;

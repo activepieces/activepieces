@@ -8,7 +8,7 @@ export const exportInvoicePdfAction = createAction({
   auth: bexioAuth,
   name: 'export_invoice_pdf',
   classification: 'READ',
-  displayName: 'Export Invoice to PDF',
+  displayName: 'Export Invoice as PDF',
   description: 'Export an existing sales invoice as a PDF document',
   audience: 'human',
   outputSchema: bexioOutputSchemas.legacyPdfOutputSchema,
@@ -17,7 +17,6 @@ export const exportInvoicePdfAction = createAction({
     invoice_id: Property.Dropdown({
       auth: bexioAuth,
       displayName: 'Invoice',
-      description: 'Select the invoice to export',
       required: true,
       refreshers: [],
       options: async ({ auth }) => {
@@ -63,7 +62,6 @@ export const exportInvoicePdfAction = createAction({
     }),
     logopaper: Property.StaticDropdown({
       displayName: 'Letterhead',
-      description: 'Whether to include letterhead in the PDF',
       required: false,
       defaultValue: 1,
       options: {
@@ -75,6 +73,9 @@ export const exportInvoicePdfAction = createAction({
       },
     }),
   },
+  propertyGroups: [
+    { key: 'invoice', display: 'section', label: 'Invoice', icon: 'file', props: ['invoice_id', 'logopaper'] },
+  ],
   async run({ auth, propsValue, files }) {
     const client = new BexioClient(auth);
     const invoiceId = propsValue['invoice_id'] as number;
@@ -92,14 +93,16 @@ export const exportInvoicePdfAction = createAction({
       content: string;
     }>(`/2.0/kb_invoice/${invoiceId}/pdf`, queryParams);
 
+    const fileName = response.name || `invoice_${invoiceId}.pdf`;
+
     const fileUrl = await files.write({
-      fileName: response.name || `invoice_${invoiceId}.pdf`,
+      fileName,
       data: Buffer.from(response.content, 'base64'),
     });
 
     return {
       file: fileUrl,
-      fileName: response.name,
+      fileName,
       size: response.size,
       mimeType: response.mime,
     };

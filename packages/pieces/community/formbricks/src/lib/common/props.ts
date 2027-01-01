@@ -1,13 +1,14 @@
 import { Property } from '@activepieces/pieces-framework';
 import { formBricksAuth } from './auth';
 import { formbricksApi } from './api';
+import { SURVEY_STATUS_LABELS } from './inputs';
 
 export const formbricksProps = {
   workspace: ({ required, description }: { required: boolean; description?: string }) =>
     Property.Dropdown({
       auth: formBricksAuth,
       displayName: 'Workspace',
-      description: description ?? 'The Formbricks workspace (project) to use.',
+      description: description ?? 'The Formbricks workspace to use.',
       required,
       refreshers: [],
       options: async ({ auth }) => {
@@ -32,7 +33,7 @@ export const formbricksProps = {
     Property.Dropdown({
       auth: formBricksAuth,
       displayName: 'Survey',
-      description: description ?? 'Pick the survey.',
+      description: description ?? 'The survey to use.',
       required,
       refreshers: ['workspaceId'],
       options: async ({ auth, workspaceId }) => {
@@ -66,6 +67,9 @@ export const formbricksProps = {
         }
         try {
           const surveys = await formbricksApi.listAllSurveys({ auth, workspaceId: asOptionalString(workspaceId) });
+          if (surveys.length === 0) {
+            return { disabled: true, options: [], placeholder: 'No surveys found' };
+          }
           return {
             disabled: false,
             options: surveys.map((survey) => ({ label: surveyLabel(survey), value: survey.id })),
@@ -84,7 +88,11 @@ export const formbricksProps = {
 };
 
 function surveyLabel(survey: { name: string; status: string }): string {
-  return survey.status ? `${survey.name} (${survey.status})` : survey.name;
+  return survey.status ? `${survey.name} (${readableSurveyStatus(survey.status)})` : survey.name;
+}
+
+function readableSurveyStatus(status: string): string {
+  return SURVEY_STATUS_LABELS[status] ?? status;
 }
 
 function asOptionalString(value: unknown): string | undefined {

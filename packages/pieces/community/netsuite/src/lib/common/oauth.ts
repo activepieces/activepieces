@@ -32,32 +32,21 @@ function generateSignature(
   const parsedUrl = new URL(requestUrl);
   const baseUrl = `${parsedUrl.origin}${parsedUrl.pathname}`;
 
-  // Collect OAuth parameters
-  const allParams: Record<string, string> = {
-    oauth_consumer_key: consumerKey,
-    oauth_nonce: oauthNonce,
-    oauth_signature_method: SIGN_METHOD,
-    oauth_timestamp: timestamp.toString(),
-    oauth_token: tokenId,
-    oauth_version: OAUTH_VERSION,
-  };
-
-  // Include query parameters from URL
-  parsedUrl.searchParams.forEach((value, key) => {
-    allParams[key] = value;
-  });
-
-  // Include additional query parameters (will override URL params if same key)
-  if (queryParams) {
-    Object.entries(queryParams).forEach(([key, value]) => {
-      allParams[key] = String(value);
-    });
-  }
+  const allParams: [string, string][] = [
+    ['oauth_consumer_key', consumerKey],
+    ['oauth_nonce', oauthNonce],
+    ['oauth_signature_method', SIGN_METHOD],
+    ['oauth_timestamp', timestamp.toString()],
+    ['oauth_token', tokenId],
+    ['oauth_version', OAUTH_VERSION],
+    ...parsedUrl.searchParams.entries(),
+    ...Object.entries(queryParams ?? {}).map(([key, value]): [string, string] => [key, String(value)]),
+  ];
 
   // RFC 5849 §3.4.1.3: encode keys/values first, then sort the encoded pairs.
   // Sorting on raw strings would differ from sorting on encoded strings when
   // param names contain characters whose encoded form changes byte order (e.g. '{' → '%7B').
-  const encodedPairs = Object.entries(allParams).map(
+  const encodedPairs = allParams.map(
     ([key, value]) => [oauthEncode(key), oauthEncode(value)] as const
   );
   encodedPairs.sort(([ka, va], [kb, vb]) =>

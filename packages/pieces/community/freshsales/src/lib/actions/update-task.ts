@@ -1,5 +1,9 @@
 import { HttpMethod } from '@activepieces/pieces-common';
-import { createAction, Property } from '@activepieces/pieces-framework';
+import {
+  createAction,
+  MarkdownVariant,
+  Property,
+} from '@activepieces/pieces-framework';
 import { freshsalesAuth } from '../auth';
 import { freshsalesClient } from '../common/client';
 import { freshsalesRecords } from '../common/records';
@@ -19,32 +23,50 @@ export const updateTask = createAction({
     idempotent: true,
   },
   outputSchema: taskOutputSchema,
+  propertyGroups: [
+    {
+      key: 'record',
+      label: 'Task to Update',
+      icon: 'text',
+      display: 'section',
+      props: ['task_id'],
+    },
+    {
+      key: 'changes',
+      label: 'Changes',
+      icon: 'sliders',
+      display: 'section',
+      props: ['empty_fields_info', 'title', 'description', 'due_date', 'owner_id', 'status'],
+    },
+  ],
   props: {
     task_id: Property.ShortText({
       displayName: 'Task ID',
-      description: 'ID of the task to update',
+      description: 'Use the ID from a List Tasks or Create Task step',
       placeholder: '16000123456',
       required: true,
     }),
+    empty_fields_info: Property.MarkDown({
+      value: 'Empty fields keep their current value.',
+      variant: MarkdownVariant.INFO,
+    }),
     title: Property.ShortText({
       displayName: 'Title',
-      description: 'New title of the task',
+      placeholder: 'Follow up on proposal',
       required: false,
     }),
     description: Property.LongText({
       displayName: 'Description',
-      description: 'New details of the task',
       required: false,
     }),
     due_date: Property.DateTime({
       displayName: 'Due Date',
-      description: 'New due date',
       required: false,
     }),
     owner_id: freshsalesProps.owner({ required: false, description: 'User the task is assigned to' }),
     status: Property.StaticDropdown({
       displayName: 'Status',
-      description: 'Open or completed',
+      description: 'Set to Completed to close the task',
       required: false,
       options: {
         disabled: false,

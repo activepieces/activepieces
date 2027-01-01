@@ -14,35 +14,34 @@ export const createProjectAction = createAction({
   aiMetadata: { description: 'Creates a new Bexio project linked to a contact, with status, type, responsible user, optional dates, and optional invoicing/budget settings. Use to set up a project before tracking time or billing against it. Requires a name, project status, project type, contact, and user. Not idempotent: each call creates a separate project.', idempotent: false },
   props: {
     document_nr: Property.ShortText({
-      displayName: 'Document Number',
-      description: 'Project number (required if automatic numbering is disabled)',
+      displayName: 'Project Number',
+      description: 'Needed only when automatic numbering is off in Bexio.',
       required: false,
     }),
     name: Property.ShortText({
       displayName: 'Project Name',
-      description: 'Name of the project',
       required: true,
     }),
     start_date: Property.DateTime({
       displayName: 'Start Date',
-      description: 'Project start date',
       required: false,
+      width: 'half',
     }),
     end_date: Property.DateTime({
       displayName: 'End Date',
-      description: 'Project end date',
       required: false,
+      width: 'half',
     }),
     comment: Property.LongText({
       displayName: 'Comment',
-      description: 'Project comment/description',
       required: false,
+      advanced: true,
     }),
     pr_state_id: Property.Dropdown({
       auth: bexioAuth,
-      displayName: 'Project Status',
-      description: 'Status of the project',
+      displayName: 'Status',
       required: true,
+      width: 'half',
       refreshers: [],
       options: async ({ auth }) => {
         if (!auth) {
@@ -76,8 +75,8 @@ export const createProjectAction = createAction({
     pr_project_type_id: Property.Dropdown({
       auth: bexioAuth,
       displayName: 'Project Type',
-      description: 'Type of project',
       required: true,
+      width: 'half',
       refreshers: [],
       options: async ({ auth }) => {
         if (!auth) {
@@ -111,7 +110,7 @@ export const createProjectAction = createAction({
     contact_id: Property.Dropdown({
       auth: bexioAuth,
       displayName: 'Contact',
-      description: 'Contact associated with this project',
+      description: 'Customer the project is for.',
       required: true,
       refreshers: [],
       options: async ({ auth }) => {
@@ -157,8 +156,8 @@ export const createProjectAction = createAction({
     }),
     contact_sub_id: Property.Dropdown({
       auth: bexioAuth,
-      displayName: 'Contact Sub',
-      description: 'Contact sub-address (optional)',
+      displayName: 'Contact Person',
+      description: 'Person at the contact for this project.',
       required: false,
       refreshers: [],
       options: async ({ auth }) => {
@@ -203,47 +202,46 @@ export const createProjectAction = createAction({
       },
     }),
     pr_invoice_type_id: Property.StaticDropdown({
-      displayName: 'Invoice Type',
-      description: 'Type of invoicing for this project',
+      displayName: 'Invoicing',
       required: false,
       options: {
         disabled: false,
         options: [
-          { label: 'Hourly rate for client services', value: 1 },
-          { label: 'Hourly rate for employee', value: 2 },
-          { label: 'Hourly rate for project', value: 3 },
-          { label: 'Fix price for project', value: 4 },
+          { label: 'Hourly Rate per Activity', value: 1 },
+          { label: 'Hourly Rate per Employee', value: 2 },
+          { label: 'Hourly Rate per Project', value: 3 },
+          { label: 'Fixed Price', value: 4 },
         ],
       },
     }),
     pr_invoice_type_amount: Property.ShortText({
-      displayName: 'Invoice Type Amount',
-      description: 'Amount for invoice type (only for hourly rate project or fix price)',
+      displayName: 'Invoicing Amount',
+      description: 'Used with Hourly Rate per Project or Fixed Price.',
+      placeholder: '150',
       required: false,
     }),
     pr_budget_type_id: Property.StaticDropdown({
-      displayName: 'Budget Type',
-      description: 'Type of budget for this project',
+      displayName: 'Budget',
       required: false,
       options: {
         disabled: false,
         options: [
-          { label: 'Total budget costs', value: 1 },
-          { label: 'Total budget hours', value: 2 },
-          { label: 'Budget for each client services', value: 3 },
-          { label: 'Budget for each employee', value: 4 },
+          { label: 'Total Budget Costs', value: 1 },
+          { label: 'Total Budget Hours', value: 2 },
+          { label: 'Budget per Activity', value: 3 },
+          { label: 'Budget per Employee', value: 4 },
         ],
       },
     }),
     pr_budget_type_amount: Property.ShortText({
-      displayName: 'Budget Type Amount',
-      description: 'Amount for budget type (only for total budget costs or total budget hours)',
+      displayName: 'Budget Amount',
+      description: 'Used with Total Budget Costs or Total Budget Hours.',
+      placeholder: '5000',
       required: false,
     }),
     user_id: Property.Dropdown({
       auth: bexioAuth,
-      displayName: 'User',
-      description: 'User responsible for this project',
+      displayName: 'Responsible User',
       required: true,
       refreshers: [],
       options: async ({ auth }) => {
@@ -286,6 +284,12 @@ export const createProjectAction = createAction({
       },
     }),
   },
+  propertyGroups: [
+    { key: 'project', display: 'section', label: 'Project', icon: 'type', props: ['name', 'pr_state_id', 'pr_project_type_id', 'document_nr', 'user_id'] },
+    { key: 'schedule', display: 'section', label: 'Schedule', icon: 'calendar', props: ['start_date', 'end_date'] },
+    { key: 'customer', display: 'section', label: 'Customer', icon: 'users', props: ['contact_id', 'contact_sub_id'] },
+    { key: 'billing', display: 'section', label: 'Billing', icon: 'sliders', props: ['pr_invoice_type_id', 'pr_invoice_type_amount', 'pr_budget_type_id', 'pr_budget_type_amount'] },
+  ],
   async run({ auth, propsValue }) {
     const client = new BexioClient(auth);
     const props = propsValue;

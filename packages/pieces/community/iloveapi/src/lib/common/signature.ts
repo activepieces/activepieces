@@ -3,6 +3,10 @@ import { CreateSignatureRequest, SignatureElement, SignatureSigner } from './typ
 const SIGNER_TYPES = ['signer', 'validator', 'viewer'] as const;
 const FORCE_TYPES = ['all', 'text', 'sign', 'image'] as const;
 const ELEMENT_TYPES = ['signature', 'initials', 'date', 'text', 'input'] as const;
+const DEFAULT_SIGNATURE_SIZE = 50;
+const DEFAULT_ELEMENT_SIZE = 14;
+const DEFAULT_DATE_FORMAT = 'Y-m-d';
+const VERTICAL_FIRST_POSITION = /^(top|middle|bottom)\s+(left|center|right)$/i;
 const MAX_SIGNERS = 50;
 const MAX_ELEMENTS = 1000;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -63,7 +67,7 @@ export function buildSignatureRequest({
       ...signer,
       files: files.map((file) => ({
         server_filename: file.server_filename,
-        ...(elements && elements.length > 0 ? { elements } : {}),
+        elements: elements ?? [],
       })),
     })),
   };
@@ -156,19 +160,24 @@ function elementOf({
   if (size !== undefined && !(Number.isFinite(size) && size > 0)) {
     throw new Error(`${label} size must be a positive number.`);
   }
-  const content = text(field({ row, key: 'content' }));
+  const content = text(field({ row, key: 'content' })) ?? (type === 'date' ? DEFAULT_DATE_FORMAT : undefined);
   const color = text(field({ row, key: 'color' }));
   return {
     email,
     element: {
       type,
-      position,
+      position: horizontalFirst(position),
       pages,
-      ...(size !== undefined ? { size } : {}),
+      size: size ?? (type === 'signature' ? DEFAULT_SIGNATURE_SIZE : DEFAULT_ELEMENT_SIZE),
       ...(content ? { content } : {}),
       ...(color ? { color } : {}),
     },
   };
+}
+
+function horizontalFirst(position: string): string {
+  const words = VERTICAL_FIRST_POSITION.exec(position);
+  return words ? `${words[2]} ${words[1]}`.toLowerCase() : position;
 }
 
 function optionalNumber({
@@ -191,10 +200,10 @@ function optionalNumber({
 }
 
 function optionsOf(options: SignatureOptionsInput): Partial<CreateSignatureRequest> {
-  const expiration = optionalNumber({ value: options.expiration_days, label: 'Expiration (days)', min: 1, max: 130 });
+  const expiration = optionalNumber({ value: options.expiration_days, label: 'Expiration', min: 1, max: 130 });
   const cycle = optionalNumber({
     value: options.signer_reminder_days_cycle,
-    label: 'Reminder Frequency (days)',
+    label: 'Reminder Frequency',
     min: 1,
     max: 130,
   });

@@ -78,8 +78,8 @@ export const newQuoteTrigger = createTrigger({
   auth: bexioAuth,
   name: 'new_quote',
   classification: 'READ',
-  displayName: 'New Quotes',
-  description: 'Triggers when a quote is created or updated with the chosen status',
+  displayName: 'New or Updated Quote',
+  description: 'Fires when a quote is created or changed.',
   aiMetadata: {
     description: 'Fires when a quote (offer) is created or its updated timestamp changes in Bexio, optionally filtered to a chosen quote status. Emits each matching quote with its document number, contact, totals (gross, net, taxes), validity dates, and status. Use to react to new or modified quotes.',
   },
@@ -89,7 +89,7 @@ export const newQuoteTrigger = createTrigger({
     status_id: Property.Dropdown({
       auth: bexioAuth,
       displayName: 'Status',
-      description: 'Filter quotes by status (leave empty to trigger for all statuses)',
+      description: 'Only fire for quotes with this status. Empty: any status.',
       required: false,
       refreshers: [],
       options: async ({ auth }) => {
@@ -111,7 +111,7 @@ export const newQuoteTrigger = createTrigger({
           if (statuses.length === 0) {
             return {
               disabled: false,
-              placeholder: 'Status filter not available - will trigger for all statuses',
+              placeholder: 'No statuses found. Leave empty to fire for every status.',
               options: [],
             };
           }
@@ -126,7 +126,7 @@ export const newQuoteTrigger = createTrigger({
         } catch (error) {
           return {
             disabled: false,
-            placeholder: 'Enter status ID manually or leave empty for all statuses',
+            placeholder: 'Failed to load statuses. Leave empty to fire for every status.',
             options: [],
           };
         }

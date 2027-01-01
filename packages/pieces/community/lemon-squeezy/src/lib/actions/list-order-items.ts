@@ -17,20 +17,26 @@ export const listOrderItems = createAction({
     idempotent: true,
   },
   outputSchema: listSchema({ fields: flatFields.orderItem, itemLabel: 'product_name' }),
+  propertyGroups: [{ key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['orderId', 'productId', 'variantId'] }],
   props: {
     orderId: Property.ShortText({
       displayName: 'Order ID',
       description: 'Only items of this order.',
+      width: 'half',
+      placeholder: '123456',
       required: false,
     }),
     productId: Property.ShortText({
       displayName: 'Product ID',
       description: 'Only items of this product.',
+      width: 'half',
+      placeholder: '123456',
       required: false,
     }),
     variantId: Property.ShortText({
       displayName: 'Variant ID',
       description: 'Only items of this variant.',
+      placeholder: '123456',
       required: false,
     }),
     ...pageProps('order items'),

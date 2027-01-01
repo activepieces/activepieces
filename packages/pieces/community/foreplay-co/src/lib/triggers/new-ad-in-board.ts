@@ -40,7 +40,7 @@ const newAdInBoard = createTrigger({
     board_id: Property.Dropdown({
       auth: foreplayCoAuth,
       displayName: 'Board',
-      description: 'The board to watch.',
+      description: 'The board to watch. Only ads created after the newest ad already on it start the flow.',
       required: true,
       refreshers: [],
       options: async ({ auth }) => {
@@ -58,10 +58,16 @@ const newAdInBoard = createTrigger({
         }
       },
     }),
+    credit_info: foreplayPolling.creditNotice(),
     page_size: foreplayPolling.pageSizeProp(),
     polling_interval: foreplayPolling.legacyPollingIntervalProp(),
     ...foreplayProps.humanAdFilterProps({ withDates: false }),
   },
+  propertyGroups: [
+    { key: 'watch', display: 'section', label: 'Watch', icon: 'inbox', props: ['board_id'] },
+    { key: 'filters', display: 'section', label: 'Filters', icon: 'filter', props: ['live', 'display_format', 'publisher_platform', 'niches', 'market_target', 'languages'] },
+    { key: 'polling', display: 'section', label: 'Polling', icon: 'sliders', props: ['credit_info', 'page_size'] },
+  ],
   async onEnable({ auth, propsValue, store, isRepublish }) {
     await foreplayPolling.seed({ store, fetchAds: fetcher({ auth, propsValue }), isRepublish });
   },

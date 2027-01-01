@@ -1,4 +1,4 @@
-import { ApFile, Property } from '@activepieces/pieces-framework';
+import { ApFile, Property, MarkdownVariant } from '@activepieces/pieces-framework';
 import { httpClient, HttpMethod } from '@activepieces/pieces-common';
 
 async function analyze({ token, endpoint, file, sourceFormat, queryParams = {} }: AnalyzeParams): Promise<unknown> {
@@ -39,7 +39,12 @@ const sourceFormat = Property.StaticDropdown({
   },
 });
 
-export const cadFileAnalysis = { analyze, sourceFormat };
+const largeFileNotice = Property.MarkDown({
+  value: 'Files over 25 MB run in the background. Pass the returned `id` to **Get Async Operation** to read the result.',
+  variant: MarkdownVariant.INFO,
+});
+
+export const cadFileAnalysis = { analyze, sourceFormat, largeFileNotice };
 
 type AnalyzeParams = {
   token: string;

@@ -8,7 +8,7 @@ export const sendMessageSchema = {
     'REPLY_MESSAGE_FALLBACK_TO_NEW_THREAD',
     'REPLY_MESSAGE_OR_FAIL'
   ])),
-  customMessageId: z.optional(z.string().check(z.regex(/^[a-z0-9-]+$/, 'Custom message ID must contain only lowercase letters, numbers, and hyphens'), z.maxLength(63, 'Custom message ID must be 63 characters or less'))),
+  customMessageId: z.optional(z.string().check(z.regex(/^(client-)?[a-z0-9-]{1,56}$/, 'Custom message ID must be 1 to 56 lowercase letters, numbers or hyphens'))),
   isPrivate: z.optional(z.boolean()),
   privateMessageViewer: z.optional(z.string()),
 };
@@ -39,7 +39,7 @@ export const validateUserFromDropdown = z.object({
 });
 
 export const getMessageSchema = {
-  name: z.string().check(z.minLength(1, 'Message resource name is required'), z.regex(/^spaces\/[a-zA-Z0-9_-]+\/messages\/[a-zA-Z0-9_-]+$/, 'Message resource name must be in format: spaces/{space}/messages/{message}')),
+  name: z.string().check(z.minLength(1, 'Message resource name is required'), z.regex(/^spaces\/[a-zA-Z0-9_-]+\/messages\/[a-zA-Z0-9_-]+(\.[a-zA-Z0-9_-]+)*$/, 'Message resource name must be in format: spaces/{space}/messages/{message}')),
 };
 
 export const addSpaceMemberSchema = {
