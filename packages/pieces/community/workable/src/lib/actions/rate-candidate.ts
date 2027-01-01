@@ -22,23 +22,28 @@ export const rateCandidate = createAction({
     idempotent: false,
   },
   outputSchema: workableSchemas.rated,
+  propertyGroups: [
+    { key: 'candidate', display: 'section', label: 'Candidate', icon: 'user', props: ['id'] },
+    { key: 'rating', display: 'section', label: 'Rating', icon: 'tag', props: ['scale', 'grade', 'comment', 'member_id'] },
+  ],
   props: {
-    account_subdomain: accountSubdomainProp,
     id: candidateIdProp,
-    member_id: memberIdText({ description: 'ID of the member adding the rating. Find it with Get Members.' }),
-    comment: Property.LongText({ displayName: 'Comment', description: 'Comment about the rating.', required: true }),
     scale: Property.StaticDropdown({
       displayName: 'Rating Scale',
       required: true,
+      display: 'cards',
       options: {
         options: [
-          { label: 'Thumbs (0-2)', value: 'thumbs' },
-          { label: 'Stars (0-4)', value: 'stars' },
-          { label: 'Numbers (0-9)', value: 'numbers' },
+          { label: 'Thumbs', value: 'thumbs', description: 'Grade 0 to 2' },
+          { label: 'Stars', value: 'stars', description: 'Grade 0 to 4' },
+          { label: 'Numbers', value: 'numbers', description: 'Grade 0 to 9' },
         ],
       },
     }),
-    grade: Property.Number({ displayName: 'Grade', description: 'Thumbs: 0-2, Stars: 0-4, Numbers: 0-9.', required: true }),
+    grade: Property.Number({ displayName: 'Grade', description: 'Thumbs: 0 no, 1 yes, 2 definite. Stars: 4 is five. Numbers: 9 is 10.', required: true }),
+    comment: Property.LongText({ displayName: 'Comment', required: true }),
+    member_id: memberIdText({ description: 'ID of the member doing this. Find it with Get Members.' }),
+    account_subdomain: accountSubdomainProp,
   },
   async run(context) {
     const p = context.propsValue;

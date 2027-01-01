@@ -20,10 +20,13 @@ export const addCandidateTags = createAction({
     idempotent: true,
   },
   outputSchema: workableSchemas.tags,
+  propertyGroups: [
+    { key: 'candidate', display: 'section', label: 'Candidate', icon: 'user', props: ['id', 'tags'] },
+  ],
   props: {
-    account_subdomain: accountSubdomainProp,
     id: candidateIdProp,
-    tags: Property.Array({ displayName: 'Tags', required: true }),
+    tags: Property.Array({ displayName: 'Tags', description: 'Tags the candidate already has are kept.', required: true }),
+    account_subdomain: accountSubdomainProp,
   },
   async run(context) {
     const p = context.propsValue;

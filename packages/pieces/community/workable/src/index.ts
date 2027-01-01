@@ -24,7 +24,7 @@ import { revertDisqualification } from './lib/actions/revert-disqualification';
 import { updateCandidate } from './lib/actions/update-candidate';
 import { workableAuth } from './lib/auth';
 import { baseUrlFor, isSameApiUrl, resolveSubdomain, ROOT_URL, tokenOf } from './lib/common/client';
-import { accountSubdomainProp } from './lib/common/props';
+import { accountSubdomainMainProp } from './lib/common/props';
 import { workableValues } from './lib/common/values';
 import { candidateStageChanged } from './lib/triggers/candidate-stage-changed';
 import { newCandidate } from './lib/triggers/new-candidate';
@@ -33,7 +33,14 @@ const baseCustomApiCall = createCustomApiCallAction({
   baseUrl: () => ROOT_URL,
   auth: workableAuth,
   description: 'Make a custom API call to your Workable account (https://{subdomain}.workable.com/spi/v3).',
-  extraProps: { account_subdomain: accountSubdomainProp },
+  extraProps: { account_subdomain: accountSubdomainMainProp },
+  props: {
+    url: {
+      description: 'Full URL, or a path under https://your-account.workable.com/spi/v3',
+      placeholder: '/jobs',
+      defaultValue: '',
+    },
+  },
   authMapping: async (auth, propsValue) => {
     const subdomain = await resolveSubdomain({ token: tokenOf(auth), subdomain: propsValue['account_subdomain'] });
     const url = workableValues.rec(propsValue['url'])['url'];
@@ -76,7 +83,7 @@ export const workable = createPiece({
   minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/workable.png',
   categories: [PieceCategory.HUMAN_RESOURCES],
-  authors: ['Cloudieunnie', 'OdaiAhmed99'],
+  authors: ['Cloudieunnie', 'OdaiAhmed99', 'Talaljaber'],
   actions: [
     getCandidate,
     getMembers,

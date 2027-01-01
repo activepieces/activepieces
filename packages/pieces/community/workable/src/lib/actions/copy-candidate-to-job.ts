@@ -20,16 +20,21 @@ export const copyCandidateToJob = createAction({
     idempotent: false,
   },
   outputSchema: workableSchemas.copied,
+  propertyGroups: [
+    { key: 'candidate', display: 'section', label: 'Candidate', icon: 'user', props: ['id'] },
+    { key: 'destination', display: 'section', label: 'Copy to', icon: 'send', props: ['target_job_shortcode', 'target_stage', 'member_id'] },
+  ],
   props: {
-    account_subdomain: accountSubdomainProp,
     id: candidateIdProp,
-    member_id: memberIdText({ description: 'ID of the member making the copy. Find it with Get Members.' }),
-    target_job_shortcode: Property.ShortText({ displayName: 'Target Job Shortcode', required: true }),
+    target_job_shortcode: Property.ShortText({ displayName: 'Target Job Shortcode', description: 'Find it with List Jobs, or after /j/ in the public job link.', placeholder: 'GROOV005', required: true }),
     target_stage: Property.ShortText({
       displayName: 'Target Stage Slug',
-      description: 'Stage in the target job. Empty uses the first stage.',
+      description: 'Empty: the first stage. Find it with Get Stages.',
+      placeholder: 'phone-screen',
       required: false,
     }),
+    member_id: memberIdText({ description: 'ID of the member doing this. Find it with Get Members.' }),
+    account_subdomain: accountSubdomainProp,
   },
   async run(context) {
     const p = context.propsValue;

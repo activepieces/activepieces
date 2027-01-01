@@ -55,6 +55,26 @@ describe('client', () => {
     expect(() => cursorFromPaging({ subdomain: SUB, body: { paging: { next: 'https://evil.io/spi/v3/candidates?since_id=1' } } })).toThrow('different host');
   });
 
+  it('reads the cursor from a next-page link on the root host', () => {
+    for (const host of ['https://workable.com', 'https://www.workable.com']) {
+      const next = `${host}/spi/v3/accounts/acme/candidates?limit=2&since_id=abc`;
+      expect(cursorFromPaging({ subdomain: SUB, body: { paging: { next } } })).toBe('abc');
+      expect(isSameApiUrl({ subdomain: SUB, candidate: next })).toBe(false);
+    }
+  });
+
+  it('refuses root-host look-alikes', () => {
+    for (const next of [
+      'http://www.workable.com/spi/v3/candidates?since_id=1',
+      'https://user@www.workable.com/spi/v3/candidates?since_id=1',
+      'https://www.workable.com.evil.io/spi/v3/candidates?since_id=1',
+      'https://workable.com.evil.io/spi/v3/candidates?since_id=1',
+      'https://www.workable.com/other?since_id=1',
+    ]) {
+      expect(() => cursorFromPaging({ subdomain: SUB, body: { paging: { next } } }), next).toThrow('different host');
+    }
+  });
+
   it('wraps errors with responseBody and readable validation errors', async () => {
     mockHttp([{ error: { status: 422, body: { error: 'Validation failed', validation_errors: { email: ['candidate already exists'] } } } }]);
     const error = await createWorkableClient({ auth: AUTH, subdomain: SUB })

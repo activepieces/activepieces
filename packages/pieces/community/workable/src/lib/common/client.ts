@@ -82,11 +82,25 @@ export function cursorFromPaging({ subdomain, body }: { subdomain: string; body:
   if (typeof next !== 'string' || next.length === 0) {
     return null;
   }
-  if (!isSameApiUrl({ subdomain, candidate: next })) {
+  if (!isSameApiUrl({ subdomain, candidate: next }) && !isRootApiUrl(next)) {
     throw new Error('Workable returned a next-page link for a different host, so it was not followed.');
   }
   const sinceId = new URL(next).searchParams.get('since_id');
   return sinceId === null || sinceId.length === 0 ? null : sinceId;
+}
+
+function isRootApiUrl(candidate: string): boolean {
+  try {
+    const target = new URL(candidate);
+    return (
+      ROOT_ORIGINS.includes(target.origin) &&
+      target.username === '' &&
+      target.password === '' &&
+      target.pathname.startsWith('/spi/v3/')
+    );
+  } catch {
+    return false;
+  }
 }
 
 function errorDetail(responseBody: unknown): string | undefined {
@@ -293,6 +307,7 @@ export type WorkableClient = {
 };
 
 export const ROOT_URL = 'https://workable.com/spi/v3';
+const ROOT_ORIGINS = ['https://workable.com', 'https://www.workable.com'];
 const SUBDOMAIN_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const REQUEST_TIMEOUT_MS = 30000;
 const MAX_RATE_LIMIT_RETRIES = 2;

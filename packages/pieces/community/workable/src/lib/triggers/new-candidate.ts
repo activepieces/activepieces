@@ -1,6 +1,6 @@
 import { createTrigger, Property, TriggerStrategy } from '@activepieces/pieces-framework';
 import { workableAuth } from '../auth';
-import { accountSubdomainProp } from '../common/props';
+import { accountSubdomainMainProp } from '../common/props';
 import { workableSchemas } from '../common/schemas';
 import { WEBHOOK_INSTRUCTIONS, WebhookConfig, workableWebhook } from '../common/webhooks';
 import { candidateSample } from './sample';
@@ -21,19 +21,24 @@ export const newCandidate = createTrigger({
     description:
       'Fires once for each new Workable candidate (candidate_created event), for applications and sourced candidates alike. Can be limited to one job shortcode and/or one stage slug. Deliveries are checked against the X-Workable-Signature HMAC.',
   },
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Which candidates', icon: 'filter', props: ['instructions', 'shortcode', 'stage_slug', 'account_subdomain'] },
+  ],
   props: {
     instructions: Property.MarkDown({ value: WEBHOOK_INSTRUCTIONS }),
-    account_subdomain: accountSubdomainProp,
     shortcode: Property.ShortText({
       displayName: 'Job Shortcode',
-      description: 'Shortcode of a job. Leave empty to trigger for all jobs.',
+      description: 'Empty: all jobs. Find it with List Jobs.',
+      placeholder: 'GROOV005',
       required: false,
     }),
     stage_slug: Property.ShortText({
       displayName: 'Stage Slug',
-      description: "Stage slug, for example 'applied'. Leave empty to trigger for all stages.",
+      description: 'Empty: all stages. Find it with Get Stages.',
+      placeholder: 'phone-screen',
       required: false,
     }),
+    account_subdomain: accountSubdomainMainProp,
   },
   sampleData: { ...candidateSample, event_type: 'candidate_created', fired_at: '2026-10-20T09:15:02Z' },
   outputSchema: workableSchemas.candidateWebhook,

@@ -1,8 +1,10 @@
 import { createAction } from '@activepieces/pieces-framework';
 import { workableAuth } from '../auth';
 import { workableOps } from '../common/operations';
-import { accountSubdomainProp, candidateFieldProps, candidateInputFrom, jobDropdown, stageDropdown } from '../common/props';
+import { accountSubdomainMainProp, candidateFieldProps, candidateInputFrom, jobDropdown, stageDropdown } from '../common/props';
 import { workableSchemas } from '../common/schemas';
+
+const { sourced, ...candidateFields } = candidateFieldProps();
 
 export const createCandidate = createAction({
   auth: workableAuth,
@@ -17,11 +19,17 @@ export const createCandidate = createAction({
     idempotent: false,
   },
   outputSchema: workableSchemas.createdCandidate,
+  propertyGroups: [
+    { key: 'destination', display: 'section', label: 'Where to add them', icon: 'inbox', props: ['account_subdomain', 'job', 'stage', 'sourced'] },
+    { key: 'candidate', display: 'section', label: 'Candidate', icon: 'user', props: ['firstname', 'lastname', 'email', 'phone', 'address'] },
+    { key: 'profile', display: 'section', label: 'Profile', icon: 'file', props: ['headline', 'summary', 'cover_letter', 'resume_url', 'skills', 'tags'] },
+  ],
   props: {
-    account_subdomain: accountSubdomainProp,
+    account_subdomain: accountSubdomainMainProp,
     job: jobDropdown({ displayName: 'Job', description: 'Job to add the candidate to. Empty adds them to the talent pool.', required: false }),
     stage: stageDropdown({ required: false, description: 'Stage to add the candidate in. Empty uses the first stage.' }),
-    ...candidateFieldProps(),
+    sourced,
+    ...candidateFields,
   },
   async run(context) {
     const p = context.propsValue;

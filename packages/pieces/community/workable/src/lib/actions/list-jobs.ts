@@ -1,7 +1,7 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { workableAuth } from '../auth';
 import { workableOps } from '../common/operations';
-import { accountSubdomainProp } from '../common/props';
+import { accountSubdomainMainProp } from '../common/props';
 import { workableSchemas } from '../common/schemas';
 import { workableValues } from '../common/values';
 
@@ -18,8 +18,11 @@ export const listJobs = createAction({
     idempotent: true,
   },
   outputSchema: workableSchemas.jobs,
+  propertyGroups: [
+    { key: 'filters', display: 'section', label: 'Filter jobs', icon: 'filter', props: ['state', 'created_after', 'updated_after', 'account_subdomain'] },
+    { key: 'results', display: 'section', label: 'Results', icon: 'sliders', props: ['limit', 'cursor'] },
+  ],
   props: {
-    account_subdomain: accountSubdomainProp,
     state: Property.StaticDropdown({
       displayName: 'State',
       required: false,
@@ -32,10 +35,11 @@ export const listJobs = createAction({
         ],
       },
     }),
-    created_after: Property.DateTime({ displayName: 'Created After', required: false }),
-    updated_after: Property.DateTime({ displayName: 'Updated After', required: false }),
-    limit: Property.Number({ displayName: 'Limit', description: 'Jobs per page, 1 to 100. Default 50.', required: false }),
-    cursor: Property.ShortText({ displayName: 'Cursor', description: 'nextCursor from a previous run, to get the next page.', required: false }),
+    created_after: Property.DateTime({ displayName: 'Created After', description: 'UTC date, time optional.', placeholder: '2026-10-01', width: 'half', required: false }),
+    updated_after: Property.DateTime({ displayName: 'Updated After', description: 'UTC date, time optional.', placeholder: '2026-10-01', width: 'half', required: false }),
+    account_subdomain: accountSubdomainMainProp,
+    limit: Property.Number({ displayName: 'Limit', description: 'Jobs per page, 1 to 100. Default 50.', required: false, defaultValue: 50 }),
+    cursor: Property.ShortText({ displayName: 'Cursor', description: 'nextCursor from the previous run. Empty: the first page.', required: false }),
   },
   async run(context) {
     const p = context.propsValue;

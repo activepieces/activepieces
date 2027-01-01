@@ -2,7 +2,7 @@ import { HttpMethod } from '@activepieces/pieces-common';
 import { createAction } from '@activepieces/pieces-framework';
 import { workableAuth } from '../auth';
 import { workableOps } from '../common/operations';
-import { accountSubdomainProp } from '../common/props';
+import { accountSubdomainMainProp } from '../common/props';
 import { workableSchemas } from '../common/schemas';
 import { workableValues } from '../common/values';
 
@@ -18,7 +18,7 @@ export const listDisqualificationReasons = createAction({
     idempotent: true,
   },
   outputSchema: workableSchemas.disqualificationReasons,
-  props: { account_subdomain: accountSubdomainProp },
+  props: { account_subdomain: accountSubdomainMainProp },
   async run(context) {
     const client = workableOps.client({ auth: context.auth, subdomain: context.propsValue.account_subdomain });
     const body = await client.request({ method: HttpMethod.GET, path: '/disqualification_reasons' });

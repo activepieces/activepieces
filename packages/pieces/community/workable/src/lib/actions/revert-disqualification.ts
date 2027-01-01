@@ -20,10 +20,13 @@ export const revertDisqualification = createAction({
     idempotent: true,
   },
   outputSchema: workableSchemas.disqualified,
+  propertyGroups: [
+    { key: 'candidate', display: 'section', label: 'Candidate', icon: 'user', props: ['id', 'member_id'] },
+  ],
   props: {
-    account_subdomain: accountSubdomainProp,
     id: candidateIdProp,
-    member_id: memberIdText({ description: 'ID of the member reverting the disqualification. Find it with Get Members.' }),
+    member_id: memberIdText({ description: 'ID of the member doing this. Find it with Get Members.' }),
+    account_subdomain: accountSubdomainProp,
   },
   async run(context) {
     const p = context.propsValue;

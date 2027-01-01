@@ -177,9 +177,7 @@ async function sample({ auth, subdomain, config, filters }: SampleParams): Promi
   return result;
 }
 
-export const WEBHOOK_INSTRUCTIONS = `This trigger creates a Workable webhook subscription when the flow is published and removes it when the flow is turned off.
-
-Every delivery is checked against the **X-Workable-Signature** HMAC, signed with your API access token. Deliveries without a valid signature are ignored, and Workable retries of the same event run the flow only once.`;
+export const WEBHOOK_INSTRUCTIONS = 'Publishing this flow connects it to Workable. Turning it off disconnects it. There is nothing to set up in Workable.';
 
 export const workableWebhook = { enable, disable, receive, sample, verifySignature, normalizeSubdomain };
 

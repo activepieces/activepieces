@@ -20,8 +20,8 @@ export const listJobQuestions = createAction({
   },
   outputSchema: workableSchemas.questions,
   props: {
+    shortcode: Property.ShortText({ displayName: 'Job Shortcode', description: 'Find it with List Jobs, or after /j/ in the public job link.', placeholder: 'GROOV005', required: true }),
     account_subdomain: accountSubdomainProp,
-    shortcode: Property.ShortText({ displayName: 'Job Shortcode', required: true }),
   },
   async run(context) {
     const client = workableOps.client({ auth: context.auth, subdomain: context.propsValue.account_subdomain });

@@ -1,7 +1,7 @@
-import { createAction, Property } from '@activepieces/pieces-framework';
+import { createAction } from '@activepieces/pieces-framework';
 import { workableAuth } from '../auth';
 import { workableOps } from '../common/operations';
-import { accountSubdomainProp, jobDropdown, memberDropdown, stageDropdown } from '../common/props';
+import { accountSubdomainProp, candidateIdProp, jobDropdown, memberDropdown, stageDropdown } from '../common/props';
 import { workableSchemas } from '../common/schemas';
 
 export const moveCandidate = createAction({
@@ -17,16 +17,16 @@ export const moveCandidate = createAction({
     idempotent: false,
   },
   outputSchema: workableSchemas.moved,
+  propertyGroups: [
+    { key: 'candidate', display: 'section', label: 'Candidate', icon: 'user', props: ['id'] },
+    { key: 'destination', display: 'section', label: 'Move to', icon: 'send', props: ['job', 'target_stage', 'member_id'] },
+  ],
   props: {
-    account_subdomain: accountSubdomainProp,
-    id: Property.ShortText({
-      displayName: 'Candidate ID',
-      description: 'The Workable candidate ID, for example "ce4da98".',
-      required: true,
-    }),
-    job: jobDropdown({ displayName: 'Job', description: "The candidate's job, used only to list its stages.", required: false }),
+    id: candidateIdProp,
+    job: jobDropdown({ displayName: 'Job', description: "The candidate's job. Only used to list its stages.", required: false }),
     target_stage: stageDropdown({ required: true, description: 'Stage to move the candidate to.' }),
     member_id: memberDropdown({ description: 'The hiring-team member the move is recorded for.' }),
+    account_subdomain: accountSubdomainProp,
   },
   async run(context) {
     const p = context.propsValue;
