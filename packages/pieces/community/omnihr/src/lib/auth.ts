@@ -1,23 +1,30 @@
 import { PieceAuth, Property } from '@activepieces/pieces-framework';
 import { httpClient, HttpError, HttpMethod } from '@activepieces/pieces-common';
 
-// Docs: https://api-docs.omnihr.co/#auth-jwt
+// Docs: https://api-docs.omnihr.co/#get-a-token
 const ACCESS_TOKEN_EXPIRY_BUFFER_SECONDS = 5 * 60;
 const OMNIHR_TOKEN_URL = 'https://api.omnihr.co/api/v1/auth/token/';
 
 export const omnihrAuth = PieceAuth.CustomAuth({
-  description: 'Enter your OmniHR credentials to authenticate:',
+  description:
+    'Connect with an API token (recommended), or with your username and password. Create a token in Omni under **Connector Tools → API Tokens**.',
   required: true,
   props: {
+    apiToken: PieceAuth.SecretText({
+      displayName: 'API Token',
+      description:
+        'Your OmniHR personal access token, starting with `omni_pat_`. If set, it is used instead of the username and password.',
+      required: false,
+    }),
     username: Property.ShortText({
       displayName: 'Username',
-      description: 'Your OmniHR email address',
-      required: true,
+      description: 'Your OmniHR email address. Not needed with an API token.',
+      required: false,
     }),
     password: PieceAuth.SecretText({
       displayName: 'Password',
-      description: 'Your OmniHR password',
-      required: true,
+      description: 'Your OmniHR password. Not needed with an API token.',
+      required: false,
     }),
     origin: Property.ShortText({
       displayName: 'Origin',
@@ -26,6 +33,15 @@ export const omnihrAuth = PieceAuth.CustomAuth({
     }),
   },
   validate: async ({ auth }) => {
+    if (auth.apiToken?.trim()) {
+      return { valid: true };
+    }
+    if (!auth.username || !auth.password) {
+      return {
+        valid: false,
+        error: 'Enter an API token, or both a username and password.',
+      };
+    }
     try {
       await httpClient.sendRequest({
         method: HttpMethod.POST,
@@ -52,6 +68,10 @@ export const omnihrAuth = PieceAuth.CustomAuth({
   },
   refresh: {
     generate: async ({ auth }) => {
+      const apiToken = auth.apiToken?.trim();
+      if (apiToken) {
+        return { access_token: apiToken, expires_in: 0 };
+      }
       const tokenResponse = await httpClient.sendRequest<{
         access: string;
         refresh: string;
