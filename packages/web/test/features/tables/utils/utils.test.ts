@@ -160,3 +160,56 @@ describe('tablesUtils.getTemplateError', () => {
     expect(tablesUtils.getTemplateError({ template })).toBeNull();
   });
 });
+
+describe('tablesUtils.getInitialFieldsMapping', () => {
+  const fields = [
+    { id: 'order-field', name: 'Order' },
+    { id: 'name-field', name: 'Name' },
+    { id: 'email-field', name: 'Email' },
+  ];
+
+  it('maps CSV columns to fields by header name, not by position', () => {
+    expect(
+      tablesUtils.getInitialFieldsMapping({
+        fields,
+        csvColumns: ['Email', 'Name'],
+      }),
+    ).toEqual(['email-field', 'name-field']);
+  });
+
+  it('ignores case and surrounding spaces when matching header names', () => {
+    expect(
+      tablesUtils.getInitialFieldsMapping({
+        fields,
+        csvColumns: [' name ', 'ORDER'],
+      }),
+    ).toEqual(['name-field', 'order-field']);
+  });
+
+  it('falls back to column position for headers that match no field', () => {
+    expect(
+      tablesUtils.getInitialFieldsMapping({
+        fields,
+        csvColumns: ['First', 'Second'],
+      }),
+    ).toEqual(['order-field', 'name-field']);
+  });
+
+  it('does not map the same field to more than one column', () => {
+    expect(
+      tablesUtils.getInitialFieldsMapping({
+        fields,
+        csvColumns: ['Name', 'Name'],
+      }),
+    ).toEqual(['name-field', null]);
+  });
+
+  it('leaves columns without a field unmapped', () => {
+    expect(
+      tablesUtils.getInitialFieldsMapping({
+        fields,
+        csvColumns: ['Order', 'Name', 'Extra', 'Another'],
+      }),
+    ).toEqual(['order-field', 'name-field', 'email-field', null]);
+  });
+});

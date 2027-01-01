@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { SearchableSelect } from '@/components/custom/searchable-select';
 import { Input } from '@/components/ui/input';
 
-import { FieldsMapping } from '../utils/utils';
+import { FieldsMapping, tablesUtils } from '../utils/utils';
 
 const FieldsMappingControl = ({
   onChange,
@@ -17,9 +17,10 @@ const FieldsMappingControl = ({
   fields: Field[];
   csvColumns: string[];
 }) => {
-  const initialFieldsMapping = Array(csvColumns.length)
-    .fill(null)
-    .map((_, index) => (index > fields.length - 1 ? null : fields[index].id));
+  const initialFieldsMapping = tablesUtils.getInitialFieldsMapping({
+    fields,
+    csvColumns,
+  });
   const [fieldsMapping, setFieldsMapping] =
     useState<FieldsMapping>(initialFieldsMapping);
   useEffect(() => {
