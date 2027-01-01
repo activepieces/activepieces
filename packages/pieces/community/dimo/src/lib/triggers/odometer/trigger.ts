@@ -3,9 +3,15 @@ import { HttpError } from '@activepieces/pieces-common';
 import { dimoAuth } from '../../auth';
 import { WebhookHandshakeStrategy } from '@activepieces/pieces-framework';
 import { DimoClient, getNumberExpression } from '../../common/helpers';
-import { CreateWebhookParams, WebhookInfo, WebhookPayload } from '../../common/types';
+import { CreateWebhookParams, WebhookInfo } from '../../common/types';
 import { TriggerField } from '../../common/constants';
-import { operatorStaticDropdown, verificationTokenInput } from '../../common/props';
+import {
+	operatorStaticDropdown,
+	verificationTokenInput,
+	vehicleTokenIdsInput,
+	coolDownPeriodInput,
+} from '../../common/props';
+import { dimoWebhooks } from '../../common/webhooks';
 
 const TRIGGER_KEY = 'dimo-odometer-trigger';
 
@@ -13,32 +19,34 @@ export const odometerTrigger = createTrigger({
 	auth: dimoAuth,
 	name: 'odometer-trigger',
 	classification: 'READ',
-	displayName: 'Odometer Trigger',
-	description: 'Triggers when vehicle odometer meets the specified condition.',
+	displayName: 'New Odometer Reading',
+	description: 'Triggers when the odometer meets your condition.',
 	aiMetadata: {
 		description:
 			'Fires via DIMO webhook when a monitored vehicle reports a travelled-distance (odometer) reading in kilometers that satisfies the configured comparison operator against the threshold. Each event represents a single odometer telemetry signal and includes the vehicle token ID, timestamp, and the distance in km and miles. Use to detect when a vehicle reaches a mileage milestone (e.g. service interval).',
 	},
+	propertyGroups: [
+		{ key: 'vehicles', display: 'section', label: 'Vehicles', icon: 'location', props: ['vehicleTokenIds'] },
+		{ key: 'condition', display: 'section', label: 'Condition', icon: 'filter', props: ['operator', 'odometerValue'] },
+		{
+			key: 'webhook',
+			display: 'section',
+			label: 'Webhook settings',
+			icon: 'sliders',
+			props: ['coolDownPeriod', 'verificationToken'],
+		},
+	],
 	type: TriggerStrategy.WEBHOOK,
 	props: {
-		vehicleTokenIds: Property.Array({
-			displayName: 'Vehicle Token IDs',
-			description:
-				'List of vehicle token IDs to monitor (leave empty to monitor all vehicles with permissions).',
-			required: false,
-		}),
+		vehicleTokenIds: vehicleTokenIdsInput,
 		operator: operatorStaticDropdown,
 		odometerValue: Property.Number({
-			displayName: 'Odometer Value (km)',
-			description: 'The odometer value in kilometers to compare against.',
+			displayName: 'Odometer',
+			description: 'In kilometers.',
 			required: true,
+			width: 'half',
 		}),
-		coolDownPeriod: Property.Number({
-			displayName: 'Cool Down Period (seconds)',
-			description: 'Minimum number of seconds between successive webhook firings',
-			required: true,
-			defaultValue: 30,
-		}),
+		coolDownPeriod: coolDownPeriodInput,
 		verificationToken: verificationTokenInput,
 	},
 	handshakeConfiguration: {
@@ -73,8 +81,8 @@ export const odometerTrigger = createTrigger({
 				: [];
 
 		const webhookPayload: CreateWebhookParams = {
-			service: 'telemetry.signals',
-			metricName: TriggerField.PowertrainTransmissionTravelledDistance,
+			service: 'signals',
+			metricName: dimoWebhooks.signalMetricName({ field: TriggerField.PowertrainTransmissionTravelledDistance }),
 			condition: getNumberExpression(operator, odometerValue),
 			coolDownPeriod,
 			description: `Odometer trigger: ${operator} ${odometerValue} km`,
@@ -128,13 +136,9 @@ export const odometerTrigger = createTrigger({
 		}
 	},
 	async run(context) {
-		const webhookBody = context.payload.body as WebhookPayload;
+		const webhookBody = dimoWebhooks.parseSignalPayload({ body: context.payload.body });
 
-		if (
-			!webhookBody ||
-			typeof webhookBody !== 'object' ||
-			webhookBody.name !== TriggerField.PowertrainTransmissionTravelledDistance
-		) {
+		if (!webhookBody || webhookBody.name !== TriggerField.PowertrainTransmissionTravelledDistance) {
 			return [];
 		}
 
@@ -168,7 +172,7 @@ export const odometerTrigger = createTrigger({
 		timestamp: '2025-05-07T22:50:23Z',
 		signal: 'powertrainTransmissionTravelledDistance',
 		odometerKm: 527.5,
-		odometerMiles: 123.5,
+		odometerMiles: 327.77,
 		rawValue: 527.5,
 		source: '0xF26421509Efe92861a587482100c6d728aBf1CD0',
 		producer: 'did:nft:137:0x9c94C395cBcBDe662235E0A9d3bB87Ad708561BA_31700',

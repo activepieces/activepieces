@@ -310,23 +310,44 @@ export class DimoClient {
 		webhookId: string; 
 		vehicleTokenIds: string[] 
 	}) {
-		if (input.vehicleTokenIds.length === 0) {
-			await this.subscribeAllVehicles({
+		try {
+			if (input.vehicleTokenIds.length === 0) {
+				await this.subscribeAllVehicles({
+					developerJwt: input.developerJwt,
+					webhookId: input.webhookId,
+				});
+			} else {
+				await Promise.all(
+					input.vehicleTokenIds.map(async (tokenId) => {
+						const tokenDID = await this.getVehicleTokenDID({ tokenId: Number(tokenId) });
+						await this.subscribeVehicle({ 
+							developerJwt: input.developerJwt, 
+							tokenDID, 
+							webhookId: input.webhookId 
+						});
+					}),
+				);
+			}
+		} catch (error) {
+			await this.deleteWebhook({
 				developerJwt: input.developerJwt,
 				webhookId: input.webhookId,
-			});
-		} else {
-			await Promise.all(
-				input.vehicleTokenIds.map(async (tokenId) => {
-					const tokenDID = await this.getVehicleTokenDID({ tokenId: Number(tokenId) });
-					await this.subscribeVehicle({ 
-						developerJwt: input.developerJwt, 
-						tokenDID, 
-						webhookId: input.webhookId 
-					});
-				}),
-			);
+			}).catch(() => undefined);
+			throw error;
 		}
+	}
+
+	async listVehicleSubscriptions(input: { developerJwt: string; tokenDID: string }) {
+		const response = await httpClient.sendRequest({
+			method: HttpMethod.GET,
+			url: VEHICLE_EVENTS_API + `/v1/webhooks/vehicles/${input.tokenDID}`,
+			authentication: {
+				type: AuthenticationType.BEARER_TOKEN,
+				token: input.developerJwt,
+			},
+		});
+
+		return response.body;
 	}
 
 	async unsubscribeVehicle(input: { developerJwt: string; webhookId: string; tokenDID: string }) {

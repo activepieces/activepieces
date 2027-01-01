@@ -203,8 +203,7 @@ export const TelemetryQueries = {
         from: "<startDate>", to: "<endDate>"
       ) {
         timestamp
-        currentLocationLatitude(agg: LAST)
-        currentLocationLongitude(agg: LAST)
+        currentLocationCoordinates(agg: LAST) { latitude longitude }
         speed(agg: LAST)
         powertrainType(agg: LAST)
         powertrainRange(agg: LAST)

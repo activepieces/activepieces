@@ -3,13 +3,15 @@ import { HttpError } from '@activepieces/pieces-common';
 import { dimoAuth } from '../../auth';
 import { WebhookHandshakeStrategy } from '@activepieces/pieces-framework';
 import { DimoClient, getTirePressurePositionLabel, getNumberExpression } from '../../common/helpers';
+import { CreateWebhookParams, WebhookInfo } from '../../common/types';
+import { TriggerField } from '../../common/constants';
 import {
-	CreateWebhookParams,
-	WebhookInfo,
-	WebhookPayload,
-} from '../../common/types';
-import { TirePressurePosition, TriggerField } from '../../common/constants';
-import { operatorStaticDropdown, verificationTokenInput } from '../../common/props';
+	operatorStaticDropdown,
+	verificationTokenInput,
+	vehicleTokenIdsInput,
+	coolDownPeriodInput,
+} from '../../common/props';
+import { dimoWebhooks } from '../../common/webhooks';
 
 const TRIGGER_KEY = 'dimo-tire-pressure-trigger';
 
@@ -17,25 +19,31 @@ export const tirePressureTrigger = createTrigger({
 	auth: dimoAuth,
 	name: 'tire-pressure-trigger',
 	classification: 'READ',
-	displayName: 'Tire Pressure Trigger',
-	description: 'Triggers when vehicle tire pressure meets the specified condition.',
+	displayName: 'New Tire Pressure Reading',
+	description: 'Triggers when the pressure of a tire meets your condition.',
 	aiMetadata: {
 		description:
 			'Fires via DIMO webhook when a monitored vehicle reports a tire-pressure reading (kPa) for the selected wheel position (front/rear, left/right) that satisfies the configured comparison operator against the threshold. Each event represents a single tire-pressure telemetry signal and includes the vehicle token ID, timestamp, pressure in kPa/PSI/bar, and a derived Low/Normal/High status. Use to detect under- or over-inflated tires.',
 	},
+	propertyGroups: [
+		{ key: 'vehicles', display: 'section', label: 'Vehicles', icon: 'location', props: ['vehicleTokenIds'] },
+		{ key: 'condition', display: 'section', label: 'Condition', icon: 'filter', props: ['tirePosition', 'operator', 'pressureKpa'] },
+		{
+			key: 'webhook',
+			display: 'section',
+			label: 'Webhook settings',
+			icon: 'sliders',
+			props: ['coolDownPeriod', 'verificationToken'],
+		},
+	],
 	type: TriggerStrategy.WEBHOOK,
 	props: {
-		vehicleTokenIds: Property.Array({
-			displayName: 'Vehicle Token IDs',
-			description:
-				'List of vehicle token IDs to monitor (leave empty to monitor all vehicles with permissions).',
-			required: false,
-		}),
+		vehicleTokenIds: vehicleTokenIdsInput,
 		tirePosition: Property.StaticDropdown({
 			displayName: 'Tire Position',
-			description: 'Which tire position to monitor',
 			required: true,
 			defaultValue: TriggerField.ChassisAxleRow1WheelLeftTirePressure,
+			display: 'cards',
 			options: {
 				options: [
 					{ label: 'Front Left', value: TriggerField.ChassisAxleRow1WheelLeftTirePressure },
@@ -47,16 +55,12 @@ export const tirePressureTrigger = createTrigger({
 		}),
 		operator: operatorStaticDropdown,
 		pressureKpa: Property.Number({
-			displayName: 'Tire Pressure (kPa)',
-			description: 'The tire pressure in kilopascals to compare against',
+			displayName: 'Tire Pressure',
+			description: 'In kPa. 30 PSI is about 207.',
 			required: true,
+			width: 'half',
 		}),
-		coolDownPeriod: Property.Number({
-			displayName: 'Cool Down Period (seconds)',
-			description: 'Minimum number of seconds between successive webhook firings',
-			required: true,
-			defaultValue: 30,
-		}),
+		coolDownPeriod: coolDownPeriodInput,
 		verificationToken: verificationTokenInput,
 	},
 	handshakeConfiguration: {
@@ -97,8 +101,8 @@ export const tirePressureTrigger = createTrigger({
 				: [];
 
 		const webhookPayload: CreateWebhookParams = {
-			service: 'telemetry.signals',
-			metricName: tirePosition,
+			service: 'signals',
+			metricName: dimoWebhooks.signalMetricName({ field: tirePosition }),
 			condition: getNumberExpression(operator, pressureKpa),
 			coolDownPeriod,
 			description: `Tire pressure trigger: ${getTirePressurePositionLabel(
@@ -157,22 +161,9 @@ export const tirePressureTrigger = createTrigger({
 		}
 	},
 	async run(context) {
-		const webhookBody = context.payload.body as WebhookPayload;
+		const webhookBody = dimoWebhooks.parseSignalPayload({ body: context.payload.body });
 
-		// Validate webhook payload structure
-		if (!webhookBody || typeof webhookBody !== 'object') {
-			return [];
-		}
-
-		// Verify this is a tire pressure event
-		const validTireSignals = [
-			TirePressurePosition.FRONT_LEFT,
-			TirePressurePosition.FRONT_RIGHT,
-			TirePressurePosition.REAR_LEFT,
-			TirePressurePosition.REAR_RIGHT,
-		];
-
-		if (!validTireSignals.includes(webhookBody.name as TirePressurePosition)) {
+		if (!webhookBody || webhookBody.name !== context.propsValue.tirePosition) {
 			return [];
 		}
 
@@ -180,9 +171,7 @@ export const tirePressureTrigger = createTrigger({
 		const pressurePsi = Math.round(pressureKpa * 0.145038 * 100) / 100; // Convert kPa to PSI
 		const pressureBar = Math.round(pressureKpa * 0.01 * 100) / 100; // Convert kPa to bar
 
-		// Determine tire position and status
-		const tirePosition = webhookBody.name as TriggerField;
-		const positionLabel = getTirePressurePositionLabel(tirePosition);
+		const positionLabel = getTirePressurePositionLabel(context.propsValue.tirePosition);
 
 		// Standard tire pressure ranges (rough estimates)
 		const isLowPressure = pressureKpa < 180; // < ~26 PSI
@@ -221,11 +210,12 @@ export const tirePressureTrigger = createTrigger({
 		vehicleTokenId: 17,
 		timestamp: '2025-05-07T22:50:23Z',
 		signal: 'chassisAxleRow1WheelLeftTirePressure',
-		tirePosition: 'Rear Right',
+		tirePosition: 'Front Left',
 		pressureKpa: 134,
-		pressurePsi: 19.43,
+		pressurePsi: 19.44,
 		pressureBar: 1.34,
-		pressureStatus: true,
+		pressureStatus: 'Low',
+		isLowPressure: true,
 		isHighPressure: false,
 		rawValue: 134,
 		source: '0xF26421509Efe92861a587482100c6d728aBf1CD0',
@@ -237,7 +227,7 @@ export const tirePressureTrigger = createTrigger({
 			threshold: 200,
 			actualValue: 134,
 			unit: 'kPa',
-			monitoredPosition: 'Rear Right',
+			monitoredPosition: 'Front Left',
 		},
 	},
 });

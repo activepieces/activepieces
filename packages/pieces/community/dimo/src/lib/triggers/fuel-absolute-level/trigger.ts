@@ -3,9 +3,15 @@ import { HttpError } from '@activepieces/pieces-common';
 import { dimoAuth } from '../../auth';
 import { WebhookHandshakeStrategy } from '@activepieces/pieces-framework';
 import { DimoClient, getNumberExpression } from '../../common/helpers';
-import { CreateWebhookParams, WebhookInfo, WebhookPayload } from '../../common/types';
+import { CreateWebhookParams, WebhookInfo } from '../../common/types';
 import { TriggerField } from '../../common/constants';
-import { operatorStaticDropdown, verificationTokenInput } from '../../common/props';
+import {
+	operatorStaticDropdown,
+	verificationTokenInput,
+	vehicleTokenIdsInput,
+	coolDownPeriodInput,
+} from '../../common/props';
+import { dimoWebhooks } from '../../common/webhooks';
 
 const TRIGGER_KEY = 'dimo-fuel-absolute-level-trigger';
 
@@ -13,32 +19,34 @@ export const fuelAbsoluteTrigger = createTrigger({
 	auth: dimoAuth,
 	name: 'fuel-absolute-level-trigger',
 	classification: 'READ',
-	displayName: 'Fuel System Absolute Level Trigger',
-	description: 'Triggers when vehicle fuel system absolute level meets the specified condition.',
+	displayName: 'New Fuel Level (Liters)',
+	description: 'Triggers when the fuel in the tank, in liters, meets your condition.',
 	aiMetadata: {
 		description:
 			'Fires via DIMO webhook when a monitored vehicle reports a fuel-system absolute level reading (liters) that satisfies the configured comparison operator against the threshold. Each event represents a single absolute fuel-level telemetry signal and includes the vehicle token ID, timestamp, and the fuel volume in liters and gallons. Use to detect when fuel volume drops below or rises above a specific amount.',
 	},
+	propertyGroups: [
+		{ key: 'vehicles', display: 'section', label: 'Vehicles', icon: 'location', props: ['vehicleTokenIds'] },
+		{ key: 'condition', display: 'section', label: 'Condition', icon: 'filter', props: ['operator', 'fuelLiters'] },
+		{
+			key: 'webhook',
+			display: 'section',
+			label: 'Webhook settings',
+			icon: 'sliders',
+			props: ['coolDownPeriod', 'verificationToken'],
+		},
+	],
 	type: TriggerStrategy.WEBHOOK,
 	props: {
-		vehicleTokenIds: Property.Array({
-			displayName: 'Vehicle Token IDs',
-			description:
-				'List of vehicle token IDs to monitor (leave empty to monitor all vehicles with permissions).',
-			required: false,
-		}),
+		vehicleTokenIds: vehicleTokenIdsInput,
 		operator: operatorStaticDropdown,
 		fuelLiters: Property.Number({
-			displayName: 'Fuel Level (Liters)',
-			description: 'The fuel level in liters to compare against.',
+			displayName: 'Fuel Level',
+			description: 'In liters.',
 			required: true,
+			width: 'half',
 		}),
-		coolDownPeriod: Property.Number({
-			displayName: 'Cool Down Period (seconds)',
-			description: 'Minimum number of seconds between successive webhook firings',
-			required: true,
-			defaultValue: 30,
-		}),
+		coolDownPeriod: coolDownPeriodInput,
 		verificationToken: verificationTokenInput,
 	},
 	handshakeConfiguration: {
@@ -72,8 +80,8 @@ export const fuelAbsoluteTrigger = createTrigger({
 				: [];
 
 		const webhookPayload: CreateWebhookParams = {
-			service: 'telemetry.signals',
-			metricName: TriggerField.PowertrainFuelSystemAbsoluteLevel,
+			service: 'signals',
+			metricName: dimoWebhooks.signalMetricName({ field: TriggerField.PowertrainFuelSystemAbsoluteLevel }),
 			condition: getNumberExpression(operator, fuelLiters),
 			coolDownPeriod,
 			description: `Fuel absolute level trigger: ${operator} ${fuelLiters}L`,
@@ -128,13 +136,9 @@ export const fuelAbsoluteTrigger = createTrigger({
 		}
 	},
 	async run(context) {
-		const webhookBody = context.payload.body as WebhookPayload;
+		const webhookBody = dimoWebhooks.parseSignalPayload({ body: context.payload.body });
 
-		if (
-			!webhookBody ||
-			typeof webhookBody !== 'object' ||
-			webhookBody.name !== TriggerField.PowertrainFuelSystemAbsoluteLevel
-		) {
+		if (!webhookBody || webhookBody.name !== TriggerField.PowertrainFuelSystemAbsoluteLevel) {
 			return [];
 		}
 
@@ -168,16 +172,16 @@ export const fuelAbsoluteTrigger = createTrigger({
 		timestamp: '2025-05-07T22:50:23Z',
 		signal: 'powertrainFuelSystemAbsoluteLevel',
 		fuelLiters: 12,
-		fuelGallons: 1.2,
-		rawValue: 15.4,
+		fuelGallons: 3.17,
+		rawValue: 12,
 		source: '0xF26421509Efe92861a587482100c6d728aBf1CD0',
 		producer: 'did:nft:137:0x9c94C395cBcBDe662235E0A9d3bB87Ad708561BA_31700',
 		eventId: '2wmskfxoQk8r4chUZCat7tSnJLN',
 		triggerInfo: {
 			conditionMet: true,
 			operator: 'less_than',
-			threshold: 1,
-			actualValue: 2,
+			threshold: 15,
+			actualValue: 12,
 			unit: 'L',
 		},
 	},

@@ -2,9 +2,15 @@ import { createTrigger, TriggerStrategy, Property } from '@activepieces/pieces-f
 import { HttpError } from '@activepieces/pieces-common';
 import { dimoAuth } from '../../auth';
 import { DimoClient, getNumberExpression } from '../../common/helpers';
-import { CreateWebhookParams, WebhookInfo, WebhookPayload } from '../../common/types';
+import { CreateWebhookParams, WebhookInfo } from '../../common/types';
 import { TriggerField } from '../../common/constants';
-import { operatorStaticDropdown, verificationTokenInput } from '../../common/props';
+import {
+	operatorStaticDropdown,
+	verificationTokenInput,
+	vehicleTokenIdsInput,
+	coolDownPeriodInput,
+} from '../../common/props';
+import { dimoWebhooks } from '../../common/webhooks';
 import { WebhookHandshakeStrategy } from '@activepieces/pieces-framework';
 
 const TRIGGER_KEY = 'dimo-charge-level-trigger';
@@ -13,32 +19,34 @@ export const chargeLevelTrigger = createTrigger({
 	auth: dimoAuth,
 	name: 'charge-level-trigger',
 	classification: 'READ',
-	displayName: 'Charge Level Trigger',
-	description: 'Triggers when vehicle battery charge level meets the specified condition.',
+	displayName: 'New Battery Charge Level',
+	description: 'Triggers when the battery charge level meets your condition.',
 	aiMetadata: {
 		description:
 			'Fires via DIMO webhook when a monitored electric/hybrid vehicle reports a traction-battery state-of-charge reading (percent, 0-100) that satisfies the configured comparison operator against the threshold. Each event represents a single charge-level telemetry signal and includes the vehicle token ID, timestamp, charge percentage, and a derived level (High/Medium/Low/Critical) plus low/critical-battery flags. Use to detect a battery falling below or rising above a target charge.',
 	},
+	propertyGroups: [
+		{ key: 'vehicles', display: 'section', label: 'Vehicles', icon: 'location', props: ['vehicleTokenIds'] },
+		{ key: 'condition', display: 'section', label: 'Condition', icon: 'filter', props: ['operator', 'chargePercentage'] },
+		{
+			key: 'webhook',
+			display: 'section',
+			label: 'Webhook settings',
+			icon: 'sliders',
+			props: ['coolDownPeriod', 'verificationToken'],
+		},
+	],
 	type: TriggerStrategy.WEBHOOK,
 	props: {
-		vehicleTokenIds: Property.Array({
-			displayName: 'Vehicle Token IDs',
-			description:
-				'List of vehicle token IDs to monitor (leave empty to monitor all vehicles with permissions).',
-			required: false,
-		}),
+		vehicleTokenIds: vehicleTokenIdsInput,
 		operator: operatorStaticDropdown,
 		chargePercentage: Property.Number({
-			displayName: 'Charge Level (%)',
-			description: 'The battery charge level as a percentage (0-100) to compare against.',
+			displayName: 'Charge Level',
+			description: 'Percent, from 0 to 100.',
 			required: true,
+			width: 'half',
 		}),
-		coolDownPeriod: Property.Number({
-			displayName: 'Cool Down Period (seconds)',
-			description: 'Minimum number of seconds between successive webhook firings',
-			required: true,
-			defaultValue: 30,
-		}),
+		coolDownPeriod: coolDownPeriodInput,
 		verificationToken: verificationTokenInput,
 	},
 	handshakeConfiguration: {
@@ -77,8 +85,8 @@ export const chargeLevelTrigger = createTrigger({
 				: [];
 
 		const webhookPayload: CreateWebhookParams = {
-			service: 'telemetry.signals',
-			metricName: TriggerField.PowertrainTractionBatteryStateOfChargeCurrent,
+			service: 'signals',
+			metricName: dimoWebhooks.signalMetricName({ field: TriggerField.PowertrainTractionBatteryStateOfChargeCurrent }),
 			condition: getNumberExpression(operator, chargePercentage),
 			coolDownPeriod,
 			description: `Charge level trigger: ${operator} ${chargePercentage}%`,
@@ -133,13 +141,9 @@ export const chargeLevelTrigger = createTrigger({
 		}
 	},
 	async run(context) {
-		const webhookBody = context.payload.body as WebhookPayload;
+		const webhookBody = dimoWebhooks.parseSignalPayload({ body: context.payload.body });
 
-		if (
-			!webhookBody ||
-			typeof webhookBody !== 'object' ||
-			webhookBody.name !== TriggerField.PowertrainTractionBatteryStateOfChargeCurrent
-		) {
+		if (!webhookBody || webhookBody.name !== TriggerField.PowertrainTractionBatteryStateOfChargeCurrent) {
 			return [];
 		}
 		const chargePercentage = webhookBody.valueNumber;
