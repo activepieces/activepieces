@@ -1,5 +1,5 @@
 module.exports = {
-  locales: ['en', 'fr', 'de', 'nl', 'ja', 'es', 'zh', 'pt' ,'zh-TW'], // Your supported languages
+  locales: ['en', 'ar', 'fr', 'de', 'nl', 'ja', 'es', 'zh', 'pt', 'zh-TW'], // Your supported languages
   output: 'packages/web/public/locales/$LOCALE/$NAMESPACE.json', // Where to output the JSON files
   input: ['src/**/*.{js,jsx,ts,tsx}', '../core/utils/src/lib/form-errors.ts', '../core/utils/src/lib/admin-change-text.ts'], // Where to find your React files, plus the formErrors keys
   defaultNamespace: 'translation', // Default namespace if not specified

@@ -5,6 +5,12 @@ import Backend from 'i18next-http-backend';
 import ICU from 'i18next-icu';
 import { initReactI18next } from 'react-i18next';
 
+import { localeUtils } from '@/lib/locale-utils';
+
+i18n.on('languageChanged', (language) => {
+  localeUtils.applyDocumentLocale(language);
+});
+
 i18n
   .use(ICU)
   .use(Backend)
@@ -20,4 +26,7 @@ i18n
     keySeparator: false,
     nsSeparator: false,
     returnEmptyString: false,
+  })
+  .then(() => {
+    localeUtils.applyDocumentLocale(i18n.resolvedLanguage ?? i18n.language);
   });
