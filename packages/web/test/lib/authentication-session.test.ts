@@ -120,6 +120,63 @@ describe('authenticationSession', () => {
   });
 });
 
+describe('authenticationSession in the embed document', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+  });
+
+  afterEach(() => {
+    window.history.replaceState({}, '', '/');
+  });
+
+  it('ignores a token left in localStorage until the vendor JWT is exchanged', async () => {
+    window.localStorage.setItem('token', userToken({ platformId: 'stale' }));
+
+    const session = await loadSessionAt('/embed');
+
+    expect(session.getToken()).toBeNull();
+    expect(session.isLoggedIn()).toBe(false);
+  });
+
+  it('ignores a token left in sessionStorage until the vendor JWT is exchanged', async () => {
+    window.sessionStorage.setItem('token', userToken({ platformId: 'stale' }));
+
+    const session = await loadSessionAt('/embed');
+
+    expect(session.getToken()).toBeNull();
+  });
+
+  it('uses the exchanged token once the embed has authenticated', async () => {
+    window.localStorage.setItem('token', userToken({ platformId: 'stale' }));
+    const session = await loadSessionAt('/embed');
+    const exchanged = switchResponse({
+      platformId: 'platform-a',
+      projectId: 'project-a',
+    });
+
+    session.saveResponse(exchanged, true);
+
+    expect(session.getToken()).toBe(exchanged.token);
+  });
+
+  it('still reads the stored token outside the embed document', async () => {
+    const stored = userToken({ platformId: 'platform-a' });
+    window.localStorage.setItem('token', stored);
+
+    const session = await loadSessionAt('/flows');
+
+    expect(session.getToken()).toBe(stored);
+  });
+});
+
+async function loadSessionAt(pathname: string) {
+  window.history.replaceState({}, '', pathname);
+  vi.resetModules();
+  const loaded = await import('@/lib/authentication-session');
+  return loaded.authenticationSession;
+}
+
 function signIn({
   platformId,
   projectId,
