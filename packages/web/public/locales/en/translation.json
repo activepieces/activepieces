@@ -1004,6 +1004,11 @@
   "Unsaved changes": "Unsaved changes",
   "Save Changes": "Save Changes",
   "Tools": "Tools",
+  "Tool sources": "Tool sources",
+  "tool sources": "tool sources",
+  "Custom sources": "Custom sources",
+  "Platform defaults": "Platform defaults",
+  "Couldn't switch the tool source. Try again.": "Couldn't switch the tool source. Try again.",
   "Internal Tools": "Internal Tools",
   "Control which built-in tools are available to agents via this MCP server.": "Control which built-in tools are available to agents via this MCP server.",
   "Your Flows": "Your Flows",
@@ -4997,5 +5002,13 @@
   "Default for {job}": "Default for {job}",
   "Embeddings default": "Embeddings default",
   "Images default": "Images default",
-  "Auto · {key}": "Auto · {key}"
+  "Auto · {key}": "Auto · {key}",
+  "Use platform defaults": "Use platform defaults",
+  "Search sources...": "Search sources...",
+  "No sources match": "No sources match",
+  "The picked source is no longer set up, so the default is used.": "The picked source is no longer set up, so the default is used.",
+  "Admins can add more sources under AI providers.": "Admins can add more sources under AI providers.",
+  "Platform default": "Platform default",
+  "Add files": "Add files",
+  "Add files and tools": "Add files and tools"
 }

@@ -1,4 +1,4 @@
-import { ActivepiecesError, apId, ErrorCode, isNil, sanitizeObjectForPostgresql, SeekPage, spreadIfDefined, unique } from '@activepieces/core-utils'
+import { ActivepiecesError, apId, ErrorCode, isNil, sanitizeObjectForPostgresql, SeekPage, spreadIfDefined, spreadIfNotUndefined, unique } from '@activepieces/core-utils'
 import { AdminPageContext, Agent, AgentAbortReason, AgentConfig, AgentConversation, AgentConversationStatus, AgentHistoryMessage, AgentPageContext, AgentRunFlowReference, AgentRunListItem, AgentRunSource, CreateAgentConversationRequest, LATEST_JOB_DATA_SCHEMA_VERSION, PersistedAgentMessage, PersistedAgentPartType, PersistedAgentRole, PLATFORM_ADMIN_PAGE_KIND, ResourcePageContext, SendAgentMessageRequest, SetAgentMessageFeedbackRequest, UpdateAgentConversationRequest, WorkerJobType } from '@activepieces/shared'
 import { ModelMessage } from 'ai'
 import { FastifyBaseLogger } from 'fastify'
@@ -113,6 +113,7 @@ export const agentConversationService = (log: FastifyBaseLogger) => ({
             modelName: modelChoice.modelName ?? null,
             modelTierId: modelChoice.modelTierId ?? null,
             providerConfigId: modelChoice.providerConfigId ?? null,
+            toolChoices: request.toolChoices ?? null,
             messages: [],
         }))
         log.info({ conversation: { id: conversation.id }, platform: { id: platformId }, user: { id: userId } }, '[agentConversationService] Conversation created')
@@ -244,6 +245,7 @@ export const agentConversationService = (log: FastifyBaseLogger) => ({
         const conversation = await this.getConversationOrThrow({ id, platformId, userId })
         const updates = {
             ...spreadIfDefined('title', request.title),
+            ...spreadIfNotUndefined('toolChoices', request.toolChoices),
             ...await modelChoiceFrom({ platformId, projectId: conversation.projectId ?? null, request, log }),
         }
 

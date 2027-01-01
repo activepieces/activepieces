@@ -26,7 +26,11 @@ import {
 import { ScrollButton } from '@/components/prompt-kit/scroll-button';
 import { useEmbedding } from '@/components/providers/embed-provider';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ModelPicker, modelPickerUtils } from '@/features/agents';
+import {
+  ModelPicker,
+  modelPickerUtils,
+  ToolSourcesMenuItems,
+} from '@/features/agents';
 import { aiModelHooks } from '@/features/agents/ai-model/hooks';
 import { ChatCreditsAlert } from '@/features/billing';
 import { useHasConversations } from '@/features/chat/lib/chat-conversations';
@@ -139,6 +143,8 @@ function ChatBoxContent({
     cancelStream,
     setConversationId,
     setModelPick,
+    toolChoices,
+    setToolChoices,
   } = useAgentChat({
     ...(agentId === undefined ? {} : { agentId }),
     ...(builder === undefined ? {} : { builder }),
@@ -621,17 +627,35 @@ function ChatBoxContent({
             chatSession={session}
             autoFocus={autoFocusComposer}
             recede={showOnboardingCard}
+            composerMenu={
+              showsPicker && !isNil(chatProjectId)
+                ? {
+                    active: !isNil(toolChoices),
+                    items: (
+                      <ToolSourcesMenuItems
+                        projectId={chatProjectId}
+                        value={toolChoices}
+                        onChange={(next) => {
+                          setToolChoices(next).catch(() => undefined);
+                        }}
+                      />
+                    ),
+                  }
+                : undefined
+            }
             modelPicker={
               showsPicker && awaitingSavedPick ? (
                 <Skeleton className="h-8 w-24 rounded-full bg-gray-4" />
               ) : showsPicker && !isNil(chatProjectId) ? (
-                <ModelPicker
-                  variant="pill"
-                  surface="chat"
-                  projectId={chatProjectId}
-                  value={shownChoice}
-                  onChange={pickModel}
-                />
+                <>
+                  <ModelPicker
+                    variant="pill"
+                    surface="chat"
+                    projectId={chatProjectId}
+                    value={shownChoice}
+                    onChange={pickModel}
+                  />
+                </>
               ) : null
             }
             blockedNote={sendBlock.note}

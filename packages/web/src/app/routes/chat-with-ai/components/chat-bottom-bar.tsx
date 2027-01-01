@@ -40,6 +40,7 @@ export function ChatBottomBar({
   onStop,
   onInputChange,
   modelPicker,
+  composerMenu,
   sendBlockedReason,
   blockedNote,
   lastAssistantMessage,
@@ -227,6 +228,7 @@ export function ChatBottomBar({
           activeCard ? t('Or type a reply…') : placeholder ?? t('Reply...')
         }
         leftActions={modelPicker}
+        composerMenu={composerMenu}
         sendBlockedReason={sendBlockedReason}
         blockedNote={blockedNote}
         note={note}
@@ -313,6 +315,7 @@ type ChatBottomBarProps = {
   onStop: () => void;
   onInputChange?: (hasInput: boolean) => void;
   modelPicker?: ReactNode;
+  composerMenu?: { items: ReactNode; active: boolean };
   sendBlockedReason?: string;
   blockedNote?: ComposerNote | null;
   lastAssistantMessage: ChatUIMessage | undefined;

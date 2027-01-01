@@ -1,4 +1,4 @@
-import { AgentPromptOverride, AgentRunSource } from '@activepieces/core-execution'
+import { AgentPromptOverride, AgentRunSource, AgentToolChoices } from '@activepieces/core-execution'
 import { ApId, BaseModelSchema, Nullable } from '@activepieces/core-utils'
 import { z } from 'zod'
 import { formErrors } from '../../form-errors'
@@ -211,6 +211,7 @@ export const AgentConversation = z.object({
     modelName: Nullable(z.string()),
     modelTierId: Nullable(ApId),
     providerConfigId: Nullable(ApId),
+    toolChoices: Nullable(AgentToolChoices),
     status: z.nativeEnum(AgentConversationStatus).default(AgentConversationStatus.IDLE),
     activeRunId: Nullable(z.string()),
     messages: z.array(z.record(z.string(), z.unknown())).default([]),
@@ -231,6 +232,7 @@ export const CreateAgentConversationRequest = z.object({
     modelName: z.optional(Nullable(z.string())),
     modelTierId: z.optional(Nullable(ApId)),
     providerConfigId: z.optional(Nullable(ApId)),
+    toolChoices: z.optional(Nullable(AgentToolChoices)),
     agentId: z.optional(z.string()),
     builder: z.optional(z.boolean()),
     projectId: z.optional(z.string()),
@@ -242,6 +244,7 @@ export const UpdateAgentConversationRequest = z.object({
     modelName: z.optional(Nullable(z.string())),
     modelTierId: z.optional(Nullable(ApId)),
     providerConfigId: z.optional(Nullable(ApId)),
+    toolChoices: z.optional(Nullable(AgentToolChoices)),
 })
 export type UpdateAgentConversationRequest = z.infer<typeof UpdateAgentConversationRequest>
 

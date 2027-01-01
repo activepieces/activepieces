@@ -1,7 +1,7 @@
 import { AiStepWebSearchSource } from '@activepieces/core-execution'
 import { ActivepiecesError, AIProviderName, ErrorCode, isNil, tryCatch } from '@activepieces/core-utils'
 import { aiUtils, FAL_IMAGE_MODELS } from '@activepieces/server-utils'
-import { AI_PROVIDER_CAPABILITIES, AI_TOOL_SERVICES, AiProviderToolConfig, aiProviderUtils, AIProviderWithoutSensitiveData, AiToolCapability, AiToolProvider, GetProviderConfigResponse, isAiToolService, ResolvedAiTool } from '@activepieces/shared'
+import { AgentToolChoices, AI_PROVIDER_CAPABILITIES, AI_TOOL_SERVICES, AiProviderToolConfig, aiProviderUtils, AIProviderWithoutSensitiveData, AiToolCapability, AiToolProvider, GetProviderConfigResponse, isAiToolService, ResolvedAiTool } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { aiKeyScope } from './ai-key-scope'
 import { aiProviderService, ProviderScope } from './ai-provider-service'
@@ -9,21 +9,44 @@ import { aiToolConfigService } from './ai-tool-config-service'
 import { keyModelIds } from './key-model-ids'
 
 export const aiToolSources = (log: FastifyBaseLogger) => ({
-    async forRun({ platformId, scope }: { platformId: string, scope: ProviderScope }): Promise<RunToolSources> {
-        const [services, choices] = await Promise.all([
-            aiToolConfigService(log).getEnabledTools({ platformId }),
-            aiToolConfigService(log).getProviderChoices({ platformId }),
+    async forRun({ platformId, scope, toolChoices }: { platformId: string, scope: ProviderScope, toolChoices?: AgentToolChoices | null }): Promise<RunToolSources> {
+        const defaults = await platformDefaults({ platformId, scope, log })
+        if (isNil(toolChoices)) {
+            return defaults
+        }
+        const [webSearch, imageGeneration, webScraping] = await Promise.all([
+            chosenRunSearch({ platformId, scope, choice: toolChoices.search, log }),
+            chosenRunImage({ platformId, choice: toolChoices.images, log }),
+            chosenRunScraping({ platformId, choice: toolChoices.scrape, log }),
         ])
-        const configs = isNil(choices.webSearch) && isNil(choices.imageGeneration) ? [] : await aiProviderService(log).listConfigs(platformId)
-        const [searchKey, imageKey] = await Promise.all([
-            keyCredentials({ platformId, configs, choice: choices.webSearch, scope, log }),
-            keyCredentials({ platformId, configs, choice: choices.imageGeneration, scope, log }),
-        ])
-        const imageModelId = choices.imageGeneration?.modelId
         return {
-            webSearch: pick({ service: services.webSearch, key: isNil(searchKey) ? null : { credentials: searchKey } }),
-            imageGeneration: pick({ service: services.imageGeneration, key: isNil(imageKey) || isNil(imageModelId) || !keyAllowsModel({ credentials: imageKey, modelId: imageModelId, log }) ? null : { credentials: imageKey, modelId: imageModelId } }),
-            webScraping: isNil(services.webScraping) ? null : { kind: 'service', tool: services.webScraping },
+            webSearch: webSearch === KEEP_DEFAULT ? defaults.webSearch : webSearch,
+            imageGeneration: imageGeneration === KEEP_DEFAULT ? defaults.imageGeneration : imageGeneration,
+            webScraping: webScraping === KEEP_DEFAULT ? defaults.webScraping : webScraping,
+        }
+    },
+
+    async listAgentToolSources({ platformId, projectId }: { platformId: string, projectId: string }): Promise<AgentToolSourceOptions> {
+        const scope: ProviderScope = { type: 'project', projectId }
+        const [search, defaults, saved] = await Promise.all([
+            aiToolSources(log).listSearchSources({ platformId, projectId }),
+            platformDefaults({ platformId, scope, log }),
+            aiToolConfigService(log).list({ platformId, includeSaved: true }),
+        ])
+        const savedService = (capability: AiToolCapability) => saved.filter((row) => row.capability === capability && isAiToolService(row.provider) && (row.hasApiKey || AI_TOOL_SERVICES[row.provider].keyOptional === true))
+        const defaultImage = await defaultImageSource({ platformId, scope, log })
+        return {
+            search,
+            images: [
+                { value: TOOL_CHOICE.DEFAULT, label: `Platform default (${imageLabel(defaultImage)})` },
+                { value: TOOL_CHOICE.MODEL, label: MODEL_IMAGES_LABEL },
+                ...savedService(AiToolCapability.IMAGE_GENERATION).map((row) => ({ value: `${TOOL_CHOICE.SERVICE_PREFIX}${row.provider}`, label: serviceName(row.provider) })),
+            ],
+            scrape: [
+                { value: TOOL_CHOICE.DEFAULT, label: `Platform default (${isNil(defaults.webScraping) ? FETCH_LABEL : serviceName(defaults.webScraping.tool.provider)})` },
+                ...savedService(AiToolCapability.WEB_SCRAPING).map((row) => ({ value: `${TOOL_CHOICE.SERVICE_PREFIX}${row.provider}`, label: serviceName(row.provider) })),
+                { value: TOOL_CHOICE.FETCH, label: FETCH_LABEL },
+            ],
         }
     },
 
@@ -109,6 +132,77 @@ export const aiToolSources = (log: FastifyBaseLogger) => ({
         return isNil(credits) || isNil(creditsModel) ? null : { credentials: credits, modelId: creditsModel }
     },
 })
+
+async function platformDefaults({ platformId, scope, log }: { platformId: string, scope: ProviderScope, log: FastifyBaseLogger }): Promise<RunToolSources> {
+    const [services, choices] = await Promise.all([
+        aiToolConfigService(log).getEnabledTools({ platformId }),
+        aiToolConfigService(log).getProviderChoices({ platformId }),
+    ])
+    const configs = isNil(choices.webSearch) && isNil(choices.imageGeneration) ? [] : await aiProviderService(log).listConfigs(platformId)
+    const [searchKey, imageKey] = await Promise.all([
+        keyCredentials({ platformId, configs, choice: choices.webSearch, scope, log }),
+        keyCredentials({ platformId, configs, choice: choices.imageGeneration, scope, log }),
+    ])
+    const imageModelId = choices.imageGeneration?.modelId
+    return {
+        webSearch: pick({ service: services.webSearch, key: isNil(searchKey) ? null : { credentials: searchKey } }),
+        imageGeneration: pick({ service: services.imageGeneration, key: isNil(imageKey) || isNil(imageModelId) || !keyAllowsModel({ credentials: imageKey, modelId: imageModelId, log }) ? null : { credentials: imageKey, modelId: imageModelId } }),
+        webScraping: isNil(services.webScraping) ? null : { kind: 'service', tool: services.webScraping },
+    }
+}
+
+async function chosenRunSearch({ platformId, scope, choice, log }: { platformId: string, scope: ProviderScope, choice: string | undefined, log: FastifyBaseLogger }): Promise<RunToolSources['webSearch'] | typeof KEEP_DEFAULT> {
+    if (isNil(choice) || choice === TOOL_CHOICE.DEFAULT) {
+        return KEEP_DEFAULT
+    }
+    if (choice === TOOL_CHOICE.MODEL) {
+        return { kind: 'model' }
+    }
+    if (choice.startsWith(TOOL_CHOICE.SERVICE_PREFIX)) {
+        const tool = await aiToolConfigService(log).getServiceTool({ platformId, capability: AiToolCapability.WEB_SEARCH, provider: choice.slice(TOOL_CHOICE.SERVICE_PREFIX.length) })
+        return isNil(tool) ? goneChoice({ job: 'search', choice, log }) : { kind: 'service', tool }
+    }
+    if (choice.startsWith(TOOL_CHOICE.KEY_PREFIX)) {
+        const credentials = await aiProviderService(log).findKeyConfig({ platformId, configId: choice.slice(TOOL_CHOICE.KEY_PREFIX.length), scope })
+        return isNil(credentials) || !aiUtils.supportsWebSearch(credentials.provider) ? goneChoice({ job: 'search', choice, log }) : { kind: 'key', credentials }
+    }
+    return goneChoice({ job: 'search', choice, log })
+}
+
+async function chosenRunImage({ platformId, choice, log }: { platformId: string, choice: string | undefined, log: FastifyBaseLogger }): Promise<RunToolSources['imageGeneration'] | typeof KEEP_DEFAULT> {
+    if (isNil(choice) || choice === TOOL_CHOICE.DEFAULT) {
+        return KEEP_DEFAULT
+    }
+    if (choice === TOOL_CHOICE.MODEL) {
+        return { kind: 'model' }
+    }
+    const tool = choice.startsWith(TOOL_CHOICE.SERVICE_PREFIX)
+        ? await aiToolConfigService(log).getServiceTool({ platformId, capability: AiToolCapability.IMAGE_GENERATION, provider: choice.slice(TOOL_CHOICE.SERVICE_PREFIX.length) })
+        : null
+    return isNil(tool) ? goneChoice({ job: 'images', choice, log }) : { kind: 'service', tool }
+}
+
+async function chosenRunScraping({ platformId, choice, log }: { platformId: string, choice: string | undefined, log: FastifyBaseLogger }): Promise<RunToolSources['webScraping'] | typeof KEEP_DEFAULT> {
+    if (isNil(choice) || choice === TOOL_CHOICE.DEFAULT) {
+        return KEEP_DEFAULT
+    }
+    if (choice === TOOL_CHOICE.FETCH) {
+        return null
+    }
+    const tool = choice.startsWith(TOOL_CHOICE.SERVICE_PREFIX)
+        ? await aiToolConfigService(log).getServiceTool({ platformId, capability: AiToolCapability.WEB_SCRAPING, provider: choice.slice(TOOL_CHOICE.SERVICE_PREFIX.length) })
+        : null
+    return isNil(tool) ? goneChoice({ job: 'scrape', choice, log }) : { kind: 'service', tool }
+}
+
+function goneChoice({ job, choice, log }: { job: keyof AgentToolChoices, choice: string, log: FastifyBaseLogger }): typeof KEEP_DEFAULT {
+    log.warn({ toolChoice: { job, choice } }, '[aiToolSources#forRun] The chosen tool source is no longer set up, using the platform default')
+    return KEEP_DEFAULT
+}
+
+function serviceName(provider: string): string {
+    return isAiToolService(provider) ? AI_TOOL_SERVICES[provider].name : provider
+}
 
 async function chosenStepSource({ platformId, scope, searchWith, log }: { platformId: string, scope: ProviderScope, searchWith: string, log: FastifyBaseLogger }): Promise<AiStepWebSearchSource | null> {
     if (searchWith === SEARCH_WITH.DEFAULT) {
@@ -222,6 +316,9 @@ function defaultEmbeddingModel(key: GetProviderConfigResponse): string | undefin
 }
 
 const MODEL_SEARCH_LABEL = 'Model\'s own search'
+const MODEL_IMAGES_LABEL = 'Chat model\'s own images'
+const FETCH_LABEL = 'Basic page fetch'
+const KEEP_DEFAULT = Symbol('keep-default')
 const FAL_LABEL = 'fal.ai'
 
 type KeySource = { credentials: GetProviderConfigResponse, modelId?: string }
@@ -236,6 +333,16 @@ export type RunToolSources = {
     imageGeneration: ToolSource<{ credentials: GetProviderConfigResponse, modelId: string }>
     webScraping: { kind: 'service', tool: ResolvedAiTool } | null
 }
+
+export const TOOL_CHOICE = {
+    DEFAULT: 'default',
+    MODEL: 'model',
+    FETCH: 'fetch',
+    SERVICE_PREFIX: 'service:',
+    KEY_PREFIX: 'key:',
+} as const
+
+export type AgentToolSourceOptions = { search: SearchSourceOption[], images: SearchSourceOption[], scrape: SearchSourceOption[] }
 
 export type EmbeddingSource = { credentials: GetProviderConfigResponse, modelId: string }
 

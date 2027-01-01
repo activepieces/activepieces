@@ -8,6 +8,7 @@ import { useFormContext } from 'react-hook-form';
 
 import { AgentLink } from '@/app/builder/step-settings/agent-settings/agent-link';
 import { agentLinkUtils } from '@/app/builder/step-settings/agent-settings/agent-link-utils';
+import { AgentToolChoicesField } from '@/app/builder/step-settings/agent-settings/agent-tool-choices-field';
 import { AgentTools } from '@/app/builder/step-settings/agent-settings/agent-tools';
 import { FormField } from '@/components/ui/form';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -73,6 +74,7 @@ export const AgentSettings = (props: AgentSettingsProps) => {
     AgentPieceProps.STRUCTURED_OUTPUT,
     AgentPieceProps.AI_PROVIDER_MODEL,
     AgentPieceProps.MAX_STEPS,
+    TOOL_CHOICES_PROP,
   ];
   const linkIsInEffect = !isNil(linkedAgentId) && agentsAvailable;
   const properties = omit(selectedAction.props, [
@@ -141,6 +143,15 @@ const selectAgentFormComponentForProperty = (
     case AgentPieceProps.AGENT_TOOLS: {
       return <AgentTools disabled={disabled} toolsField={field} />;
     }
+    case TOOL_CHOICES_PROP: {
+      return (
+        <AgentToolChoicesField
+          value={field.value}
+          onChange={field.onChange}
+          disabled={disabled}
+        />
+      );
+    }
     case AgentPieceProps.STRUCTURED_OUTPUT: {
       return (
         <AgentStructuredOutput
@@ -158,3 +169,5 @@ const selectAgentFormComponentForProperty = (
     }
   }
 };
+
+const TOOL_CHOICES_PROP = 'toolChoices' as const;

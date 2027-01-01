@@ -1,8 +1,9 @@
 import { AIProviderName, apId, ErrorCode } from '@activepieces/core-utils'
-import { AgentRunSource } from '@activepieces/shared'
 import { FastifyInstance } from 'fastify'
 import { StatusCodes } from 'http-status-codes'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { aiToolServices } from '@activepieces/server-utils'
+import { AgentRunSource, AiToolCapability, AiToolProvider } from '@activepieces/shared'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { accessTokenManager } from '../../../../src/app/authentication/lib/access-token-manager'
 import { agentHelpers } from '../../../../src/app/ee/agent/agent-helpers'
 import { agentRpcHandlers } from '../../../../src/app/ee/agent/agent-rpc-handlers'
@@ -138,6 +139,81 @@ describe('community edition: the worker picking up an agent step', () => {
         expect(userTurns({ messages: config.previousUiMessages })).toBe(1)
         expect(userTurns({ messages: stored.messages })).toBe(1)
         expect(userTurns({ messages: stored.uiMessages })).toBe(1)
+    })
+})
+
+describe('community edition: tool choices on an agent run', () => {
+    afterEach(() => {
+        vi.restoreAllMocks()
+    })
+
+    async function contextWithTools(): Promise<TestContext> {
+        const ctx = await createTestContext(app)
+        await mockAndSaveAIProvider({ platformId: ctx.platform.id, provider: AIProviderName.OPENAI })
+        vi.spyOn(aiToolServices, 'testConnection').mockResolvedValue()
+        for (const [capability, provider] of [[AiToolCapability.WEB_SEARCH, AiToolProvider.TAVILY], [AiToolCapability.WEB_SCRAPING, AiToolProvider.FIRECRAWL]] as const) {
+            const saved = await ctx.post('/v1/ai-tools', { capability, provider, auth: { apiKey: `${provider}-key` } })
+            expect(saved?.statusCode).toBe(StatusCodes.OK)
+        }
+        return ctx
+    }
+
+    function delivery({ ctx, conversationId }: { ctx: TestContext, conversationId: string }) {
+        return {
+            conversationId,
+            runId: apId(),
+            platformId: ctx.platform.id,
+            userId: ctx.user.id,
+            projectId: ctx.project.id,
+            userMessage: 'summarise the thread',
+            modelName: 'gpt-4o',
+            provider: AIProviderName.OPENAI,
+            source: AgentRunSource.FLOW_STEP,
+        }
+    }
+
+    it('a run with no tool choices uses the platform defaults', async () => {
+        const ctx = await contextWithTools()
+        const conversationId = await startFlowStepRun(ctx, 'ce-choices-none')
+
+        const config = await agentRpcHandlers(app.log).getAgentConfig(delivery({ ctx, conversationId }))
+
+        expect(config.aiTools.webSearch?.provider).toBe(AiToolProvider.TAVILY)
+        expect(config.aiTools.webScraping?.provider).toBe(AiToolProvider.FIRECRAWL)
+    })
+
+    it('a run agent step uses its tool choices', async () => {
+        const ctx = await contextWithTools()
+        const conversationId = await startFlowStepRun(ctx, 'ce-choices-step')
+
+        const config = await agentRpcHandlers(app.log).getAgentConfig({ ...delivery({ ctx, conversationId }), toolChoices: { search: 'model', scrape: 'fetch' } })
+
+        expect(config.aiTools.webSearch).toBeUndefined()
+        expect(config.aiTools.webScraping).toBeUndefined()
+        expect(config.searchCredentials).toBeUndefined()
+    })
+
+    it('a chat turn uses the conversation\'s tool choices', async () => {
+        const ctx = await contextWithTools()
+        const conversationId = await startFlowStepRun(ctx, 'ce-choices-conversation')
+        const first = delivery({ ctx, conversationId })
+        await agentRpcHandlers(app.log).getAgentConfig(first)
+        await db.update('agent_conversation', conversationId, { toolChoices: { scrape: 'fetch' } })
+        await agentHelpers.handLockToRedelivery({ conversationId, runId: first.runId })
+
+        const config = await agentRpcHandlers(app.log).getAgentConfig(first)
+
+        expect(config.aiTools.webScraping).toBeUndefined()
+        expect(config.aiTools.webSearch?.provider).toBe(AiToolProvider.TAVILY)
+    })
+
+    it('never sends a secret it was not asked for', async () => {
+        const ctx = await contextWithTools()
+        const conversationId = await startFlowStepRun(ctx, 'ce-choices-secret')
+
+        const config = await agentRpcHandlers(app.log).getAgentConfig({ ...delivery({ ctx, conversationId }), toolChoices: { search: 'model', scrape: 'fetch' } })
+
+        expect(JSON.stringify(config.aiTools)).not.toContain('tavily-key')
     })
 })
 

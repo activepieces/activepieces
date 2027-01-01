@@ -2,7 +2,9 @@ import { AIProviderName } from '@activepieces/core-utils'
 import { GetProviderConfigResponse } from '@activepieces/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockListConfigs, mockGetConfigOrThrow, mockResolveFastModelId, mockGetEnabledTools, mockGetProviderChoices } = vi.hoisted(() => ({
+const { mockListConfigs, mockGetConfigOrThrow, mockResolveFastModelId, mockGetEnabledTools, mockGetProviderChoices, mockGetServiceTool, mockFindKeyConfig } = vi.hoisted(() => ({
+    mockGetServiceTool: vi.fn(),
+    mockFindKeyConfig: vi.fn(),
     mockListConfigs: vi.fn(),
     mockGetConfigOrThrow: vi.fn(),
     mockResolveFastModelId: vi.fn(),
@@ -14,6 +16,7 @@ vi.mock('../../../../../src/app/ai/ai-provider-service', () => ({
     aiProviderService: () => ({
         listConfigs: mockListConfigs,
         getConfigOrThrow: mockGetConfigOrThrow,
+        findKeyConfig: mockFindKeyConfig,
     }),
 }))
 
@@ -21,6 +24,7 @@ vi.mock('../../../../../src/app/ai/ai-tool-config-service', () => ({
     aiToolConfigService: () => ({
         getEnabledTools: mockGetEnabledTools,
         getProviderChoices: mockGetProviderChoices,
+        getServiceTool: mockGetServiceTool,
     }),
 }))
 
@@ -45,6 +49,8 @@ describe('chosenProviders.resolveForRun', () => {
         mockResolveFastModelId.mockReset().mockResolvedValue('gemini-2.5-flash')
         mockGetEnabledTools.mockReset().mockResolvedValue({})
         mockGetProviderChoices.mockReset().mockResolvedValue({})
+        mockGetServiceTool.mockReset().mockResolvedValue(null)
+        mockFindKeyConfig.mockReset().mockResolvedValue(null)
     })
 
     it('skips every lookup when nothing was chosen', async () => {
@@ -131,5 +137,62 @@ describe('chosenProviders.resolveForRun', () => {
         expect(chosen.aiTools).toEqual({ webSearch: tavily, webScraping: { provider: 'firecrawl', apiKey: 'fc' } })
         expect(chosen.search).toBeNull()
         expect(mockResolveFastModelId).not.toHaveBeenCalled()
+    })
+})
+
+describe('chosenProviders.resolveForRun with tool choices', () => {
+    const tavily = { provider: 'tavily', apiKey: 'tvly' }
+    const fal = { provider: 'fal', apiKey: 'fal' }
+    const firecrawl = { provider: 'firecrawl', apiKey: 'fc' }
+
+    beforeEach(() => {
+        mockListConfigs.mockReset().mockResolvedValue([{ id: 'key-1', provider: AIProviderName.GOOGLE }])
+        mockGetConfigOrThrow.mockReset().mockResolvedValue(credentialsFor({ modelScope: 'all', modelIds: [] }))
+        mockResolveFastModelId.mockReset().mockResolvedValue('gemini-2.5-flash')
+        mockGetEnabledTools.mockReset().mockResolvedValue({ imageGeneration: fal, webScraping: firecrawl })
+        mockGetProviderChoices.mockReset().mockResolvedValue({ webSearch: { aiProviderId: 'key-1' } })
+        mockGetServiceTool.mockReset().mockImplementation(async ({ provider }: { provider: string }) => (provider === 'tavily' ? tavily : null))
+        mockFindKeyConfig.mockReset().mockResolvedValue(null)
+    })
+
+    it('a chat with no tool choices uses the platform defaults', async () => {
+        const chosen = await chosenProviders.resolveForRun({ platformId, surface: 'chat', scope, toolChoices: null, log })
+
+        expect(chosen.aiTools).toEqual({ imageGeneration: fal, webScraping: firecrawl })
+        expect(chosen.search?.credentials.configId).toBe('key-1')
+    })
+
+    it('a chat turn uses the conversation\'s tool choices', async () => {
+        const chosen = await chosenProviders.resolveForRun({ platformId, surface: 'chat', scope, toolChoices: { search: 'service:tavily', images: 'model', scrape: 'fetch' }, log })
+
+        expect(chosen.aiTools).toEqual({ webSearch: tavily })
+        expect(chosen.search).toBeNull()
+        expect(chosen.image).toBeNull()
+    })
+
+    it('search on the model\'s own drops the default search key', async () => {
+        const chosen = await chosenProviders.resolveForRun({ platformId, surface: 'chat', scope, toolChoices: { search: 'model' }, log })
+
+        expect(chosen.search).toBeNull()
+        expect(chosen.aiTools.webSearch).toBeUndefined()
+        expect(chosen.aiTools).toMatchObject({ imageGeneration: fal, webScraping: firecrawl })
+    })
+
+    it('a search key choice is checked against the run scope and uses its fast model', async () => {
+        const other = { ...credentialsFor({ modelScope: 'all', modelIds: [] }), provider: AIProviderName.OPENAI, configId: 'key-2' }
+        mockFindKeyConfig.mockResolvedValue(other)
+
+        const chosen = await chosenProviders.resolveForRun({ platformId, surface: 'chat', scope, toolChoices: { search: 'key:key-2' }, log })
+
+        expect(mockFindKeyConfig).toHaveBeenCalledWith({ platformId, configId: 'key-2', scope })
+        expect(chosen.search).toEqual({ credentials: other, modelId: 'gemini-2.5-flash' })
+    })
+
+    it('a removed tool source falls back to the platform default', async () => {
+        const chosen = await chosenProviders.resolveForRun({ platformId, surface: 'chat', scope, toolChoices: { search: 'service:brave', images: 'service:fal-gone', scrape: 'service:apify' }, log })
+
+        expect(chosen.search?.credentials.configId).toBe('key-1')
+        expect(chosen.aiTools).toEqual({ imageGeneration: fal, webScraping: firecrawl })
+        expect(log.warn).toHaveBeenCalled()
     })
 })

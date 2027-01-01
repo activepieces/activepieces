@@ -1,3 +1,4 @@
+import { AgentToolChoices } from '@activepieces/core-execution'
 import { tryCatch } from '@activepieces/core-utils'
 import { ModelTierSurface } from '@activepieces/server-utils'
 import { GetEnabledAiToolsResponse, GetProviderConfigResponse } from '@activepieces/shared'
@@ -6,8 +7,8 @@ import { ProviderScope } from '../../../ai/ai-provider-service'
 import { aiToolSources } from '../../../ai/ai-tool-sources'
 import { agentHelpers } from '../agent-helpers'
 
-async function resolveForRun({ platformId, surface, scope, log }: { platformId: string, surface: ModelTierSurface, scope: ProviderScope, log: FastifyBaseLogger }): Promise<ChosenProviders> {
-    const { webSearch, imageGeneration, webScraping } = await aiToolSources(log).forRun({ platformId, scope })
+async function resolveForRun({ platformId, surface, scope, toolChoices, log }: { platformId: string, surface: ModelTierSurface, scope: ProviderScope, toolChoices?: AgentToolChoices | null, log: FastifyBaseLogger }): Promise<ChosenProviders> {
+    const { webSearch, imageGeneration, webScraping } = await aiToolSources(log).forRun({ platformId, scope, toolChoices })
     const search = webSearch.kind === 'key'
         ? await searchKeyWithFastModel({ platformId, credentials: webSearch.credentials, surface, scope, log })
         : null

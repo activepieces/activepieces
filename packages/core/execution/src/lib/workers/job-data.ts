@@ -9,7 +9,7 @@ import { FlowVersion } from '../flows/flow-version'
 import { FlowTriggerType } from '../flows/triggers/trigger'
 import { AppConnectionType, AppConnectionValue, PiecePackage } from '@activepieces/core-piece-types'
 import { AgentTool } from '../agents/tools'
-import { AgentOutputField } from '../agents'
+import { AgentOutputField, AgentToolChoices } from '../agents'
 
 export const LATEST_JOB_DATA_SCHEMA_VERSION = 10
 
@@ -367,6 +367,7 @@ export const ExecuteAgentRunJobData = z.object({
     providerConfigId: z.string().optional(),
     modelName: z.string().nullable(),
     modelTierId: z.string().optional(),
+    toolChoices: AgentToolChoices.optional(),
     files: z.array(z.object({
         name: z.string(),
         mimeType: z.string(),

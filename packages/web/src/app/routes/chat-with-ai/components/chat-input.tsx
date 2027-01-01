@@ -7,6 +7,7 @@ import {
   Info,
   Mic,
   Paperclip,
+  Plus,
   TriangleAlert,
 } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
@@ -25,6 +26,7 @@ import {
   FileUpload,
   FileUploadTrigger,
   useFileUploadDragging,
+  useFileUploadPicker,
 } from '@/components/prompt-kit/file-upload';
 import {
   PromptInput,
@@ -34,6 +36,13 @@ import {
   PromptInputTextareaProps,
 } from '@/components/prompt-kit/prompt-input';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { AdminContextChip } from '@/features/chat/components/admin-context-chip';
 import {
   NoteStrip,
@@ -69,6 +78,7 @@ export function ChatInput({
   onInputChange,
   placeholder,
   leftActions,
+  composerMenu,
   minimal = false,
   minimalUntilFocus = false,
   onFocusChange,
@@ -93,6 +103,7 @@ export function ChatInput({
   onInputChange?: (hasInput: boolean) => void;
   placeholder: string;
   leftActions?: React.ReactNode;
+  composerMenu?: ComposerMenu;
   minimal?: boolean;
   minimalUntilFocus?: boolean;
   onFocusChange?: (focused: boolean) => void;
@@ -497,17 +508,21 @@ export function ChatInput({
           )}
           {showToolbar && (
             <PromptInputActions className="h-8 min-w-0 gap-1">
-              <PromptInputAction tooltip={t('Attach files')}>
-                <FileUploadTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label={t('Attach files')}
-                    className={ICON_BUTTON_CLASS}
-                  >
-                    <Paperclip className="size-4" />
-                  </button>
-                </FileUploadTrigger>
-              </PromptInputAction>
+              {composerMenu ? (
+                <ComposerAddMenu menu={composerMenu} />
+              ) : (
+                <PromptInputAction tooltip={t('Attach files')}>
+                  <FileUploadTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label={t('Attach files')}
+                      className={ICON_BUTTON_CLASS}
+                    >
+                      <Paperclip className="size-4" />
+                    </button>
+                  </FileUploadTrigger>
+                </PromptInputAction>
+              )}
               {leftActions}
               <div className="flex-1" />
               {isRecording ? (
@@ -635,6 +650,45 @@ function ComposerTextarea({
 }
 
 const INPUT_AREA_CLASS = 'min-h-11 px-1.75 pt-1.5 text-base leading-5.5';
+function ComposerAddMenu({ menu }: { menu: ComposerMenu }) {
+  const openFiles = useFileUploadPicker();
+  return (
+    <DropdownMenu modal={false}>
+      <PromptInputAction tooltip={t('Add files and tools')}>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            aria-label={t('Add files and tools')}
+            data-testid="composer-add-menu"
+            className={cn(
+              ICON_BUTTON_CLASS,
+              'relative data-[state=open]:bg-gray-3',
+            )}
+          >
+            <Plus className="size-4" />
+            {menu.active && (
+              <span className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-accent-10" />
+            )}
+          </button>
+        </DropdownMenuTrigger>
+      </PromptInputAction>
+      <DropdownMenuContent
+        align="start"
+        side="top"
+        className="w-72"
+        data-testid="tool-sources-menu"
+      >
+        <DropdownMenuItem onSelect={openFiles}>
+          <Paperclip className="size-4" />
+          {t('Add files')}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        {menu.items}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 const ICON_BUTTON_CLASS = cn(
   'flex size-9 shrink-0 sm:size-8 cursor-pointer items-center justify-center rounded-full text-gray-11 transition-colors duration-(--dur-micro) ease-[ease] hover:bg-gray-3',
   focusRing,
@@ -732,3 +786,5 @@ export type ComposerHandle = {
   fill: (text: string) => void;
   dropFailedDraft: () => void;
 };
+
+type ComposerMenu = { items: React.ReactNode; active: boolean };
