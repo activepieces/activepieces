@@ -72,7 +72,7 @@ import TestWebhookDialog from '@/app/builder/test-step/custom-test-step/test-web
 const NO_SAMPLE_NOTE =
   'No sample data arrived after 30 seconds. It can still arrive while this dialog stays open. If it does not, check the request and the trigger settings, then send again.';
 
-function catchWebhookTrigger(input: Record<string, unknown>): FlowTrigger {
+function catchWebhookTrigger(input: Record<string, unknown>) {
   return {
     name: 'trigger',
     valid: true,
@@ -86,7 +86,7 @@ function catchWebhookTrigger(input: Record<string, unknown>): FlowTrigger {
       propertySettings: {},
       input,
     },
-  };
+  } satisfies FlowTrigger;
 }
 
 function mount(
@@ -147,6 +147,54 @@ describe('TestWebhookDialog (trigger)', () => {
     expect(sendButton().disabled).toBe(false);
   });
 
+  it.each([
+    {
+      authType: 'basic',
+      authFields: { username: 'exemple', password: 'été' },
+      headers: { Authorization: 'Basic ZXhlbXBsZTrDqXTDqQ==' },
+    },
+    {
+      authType: 'header',
+      authFields: { headerName: ' x-sample ', headerValue: 'demo' },
+      headers: { 'x-sample': 'demo' },
+    },
+  ])(
+    'sends configured $authType auth without asking for it again',
+    async ({ authType, authFields, headers }) => {
+      axiosMock.mockResolvedValue({});
+      mount(catchWebhookTrigger({ authType, authFields }));
+
+      expect(screen.queryAllByText(/^This trigger /)).toHaveLength(0);
+      fireEvent.click(sendButton());
+
+      await waitFor(() =>
+        expect(axiosMock).toHaveBeenCalledWith(
+          expect.objectContaining({ headers }),
+        ),
+      );
+    },
+  );
+
+  it('does not prefill headers for a different piece', async () => {
+    axiosMock.mockResolvedValue({});
+    const trigger = catchWebhookTrigger({
+      authType: 'header',
+      authFields: { headerName: 'x-sample', headerValue: 'demo' },
+    });
+    mount({
+      ...trigger,
+      settings: { ...trigger.settings, pieceName: '@activepieces/piece-other' },
+    });
+
+    fireEvent.click(sendButton());
+
+    await waitFor(() =>
+      expect(axiosMock).toHaveBeenCalledWith(
+        expect.objectContaining({ headers: {} }),
+      ),
+    );
+  });
+
   it('sends a user-typed Authorization header unchanged', async () => {
     axiosMock.mockResolvedValue({});
     mount(catchWebhookTrigger({ authType: 'basic' }));
@@ -187,7 +235,7 @@ describe('TestWebhookDialog (trigger)', () => {
       name: 'a named auth header',
       input: {
         authType: 'header',
-        authFields: { headerName: 'x-api-key', headerValue: 'secret' },
+        authFields: { headerName: 'x-api-key', headerValue: '{{key}}' },
       },
       note: 'This trigger only accepts requests that include the x-api-key header. Add the header in the Headers tab before you send.',
     },
@@ -203,7 +251,7 @@ describe('TestWebhookDialog (trigger)', () => {
       name: 'Basic Auth',
       input: {
         authType: 'basic',
-        authFields: { username: 'user', password: 's3cret' },
+        authFields: { username: 'user', password: '{{password}}' },
       },
       note: 'This trigger uses Basic Auth. Add an Authorization header with the username and password from the trigger settings before you send.',
     },
@@ -225,10 +273,18 @@ describe('TestWebhookDialog (trigger)', () => {
     },
   ])(
     'tells the user before sending that the trigger requires $name',
-    ({ input, note }) => {
+    async ({ input, note }) => {
+      axiosMock.mockResolvedValue({});
       mount(catchWebhookTrigger(input));
 
       expect(screen.getByText(note)).toBeTruthy();
+      fireEvent.click(sendButton());
+
+      await waitFor(() =>
+        expect(axiosMock).toHaveBeenCalledWith(
+          expect.objectContaining({ headers: {} }),
+        ),
+      );
     },
   );
 
