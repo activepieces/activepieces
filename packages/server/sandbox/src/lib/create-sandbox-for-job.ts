@@ -102,6 +102,11 @@ function ssrfEnv(settings: SandboxSettings): Record<string, string> {
     if (settings.SSRF_ALLOW_LIST.length > 0) {
         env['AP_SSRF_ALLOW_LIST'] = settings.SSRF_ALLOW_LIST.join(',')
     }
+    const containerType = (process.env['AP_CONTAINER_TYPE'] ?? 'WORKER_AND_APP').trim().toUpperCase()
+    const frontendUrl = process.env['AP_FRONTEND_URL']?.trim()
+    if (containerType === 'WORKER' && frontendUrl) {
+        env['AP_INTERNAL_API_URL'] = `${frontendUrl.replace(/\/+$/, '')}/api/`
+    }
     return env
 }
 

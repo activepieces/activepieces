@@ -1,7 +1,7 @@
 import { isIP, Socket } from 'node:net'
 import { ssrfIpClassifier } from '@activepieces/core-utils'
 import { SSRFBlockedError } from '@activepieces/shared'
-import type { GuardPolicy, UninstallFn } from './ssrf-guard'
+import { normalizeIp, type GuardPolicy, type UninstallFn } from './ssrf-guard'
 
 export function installSocketConnectGuard(policy: GuardPolicy): UninstallFn {
     const originalConnect = Socket.prototype.connect
@@ -38,11 +38,18 @@ function isBlockedRawIpTarget({ target, policy }: IsBlockedRawIpTargetParams): b
     if (!host || isIP(host) === 0) return false
     if (!ssrfIpClassifier.isBlockedIp({ ip: host, allowList: policy.allowList })) return false
     return !isExemptLoopbackPort({ host, port: target?.port, policy })
+        && !isExemptInternalApiTarget({ host, port: target?.port, policy })
 }
 
 function isExemptLoopbackPort({ host, port, policy }: IsExemptLoopbackPortParams): boolean {
     if (!LOOPBACK_IPS.has(host) || port === undefined) return false
     return policy.allowedLoopbackPorts.has(port)
+}
+
+function isExemptInternalApiTarget({ host, port, policy }: IsExemptLoopbackPortParams): boolean {
+    const allowed = policy.allowedInternalApi
+    if (!allowed || port === undefined) return false
+    return port === allowed.port && allowed.resolvedIps.has(normalizeIp(host))
 }
 
 function buildBlockedError({ host, ip }: BuildBlockedErrorParams): SSRFBlockedError {
