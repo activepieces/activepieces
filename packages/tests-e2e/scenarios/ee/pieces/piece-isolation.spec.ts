@@ -1,82 +1,127 @@
-import { gzipSync } from 'node:zlib';
-
 import { randomInt } from 'node:crypto';
-import { test } from '../../../fixtures';
-import { e2eFlows } from '../../../fixtures/flows';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import type { APIRequestContext, APIResponse } from '@playwright/test';
+import { e2eApi, E2eSession } from '../../../fixtures/api';
+import { expect, test } from '../../../fixtures/platform-pieces';
+import privateEcho from '../../../fixtures/templates/private-echo.json';
 import { BuilderPage } from '../../../pages/builder.page';
 
-/**
- * EE: Bad piece isolation test.
- *
- * Uploads a custom piece whose package.json contains a workspace:* dependency
- * (simulating an accidentally mis-published piece). Verifies that the bad piece's
- * install failure does NOT prevent a standard Webhook flow from succeeding.
- *
- * Requires a platform admin token (EE only).
- */
-test.describe('Piece isolation — EE', () => {
-  test('broken custom piece does not prevent webhook flow from running', async ({ page, request, session, seed }) => {
-    test.setTimeout(180000);
+test.describe('Piece isolation', { tag: ['@feature:pieces', '@platform-state'] }, () => {
+  test.describe.configure({ timeout: 180_000 });
 
-    const authHeaders = { Authorization: `Bearer ${session.token}` };
-
-    // Upload a bad custom piece that has workspace:* in its dependencies.
-    // The archive is a minimal tarball with a package.json that contains a
-    // workspace protocol dependency which bun cannot resolve on install.
-    const badPackageJson = JSON.stringify({
-      name: '@test/broken-piece',
-      version: '0.0.1',
-      dependencies: {
-        'some-internal-package': 'workspace:*',
-      },
+  test('a piece that fails to install does not stop the next piece install or its flow', async ({ page, request, session, privatePiece }) => {
+    const failed = await installArchive({
+      request,
+      session,
+      pieceName: BROKEN_PIECE.name,
+      pieceVersion: BROKEN_PIECE.version,
+      archive: gzipTar([{ name: PACKAGE_JSON, content: Buffer.from(JSON.stringify(BROKEN_PIECE.packageJson)) }]),
     });
-
-    const tarball = createGzippedTarball('package/package.json', badPackageJson);
-
-    // POST the broken piece archive to the platform pieces endpoint
-    const uploadResponse = await request.post('/api/v1/pieces', {
-      headers: authHeaders,
-      multipart: {
-        pieceArchive: {
-          name: 'broken-piece.tgz',
-          mimeType: 'application/gzip',
-          buffer: tarball,
-        },
-      },
+    expect(failed.status()).toBe(400);
+    expect(await failed.json(), 'The upload must fail in the install, not in the request validation').toMatchObject({
+      code: 'ENGINE_OPERATION_FAILURE',
+      params: { message: expect.stringContaining(BROKEN_PIECE.unresolvableDependency) },
     });
+    expect(await e2eApi.callApiStatus({
+      request,
+      session,
+      method: 'GET',
+      path: `/api/v1/pieces/${BROKEN_PIECE.name}?projectId=${session.projectId}`,
+    })).toBe(404);
 
-    // Upload may fail with 4xx if EE endpoint is not available — skip gracefully
-    test.skip(uploadResponse.status() === 404, 'Piece upload endpoint not available in this build');
+    const freshVersion = `0.0.${Date.now()}`;
+    const installed = await installArchive({
+      request,
+      session,
+      pieceName: privatePiece.name,
+      pieceVersion: freshVersion,
+      archive: withVersion({ archive: privatePiece.archive.buffer, version: freshVersion }),
+    });
+    expect(installed.status(), `A new piece did not install after the failed one: ${await installed.text()}`).toBe(201);
+    expect(await privatePiece.trackInstalled()).toMatchObject({ name: privatePiece.name, version: freshVersion });
 
-    // Even if the upload succeeds and bun fails to install the broken piece,
-    // a regular Webhook flow must still execute successfully
-    const { webhookUrl } = await e2eFlows.publishWebhookEchoFlow({ seed });
-    const value = randomInt(1, 1000000);
+    const { webhookUrl } = await privatePiece.seedFlow({ template: privateEcho });
+    const value = randomInt(1, 1_000_000);
     await new BuilderPage(page).expectSyncWebhookResponse({
       url: `${webhookUrl}/sync?value=${value}`,
-      expected: { value: String(value) },
+      expected: { message: 'custom-piece-works', value: String(value) },
     });
   });
 });
 
-// Build a minimal gzipped ustar archive in memory using only Node built-ins,
-// so the test does not depend on tar-stream (unavailable in the Checkly runtime)
-// or dynamic imports (unsupported in its sandbox). Numeric header fields (uid,
-// gid, mtime) are left as the zero-fill, which tar reads as 0.
-function createGzippedTarball(name: string, content: string): Buffer {
-  const data = Buffer.from(content, 'utf8');
-  const header = Buffer.alloc(512);
+async function installArchive({ request, session, pieceName, pieceVersion, archive }: {
+  request: APIRequestContext;
+  session: E2eSession;
+  pieceName: string;
+  pieceVersion: string;
+  archive: Buffer;
+}): Promise<APIResponse> {
+  return request.post('/api/v1/pieces', {
+    headers: { Authorization: `Bearer ${session.token}` },
+    timeout: INSTALL_TIMEOUT_MS,
+    multipart: {
+      packageType: 'ARCHIVE',
+      scope: 'PLATFORM',
+      pieceName,
+      pieceVersion,
+      pieceArchive: { name: `${pieceName}-${pieceVersion}.tgz`, mimeType: 'application/gzip', buffer: archive },
+    },
+  });
+}
+
+function withVersion({ archive, version }: { archive: Buffer; version: string }): Buffer {
+  return gzipTar(readTar(gunzipSync(archive)).map((entry) => entry.name === PACKAGE_JSON
+    ? { name: entry.name, content: Buffer.from(JSON.stringify({ ...JSON.parse(entry.content.toString('utf8')), version })) }
+    : entry));
+}
+
+function readTar(tar: Buffer): TarEntry[] {
+  const entries: TarEntry[] = [];
+  let offset = 0;
+  while (offset + TAR_BLOCK <= tar.length && tar[offset] !== 0) {
+    const name = readTarField({ tar, start: offset, length: 100 });
+    const size = parseInt(readTarField({ tar, start: offset + 124, length: 12 }), 8);
+    entries.push({ name, content: tar.subarray(offset + TAR_BLOCK, offset + TAR_BLOCK + size) });
+    offset += TAR_BLOCK + Math.ceil(size / TAR_BLOCK) * TAR_BLOCK;
+  }
+  return entries;
+}
+
+function readTarField({ tar, start, length }: { tar: Buffer; start: number; length: number }): string {
+  return tar.toString('utf8', start, start + length).split('\0')[0].trim();
+}
+
+function gzipTar(entries: TarEntry[]): Buffer {
+  return gzipSync(Buffer.concat([...entries.flatMap(tarBlocks), Buffer.alloc(2 * TAR_BLOCK)]));
+}
+
+function tarBlocks({ name, content }: TarEntry): Buffer[] {
+  const header = Buffer.alloc(TAR_BLOCK);
   header.write(name, 0, 100, 'utf8');
-  header.write('0000644\0', 100, 8, 'utf8'); // mode
-  header.write(`${data.length.toString(8).padStart(11, '0')}\0`, 124, 12, 'utf8'); // size
-  header.write('0', 156, 1, 'utf8'); // typeflag: regular file
-  header.write('ustar\0', 257, 6, 'utf8'); // magic
-  header.write('00', 263, 2, 'utf8'); // version
-  header.fill(' ', 148, 156); // checksum field is spaces while summing
+  header.write('0000644\0', 100, 8, 'utf8');
+  header.write(`${content.length.toString(8).padStart(11, '0')}\0`, 124, 12, 'utf8');
+  header.write('0', 156, 1, 'utf8');
+  header.write('ustar\0', 257, 6, 'utf8');
+  header.write('00', 263, 2, 'utf8');
+  header.fill(' ', 148, 156);
   const checksum = header.reduce((sum, byte) => sum + byte, 0);
   header.write(`${checksum.toString(8).padStart(6, '0')}\0 `, 148, 8, 'utf8');
-  const padding = (512 - (data.length % 512)) % 512;
-  return gzipSync(
-    Buffer.concat([header, data, Buffer.alloc(padding), Buffer.alloc(1024)]),
-  );
+  return [header, content, Buffer.alloc((TAR_BLOCK - (content.length % TAR_BLOCK)) % TAR_BLOCK)];
 }
+
+const PACKAGE_JSON = 'package/package.json';
+const TAR_BLOCK = 512;
+const INSTALL_TIMEOUT_MS = 120_000;
+const BROKEN_PIECE = {
+  name: 'e2e-broken-piece',
+  version: '0.0.1',
+  unresolvableDependency: 'some-internal-package',
+  packageJson: {
+    name: 'e2e-broken-piece',
+    version: '0.0.1',
+    main: './src/index.js',
+    dependencies: { 'some-internal-package': 'workspace:*' },
+  },
+};
+
+type TarEntry = { name: string; content: Buffer };
