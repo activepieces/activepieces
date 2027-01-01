@@ -5,7 +5,7 @@ import { EmailitApiError, emailitClient } from './common/client';
 export const emailitAuth = PieceAuth.SecretText({
   displayName: 'API Key',
   description:
-    'Get your API key from your [Emailit Workspace Settings](https://app.emailit.com/settings/api-keys). A **Full Access** key works with every action. A **Sending Only** key can send, reschedule, cancel, retry and forward emails, but not read emails or manage domains, audiences, contacts or suppressions.',
+    'Get your API key from your [Emailit Workspace Settings](https://app.emailit.com/settings/api-keys). A **Full Access** key works with every action and webhook trigger. A **Sending Only** key can send, reschedule, cancel, retry and forward emails, but cannot read emails, register webhooks, or manage domains, audiences, contacts or suppressions.',
   required: true,
   validate: async ({ auth }) => {
     try {

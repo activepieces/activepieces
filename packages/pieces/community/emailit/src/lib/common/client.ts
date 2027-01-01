@@ -155,7 +155,7 @@ function failureOf(error: unknown): RawResponse | null {
 
 async function sendOnce(request: EmailitRequest): Promise<RawResponse> {
   const dispatcher = await verifiedTls();
-  const hasBody = request.body !== undefined && request.method !== HttpMethod.GET && request.method !== HttpMethod.DELETE;
+  const hasBody = request.body !== undefined && request.method !== HttpMethod.GET;
   const headers: Record<string, string> = {
     authorization: `Bearer ${apiKeyOf(request.auth)}`,
     accept: 'application/json',

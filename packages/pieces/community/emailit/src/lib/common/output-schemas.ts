@@ -170,6 +170,82 @@ function listOf({ items, extra = [] }: { items: Fields; extra?: Fields }): Outpu
   };
 }
 
+function webhookEventOf(objectFields: Fields): OutputSchema {
+  return {
+    fields: [
+      { key: 'event_id', label: 'Event ID' },
+      { key: 'type', label: 'Event Type' },
+      { key: 'object', label: 'Object', children: objectFields },
+      {
+        key: 'data',
+        label: 'Event Data',
+        children: [{ key: 'object', label: 'Object', children: objectFields }],
+      },
+    ],
+  };
+}
+
+const webhookEmailObjectFields: Fields = [
+  { key: 'id', label: 'Email ID' },
+  { key: 'object', label: 'Object' },
+  { key: 'from', label: 'From' },
+  { key: 'to', label: 'To' },
+  { key: 'subject', label: 'Subject' },
+  { key: 'status', label: 'Status' },
+  { key: 'meta', label: 'Metadata', dynamicKey: true },
+  { key: 'created_at', label: 'Created At', format: 'datetime' },
+  { key: 'updated_at', label: 'Updated At', format: 'datetime' },
+];
+
+const webhookComplaintEmailObjectFields: Fields = [
+  ...webhookEmailObjectFields,
+  { key: 'complaint_type', label: 'Complaint Type' },
+  { key: 'complained_at', label: 'Complained At', format: 'datetime' },
+];
+
+const webhookContactRefFields: Fields = [
+  { key: 'id', label: 'Contact ID' },
+  { key: 'email', label: 'Email', format: 'email' },
+  { key: 'first_name', label: 'First Name' },
+  { key: 'last_name', label: 'Last Name' },
+  { key: 'custom_fields', label: 'Custom Fields', dynamicKey: true },
+];
+
+const webhookAudienceRefFields: Fields = [
+  { key: 'id', label: 'Audience ID' },
+  { key: 'name', label: 'Audience Name' },
+];
+
+const webhookFormSubmissionObjectFields: Fields = [
+  { key: 'id', label: 'Submission ID' },
+  { key: 'object', label: 'Object' },
+  {
+    key: 'form',
+    label: 'Form',
+    children: [
+      { key: 'id', label: 'Form ID' },
+      { key: 'name', label: 'Form Name' },
+    ],
+  },
+  { key: 'variant', label: 'Variant' },
+  { key: 'contact', label: 'Contact', children: webhookContactRefFields },
+  { key: 'payload', label: 'Submission Payload', dynamicKey: true },
+  { key: 'created_at', label: 'Submitted At', format: 'datetime' },
+];
+
+const webhookSubscriberObjectFields: Fields = [
+  { key: 'id', label: 'Subscriber ID' },
+  { key: 'object', label: 'Object' },
+  { key: 'subscribed', label: 'Subscribed', format: 'boolean' },
+  { key: 'subscribed_at', label: 'Subscribed At', format: 'datetime' },
+  { key: 'unsubscribed_at', label: 'Unsubscribed At', format: 'datetime' },
+  { key: 'audience', label: 'Audience', children: webhookAudienceRefFields },
+  { key: 'contact', label: 'Contact', children: webhookContactRefFields },
+  { key: 'previous', label: 'Previous Values', dynamicKey: true },
+  { key: 'created_at', label: 'Created At', format: 'datetime' },
+  { key: 'updated_at', label: 'Updated At', format: 'datetime' },
+];
+
 const customApiCall: OutputSchema = {
   fields: [
     { key: 'status', label: 'Status Code', format: 'number' },
@@ -332,5 +408,205 @@ export const emailitSchemas = {
     ],
   } satisfies OutputSchema,
   templateList: listOf({ items: templateFields }),
+  template: {
+    fields: [
+      ...templateFields,
+      { key: 'html', label: 'HTML', format: 'html' },
+      { key: 'text', label: 'Plain Text' },
+      { key: 'preview_url', label: 'Preview URL', format: 'url' },
+    ],
+  } satisfies OutputSchema,
+  emailBody: {
+    fields: [
+      { key: 'text', label: 'Plain Text Body' },
+      { key: 'html', label: 'HTML Body', format: 'html' },
+    ],
+  } satisfies OutputSchema,
+  audience: {
+    fields: [
+      ...audienceFields,
+      { key: 'token', label: 'Token' },
+      { key: 'visibility', label: 'Visibility' },
+      { key: 'double_opt_in', label: 'Double Opt-In', format: 'boolean' },
+      { key: 'alreadyExists', label: 'Already Exists', format: 'boolean' },
+    ],
+  } satisfies OutputSchema,
+  subscriberList: listOf({ items: subscriberFields }),
+  contactList: listOf({ items: contactFields }),
+  contactTags: {
+    fields: [
+      { key: 'id', label: 'Contact ID' },
+      { key: 'email', label: 'Email', format: 'email' },
+      { key: 'tags', label: 'Tags' },
+      { key: 'changed', label: 'Changed Tags' },
+    ],
+  } satisfies OutputSchema,
+  contactScore: {
+    fields: [
+      { key: 'id', label: 'Contact ID' },
+      { key: 'email', label: 'Email', format: 'email' },
+      { key: 'score', label: 'Score', format: 'number' },
+      { key: 'previous_score', label: 'Previous Score', format: 'number' },
+    ],
+  } satisfies OutputSchema,
+  suppressionList: listOf({ items: suppressionFields }),
+  campaign: {
+    fields: [
+      { key: 'id', label: 'Campaign ID' },
+      { key: 'name', label: 'Name' },
+      { key: 'status', label: 'Status' },
+      { key: 'subject', label: 'Subject' },
+      { key: 'from_email', label: 'From Email', format: 'email' },
+      { key: 'from_name', label: 'From Name' },
+      { key: 'reply_to', label: 'Reply-To' },
+      { key: 'preview_text', label: 'Preview Text' },
+      { key: 'content_type', label: 'Content Type' },
+      { key: 'scheduled_at', label: 'Scheduled At', format: 'datetime' },
+      { key: 'sent_at', label: 'Sent At', format: 'datetime' },
+      { key: 'created_at', label: 'Created At', format: 'datetime' },
+      { key: 'updated_at', label: 'Updated At', format: 'datetime' },
+    ],
+  } satisfies OutputSchema,
+  campaignList: listOf({
+    items: [
+      { key: 'id', label: 'Campaign ID' },
+      { key: 'name', label: 'Name' },
+      { key: 'status', label: 'Status' },
+      { key: 'subject', label: 'Subject' },
+      { key: 'scheduled_at', label: 'Scheduled At', format: 'datetime' },
+      { key: 'sent_at', label: 'Sent At', format: 'datetime' },
+      { key: 'created_at', label: 'Created At', format: 'datetime' },
+    ],
+  }),
+  automationList: listOf({
+    items: [
+      { key: 'id', label: 'Automation ID' },
+      { key: 'name', label: 'Name' },
+      { key: 'status', label: 'Status' },
+      { key: 'context', label: 'Context' },
+      { key: 'created_at', label: 'Created At', format: 'datetime' },
+      { key: 'updated_at', label: 'Updated At', format: 'datetime' },
+    ],
+  }),
+  automationTriggered: {
+    fields: [
+      { key: 'automation_id', label: 'Automation ID' },
+      { key: 'message', label: 'Message' },
+    ],
+  } satisfies OutputSchema,
+  automationExited: {
+    fields: [
+      { key: 'automation_id', label: 'Automation ID' },
+      { key: 'contact_id', label: 'Contact ID' },
+      { key: 'canceled_runs', label: 'Canceled Runs' },
+      { key: 'unsubscribed', label: 'Unsubscribed', format: 'boolean' },
+    ],
+  } satisfies OutputSchema,
+  form: {
+    fields: [
+      { key: 'id', label: 'Form ID' },
+      { key: 'name', label: 'Name' },
+      { key: 'type', label: 'Type' },
+      { key: 'status', label: 'Status' },
+      { key: 'created_at', label: 'Created At', format: 'datetime' },
+      { key: 'updated_at', label: 'Updated At', format: 'datetime' },
+    ],
+  } satisfies OutputSchema,
+  formList: listOf({
+    items: [
+      { key: 'id', label: 'Form ID' },
+      { key: 'name', label: 'Name' },
+      { key: 'type', label: 'Type' },
+      { key: 'status', label: 'Status' },
+      { key: 'created_at', label: 'Created At', format: 'datetime' },
+    ],
+  }),
+  segmentList: listOf({
+    items: [
+      { key: 'id', label: 'Segment ID' },
+      { key: 'name', label: 'Name' },
+      { key: 'contacts_count', label: 'Contacts Count', format: 'number' },
+      { key: 'created_at', label: 'Created At', format: 'datetime' },
+      { key: 'updated_at', label: 'Updated At', format: 'datetime' },
+    ],
+  }),
+  verificationList: {
+    fields: [
+      { key: 'id', label: 'Verification List ID' },
+      { key: 'name', label: 'Name' },
+      { key: 'status', label: 'Status' },
+      { key: 'email_count', label: 'Email Count', format: 'number' },
+      { key: 'valid_emails_count', label: 'Valid Emails Count', format: 'number' },
+      { key: 'invalid_emails_count', label: 'Invalid Emails Count', format: 'number' },
+      { key: 'dispatched_jobs', label: 'Dispatched Jobs', format: 'number' },
+      { key: 'stats', label: 'Stats', dynamicKey: true },
+      { key: 'created_at', label: 'Created At', format: 'datetime' },
+    ],
+  } satisfies OutputSchema,
+  verificationListResults: listOf({
+    items: [
+      { key: 'email', label: 'Email', format: 'email' },
+      { key: 'status', label: 'Status' },
+      { key: 'result', label: 'Result' },
+      { key: 'risk', label: 'Risk' },
+      { key: 'score', label: 'Score', format: 'number' },
+      { key: 'did_you_mean', label: 'Did You Mean' },
+    ],
+  }),
+  trackedEvent: {
+    fields: [
+      { key: 'id', label: 'Event ID' },
+      { key: 'object', label: 'Object' },
+      { key: 'type', label: 'Event Type' },
+      { key: 'created_at', label: 'Created At', format: 'datetime' },
+      { key: 'data', label: 'Event Data', dynamicKey: true },
+    ],
+  } satisfies OutputSchema,
+  trackedEventBatch: {
+    fields: [
+      {
+        key: 'events',
+        label: 'Recorded Events',
+        listItems: [
+          { key: 'id', label: 'Event ID' },
+          { key: 'object', label: 'Object' },
+          { key: 'type', label: 'Event Type' },
+          { key: 'created_at', label: 'Created At', format: 'datetime' },
+        ],
+      },
+      { key: 'count', label: 'Count', format: 'number' },
+    ],
+  } satisfies OutputSchema,
+  eventList: listOf({
+    items: [
+      { key: 'id', label: 'Event ID' },
+      { key: 'type', label: 'Event Type' },
+      { key: 'created_at', label: 'Created At', format: 'datetime' },
+      { key: 'data', label: 'Event Data', dynamicKey: true },
+    ],
+  }),
+  commerceRecord: {
+    fields: [
+      { key: 'id', label: 'ID' },
+      { key: 'object', label: 'Object' },
+      { key: 'status', label: 'Status' },
+      { key: 'currency', label: 'Currency' },
+      { key: 'total', label: 'Total', format: 'number' },
+      { key: 'created_at', label: 'Created At', format: 'datetime' },
+      { key: 'updated_at', label: 'Updated At', format: 'datetime' },
+    ],
+  } satisfies OutputSchema,
+  emailWebhookEvent: webhookEventOf(webhookEmailObjectFields),
+  emailComplaintWebhookEvent: webhookEventOf(webhookComplaintEmailObjectFields),
+  formSubmittedWebhookEvent: webhookEventOf(webhookFormSubmissionObjectFields),
+  subscriberWebhookEvent: webhookEventOf(webhookSubscriberObjectFields),
+  genericWebhookEvent: {
+    fields: [
+      { key: 'event_id', label: 'Event ID' },
+      { key: 'type', label: 'Event Type' },
+      { key: 'object', label: 'Event Object', dynamicKey: true },
+      { key: 'data', label: 'Event Data', dynamicKey: true },
+    ],
+  } satisfies OutputSchema,
   customApiCall,
 };

@@ -10,6 +10,7 @@ import { listTemplatesAction } from '../src/lib/actions/list-templates';
 import { removeSubscriberAction } from '../src/lib/actions/remove-subscriber';
 import { removeSuppressionAction } from '../src/lib/actions/remove-suppression';
 import { rescheduleEmailAction } from '../src/lib/actions/reschedule-email';
+import { formatEventType, trackEventAction } from '../src/lib/actions/track-event';
 import { updateSubscriberAction } from '../src/lib/actions/update-subscriber';
 import { upsertContactAction } from '../src/lib/actions/upsert-contact';
 import { replies, run, stubFetch } from './helpers';
@@ -118,6 +119,67 @@ describe('other actions', () => {
     const seen = stubFetch(replies([{ body: { data: [], total_records: 0, per_page: 5, current_page: 1, total_pages: 0 } }]));
     expect(await run({ action: listTemplatesAction, props: { name: 'welc', limit: 5 } })).toEqual({ items: [], count: 0, page: 1, hasMore: false, totalRecords: 0 });
     expect(Object.fromEntries(seen[0].url.searchParams)).toEqual({ 'filter[name]': 'welc', per_page: '5', page: '1' });
+  });
+  test('track_event prefixes c:/w:, preserves explicit prefix, and posts attribution and JSON payloads', async () => {
+    expect(formatEventType('custom', 'order.completed')).toBe('c:order.completed');
+    expect(formatEventType('workspace', 'invoice.paid')).toBe('w:invoice.paid');
+    expect(formatEventType('custom', 'w:already.prefixed')).toBe('w:already.prefixed');
+
+    const seen = stubFetch(replies([
+      { status: 201, body: { object: 'event', id: 'evt_1', type: 'c:order.completed', created_at: '2026-10-01T12:00:00Z' } },
+      { status: 201, body: { object: 'event', id: 'evt_2', type: 'w:trial.started', created_at: '2026-10-01T12:05:00Z' } },
+    ]));
+
+    const first = await run({
+      action: trackEventAction,
+      props: {
+        event_scope: 'custom',
+        event_name: ' order.completed ',
+        email: ' ada@example.com ',
+        properties: { amount: 49, currency: 'USD' },
+        occurred_at: '1790846045000',
+        context: '{"source":"checkout"}',
+      },
+    });
+    expect(first).toMatchObject({ id: 'evt_1', type: 'c:order.completed' });
+    expect(seen[0]).toMatchObject({
+      method: 'POST',
+      body: {
+        type: 'c:order.completed',
+        email: 'ada@example.com',
+        properties: { amount: 49, currency: 'USD' },
+        occurred_at: 1790846045000,
+        context: { source: 'checkout' },
+      },
+    });
+    expect(seen[0].url.pathname).toBe('/v2/events');
+
+    await run({
+      action: trackEventAction,
+      props: {
+        event_scope: 'workspace',
+        event_name: 'trial.started',
+        contact_id: 'con_1',
+        anonymous_id: 'anon_1',
+        occurred_at: '2026-10-01T12:05:00Z',
+      },
+    });
+    expect(seen[1].body).toEqual({
+      type: 'w:trial.started',
+      contact_id: 'con_1',
+      anonymous_id: 'anon_1',
+      occurred_at: '2026-10-01T12:05:00.000Z',
+    });
+
+    await expect(
+      run({ action: trackEventAction, props: { event_scope: 'custom', event_name: '   ' } }),
+    ).rejects.toThrow('Event Name is required');
+    await expect(
+      run({ action: trackEventAction, props: { event_scope: 'custom', event_name: 'x', properties: '[1,2]' } }),
+    ).rejects.toThrow('Event Properties must be a JSON object');
+    await expect(
+      run({ action: trackEventAction, props: { event_scope: 'custom', event_name: 'x', occurred_at: 'not-a-date' } }),
+    ).rejects.toThrow('not a valid date-time');
   });
 });
 
