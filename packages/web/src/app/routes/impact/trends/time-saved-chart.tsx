@@ -4,6 +4,8 @@ import { Clock } from 'lucide-react';
 
 import { formatUtils } from '@/lib/format-utils';
 
+import { impactRunsUtils } from '../lib/impact-runs-utils';
+
 import { AnalyticsAreaChart } from './analytics-area-chart';
 
 type TimeSavedChartProps = {
@@ -11,17 +13,11 @@ type TimeSavedChartProps = {
 };
 
 export function TimeSavedChart({ report }: TimeSavedChartProps) {
-  const chartData =
-    report?.runs
-      .map((data) => ({
-        date: data.day,
-        minutesSaved:
-          (report?.flows.find((flow) => flow.flowId === data.flowId)
-            ?.timeSavedPerRun ?? 0) * data.runs,
-      }))
-      .sort(
-        (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
-      ) ?? [];
+  const chartData = report
+    ? impactRunsUtils
+        .sumTimeSavedByDay({ runs: report.runs, flows: report.flows })
+        .map(({ day, total }) => ({ date: day, minutesSaved: total }))
+    : [];
 
   return (
     <AnalyticsAreaChart
