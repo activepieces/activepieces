@@ -1,9 +1,7 @@
-import { HttpMethod, createCustomApiCallAction, httpClient } from '@activepieces/pieces-common';
-import { PieceAuth, createPiece } from '@activepieces/pieces-framework';
+import { PieceCategory, createPiece } from '@activepieces/pieces-framework';
 import { getFliqrAccountDetails } from './lib/actions/get-account-details';
-import { fliqrConfig } from './lib/common/models';
+import { fliqrCustomApiCall } from './lib/actions/custom-api-call';
 import { getFliqrAccountFlows } from './lib/actions/get-account-flows';
-import { PieceCategory } from '@activepieces/pieces-framework';
 import { fliqrAuth } from './lib/auth';
 
 export const fliqrAi = createPiece({
@@ -11,20 +9,14 @@ export const fliqrAi = createPiece({
   description:
     'Omnichannel AI chatbot enhancing customer interactions across WhatsApp, Facebook, Instagram, Telegram, and 6 other platforms.',
 
-  minimumSupportedRelease: '0.30.0',
+  minimumSupportedRelease: '0.88.2',
   logoUrl: 'https://cdn.activepieces.com/pieces/fliqr-ai.png',
-  authors: ["drona2938"],
+  authors: ['drona2938', 'Talaljaber'],
   categories: [PieceCategory.COMMUNICATION,PieceCategory.CUSTOMER_SUPPORT,PieceCategory.MARKETING],
   auth: fliqrAuth,
   actions: [ getFliqrAccountDetails, 
     getFliqrAccountFlows,
-    createCustomApiCallAction({
-      baseUrl: () => fliqrConfig.baseUrl,
-      auth: fliqrAuth,
-      authMapping: async (auth) => ({
-        [fliqrConfig.accessTokenHeaderKey]: `${auth}`,
-      }),
-    }),
+    fliqrCustomApiCall,
   ],
   triggers: [],
 });
