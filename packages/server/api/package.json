@@ -100,7 +100,7 @@
     "redlock": "5.0.0-beta.2",
     "request-filtering-agent": "3.2.1",
     "samlify": "2.13.0",
-    "semver": "7.6.0",
+    "semver": "7.8.6",
     "simple-git": "3.36.0",
     "socket.io": "4.8.1",
     "sqlite3": "5.1.7",
