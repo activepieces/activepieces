@@ -31,6 +31,10 @@ export const listManagedPagesAction = createAction({
         ...facebookPagesCommon.cursorQuery({ limit: propsValue.limit, after: propsValue.after }),
       },
     });
-    return facebookPagesCommon.toCursorPage({ response });
+    const page = facebookPagesCommon.toCursorPage({ response });
+    if (page.items.length === 0) {
+      await facebookPagesCommon.throwNoPagesError({ accessToken: auth.access_token });
+    }
+    return page;
   },
 });
