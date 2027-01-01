@@ -352,6 +352,9 @@ export function createHandlers(log: FastifyBaseLogger, assignment: WorkerGroupAs
         async agentCreditsLeft(input) {
             return agentRpcHandlers(agentRpcLog(log, input)).agentCreditsLeft(input)
         },
+        async recordShieldEvents(input) {
+            return agentRpcHandlers(agentRpcLog(log, input)).recordShieldEvents(input)
+        },
 
         async updateProjectContext(input) {
             return agentRpcHandlers(agentRpcLog(log, input)).updateProjectContext(input)

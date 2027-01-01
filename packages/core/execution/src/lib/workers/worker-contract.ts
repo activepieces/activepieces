@@ -1,4 +1,5 @@
 import { ActivepiecesAiBilling, AiChargeBasis, AIProviderName, AiProviderCredentials, AiProviderKeyStatus, ProviderOutcomeSignal } from '@activepieces/core-utils'
+import { ShieldEventInput, ShieldRule } from '@activepieces/core-guardrails'
 import { AgentPieceToolMetadata, PiecePackage } from '@activepieces/core-piece-types'
 import { StreamStepProgress } from '../engine/engine-operation'
 import { GetFlowVersionForWorkerRequest, UploadRunLogsRequest } from '../engine/requests'
@@ -98,6 +99,7 @@ export type WorkerToApiContract = {
     updateAgentProgress(input: UpdateAgentProgressRequest): Promise<void>
     heartbeatAgentConversation(input: HeartbeatAgentConversationRequest): Promise<void>
     agentCreditsLeft(input: AgentCreditsLeftRequest): Promise<number | null>
+    recordShieldEvents(input: RecordShieldEventsRequest): Promise<void>
     updateProjectContext(input: UpdateProjectContextRequest): Promise<void>
     executeAgentTool(input: ExecuteAgentToolRequest): Promise<ExecuteAgentToolResponse>
     resumeFlowStep(input: ResumeFlowStepRequest): Promise<void>
@@ -195,6 +197,7 @@ export type AgentConfigResponse = {
     platformTier?: { id: string, name: string }
     candidates?: AgentModelCandidate[]
     fastCandidate?: AgentModelCandidate
+    shieldRules?: ShieldRule[]
 }
 
 export type AgentModelCandidate = AiModelCandidate & {
@@ -287,6 +290,13 @@ export type AgentCreditsLeftRequest = {
     platformId: string
     conversationId: string
     pendingCredits: number
+}
+
+export type RecordShieldEventsRequest = {
+    platformId: string
+    conversationId: string
+    runId?: string
+    events: ShieldEventInput[]
 }
 
 export type UpdateProjectContextRequest = {

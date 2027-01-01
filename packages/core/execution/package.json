@@ -1,6 +1,6 @@
 {
   "name": "@activepieces/core-execution",
-  "version": "0.36.1",
+  "version": "0.37.0",
   "type": "commonjs",
   "main": "./dist/src/index.js",
   "scripts": {
@@ -11,6 +11,7 @@
   "dependencies": {
     "@activepieces/core-utils": "workspace:*",
     "@activepieces/core-piece-types": "workspace:*",
+    "@activepieces/core-guardrails": "workspace:*",
     "dayjs": "1.11.9",
     "semver": "7.6.0",
     "socket.io-client": "4.8.1",

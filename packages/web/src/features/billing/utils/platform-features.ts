@@ -106,6 +106,10 @@ export const PLATFORM_FEATURES = {
     featureKey: 'PIECES',
     planThatHasFeature: PlanName.ENTERPRISE,
   },
+  agentShield: {
+    featureKey: 'AGENTS',
+    planThatHasFeature: PlanName.ENTERPRISE,
+  },
   aiProviders: {
     featureKey: 'UNIVERSAL_AI',
     planThatHasFeature: PlanName.PLUS,

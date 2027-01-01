@@ -6,6 +6,7 @@ import { FireAndForgetJobResult, JobContext, JobHandler, JobResultKind } from '.
 import { toResolvedAiFile } from '../../ai/ai-files'
 import { agentAbort } from './agent-abort'
 import { agentMcpClient, McpConnection } from './agent-mcp-client'
+import { AgentShieldGuard, agentShieldGuard } from './agent-shield-guard'
 import { stepResultFrom } from './agent-step-result'
 import { agentTitle } from './agent-title'
 import { agentToolPolicy } from './agent-tool-policy'
@@ -161,10 +162,23 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
                 turnAlreadyCharged: true,
                 ...spreadIfDefined('providerConfigId', config.providerConfigId),
             })
-            const turnModels = turnModelsFor({ config, model, billing, metadata })
-            const fastTurnModel: TurnModel | undefined = isNil(config.platformTier)
+            const shield = agentShieldGuard.create({
+                rules: config.shieldRules ?? [],
+                platformId,
+                projectId: billing.projectId,
+                conversationId,
+                runId,
+                apiClient: ctx.apiClient,
+                classifier: fastModel,
+                attended: source !== AgentRunSource.FLOW_STEP,
+                userEmail: config.userEmail,
+            })
+            await shield.checkInput({ text: userMessage })
+            const turnModels = shieldedTurnModels({ turnModels: turnModelsFor({ config, model, billing, metadata }), shield })
+            const unshieldedFastTurnModel: TurnModel | undefined = isNil(config.platformTier)
                 ? { model: fastModel, provider, modelId: config.fastModelId, thinkingBudget: config.tier.thinkingBudget }
                 : isNil(config.fastCandidate) ? undefined : candidateTurnModel({ candidate: config.fastCandidate, billing, metadata })
+            const fastTurnModel: TurnModel | undefined = isNil(unshieldedFastTurnModel) ? undefined : { ...unshieldedFastTurnModel, model: shield.protect(unshieldedFastTurnModel.model) }
             let answering: TurnModel = turnModels[0]
             const runKey = (): RunKey => ({ provider: answering.provider, providerConfigId: answering.key?.providerConfigId ?? config.providerConfigId, modelId: answering.modelId })
 
@@ -285,7 +299,7 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
             const thinkingStartTime = Date.now()
 
             const autoTitlePromise = agentTitle.generateIfFirstTurn({
-                model: fastTurnModel?.model ?? model, userMessage, previousUiMessages: config.previousUiMessages as unknown[], log, conversationId, abortSignal: abortController.signal,
+                model: fastTurnModel?.model ?? shield.protect(model), userMessage, previousUiMessages: config.previousUiMessages as unknown[], log, conversationId, abortSignal: abortController.signal,
             })
 
             const turn = await agentMcpClient.withStepMcpTools({
@@ -293,13 +307,13 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
                 skip: (dryRun ?? false) || (discoveryOnly ?? false),
                 log,
                 run: (stepMcpToolSet) => {
-                    const baseTools = agentWorkerTools.wrapToolsWithUserWaitBarrier({ tools: { ...allTools, ...agentWorkerTools.wrapToolsWithTaint({ tools: stepMcpToolSet, taintState }) } })
-                    const taskTools = createTaskSubagentTools({
+                    const baseTools = shield.wrapTools({ tools: agentWorkerTools.wrapToolsWithUserWaitBarrier({ tools: { ...allTools, ...agentWorkerTools.wrapToolsWithTaint({ tools: stepMcpToolSet, taintState }) } }), taintState })
+                    const taskTools = shield.wrapTools({ tools: createTaskSubagentTools({
                         tools: baseTools, guides: config.guides, models: turnModels, researchModels: isNil(fastTurnModel) ? turnModels : [fastTurnModel], tier: config.tier,
                         taskPrompt: config.taskSystemPrompt, creditsLeftFor, eventEmitter, abortSignal: abortController.signal, log, saveFullOutput,
                         beginTask: (input) => ctx.apiClient.beginAgentTask({ platformId, conversationId, ...input }),
                         finishTask: (input) => ctx.apiClient.finishAgentTask({ platformId, conversationId, ...input }),
-                    })
+                    }), taintState })
                     const mergedTools = { ...baseTools, ...taskTools }
                     const allToolNames = Object.keys(mergedTools)
                     log.info({ toolCount: allToolNames.length, mcpToolCount: Object.keys(mcpToolSet).length, phase: phaseState.phase }, '[executeAgentRun] Tool set assembled')
@@ -336,7 +350,7 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
                         log,
                         sinks: {
                             drainStream: (result) => streamChunksToClient({
-                                result, ctx, userId, conversationId, runId, log,
+                                result, shield, ctx, userId, conversationId, runId, log,
                                 holdErrorChunks: !isNil(config.platformTier),
                                 abortSignal: abortController.signal,
                                 onStreamIdle: (reason) => {
@@ -351,15 +365,15 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
                             }),
                             onProgress: ({ uiParts, responseMessages }) => {
                                 retryWithBackoff({
-                                    fn: () => ctx.apiClient.updateAgentProgress({
+                                    fn: async () => ctx.apiClient.updateAgentProgress({
                                         conversationId,
                                         runId,
                                         turn: {
                                             baseMessageCount: config.allMessages.length,
-                                            messages: responseMessages,
+                                            messages: await shield.checkResponseMessages({ messages: responseMessages }),
                                             baseUiMessageCount: config.previousUiMessages.length,
                                             uiMessages: [
-                                                { role: PersistedAgentRole.ASSISTANT, parts: uiParts, thinkingDurationMs: Date.now() - thinkingStartTime, tainted: taintState.readInThisReply() },
+                                                { role: PersistedAgentRole.ASSISTANT, parts: await shield.checkReplyParts({ parts: uiParts }), thinkingDurationMs: Date.now() - thinkingStartTime, tainted: taintState.readInThisReply() },
                                             ],
                                         },
                                     }),
@@ -373,8 +387,10 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
                 },
             })
 
-            const { uiParts: turnParts, accumulatedResponseMessages, streamError, truncatedAfterRetries, budgetExceeded, creditsExhausted, continuations, usage, totalInputTokens, totalOutputTokens } = turn
+            const { uiParts: turnParts, accumulatedResponseMessages: rawResponseMessages, streamError, truncatedAfterRetries, budgetExceeded, creditsExhausted, continuations, usage, totalInputTokens, totalOutputTokens } = turn
             const uiParts = batchTracker.withMissingParts({ uiParts: turnParts })
+            const shownParts = await shield.checkReplyParts({ parts: uiParts })
+            const accumulatedResponseMessages = await shield.checkResponseMessages({ messages: rawResponseMessages })
 
             if (abortController.signal.aborted) {
                 if (streamError) {
@@ -388,7 +404,7 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
                     messages: [...(config.allMessages as ModelMessage[]), ...accumulatedResponseMessages],
                     uiMessages: [
                         ...(config.previousUiMessages as PersistedAgentMessage[]),
-                        ...(uiParts.length > 0 ? [{ role: PersistedAgentRole.ASSISTANT, parts: uiParts, thinkingDurationMs, toolDurationMs: turn.toolDurationMs, tainted: taintState.readInThisReply() }] : []),
+                        ...(shownParts.length > 0 ? [{ role: PersistedAgentRole.ASSISTANT, parts: shownParts, thinkingDurationMs, toolDurationMs: turn.toolDurationMs, tainted: taintState.readInThisReply() }] : []),
                     ],
                     ...answeredByOf({ answeredBy: turn.answeredBy }),
                 }
@@ -450,13 +466,15 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
             }, 'Chat message completed')
 
             const thinkingDurationMs = Date.now() - thinkingStartTime
+            const shieldedOutput = await shield.checkOutput({ value: structured.output })
+            structured.output = isObject(shieldedOutput) ? shieldedOutput : undefined
             const savePayload = {
                 conversationId,
                 runId,
                 messages: [...(config.allMessages as ModelMessage[]), ...accumulatedResponseMessages],
                 uiMessages: [
                     ...(config.previousUiMessages as PersistedAgentMessage[]),
-                    ...(uiParts.length > 0 ? [{ role: PersistedAgentRole.ASSISTANT, parts: uiParts, thinkingDurationMs, toolDurationMs: turn.toolDurationMs, tainted: taintState.readInThisReply() }] : []),
+                    ...(shownParts.length > 0 ? [{ role: PersistedAgentRole.ASSISTANT, parts: shownParts, thinkingDurationMs, toolDurationMs: turn.toolDurationMs, tainted: taintState.readInThisReply() }] : []),
                 ],
                 ...spreadIfDefined('title', autoTitle),
                 ...spreadIfDefined('modelName', isNil(data.modelName) && isNil(config.platformTier) ? config.tier.id : undefined),
@@ -466,7 +484,7 @@ export const executeAgentRunJob: JobHandler<ExecuteAgentRunJobData, FireAndForge
 
             const missingOutput = (data.structuredOutput ?? []).length > 0 && isNil(structured.output)
             const failure = incompleteReason({ truncatedAfterRetries, budgetExceeded, creditsExhausted, missingOutput })
-            answer = stepResultFrom({ prompt: userMessage, uiParts, timestamp: new Date().toISOString(), tools: reportedTools, structuredOutput: structured.output, failure })
+            answer = stepResultFrom({ prompt: userMessage, uiParts: shownParts, timestamp: new Date().toISOString(), tools: reportedTools, structuredOutput: structured.output, failure })
 
             if (autoTitle) {
                 await sendEventWithRetry({
@@ -582,6 +600,11 @@ function turnModelsFor({ config, model, billing, metadata }: { config: AgentConf
         { ...candidateTurnModel({ candidate: first, billing }), model },
         ...rest.map((candidate) => candidateTurnModel({ candidate, billing, metadata })),
     ]
+}
+
+function shieldedTurnModels({ turnModels, shield }: { turnModels: [TurnModel, ...TurnModel[]], shield: AgentShieldGuard }): [TurnModel, ...TurnModel[]] {
+    const [first, ...rest] = turnModels
+    return [{ ...first, model: shield.protect(first.model) }, ...rest.map((turnModel) => ({ ...turnModel, model: shield.protect(turnModel.model) }))]
 }
 
 function candidateTurnModel({ candidate, billing, metadata }: { candidate: AgentModelCandidate, billing: ActivepiecesAiBilling, metadata?: ModelMetadata }): TurnModel {
@@ -958,8 +981,9 @@ function buildToolSet({ ctx, eventEmitter, log, taintState, mcpToolSet, webTools
     })
 }
 
-async function streamChunksToClient({ result, ctx, userId, conversationId, runId, log, abortSignal, onStreamIdle, holdErrorChunks }: {
+async function streamChunksToClient({ result, shield, ctx, userId, conversationId, runId, log, abortSignal, onStreamIdle, holdErrorChunks }: {
     result: ReturnType<typeof streamText>
+    shield: AgentShieldGuard
     ctx: JobContext
     userId: string
     conversationId: string
@@ -990,7 +1014,7 @@ async function streamChunksToClient({ result, ctx, userId, conversationId, runId
 
     const uiStream = createUIMessageStream({
         execute: ({ writer: streamWriter }) => {
-            streamWriter.merge(toUIMessageStream({ stream: result.stream, sendSources: true }))
+            streamWriter.merge(shield.gateOutputStream({ stream: toUIMessageStream({ stream: result.stream, sendSources: true }) }))
         },
     })
 

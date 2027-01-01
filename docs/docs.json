@@ -418,6 +418,7 @@
                         ]
                       },
                       "admin-guide/security/practices",
+                      "admin-guide/security/agent-shield",
                       "admin-guide/guides/manage-oauth2",
                       {
                         "group": "Audit Logs",

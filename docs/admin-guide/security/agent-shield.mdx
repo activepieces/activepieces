@@ -1,0 +1,108 @@
+---
+title: "Agent Shield"
+description: "Guardrails that check what goes into, through and out of every AI agent run."
+icon: "shield"
+---
+
+<Note>Agent Shield is available on platforms with agents enabled.</Note>
+
+Agent Shield is a policy of guardrail rules that a platform admin sets once and that applies to every agent run on the platform: chat, saved agents and agent steps in flows. It keeps sensitive values away from model providers, withholds tool results that try to hijack the agent, asks a person before sensitive data leaves for an external destination, and records every detection.
+
+It is on by default. Until an admin saves their own policy, each run uses the [recommended policy](#recommended-policy).
+
+## How it works
+
+A run passes through five **stages**, and each rule says which stages it checks.
+
+```mermaid
+flowchart LR
+    U[User message] -->|INPUT| A[Agent]
+    A -->|MODEL_IO| M[Model provider]
+    M --> A
+    A -->|TOOL_ARGS| T[Tool]
+    T -->|TOOL_RESULT| A
+    A -->|OUTPUT| R[Reply, saved history, flow step output]
+```
+
+| Stage | What is checked |
+| --- | --- |
+| `INPUT` | The message that starts the run. |
+| `MODEL_IO` | Everything sent to and received from the model provider. |
+| `TOOL_ARGS` | The arguments of a tool call, before the tool runs. |
+| `TOOL_RESULT` | What a tool returned, before the model sees it. |
+| `OUTPUT` | The reply shown to the user, the saved history and a flow step's structured output. Streamed text is held until it passes. |
+
+Each rule runs one **check**:
+
+| Check | How it decides |
+| --- | --- |
+| Keywords | A list of words or phrases. |
+| Custom regex | A pattern you supply. Patterns run on RE2, so they take linear time; a pattern RE2 cannot run is rejected when you save. |
+| URLs | Hosts, schemes and `user:password@` in links, against an allowlist. |
+| Secrets | API keys, tokens, private keys and connection strings. Strictness is `STRICT`, `BALANCED` or `PERMISSIVE`. |
+| PII | Emails, phone numbers, cards, SSNs, IP addresses, IBANs, routing and bank account numbers, SWIFT codes, VINs, driver licenses and dates of birth. Cards, IBANs and VINs are checksum-validated. |
+| Prompt injection | Heuristic score, optionally confirmed by the platform's fast model. |
+| Jailbreak | Heuristic score, optionally confirmed by the model. |
+| NSFW | Model score. |
+| Topical alignment | Model score against a scope you describe. |
+| Custom check | Model score against a condition you write. |
+| Tool approval | Tool names that match glob patterns such as `*delete*`. |
+| Exfiltration | A write tool sending sensitive data to a destination outside the allowed domains. |
+
+Deterministic checks enforce on their own. Model checks only score: the worker or the API calls the platform's fast model and compares the score with the rule's threshold.
+
+### Actions, modes and failure
+
+- **Action** — what happens on a hit: `BLOCK` stops the message or tool, `APPROVE` asks a person, `REDACT` replaces the value, `FLAG` only records it. When several rules hit, the strictest action wins.
+- **Mode** — `ENFORCE` applies the action; `MONITOR` records the hit and changes nothing. Use Monitor to tune a rule before enforcing it.
+- **Fail mode** — for model checks, what happens when the model cannot score: `OPEN` lets the text through, `CLOSED` treats it as a hit. A rule the model leaves unscored counts as unavailable.
+
+### Keeping values away from the model
+
+PII and secrets in `MODEL_IO` are replaced with tokens such as `<US_SSN_1>` before the prompt leaves the worker. The model reasons over tokens, and the real values are restored only inside the arguments of a tool that runs on your side, so a tool still receives the real SSN. Values sent to third-party tools (web search, fetch, scrape, deep research, image generation) stay tokenized. A rule on `OUTPUT` can still mask restricted values in what the user sees.
+
+This model-boundary rule is a floor: it applies even when a saved policy turns it off.
+
+### Approvals
+
+An `APPROVE` hit in a chat run goes through the approval the tool already has: the confirmation shown before a piece action runs, or the email preview before a send to someone other than the user. Any other tool, and every tool in an unattended run such as an agent step in a flow, has nobody to ask, so the call is refused and the agent is told what needed approval.
+
+## Recommended policy
+
+| Rule | Check | Stages | Action | Mode |
+| --- | --- | --- | --- | --- |
+| Tokenize PII before it reaches a model | PII | `MODEL_IO` | Redact | Enforce |
+| Redact secrets | Secrets | all but `TOOL_ARGS` | Redact | Enforce |
+| Block prompt injection in tool results | Prompt injection, with model | `TOOL_RESULT` | Block | Enforce, fails open |
+| Monitor jailbreak attempts | Jailbreak | `INPUT` | Block | Monitor |
+| Approve sensitive data leaving to external destinations | Exfiltration | `TOOL_ARGS` | Approve | Enforce |
+| Redact restricted data in agent replies | PII (restricted types) | `OUTPUT` | Redact | Enforce |
+| Monitor NSFW content | NSFW | `INPUT`, `OUTPUT` | Flag | Monitor, off |
+
+Scoring a web page for prompt injection costs one call to the platform's fast model per page.
+
+## Setup
+
+No environment variable or extra service is needed. The two tables, `shield_policy` and `shield_event`, are created by the upgrade migration. Model checks use the AI provider already configured for agents.
+
+1. In the platform admin sidebar, open **Security → Agent Shield**.
+2. Review the recommended rules. Add a rule from a template, change its stages, action and threshold, or switch it to Monitor.
+3. Add your own domains to the URL and Exfiltration allowlists so internal destinations do not need approval.
+4. Open **Test** and paste a message or tool result to see which rules hit and what the redacted text looks like. Nothing is sent to an agent.
+5. Save. The next agent run uses the new policy. **Reset** returns to the recommended policy.
+
+## Events
+
+**Agent Shield → Events** lists each hit with its rule, stage, action, whether it was enforced, the score and the tool. Events never store the checked text, only a platform-scoped hash of it.
+
+## API
+
+All endpoints need a platform admin. The policy and events can also be read with a platform API key.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/v1/agent-shield/policy` | Read the policy. |
+| `POST` | `/v1/agent-shield/policy` | Save the policy. |
+| `DELETE` | `/v1/agent-shield/policy` | Reset to the recommended policy. |
+| `POST` | `/v1/agent-shield/test` | Check a text or tool call against the policy. |
+| `GET` | `/v1/agent-shield/events` | List events, newest first, optionally by `projectId`. |

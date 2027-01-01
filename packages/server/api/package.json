@@ -8,6 +8,7 @@
     "@activepieces/ai-providers": "workspace:*",
     "@activepieces/core-execution": "workspace:*",
     "@activepieces/core-formula": "workspace:*",
+    "@activepieces/core-guardrails": "workspace:*",
     "@activepieces/core-piece-types": "workspace:*",
     "@activepieces/core-utils": "workspace:*",
     "@activepieces/engine": "workspace:*",

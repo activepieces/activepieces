@@ -127,6 +127,10 @@ export default defineConfig(({ command, mode }) => {
           __dirname,
           '../../packages/core/execution/src',
         ),
+        '@activepieces/core-guardrails': path.resolve(
+          __dirname,
+          '../../packages/core/guardrails/src',
+        ),
       },
     },
     plugins: [

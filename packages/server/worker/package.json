@@ -40,7 +40,8 @@
     "write-file-atomic": "5.0.1",
     "zod": "4.3.6",
     "@activepieces/core-utils": "workspace:*",
-    "@activepieces/core-formula": "workspace:*"
+    "@activepieces/core-formula": "workspace:*",
+    "@activepieces/core-guardrails": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "24.11.0",
