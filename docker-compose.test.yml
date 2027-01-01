@@ -11,14 +11,14 @@ services:
       file: docker-compose.dev.yml
       service: postgres
     ports:
-     - "5432:5432"
+     - "127.0.0.1:5432:5432"
 
   redis:
     extends:
       file: docker-compose.dev.yml
       service: redis
     ports:
-     - "6379:6379"
+     - "127.0.0.1:6379:6379"
 
 volumes:
   postgres_data_dev:
