@@ -4,6 +4,7 @@ import { AutomaticTrialActivation } from '@/features/billing';
 import { projectCollectionUtils } from '@/features/projects';
 import { flagsHooks } from '@/hooks/flags-hooks';
 import { platformHooks } from '@/hooks/platform-hooks';
+import { isEmbedDocument } from '@/lib/ap-browser-storage';
 
 import { authenticationSession } from '../../lib/authentication-session';
 
@@ -16,6 +17,11 @@ export const AllowOnlyLoggedInUserOnlyGuard = ({
   const location = useLocation();
   if (!authenticationSession.isLoggedIn()) {
     authenticationSession.logOut();
+    // In the embed, logOut() told the host and kept the token; sign-in would
+    // see that token and send the user straight back here, in a loop.
+    if (isEmbedDocument()) {
+      return null;
+    }
     const searchParams = new URLSearchParams();
     searchParams.set('from', location.pathname + location.search);
     return <Navigate to={`/sign-in?${searchParams.toString()}`} replace />;

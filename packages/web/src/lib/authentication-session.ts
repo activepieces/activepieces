@@ -5,12 +5,17 @@ import {
   PrincipalType,
 } from '@activepieces/shared';
 import dayjs from 'dayjs';
+import {
+  ActivepiecesClientAuthenticationFailed,
+  ActivepiecesClientEventName,
+} from 'ee-embed-sdk';
 import { jwtDecode } from 'jwt-decode';
 
 import { authenticationApi } from '@/api/authentication-api';
 import { queryClient } from '@/app/query-client';
 
-import { ApStorage } from './ap-browser-storage';
+import { ApStorage, isEmbedDocument } from './ap-browser-storage';
+import { parentWindow } from './dom-utils';
 import { telemetryUtils } from './telemetry-utils';
 
 const tokenKey = 'token';
@@ -47,6 +52,9 @@ export const authenticationSession = {
     }
   },
   getToken(): string | null {
+    if (ApStorage.isAwaitingEmbedExchange()) {
+      return null;
+    }
     return ApStorage.getInstance().getItem(tokenKey) ?? null;
   },
 
@@ -138,6 +146,16 @@ export const authenticationSession = {
     window.dispatchEvent(new Event('storage'));
   },
   logOut() {
+    // Navigating the iframe to /sign-in would leave the host app waiting with
+    // no signal; tell it instead so it can re-initialize with a fresh JWT.
+    if (isEmbedDocument()) {
+      const event: ActivepiecesClientAuthenticationFailed = {
+        type: ActivepiecesClientEventName.CLIENT_AUTHENTICATION_FAILED,
+        data: {},
+      };
+      parentWindow.postMessage(event, '*');
+      return;
+    }
     const hadSession = !isNil(this.getToken());
     this.clearSession();
     if (hadSession) {
