@@ -2,51 +2,52 @@ import { AIProviderModel, AIProviderModelType } from '@activepieces/shared';
 
 function apply({
   models,
+  type,
   search,
-  capabilities,
   sort,
   selectedOnly,
   selectedIds,
 }: {
   models: AIProviderModel[];
+  type: ModelTypeTab;
   search: string;
-  capabilities: ModelCapabilityFilter[];
   sort: ModelSort;
   selectedOnly: boolean;
   selectedIds: string[];
 }): AIProviderModel[] {
   const needle = search.trim().toLowerCase();
   return models
+    .filter((model) => matchesType({ model, type }))
     .filter(
       (model) =>
         needle === '' ||
         model.name.toLowerCase().includes(needle) ||
         model.id.toLowerCase().includes(needle),
     )
-    .filter((model) =>
-      capabilities.every((capability) => hasCapability({ model, capability })),
-    )
     .filter((model) => !selectedOnly || selectedIds.includes(model.id))
     .sort((a, b) => compareModels({ a, b, sort }));
 }
 
-function hasCapability({
+function typeCounts(models: AIProviderModel[]): Record<ModelTypeTab, number> {
+  return {
+    all: models.length,
+    text: models.filter((model) => matchesType({ model, type: 'text' })).length,
+    image: models.filter((model) => matchesType({ model, type: 'image' }))
+      .length,
+    embedding: models.filter((model) =>
+      matchesType({ model, type: 'embedding' }),
+    ).length,
+  };
+}
+
+function matchesType({
   model,
-  capability,
+  type,
 }: {
   model: AIProviderModel;
-  capability: ModelCapabilityFilter;
+  type: ModelTypeTab;
 }): boolean {
-  switch (capability) {
-    case 'toolCalling':
-      return model.metadata?.supportsToolCalling === true;
-    case 'reasoning':
-      return model.metadata?.supportsReasoning === true;
-    case 'vision':
-      return model.metadata?.supportsVision === true;
-    case 'image':
-      return model.type === AIProviderModelType.IMAGE;
-  }
+  return type === 'all' || model.type === TYPE_OF_TAB[type];
 }
 
 function compareModels({
@@ -98,12 +99,14 @@ const SORT_DIRECTION: Record<ModelSort, 1 | -1> = {
   name: 1,
 };
 
-export const keyModelFilters = { apply };
+const TYPE_OF_TAB: Record<Exclude<ModelTypeTab, 'all'>, AIProviderModelType> = {
+  text: AIProviderModelType.TEXT,
+  image: AIProviderModelType.IMAGE,
+  embedding: AIProviderModelType.EMBEDDING,
+};
 
-export type ModelCapabilityFilter =
-  | 'toolCalling'
-  | 'reasoning'
-  | 'vision'
-  | 'image';
+export const keyModelFilters = { apply, typeCounts };
+
+export type ModelTypeTab = 'all' | 'text' | 'image' | 'embedding';
 
 export type ModelSort = 'newest' | 'cheapest' | 'context' | 'name';

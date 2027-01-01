@@ -50,7 +50,15 @@ export class AiProvidersPage extends BasePage {
   }
 
   syncedModelRow(modelId: string): Locator {
-    return this.page.getByTestId('ai-provider-model-row').filter({ has: this.page.getByText(modelId, { exact: true }) });
+    return this.page.locator(`[data-testid="ai-provider-model-row"][data-model-id="${modelId}"]`);
+  }
+
+  modelTypeTab(name: string): Locator {
+    return this.page.getByRole('tab', { name: new RegExp(`^${name}`) });
+  }
+
+  keyAbilities(keyName: string): Locator {
+    return this.page.getByTestId('ai-provider-config-row').filter({ hasText: keyName }).getByTestId('ai-provider-key-ability');
   }
 
   handAddedModels(): Locator {
