@@ -66,7 +66,7 @@ export function SidebarUser() {
               data-testid="sidebar-user-menu"
               size="lg"
               tooltip={fullName}
-              className="h-10 p-1 pr-2 data-[state=open]:bg-gray-4"
+              className="h-10 p-1 pr-2 transition-[height] duration-(--dur-move) ease-(--ease-ap-out) group-data-[collapsible=icon]:h-8 data-[state=open]:bg-gray-4 motion-reduce:transition-none"
               onClick={(event) => event.stopPropagation()}
             >
               <span className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-full">
@@ -83,7 +83,7 @@ export function SidebarUser() {
               </span>
               <span
                 className={cn(
-                  'flex min-w-0 flex-1 flex-col',
+                  'flex min-w-0 flex-1 flex-col md:min-w-[calc(var(--sidebar-width)-5.25rem)]',
                   sidebarStyles.labelFade,
                 )}
               >

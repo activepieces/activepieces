@@ -322,7 +322,7 @@ function IndicatorLabel({ title, detail, warn }: IndicatorLabelProps) {
 }
 
 const ROW_CLASS =
-  'flex min-w-0 items-start gap-2.5 rounded-md px-2 py-1.5 transition-colors duration-150 hover:bg-gray-4 group-data-[collapsible=icon]:hidden';
+  'flex min-w-0 items-start gap-2.5 rounded-md px-2 py-1.5 transition-colors duration-150 hover:bg-gray-4';
 
 type LineBodyProps = {
   icon?: ReactNode;

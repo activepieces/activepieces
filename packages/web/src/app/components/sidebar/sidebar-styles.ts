@@ -2,13 +2,20 @@ const labelFade =
   'whitespace-nowrap transition-opacity duration-(--dur-fast) ease-(--ease-ap-out) group-data-[collapsible=icon]:opacity-0 motion-reduce:transition-none';
 
 const hideWhenCollapsed =
-  'grid grid-rows-[1fr] opacity-100 transition-opacity duration-(--dur-fast) ease-(--ease-ap-out) group-data-[collapsible=icon]:grid-rows-[0fr] group-data-[collapsible=icon]:opacity-0 motion-reduce:transition-none';
+  'grid grid-rows-[1fr] opacity-100 transition-[grid-template-rows,opacity] duration-(--dur-move) ease-(--ease-ap-out) group-data-[collapsible=icon]:grid-rows-[0fr] group-data-[collapsible=icon]:opacity-0 motion-reduce:transition-none';
 
 const showWhenCollapsed =
-  'grid grid-rows-[0fr] opacity-0 transition-opacity duration-(--dur-fast) ease-(--ease-ap-out) group-data-[collapsible=icon]:grid-rows-[1fr] group-data-[collapsible=icon]:opacity-100 motion-reduce:transition-none';
+  'grid grid-rows-[0fr] opacity-0 transition-[grid-template-rows,opacity] duration-(--dur-move) ease-(--ease-ap-out) group-data-[collapsible=icon]:grid-rows-[1fr] group-data-[collapsible=icon]:opacity-100 motion-reduce:transition-none';
 
 const expand =
-  'grid transition-[opacity,visibility] duration-(--dur-fast) ease-(--ease-ap-out) motion-reduce:transition-none';
+  'grid transition-[grid-template-rows,opacity,visibility] duration-(--dur-move) ease-(--ease-ap-out) motion-reduce:transition-none';
+
+const iconRowLabel = 'min-w-0 md:min-w-[calc(var(--sidebar-width)-3.5rem)]';
+
+const iconRowLabelBesideAction =
+  'min-w-0 md:min-w-[calc(var(--sidebar-width)-5rem)]';
+
+const fullRow = 'md:w-[calc(var(--sidebar-width)-1rem)]';
 
 const rotate =
   'transition-transform duration-(--dur-fast) ease-(--ease-ap-out) motion-reduce:transition-none';
@@ -30,6 +37,9 @@ export const sidebarStyles = {
   hideWhenCollapsed,
   showWhenCollapsed,
   expand,
+  iconRowLabel,
+  iconRowLabelBesideAction,
+  fullRow,
   rotate,
   menuSurface,
   scrollArea,

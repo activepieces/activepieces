@@ -120,7 +120,12 @@ function AppHeader() {
     />
   );
   const brandName = (
-    <span className={sidebarStyles.labelFade}>
+    <span
+      className={cn(
+        'md:min-w-[calc(var(--sidebar-width)-7.625rem)]',
+        sidebarStyles.labelFade,
+      )}
+    >
       {showSwitcher
         ? currentPlatform?.name ?? t('platform')
         : branding.websiteName}
@@ -133,7 +138,10 @@ function AppHeader() {
         <SidebarMenuButton className={BRAND_BUTTON}>
           {logo}
           <span
-            className={cn('min-w-0 flex-1 truncate', sidebarStyles.labelFade)}
+            className={cn(
+              'min-w-0 flex-1 truncate md:min-w-[calc(var(--sidebar-width)-9.125rem)]',
+              sidebarStyles.labelFade,
+            )}
           >
             {currentPlatform?.name ?? t('platform')}
           </span>
@@ -208,10 +216,7 @@ function PlatformHeader() {
           <SidebarMenuButton
             asChild
             tooltip={t('Back to app')}
-            className={cn(
-              openSearch ? 'pr-18' : 'pr-10',
-              'group-data-[collapsible=icon]:pr-2',
-            )}
+            className={openSearch ? 'pr-18' : 'pr-10'}
           >
             <Link
               to={defaultRoute}
@@ -220,7 +225,14 @@ function PlatformHeader() {
               onMouseLeave={() => chevronRef.current?.stopAnimation()}
             >
               <ChevronLeftIcon ref={chevronRef} className="size-4" size={16} />
-              <span className={sidebarStyles.labelFade}>
+              <span
+                className={cn(
+                  openSearch
+                    ? 'md:min-w-[calc(var(--sidebar-width)-7.5rem)]'
+                    : 'md:min-w-[calc(var(--sidebar-width)-5.5rem)]',
+                  sidebarStyles.labelFade,
+                )}
+              >
                 {t('Back to app')}
               </span>
             </Link>
@@ -352,10 +364,21 @@ function AppFooterExtras() {
 }
 
 function PlatformFooterExtras() {
+  const { state, isMobile } = useSidebar();
+
   return (
     <>
-      <SidebarSeparator className="mx-2 my-1" />
-      <EnterprisePlanIndicator />
+      <SidebarSeparator className="mx-2 mt-1" />
+      <div
+        inert={state === 'collapsed' && !isMobile}
+        className={sidebarStyles.hideWhenCollapsed}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <div className={cn('has-[*]:pt-1', sidebarStyles.fullRow)}>
+            <EnterprisePlanIndicator />
+          </div>
+        </div>
+      </div>
     </>
   );
 }
@@ -401,8 +424,7 @@ function HeaderIconButton({
   );
 }
 
-const BRAND_BUTTON =
-  'px-1.5 pr-18 font-medium group-data-[collapsible=icon]:pr-1.5';
+const BRAND_BUTTON = 'px-1.5 pr-18 font-medium';
 
 const SEARCH_SHORTCUT: ShortcutProps = { shortcutKey: 'K', withCtrl: true };
 
