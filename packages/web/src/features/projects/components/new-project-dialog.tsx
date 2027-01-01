@@ -141,6 +141,7 @@ const NewProjectForm = ({
       z.object({
         displayName: z
           .string()
+          .trim()
           .min(1, t('Name is required'))
           .regex(
             new RegExp(SAFE_STRING_PATTERN),

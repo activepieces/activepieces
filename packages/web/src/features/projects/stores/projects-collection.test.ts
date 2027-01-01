@@ -93,6 +93,34 @@ function idsFrom(
   return ([...collection.values()] as ProjectWithLimits[]).map((p) => p.id);
 }
 
+describe('saving a project', () => {
+  it('sends the name only when it changed, so a project with an old blank name can still save other settings', async () => {
+    const { api } = await import('@/lib/api');
+    const { projectCollection } = await import('./project-collection');
+    expect(projectCollection).toBeDefined();
+    const { queryCollectionOptions } = await import(
+      '@tanstack/query-db-collection'
+    );
+    const { onUpdate } = vi.mocked(queryCollectionOptions).mock.calls[0][0];
+    const original = makeProject('p1', ProjectType.TEAM, CURRENT_USER_ID, ' ');
+    const save = (modified: ProjectWithLimits) =>
+      onUpdate?.({
+        transaction: { mutations: [{ original, modified }] },
+      } as never);
+
+    await save({ ...original, sensitive: true });
+    expect(vi.mocked(api.post).mock.lastCall?.[1]).toMatchObject({
+      displayName: undefined,
+      sensitive: true,
+    });
+
+    await save({ ...original, displayName: 'Acme' });
+    expect(vi.mocked(api.post).mock.lastCall?.[1]).toMatchObject({
+      displayName: 'Acme',
+    });
+  });
+});
+
 describe('getProjectName', () => {
   let getProjectName: (p: ProjectWithLimits) => string;
 

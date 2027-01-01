@@ -227,6 +227,8 @@ const EditProjectForm = ({
               value: new RegExp(SAFE_STRING_PATTERN),
               message: t("Names can't contain a dot or slash"),
             },
+            validate: (value: string) =>
+              value.trim() !== '' || t('Name is required'),
           }}
           render={({ field }) => (
             <FormItem>
