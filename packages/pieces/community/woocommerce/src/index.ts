@@ -17,6 +17,7 @@ import { wooCreateCustomer } from './lib/actions/create-customer';
 import { wooCreateProduct } from './lib/actions/create-product';
 import { wooFindCustomer } from './lib/actions/find-customer';
 import { wooFindProduct } from './lib/actions/find-product';
+import { wooListProducts } from './lib/actions/list-products';
 import { wooAiAddOrderNote } from './lib/actions/ai/add-order-note';
 import { wooAiBatchUpdateProducts } from './lib/actions/ai/batch-update-products';
 import { wooAiCreateCoupon } from './lib/actions/ai/create-coupon';
@@ -67,13 +68,14 @@ export const woocommerce = createPiece({
   categories: [PieceCategory.COMMERCE],
   auth: wooAuth,
   minimumSupportedRelease: '0.88.2',
-  authors: ["TaskMagicKyle","kishanprmr","MoShizzle","khaledmashaly","abuaboud"],
+  authors: ["TaskMagicKyle","kishanprmr","MoShizzle","khaledmashaly","abuaboud","rekttobi"],
   actions: [
     wooCreateCustomer,
     wooCreateCoupon,
     wooCreateProduct,
     wooFindCustomer,
     wooFindProduct,
+    wooListProducts,
     wooFindCoupon,
     wooGetCustomer,
     wooUpdateCustomer,
