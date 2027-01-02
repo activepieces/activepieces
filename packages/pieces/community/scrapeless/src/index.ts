@@ -7,6 +7,7 @@ import { universalScrapingApi } from './lib/actions/universal-scraping-api';
 import { createCustomApiCallAction } from '@activepieces/pieces-common';
 import { PieceCategory } from '@activepieces/pieces-framework';
 import { scrapelessApiAuth } from './lib/auth';
+import { aiScraperAction } from './lib/actions/ai-scraper';
 
 const scrapelessBaseUrl = 'https://api.scrapeless.com/api/v1';
 
@@ -25,6 +26,7 @@ export const scrapeless = createPiece({
     crawlCrawlApi,
     googleTrendsApi,
     universalScrapingApi,
+    aiScraperAction,
     createCustomApiCallAction({
       auth:scrapelessApiAuth,
       baseUrl:()=>scrapelessBaseUrl,
