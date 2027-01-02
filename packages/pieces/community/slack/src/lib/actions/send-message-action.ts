@@ -1,10 +1,11 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { profilePicture, slackChannel, onlyBotChannels, username, blocks, threadTs, singleSelectChannelInfo, mentionOriginFlow, iconEmoji, replyBroadcast, unfurlLinks } from '../common/props';
 import { buildFlowOriginContextBlock, processMessageTimestamp, slackSendMessage, textToSectionBlocks } from '../common/utils';
+import { parseBlocks } from '../common/blocks';
 import { slackAuth } from '../auth';
 import { Block,KnownBlock } from '@slack/web-api';
 import { getBotToken, requireUserToken, SlackAuthValue } from '../common/auth-helpers';
-import { chatPostMessageOutputSchema } from '../output-schemas';
+import { sendChannelMessageOutputSchema } from '../output-schemas';
 
 
 export const slackSendMessageAction = createAction({
@@ -15,7 +16,7 @@ export const slackSendMessageAction = createAction({
   description: 'Send message to a channel',
   audience: 'human',
   aiMetadata: { description: 'Post a message to a channel, with optional Block Kit blocks, file attachment, custom username/icon, and link unfurling; can post as the bot or as the authenticated user. Provide a thread timestamp to reply within a thread (and optionally broadcast that reply to the channel). Each call posts a new message, so it is not idempotent; requires either message text or blocks. Use Send Message To A User for a private DM.', idempotent: false },
-  outputSchema: chatPostMessageOutputSchema,
+  outputSchema: sendChannelMessageOutputSchema,
   propertyGroups: [
     {
       key: 'channel_picker',
@@ -67,7 +68,8 @@ export const slackSendMessageAction = createAction({
 
     const token = sendAsBot ? getBotToken(context.auth as SlackAuthValue) : requireUserToken(context.auth as SlackAuthValue);
 
-    if (!text && (!blocks || !Array.isArray(blocks) || blocks.length === 0)) {
+    const customBlocks = parseBlocks(blocks);
+    if (!text && customBlocks.length === 0) {
       throw new Error('Either Message or Block Kit blocks must be provided');
     }
 
@@ -78,9 +80,7 @@ export const slackSendMessageAction = createAction({
       blockList.push(...textToSectionBlocks(text));
     }
 
-    if(blocks && Array.isArray(blocks) && blocks.length > 0) {
-      blockList.push(...(blocks as unknown as (KnownBlock | Block)[]))
-    }
+    blockList.push(...customBlocks);
 
     if(mentionOriginFlow) {
       blockList.push(buildFlowOriginContextBlock(context));

@@ -1,4 +1,5 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
+import { parseBlocks } from '../common/blocks';
 import { slackAuth } from '../auth';
 import { Block, KnownBlock } from '@slack/web-api';
 import { chatPostMessageOutputSchema } from '../output-schemas';
@@ -80,7 +81,8 @@ export const slackPostMessageAction = createAction({
       ? requireUserToken(context.auth as SlackAuthValue)
       : getBotToken(context.auth as SlackAuthValue);
 
-    if (!text && (!blocks || !Array.isArray(blocks) || blocks.length === 0)) {
+    const customBlocks = parseBlocks(blocks);
+    if (!text && customBlocks.length === 0) {
       throw new Error('Either Message or Block Kit blocks must be provided');
     }
 
@@ -88,9 +90,7 @@ export const slackPostMessageAction = createAction({
     if (text) {
       blockList.push(...textToSectionBlocks(text));
     }
-    if (blocks && Array.isArray(blocks) && blocks.length > 0) {
-      blockList.push(...(blocks as unknown as (KnownBlock | Block)[]));
-    }
+    blockList.push(...customBlocks);
 
     return slackSendMessage({
       token,

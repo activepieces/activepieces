@@ -1,5 +1,6 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
 import { buildFlowOriginContextBlock, slackSendMessage, textToSectionBlocks } from '../common/utils';
+import { parseBlocks } from '../common/blocks';
 import { slackAuth } from '../auth';
 import { assertNotNullOrUndefined } from '@activepieces/pieces-framework';
 import { profilePicture, userId, username, blocks, mentionOriginFlow, iconEmoji, unfurlLinks } from '../common/props';
@@ -53,7 +54,8 @@ export const slackSendDirectMessageAction = createAction({
 
     assertNotNullOrUndefined(token, 'token');
     assertNotNullOrUndefined(userId, 'userId');
-    if (!text && (!blocks || !Array.isArray(blocks) || blocks.length === 0)) {
+    const customBlocks = parseBlocks(blocks);
+    if (!text && customBlocks.length === 0) {
       throw new Error('Either Message or Block Kit blocks must be provided');
     }
 
@@ -62,9 +64,7 @@ export const slackSendDirectMessageAction = createAction({
       blockList.push(...textToSectionBlocks(text));
     }
 
-    if(blocks && Array.isArray(blocks)) {
-      blockList.push(...(blocks as unknown as (KnownBlock | Block)[]))
-    }
+    blockList.push(...customBlocks);
 
     if(mentionOriginFlow) {
       blockList.push(buildFlowOriginContextBlock(context));

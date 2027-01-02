@@ -1,4 +1,5 @@
 import { createAction, Property } from '@activepieces/pieces-framework';
+import { parseBlocks } from '../common/blocks';
 import { slackAuth } from '../auth';
 import { Block, KnownBlock, WebClient } from '@slack/web-api';
 import { processMessageTimestamp, textToSectionBlocks } from '../common/utils';
@@ -57,9 +58,7 @@ export const slackUpdateMessageAiAction = createAction({
     if (propsValue.text) {
       blockList.push(...textToSectionBlocks(propsValue.text));
     }
-    if (propsValue.blocks && Array.isArray(propsValue.blocks) && propsValue.blocks.length > 0) {
-      blockList.push(...(propsValue.blocks as unknown as (KnownBlock | Block)[]));
-    }
+    blockList.push(...parseBlocks(propsValue.blocks));
 
     if (blockList.length === 0) {
       throw new Error('Either Message or Block Kit blocks must be provided');

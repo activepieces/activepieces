@@ -1,4 +1,5 @@
 import { ApFile } from '@activepieces/pieces-framework';
+import { findFileMessage } from './file-message';
 import { Block, ConversationsRepliesResponse, KnownBlock, WebClient, WebClientOptions } from '@slack/web-api';
 
 const SLACK_SECTION_TEXT_MAX_LENGTH = 3000;
@@ -65,7 +66,7 @@ export const slackSendMessage = async ({
   const client = new WebClient(token, clientOptions);
 
   if (file) {
-    return await client.files.uploadV2({
+    const upload = await client.filesUploadV2({
       channel_id: conversationId,
       initial_comment: text,
       thread_ts: threadTs,
@@ -76,6 +77,14 @@ export const slackSendMessage = async ({
         },
       ],
     });
+    const fileId = upload.files[0]?.files?.[0]?.id;
+    const message = fileId ? await findFileMessage({ token, fileId, channel: conversationId }) : undefined;
+    return {
+      ...upload,
+      channel: conversationId,
+      ts: message?.ts,
+      message: { ...message, text },
+    };
   } else {
     const messageParams: any = {
       text,

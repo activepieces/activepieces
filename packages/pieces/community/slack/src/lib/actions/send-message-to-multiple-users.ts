@@ -1,5 +1,6 @@
 import { createAction, InputPropertyMap, Property } from '@activepieces/pieces-framework';
 import { Block, KnownBlock } from '@slack/web-api';
+import { parseBlocks } from '../common/blocks';
 import { slackAuth } from '../auth';
 import { getBotToken, SlackAuthValue } from '../common/auth-helpers';
 import {
@@ -154,7 +155,7 @@ export const slackSendMessageToMultipleUsersAction = createAction({
   async run(context) {
     const startedAt = Date.now();
     const token = getBotToken(context.auth as SlackAuthValue);
-    const { mode, recipients, blocks: extraBlocks, unfurlLinks, mentionOriginFlow: mentionFlow } = context.propsValue;
+    const { mode, recipients, blocks, unfurlLinks, mentionOriginFlow: mentionFlow } = context.propsValue;
 
     const rawText = recipients?.['text'];
     const sharedText = typeof rawText === 'string' ? rawText : undefined;
@@ -171,6 +172,8 @@ export const slackSendMessageToMultipleUsersAction = createAction({
     slackBulkDm.validateSendPlan({ recipients: plan, limit });
 
     const originBlock = mentionFlow ? buildFlowOriginContextBlock(context) : undefined;
+
+    const extraBlocks = parseBlocks(blocks);
 
     const payloads = plan.map((recipient) => {
       slackBulkDm.validateMessagePayload({ text: recipient.text, blocks: extraBlocks });
@@ -231,13 +234,12 @@ function assembleBlocks({
   originBlock,
 }: {
   text?: string;
-  extraBlocks?: unknown;
+  extraBlocks: (KnownBlock | Block)[];
   originBlock?: KnownBlock | Block;
 }): (KnownBlock | Block)[] {
   const textBlocks = text ? textToSectionBlocks(text) : [];
-  const userBlocks: (KnownBlock | Block)[] = Array.isArray(extraBlocks) ? extraBlocks : [];
 
-  return [...textBlocks, ...userBlocks, ...(originBlock ? [originBlock] : [])];
+  return [...textBlocks, ...extraBlocks, ...(originBlock ? [originBlock] : [])];
 }
 
 async function sendOne({
