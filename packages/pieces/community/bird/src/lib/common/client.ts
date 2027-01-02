@@ -1,17 +1,22 @@
 import { HttpError, HttpMethod, httpClient } from '@activepieces/pieces-common';
+import { AppConnectionType } from '@activepieces/pieces-framework';
 import type { BirdAuthValue, BirdQuery } from './types';
 
 function regionFor({ token }: { token: string }): string {
-  const match = /^bk_([a-z]{2}[0-9]+)_([A-Za-z0-9_-]+)$/.exec(token);
+  const match = /^b[kt]_([a-z]{2}[0-9]+)_([A-Za-z0-9_-]+)$/.exec(token);
   if (!match) {
     throw new Error(
-      'This is not a valid Bird API key. Create a new one in Bird under Platform tools > API keys.'
+      'This Bird connection is not valid. Reconnect Bird, or create a new API key in Bird under Platform tools > API keys.'
     );
   }
   return match[1];
 }
 
 function accessToken({ auth }: { auth: BirdAuthValue }): string {
+  if (auth.type !== AppConnectionType.SECRET_TEXT) {
+    regionFor({ token: auth.access_token });
+    return auth.access_token;
+  }
   if (!/^bk_(eu1|us1)_/.test(auth.secret_text)) {
     throw new Error(
       'This is not a Bird API key. Keys start with bk_eu1_ or bk_us1_; create one in Bird under Platform tools > API keys.'

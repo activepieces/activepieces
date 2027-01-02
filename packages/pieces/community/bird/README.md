@@ -6,7 +6,12 @@ This piece uses Bird's current platform on bird.com. For workspaces on the older
 
 ## Connection
 
-In the Bird dashboard, go to **Platform tools > API keys** and create a key with `workspace` (read) plus the scopes your actions need. Paste it into the connection. Keys start with `bk_eu1_` or `bk_us1_`, and the region is picked from the key.
+Connect with either:
+
+- **Bird Account (OAuth2):** sign in to Bird and choose the workspace.
+- **API Key:** in the Bird dashboard, go to **Platform tools > API keys** and create a key with `workspace` (read) plus the scopes your actions need. Keys start with `bk_eu1_` or `bk_us1_`.
+
+The region is picked from the token or key.
 
 ## Actions
 
