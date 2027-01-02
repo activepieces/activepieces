@@ -168,6 +168,9 @@
       "@activepieces/piece-baserow": [
         "packages/pieces/community/baserow/src/index.ts"
       ],
+      "@activepieces/piece-battle-training": [
+        "packages/pieces/community/battle-training/src/index.ts"
+      ],
       "@activepieces/piece-beamer": [
         "packages/pieces/community/beamer/src/index.ts"
       ],
