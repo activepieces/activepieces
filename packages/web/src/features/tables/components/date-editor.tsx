@@ -6,29 +6,25 @@ import { Popover, PopoverContent } from '@/components/ui/popover';
 import { formatUtils } from '@/lib/format-utils';
 import { cn } from '@/lib/utils';
 
+import { tableDateValueUtils } from '../utils/date-value';
 import { useCellContext } from './cell-context';
 import { CellEditorTrigger } from './cell-editor-trigger';
 
-function isValidDate(date: string) {
-  return !isNaN(new Date(date).getTime());
-}
 function getFormattedDate(date: string) {
-  return isValidDate(date) ? formatUtils.formatDateOnly(new Date(date)) : '';
+  const parsed = tableDateValueUtils.parseCellValue(date);
+  return parsed ? formatUtils.formatDateOnly(parsed) : '';
 }
 function DateEditor() {
   const { value, handleCellChange, setIsEditing, isEditing } = useCellContext();
-  const [date, setDate] = useState<Date | undefined>(
-    isValidDate(value) ? new Date(value) : undefined,
-  );
-  const [month, setMonth] = useState<Date | undefined>(
-    isValidDate(value) ? new Date(value) : undefined,
-  );
+  const initialDate = tableDateValueUtils.parseCellValue(value);
+  const [date, setDate] = useState<Date | undefined>(initialDate);
+  const [month, setMonth] = useState<Date | undefined>(initialDate);
   const [inputValue, setInputValue] = useState(getFormattedDate(value));
   const handleSelect = (newDate: Date | undefined) => {
     setDate(newDate);
     if (newDate) {
       setInputValue(formatUtils.formatDateOnly(newDate));
-      handleCellChange(newDate.toISOString());
+      handleCellChange(tableDateValueUtils.toCellValue(newDate));
       setIsEditing(false);
     }
   };
@@ -66,22 +62,27 @@ function DateEditor() {
               }}
               onChange={(e) => {
                 setInputValue(e.target.value);
-                if (isValidDate(e.target.value)) {
-                  setDate(new Date(e.target.value));
-                  setMonth(new Date(e.target.value));
-                } else {
-                  setDate(undefined);
+                const parsed = tableDateValueUtils.parseCellValue(
+                  e.target.value,
+                );
+                setDate(parsed);
+                if (parsed) {
+                  setMonth(parsed);
                 }
               }}
               onBlur={(e) => {
                 if (!containerRef.current?.contains(e.target as Node)) {
-                  handleCellChange(date?.toISOString() ?? '');
+                  handleCellChange(
+                    date ? tableDateValueUtils.toCellValue(date) : '',
+                  );
                 }
               }}
               onKeyDown={(e) => {
                 e.stopPropagation();
                 if (e.key === 'Enter') {
-                  handleCellChange(date?.toISOString() ?? '');
+                  handleCellChange(
+                    date ? tableDateValueUtils.toCellValue(date) : '',
+                  );
                   e.preventDefault();
                 }
                 if (e.key === 'Escape') {
