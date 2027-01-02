@@ -1222,6 +1222,9 @@
       "@activepieces/piece-salla": [
         "packages/pieces/community/salla/src/index.ts"
       ],
+      "@activepieces/piece-sap-successfactors-saml2-oauth": [
+        "packages/pieces/community/sap-successfactors-saml2-oauth/src/index.ts"
+      ],
       "@activepieces/piece-savvycal": [
         "packages/pieces/community/savvycal/src/index.ts"
       ],
