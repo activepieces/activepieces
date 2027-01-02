@@ -6,8 +6,8 @@ export const instantVerifyAction = createAction({
   name: 'instant_verify',
   classification: 'READ',
   auth: clearoutAuth,
-  displayName: 'Instant Verify',
-  description: 'Instant Verify an email address',
+  displayName: 'Verify Email',
+  description: 'Check in real time whether an email address is valid and safe to send to.',
   audience: 'both',
   aiMetadata: {
     description: 'Validates a single email address in real time via Clearout, checking deliverability, validity, and risk signals (e.g. role-based, disposable, gibberish). Use to verify one email before sending or storing it. Requires the email address as input; consumes a Clearout credit per call. Idempotent: re-verifying the same address returns the same assessment without side effects.',
@@ -16,7 +16,8 @@ export const instantVerifyAction = createAction({
   props: {
     email: Property.ShortText({
       displayName: 'Email',
-      description: 'Email address to verify',
+      description: 'Uses 1 Clearout credit, or 5 on Deep Verify accounts.',
+      placeholder: 'jane@example.com',
       required: true,
     }),
   },
